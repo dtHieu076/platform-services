@@ -1,0 +1,32 @@
+{
+  "$schema": "https://repomix.com/schemas/latest/schema.json",
+  "output": {
+    "filePath": "repomix-output.sdk.xml",
+    "style": "xml",
+    "parsableStyle": true,
+    "fileSummary": true,
+    "directoryStructure": true,
+    "removeComments": false,
+    "removeEmptyLines": false,
+    "showLineNumbers": false,
+    "copyToClipboard": false,
+    "topFilesLength": 20
+  },
+  "include": [
+    "platform-sdk/pom.xml",
+    "platform-sdk/src/**",
+    "platform-sdk-spring/pom.xml",
+    "platform-sdk-spring/src/**"
+  ],
+  "ignore": {
+    "useGitignore": true,
+    "useDefaultPatterns": true,
+    "customPatterns": [
+      "platform-core/**"
+    ]
+  },
+  "security": {
+    "enableSecurityCheck": true
+  },
+  "comment": "Pack riêng 2 module SDK (pure Java + Spring auto-config), không kèm platform-core. Dùng khi publish SDK ra ngoài team hoặc review public API surface độc lập với business logic backend."
+}

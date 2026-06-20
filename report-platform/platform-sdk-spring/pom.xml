@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.report_platform</groupId>
+        <artifactId>report-platform</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>platform-sdk-spring</artifactId>
+    <packaging>jar</packaging>
+    <name>platform-sdk-spring</name>
+    <description>Spring Boot auto-configuration for platform-sdk - registers a PlatformClient bean from application properties</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.report_platform</groupId>
+            <artifactId>platform-sdk</artifactId>
+        </dependency>
+
+        <!-- User's Spring Boot app brings its own version; we only compile against it -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-autoconfigure</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- Generates spring-configuration-metadata.json for IDE property auto-complete -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-configuration-processor</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- Test -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-autoconfigure-processor</artifactId>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- NOTE: deliberately NO spring-boot-maven-plugin here either -
+                 this is a library jar that gets pulled into the user's own
+                 Spring Boot application, not an executable artifact itself. -->
+        </plugins>
+    </build>
+</project>
