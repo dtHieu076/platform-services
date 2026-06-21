@@ -4,6 +4,8 @@ import com.reportplatform.core.common.response.ApiResponse;
 import com.reportplatform.core.tenant.dto.CreateTenantRequest;
 import com.reportplatform.core.tenant.dto.TenantResponse;
 import com.reportplatform.core.tenant.dto.UpdateTenantStatusRequest;
+
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -20,6 +22,7 @@ public class TenantController {
     private final TenantService tenantService;
 
     @PostMapping
+    @Operation(summary = "Tạo tenant mới")
     public ResponseEntity<ApiResponse<TenantResponse>> createTenant(
             @Valid @RequestBody CreateTenantRequest request) {
         TenantResponse response = tenantService.createTenant(request);
@@ -28,6 +31,7 @@ public class TenantController {
     }
 
     @PatchMapping("/{id}/status")
+    @Operation(summary = "Cập nhật trạng thái tenant (ACTIVE/SUSPENDED/DEACTIVATED)")
     public ResponseEntity<ApiResponse<TenantResponse>> updateTenantStatus(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateTenantStatusRequest request) {

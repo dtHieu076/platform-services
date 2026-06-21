@@ -50,3 +50,7 @@ COMMENT ON COLUMN report_job.completed_at IS 'Khi vÃ o tráº¡ng thÃ¡i term
 ALTER TABLE incoming_data
     ADD CONSTRAINT fk_incoming_data_claimed_by_job
         FOREIGN KEY (claimed_by_job_id) REFERENCES report_job (id);
+
+-- V_xx__add_resolved_data_payload_to_report_job.sql
+ALTER TABLE report_job
+    ADD COLUMN resolved_data_payload JSONB;

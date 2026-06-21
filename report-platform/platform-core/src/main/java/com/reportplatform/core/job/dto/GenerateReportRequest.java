@@ -1,7 +1,8 @@
 package com.reportplatform.core.job.dto;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.reportplatform.core.job.ReportJobEntity;
+import com.reportplatform.core.job.entity.ReportJobEntity;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;

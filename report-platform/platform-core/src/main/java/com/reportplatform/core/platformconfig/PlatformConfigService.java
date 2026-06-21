@@ -12,26 +12,59 @@ public class PlatformConfigService {
     private final PlatformConfigRepository platformConfigRepository;
 
     /**
-     * STEP 1: Try to find tenant-specific config
-     * STEP 2: If not found, fallback to global config
-     * STEP 3: Return config value or default
-     *
+     * FUNCTION: getValue(String key, UUID tenantId)
+     * 
+     * PRE-CONDITIONS:
+     * - key is not blank
+     * - tenantId may be null (SYSTEM calls with no tenant context use global config
+     * only)
+     * 
+     * STEPS:
+     * 1. If tenantId is non-null: query findByTenantAndKey(tenantId, key)
+     * → if found, return configValue (unwrapped from JSON string)
+     * 2. Fallback: query findGlobalByKey(key)
+     * → if found, return configValue
+     * 3. If neither found: return null
+     * (callers are responsible for applying their own hardcoded defaults)
+     * 
      * POST-CONDITIONS:
-     * - Config value is returned (global fallback if tenant not found)
+     * - Returns tenant-specific value if exists, else global, else null
+     * - Read-only
+     * 
+     * EXCEPTIONS:
+     * - None
      */
     public String getValue(String key, UUID tenantId) {
         throw new UnsupportedOperationException("pending");
     }
 
     /**
-     * STEP 1: Get value as integer
+     * FUNCTION: getIntValue(String key, UUID tenantId)
+     * 
+     * STEPS:
+     * 1. Call getValue(key, tenantId)
+     * 2. If null: return null
+     * 3. Parse as Integer (strip surrounding JSON quotes if present)
+     * 4. Return parsed value
+     * 
+     * EXCEPTIONS:
+     * - None (malformed value returns null with WARN log rather than throwing)
      */
     public Integer getIntValue(String key, UUID tenantId) {
         throw new UnsupportedOperationException("pending");
     }
 
     /**
-     * STEP 1: Get value as boolean
+     * FUNCTION: getBooleanValue(String key, UUID tenantId)
+     * 
+     * STEPS:
+     * 1. Call getValue(key, tenantId)
+     * 2. If null: return null
+     * 3. Parse as Boolean (JSON "true"/"false" or bare true/false)
+     * 4. Return parsed value
+     * 
+     * EXCEPTIONS:
+     * - None (malformed value returns null with WARN log)
      */
     public Boolean getBooleanValue(String key, UUID tenantId) {
         throw new UnsupportedOperationException("pending");

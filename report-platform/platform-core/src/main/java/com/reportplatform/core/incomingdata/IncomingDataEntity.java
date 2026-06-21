@@ -1,7 +1,7 @@
 package com.reportplatform.core.incomingdata;
 
 import com.reportplatform.core.common.base.BaseEntity;
-import com.reportplatform.core.job.ReportJobEntity;
+import com.reportplatform.core.job.entity.ReportJobEntity;
 import com.reportplatform.core.tenant.TenantEntity;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;

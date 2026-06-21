@@ -38,3 +38,8 @@ COMMENT ON COLUMN report_definition_version.published_at IS 'Thá»i Ä‘iá�
 ALTER TABLE report_definition
     ADD CONSTRAINT fk_report_definition_current_active_version
         FOREIGN KEY (current_active_version_id) REFERENCES report_definition_version (id);
+
+-- V_xx__add_template_complexity_and_sub_report_count.sql
+ALTER TABLE report_definition_version
+    ADD COLUMN template_complexity VARCHAR(8),
+    ADD COLUMN sub_report_count INT NOT NULL DEFAULT 0;

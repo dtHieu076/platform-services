@@ -1,0 +1,1962 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+client/dto/PullCallbackRequest.java
+client/dto/PullCallbackResponse.java
+client/PullCallbackClient.java
+consumer/JobAsyncConsumer.java
+controller/DeadLetterController.java
+controller/JobAdminController.java
+controller/JobController.java
+dispatcher/AsyncJobDispatcher.java
+dto/CancelJobResponse.java
+dto/DeadLetterSummaryResponse.java
+dto/DeliveryPreference.java
+dto/DiscardDeadLetterRequest.java
+dto/DiscardDeadLetterResponse.java
+dto/DownloadUrlResponse.java
+dto/ForceCancelJobRequest.java
+dto/GenerateReportRequest.java
+dto/GenerateReportResponse.java
+dto/JobStatusResponse.java
+dto/JobSummaryResponse.java
+dto/RetryDeadLetterResponse.java
+entity/DeadLetterRecordEntity.java
+entity/JobStatusHistoryEntity.java
+entity/ReportJobEntity.java
+entity/ReportResultEntity.java
+entity/RetryAttemptEntity.java
+repository/DeadLetterRepository.java
+repository/JobStatusHistoryRepository.java
+repository/ReportJobRepository.java
+repository/ReportResultRepository.java
+repository/RetryAttemptRepository.java
+scheduler/JobRetryScheduler.java
+scheduler/ResultCleanupScheduler.java
+service/ChannelDecisionService.java
+service/DataResolutionService.java
+service/DeadLetterService.java
+service/JobQueryService.java
+service/JobService.java
+service/RenderService.java
+service/RetryService.java
+service/WebhookDeliveryService.java
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="client/dto/PullCallbackRequest.java">
+
+</file>
+
+<file path="client/dto/PullCallbackResponse.java">
+
+</file>
+
+<file path="client/PullCallbackClient.java">
+
+</file>
+
+<file path="consumer/JobAsyncConsumer.java">
+package com.reportplatform.core.job.consumer;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.stereotype.Component;
+
+import com.reportplatform.core.job.service.DataResolutionService;
+import com.reportplatform.core.job.service.JobService;
+import com.reportplatform.core.job.service.RenderService;
+import com.reportplatform.core.job.service.RetryService;
+
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class JobAsyncConsumer {
+
+    private final JobService jobService;
+    private final DataResolutionService dataResolutionService;
+    private final RenderService renderService;
+    private final RetryService retryService;
+
+    /*
+     * FUNCTION: processJob(String message) [@KafkaListener topic=report-request]
+     * 
+     * STEPS:
+     * 1. Deserialize message → ReportJobCreatedEvent (extract jobId)
+     * 2. Load job from reportJobRepository.findById(jobId)
+     * → if absent, log error and ack (idempotency: job may have been cancelled)
+     * 3. If job.status == CANCELLED: log and return (no-op)
+     * 4. Call dataResolutionService.resolve(job)
+     * 5. If data resolved synchronously (job now PROCESSING): call
+     * renderService.render(job)
+     * 6. On any exception: call retryService.scheduleRetry(job, type, exception);
+     * ack to Kafka
+     * (retry is managed by our own scheduler, not Kafka retry)
+     * 
+     * POST-CONDITIONS:
+     * - Job pipeline advanced; errors routed to retryService
+     * 
+     * EXCEPTIONS:
+     * - None propagated to Kafka (always ack to prevent infinite requeue)
+     */
+    @KafkaListener(topics = "report-request", groupId = "report-platform")
+    public void processJob(String message) {
+        throw new UnsupportedOperationException("pending");
+    }
+}
+</file>
+
+<file path="controller/DeadLetterController.java">
+package com.reportplatform.core.job.controller;
+
+import com.reportplatform.core.common.response.ApiResponse;
+import com.reportplatform.core.common.response.PageResponse;
+import com.reportplatform.core.job.dto.DeadLetterSummaryResponse;
+import com.reportplatform.core.job.dto.DiscardDeadLetterRequest;
+import com.reportplatform.core.job.dto.DiscardDeadLetterResponse;
+import com.reportplatform.core.job.dto.RetryDeadLetterResponse;
+import com.reportplatform.core.job.entity.DeadLetterRecordEntity;
+import com.reportplatform.core.job.service.DeadLetterService;
+
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/v1/admin/dead-letters")
+@RequiredArgsConstructor
+public class DeadLetterController {
+
+    private final DeadLetterService deadLetterService;
+
+    @GetMapping
+    @Operation(summary = "Danh sách các bản ghi dead letter theo trạng thái")
+    public ResponseEntity<ApiResponse<PageResponse<DeadLetterSummaryResponse>>> listDeadLetters(
+            @RequestParam(required = false) DeadLetterRecordEntity.DeadLetterStatus status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int pageSize) {
+        PageResponse<DeadLetterSummaryResponse> response = deadLetterService.listDeadLetters(status, page, pageSize);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PostMapping("/{id}/retry")
+    @Operation(summary = "Thử lại job dead letter")
+    public ResponseEntity<ApiResponse<RetryDeadLetterResponse>> retryDeadLetter(
+            @PathVariable UUID id) {
+        RetryDeadLetterResponse response = deadLetterService.retryDeadLetter(id);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PostMapping("/{id}/discard")
+    @Operation(summary = "Hủy bỏ job dead letter")
+    public ResponseEntity<ApiResponse<DiscardDeadLetterResponse>> discardDeadLetter(
+            @PathVariable UUID id,
+            @Valid @RequestBody DiscardDeadLetterRequest request) {
+        DiscardDeadLetterResponse response = deadLetterService.discardDeadLetter(id, request.getDiscardReason());
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+}
+</file>
+
+<file path="controller/JobAdminController.java">
+package com.reportplatform.core.job.controller;
+
+import com.reportplatform.core.common.response.ApiResponse;
+import com.reportplatform.core.common.response.PageResponse;
+import com.reportplatform.core.job.dto.ForceCancelJobRequest;
+import com.reportplatform.core.job.dto.JobSummaryResponse;
+import com.reportplatform.core.job.service.JobQueryService;
+import com.reportplatform.core.job.service.JobService;
+
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.Instant;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/v1/admin/jobs")
+@RequiredArgsConstructor
+public class JobAdminController {
+
+    private final JobQueryService jobQueryService;
+    private final JobService jobService;
+
+    @GetMapping
+    @Operation(summary = "Danh sách job với bộ lọc (dashboard)")
+    public ResponseEntity<ApiResponse<PageResponse<JobSummaryResponse>>> listJobs(
+            @RequestParam(required = false) UUID tenantId,
+            @RequestParam(required = false) String reportCode,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) Instant from,
+            @RequestParam(required = false) Instant to,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int pageSize) {
+        PageResponse<JobSummaryResponse> response = jobQueryService.listJobs(tenantId, reportCode, status, from, to,
+                page, pageSize);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PostMapping("/{id}/force-cancel")
+    @Operation(summary = "Hủy cưỡng bức job (dành cho admin)")
+    public ResponseEntity<ApiResponse<JobSummaryResponse>> forceCancelJob(
+            @PathVariable UUID id,
+            @Valid @RequestBody ForceCancelJobRequest request) {
+        JobSummaryResponse response = jobService.forceCancelJob(id, request.getReason());
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+}
+</file>
+
+<file path="controller/JobController.java">
+package com.reportplatform.core.job.controller;
+
+import com.reportplatform.core.common.response.ApiResponse;
+import com.reportplatform.core.job.dto.CancelJobResponse;
+import com.reportplatform.core.job.dto.DownloadUrlResponse;
+import com.reportplatform.core.job.dto.GenerateReportRequest;
+import com.reportplatform.core.job.dto.GenerateReportResponse;
+import com.reportplatform.core.job.dto.JobStatusResponse;
+import com.reportplatform.core.job.service.JobService;
+
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/v1/reports")
+@RequiredArgsConstructor
+public class JobController {
+
+    private final JobService jobService;
+
+    @PostMapping("/generate")
+    @Operation(summary = "Tạo báo cáo (đồng bộ/bất đồng bộ)")
+    public ResponseEntity<ApiResponse<GenerateReportResponse>> generateReport(
+            @Valid @RequestBody GenerateReportRequest request) {
+        GenerateReportResponse response = jobService.generateReport(request);
+        HttpStatus status = response.getStatus() == null ? HttpStatus.OK : HttpStatus.ACCEPTED;
+        return ResponseEntity.status(status).body(ApiResponse.success(response));
+    }
+
+    @GetMapping("/jobs/{reportRequestId}")
+    @Operation(summary = "Lấy trạng thái job theo ID yêu cầu báo cáo")
+    public ResponseEntity<ApiResponse<JobStatusResponse>> getJobStatus(
+            @PathVariable UUID reportRequestId) {
+        JobStatusResponse response = jobService.getJobStatus(reportRequestId);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PostMapping("/jobs/{reportRequestId}/cancel")
+    @Operation(summary = "Hủy job đang chờ xử lý")
+    public ResponseEntity<ApiResponse<CancelJobResponse>> cancelJob(
+            @PathVariable UUID reportRequestId) {
+        CancelJobResponse response = jobService.cancelJob(reportRequestId);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @GetMapping("/jobs/{reportRequestId}/download-url")
+    @Operation(summary = "Làm mới URL tải xuống cho job thành công")
+    public ResponseEntity<ApiResponse<DownloadUrlResponse>> refreshDownloadUrl(
+            @PathVariable UUID reportRequestId) {
+        DownloadUrlResponse response = jobService.refreshDownloadUrl(reportRequestId);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+}
+</file>
+
+<file path="dispatcher/AsyncJobDispatcher.java">
+package com.reportplatform.core.job.dispatcher;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import com.reportplatform.core.job.entity.ReportJobEntity;
+
+@Service
+@RequiredArgsConstructor
+public class AsyncJobDispatcher {
+
+    // private final KafkaProducerService kafkaProducerService;
+
+    /**
+     * PRE-CONDITIONS:
+     * - Channel resolved = KAFKA
+     * - Job is PENDING
+     *
+     * STEP 1: Publish ReportJobCreatedEvent to Kafka
+     * STEP 2: Update job status
+     *
+     * POST-CONDITIONS:
+     * - Job is submitted to Kafka for async processing
+     */
+    public void submit(ReportJobEntity job) {
+        throw new UnsupportedOperationException("pending");
+    }
+
+    /**
+     * STEP 1: Resume processing of job (called after data resolved or retry)
+     */
+    public void resume(ReportJobEntity job) {
+        throw new UnsupportedOperationException("pending");
+    }
+}
+</file>
+
+<file path="dto/CancelJobResponse.java">
+package com.reportplatform.core.job.dto;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.util.UUID;
+
+import com.reportplatform.core.job.entity.ReportJobEntity;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class CancelJobResponse {
+    private UUID reportRequestId;
+    private ReportJobEntity.JobStatus status;
+}
+</file>
+
+<file path="dto/DeadLetterSummaryResponse.java">
+package com.reportplatform.core.job.dto;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.reportplatform.core.job.entity.DeadLetterRecordEntity;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.Instant;
+import java.util.UUID;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class DeadLetterSummaryResponse {
+    private UUID id;
+    private UUID jobId;
+    private String failedStep;
+    private Short attemptCount;
+    private DeadLetterRecordEntity.DeadLetterStatus status;
+    private Instant createdAt;
+}
+</file>
+
+<file path="dto/DeliveryPreference.java">
+package com.reportplatform.core.job.dto;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class DeliveryPreference {
+    private String webhookUrl;
+    private Boolean useKafkaTopic;
+    private Boolean allowPolling;
+}
+</file>
+
+<file path="dto/DiscardDeadLetterRequest.java">
+package com.reportplatform.core.job.dto;
+
+import jakarta.validation.constraints.NotBlank;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class DiscardDeadLetterRequest {
+    @NotBlank(message = "discardReason is required")
+    private String discardReason;
+}
+</file>
+
+<file path="dto/DiscardDeadLetterResponse.java">
+package com.reportplatform.core.job.dto;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.util.UUID;
+
+import com.reportplatform.core.job.entity.ReportJobEntity;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class DiscardDeadLetterResponse {
+    private UUID jobId;
+    private ReportJobEntity.JobStatus status;
+}
+</file>
+
+<file path="dto/DownloadUrlResponse.java">
+package com.reportplatform.core.job.dto;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class DownloadUrlResponse {
+    private String downloadUrl;
+    private String expiresAt;
+}
+</file>
+
+<file path="dto/ForceCancelJobRequest.java">
+package com.reportplatform.core.job.dto;
+
+import jakarta.validation.constraints.NotBlank;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class ForceCancelJobRequest {
+    @NotBlank(message = "reason is required")
+    private String reason;
+}
+</file>
+
+<file path="dto/GenerateReportRequest.java">
+package com.reportplatform.core.job.dto;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.reportplatform.core.job.entity.ReportJobEntity;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class GenerateReportRequest {
+
+    @NotBlank(message = "reportCode is required")
+    private String reportCode;
+
+    private String version;
+
+    @NotNull(message = "params is required")
+    private JsonNode params;
+
+    @Builder.Default
+    private ReportJobEntity.ChannelRequested channel = ReportJobEntity.ChannelRequested.AUTO;
+
+    private String outputFormat;
+
+    private Integer expectedRecordCount;
+
+    private Integer clientTimeoutMs;
+
+    private DeliveryPreference deliveryPreference;
+}
+</file>
+
+<file path="dto/GenerateReportResponse.java">
+package com.reportplatform.core.job.dto;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.reportplatform.core.job.entity.ReportJobEntity;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.util.UUID;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class GenerateReportResponse {
+    private UUID reportRequestId;
+    private ReportJobEntity.JobStatus status;
+    private ReportJobEntity.ChannelResolved channelResolved;
+    private String statusCheckUrl;
+    private ReportResultDto result;
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class ReportResultDto {
+        private String downloadUrl;
+        private String outputFormat;
+        private Long fileSizeBytes;
+        private String expiresAt;
+    }
+}
+</file>
+
+<file path="dto/JobStatusResponse.java">
+package com.reportplatform.core.job.dto;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.reportplatform.core.job.entity.ReportJobEntity;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.Instant;
+import java.util.UUID;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class JobStatusResponse {
+    private UUID reportRequestId;
+    private ReportJobEntity.JobStatus status;
+    private ReportJobEntity.ChannelResolved channelResolved;
+    private Instant createdAt;
+    private Instant startedAt;
+    private Instant completedAt;
+    private ResultDto result;
+    private String failureReason;
+    private DeadLetterInfoDto deadLetterInfo;
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class ResultDto {
+        private String downloadUrl;
+        private String expiresAt;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class DeadLetterInfoDto {
+        private String failedStep;
+        private Short attemptCount;
+        private String lastErrorMessage;
+    }
+}
+</file>
+
+<file path="dto/JobSummaryResponse.java">
+package com.reportplatform.core.job.dto;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.reportplatform.core.job.entity.ReportJobEntity;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.Instant;
+import java.util.UUID;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class JobSummaryResponse {
+    private UUID reportRequestId;
+    private UUID tenantId;
+    private String reportCode;
+    private ReportJobEntity.JobStatus status;
+    private Instant createdAt;
+    private Instant completedAt;
+}
+</file>
+
+<file path="dto/RetryDeadLetterResponse.java">
+package com.reportplatform.core.job.dto;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.util.UUID;
+
+import com.reportplatform.core.job.entity.ReportJobEntity;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class RetryDeadLetterResponse {
+    private UUID jobId;
+    private ReportJobEntity.JobStatus status;
+}
+</file>
+
+<file path="entity/DeadLetterRecordEntity.java">
+package com.reportplatform.core.job.entity;
+
+import com.reportplatform.core.common.base.BaseEntity;
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
+
+import java.time.Instant;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@EqualsAndHashCode(callSuper = true)
+@Entity
+@Table(name = "dead_letter_record")
+public class DeadLetterRecordEntity extends BaseEntity {
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "job_id", nullable = false, unique = true)
+    private ReportJobEntity job;
+
+    @Column(name = "failed_step", length = 16, nullable = false)
+    @Enumerated(EnumType.STRING)
+    private RetryAttemptEntity.AttemptType failedStep;
+
+    @Column(name = "attempt_count", nullable = false)
+    private Short attemptCount;
+
+    @Column(name = "status", length = 16, nullable = false)
+    @Enumerated(EnumType.STRING)
+    private DeadLetterStatus status;
+
+    @Column(name = "discard_reason", columnDefinition = "TEXT")
+    private String discardReason;
+
+    @Column(name = "resolved_by_admin_id")
+    private java.util.UUID resolvedByAdminId;
+
+    @Column(name = "resolved_at")
+    private Instant resolvedAt;
+
+    public enum DeadLetterStatus {
+        PENDING_REVIEW, RETRIED, DISCARDED
+    }
+}
+</file>
+
+<file path="entity/JobStatusHistoryEntity.java">
+package com.reportplatform.core.job.entity;
+
+import com.reportplatform.core.common.base.BaseEntity;
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
+
+import java.time.Instant;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@EqualsAndHashCode(callSuper = true)
+@Entity
+@Table(name = "job_status_history")
+public class JobStatusHistoryEntity extends BaseEntity {
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "job_id", nullable = false)
+    private ReportJobEntity job;
+
+    @Column(name = "from_status", length = 20)
+    @Enumerated(EnumType.STRING)
+    private ReportJobEntity.JobStatus fromStatus;
+
+    @Column(name = "to_status", length = 20, nullable = false)
+    @Enumerated(EnumType.STRING)
+    private ReportJobEntity.JobStatus toStatus;
+
+    @Column(name = "reason", columnDefinition = "TEXT")
+    private String reason;
+
+    @Column(name = "actor_type", length = 16, nullable = false)
+    @Enumerated(EnumType.STRING)
+    private ActorType actorType;
+
+    public enum ActorType {
+        SYSTEM, CONSUMER, ADMIN
+    }
+}
+</file>
+
+<file path="entity/ReportJobEntity.java">
+package com.reportplatform.core.job.entity;
+
+import com.reportplatform.core.common.base.BaseEntity;
+import com.reportplatform.core.reportdefinition.entity.ReportDefinitionVersionEntity;
+import com.reportplatform.core.tenant.TenantEntity;
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
+
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import java.time.Instant;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@EqualsAndHashCode(callSuper = true)
+@Entity
+@Table(name = "report_job")
+public class ReportJobEntity extends BaseEntity {
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "tenant_id", nullable = false)
+    private TenantEntity tenant;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "report_definition_version_id", nullable = false)
+    private ReportDefinitionVersionEntity reportDefinitionVersion;
+
+    @Column(name = "correlation_id", length = 128)
+    private String correlationId;
+
+    @Column(name = "channel_requested", length = 8, nullable = false)
+    @Enumerated(EnumType.STRING)
+    private ChannelRequested channelRequested;
+
+    @Column(name = "channel_resolved", length = 8)
+    @Enumerated(EnumType.STRING)
+    private ChannelResolved channelResolved;
+
+    @Column(name = "auto_decision_reason", length = 64)
+    private String autoDecisionReason;
+
+    @Column(name = "params", columnDefinition = "JSONB", nullable = false)
+    @JdbcTypeCode(SqlTypes.JSON)
+    private String params;
+
+    @Column(name = "delivery_preference", columnDefinition = "JSONB")
+    @JdbcTypeCode(SqlTypes.JSON)
+    private String deliveryPreference;
+
+    @Column(name = "status", length = 20, nullable = false)
+    @Enumerated(EnumType.STRING)
+    private JobStatus status;
+
+    @Column(name = "failure_reason", columnDefinition = "TEXT")
+    private String failureReason;
+
+    @Column(name = "result_id")
+    private java.util.UUID resultId;
+
+    @Column(name = "started_at")
+    private Instant startedAt;
+
+    @Column(name = "completed_at")
+    private Instant completedAt;
+
+    public enum ChannelRequested {
+        AUTO, SYNC, ASYNC
+    }
+
+    public enum ChannelResolved {
+        SYNC, ASYNC
+    }
+
+    public enum JobStatus {
+        PENDING, RESOLVING_DATA, PROCESSING, RENDERING,
+        AWAITING_RETRY, DEAD_LETTER, SUCCESS, FAILED, CANCELLED, CANCEL_REQUESTED
+    }
+}
+</file>
+
+<file path="entity/ReportResultEntity.java">
+package com.reportplatform.core.job.entity;
+
+import com.reportplatform.core.common.base.BaseEntity;
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
+
+import java.time.Instant;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@EqualsAndHashCode(callSuper = true)
+@Entity
+@Table(name = "report_result")
+public class ReportResultEntity extends BaseEntity {
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "job_id", nullable = false, unique = true)
+    private ReportJobEntity job;
+
+    @Column(name = "storage_key", length = 512, nullable = false)
+    private String storageKey;
+
+    @Column(name = "output_format", length = 8, nullable = false)
+    private String outputFormat;
+
+    @Column(name = "file_size_bytes", nullable = false)
+    private Long fileSizeBytes;
+
+    @Column(name = "checksum", length = 64)
+    private String checksum;
+
+    @Column(name = "status", length = 16, nullable = false)
+    @Enumerated(EnumType.STRING)
+    private ResultStatus status;
+
+    @Column(name = "ttl_expires_at", nullable = false)
+    private Instant ttlExpiresAt;
+
+    public enum ResultStatus {
+        AVAILABLE, EXPIRED
+    }
+}
+</file>
+
+<file path="entity/RetryAttemptEntity.java">
+package com.reportplatform.core.job.entity;
+
+import com.reportplatform.core.common.base.BaseEntity;
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
+
+import java.time.Instant;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@EqualsAndHashCode(callSuper = true)
+@Entity
+@Table(name = "retry_attempt")
+public class RetryAttemptEntity extends BaseEntity {
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "job_id", nullable = false)
+    private ReportJobEntity job;
+
+    @Column(name = "attempt_type", length = 16, nullable = false)
+    @Enumerated(EnumType.STRING)
+    private AttemptType attemptType;
+
+    @Column(name = "attempt_number", nullable = false)
+    private Short attemptNumber;
+
+    @Column(name = "error_code", length = 32)
+    private String errorCode;
+
+    @Column(name = "error_message", columnDefinition = "TEXT")
+    private String errorMessage;
+
+    @Column(name = "attempted_at", nullable = false)
+    private Instant attemptedAt;
+
+    @Column(name = "next_retry_at")
+    private Instant nextRetryAt;
+
+    public enum AttemptType {
+        PULL, PUSH, WEBHOOK, STORAGE_UPLOAD
+    }
+}
+</file>
+
+<file path="repository/DeadLetterRepository.java">
+package com.reportplatform.core.job.repository;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import com.reportplatform.core.job.entity.DeadLetterRecordEntity;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface DeadLetterRepository extends JpaRepository<DeadLetterRecordEntity, UUID> {
+
+    Optional<DeadLetterRecordEntity> findByJobId(UUID jobId);
+
+    @Query("SELECT dl FROM DeadLetterRecordEntity dl WHERE dl.status = :status")
+    Page<DeadLetterRecordEntity> findByStatus(@Param("status") DeadLetterRecordEntity.DeadLetterStatus status,
+            Pageable pageable);
+
+    @Query("SELECT COUNT(dl) > 0 FROM DeadLetterRecordEntity dl WHERE dl.job.id = :jobId AND dl.status = 'PENDING_REVIEW'")
+    boolean hasPendingReview(@Param("jobId") UUID jobId);
+}
+</file>
+
+<file path="repository/JobStatusHistoryRepository.java">
+package com.reportplatform.core.job.repository;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import com.reportplatform.core.job.entity.JobStatusHistoryEntity;
+import java.util.UUID;
+
+public interface JobStatusHistoryRepository extends JpaRepository<JobStatusHistoryEntity, UUID> {
+}
+</file>
+
+<file path="repository/ReportJobRepository.java">
+package com.reportplatform.core.job.repository;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import com.reportplatform.core.job.entity.ReportJobEntity;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface ReportJobRepository extends JpaRepository<ReportJobEntity, UUID> {
+
+    @Query("SELECT j FROM ReportJobEntity j WHERE j.tenant.id = :tenantId AND j.status != 'CANCELLED'")
+    Page<ReportJobEntity> findActiveByTenant(@Param("tenantId") UUID tenantId, Pageable pageable);
+
+    @Query("SELECT CASE WHEN COUNT(j) > 0 THEN true ELSE false END FROM ReportJobEntity j " +
+            "WHERE j.tenant.id = :tenantId AND j.status IN ('PENDING', 'RESOLVING_DATA', 'PROCESSING', 'RENDERING', 'AWAITING_RETRY')")
+    boolean existsActiveByTenant(@Param("tenantId") UUID tenantId);
+
+    @Query("SELECT j FROM ReportJobEntity j WHERE j.correlationId = :correlationId AND j.status = 'RESOLVING_DATA'")
+    Optional<ReportJobEntity> findWaitingByCorrelationId(@Param("correlationId") String correlationId);
+
+    @Query("SELECT j FROM ReportJobEntity j WHERE j.id = :id AND j.tenant.id = :tenantId")
+    Optional<ReportJobEntity> findByIdAndTenantId(@Param("id") UUID id, @Param("tenantId") UUID tenantId);
+
+    @Query("SELECT j FROM ReportJobEntity j WHERE j.status = 'AWAITING_RETRY' AND j.updatedAt <= :now")
+    Page<ReportJobEntity> findAwaitingRetry(@Param("now") Instant now, Pageable pageable);
+
+    @Query("SELECT j FROM ReportJobEntity j WHERE " +
+            "(:tenantId IS NULL OR j.tenant.id = :tenantId) AND " +
+            "(:reportCode IS NULL OR j.reportDefinitionVersion.reportDefinition.reportCode = :reportCode) AND " +
+            "(:status IS NULL OR j.status = :status) AND " +
+            "(:from IS NULL OR j.createdAt >= :from) AND " +
+            "(:to IS NULL OR j.createdAt <= :to)")
+    Page<ReportJobEntity> findWithFilters(
+            @Param("tenantId") UUID tenantId,
+            @Param("reportCode") String reportCode,
+            @Param("status") ReportJobEntity.JobStatus status,
+            @Param("from") Instant from,
+            @Param("to") Instant to,
+            Pageable pageable);
+
+    @Query("SELECT COUNT(j) FROM ReportJobEntity j WHERE j.tenant.id = :tenantId AND j.status IN ('PENDING', 'PROCESSING', 'RENDERING')")
+    long countActiveByTenant(@Param("tenantId") UUID tenantId);
+
+    @Query("SELECT COUNT(j) FROM ReportJobEntity j WHERE j.tenant.id = :tenantId AND j.createdAt >= :startOfDay")
+    long countByTenantAndCreatedAfter(@Param("tenantId") UUID tenantId, @Param("startOfDay") Instant startOfDay);
+}
+</file>
+
+<file path="repository/ReportResultRepository.java">
+package com.reportplatform.core.job.repository;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import com.reportplatform.core.job.entity.ReportResultEntity;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface ReportResultRepository extends JpaRepository<ReportResultEntity, UUID> {
+
+    Optional<ReportResultEntity> findByJobId(UUID jobId);
+
+    @Modifying
+    @Query("UPDATE ReportResultEntity rr SET rr.status = 'EXPIRED' WHERE rr.ttlExpiresAt < :now")
+    void markExpired(@Param("now") Instant now);
+}
+</file>
+
+<file path="repository/RetryAttemptRepository.java">
+package com.reportplatform.core.job.repository;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+import com.reportplatform.core.job.entity.RetryAttemptEntity;
+import java.util.UUID;
+
+public interface RetryAttemptRepository extends JpaRepository<RetryAttemptEntity, UUID> {
+
+    @Modifying
+    @Query("DELETE FROM RetryAttemptEntity ra WHERE ra.job.id = :jobId AND ra.attemptType = :type")
+    void resetCounter(@Param("jobId") UUID jobId, @Param("type") RetryAttemptEntity.AttemptType type);
+}
+</file>
+
+<file path="scheduler/JobRetryScheduler.java">
+package com.reportplatform.core.job.scheduler;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+import com.reportplatform.core.job.repository.ReportJobRepository;
+import com.reportplatform.core.job.repository.RetryAttemptRepository;
+
+@Component
+@Slf4j
+@RequiredArgsConstructor
+public class JobRetryScheduler {
+
+    private final ReportJobRepository reportJobRepository;
+    private final RetryAttemptRepository retryAttemptRepository;
+    // private final DataResolutionService dataResolutionService;
+    // private final RenderService renderService;
+
+    /*
+     * FUNCTION: JobRetryScheduler.pollAwaitingRetry() [fixedDelay=5000ms]
+     * 
+     * STEPS:
+     * 1. Fetch page of jobs where status=AWAITING_RETRY and updatedAt <= now()
+     * (updatedAt used as proxy for nextRetryAt — next retry time was set at
+     * transition)
+     * 2. For each job: call retryService.executeImmediately(job,
+     * lastAttempt.attemptType)
+     * 3. Log count processed at DEBUG level
+     * 
+     * EXCEPTIONS:
+     * - Log and swallow per-job exceptions to protect the scheduler loop
+     */
+    @Scheduled(fixedDelay = 5000)
+    @Transactional
+    public void pollAwaitingRetry() {
+        throw new UnsupportedOperationException("pending");
+    }
+}
+</file>
+
+<file path="scheduler/ResultCleanupScheduler.java">
+package com.reportplatform.core.job.scheduler;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.reportplatform.core.job.repository.ReportResultRepository;
+
+@Component
+@Slf4j
+@RequiredArgsConstructor
+public class ResultCleanupScheduler {
+
+    private final ReportResultRepository reportResultRepository;
+    // private final StorageService storageService;
+
+    /*
+     * FUNCTION: ResultCleanupScheduler.cleanupExpiredResults() [daily 2 AM]
+     * 
+     * STEPS:
+     * 1. Call reportResultRepository.markExpired(Instant.now())
+     * → bulk UPDATE report_result SET status='EXPIRED' WHERE ttl_expires_at < now
+     * 2. Log count of rows updated at INFO level
+     * (StorageService.delete() is comment-out — placeholder when infra is ready)
+     * 
+     * EXCEPTIONS:
+     * - Log and swallow errors
+     */
+    @Scheduled(cron = "0 0 2 * * *") // Daily at 2 AM
+    @Transactional
+    public void cleanupExpiredResults() {
+        throw new UnsupportedOperationException("pending");
+    }
+}
+</file>
+
+<file path="service/ChannelDecisionService.java">
+package com.reportplatform.core.job.service;
+
+import com.reportplatform.core.job.dto.GenerateReportRequest;
+import com.reportplatform.core.job.entity.ReportJobEntity;
+import com.reportplatform.core.reportdefinition.entity.ReportDefinitionVersionEntity;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+@Service
+@RequiredArgsConstructor
+public class ChannelDecisionService {
+
+    // private final PlatformConfigService platformConfigService;
+
+    /**
+     * FUNCTION: decide(ReportDefinitionVersionEntity version, GenerateReportRequest
+     * request)
+     * 
+     * PRE-CONDITIONS:
+     * - request.channelRequested == AUTO (caller must enforce this; if SYNC/ASYNC,
+     * caller bypasses this method)
+     * - version is not null
+     * 
+     * STEPS:
+     * 1. Signal 1: if request.expectedRecordCount > configured threshold (default
+     * 1000) → return KAFKA, reason="HIGH_RECORD_COUNT"
+     * 2. Signal 2: if version.templateComplexity == HIGH or version.subReportCount
+     * > 3 → return KAFKA, reason="COMPLEX_TEMPLATE"
+     * 3. Signal 3: if request.clientTimeoutMs < estimated render time (default
+     * 5000ms) → return KAFKA, reason="CLIENT_TIMEOUT_TOO_SHORT"
+     * 4. Signal 4: if version.channelDefault == ASYNC → return KAFKA,
+     * reason="DEFINITION_DEFAULT_ASYNC"
+     * 5. Signal 5 (fallback): return HTTP, reason="DEFAULT_SYNC"
+     * 
+     * POST-CONDITIONS:
+     * - Returns a ChannelDecisionResult(channel, reason) — never null
+     * 
+     * EXCEPTIONS:
+     * - None
+     */
+    public ChannelDecisionResult decide(ReportDefinitionVersionEntity version, GenerateReportRequest request) {
+        throw new UnsupportedOperationException("pending");
+    }
+
+    public static class ChannelDecisionResult {
+        public final ReportJobEntity.ChannelResolved channel;
+        public final String reason;
+
+        public ChannelDecisionResult(ReportJobEntity.ChannelResolved channel, String reason) {
+            this.channel = channel;
+            this.reason = reason;
+        }
+    }
+}
+</file>
+
+<file path="service/DataResolutionService.java">
+package com.reportplatform.core.job.service;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import com.reportplatform.core.incomingdata.IncomingDataRepository;
+import com.reportplatform.core.job.entity.ReportJobEntity;
+import com.reportplatform.core.job.repository.ReportJobRepository;
+
+@Service
+@RequiredArgsConstructor
+public class DataResolutionService {
+
+    private final IncomingDataRepository incomingDataRepository;
+    private final ReportJobRepository reportJobRepository;
+    // private final PullCallbackClient pullCallbackClient;
+    // private final RetryService retryService;
+
+    /**
+     * FUNCTION: resolve(ReportJobEntity job)
+     * 
+     * PRE-CONDITIONS:
+     * - job.status == PENDING
+     * - job has a valid correlationId or provider with PULL capability
+     * 
+     * STEPS:
+     * 1. Transition job to RESOLVING_DATA via jobService.transitionStatus()
+     * 2. If job.correlationId is non-null: query
+     * incomingDataRepository.findWaitingByCorrelationId()
+     * → if found: call markResolved(job, incomingData.payload) and return
+     * 3. If provider is configured for PULL: invoke pullCallbackClient.pull(job)
+     * → on success: call markResolved(job, response.payload)
+     * → on transient failure: call retryService.scheduleRetry(job, PULL, exception)
+     * 4. If no correlationId and no PULL provider: transition job to RESOLVING_DATA
+     * (waits for Provider to push data matching the correlationId)
+     * 
+     * POST-CONDITIONS:
+     * - Job is either PROCESSING (data found) or RESOLVING_DATA/AWAITING_RETRY
+     * (data pending)
+     * 
+     * EXCEPTIONS:
+     * - None thrown — all errors routed through retryService
+     */
+    public void resolve(ReportJobEntity job) {
+        throw new UnsupportedOperationException("pending");
+    }
+
+    /**
+     * FUNCTION: markResolved(ReportJobEntity job, String data)
+     * 
+     * PRE-CONDITIONS:
+     * - job is not null
+     * - data is a valid JSON string (payload)
+     * 
+     * STEPS:
+     * 1. Call incomingDataRepository.markResolved(dataId, job)
+     * to set claimedByJob on the incoming_data row
+     * 2. Transition job to PROCESSING via jobService.transitionStatus(job,
+     * PROCESSING, SYSTEM, null)
+     * 
+     * POST-CONDITIONS:
+     * - IncomingData row is claimed, job.status == PROCESSING
+     * 
+     * EXCEPTIONS:
+     * - None
+     */
+    @Transactional
+    public void markResolved(ReportJobEntity job, String data) {
+        throw new UnsupportedOperationException("pending");
+    }
+}
+</file>
+
+<file path="service/DeadLetterService.java">
+package com.reportplatform.core.job.service;
+
+import com.reportplatform.core.common.response.PageResponse;
+import com.reportplatform.core.job.dto.DeadLetterSummaryResponse;
+import com.reportplatform.core.job.dto.DiscardDeadLetterResponse;
+import com.reportplatform.core.job.dto.RetryDeadLetterResponse;
+import com.reportplatform.core.job.entity.DeadLetterRecordEntity;
+import com.reportplatform.core.job.repository.DeadLetterRepository;
+import com.reportplatform.core.job.repository.ReportJobRepository;
+import com.reportplatform.core.job.repository.RetryAttemptRepository;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+public class DeadLetterService {
+
+    private final DeadLetterRepository deadLetterRepository;
+    private final ReportJobRepository reportJobRepository;
+    private final RetryAttemptRepository retryAttemptRepository;
+    // private final AuditLogService auditLogService;
+    // private final RetryService retryService;
+
+    /**
+     * FUNCTION: listDeadLetters(status, page, pageSize)
+     * 
+     * PRE-CONDITIONS:
+     * - page >= 0, pageSize >= 1
+     * - status is optional (null = return all statuses)
+     * 
+     * STEPS:
+     * 1. Build Pageable ordered by createdAt DESC
+     * 2. If status is null: call deadLetterRepository.findAll(pageable)
+     * Else: call deadLetterRepository.findByStatus(status, pageable)
+     * 3. Map each DeadLetterRecordEntity → DeadLetterSummaryResponse
+     * 4. Wrap in PageResponse and return
+     * 
+     * POST-CONDITIONS:
+     * - Read-only, no state change
+     * 
+     * EXCEPTIONS:
+     * - None
+     */
+    public PageResponse<DeadLetterSummaryResponse> listDeadLetters(DeadLetterRecordEntity.DeadLetterStatus status,
+            int page, int pageSize) {
+        throw new UnsupportedOperationException("pending");
+    }
+
+    /**
+     * FUNCTION: retryDeadLetter(UUID dlqId)
+     * 
+     * PRE-CONDITIONS:
+     * - dlqId exists
+     * - Dead letter status is PENDING_REVIEW
+     * 
+     * STEPS:
+     * 1. Find DeadLetterRecordEntity by dlqId → throw BusinessException(DLQ_001,
+     * 404) if absent
+     * 2. Check status == PENDING_REVIEW → throw BusinessException(DLQ_002, 409) if
+     * not
+     * 3. Reset retry counter: retryAttemptRepository.resetCounter(job.id,
+     * deadLetter.failedStep)
+     * 4. Mark dead letter status = RETRIED, save
+     * 5. Transition job to AWAITING_RETRY
+     * 6. Call retryService.executeImmediately(job, deadLetter.failedStep)
+     * 7. Record audit log: action="DLQ_RETRIED", actorType=ADMIN,
+     * targetEntityId=job.id
+     * 
+     * POST-CONDITIONS:
+     * - DeadLetterRecord.status == RETRIED
+     * - Job re-enters pipeline
+     * 
+     * EXCEPTIONS:
+     * - DLQ_001: Dead letter not found → 404 NOT_FOUND
+     * - DLQ_002: Already resolved → 409 CONFLICT
+     */
+    @Transactional
+    public RetryDeadLetterResponse retryDeadLetter(UUID dlqId) {
+        throw new UnsupportedOperationException("pending");
+    }
+
+    /**
+     * FUNCTION: discardDeadLetter(UUID dlqId, String discardReason)
+     * 
+     * PRE-CONDITIONS:
+     * - dlqId exists
+     * - Dead letter status is PENDING_REVIEW
+     * - discardReason is not blank (enforced by @NotBlank on request)
+     * 
+     * STEPS:
+     * 1. Find DeadLetterRecordEntity by dlqId → throw BusinessException(DLQ_003,
+     * 404) if absent
+     * 2. Check status == PENDING_REVIEW → throw BusinessException(DLQ_003, 409
+     * ALREADY_RESOLVED) if not
+     * 3. Transition job to FAILED via jobService.transitionStatus()
+     * 4. Update dead letter: status=DISCARDED, discardReason=reason,
+     * resolvedAt=now()
+     * 5. Record audit log: action="DLQ_DISCARDED", actorType=ADMIN,
+     * targetEntityId=job.id
+     * 
+     * POST-CONDITIONS:
+     * - Job.status == FAILED (terminal)
+     * - DeadLetterRecord.status == DISCARDED
+     * 
+     * EXCEPTIONS:
+     * - DLQ_003: Not found or already resolved → 404 / 409
+     */
+    @Transactional
+    public DiscardDeadLetterResponse discardDeadLetter(UUID dlqId, String discardReason) {
+        throw new UnsupportedOperationException("pending");
+    }
+}
+</file>
+
+<file path="service/JobQueryService.java">
+package com.reportplatform.core.job.service;
+
+import com.reportplatform.core.common.response.PageResponse;
+import com.reportplatform.core.job.dto.JobSummaryResponse;
+import com.reportplatform.core.job.repository.ReportJobRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import java.time.Instant;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+public class JobQueryService {
+
+    private final ReportJobRepository reportJobRepository;
+
+    /**
+     * FUNCTION: listJobs(tenantId, reportCode, status, from, to, page, pageSize)
+     * 
+     * PRE-CONDITIONS:
+     * - page >= 0, pageSize >= 1
+     * - status string must be a valid JobStatus enum value if provided (null = no
+     * filter)
+     * - All filters are optional
+     * 
+     * STEPS:
+     * 1. Parse status string → JobStatus enum if non-null; if invalid value throw
+     * BusinessException(JOB_014, 400 BAD_REQUEST)
+     * 2. Build Pageable ordered by createdAt DESC
+     * 3. Call reportJobRepository.findWithFilters(tenantId, reportCode,
+     * parsedStatus, from, to, pageable)
+     * 4. Map each ReportJobEntity → JobSummaryResponse (tenantId from
+     * job.getTenant().getId())
+     * 5. Wrap in PageResponse and return
+     * 
+     * POST-CONDITIONS:
+     * - Read-only, no state change
+     * 
+     * EXCEPTIONS:
+     * - JOB_014: Invalid status value → 400 BAD_REQUEST
+     */
+    public PageResponse<JobSummaryResponse> listJobs(UUID tenantId, String reportCode,
+            String status, Instant from, Instant to,
+            int page, int pageSize) {
+        throw new UnsupportedOperationException("pending");
+    }
+}
+</file>
+
+<file path="service/JobService.java">
+package com.reportplatform.core.job.service;
+
+import com.reportplatform.core.consumer.ConsumerRepository;
+import com.reportplatform.core.incomingdata.IncomingDataRepository;
+import com.reportplatform.core.job.dto.CancelJobResponse;
+import com.reportplatform.core.job.dto.DownloadUrlResponse;
+import com.reportplatform.core.job.dto.GenerateReportRequest;
+import com.reportplatform.core.job.dto.GenerateReportResponse;
+import com.reportplatform.core.job.dto.JobStatusResponse;
+import com.reportplatform.core.job.dto.JobSummaryResponse;
+import com.reportplatform.core.job.entity.JobStatusHistoryEntity;
+import com.reportplatform.core.job.entity.ReportJobEntity;
+import com.reportplatform.core.job.repository.DeadLetterRepository;
+import com.reportplatform.core.job.repository.JobStatusHistoryRepository;
+import com.reportplatform.core.job.repository.ReportJobRepository;
+import com.reportplatform.core.job.repository.ReportResultRepository;
+import com.reportplatform.core.job.repository.RetryAttemptRepository;
+import com.reportplatform.core.provider.ProviderRepository;
+import com.reportplatform.core.reportdefinition.repository.ReportDefinitionRepository;
+import com.reportplatform.core.reportdefinition.repository.ReportDefinitionVersionRepository;
+import com.reportplatform.core.tenant.TenantRepository;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+public class JobService {
+
+    private final ReportJobRepository reportJobRepository;
+    private final JobStatusHistoryRepository statusHistoryRepository;
+    private final ReportResultRepository reportResultRepository;
+    private final RetryAttemptRepository retryAttemptRepository;
+    private final DeadLetterRepository deadLetterRepository;
+    private final ReportDefinitionRepository reportDefinitionRepository;
+    private final ReportDefinitionVersionRepository versionRepository;
+    private final ProviderRepository providerRepository;
+    private final TenantRepository tenantRepository;
+    private final ConsumerRepository consumerRepository;
+    private final IncomingDataRepository incomingDataRepository;
+    // private final QuotaService quotaService;
+    // private final ChannelDecisionService channelDecisionService;
+    // private final DataResolutionService dataResolutionService;
+    // private final RenderService renderService;
+    // private final RetryService retryService;
+    // private final AuditLogService auditLogService;
+    // private final StorageService storageService;
+
+    /**
+     * FUNCTION: generateReport(GenerateReportRequest request)
+     * [Complex orchestrator — infra deps comment-out, implement as far as possible]
+     * 
+     * PRE-CONDITIONS:
+     * - Consumer API key is valid and active
+     * - Tenant status is ACTIVE
+     * - Quota not exceeded
+     * - Report definition exists and is active
+     * - Cross-tenant permission exists if applicable
+     * - Params validate against schema
+     *
+     * STEPS:
+     * 1. Resolve ConsumerRegistrationEntity by apiKeyHash → throw
+     * BusinessException(JOB_001, 401)
+     * 2. Load TenantEntity; check status == ACTIVE → throw
+     * BusinessException(JOB_002, 403)
+     * 3. Check quota via quotaService.checkAndIncrement(tenantId) → throw
+     * BusinessException(JOB_003, 429)
+     * 4. Resolve active ReportDefinitionVersionEntity by reportCode + version →
+     * throw BusinessException(JOB_004, 404)
+     * 5. If reportDefinition.tenantId != consumer.tenantId: verify sharepermission
+     * → throw BusinessException(JOB_005, 403)
+     * 6. Validate request.params against version.schemaJson → throw
+     * BusinessException(JOB_006, 400)
+     * 7. Decide channel: if request.channelRequested == AUTO →
+     * channelDecisionService.decide(); else use requested
+     * 8. Build and persist ReportJobEntity via createJob()
+     * 9. If channel == SYNC: call dataResolutionService.resolve(job) →
+     * renderService.render(job) → return 200 with result URL
+     * 10. If channel == ASYNC: submit via asyncJobDispatcher.submit(job) → return
+     * 202 with statusCheckUrl
+     *
+     * POST-CONDITIONS:
+     * - Job created; either completed (SYNC) or queued (ASYNC)
+     *
+     * EXCEPTIONS:
+     * - JOB_001: Invalid API key (401 UNAUTHORIZED)
+     * - JOB_002: Tenant suspended (403 TENANT_SUSPENDED)
+     * - JOB_003: Rate limit exceeded (429 RATE_LIMIT_EXCEEDED)
+     * - JOB_004: Report definition not found (404 NOT_FOUND)
+     * - JOB_005: Cross-tenant access denied (403 FORBIDDEN)
+     * - JOB_006: Invalid params (400 INVALID_PARAMS)
+     * - JOB_007: Render failed (422 RENDER_FAILED)
+     */
+    @Transactional
+    public GenerateReportResponse generateReport(GenerateReportRequest request) {
+        throw new UnsupportedOperationException("pending");
+    }
+
+    /**
+     * FUNCTION: getJobStatus(UUID reportRequestId)
+     * 
+     * PRE-CONDITIONS:
+     * - Consumer API key is valid
+     * - Job exists
+     * - Job belongs to the consumer's tenant
+     *
+     * STEPS:
+     * 1. Resolve consumer via apiKey → throw BusinessException(JOB_001, 401)
+     * 2. Find job by reportRequestId → throw BusinessException(JOB_008, 404)
+     * 3. Verify job.tenant == consumer.tenant → throw BusinessException(JOB_009,
+     * 403)
+     * 4. If job.status == SUCCESS: fetch ReportResultEntity, regenerate presigned
+     * URL if ttlExpiresAt within 5 min
+     * 5. If job.status == DEAD_LETTER: include deadLetterRecord info
+     * 6. Map to JobStatusResponse and return
+     *
+     * POST-CONDITIONS:
+     * - Job status is returned with all relevant data
+     *
+     * EXCEPTIONS:
+     * - JOB_008: Job not found (404 NOT_FOUND)
+     * - JOB_009: Access denied (403 FORBIDDEN)
+     */
+    public JobStatusResponse getJobStatus(UUID reportRequestId) {
+        throw new UnsupportedOperationException("pending");
+    }
+
+    /**
+     * FUNCTION: cancelJob(UUID reportRequestId)
+     * 
+     * PRE-CONDITIONS:
+     * - Consumer API key is valid
+     * - Job exists
+     * - Job belongs to consumer's tenant
+     * - Job is in cancellable status (PENDING, RESOLVING_DATA, AWAITING_RETRY)
+     *
+     * STEPS:
+     * 1. Resolve consumer via apiKey → throw BusinessException(JOB_001, 401)
+     * 2. Find job → throw BusinessException(JOB_008, 404)
+     * 3. Verify tenant → throw BusinessException(JOB_009, 403)
+     * 4. Check job.status ∈ {PENDING, RESOLVING_DATA, AWAITING_RETRY}
+     * → throw BusinessException(JOB_010, 409) if not cancellable
+     * 5. If AWAITING_RETRY: cancel nextRetryAt (set to past or delete pending
+     * attempt)
+     * 6. Transition status to CANCELLED
+     * 7. Record audit log: action="JOB_CANCELLED", actorType=CONSUMER
+     *
+     * POST-CONDITIONS:
+     * - Job status is CANCELLED
+     * - Status history entry is recorded
+     *
+     * EXCEPTIONS:
+     * - JOB_010: Job not cancellable (409 JOB_NOT_CANCELLABLE)
+     */
+    @Transactional
+    public CancelJobResponse cancelJob(UUID reportRequestId) {
+        throw new UnsupportedOperationException("pending");
+    }
+
+    /**
+     * FUNCTION: refreshDownloadUrl(UUID reportRequestId)
+     * 
+     * PRE-CONDITIONS:
+     * - Consumer API key is valid
+     * - Job exists
+     * - Job belongs to consumer's tenant
+     * - Job status is SUCCESS
+     * - Result exists and is not expired
+     *
+     * STEPS:
+     * 1. Resolve consumer via apiKey → throw BusinessException(JOB_001, 401)
+     * 2. Find job → throw BusinessException(JOB_008, 404)
+     * 3. Verify tenant → throw BusinessException(JOB_009, 403)
+     * 4. Check job.status == SUCCESS → throw BusinessException(JOB_011, 409)
+     * 5. Fetch ReportResultEntity by jobId; check result.status == AVAILABLE and
+     * ttlExpiresAt > now()
+     * → throw BusinessException(JOB_012, 410) if expired
+     * 6. Generate presigned URL (15 min TTL) via
+     * storageService.generatePresignedUrl(result.storageKey, 15min)
+     * 7. Return DownloadUrlResponse{downloadUrl, expiresAt=now+15min}
+     *
+     * POST-CONDITIONS:
+     * - New presigned URL is generated
+     *
+     * EXCEPTIONS:
+     * - JOB_011: Result not ready (409 RESULT_NOT_READY)
+     * - JOB_012: Result expired (410 RESULT_EXPIRED)
+     */
+    public DownloadUrlResponse refreshDownloadUrl(UUID reportRequestId) {
+        throw new UnsupportedOperationException("pending");
+    }
+
+    /**
+     * FUNCTION: forceCancelJob(UUID jobId, String reason)
+     * 
+     * PRE-CONDITIONS:
+     * - Admin user has SUPER_ADMIN role
+     * - Job exists
+     * - Job is not in terminal status
+     *
+     * STEPS:
+     * 1. Find job → throw BusinessException(JOB_013, 404) if absent
+     * 2. Check job.status not in terminal set {SUCCESS, FAILED, CANCELLED}
+     * → throw BusinessException(JOB_013, 409 JOB_ALREADY_TERMINAL)
+     * 3. If job.status ∈ {PROCESSING, RENDERING}: log warning — infra kill hook
+     * (placeholder for future task management)
+     * 4. If job.status == AWAITING_RETRY: delete pending retry attempt
+     * 5. Transition status to CANCELLED with actorType=ADMIN, reason=reason
+     * 6. Record audit log: action="JOB_FORCE_CANCELLED", actorType=ADMIN
+     *
+     * 
+     * POST-CONDITIONS:
+     * - Job status is CANCELLED
+     * - Active render task is killed
+     *
+     * EXCEPTIONS:
+     * - JOB_013: Job already in terminal status (409 JOB_ALREADY_TERMINAL)
+     */
+    @Transactional
+    public JobSummaryResponse forceCancelJob(UUID jobId, String reason) {
+        throw new UnsupportedOperationException("pending");
+    }
+
+    /**
+     * FUNCTION: createJob(ReportJobEntity job)
+     * 
+     * PRE-CONDITIONS:
+     * - job.tenant, job.reportDefinitionVersion, job.params are non-null
+     * - job.status will be set here (caller should not pre-set it)
+     * 
+     * STEPS:
+     * 1. Set job.status = PENDING
+     * 2. Save via reportJobRepository.save(job)
+     * 3. Record initial status history: fromStatus=null, toStatus=PENDING,
+     * actorType=SYSTEM
+     * 
+     * POST-CONDITIONS:
+     * - Job persisted with status PENDING
+     * - First status history entry recorded
+     * 
+     * EXCEPTIONS:
+     * - None
+     */
+    @Transactional
+    public ReportJobEntity createJob(ReportJobEntity job) {
+        throw new UnsupportedOperationException("pending");
+    }
+
+    /**
+     * FUNCTION: transitionStatus(ReportJobEntity job, JobStatus newStatus,
+     * ActorType actorType, String reason)
+     * 
+     * PRE-CONDITIONS:
+     * - job is a managed entity (within a transaction)
+     * - newStatus is a valid forward transition from job.currentStatus
+     * 
+     * STEPS:
+     * 1. Validate transition is allowed using a whitelist map:
+     * PENDING → [RESOLVING_DATA, PROCESSING, CANCELLED]
+     * RESOLVING_DATA → [PROCESSING, AWAITING_RETRY, DEAD_LETTER, CANCEL_REQUESTED]
+     * PROCESSING → [RENDERING, AWAITING_RETRY, DEAD_LETTER, CANCEL_REQUESTED]
+     * RENDERING → [SUCCESS, AWAITING_RETRY, DEAD_LETTER]
+     * AWAITING_RETRY → [RESOLVING_DATA, PROCESSING, DEAD_LETTER, CANCELLED]
+     * CANCEL_REQUESTED → [CANCELLED]
+     * DEAD_LETTER → [AWAITING_RETRY, FAILED]
+     * → if transition not allowed throw BusinessException(JOB_015, 409
+     * INVALID_STATUS_TRANSITION)
+     * 2. Record fromStatus = job.status
+     * 3. Set job.status = newStatus
+     * 4. If newStatus is terminal (SUCCESS, FAILED, CANCELLED): set job.completedAt
+     * = now()
+     * 5. If newStatus == PROCESSING and job.startedAt is null: set job.startedAt =
+     * now()
+     * 6. Save job
+     * 7. Persist JobStatusHistoryEntity(job, fromStatus, newStatus, actorType,
+     * reason)
+     * 
+     * POST-CONDITIONS:
+     * - job.status updated, completedAt/startedAt set when applicable
+     * - Status history row written
+     * 
+     * EXCEPTIONS:
+     * - JOB_015: Invalid status transition → 409 CONFLICT
+     */
+    @Transactional
+    public void transitionStatus(ReportJobEntity job, ReportJobEntity.JobStatus newStatus,
+            JobStatusHistoryEntity.ActorType actorType, String reason) {
+        throw new UnsupportedOperationException("pending");
+    }
+}
+</file>
+
+<file path="service/RenderService.java">
+package com.reportplatform.core.job.service;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import com.reportplatform.core.job.entity.ReportJobEntity;
+import com.reportplatform.core.job.repository.ReportJobRepository;
+import com.reportplatform.core.job.repository.ReportResultRepository;
+
+@Service
+@RequiredArgsConstructor
+public class RenderService {
+
+    private final ReportJobRepository reportJobRepository;
+    private final ReportResultRepository reportResultRepository;
+    // private final JasperCompileService jasperCompileService;
+    // private final JasperFillService jasperFillService;
+    // private final JasperExportService jasperExportService;
+    // private final StorageService storageService;
+
+    /**
+     * PRE-CONDITIONS:
+     * - Job exists with data resolved
+     * - Template exists and compiles
+     *
+     * STEP 1: Transition job to RENDERING
+     * STEP 2: Compile template (use cache if checksum unchanged)
+     * STEP 3: Fill report with data
+     * STEP 4: Export to output format
+     * STEP 5: Upload result to object storage
+     * STEP 6: Save report_result with TTL
+     * STEP 7: Transition job to SUCCESS
+     * STEP 8: Send webhook if configured
+     *
+     * POST-CONDITIONS:
+     * - Result is stored in object storage
+     * - Job status is SUCCESS
+     *
+     * EXCEPTIONS:
+     * - RENDER_001: Compile failed (422 RENDER_FAILED)
+     * - RENDER_002: Fill failed (422 RENDER_FAILED)
+     * - RENDER_003: Export failed (422 RENDER_FAILED)
+     * - RENDER_004: Storage upload failed -> triggers retry
+     */
+    @Transactional
+    public void render(ReportJobEntity job) {
+        throw new UnsupportedOperationException("pending");
+    }
+}
+</file>
+
+<file path="service/RetryService.java">
+package com.reportplatform.core.job.service;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import com.reportplatform.core.job.entity.ReportJobEntity;
+import com.reportplatform.core.job.entity.RetryAttemptEntity;
+import com.reportplatform.core.job.repository.DeadLetterRepository;
+import com.reportplatform.core.job.repository.ReportJobRepository;
+import com.reportplatform.core.job.repository.RetryAttemptRepository;
+
+@Service
+@RequiredArgsConstructor
+public class RetryService {
+
+    private final ReportJobRepository reportJobRepository;
+    private final RetryAttemptRepository retryAttemptRepository;
+    private final DeadLetterRepository deadLetterRepository;
+    // private final DataResolutionService dataResolutionService;
+    // private final RenderService renderService;
+
+    /**
+     * FUNCTION: scheduleRetry(ReportJobEntity job, AttemptType type, Exception
+     * error)
+     * 
+     * PRE-CONDITIONS:
+     * - job is in RESOLVING_DATA or PROCESSING
+     * 
+     * STEPS:
+     * 1. Count existing retry attempts for this job+type
+     * 2. Compute attemptNumber = count + 1
+     * 3. If attemptNumber > MAX_ATTEMPTS (default 3):
+     * a. Create DeadLetterRecordEntity with status PENDING_REVIEW, failedStep=type,
+     * attemptCount
+     * b. Save via deadLetterRepository.save()
+     * c. Transition job to DEAD_LETTER
+     * d. Return (no more retry)
+     * 4. Compute nextRetryAt using exponential backoff: now + (2^attemptNumber *
+     * 5s), capped at 5 minutes
+     * 5. Save RetryAttemptEntity with attemptedAt=now, nextRetryAt, errorCode,
+     * errorMessage
+     * 6. Transition job to AWAITING_RETRY
+     * 
+     * POST-CONDITIONS:
+     * - RetryAttemptEntity recorded
+     * - Job is AWAITING_RETRY or DEAD_LETTER
+     * 
+     * EXCEPTIONS:
+     * - None
+     */
+    @Transactional
+    public void scheduleRetry(ReportJobEntity job, RetryAttemptEntity.AttemptType type, Exception error) {
+        throw new UnsupportedOperationException("pending");
+    }
+
+    /**
+     * FUNCTION: executeImmediately(ReportJobEntity job, AttemptType failedStep)
+     * 
+     * PRE-CONDITIONS:
+     * - job is not null
+     * - failedStep indicates which pipeline stage to re-run
+     * 
+     * STEPS:
+     * 1. If failedStep == PULL or PUSH: transition job to RESOLVING_DATA, call
+     * dataResolutionService.resolve(job)
+     * 2. If failedStep == STORAGE_UPLOAD or WEBHOOK: transition job to RENDERING,
+     * call renderService.render(job)
+     * 
+     * POST-CONDITIONS:
+     * - Job re-enters the appropriate pipeline stage
+     * 
+     * EXCEPTIONS:
+     * - None thrown — failures within resolve/render will self-route to
+     * retryService
+     */
+    @Transactional
+    public void executeImmediately(ReportJobEntity job, RetryAttemptEntity.AttemptType failedStep) {
+        throw new UnsupportedOperationException("pending");
+    }
+}
+</file>
+
+<file path="service/WebhookDeliveryService.java">
+package com.reportplatform.core.job.service;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import com.reportplatform.core.job.entity.ReportJobEntity;
+
+@Service
+@RequiredArgsConstructor
+public class WebhookDeliveryService {
+
+    /**
+     * FUNCTION: sendWebhook(ReportJobEntity job)
+     * 
+     * PRE-CONDITIONS:
+     * - job.status == SUCCESS
+     * - job.deliveryPreference.webhookUrl is non-null
+     * 
+     * STEPS:
+     * 1. Deserialize job.deliveryPreference JSON → DeliveryPreference object
+     * 2. If webhookUrl is blank: return immediately (no-op)
+     * 3. Build webhook payload: {jobId, status, downloadUrl, completedAt}
+     * 4. POST to webhookUrl via httpClient (async, fire-and-forget)
+     * 5. On HTTP error or timeout: log WARN with jobId + webhookUrl, do NOT throw
+     * 
+     * POST-CONDITIONS:
+     * - Delivery attempted; job.status unchanged regardless of outcome
+     * 
+     * EXCEPTIONS:
+     * - None thrown (fire-and-forget, failure logged only)
+     */
+    public void sendWebhook(ReportJobEntity job) {
+        throw new UnsupportedOperationException("pending");
+    }
+}
+</file>
+
+</files>

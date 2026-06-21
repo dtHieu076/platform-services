@@ -19,26 +19,43 @@ public class SharePermissionService {
     // private final AuditLogService auditLogService;
 
     /**
+     * FUNCTION: grantSharePermission(GrantSharePermissionRequest request)
+     * 
      * PRE-CONDITIONS:
-     * - Admin user has SUPER_ADMIN role
-     * - Owner tenant exists
-     * - Target tenant exists
-     * - Permission does not already exist
-     *
-     * STEP 1: Check owner tenant exists -> throw 404 TENANT_NOT_FOUND
-     * STEP 2: Check target tenant exists -> throw 404 TENANT_NOT_FOUND
-     * STEP 3: Check permission doesn't exist -> throw 409 PERMISSION_ALREADY_EXISTS
-     * STEP 4: Create share permission
-     * STEP 5: Record audit log "SHARE_PERMISSION_GRANTED"
-     *
+     * - request.ownerTenantId and targetTenantId are not null (enforced
+     * by @NotNull)
+     * - request.reportCode is not blank (enforced by @NotBlank)
+     * - ownerTenantId != targetTenantId (a tenant sharing with itself is
+     * meaningless)
+     * 
+     * STEPS:
+     * 1. Find owner TenantEntity by request.ownerTenantId via
+     * tenantRepository.findById()
+     * → if absent, throw BusinessException(SHARE_001, 404 NOT_FOUND)
+     * 2. Find target TenantEntity by request.targetTenantId via
+     * tenantRepository.findById()
+     * → if absent, throw BusinessException(SHARE_002, 404 NOT_FOUND)
+     * 3. Check for duplicate: sharePermissionRepository
+     * .existsByOwnerTenantIdAndTargetTenantIdAndReportCode()
+     * → if exists, throw BusinessException(SHARE_003, 409 CONFLICT)
+     * 4. Build and save ReportSharePermissionEntity:
+     * - ownerTenant, targetTenant, reportCode, expiresAt from request
+     * - createdBy = current admin ID from security context (null if unavailable —
+     * soft field)
+     * 5. Record audit log via auditLogService.recordSuccess():
+     * actorType=ADMIN, action="SHARE_PERMISSION_GRANTED",
+     * targetEntityType="share_permission", targetEntityId=saved.id
+     * 6. Map to SharePermissionResponse and return
+     * 
      * POST-CONDITIONS:
-     * - Share permission is created
-     * - Audit log entry is recorded
-     *
+     * - ReportSharePermissionEntity persisted
+     * - Cross-tenant access is immediately effective (checkCrossTenantAccess will
+     * return true)
+     * 
      * EXCEPTIONS:
-     * - SHARE_001: Owner tenant not found (404 NOT_FOUND)
-     * - SHARE_002: Target tenant not found (404 NOT_FOUND)
-     * - SHARE_003: Permission already exists (409 PERMISSION_ALREADY_EXISTS)
+     * - SHARE_001: Owner tenant not found → 404 NOT_FOUND
+     * - SHARE_002: Target tenant not found → 404 NOT_FOUND
+     * - SHARE_003: Permission already exists → 409 CONFLICT
      */
     @Transactional
     public SharePermissionResponse grantSharePermission(GrantSharePermissionRequest request) {
@@ -46,16 +63,23 @@ public class SharePermissionService {
     }
 
     /**
+     * FUNCTION: checkCrossTenantAccess(UUID ownerTenantId, UUID targetTenantId,
+     * String reportCode)
+     * 
      * PRE-CONDITIONS:
-     * - Owner tenant exists
-     * - Target tenant exists
-     * - Report code is specified
-     *
-     * STEP 1: Check if valid permission exists (not expired)
-     * STEP 2: Return true if permission exists, false otherwise
-     *
+     * - All three parameters are non-null (caller responsibility)
+     * 
+     * STEPS:
+     * 1. Delegate directly to sharePermissionRepository.checkCrossTenantAccess()
+     * (repository already handles expiry filter: expiresAt IS NULL OR expiresAt >
+     * CURRENT_TIMESTAMP)
+     * 2. Return the boolean result
+     * 
+     * POST-CONDITIONS:
+     * - Read-only, no state change
+     * 
      * EXCEPTIONS:
-     * - None (returns boolean)
+     * - None
      */
     public boolean checkCrossTenantAccess(UUID ownerTenantId, UUID targetTenantId, String reportCode) {
         throw new UnsupportedOperationException("pending");

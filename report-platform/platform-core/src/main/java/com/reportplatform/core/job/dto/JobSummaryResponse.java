@@ -1,7 +1,8 @@
 package com.reportplatform.core.job.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.reportplatform.core.job.ReportJobEntity;
+import com.reportplatform.core.job.entity.ReportJobEntity;
+
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

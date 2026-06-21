@@ -1,0 +1,311 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+dto/TemplateResponse.java
+dto/TestRenderRequest.java
+dto/TestRenderResponse.java
+ReportTemplateEntity.java
+TemplateController.java
+TemplateRepository.java
+TemplateService.java
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="dto/TemplateResponse.java">
+package com.reportplatform.core.template.dto;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.Instant;
+import java.util.UUID;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class TemplateResponse {
+    private UUID id;
+    private UUID tenantId;
+    private String jrxmlChecksum;
+    private String[] outputFormatsSupported;
+    private Instant createdAt;
+}
+</file>
+
+<file path="dto/TestRenderRequest.java">
+package com.reportplatform.core.template.dto;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import jakarta.validation.constraints.NotNull;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class TestRenderRequest {
+
+    @NotNull(message = "sampleData is required")
+    private JsonNode sampleData;
+
+    private String outputFormat;
+}
+</file>
+
+<file path="dto/TestRenderResponse.java">
+package com.reportplatform.core.template.dto;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.Instant;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class TestRenderResponse {
+    private String previewUrl;
+    private Instant expiresAt;
+}
+</file>
+
+<file path="ReportTemplateEntity.java">
+package com.reportplatform.core.template;
+
+import com.reportplatform.core.common.base.BaseEntity;
+import com.reportplatform.core.tenant.TenantEntity;
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
+
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@EqualsAndHashCode(callSuper = true)
+@Entity
+@Table(name = "report_template")
+public class ReportTemplateEntity extends BaseEntity {
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "tenant_id", nullable = false)
+    private TenantEntity tenant;
+
+    @Column(name = "file_storage_key", length = 512, nullable = false)
+    private String fileStorageKey;
+
+    @Column(name = "jrxml_checksum", length = 64, nullable = false)
+    private String jrxmlChecksum;
+
+    @Column(name = "compiled_cache_key", length = 512)
+    private String compiledCacheKey;
+
+    @Column(name = "output_formats_supported", columnDefinition = "JSONB", nullable = false)
+    @JdbcTypeCode(SqlTypes.JSON)
+    private String[] outputFormatsSupported;
+}
+</file>
+
+<file path="TemplateController.java">
+package com.reportplatform.core.template;
+
+import com.reportplatform.core.common.response.ApiResponse;
+import com.reportplatform.core.template.dto.TemplateResponse;
+import com.reportplatform.core.template.dto.TestRenderRequest;
+import com.reportplatform.core.template.dto.TestRenderResponse;
+
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/v1/admin/templates")
+@RequiredArgsConstructor
+public class TemplateController {
+
+    private final TemplateService templateService;
+
+    @PostMapping
+    @Operation(summary = "Tải lên template JasperReports (.jrxml)")
+    public ResponseEntity<ApiResponse<TemplateResponse>> uploadTemplate(
+            @RequestParam("tenantId") UUID tenantId,
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "outputFormatsSupported", required = false) String[] outputFormatsSupported) {
+        TemplateResponse response = templateService.uploadTemplate(tenantId, file, outputFormatsSupported);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success(response));
+    }
+
+    @PostMapping("/{id}/test-render")
+    @Operation(summary = "Kiểm tra render template với dữ liệu mẫu")
+    public ResponseEntity<ApiResponse<TestRenderResponse>> testRender(
+            @PathVariable UUID id,
+            @Valid @RequestBody TestRenderRequest request) {
+        TestRenderResponse response = templateService.testRender(id, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+}
+</file>
+
+<file path="TemplateRepository.java">
+package com.reportplatform.core.template;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.UUID;
+
+@Repository
+public interface TemplateRepository extends JpaRepository<ReportTemplateEntity, UUID> {
+}
+</file>
+
+<file path="TemplateService.java">
+package com.reportplatform.core.template;
+
+import com.reportplatform.core.template.dto.TemplateResponse;
+import com.reportplatform.core.template.dto.TestRenderRequest;
+import com.reportplatform.core.template.dto.TestRenderResponse;
+import com.reportplatform.core.tenant.TenantRepository;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+public class TemplateService {
+
+    private final TemplateRepository templateRepository;
+    private final TenantRepository tenantRepository;
+    // private final AuditLogService auditLogService;
+    // private final StorageService storageService;
+    // private final JasperCompileService jasperCompileService;
+    // private final JasperFillService jasperFillService;
+    // private final JasperExportService jasperExportService;
+
+    /**
+     * PRE-CONDITIONS:
+     * - Admin user has OPERATOR role or higher
+     * - Tenant exists
+     * - File is well-formed XML
+     * - File size within limit
+     *
+     * STEP 1: Find tenant -> throw 404 TENANT_NOT_FOUND
+     * STEP 2: Validate file is well-formed XML -> throw 400 INVALID_XML
+     * STEP 3: Calculate SHA-256 checksum
+     * STEP 4: Upload file to object storage
+     * STEP 5: Save template entity
+     * STEP 6: Record audit log "TEMPLATE_UPLOADED"
+     *
+     * POST-CONDITIONS:
+     * - Template is saved with storage reference
+     * - Audit log entry is recorded
+     *
+     * EXCEPTIONS:
+     * - TEMPL_001: Tenant not found (404 NOT_FOUND)
+     * - TEMPL_002: Invalid XML file (400 INVALID_XML)
+     * - TEMPL_003: File too large (413 FILE_TOO_LARGE)
+     */
+    @Transactional
+    public TemplateResponse uploadTemplate(UUID tenantId, MultipartFile file, String[] outputFormatsSupported) {
+        throw new UnsupportedOperationException("pending");
+    }
+
+    /**
+     * PRE-CONDITIONS:
+     * - Admin user has OPERATOR role or higher
+     * - Template exists
+     * - Template compiles successfully
+     * - Sample data is valid for render
+     *
+     * STEP 1: Find template -> throw 404 NOT_FOUND
+     * STEP 2: Compile template -> catch COMPILE_FAILED with line/column details
+     * STEP 3: Fill report with sample data -> catch RENDER_FAILED
+     * STEP 4: Export to requested format (default PDF)
+     * STEP 5: Upload temporary file with 15min TTL
+     * STEP 6: Generate presigned URL for preview
+     *
+     * POST-CONDITIONS:
+     * - Preview file is uploaded with 15min TTL
+     * - Presigned URL is returned
+     *
+     * EXCEPTIONS:
+     * - TEMPL_004: Template not found (404 NOT_FOUND)
+     * - TEMPL_005: Compile failed (422 COMPILE_FAILED)
+     * - TEMPL_006: Render failed (422 RENDER_FAILED)
+     */
+    public TestRenderResponse testRender(UUID templateId, TestRenderRequest request) {
+        throw new UnsupportedOperationException("pending");
+    }
+}
+</file>
+
+</files>

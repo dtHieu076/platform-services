@@ -1,0 +1,256 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+AdminAuthController.java
+AdminUserEntity.java
+AdminUserRepository.java
+AdminUserService.java
+dto/AdminLoginRequest.java
+dto/AdminLoginResponse.java
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="AdminAuthController.java">
+package com.reportplatform.core.admin;
+
+import com.reportplatform.core.admin.dto.AdminLoginRequest;
+import com.reportplatform.core.admin.dto.AdminLoginResponse;
+import com.reportplatform.core.common.response.ApiResponse;
+
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/admin/auth")
+@RequiredArgsConstructor
+public class AdminAuthController {
+
+    private final AdminUserService adminUserService;
+
+    @PostMapping("/login")
+    @Operation(summary = "Đăng nhập quản trị viên")
+    public ResponseEntity<ApiResponse<AdminLoginResponse>> login(
+            @Valid @RequestBody AdminLoginRequest request) {
+        AdminLoginResponse response = adminUserService.login(request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+}
+</file>
+
+<file path="AdminUserEntity.java">
+package com.reportplatform.core.admin;
+
+import com.reportplatform.core.common.base.BaseEntity;
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@EqualsAndHashCode(callSuper = true)
+@Entity
+@Table(name = "admin_user")
+public class AdminUserEntity extends BaseEntity {
+
+    @Column(name = "username", length = 64, nullable = false, unique = true)
+    private String username;
+
+    @Column(name = "password_hash", length = 255, nullable = false)
+    private String passwordHash;
+
+    @Column(name = "role", length = 16, nullable = false)
+    @Enumerated(EnumType.STRING)
+    private AdminRole role;
+
+    @Column(name = "status", length = 16, nullable = false)
+    @Enumerated(EnumType.STRING)
+    private AdminStatus status;
+
+    public enum AdminRole {
+        SUPER_ADMIN, OPERATOR
+    }
+
+    public enum AdminStatus {
+        ACTIVE, DISABLED
+    }
+}
+</file>
+
+<file path="AdminUserRepository.java">
+package com.reportplatform.core.admin;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface AdminUserRepository extends JpaRepository<AdminUserEntity, UUID> {
+
+    Optional<AdminUserEntity> findByUsernameAndStatus(String username, AdminUserEntity.AdminStatus status);
+
+    Optional<AdminUserEntity> findByUsername(String username);
+}
+</file>
+
+<file path="AdminUserService.java">
+package com.reportplatform.core.admin;
+
+import com.reportplatform.core.admin.dto.AdminLoginRequest;
+import com.reportplatform.core.admin.dto.AdminLoginResponse;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+@Service
+@RequiredArgsConstructor
+public class AdminUserService {
+
+    private final AdminUserRepository adminUserRepository;
+    // private final JwtTokenProvider jwtTokenProvider;
+    // private final PasswordEncoder passwordEncoder;
+
+    /**
+     * FUNCTION: login(AdminLoginRequest request)
+     * 
+     * PRE-CONDITIONS:
+     * - request.username is not blank (enforced by @NotBlank at DTO level)
+     * - request.password is not blank (enforced by @NotBlank at DTO level)
+     * 
+     * STEPS:
+     * 1. Look up AdminUserEntity by username via
+     * adminUserRepository.findByUsername()
+     * → if not found, throw BusinessException(AUTH_001, 401 UNAUTHORIZED)
+     * 2. Verify raw password against stored passwordHash via
+     * passwordEncoder.matches()
+     * → if mismatch, throw BusinessException(AUTH_001, 401 UNAUTHORIZED)
+     * [Same error code as step 1 — intentional: never reveal whether username or
+     * password is wrong]
+     * 3. Check entity.status == ACTIVE
+     * → if DISABLED, throw BusinessException(AUTH_002, 403 FORBIDDEN)
+     * 4. Generate JWT token via jwtTokenProvider.generateToken(entity)
+     * 5. Build and return AdminLoginResponse{accessToken, tokenType="Bearer",
+     * username, role}
+     * 
+     * POST-CONDITIONS:
+     * - A valid JWT token has been issued for the authenticated admin
+     * - No state change to DB (read-only operation)
+     * 
+     * EXCEPTIONS:
+     * - AUTH_001: Invalid credentials → 401 UNAUTHORIZED
+     * (username not found OR password mismatch — merged to prevent user
+     * enumeration)
+     * - AUTH_002: Account disabled → 403 FORBIDDEN
+     * 
+     * SOLUTION:
+     * Assumptions I need to confirm before implementing:
+     * 
+     * JwtTokenProvider.generateToken()takes AdminUserEntityand returns a
+     * Stringtoken — is that signature correct?
+     * PasswordEncoderis Spring Security's PasswordEncoderinterface (BCrypt) —
+     * correct?
+     * BusinessExceptionconstructor signature: new BusinessException(String
+     * errorCode, HttpStatus status)— should I check the actual class or assume from
+     * ARCHITECTURE.md?
+     */
+    public AdminLoginResponse login(AdminLoginRequest request) {
+        throw new UnsupportedOperationException("pending");
+    }
+}
+</file>
+
+<file path="dto/AdminLoginRequest.java">
+package com.reportplatform.core.admin.dto;
+
+import jakarta.validation.constraints.NotBlank;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class AdminLoginRequest {
+
+    @NotBlank(message = "username is required")
+    private String username;
+
+    @NotBlank(message = "password is required")
+    private String password;
+}
+</file>
+
+<file path="dto/AdminLoginResponse.java">
+package com.reportplatform.core.admin.dto;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class AdminLoginResponse {
+    private String accessToken;
+    private String tokenType;
+    private String username;
+    private String role;
+}
+</file>
+
+</files>

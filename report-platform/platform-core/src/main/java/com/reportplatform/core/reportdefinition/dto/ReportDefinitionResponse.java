@@ -1,7 +1,8 @@
 package com.reportplatform.core.reportdefinition.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.reportplatform.core.reportdefinition.ReportDefinitionEntity;
+import com.reportplatform.core.reportdefinition.entity.ReportDefinitionEntity;
+
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
