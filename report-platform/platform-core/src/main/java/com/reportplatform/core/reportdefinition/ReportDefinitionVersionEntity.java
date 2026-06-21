@@ -1,0 +1,72 @@
+package com.reportplatform.core.reportdefinition;
+
+import com.reportplatform.core.common.base.BaseEntity;
+import com.reportplatform.core.provider.ProviderRegistrationEntity;
+import com.reportplatform.core.template.ReportTemplateEntity;
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+import java.time.Instant;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@EqualsAndHashCode(callSuper = true)
+@Entity
+@Table(name = "report_definition_version")
+public class ReportDefinitionVersionEntity extends BaseEntity {
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "report_definition_id", nullable = false)
+    private ReportDefinitionEntity reportDefinition;
+
+    @Column(name = "version_number", length = 16, nullable = false)
+    private String versionNumber;
+
+    @Column(name = "schema_json", columnDefinition = "JSONB", nullable = false)
+    @JdbcTypeCode(SqlTypes.JSON)
+    private String schemaJson;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "template_id", nullable = false)
+    private ReportTemplateEntity template;
+
+    @Column(name = "channel_default", length = 8)
+    @Enumerated(EnumType.STRING)
+    private ChannelDefault channelDefault;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "provider_registration_id")
+    private ProviderRegistrationEntity providerRegistration;
+
+    @Column(name = "default_output_format", length = 8, nullable = false)
+    private String defaultOutputFormat;
+
+    @Column(name = "result_ttl_seconds")
+    private Integer resultTtlSeconds;
+
+    @Column(name = "status", length = 16, nullable = false)
+    @Enumerated(EnumType.STRING)
+    private VersionStatus status;
+
+    @Column(name = "published_at")
+    private Instant publishedAt;
+
+    public enum ChannelDefault {
+        SYNC, ASYNC
+    }
+
+    public enum TemplateComplexity {
+        LOW, MEDIUM, HIGH
+    }
+
+    public enum VersionStatus {
+        DRAFT, ACTIVE, DEPRECATED
+    }
+}

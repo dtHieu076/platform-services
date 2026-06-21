@@ -12,7 +12,7 @@ report-platform/
 │   ├── pom.xml
 │   └── src/
 │       ├── main/
-│       │   ├── java/com/yourplatform/core/
+│       │   ├── java/com/reportplatform/core/
 │       │   │   ├── PlatformCoreApplication.java
 │       │   │   │
 │       │   │   ├── tenant/                          # 3.1 tenant | API-A01, A02
@@ -197,9 +197,9 @@ report-platform/
 │       │   │           └── BaseEntity.java            # id (UUID), createdAt, updatedAt
 │       │   │
 │       │   └── resources/
-│       │       ├── application.yml
-│       │       ├── application-local.yml
-│       │       ├── application-prod.yml
+│       │       ├── application.properties
+│       │       ├── application-local.properties
+│       │       ├── application-prod.properties
 │       │       └── db/migration/                      # Flyway, đánh số theo thứ tự bảng trong spec §3
 │       │           ├── V1__create_tenant.sql
 │       │           ├── V2__create_provider_registration.sql
@@ -229,7 +229,7 @@ report-platform/
 │
 ├── platform-sdk/
 │   ├── pom.xml
-│   └── src/main/java/com/yourplatform/sdk/
+│   └── src/main/java/com/reportplatform/sdk/
 │       ├── PlatformClient.java                        # entry point: client.report(), client.provider()
 │       ├── config/
 │       │   ├── PlatformConfig.java                     # url, apiKey, timeout, retryPolicy (builder)
@@ -260,7 +260,7 @@ report-platform/
 └── platform-sdk-spring/
     ├── pom.xml
     └── src/main/
-        ├── java/com/yourplatform/sdk/spring/
+        ├── java/com/reportplatform/sdk/spring/
         │   ├── PlatformProperties.java                  # @ConfigurationProperties(prefix="platform")
         │   └── PlatformAutoConfiguration.java            # @Configuration, @ConditionalOnMissingBean(PlatformClient.class)
         └── resources/META-INF/spring/
