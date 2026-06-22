@@ -1,35 +1,34 @@
 package com.reportplatform.core.job.dispatcher;
 
+import com.reportplatform.core.infrastructure.kafka.KafkaProducerService;
+import com.reportplatform.core.job.entity.ReportJobEntity;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import com.reportplatform.core.job.entity.ReportJobEntity;
+import java.util.HashMap;
+import java.util.Map;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AsyncJobDispatcher {
 
-    // private final KafkaProducerService kafkaProducerService;
+    private final KafkaProducerService kafkaProducerService;
 
-    /**
-     * PRE-CONDITIONS:
-     * - Channel resolved = KAFKA
-     * - Job is PENDING
-     *
-     * STEP 1: Publish ReportJobCreatedEvent to Kafka
-     * STEP 2: Update job status
-     *
-     * POST-CONDITIONS:
-     * - Job is submitted to Kafka for async processing
-     */
     public void submit(ReportJobEntity job) {
-        throw new UnsupportedOperationException("pending");
+        log.info("Submitting job {} to async processing queue", job.getId());
+        
+        Map<String, Object> event = new HashMap<>();
+        event.put("jobId", job.getId().toString());
+        event.put("tenantId", job.getTenant().getId().toString());
+        event.put("reportCode", job.getReportDefinitionVersion().getReportDefinition().getReportCode());
+
+        kafkaProducerService.send("report-request", event);
     }
 
-    /**
-     * STEP 1: Resume processing of job (called after data resolved or retry)
-     */
     public void resume(ReportJobEntity job) {
-        throw new UnsupportedOperationException("pending");
+        log.info("Resuming suspended processing for job {}", job.getId());
+        submit(job);
     }
 }

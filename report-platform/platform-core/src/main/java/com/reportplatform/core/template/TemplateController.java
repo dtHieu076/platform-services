@@ -13,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -23,7 +24,7 @@ public class TemplateController {
     private final TemplateService templateService;
 
     @PostMapping
-    @Operation(summary = "Tải lên template JasperReports (.jrxml)")
+    @Operation(summary = "Táº£i lÃªn template JasperReports (.jrxml)")
     public ResponseEntity<ApiResponse<TemplateResponse>> uploadTemplate(
             @RequestParam("tenantId") UUID tenantId,
             @RequestParam("file") MultipartFile file,
@@ -34,11 +35,18 @@ public class TemplateController {
     }
 
     @PostMapping("/{id}/test-render")
-    @Operation(summary = "Kiểm tra render template với dữ liệu mẫu")
+    @Operation(summary = "Kiá»ƒm tra render template vá»›i dá»¯ liá»‡u máº«u")
     public ResponseEntity<ApiResponse<TestRenderResponse>> testRender(
             @PathVariable UUID id,
             @Valid @RequestBody TestRenderRequest request) {
         TestRenderResponse response = templateService.testRender(id, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @GetMapping
+    @Operation(summary = "Láº¥y danh sÃ¡ch cÃ¡c template")
+    public ResponseEntity<ApiResponse<List<TemplateResponse>>> getAllTemplates() {
+        List<TemplateResponse> response = templateService.getAllTemplates();
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 }

@@ -12,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -22,7 +23,7 @@ public class TenantController {
     private final TenantService tenantService;
 
     @PostMapping
-    @Operation(summary = "Tạo tenant mới")
+    @Operation(summary = "Táº¡o tenant má»›i")
     public ResponseEntity<ApiResponse<TenantResponse>> createTenant(
             @Valid @RequestBody CreateTenantRequest request) {
         TenantResponse response = tenantService.createTenant(request);
@@ -31,11 +32,18 @@ public class TenantController {
     }
 
     @PatchMapping("/{id}/status")
-    @Operation(summary = "Cập nhật trạng thái tenant (ACTIVE/SUSPENDED/DEACTIVATED)")
+    @Operation(summary = "Cáº­p nháº­t tráº¡ng thÃ¡i tenant (ACTIVE/SUSPENDED/DEACTIVATED)")
     public ResponseEntity<ApiResponse<TenantResponse>> updateTenantStatus(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateTenantStatusRequest request) {
         TenantResponse response = tenantService.updateTenantStatus(id, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @GetMapping
+    @Operation(summary = "Láº¥y danh sÃ¡ch táº¥t cáº£ cÃ¡c tenant")
+    public ResponseEntity<ApiResponse<List<TenantResponse>>> getAllTenants() {
+        List<TenantResponse> response = tenantService.getAllTenants();
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 }

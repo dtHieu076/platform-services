@@ -1,0 +1,41 @@
+﻿<div class="flex h-screen w-screen overflow-hidden bg-slate-50 font-sans" *transloco="let t">
+  
+  <!-- Sidebar Panel on the Left -->
+  <um-sidebar></um-sidebar>
+
+  <!-- Main View Panel on the Right -->
+  <div class="flex-1 flex flex-col h-full overflow-hidden">
+    
+    <!-- Top Header bar containing breadcrumb pathing -->
+    <header class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 z-10 shrink-0">
+      <um-breadcrumb></um-breadcrumb>
+      
+      <!-- Quick indicator elements -->
+      <div class="flex items-center space-x-4">
+        <!-- Live Language Switcher Dropdown/Buttons -->
+        <div class="flex items-center space-x-1 border border-slate-200 rounded-lg p-0.5 bg-slate-50 select-none">
+          <button (click)="changeLang('vi')" [class.bg-sky-500]="currentLang === 'vi'" [class.text-white]="currentLang === 'vi'" class="px-2.5 py-1 text-xs font-semibold rounded cursor-pointer transition-all">
+            VI
+          </button>
+          <button (click)="changeLang('en')" [class.bg-sky-500]="currentLang === 'en'" [class.text-white]="currentLang === 'en'" class="px-2.5 py-1 text-xs font-semibold rounded cursor-pointer transition-all">
+            EN
+          </button>
+        </div>
+
+        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-status-success">
+          <span class="w-1.5 h-1.5 mr-1.5 rounded-full bg-status-success animate-pulse"></span>
+          {{ t('COMMON.ONLINE') }}
+        </span>
+      </div>
+    </header>
+
+    <!-- Navigation Tab history bar -->
+    <um-tab-history></um-tab-history>
+
+    <!-- Main dynamic viewport rendering router outlet contents -->
+    <main class="flex-1 overflow-auto p-6 bg-slate-50">
+      <router-outlet></router-outlet>
+    </main>
+
+  </div>
+</div>

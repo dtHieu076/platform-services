@@ -1,0 +1,77 @@
+﻿<div class="p-6 max-w-7xl mx-auto space-y-8" *transloco="let t">
+  <header class="flex justify-between items-start border-b border-slate-100 pb-5">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight text-slate-900">{{ t('JOBS.TITLE') }}</h1>
+      <p class="text-sm text-slate-500 mt-1">{{ t('JOBS.SUBTITLE') }}</p>
+    </div>
+  </header>
+
+  <!-- Interactive Filters Bar -->
+  <div class="bg-white p-4 rounded-xl border border-slate-100 flex flex-wrap gap-4 items-center">
+    <div class="w-48">
+      <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">{{ t('JOBS.FILTER_TENANT') }}</label>
+      <input type="text" [ngModel]="selectedTenant()" (ngModelChange)="selectedTenant.set($event)" placeholder="e.g. sales-service" class="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs" />
+    </div>
+    <div class="w-48">
+      <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">{{ t('JOBS.FILTER_STATUS') }}</label>
+      <select [ngModel]="selectedStatus()" (ngModelChange)="selectedStatus.set($event)" class="w-full px-3 py-1.5 border border-slate-200 bg-white rounded-lg text-xs">
+        <option value="">{{ t('JOBS.ALL_STATUS') }}</option>
+        <option value="SUCCESS">SUCCESS</option>
+        <option value="PROCESSING">PROCESSING</option>
+        <option value="DEAD_LETTER">DEAD_LETTER</option>
+        <option value="CANCELLED">CANCELLED</option>
+      </select>
+    </div>
+    <div class="w-64">
+      <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">{{ t('JOBS.SEARCH_CODE') }}</label>
+      <input type="text" [ngModel]="searchCode()" (ngModelChange)="searchCode.set($event)" placeholder="e.g. MONTHLY_SALES" class="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs" />
+    </div>
+  </div>
+
+  <div *ngIf="(status$ | async) === 'loading'" class="flex justify-center items-center py-20">
+    <div class="animate-spin rounded-full h-8 w-8 border-2 border-sky-500 border-t-transparent"></div>
+  </div>
+
+  <div *ngIf="error$ | async as error" class="bg-rose-50 border border-rose-100 text-rose-700 p-4 rounded-xl text-sm font-medium">
+    {{ error }}
+  </div>
+
+  <div class="bg-white rounded-xl border border-slate-100 shadow-[0_1px_3px_rgba(0,0,0,0.02)] overflow-hidden" *ngIf="(status$ | async) === 'success'">
+    <table class="min-w-full divide-y divide-slate-100">
+      <thead class="bg-slate-50">
+        <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <th class="py-3 px-6">{{ t('JOBS.REQUEST_ID') }}</th>
+          <th class="py-3 px-6">{{ t('JOBS.TENANT_CODE') }}</th>
+          <th class="py-3 px-4">{{ t('DEFINITIONS.REPORT_CODE') }}</th>
+          <th class="py-3 px-4">{{ t('JOBS.MODE') }}</th>
+          <th class="py-3 px-4">{{ t('COMMON.STATUS') }}</th>
+          <th class="py-3 px-6 text-right">{{ t('COMMON.ACTIONS') }}</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 text-sm text-slate-700">
+        <tr *ngFor="let job of filteredJobs()" class="hover:bg-slate-50/50 transition-colors">
+          <td class="py-4 px-6 font-mono text-xs text-sky-600 select-all">{{ job.id }}</td>
+          <td class="py-4 px-6 font-semibold text-slate-900">{{ job.tenantCode }}</td>
+          <td class="py-4 px-6">
+            <span class="font-mono text-xs bg-slate-50 border border-slate-100 px-1.5 py-0.5 rounded text-slate-600">{{ job.reportCode }}</span>
+          </td>
+          <td class="py-3 px-4 font-mono text-xs">{{ job.channelResolved }}</td>
+          <td class="py-3 px-4">
+            <span class="px-2.5 py-1 text-xs rounded-full font-semibold border"
+              [class.bg-green-50]="job.status === 'SUCCESS'" [class.text-emerald-700]="job.status === 'SUCCESS'" [class.border-emerald-100]="job.status === 'SUCCESS'"
+              [class.bg-purple-50]="job.status === 'DEAD_LETTER'" [class.text-violet-700]="job.status === 'DEAD_LETTER'" [class.border-violet-100]="job.status === 'DEAD_LETTER'"
+              [class.bg-slate-50]="job.status === 'CANCELLED'" [class.text-slate-600]="job.status === 'CANCELLED'" [class.border-slate-100]="job.status === 'CANCELLED'">
+              {{ job.status }}
+            </span>
+          </td>
+          <td class="py-4 px-6 text-right">
+            <button (click)="onForceCancel(job.id)" *ngIf="job.status !== 'SUCCESS' && job.status !== 'CANCELLED'"
+              class="px-3 py-1 rounded bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-semibold cursor-pointer">
+              {{ t('JOBS.FORCE_CANCEL_BTN') }}
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>

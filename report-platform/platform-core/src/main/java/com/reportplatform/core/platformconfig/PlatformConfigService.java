@@ -1,72 +1,54 @@
 package com.reportplatform.core.platformconfig;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-
+import java.util.Optional;
 import java.util.UUID;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class PlatformConfigService {
 
     private final PlatformConfigRepository platformConfigRepository;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
-    /**
-     * FUNCTION: getValue(String key, UUID tenantId)
-     * 
-     * PRE-CONDITIONS:
-     * - key is not blank
-     * - tenantId may be null (SYSTEM calls with no tenant context use global config
-     * only)
-     * 
-     * STEPS:
-     * 1. If tenantId is non-null: query findByTenantAndKey(tenantId, key)
-     * → if found, return configValue (unwrapped from JSON string)
-     * 2. Fallback: query findGlobalByKey(key)
-     * → if found, return configValue
-     * 3. If neither found: return null
-     * (callers are responsible for applying their own hardcoded defaults)
-     * 
-     * POST-CONDITIONS:
-     * - Returns tenant-specific value if exists, else global, else null
-     * - Read-only
-     * 
-     * EXCEPTIONS:
-     * - None
-     */
     public String getValue(String key, UUID tenantId) {
-        throw new UnsupportedOperationException("pending");
+        if (tenantId != null) {
+            Optional<PlatformConfigEntity> config = platformConfigRepository.findByTenantAndKey(tenantId, key);
+            if (config.isPresent()) {
+                return config.get().getConfigValue();
+            }
+        }
+        return platformConfigRepository.findGlobalByKey(key)
+                .map(PlatformConfigEntity::getConfigValue)
+                .orElse(null);
     }
 
-    /**
-     * FUNCTION: getIntValue(String key, UUID tenantId)
-     * 
-     * STEPS:
-     * 1. Call getValue(key, tenantId)
-     * 2. If null: return null
-     * 3. Parse as Integer (strip surrounding JSON quotes if present)
-     * 4. Return parsed value
-     * 
-     * EXCEPTIONS:
-     * - None (malformed value returns null with WARN log rather than throwing)
-     */
     public Integer getIntValue(String key, UUID tenantId) {
-        throw new UnsupportedOperationException("pending");
+        String val = getValue(key, tenantId);
+        if (val == null) return null;
+        try {
+            JsonNode node = objectMapper.readTree(val);
+            return node.asInt();
+        } catch (Exception e) {
+            log.warn("Malformed config integer value for key {}: {}", key, val);
+            return null;
+        }
     }
 
-    /**
-     * FUNCTION: getBooleanValue(String key, UUID tenantId)
-     * 
-     * STEPS:
-     * 1. Call getValue(key, tenantId)
-     * 2. If null: return null
-     * 3. Parse as Boolean (JSON "true"/"false" or bare true/false)
-     * 4. Return parsed value
-     * 
-     * EXCEPTIONS:
-     * - None (malformed value returns null with WARN log)
-     */
     public Boolean getBooleanValue(String key, UUID tenantId) {
-        throw new UnsupportedOperationException("pending");
+        String val = getValue(key, tenantId);
+        if (val == null) return null;
+        try {
+            JsonNode node = objectMapper.readTree(val);
+            return node.asBoolean();
+        } catch (Exception e) {
+            log.warn("Malformed config boolean value for key {}: {}", key, val);
+            return null;
+        }
     }
 }

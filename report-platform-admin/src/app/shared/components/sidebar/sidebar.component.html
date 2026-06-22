@@ -1,0 +1,62 @@
+﻿<div (mouseenter)="onMouseEnter()" (mouseleave)="onMouseLeave()"
+     [class.w-64]="isExpanded()"
+     [class.w-16]="!isExpanded()"
+     class="sidebar-transition h-screen bg-brand-primary text-white flex flex-col justify-between select-none relative z-20 shadow-xl"
+     *transloco="let t">
+  
+  <!-- Logo / Navigation Toggle button -->
+  <div class="flex items-center justify-between h-16 px-4 border-b border-slate-800 shrink-0">
+    <span *ngIf="isExpanded()" class="font-bold text-sm tracking-wider text-brand-secondary truncate">
+      {{ t('SIDEBAR.CONSOLE') }}
+    </span>
+    <button (click)="toggleSidebar()" class="p-1 rounded hover:bg-slate-800 transition-colors">
+      <ng-icon [name]="isCollapsed() ? 'heroBars3' : 'heroChevronLeft'" class="text-xl text-slate-300"></ng-icon>
+    </button>
+  </div>
+
+  <!-- Navigation Scrollable Panel -->
+  <div class="flex-1 overflow-y-auto py-4 space-y-1 px-2 scrollbar-none">
+    <div *ngFor="let item of menuItems()">
+      <!-- Nested menu list template -->
+      <div *ngIf="item.children && item.children.length > 0">
+        <button (click)="toggleSubmenu(item)"
+                class="w-full flex items-center justify-between py-2.5 px-3 rounded-md hover:bg-slate-800 transition-colors">
+          <div class="flex items-center">
+            <ng-icon *ngIf="item.icon" [name]="item.icon" class="text-lg text-slate-400"></ng-icon>
+            <span *ngIf="isExpanded()" class="ml-3 font-medium text-sm truncate">{{ t(getTranslationKey(item.label)) }}</span>
+          </div>
+          <ng-icon *ngIf="isExpanded()" [name]="isSubmenuOpen(item) ? 'heroChevronDown' : 'heroChevronRight'" class="text-xs text-slate-500"></ng-icon>
+        </button>
+        <!-- Child elements render -->
+        <div *ngIf="isExpanded() && isSubmenuOpen(item)" class="pl-8 pr-2 py-1 space-y-1">
+          <a *ngFor="let child of item.children" [routerLink]="child.route" routerLinkActive="text-brand-secondary bg-slate-800"
+             class="block py-2 px-3 rounded text-xs text-slate-400 hover:text-white transition-colors">
+            {{ t(getTranslationKey(child.label)) }}
+          </a>
+        </div>
+      </div>
+
+      <!-- Straight redirect links -->
+      <a *ngIf="!item.children || item.children.length === 0" [routerLink]="item.route" routerLinkActive="bg-slate-800 text-brand-secondary" [routerLinkActiveOptions]="{ exact: !!item.exact }"
+         class="flex items-center py-2.5 px-3 rounded-md hover:bg-slate-800 transition-colors">
+        <ng-icon *ngIf="item.icon" [name]="item.icon" class="text-lg text-slate-400"></ng-icon>
+        <span *ngIf="isExpanded()" class="ml-3 font-medium text-sm truncate">{{ t(getTranslationKey(item.label)) }}</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- User profile footer context -->
+  <div class="p-4 border-t border-slate-800 flex flex-col space-y-3 shrink-0">
+    <div *ngIf="isExpanded()" class="flex items-center space-x-3">
+      <img [src]="currentUser().avatarUrl" alt="Avatar" class="w-9 h-9 rounded-full object-cover border border-slate-700">
+      <div class="overflow-hidden">
+        <p class="text-sm font-semibold text-slate-200 truncate">{{ currentUser().name }}</p>
+        <p class="text-xs text-slate-500 truncate">{{ currentUser().role }}</p>
+      </div>
+    </div>
+    <button (click)="logout()" class="w-full flex items-center justify-center py-2 px-3 rounded bg-red-950/40 text-red-400 hover:bg-red-950/80 transition-colors border border-red-900/30">
+      <ng-icon name="heroArrowLeftOnRectangle" class="text-lg"></ng-icon>
+      <span *ngIf="isExpanded()" class="ml-2 text-sm font-semibold">{{ t('COMMON.SIGN_OUT') }}</span>
+    </button>
+  </div>
+</div>

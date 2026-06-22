@@ -1,0 +1,93 @@
+﻿<div class="p-6 max-w-7xl mx-auto space-y-8" *transloco="let t">
+  <header class="flex justify-between items-start border-b border-slate-100 pb-5">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight text-slate-900">{{ t('DASHBOARD.TITLE') }}</h1>
+      <p class="text-sm text-slate-500 mt-1">{{ t('DASHBOARD.SUBTITLE') }}</p>
+    </div>
+  </header>
+
+  <div *ngIf="(status$ | async) === 'loading'" class="flex justify-center items-center py-20">
+    <div class="animate-spin rounded-full h-8 w-8 border-2 border-sky-500 border-t-transparent"></div>
+  </div>
+
+  <div *ngIf="error$ | async as error" class="bg-rose-50 border border-rose-100 text-rose-700 p-4 rounded-xl text-sm font-medium">
+    {{ error }}
+  </div>
+
+  <ng-container *ngIf="(status$ | async) === 'success'">
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-6" *ngIf="stats$ | async as stats">
+      
+      <div class="bg-white p-5 rounded-xl border border-slate-100 shadow-[0_1px_3px_rgba(0,0,0,0.02)] hover:translate-y-[-1px] transition-all duration-150">
+        <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">{{ t('DASHBOARD.JOBS_PROCESSED') }}</p>
+        <p class="text-3xl font-bold text-slate-900 mt-2 tracking-tight">{{ stats.totalJobsToday }}</p>
+      </div>
+
+      <div class="bg-white p-5 rounded-xl border border-slate-100 shadow-[0_1px_3px_rgba(0,0,0,0.02)] hover:translate-y-[-1px] transition-all duration-150">
+        <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">{{ t('DASHBOARD.SUCCESS_RATE') }}</p>
+        <div class="flex items-baseline space-x-2 mt-2">
+          <p class="text-3xl font-bold text-emerald-600 tracking-tight">{{ stats.successRateToday * 100 | number:'1.1-1' }}%</p>
+          <span class="w-1.5 h-1.5 mr-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+        </div>
+      </div>
+
+      <div class="bg-white p-5 rounded-xl border border-slate-100 shadow-[0_1px_3px_rgba(0,0,0,0.02)] hover:translate-y-[-1px] transition-all duration-150">
+        <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">{{ t('DASHBOARD.AWAITING_DLQ') }}</p>
+        <p class="text-3xl font-bold mt-2 tracking-tight" [class.text-amber-500]="stats.pendingDLQ > 0" [class.text-slate-900]="stats.pendingDLQ === 0">
+          {{ stats.pendingDLQ }}
+        </p>
+      </div>
+
+      <div class="bg-white p-5 rounded-xl border border-slate-100 shadow-[0_1px_3px_rgba(0,0,0,0.02)] hover:translate-y-[-1px] transition-all duration-150">
+        <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">{{ t('DASHBOARD.ACTIVE_TENANTS') }}</p>
+        <p class="text-3xl font-bold text-sky-500 mt-2 tracking-tight">{{ stats.activeTenantsCount }}</p>
+      </div>
+
+    </div>
+
+    <!-- Recent Jobs List Section -->
+    <div class="bg-white rounded-xl border border-slate-100 shadow-[0_1px_3px_rgba(0,0,0,0.02)] overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
+        <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">{{ t('DASHBOARD.RECENT_ACTIVITY') }}</h2>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-100">
+          <thead class="bg-slate-50">
+            <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-400">
+              <th class="py-3 px-6">{{ t('JOBS.REQUEST_ID') }}</th>
+              <th class="py-3 px-6">Tenant</th>
+              <th class="py-3 px-6">{{ t('DEFINITIONS.REPORT_CODE') }}</th>
+              <th class="py-3 px-6">{{ t('JOBS.MODE') }}</th>
+              <th class="py-3 px-6">{{ t('COMMON.STATUS') }}</th>
+              <th class="py-3 px-6">{{ t('COMMON.CREATED_AT') }}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-sm text-slate-700">
+            <tr *ngFor="let job of recentJobs$ | async" class="hover:bg-slate-50/50 transition-colors">
+              <td class="py-4 px-6 font-mono text-xs text-sky-600 select-all">{{ job.id }}</td>
+              <td class="py-4 px-6 font-semibold text-slate-900">{{ job.tenantCode }}</td>
+              <td class="py-4 px-6">
+                <span class="font-mono text-xs bg-slate-50 border border-slate-100 px-1.5 py-0.5 rounded text-slate-600">{{ job.reportCode }}</span>
+              </td>
+              <td class="py-4 px-6">
+                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-slate-100 text-slate-600">
+                  {{ job.channelResolved }}
+                </span>
+              </td>
+              <td class="py-4 px-6">
+                <span *ngIf="job.status === 'SUCCESS'" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100">
+                  <span class="w-1 h-1 mr-1.5 rounded-full bg-emerald-500"></span>
+                  Completed
+                </span>
+                <span *ngIf="job.status === 'PROCESSING'" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-100">
+                  <span class="w-1 h-1 mr-1.5 rounded-full bg-sky-500 animate-pulse"></span>
+                  Processing
+                </span>
+              </td>
+              <td class="py-4 px-6 text-xs text-slate-400">{{ job.createdAt | date:'medium' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </ng-container>
+</div>

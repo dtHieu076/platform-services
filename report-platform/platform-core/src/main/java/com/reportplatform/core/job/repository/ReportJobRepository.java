@@ -25,7 +25,7 @@ public interface ReportJobRepository extends JpaRepository<ReportJobEntity, UUID
         @Query("SELECT j FROM ReportJobEntity j WHERE j.id = :id AND j.tenant.id = :tenantId")
         Optional<ReportJobEntity> findByIdAndTenantId(@Param("id") UUID id, @Param("tenantId") UUID tenantId);
 
-        @Query("SELECT j FROM ReportJobEntity j WHERE j.status = 'AWAITING_RETRY' AND j.updatedAt <= :now")
+        @Query("SELECT j FROM ReportJobEntity j INNER JOIN RetryAttemptEntity ra ON ra.job.id = j.id WHERE j.status = 'AWAITING_RETRY' AND ra.nextRetryAt <= :now")
         Page<ReportJobEntity> findAwaitingRetry(@Param("now") Instant now, Pageable pageable);
 
         // CHANGED: thêm LEFT JOIN FETCH cho tenant +

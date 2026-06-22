@@ -1,0 +1,79 @@
+﻿<div class="p-6 max-w-7xl mx-auto space-y-6">
+  <header class="flex justify-between items-start border-b border-slate-100 pb-5">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-800">Cross-tenant Sharing Controls</h1>
+      <p class="text-sm text-slate-500 mt-1">SUPER_ADMIN domain context settings for reporting scopes</p>
+    </div>
+    <button (click)="openGrantModal()" class="px-4 py-2 bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold rounded-lg shadow cursor-pointer transition-colors">
+      + Grant Permission
+    </button>
+  </header>
+
+  <div *ngIf="(status$ | async) === 'loading'" class="text-center py-10">
+    <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-secondary inline-block"></div>
+  </div>
+
+  <div *ngIf="error$ | async as error" class="bg-red-50 text-status-error p-4 rounded-card">
+    {{ error }}
+  </div>
+
+  <div class="bg-white rounded-card shadow-sm border border-slate-100 overflow-hidden" *ngIf="(status$ | async) === 'success'">
+    <table class="min-w-full divide-y divide-slate-200">
+      <thead class="bg-slate-55">
+        <tr class="text-left text-xs font-semibold uppercase text-slate-500">
+          <th class="py-3 px-4">Owner Tenant</th>
+          <th class="py-3 px-4">Authorized Target</th>
+          <th class="py-3 px-4">Report Code Scope</th>
+          <th class="py-3 px-4">Expires At</th>
+          <th class="py-3 px-4">Created At</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 text-sm text-slate-700">
+        <tr *ngFor="let p of permissions$ | async">
+          <td class="py-3 px-4 font-semibold">{{ p.ownerTenantCode }}</td>
+          <td class="py-3 px-4 font-semibold text-brand-secondary">{{ p.targetTenantCode }}</td>
+          <td class="py-3 px-4 font-mono font-bold text-slate-600">{{ p.reportCode }}</td>
+          <td class="py-3 px-4 text-xs font-semibold text-slate-500">{{ p.expiresAt ? (p.expiresAt | date:'short') : 'NEVER' }}</td>
+          <td class="py-3 px-4 text-xs text-slate-500">{{ p.createdAt | date:'short' }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Grant Permission Modal Component -->
+  <div *ngIf="isGrantModalOpen()" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl border border-slate-100 w-full max-w-md overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
+        <h3 class="text-base font-bold text-slate-900">Grant Cross-tenant Sharing Scope</h3>
+      </div>
+      <div class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Owner Tenant (Data Owner) *</label>
+          <select [(ngModel)]="ownerTenantId" class="w-full px-3 py-2 border border-slate-200 bg-white rounded-lg text-sm focus:outline-none">
+            <option value="" disabled selected>Select owner tenant</option>
+            <option *ngFor="let t of tenants$ | async" [value]="t.id">{{ t.name }} ({{ t.tenantCode }})</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Target Tenant (Authorized Consumer) *</label>
+          <select [(ngModel)]="targetTenantId" class="w-full px-3 py-2 border border-slate-200 bg-white rounded-lg text-sm focus:outline-none">
+            <option value="" disabled selected>Select target tenant</option>
+            <option *ngFor="let t of tenants$ | async" [value]="t.id">{{ t.name }} ({{ t.tenantCode }})</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Report Code Scope *</label>
+          <input type="text" [(ngModel)]="reportCode" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none" placeholder="e.g. MONTHLY_SALES" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Expires At (Optional)</label>
+          <input type="datetime-local" [(ngModel)]="expiresAt" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none" />
+        </div>
+      </div>
+      <div class="px-6 py-4 bg-slate-50/50 border-t border-slate-100 flex justify-end space-x-3">
+        <button (click)="closeGrantModal()" class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-55 text-slate-700 text-sm font-semibold rounded-lg cursor-pointer">Cancel</button>
+        <button (click)="submitGrant()" [disabled]="!ownerTenantId || !targetTenantId || !reportCode.trim() || ownerTenantId === targetTenantId" class="px-4 py-2 bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white text-sm font-semibold rounded-lg cursor-pointer">Grant</button>
+      </div>
+    </div>
+  </div>
+</div>

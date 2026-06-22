@@ -1,19 +1,31 @@
 package com.reportplatform.core.reportdefinition.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.reportplatform.core.auditlog.AuditLogEntity;
+import com.reportplatform.core.auditlog.AuditLogService;
+import com.reportplatform.core.common.exception.BusinessException;
 import com.reportplatform.core.provider.ProviderRepository;
 import com.reportplatform.core.reportdefinition.dto.CreateReportDefinitionRequest;
 import com.reportplatform.core.reportdefinition.dto.PublishVersionResponse;
 import com.reportplatform.core.reportdefinition.dto.ReportDefinitionResponse;
+import com.reportplatform.core.reportdefinition.dto.ReportDefinitionVersionResponse;
+import com.reportplatform.core.reportdefinition.entity.ReportDefinitionEntity;
+import com.reportplatform.core.reportdefinition.entity.ReportDefinitionVersionEntity;
 import com.reportplatform.core.reportdefinition.repository.ReportDefinitionRepository;
 import com.reportplatform.core.reportdefinition.repository.ReportDefinitionVersionRepository;
+import com.reportplatform.core.template.ReportTemplateEntity;
 import com.reportplatform.core.template.TemplateRepository;
+import com.reportplatform.core.tenant.TenantEntity;
 import com.reportplatform.core.tenant.TenantRepository;
-
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -25,109 +37,159 @@ public class ReportDefinitionService {
     private final ProviderRepository providerRepository;
     private final TenantRepository tenantRepository;
     private final VersioningRuleService versioningRuleService;
-    // private final AuditLogService auditLogService;
+    private final AuditLogService auditLogService;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
-    /**
-     * FUNCTION:
-     * ReportDefinitionService.createReportDefinition(CreateReportDefinitionRequest
-     * request)
-     * 
-     * PRE-CONDITIONS:
-     * - request.tenantId, reportCode, templateId, schema are not null (enforced
-     * by @NotNull/@NotBlank)
-     * - reportCode uniqueness within tenant is enforced here (not at DB level — no
-     * unique constraint visible)
-     * 
-     * STEPS:
-     * 1. Find TenantEntity by request.tenantId
-     * → if absent, throw BusinessException(DEF_001, 404 NOT_FOUND)
-     * 2. Check reportCode uniqueness:
-     * reportDefinitionRepository.existsByTenantIdAndReportCode()
-     * → if exists, throw BusinessException(DEF_002, 409 CONFLICT)
-     * 3. Find ReportTemplateEntity by request.templateId via
-     * templateRepository.findById()
-     * → if absent, throw BusinessException(DEF_003, 404 NOT_FOUND)
-     * 4. If request.providerRegistrationId is non-null:
-     * resolve ProviderRegistrationEntity via providerRepository.findById()
-     * → if absent, throw BusinessException(DEF_007, 404 NOT_FOUND)
-     * (provider is optional — null is valid for push-only or inline-data flows)
-     * 5. Build and save ReportDefinitionEntity:
-     * - tenant, reportCode, status = ACTIVE, currentActiveVersionId = null (set
-     * after publish)
-     * 6. Build and save ReportDefinitionVersionEntity:
-     * - reportDefinition = saved definition
-     * - versionNumber = "1.0"
-     * - schemaJson = request.schema.toString()
-     * - template = resolved template
-     * - channelDefault, templateComplexity, subReportCount, defaultOutputFormat,
-     * resultTtlSeconds from request
-     * - providerRegistration = resolved (or null)
-     * - status = DRAFT, publishedAt = null
-     * 7. Record audit log: actorType=ADMIN, action="REPORT_DEFINITION_CREATED",
-     * targetEntityType="report_definition", targetEntityId=saved definition id
-     * 8. Map to ReportDefinitionResponse with firstVersion embedded and return
-     * 
-     * POST-CONDITIONS:
-     * - ReportDefinitionEntity persisted (ACTIVE), first version persisted (DRAFT)
-     * - currentActiveVersionId is null until publishVersion() is called
-     * 
-     * EXCEPTIONS:
-     * - DEF_001: Tenant not found → 404 NOT_FOUND
-     * - DEF_002: Report code already exists in tenant → 409 CONFLICT
-     * - DEF_003: Template not found → 404 NOT_FOUND
-     * - DEF_007: Provider not found → 404 NOT_FOUND
-     */
     @Transactional
     public ReportDefinitionResponse createReportDefinition(CreateReportDefinitionRequest request) {
-        throw new UnsupportedOperationException("pending");
+        TenantEntity tenant = tenantRepository.findById(request.getTenantId())
+                .orElseThrow(() -> new BusinessException("DEF_001", "Tenant not found: " + request.getTenantId(), HttpStatus.NOT_FOUND));
+
+        if (reportDefinitionRepository.existsByTenantIdAndReportCode(request.getTenantId(), request.getReportCode())) {
+            throw new BusinessException("DEF_002", "Report code already exists: " + request.getReportCode(), HttpStatus.CONFLICT);
+        }
+
+        ReportTemplateEntity template = templateRepository.findById(request.getTemplateId())
+                .orElseThrow(() -> new BusinessException("DEF_003", "Template not found: " + request.getTemplateId(), HttpStatus.NOT_FOUND));
+
+        ReportDefinitionEntity definition = ReportDefinitionEntity.builder()
+                .tenant(tenant)
+                .reportCode(request.getReportCode().trim())
+                .status(ReportDefinitionEntity.ReportDefinitionStatus.ACTIVE)
+                .build();
+
+        definition = reportDefinitionRepository.save(definition);
+
+        ReportDefinitionVersionEntity version = ReportDefinitionVersionEntity.builder()
+                .reportDefinition(definition)
+                .versionNumber("1.0")
+                .schemaJson(request.getSchema().toString())
+                .template(template)
+                .channelDefault(request.getChannelDefault())
+                .templateComplexity(request.getTemplateComplexity())
+                .subReportCount(request.getSubReportCount() != null ? request.getSubReportCount() : 0)
+                .providerRegistration(request.getProviderRegistrationId() != null 
+                        ? providerRepository.getReferenceById(request.getProviderRegistrationId()) 
+                        : null)
+                .defaultOutputFormat(request.getDefaultOutputFormat() != null ? request.getDefaultOutputFormat() : "PDF")
+                .resultTtlSeconds(request.getResultTtlSeconds())
+                .status(ReportDefinitionVersionEntity.VersionStatus.DRAFT)
+                .build();
+
+        version = versionRepository.save(version);
+
+        auditLogService.recordSuccess(
+                tenant.getId(),
+                AuditLogEntity.ActorType.ADMIN,
+                null,
+                "REPORT_DEFINITION_CREATED",
+                "report_definition",
+                definition.getId());
+
+        return toResponse(definition, version);
     }
 
-    /**
-     * FUNCTION: ReportDefinitionService.publishVersion(UUID reportDefId, UUID
-     * versionId)
-     * 
-     * PRE-CONDITIONS:
-     * - reportDefId and versionId are not null
-     * - Version must be in DRAFT status
-     * - Version must belong to the specified reportDefinition
-     * 
-     * STEPS:
-     * 1. Find ReportDefinitionVersionEntity by versionId
-     * → if absent, throw BusinessException(DEF_004, 404 NOT_FOUND)
-     * 2. Verify version.reportDefinition.id == reportDefId
-     * → if mismatch, throw BusinessException(DEF_004, 404 NOT_FOUND)
-     * (treat as not found to avoid leaking cross-definition IDs)
-     * 3. Check version.status == DRAFT
-     * → if not, throw BusinessException(DEF_005, 409 CONFLICT)
-     * 4. Find current active version via
-     * versionRepository.findActiveByDefinitionId(reportDefId)
-     * (may be empty for first publish)
-     * 5. If previous active version exists:
-     * a. Call versioningRuleService.validateBump(previousVersion,
-     * version.schemaJson, version.versionNumber)
-     * → may throw VERS_001 → surface as DEF_006
-     * b. Set previousVersion.status = DEPRECATED, save
-     * 6. Set version.status = ACTIVE, version.publishedAt = now(), save
-     * 7. Find ReportDefinitionEntity by reportDefId; set currentActiveVersionId =
-     * version.id; save
-     * 8. Record audit log: actorType=ADMIN, action="REPORT_VERSION_PUBLISHED",
-     * targetEntityType="report_definition_version", targetEntityId=versionId
-     * 9. Return PublishVersionResponse{version=mapped new version,
-     * previousVersionId=previous.id or null}
-     * 
-     * POST-CONDITIONS:
-     * - Previous ACTIVE version → DEPRECATED
-     * - New version → ACTIVE
-     * - ReportDefinitionEntity.currentActiveVersionId points to new version
-     * 
-     * EXCEPTIONS:
-     * - DEF_004: Version not found or belongs to different definition → 404
-     * NOT_FOUND
-     * - DEF_005: Version is not DRAFT → 409 CONFLICT
-     * - DEF_006: Version bump mismatch (wraps VERS_001) → 400 BAD_REQUEST
-     */
     @Transactional
     public PublishVersionResponse publishVersion(UUID reportDefId, UUID versionId) {
-        throw new UnsupportedOperationException("pending");
+        ReportDefinitionVersionEntity version = versionRepository.findById(versionId)
+                .orElseThrow(() -> new BusinessException("DEF_004", "Report definition version not found", HttpStatus.NOT_FOUND));
+
+        if (!version.getReportDefinition().getId().equals(reportDefId)) {
+            throw new BusinessException("DEF_004", "Report definition version mismatch context", HttpStatus.NOT_FOUND);
+        }
+
+        if (version.getStatus() != ReportDefinitionVersionEntity.VersionStatus.DRAFT) {
+            throw new BusinessException("DEF_005", "Only version drafts can be published", HttpStatus.CONFLICT);
+        }
+
+        Optional<ReportDefinitionVersionEntity> previousActiveOpt = versionRepository.findActiveByDefinitionId(reportDefId);
+        ReportDefinitionVersionEntity previousActive = previousActiveOpt.orElse(null);
+
+        try {
+            versioningRuleService.validateBump(previousActive, version.getSchemaJson(), version.getVersionNumber());
+        } catch (BusinessException e) {
+            throw new BusinessException("DEF_006", "Versioning SemVer validation mismatch: " + e.getMessage(), HttpStatus.BAD_REQUEST);
+        }
+
+        if (previousActive != null) {
+            previousActive.setStatus(ReportDefinitionVersionEntity.VersionStatus.DEPRECATED);
+            versionRepository.save(previousActive);
+        }
+
+        version.setStatus(ReportDefinitionVersionEntity.VersionStatus.ACTIVE);
+        version.setPublishedAt(Instant.now());
+        versionRepository.save(version);
+
+        ReportDefinitionEntity definition = version.getReportDefinition();
+        definition.setCurrentActiveVersionId(version.getId());
+        reportDefinitionRepository.save(definition);
+
+        auditLogService.recordSuccess(
+                definition.getTenant().getId(),
+                AuditLogEntity.ActorType.ADMIN,
+                null,
+                "REPORT_VERSION_PUBLISHED",
+                "report_definition_version",
+                version.getId());
+
+        return PublishVersionResponse.builder()
+                .version(toVersionResponse(version))
+                .previousVersionId(previousActive != null ? previousActive.getId() : null)
+                .build();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ReportDefinitionResponse> getAllReportDefinitions() {
+        return reportDefinitionRepository.findAll().stream()
+                .map(this::toResponseSimple)
+                .collect(Collectors.toList());
+    }
+
+    private ReportDefinitionResponse toResponse(ReportDefinitionEntity definition, ReportDefinitionVersionEntity version) {
+        return ReportDefinitionResponse.builder()
+                .id(definition.getId())
+                .tenantId(definition.getTenant().getId())
+                .reportCode(definition.getReportCode())
+                .status(definition.getStatus())
+                .firstVersion(toVersionResponse(version))
+                .createdAt(definition.getCreatedAt())
+                .build();
+    }
+
+    private ReportDefinitionResponse toResponseSimple(ReportDefinitionEntity definition) {
+        ReportDefinitionVersionEntity active = null;
+        if (definition.getCurrentActiveVersionId() != null) {
+            active = versionRepository.findById(definition.getCurrentActiveVersionId()).orElse(null);
+        }
+        return ReportDefinitionResponse.builder()
+                .id(definition.getId())
+                .tenantId(definition.getTenant().getId())
+                .reportCode(definition.getReportCode())
+                .status(definition.getStatus())
+                .firstVersion(active != null ? toVersionResponse(active) : null)
+                .createdAt(definition.getCreatedAt())
+                .build();
+    }
+
+    private ReportDefinitionVersionResponse toVersionResponse(ReportDefinitionVersionEntity version) {
+        com.fasterxml.jackson.databind.JsonNode parsedSchema = null;
+        try {
+            parsedSchema = objectMapper.readTree(version.getSchemaJson());
+        } catch (Exception ignored) {}
+
+        return ReportDefinitionVersionResponse.builder()
+                .id(version.getId())
+                .versionNumber(version.getVersionNumber())
+                .schemaJson(parsedSchema)
+                .templateId(version.getTemplate().getId())
+                .channelDefault(version.getChannelDefault())
+                .templateComplexity(version.getTemplateComplexity())
+                .subReportCount(version.getSubReportCount())
+                .providerRegistrationId(version.getProviderRegistration() != null ? version.getProviderRegistration().getId() : null)
+                .defaultOutputFormat(version.getDefaultOutputFormat())
+                .resultTtlSeconds(version.getResultTtlSeconds())
+                .status(version.getStatus())
+                .publishedAt(version.getPublishedAt())
+                .build();
     }
 }

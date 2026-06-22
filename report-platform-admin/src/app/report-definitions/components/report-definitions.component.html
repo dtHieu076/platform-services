@@ -1,0 +1,143 @@
+﻿<div class="p-6 max-w-7xl mx-auto space-y-6" *transloco="let t">
+  <header class="flex justify-between items-start border-b border-slate-100 pb-5">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-800">{{ t('DEFINITIONS.TITLE') }}</h1>
+      <p class="text-sm text-slate-500 mt-1">{{ t('DEFINITIONS.SUBTITLE') }}</p>
+    </div>
+    <button (click)="openCreateModal()" class="px-4 py-2 bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold rounded-lg shadow cursor-pointer transition-colors">
+      {{ t('DEFINITIONS.CREATE_BTN') }}
+    </button>
+  </header>
+
+  <div *ngIf="(status$ | async) === 'loading'" class="text-center py-10">
+    <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-secondary inline-block"></div>
+  </div>
+
+  <div *ngIf="error$ | async as error" class="bg-red-50 text-status-error p-4 rounded-card">
+    {{ error }}
+  </div>
+
+  <div class="bg-white rounded-card shadow-sm border border-slate-100 overflow-hidden" *ngIf="(status$ | async) === 'success'">
+    <table class="min-w-full divide-y divide-slate-200">
+      <thead class="bg-slate-50">
+        <tr class="text-left text-xs font-semibold uppercase text-slate-500">
+          <th class="py-3 px-4">{{ t('TEMPLATES.OWNER_TENANT') }}</th>
+          <th class="py-3 px-4">{{ t('DEFINITIONS.REPORT_CODE') }}</th>
+          <th class="py-3 px-4">{{ t('DEFINITIONS.ACTIVE_VERSION') }}</th>
+          <th class="py-3 px-4">{{ t('DEFINITIONS.COMPLEXITY') }}</th>
+          <th class="py-3 px-4">{{ t('DEFINITIONS.DEFAULT_FORMAT') }}</th>
+          <th class="py-3 px-4">{{ t('COMMON.STATUS') }}</th>
+          <th class="py-3 px-4 text-right">{{ t('COMMON.ACTIONS') }}</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 text-sm text-slate-700">
+        <tr *ngFor="let def of definitions$ | async">
+          <td class="py-3 px-4 font-semibold">{{ def.tenantCode }}</td>
+          <td class="py-3 px-4 font-mono font-bold text-brand-secondary">{{ def.reportCode }}</td>
+          <td class="py-3 px-4 font-mono">
+            v{{ def.currentActiveVersion?.versionNumber || 'N/A' }}
+          </td>
+          <td class="py-3 px-4">
+            <span class="px-2 py-0.5 text-xs font-medium rounded-full bg-slate-100 text-slate-700">
+              {{ def.currentActiveVersion?.templateComplexity || 'MEDIUM' }}
+            </span>
+          </td>
+          <td class="py-3 px-4 font-bold text-xs">{{ def.currentActiveVersion?.defaultOutputFormat || 'PDF' }}</td>
+          <td class="py-3 px-4">
+            <span class="px-2 py-1 text-xs rounded-full font-semibold"
+              [class.bg-green-100]="def.status === 'ACTIVE'" [class.text-status-success]="def.status === 'ACTIVE'"
+              [class.bg-slate-100]="def.status === 'INACTIVE'" [class.text-status-neutral]="def.status === 'INACTIVE'">
+              {{ def.status }}
+            </span>
+          </td>
+          <td class="py-3 px-4 text-right">
+            <button *ngIf="!def.currentActiveVersionId" (click)="onPublish(def.id, 'v-1')" class="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-700 text-xs font-semibold rounded cursor-pointer">
+              {{ t('DEFINITIONS.PUBLISH_DRAFT') }}
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Create Definition Modal -->
+  <div *ngIf="isCreateModalOpen()" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl border border-slate-100 w-full max-w-2xl overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
+        <h3 class="text-base font-bold text-slate-900">{{ t('DEFINITIONS.MODAL_CREATE_TITLE') }}</h3>
+      </div>
+      <div class="p-6 space-y-4 max-h-[65vh] overflow-y-auto">
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('TEMPLATES.OWNER_TENANT') }} *</label>
+            <select [(ngModel)]="tenantId" class="w-full px-3 py-2 border border-slate-200 bg-white rounded-lg text-sm">
+              <option value="" disabled selected>Select owner tenant</option>
+              <option *ngFor="let t of tenants$ | async" [value]="t.id">{{ t.name }} ({{ t.tenantCode }})</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('DEFINITIONS.REPORT_CODE') }} *</label>
+            <input type="text" [(ngModel)]="reportCode" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" placeholder="e.g. YEARLY_TAX_SUMMARY" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('TEMPLATES.TITLE') }} *</label>
+            <select [(ngModel)]="templateId" class="w-full px-3 py-2 border border-slate-200 bg-white rounded-lg text-sm">
+              <option value="" disabled selected>Select JRXML Template</option>
+              <option *ngFor="let temp of templates$ | async" [value]="temp.id">{{ temp.fileStorageKey }}</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('DEFINITIONS.DEFAULT_FORMAT') }}</label>
+            <select [(ngModel)]="defaultFormat" class="w-full px-3 py-2 border border-slate-200 bg-white rounded-lg text-sm">
+              <option value="PDF">PDF Document</option>
+              <option value="XLSX">Excel Spreadsheet</option>
+              <option value="HTML">HTML Static Page</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Dynamic Schema Builder -->
+        <div class="border-t border-slate-100 pt-4">
+          <div class="flex justify-between items-center mb-2">
+            <h4 class="text-xs font-bold text-slate-500 uppercase">{{ t('DEFINITIONS.SCHEMA_BUILDER_TITLE') }}</h4>
+            <button (click)="addSchemaField()" class="px-2 py-1 bg-sky-50 text-sky-600 hover:bg-sky-100 rounded text-xs font-bold">
+              {{ t('DEFINITIONS.ADD_FIELD_BTN') }}
+            </button>
+          </div>
+          <div class="space-y-2">
+            <div *ngFor="let f of schemaFields; let i = index" class="grid grid-cols-12 gap-2 items-center">
+              <div class="col-span-4">
+                <input type="text" [(ngModel)]="f.name" placeholder="Field Name" class="w-full px-2 py-1 border border-slate-200 rounded text-xs" />
+              </div>
+              <div class="col-span-3">
+                <select [(ngModel)]="f.type" class="w-full px-2 py-1 border border-slate-200 rounded bg-white text-xs">
+                  <option value="string">string</option>
+                  <option value="number">number</option>
+                  <option value="boolean">boolean</option>
+                  <option value="date">date</option>
+                </select>
+              </div>
+              <div class="col-span-2 flex items-center">
+                <input type="checkbox" [(ngModel)]="f.required" class="mr-1" />
+                <span class="text-[10px] font-bold text-slate-500">Req?</span>
+              </div>
+              <div class="col-span-2">
+                <input type="text" [(ngModel)]="f.description" placeholder="Desc" class="w-full px-2 py-1 border border-slate-200 rounded text-xs" />
+              </div>
+              <div class="col-span-1 text-right">
+                <button (click)="removeSchemaField(i)" class="text-rose-500 hover:text-rose-600 text-xs font-bold">âœ•</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="px-6 py-4 bg-slate-50/50 border-t border-slate-100 flex justify-end space-x-3">
+        <button (click)="closeCreateModal()" class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-55 text-slate-700 text-sm font-semibold rounded-lg cursor-pointer">{{ t('COMMON.CANCEL') }}</button>
+        <button (click)="submitCreate()" [disabled]="!tenantId || !reportCode || !templateId || schemaFields.length === 0" class="px-4 py-2 bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white text-sm font-semibold rounded-lg cursor-pointer">{{ t('COMMON.SAVE') }}</button>
+      </div>
+    </div>
+  </div>
+</div>

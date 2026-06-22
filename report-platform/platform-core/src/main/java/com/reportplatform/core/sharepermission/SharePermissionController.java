@@ -9,10 +9,10 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/admin/share-permissions")
@@ -22,11 +22,18 @@ public class SharePermissionController {
     private final SharePermissionService sharePermissionService;
 
     @PostMapping
-    @Operation(summary = "Cấp quyền chia sẻ báo cáo giữa các tenant")
+    @Operation(summary = "Cáº¥p quyá»n chia sáº» bÃ¡o cÃ¡o giá»¯a cÃ¡c tenant")
     public ResponseEntity<ApiResponse<SharePermissionResponse>> grantSharePermission(
             @Valid @RequestBody GrantSharePermissionRequest request) {
         SharePermissionResponse response = sharePermissionService.grantSharePermission(request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success(response));
+    }
+
+    @GetMapping
+    @Operation(summary = "Láº¥y danh sÃ¡ch cÃ¡c quyá»n chia sáº» bÃ¡o cÃ¡o")
+    public ResponseEntity<ApiResponse<List<SharePermissionResponse>>> getAllSharePermissions() {
+        List<SharePermissionResponse> response = sharePermissionService.getAllSharePermissions();
+        return ResponseEntity.ok(ApiResponse.success(response));
     }
 }

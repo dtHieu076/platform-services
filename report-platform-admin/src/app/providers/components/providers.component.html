@@ -1,0 +1,86 @@
+﻿<div class="p-6 max-w-7xl mx-auto space-y-6" *transloco="let t">
+  <header class="flex justify-between items-start border-b border-slate-100 pb-5">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-800">{{ t('PROVIDERS.TITLE') }}</h1>
+      <p class="text-sm text-slate-500 mt-1">{{ t('PROVIDERS.SUBTITLE') }}</p>
+    </div>
+    <button (click)="openRegister()" class="px-4 py-2 bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold rounded-lg shadow cursor-pointer transition-colors">
+      {{ t('PROVIDERS.REGISTER_BTN') }}
+    </button>
+  </header>
+
+  <div *ngIf="(status$ | async) === 'loading'" class="text-center py-10">
+    <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-secondary inline-block"></div>
+  </div>
+
+  <div *ngIf="error$ | async as error" class="bg-red-50 text-status-error p-4 rounded-card">
+    {{ error }}
+  </div>
+
+  <div class="bg-white rounded-card shadow-sm border border-slate-100 overflow-hidden" *ngIf="(status$ | async) === 'success'">
+    <table class="min-w-full divide-y divide-slate-200">
+      <thead class="bg-slate-50">
+        <tr class="text-left text-xs font-semibold uppercase text-slate-500">
+          <th class="py-3 px-4">Tenant</th>
+          <th class="py-3 px-4">{{ t('PROVIDERS.URL') }}</th>
+          <th class="py-3 px-4">{{ t('PROVIDERS.KEY_PREFIX') }}</th>
+          <th class="py-3 px-4">{{ t('COMMON.STATUS') }}</th>
+          <th class="py-3 px-4 text-right">{{ t('COMMON.ACTIONS') }}</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 text-sm text-slate-700">
+        <tr *ngFor="let p of providers$ | async">
+          <td class="py-3 px-4 font-semibold">{{ p.tenantCode }}</td>
+          <td class="py-3 px-4 font-mono text-xs text-slate-600">{{ p.callbackUrl }}</td>
+          <td class="py-3 px-4 font-mono">{{ p.apiKeyPrefix }}</td>
+          <td class="py-3 px-4">
+            <span class="px-2 py-1 text-xs rounded-full font-semibold bg-green-100 text-status-success">
+              {{ p.status }}
+            </span>
+          </td>
+          <td class="py-3 px-4 text-right">
+            <button (click)="onRegenerateKey(p.id)" class="px-3 py-1 rounded bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer">
+              {{ t('PROVIDERS.REGENERATE_BTN') }}
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Register Provider Modal -->
+  <div *ngIf="isRegisterModalOpen()" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl border border-slate-100 w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
+        <h3 class="text-base font-bold text-slate-900">{{ t('PROVIDERS.MODAL_TITLE') }}</h3>
+      </div>
+      <div class="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
+        <div>
+          <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('PROVIDERS.SELECT_TENANT') }}</label>
+          <select [(ngModel)]="tenantId" class="w-full px-3 py-2 border border-slate-200 bg-white rounded-lg text-sm">
+            <option value="" disabled selected>Select owner tenant</option>
+            <option *ngFor="let t of tenants$ | async" [value]="t.id">{{ t.name }} ({{ t.tenantCode }})</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('PROVIDERS.CALLBACK_LABEL') }}</label>
+          <input type="text" [(ngModel)]="callbackUrl" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" placeholder="https://api.internal/report-callback" />
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('PROVIDERS.RETRY_ATTEMPTS') }}</label>
+            <input type="number" [(ngModel)]="maxAttempts" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('PROVIDERS.TIMEOUT') }}</label>
+            <input type="number" [(ngModel)]="timeoutMs" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" />
+          </div>
+        </div>
+      </div>
+      <div class="px-6 py-4 bg-slate-50/50 border-t border-slate-100 flex justify-end space-x-3">
+        <button (click)="closeRegister()" class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-55 text-slate-700 text-sm font-semibold rounded-lg cursor-pointer">{{ t('COMMON.CANCEL') }}</button>
+        <button (click)="submitRegister()" [disabled]="!tenantId || !callbackUrl" class="px-4 py-2 bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white text-sm font-semibold rounded-lg cursor-pointer">{{ t('COMMON.SAVE') }}</button>
+      </div>
+    </div>
+  </div>
+</div>
