@@ -11,6 +11,8 @@ import com.reportplatform.core.job.entity.ReportResultEntity;
 import com.reportplatform.core.job.entity.RetryAttemptEntity;
 import com.reportplatform.core.job.repository.ReportResultRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -23,14 +25,20 @@ import java.time.Instant;
 @RequiredArgsConstructor
 public class RenderService {
 
-    private final JobService jobService;
+    @Autowired
+    @Lazy
+    private JobService jobService;
+
     private final ReportResultRepository reportResultRepository;
     private final JasperCompileService jasperCompileService;
     private final JasperFillService jasperFillService;
     private final JasperExportService jasperExportService;
     private final StorageService storageService;
     private final WebhookDeliveryService webhookDeliveryService;
-    private final RetryService retryService;
+
+    @Autowired
+    @Lazy
+    private RetryService retryService;
 
     @Transactional
     public void render(ReportJobEntity job) {

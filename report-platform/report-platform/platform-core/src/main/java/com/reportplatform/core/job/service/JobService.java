@@ -27,6 +27,8 @@ import com.reportplatform.core.sharepermission.SharePermissionRepository;
 import com.reportplatform.core.tenant.TenantEntity;
 import com.reportplatform.core.tenant.TenantRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -55,8 +57,15 @@ public class JobService {
     private final SharePermissionRepository sharePermissionRepository;
     private final QuotaService quotaService;
     private final ChannelDecisionService channelDecisionService;
-    private final DataResolutionService dataResolutionService;
-    private final RenderService renderService;
+
+    @Autowired
+    @Lazy
+    private DataResolutionService dataResolutionService;
+
+    @Autowired
+    @Lazy
+    private RenderService renderService;
+
     private final StorageService storageService;
     private final AsyncJobDispatcher asyncJobDispatcher;
     private final ValidationService validationService;

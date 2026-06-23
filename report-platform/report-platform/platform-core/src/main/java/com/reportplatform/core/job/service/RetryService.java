@@ -8,6 +8,8 @@ import com.reportplatform.core.job.repository.DeadLetterRepository;
 import com.reportplatform.core.job.repository.ReportJobRepository;
 import com.reportplatform.core.job.repository.RetryAttemptRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,9 +24,18 @@ public class RetryService {
     private final ReportJobRepository reportJobRepository;
     private final RetryAttemptRepository retryAttemptRepository;
     private final DeadLetterRepository deadLetterRepository;
-    private final JobService jobService;
-    private final DataResolutionService dataResolutionService;
-    private final RenderService renderService;
+
+    @Autowired
+    @Lazy
+    private JobService jobService;
+
+    @Autowired
+    @Lazy
+    private DataResolutionService dataResolutionService;
+
+    @Autowired
+    @Lazy
+    private RenderService renderService;
 
     @Transactional
     public void scheduleRetry(ReportJobEntity job, RetryAttemptEntity.AttemptType type, Exception error) {

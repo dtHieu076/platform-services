@@ -8,7 +8,8 @@ import com.reportplatform.core.job.entity.JobStatusHistoryEntity;
 import com.reportplatform.core.job.entity.ReportJobEntity;
 import com.reportplatform.core.job.entity.RetryAttemptEntity;
 import com.reportplatform.core.provider.ProviderRegistrationEntity;
-
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -22,9 +23,15 @@ import java.util.Optional;
 public class DataResolutionService {
 
     private final IncomingDataService incomingDataService;
-    private final JobService jobService;
     private final PullCallbackClient pullCallbackClient;
-    private final RetryService retryService;
+
+    @Autowired
+    @Lazy
+    private RetryService retryService;
+
+    @Autowired
+    @Lazy 
+    private JobService jobService;
 
     /**
      * FUNCTION: resolve(ReportJobEntity job)
