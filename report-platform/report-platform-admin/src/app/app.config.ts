@@ -56,8 +56,11 @@ export const appConfig: ApplicationConfig = {
 
     // Chaining both standard Auth JWT Injector and Stateful Mock API Interceptor
     provideHttpClient(
-      withInterceptors([authInterceptor, mockApiInterceptor])
+      withInterceptors([authInterceptor])
     ),
+    // provideHttpClient(
+    //   withInterceptors([authInterceptor, mockApiInterceptor])
+    // ),
 
     provideStore({
       [authFeature.name]: authFeature.reducer,

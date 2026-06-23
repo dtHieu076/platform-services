@@ -1,4 +1,4 @@
-package com.reportplatform.core.infrastructure.security;
+package com.reportplatform.core.infrastructure.security.util;
 
 import com.reportplatform.core.admin.AdminUserEntity;
 import io.jsonwebtoken.Jwts;

@@ -4,7 +4,8 @@
       <h1 class="text-2xl font-bold text-slate-800">{{ t('TEMPLATES.TITLE') }}</h1>
       <p class="text-sm text-slate-500 mt-1">{{ t('TEMPLATES.SUBTITLE') }}</p>
     </div>
-    <button (click)="openUploadModal()" class="px-4 py-2 bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold rounded-lg shadow cursor-pointer transition-colors">
+    <button (click)="openUploadModal()"
+      class="px-4 py-2 bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold rounded-lg shadow cursor-pointer transition-colors">
       {{ t('TEMPLATES.UPLOAD_BTN') }}
     </button>
   </header>
@@ -17,29 +18,51 @@
     {{ error }}
   </div>
 
-  <div class="bg-white rounded-card shadow-sm border border-slate-100 overflow-hidden" *ngIf="(status$ | async) === 'success'">
+  <div class="bg-white rounded-card shadow-sm border border-slate-100 overflow-hidden"
+    *ngIf="(status$ | async) === 'success'">
+    <!-- Mở file report-platform-admin/src/app/templates/components/templates.component.html -->
     <table class="min-w-full divide-y divide-slate-200">
       <thead class="bg-slate-50">
         <tr class="text-left text-xs font-semibold uppercase text-slate-500">
-          <th class="py-3 px-4">{{ t('TEMPLATES.OWNER_TENANT') }}</th>
-          <th class="py-3 px-4">{{ t('TEMPLATES.STORAGE_KEY') }}</th>
-          <th class="py-3 px-4">{{ t('TEMPLATES.CHECKSUM') }}</th>
-          <th class="py-3 px-4">{{ t('TEMPLATES.FORMATS') }}</th>
-          <th class="py-3 px-4 text-right">{{ t('COMMON.ACTIONS') }}</th>
+          <th class="py-3 px-4">Tenant</th>
+          <th class="py-3 px-4">Tên File mẫu (JRXML)</th> <!-- Chuyển thành Tên File thay vì hiển thị khóa thô -->
+          <th class="py-3 px-4">Mã băm Checksum</th>
+          <th class="py-3 px-4">Định dạng hỗ trợ</th>
+          <th class="py-3 px-4">Ngày tải lên</th> <!-- Bổ sung cột Ngày tải lên -->
+          <th class="py-3 px-4 text-right">Thao tác</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-slate-100 text-sm text-slate-700">
         <tr *ngFor="let temp of templates$ | async">
           <td class="py-3 px-4 font-semibold">{{ temp.tenantCode }}</td>
-          <td class="py-3 px-4 font-mono text-xs text-slate-600">{{ temp.fileStorageKey }}</td>
-          <td class="py-3 px-4 font-mono text-xs text-slate-500">{{ temp.jrxmlChecksum }}</td>
+
+          <!-- CẢI TIẾN 1: Cắt chuỗi để chỉ lấy phần tên tệp tin .jrxml ở cuối đường dẫn -->
+          <td class="py-3 px-4 font-mono text-xs text-sky-600 font-semibold">
+            <span class="hover:underline cursor-pointer" [title]="temp.fileStorageKey">
+              {{ temp.fileStorageKey.substring(temp.fileStorageKey.lastIndexOf('/') + 1) }}
+            </span>
+          </td>
+
+          <!-- CẢI TIẾN 2: Chỉ hiển thị 12 ký tự đầu của SHA256, di chuột vào sẽ hiện đầy đủ -->
+          <td class="py-3 px-4 font-mono text-xs text-slate-500" [title]="temp.jrxmlChecksum">
+            {{ temp.jrxmlChecksum | slice:0:12 }}...
+          </td>
+
           <td class="py-3 px-4">
-            <span *ngFor="let format of temp.outputFormatsSupported" class="inline-block px-1.5 py-0.5 mr-1 text-xs font-bold rounded bg-slate-100 text-slate-700">
+            <span *ngFor="let format of temp.outputFormatsSupported"
+              class="inline-block px-1.5 py-0.5 mr-1 text-xs font-bold rounded bg-slate-100 text-slate-700">
               {{ format }}
             </span>
           </td>
+
+          <!-- CẢI TIẾN 3: Bổ sung hiển thị cột ngày tháng được định dạng đẹp mắt -->
+          <td class="py-3 px-4 text-xs text-slate-400">
+            {{ temp.createdAt | date:'medium' }}
+          </td>
+
           <td class="py-3 px-4 text-right">
-            <button (click)="openTestRender(temp.id)" class="px-3 py-1 rounded bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-700 text-xs font-semibold cursor-pointer">
+            <button (click)="openTestRender(temp.id)"
+              class="px-3 py-1 rounded bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-700 text-xs font-semibold cursor-pointer">
               {{ t('TEMPLATES.TEST_RENDER_BTN') }}
             </button>
           </td>
@@ -56,7 +79,8 @@
       </div>
       <div class="p-6 space-y-4">
         <div>
-          <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('PROVIDERS.SELECT_TENANT') }} *</label>
+          <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('PROVIDERS.SELECT_TENANT') }}
+            *</label>
           <select [(ngModel)]="tenantId" class="w-full px-3 py-2 border border-slate-200 bg-white rounded-lg text-sm">
             <option value="" disabled selected>Select owner tenant</option>
             <option *ngFor="let t of tenants$ | async" [value]="t.id">{{ t.name }} ({{ t.tenantCode }})</option>
@@ -69,40 +93,51 @@
         <div>
           <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('TEMPLATES.FORMATS') }}</label>
           <div class="flex space-x-2 mt-1">
-            <button *ngFor="let f of allFormats" (click)="toggleFormat(f)" [class.bg-sky-500]="supportedFormats.includes(f)" [class.text-white]="supportedFormats.includes(f)" class="px-3 py-1 text-xs border border-slate-200 rounded-md cursor-pointer">
+            <button *ngFor="let f of allFormats" (click)="toggleFormat(f)"
+              [class.bg-sky-500]="supportedFormats.includes(f)" [class.text-white]="supportedFormats.includes(f)"
+              class="px-3 py-1 text-xs border border-slate-200 rounded-md cursor-pointer">
               {{ f }}
             </button>
           </div>
         </div>
       </div>
       <div class="px-6 py-4 bg-slate-50/50 border-t border-slate-100 flex justify-end space-x-3">
-        <button (click)="closeUploadModal()" class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-55 text-slate-700 text-sm font-semibold rounded-lg cursor-pointer">{{ t('COMMON.CANCEL') }}</button>
-        <button (click)="submitUpload()" [disabled]="!tenantId || !selectedFile || supportedFormats.length === 0" class="px-4 py-2 bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white text-sm font-semibold rounded-lg cursor-pointer">Upload</button>
+        <button (click)="closeUploadModal()"
+          class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-55 text-slate-700 text-sm font-semibold rounded-lg cursor-pointer">{{
+          t('COMMON.CANCEL') }}</button>
+        <button (click)="submitUpload()" [disabled]="!tenantId || !selectedFile || supportedFormats.length === 0"
+          class="px-4 py-2 bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white text-sm font-semibold rounded-lg cursor-pointer">Upload</button>
       </div>
     </div>
   </div>
 
   <!-- Test Render Template Dialog -->
   <div *ngIf="isTestRenderModalOpen()" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-xl shadow-xl border border-slate-100 w-full max-w-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div
+      class="bg-white rounded-xl shadow-xl border border-slate-100 w-full max-w-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
       <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
         <h3 class="text-base font-bold text-slate-900">{{ t('TEMPLATES.MODAL_TEST_TITLE') }}</h3>
       </div>
       <div class="grid grid-cols-2 divide-x divide-slate-100">
         <div class="p-6 space-y-4">
           <div>
-            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('TEMPLATES.SAMPLE_DATA_LABEL') }}</label>
-            <textarea [(ngModel)]="sampleDataJson" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs font-mono" rows="8"></textarea>
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('TEMPLATES.SAMPLE_DATA_LABEL')
+              }}</label>
+            <textarea [(ngModel)]="sampleDataJson"
+              class="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs font-mono" rows="8"></textarea>
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('TEMPLATES.OUTPUT_FORMAT_LABEL') }}</label>
-            <select [(ngModel)]="testFormat" class="w-full px-3 py-2 border border-slate-200 bg-white rounded-lg text-sm">
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('TEMPLATES.OUTPUT_FORMAT_LABEL')
+              }}</label>
+            <select [(ngModel)]="testFormat"
+              class="w-full px-3 py-2 border border-slate-200 bg-white rounded-lg text-sm">
               <option value="PDF">PDF Document</option>
               <option value="XLSX">Excel Spreadsheet</option>
               <option value="HTML">Web HTML Output</option>
             </select>
           </div>
-          <button (click)="submitTestRender()" class="w-full py-2 bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold rounded-lg shadow">
+          <button (click)="submitTestRender(true)"
+            class="w-full py-2 bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold rounded-lg shadow">
             {{ t('TEMPLATES.RUN_BTN') }}
           </button>
         </div>
@@ -111,7 +146,8 @@
             <h4 class="text-xs font-bold text-slate-500 uppercase">{{ t('TEMPLATES.PREVIEW_LABEL') }}</h4>
             <p class="text-xs text-slate-400 mt-0.5">{{ t('TEMPLATES.PREVIEW_DESC') }}</p>
           </div>
-          <div class="flex-1 flex items-center justify-center border border-dashed border-slate-200 rounded-lg p-4 bg-white mt-4 overflow-hidden min-h-[250px]">
+          <div
+            class="flex-1 flex items-center justify-center border border-dashed border-slate-200 rounded-lg p-4 bg-white mt-4 overflow-hidden min-h-[250px]">
             <iframe *ngIf="previewUrl()" [src]="previewUrl()" class="w-full h-full border-none"></iframe>
             <div *ngIf="!previewUrl()" class="text-center space-y-1">
               <span class="text-xs font-bold text-slate-400 block">{{ t('TEMPLATES.NO_PREVIEW') }}</span>
@@ -120,9 +156,10 @@
         </div>
       </div>
       <div class="px-6 py-4 bg-slate-50/50 border-t border-slate-100 flex justify-end">
-        <button (click)="closeTestRender()" class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-55 text-slate-700 text-sm font-semibold rounded-lg cursor-pointer">{{ t('COMMON.CANCEL') }}</button>
+        <button (click)="closeTestRender()"
+          class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-55 text-slate-700 text-sm font-semibold rounded-lg cursor-pointer">{{
+          t('COMMON.CANCEL') }}</button>
       </div>
     </div>
   </div>
 </div>
-

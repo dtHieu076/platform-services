@@ -19,6 +19,7 @@ import java.util.UUID;
 public class ReportDefinitionResponse {
     private UUID id;
     private UUID tenantId;
+    private String tenantCode;
     private String reportCode;
     private ReportDefinitionEntity.ReportDefinitionStatus status;
     private ReportDefinitionVersionResponse firstVersion;

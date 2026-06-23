@@ -1,4 +1,4 @@
-package com.reportplatform.core.infrastructure.security;
+package com.reportplatform.core.infrastructure.security.util;
 
 import org.springframework.stereotype.Component;
 

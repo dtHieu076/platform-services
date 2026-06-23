@@ -65,6 +65,15 @@ public class ReportDefinitionVersionEntity extends BaseEntity {
     @Builder.Default
     private Integer subReportCount = 0;
 
+    // Bổ sung thuộc tính lưu cấu hình phân phối mặc định
+    @Column(name = "delivery_preference", columnDefinition = "JSONB")
+    @JdbcTypeCode(SqlTypes.JSON)
+    private String deliveryPreference;
+
+    @Column(name = "delivery_pipeline", columnDefinition = "JSONB")
+    @JdbcTypeCode(SqlTypes.JSON)
+    private String deliveryPipeline; // Lưu mảng chuỗi xử lý hậu kỳ (Pipeline)
+
     @Column(name = "status", length = 16, nullable = false)
     @Enumerated(EnumType.STRING)
     private VersionStatus status;

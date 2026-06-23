@@ -18,6 +18,7 @@ import java.util.UUID;
 public class ProviderRegistrationResponse {
     private UUID id;
     private UUID tenantId;
+    private String tenantCode; // Bổ sung trường này
     private String callbackUrl;
     private String apiKey;
     private String apiKeyPrefix;

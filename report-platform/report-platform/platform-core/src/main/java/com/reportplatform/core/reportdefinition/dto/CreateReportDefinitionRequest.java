@@ -1,6 +1,7 @@
 package com.reportplatform.core.reportdefinition.dto;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.reportplatform.core.job.dto.DeliveryPreference;
 import com.reportplatform.core.reportdefinition.entity.ReportDefinitionVersionEntity;
 
 import jakarta.validation.constraints.NotBlank;
@@ -44,4 +45,6 @@ public class CreateReportDefinitionRequest {
     private String defaultOutputFormat = "PDF";
 
     private Integer resultTtlSeconds;
+
+    private DeliveryPreference deliveryPreference;
 }

@@ -3,6 +3,7 @@ package com.reportplatform.core.sharepermission;
 import com.reportplatform.core.auditlog.AuditLogEntity;
 import com.reportplatform.core.auditlog.AuditLogService;
 import com.reportplatform.core.common.exception.BusinessException;
+import com.reportplatform.core.infrastructure.security.model.AuthenticatedAdmin;
 import com.reportplatform.core.sharepermission.dto.GrantSharePermissionRequest;
 import com.reportplatform.core.sharepermission.dto.SharePermissionResponse;
 import com.reportplatform.core.tenant.TenantEntity;
@@ -55,11 +56,12 @@ public class SharePermissionService {
                     HttpStatus.CONFLICT);
         }
 
-        org.springframework.security.core.Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        org.springframework.security.core.Authentication authentication = SecurityContextHolder.getContext()
+                .getAuthentication();
         Object principalObj = (authentication != null) ? authentication.getPrincipal() : null;
         UUID adminId = null;
-        if (principalObj instanceof com.reportplatform.core.infrastructure.security.AuthenticatedAdmin) {
-            adminId = ((com.reportplatform.core.infrastructure.security.AuthenticatedAdmin) principalObj).getAdmin().getId();
+        if (principalObj instanceof AuthenticatedAdmin) {
+            adminId = ((AuthenticatedAdmin) principalObj).getAdmin().getId();
         }
 
         ReportSharePermissionEntity permission = ReportSharePermissionEntity.builder()

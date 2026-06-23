@@ -3,7 +3,8 @@ package com.reportplatform.core.admin;
 import com.reportplatform.core.admin.dto.AdminLoginRequest;
 import com.reportplatform.core.admin.dto.AdminLoginResponse;
 import com.reportplatform.core.common.exception.BusinessException;
-import com.reportplatform.core.infrastructure.security.JwtTokenProvider;
+import com.reportplatform.core.infrastructure.security.util.JwtTokenProvider;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;

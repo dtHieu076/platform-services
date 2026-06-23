@@ -1,7 +1,9 @@
-package com.reportplatform.core.infrastructure.security;
+package com.reportplatform.core.infrastructure.security.filter;
 
 import com.reportplatform.core.admin.AdminUserEntity;
 import com.reportplatform.core.admin.AdminUserRepository;
+import com.reportplatform.core.infrastructure.security.model.AuthenticatedAdmin;
+
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;

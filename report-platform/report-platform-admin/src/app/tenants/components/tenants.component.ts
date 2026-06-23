@@ -22,14 +22,15 @@ export class TenantsComponent implements OnInit {
   // Modal Reactive State Signals
   isCreateModalOpen = signal(false);
   isSuspendModalOpen = signal(false);
+  isActivateModalOpen = signal(false); // Signal mở rộng: Quản lý ẩn hiện popup mở khóa
 
-  // Form Fields
+  // Form Fields & Cache IDs
   newTenantCode = '';
   newTenantName = '';
   newTenantDesc = '';
-
   suspendTenantId = '';
   suspendReason = '';
+  activateTenantId = ''; // Biến tạm lưu trữ ID Tenant cần mở khóa
 
   ngOnInit(): void {
     this.store.dispatch(TenantActions.loadTenants());
@@ -77,5 +78,27 @@ export class TenantsComponent implements OnInit {
       this.closeSuspendModal();
     }
   }
-}
 
+  // Mở popup xác nhận mở khóa
+  openActivateModal(tenantId: string): void {
+    this.activateTenantId = tenantId;
+    this.isActivateModalOpen.set(true);
+  }
+
+  // Đóng popup xác nhận mở khóa
+  closeActivateModal(): void {
+    this.isActivateModalOpen.set(false);
+    this.activateTenantId = '';
+  }
+
+  // Xác nhận và thực hiện kích hoạt lại
+  submitActivate(): void {
+    if (this.activateTenantId) {
+      this.store.dispatch(TenantActions.updateStatus({
+        tenantId: this.activateTenantId,
+        status: 'ACTIVE'
+      }));
+      this.closeActivateModal();
+    }
+  }
+}

@@ -5,8 +5,8 @@ import com.reportplatform.core.auditlog.AuditLogService;
 import com.reportplatform.core.common.exception.BusinessException;
 import com.reportplatform.core.consumer.dto.ConsumerRegistrationResponse;
 import com.reportplatform.core.consumer.dto.RegisterConsumerRequest;
-import com.reportplatform.core.infrastructure.security.ApiKeyGenerator;
-import com.reportplatform.core.infrastructure.security.HashService;
+import com.reportplatform.core.infrastructure.security.util.ApiKeyGenerator;
+import com.reportplatform.core.infrastructure.security.util.HashService;
 import com.reportplatform.core.provider.dto.ApiKeyIssuedResponse;
 import com.reportplatform.core.tenant.TenantEntity;
 import com.reportplatform.core.tenant.TenantRepository;
@@ -21,105 +21,109 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ConsumerService {
 
-    private final ConsumerRepository consumerRepository;
-    private final TenantRepository tenantRepository;
-    private final AuditLogService auditLogService;
-    private final HashService hashService;
-    private final ApiKeyGenerator apiKeyGenerator;
+        private final ConsumerRepository consumerRepository;
+        private final TenantRepository tenantRepository;
+        private final AuditLogService auditLogService;
+        private final HashService hashService;
+        private final ApiKeyGenerator apiKeyGenerator;
 
-    @Transactional
-    public ConsumerRegistrationResponse registerConsumer(RegisterConsumerRequest request) {
-        TenantEntity tenant = tenantRepository.findById(request.getTenantId())
-                .orElseThrow(() -> new BusinessException(
-                        "CONS_001",
-                        "Tenant not found: " + request.getTenantId(),
-                        HttpStatus.NOT_FOUND));
+        @Transactional
+        public ConsumerRegistrationResponse registerConsumer(RegisterConsumerRequest request) {
+                TenantEntity tenant = tenantRepository.findById(request.getTenantId())
+                                .orElseThrow(() -> new BusinessException(
+                                                "CONS_001",
+                                                "Tenant not found: " + request.getTenantId(),
+                                                HttpStatus.NOT_FOUND));
 
-        String rawKey = apiKeyGenerator.generate();
-        String prefix = rawKey.substring(0, 12);
-        String hash = hashService.hash(rawKey);
+                String rawKey = apiKeyGenerator.generate();
+                String prefix = rawKey.substring(0, 12);
+                String hash = hashService.hash(rawKey);
 
-        ConsumerRegistrationEntity consumer = ConsumerRegistrationEntity.builder()
-                .tenant(tenant)
-                .apiKeyHash(hash)
-                .apiKeyPrefix(prefix)
-                .requestRateLimitPerMin(request.getRequestRateLimitPerMin())
-                .maxConcurrentJobs(request.getMaxConcurrentJobs())
-                .maxJobsPerDay(request.getMaxJobsPerDay())
-                .status(ConsumerRegistrationEntity.ConsumerStatus.ACTIVE)
-                .build();
+                ConsumerRegistrationEntity consumer = ConsumerRegistrationEntity.builder()
+                                .tenant(tenant)
+                                .apiKeyHash(hash)
+                                .apiKeyPrefix(prefix)
+                                .requestRateLimitPerMin(request.getRequestRateLimitPerMin())
+                                .maxConcurrentJobs(request.getMaxConcurrentJobs())
+                                .maxJobsPerDay(request.getMaxJobsPerDay())
+                                .status(ConsumerRegistrationEntity.ConsumerStatus.ACTIVE)
+                                .build();
 
-        consumer = consumerRepository.save(consumer);
+                consumer = consumerRepository.save(consumer);
 
-        auditLogService.recordSuccess(
-                tenant.getId(),
-                AuditLogEntity.ActorType.ADMIN,
-                null,
-                "CONSUMER_REGISTERED",
-                "consumer",
-                consumer.getId());
+                auditLogService.recordSuccess(
+                                tenant.getId(),
+                                AuditLogEntity.ActorType.ADMIN,
+                                null,
+                                "CONSUMER_REGISTERED",
+                                "consumer",
+                                consumer.getId());
 
-        return ConsumerRegistrationResponse.builder()
-                .id(consumer.getId())
-                .tenantId(tenant.getId())
-                .apiKey(rawKey)
-                .apiKeyPrefix(prefix)
-                .status(consumer.getStatus())
-                .createdAt(consumer.getCreatedAt())
-                .build();
-    }
-
-    @Transactional
-    public ApiKeyIssuedResponse regenerateKey(UUID consumerId) {
-        ConsumerRegistrationEntity consumer = consumerRepository.findById(consumerId)
-                .orElseThrow(() -> new BusinessException(
-                        "CONS_002",
-                        "Consumer not found: " + consumerId,
-                        HttpStatus.NOT_FOUND));
-
-        if (consumer.getStatus() == ConsumerRegistrationEntity.ConsumerStatus.REVOKED) {
-            throw new BusinessException(
-                    "CONS_005",
-                    "Cannot regenerate API key for a revoked consumer",
-                    HttpStatus.CONFLICT);
+                return ConsumerRegistrationResponse.builder()
+                                .id(consumer.getId())
+                                .tenantId(tenant.getId())
+                                .apiKey(rawKey)
+                                .apiKeyPrefix(prefix)
+                                .status(consumer.getStatus())
+                                .createdAt(consumer.getCreatedAt())
+                                .build();
         }
 
-        String rawKey = apiKeyGenerator.generate();
-        String prefix = rawKey.substring(0, 12);
-        String hash = hashService.hash(rawKey);
+        @Transactional
+        public ApiKeyIssuedResponse regenerateKey(UUID consumerId) {
+                ConsumerRegistrationEntity consumer = consumerRepository.findById(consumerId)
+                                .orElseThrow(() -> new BusinessException(
+                                                "CONS_002",
+                                                "Consumer not found: " + consumerId,
+                                                HttpStatus.NOT_FOUND));
 
-        consumer.setApiKeyHash(hash);
-        consumer.setApiKeyPrefix(prefix);
-        consumerRepository.save(consumer);
+                if (consumer.getStatus() == ConsumerRegistrationEntity.ConsumerStatus.REVOKED) {
+                        throw new BusinessException(
+                                        "CONS_005",
+                                        "Cannot regenerate API key for a revoked consumer",
+                                        HttpStatus.CONFLICT);
+                }
 
-        auditLogService.recordSuccess(
-                consumer.getTenant().getId(),
-                AuditLogEntity.ActorType.ADMIN,
-                null,
-                "CONSUMER_KEY_REGENERATED",
-                "consumer",
-                consumerId);
+                String rawKey = apiKeyGenerator.generate();
+                String prefix = rawKey.substring(0, 12);
+                String hash = hashService.hash(rawKey);
 
-        return ApiKeyIssuedResponse.builder()
-                .apiKey(rawKey)
-                .apiKeyPrefix(prefix)
-                .build();
-    }
+                consumer.setApiKeyHash(hash);
+                consumer.setApiKeyPrefix(prefix);
+                consumerRepository.save(consumer);
 
-    @Transactional(readOnly = true)
-    public java.util.List<ConsumerRegistrationResponse> getAllConsumers() {
-        return consumerRepository.findAll().stream()
-                .map(this::toResponse)
-                .collect(java.util.stream.Collectors.toList());
-    }
+                auditLogService.recordSuccess(
+                                consumer.getTenant().getId(),
+                                AuditLogEntity.ActorType.ADMIN,
+                                null,
+                                "CONSUMER_KEY_REGENERATED",
+                                "consumer",
+                                consumerId);
 
-    private ConsumerRegistrationResponse toResponse(ConsumerRegistrationEntity consumer) {
-        return ConsumerRegistrationResponse.builder()
-                .id(consumer.getId())
-                .tenantId(consumer.getTenant().getId())
-                .apiKeyPrefix(consumer.getApiKeyPrefix())
-                .status(consumer.getStatus())
-                .createdAt(consumer.getCreatedAt())
-                .build();
-    }
+                return ApiKeyIssuedResponse.builder()
+                                .apiKey(rawKey)
+                                .apiKeyPrefix(prefix)
+                                .build();
+        }
+
+        @Transactional(readOnly = true)
+        public java.util.List<ConsumerRegistrationResponse> getAllConsumers() {
+                return consumerRepository.findAll().stream()
+                                .map(this::toResponse)
+                                .collect(java.util.stream.Collectors.toList());
+        }
+
+        private ConsumerRegistrationResponse toResponse(ConsumerRegistrationEntity consumer) {
+                return ConsumerRegistrationResponse.builder()
+                                .id(consumer.getId())
+                                .tenantId(consumer.getTenant().getId())
+                                .tenantCode(consumer.getTenant().getTenantCode()) // Lấy mã code từ quan hệ Tenant
+                                .apiKeyPrefix(consumer.getApiKeyPrefix())
+                                .requestRateLimitPerMin(consumer.getRequestRateLimitPerMin()) // Ánh xạ sang DTO
+                                .maxConcurrentJobs(consumer.getMaxConcurrentJobs()) // Ánh xạ sang DTO
+                                .maxJobsPerDay(consumer.getMaxJobsPerDay()) // Ánh xạ sang DTO
+                                .status(consumer.getStatus())
+                                .createdAt(consumer.getCreatedAt())
+                                .build();
+        }
 }

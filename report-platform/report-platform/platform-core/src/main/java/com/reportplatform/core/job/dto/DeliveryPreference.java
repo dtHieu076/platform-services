@@ -12,5 +12,6 @@ import lombok.NoArgsConstructor;
 public class DeliveryPreference {
     private String webhookUrl;
     private Boolean useKafkaTopic;
+    private String defaultKafkaTopic; // THAM SỐ ĐỊNH TUYẾN TOPIC KAFKA
     private Boolean allowPolling;
 }

@@ -15,8 +15,8 @@ public interface AuditLogRepository extends JpaRepository<AuditLogEntity, UUID> 
                      "(:tenantId IS NULL OR a.tenant.id = :tenantId) AND " +
                      "(:action IS NULL OR a.action = :action) AND " +
                      "(:actorType IS NULL OR a.actorType = :actorType) AND " +
-                     "(:from IS NULL OR a.createdAt >= :from) AND " +
-                     "(:to IS NULL OR a.createdAt <= :to)")
+                     "(cast(:from as Instant) IS NULL OR a.createdAt >= :from) AND " +
+                     "(cast(:to as Instant) IS NULL OR a.createdAt <= :to)")
        Page<AuditLogEntity> findWithFilters(
                      @Param("tenantId") UUID tenantId,
                      @Param("action") String action,

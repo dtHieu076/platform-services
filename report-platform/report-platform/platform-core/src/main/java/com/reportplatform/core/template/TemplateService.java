@@ -7,6 +7,7 @@ import com.reportplatform.core.infrastructure.jasper.JasperCompileService;
 import com.reportplatform.core.infrastructure.jasper.JasperExportService;
 import com.reportplatform.core.infrastructure.jasper.JasperFillService;
 import com.reportplatform.core.infrastructure.storage.StorageService;
+import com.reportplatform.core.template.dto.TemplateParameterDto;
 import com.reportplatform.core.template.dto.TemplateResponse;
 import com.reportplatform.core.template.dto.TestRenderRequest;
 import com.reportplatform.core.template.dto.TestRenderResponse;
@@ -17,14 +18,22 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
-
+import org.w3c.dom.NodeList;
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.ByteArrayInputStream;
 import java.security.MessageDigest;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.UUID;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
+import com.reportplatform.core.template.dto.TemplateParameterDto;
+import java.util.ArrayList;
 
 @Service
 @RequiredArgsConstructor
@@ -75,18 +84,29 @@ public class TemplateService {
         }
 
         // Standardize outputs to PDF if null
-        String[] formats = (outputFormatsSupported == null || outputFormatsSupported.length == 0)
-                ? new String[]{"PDF"}
-                : outputFormatsSupported;
+        List<String> formats = (outputFormatsSupported == null || outputFormatsSupported.length == 0)
+                ? List.of("PDF")
+                : Arrays.asList(outputFormatsSupported);
 
-        String storagePath = "templates/" + tenantId.toString() + "/" + UUID.randomUUID().toString() + ".jrxml";
+        // 1. Lấy tên tệp tin gốc từ MultipartFile
+        String originalFileName = file.getOriginalFilename();
+        if (originalFileName == null || originalFileName.isBlank()) {
+            originalFileName = "template.jrxml";
+        }
+        // Loại bỏ các khoảng trắng thừa nếu có để chuẩn hóa tên file lưu trữ
+        originalFileName = originalFileName.trim().replaceAll("\\s+", "_");
+
+        // 2. Thiết lập cấu trúc đường dẫn mới: đưa UUID làm thư mục con, giữ lại tên
+        // gốc ở cuối
+        String storagePath = "templates/" + tenantId.toString() + "/" + UUID.randomUUID().toString() + "/"
+                + originalFileName;
         storageService.upload(bytes, storagePath);
 
         ReportTemplateEntity template = ReportTemplateEntity.builder()
                 .tenant(tenant)
                 .fileStorageKey(storagePath)
                 .jrxmlChecksum(checksum)
-                .outputFormatsSupported(formats)
+                .outputFormatsSupported(formats) // Truyền List<String> đã quy đổi vào Entity
                 .build();
 
         template = templateRepository.save(template);
@@ -115,7 +135,36 @@ public class TemplateService {
             targetFormat = "PDF";
         }
 
-        boolean isSupported = Arrays.asList(template.getOutputFormatsSupported()).contains(targetFormat.toUpperCase());
+        // =========================================================================
+        // ĐOẠN MÃ GHI LOG KIỂM TRA (DIAGNOSTIC LOGS - CÓ THỂ XOÁ SAU KHI XÁC MINH)
+        // =========================================================================
+        System.out.println("\n=======================================================");
+        System.out.println("=== DIAGNOSTIC LOG FOR TEST-RENDER ===");
+        System.out.println("1. Target Format (Yêu cầu xem trước): '" + targetFormat + "'");
+
+        if (template.getOutputFormatsSupported() != null) {
+            System.out.println(
+                    "2. Kiểu Class của mảng định dạng: " + template.getOutputFormatsSupported().getClass().getName());
+            System.out.println("3. Số lượng phần tử trong mảng: " + template.getOutputFormatsSupported().size());
+
+            for (int i = 0; i < template.getOutputFormatsSupported().size(); i++) {
+                Object item = template.getOutputFormatsSupported().get(i);
+                System.out.println("   - Phần tử [" + i + "]: '" + item + "' (Kiểu Class: "
+                        + (item != null ? item.getClass().getName() : "null") + ")");
+            }
+
+            // Kiểm tra thử hàm contains trực tiếp
+            boolean testDirectContains = template.getOutputFormatsSupported().contains(targetFormat.toUpperCase());
+            System.out
+                    .println("4. Kết quả hàm contains(\"" + targetFormat.toUpperCase() + "\"): " + testDirectContains);
+        } else {
+            System.out.println("2. Mảng định dạng hỗ trợ bị NULL");
+        }
+        System.out.println("=======================================================\n");
+        // =========================================================================
+
+        boolean isSupported = template.getOutputFormatsSupported() != null
+                && template.getOutputFormatsSupported().contains(targetFormat.toUpperCase());
         if (!isSupported) {
             throw new BusinessException(
                     "TEMPL_008",
@@ -135,8 +184,18 @@ public class TemplateService {
                     HttpStatus.UNPROCESSABLE_ENTITY);
         }
 
-        String previewPath = "preview/" + templateId.toString() + "/" + UUID.randomUUID().toString() + "." + targetFormat.toLowerCase();
-        storageService.uploadTemp(outputBytes, previewPath, 15);
+        // Xác định Content-Type chuẩn cho trình duyệt hiển thị
+        String contentType = "application/octet-stream";
+        if ("PDF".equalsIgnoreCase(targetFormat)) {
+            contentType = "application/pdf";
+        } else if ("HTML".equalsIgnoreCase(targetFormat)) {
+            contentType = "text/html";
+        }
+
+        String previewPath = "preview/" + templateId.toString() + "/" + UUID.randomUUID().toString() + "."
+                + targetFormat.toLowerCase();
+
+        storageService.uploadTemp(outputBytes, previewPath, contentType, 15);
         String previewUrl = storageService.generatePresignedUrl(previewPath, 15);
 
         return TestRenderResponse.builder()
@@ -152,10 +211,83 @@ public class TemplateService {
                 .collect(java.util.stream.Collectors.toList());
     }
 
+    // 1. Viết Endpoint nghiệp vụ lấy tham số của 1 template cụ thể
+    public List<TemplateParameterDto> getTemplateParameters(UUID templateId) {
+        ReportTemplateEntity template = templateRepository.findById(templateId)
+                .orElseThrow(() -> new BusinessException(
+                        "TEMPL_004",
+                        "Report template not found: " + templateId,
+                        HttpStatus.NOT_FOUND));
+
+        // Tải file từ MinIO về bộ nhớ tạm dưới dạng bytes
+        byte[] jrxmlBytes = storageService.download(template.getFileStorageKey());
+        return extractParametersFromJrxml(jrxmlBytes);
+    }
+
+    // 2. Hàm phân tích XML bảo mật để trích xuất thẻ <parameter>
+    private List<TemplateParameterDto> extractParametersFromJrxml(byte[] jrxmlBytes) {
+        List<TemplateParameterDto> parameters = new ArrayList<>();
+        try {
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            // Thiết lập cấu hình bảo mật chống lỗ hổng XXE (XML External Entity)
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+
+            Document doc = factory.newDocumentBuilder().parse(new ByteArrayInputStream(jrxmlBytes));
+            doc.getDocumentElement().normalize();
+
+            NodeList parameterNodes = doc.getElementsByTagName("parameter");
+            for (int i = 0; i < parameterNodes.getLength(); i++) {
+                Node node = parameterNodes.item(i);
+                if (node.getNodeType() == Node.ELEMENT_NODE) {
+                    Element element = (Element) node;
+                    String name = element.getAttribute("name");
+                    String className = element.getAttribute("class");
+
+                    // Loại bỏ các tham số mặc định của thư viện JasperReports
+                    if (name.startsWith("REPORT_") || name.equals("XML_DATA_DOCUMENT")
+                            || name.equals("JSON_INPUT_STREAM")
+                            || name.equals("net.sf.jasperreports.engine.JRDataSource")) {
+                        continue;
+                    }
+
+                    if (className == null || className.isBlank()) {
+                        className = "java.lang.String";
+                    }
+
+                    // Ánh xạ nhanh từ Java Class sang kiểu JSON chuẩn của API
+                    String jsonType = "string";
+                    if (className.contains("Integer") || className.contains("Long") || className.contains("Double")
+                            || className.contains("BigDecimal")) {
+                        jsonType = "number";
+                    } else if (className.contains("Boolean")) {
+                        jsonType = "boolean";
+                    } else if (className.contains("Date") || className.contains("Timestamp")) {
+                        jsonType = "date";
+                    }
+
+                    // Đọc mô tả nghiệp vụ nếu có thẻ <parameterDescription>
+                    String description = "";
+                    NodeList descNodes = element.getElementsByTagName("parameterDescription");
+                    if (descNodes.getLength() > 0) {
+                        description = descNodes.item(0).getTextContent().trim();
+                    }
+
+                    parameters.add(new TemplateParameterDto(name, className, jsonType, description));
+                }
+            }
+        } catch (Exception e) {
+            // Ghi nhận lỗi nhưng không để crash cả luồng nghiệp vụ
+            System.err.println("Lỗi phân tích cú pháp tệp JRXML: " + e.getMessage());
+        }
+        return parameters;
+    }
+
     private TemplateResponse toResponse(ReportTemplateEntity template) {
         return TemplateResponse.builder()
                 .id(template.getId())
                 .tenantId(template.getTenant().getId())
+                .tenantCode(template.getTenant().getTenantCode())
+                .fileStorageKey(template.getFileStorageKey())
                 .jrxmlChecksum(template.getJrxmlChecksum())
                 .outputFormatsSupported(template.getOutputFormatsSupported())
                 .createdAt(template.getCreatedAt())

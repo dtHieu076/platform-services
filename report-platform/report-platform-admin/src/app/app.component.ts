@@ -23,7 +23,6 @@ export class AppComponent {
   private transloco = inject(TranslocoService);
 
   constructor() {
-    // KhÃ´i phá»¥c tÃ¹y chá»n ngÃ´n ngá»¯ lÆ°u trong mÃ¡y
     const savedLang = localStorage.getItem('lang');
     if (savedLang) {
       this.transloco.setActiveLang(savedLang);

@@ -8,7 +8,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
-
+import java.util.List;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -34,7 +34,9 @@ public class ReportTemplateEntity extends BaseEntity {
     @Column(name = "compiled_cache_key", length = 512)
     private String compiledCacheKey;
 
+    // Đổi import từ String[] sang java.util.List
+
     @Column(name = "output_formats_supported", columnDefinition = "JSONB", nullable = false)
     @JdbcTypeCode(SqlTypes.JSON)
-    private String[] outputFormatsSupported;
+    private List<String> outputFormatsSupported; 
 }

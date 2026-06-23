@@ -12,8 +12,8 @@ export class AuditLogsEffects {
   loadLogs$ = createEffect(() =>
     this.actions$.pipe(
       ofType(AuditLogsActions.loadLogs),
-      mergeMap(() =>
-        this.auditService.getLogs().pipe(
+      mergeMap(({ filters }) => 
+        this.auditService.getLogs(filters).pipe( 
           map(logs => AuditLogsActions.loadLogsSuccess({ logs })),
           catchError(err => of(AuditLogsActions.loadLogsFailure({ error: err.message || 'Failed to query audit trail logs' })))
         )

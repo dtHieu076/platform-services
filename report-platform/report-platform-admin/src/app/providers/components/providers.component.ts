@@ -3,6 +3,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Store } from '@ngrx/store';
+import { Actions, ofType } from '@ngrx/effects'; // Bổ sung import này
 import { ProviderActions } from '../store/providers.actions';
 import { providersFeature } from '../store/providers.reducer';
 import { TenantActions } from '../../tenants/store/tenants.actions';
@@ -16,17 +17,17 @@ import { tenantsFeature } from '../../tenants/store/tenants.reducer';
 })
 export class ProvidersComponent implements OnInit {
   private store = inject(Store);
+  private actions$ = inject(Actions); // Inject Actions để lắng nghe sự kiện thành công
 
   providers$ = this.store.select(providersFeature.selectProviders);
   status$ = this.store.select(providersFeature.selectStatus);
   error$ = this.store.select(providersFeature.selectError);
-
   tenants$ = this.store.select(tenantsFeature.selectTenants);
 
-  // UI state
+  // UI state signals
   isRegisterModalOpen = signal(false);
-  generatedKeyModalOpen = signal(false);
-  shownApiKey = signal('');
+  generatedKeyModalOpen = signal(false); // Signal quản lý đóng/mở modal hiển thị khóa
+  shownApiKey = signal('');             // Signal chứa khóa thô thu được
 
   // Form Model
   tenantId = '';
@@ -35,6 +36,20 @@ export class ProvidersComponent implements OnInit {
   initialBackoffMs = 2000;
   backoffMultiplier = 2;
   timeoutMs = 30000;
+
+  constructor() {
+    // Đăng ký lắng nghe sự kiện tạo mới hoặc tạo lại khóa thành công từ Store
+    this.actions$.pipe(
+      ofType(ProviderActions.registerProviderSuccess, ProviderActions.regenerateKeySuccess)
+    ).subscribe((action: any) => {
+      // Lấy apiKey thô từ action thành công
+      const apiKey = action.provider?.apiKey || action.apiKey;
+      if (apiKey) {
+        this.shownApiKey.set(apiKey);
+        this.generatedKeyModalOpen.set(true); // Mở Modal hiển thị khóa lên
+      }
+    });
+  }
 
   ngOnInit(): void {
     this.store.dispatch(ProviderActions.loadProviders());
@@ -73,9 +88,15 @@ export class ProvidersComponent implements OnInit {
     this.store.dispatch(ProviderActions.regenerateKey({ id }));
   }
 
+  copyApiKey(): void {
+    if (this.shownApiKey()) {
+      navigator.clipboard.writeText(this.shownApiKey());
+      alert('Đã sao chép API Key thành công vào bộ nhớ tạm!');
+    }
+  }
+
   closeKeyModal(): void {
     this.generatedKeyModalOpen.set(false);
     this.shownApiKey.set('');
   }
 }
-

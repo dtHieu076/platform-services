@@ -2,8 +2,8 @@ package com.reportplatform.core.provider;
 
 import com.reportplatform.core.auditlog.AuditLogService;
 import com.reportplatform.core.common.exception.BusinessException;
-import com.reportplatform.core.infrastructure.security.ApiKeyGenerator;
-import com.reportplatform.core.infrastructure.security.HashService;
+import com.reportplatform.core.infrastructure.security.util.ApiKeyGenerator;
+import com.reportplatform.core.infrastructure.security.util.HashService;
 import com.reportplatform.core.provider.dto.ApiKeyIssuedResponse;
 import com.reportplatform.core.provider.dto.ProviderRegistrationResponse;
 import com.reportplatform.core.provider.dto.RegisterProviderRequest;

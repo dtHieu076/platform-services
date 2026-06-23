@@ -1,4 +1,4 @@
-package com.reportplatform.core.infrastructure.security;
+package com.reportplatform.core.infrastructure.security.model;
 
 import com.reportplatform.core.tenant.TenantEntity;
 import org.springframework.security.core.GrantedAuthority;

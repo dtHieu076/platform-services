@@ -1,6 +1,7 @@
 package com.reportplatform.core.template;
 
 import com.reportplatform.core.common.response.ApiResponse;
+import com.reportplatform.core.template.dto.TemplateParameterDto;
 import com.reportplatform.core.template.dto.TemplateResponse;
 import com.reportplatform.core.template.dto.TestRenderRequest;
 import com.reportplatform.core.template.dto.TestRenderResponse;
@@ -47,6 +48,14 @@ public class TemplateController {
     @Operation(summary = "Láº¥y danh sÃ¡ch cÃ¡c template")
     public ResponseEntity<ApiResponse<List<TemplateResponse>>> getAllTemplates() {
         List<TemplateResponse> response = templateService.getAllTemplates();
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @GetMapping("/{id}/parameters")
+    @Operation(summary = "Trích xuất danh sách tham số nghiệp vụ trực tiếp từ tệp tin JRXML")
+    public ResponseEntity<ApiResponse<List<TemplateParameterDto>>> getTemplateParameters(
+            @PathVariable UUID id) {
+        List<TemplateParameterDto> response = templateService.getTemplateParameters(id);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 }

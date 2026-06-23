@@ -1,5 +1,5 @@
 ﻿import { TranslocoModule } from '@jsverse/transloco';
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import { Component, OnInit, inject, signal, computed, effect } from '@angular/core'; // Bổ sung import 'effect'
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Store } from '@ngrx/store';
@@ -19,9 +19,20 @@ export class AuditLogsComponent implements OnInit {
   status$ = this.store.select(auditLogsFeature.selectStatus);
   error$ = this.store.select(auditLogsFeature.selectError);
 
-  // Filters State Signals
+  // Khai báo các tín hiệu bộ lọc (Signals)
   actorFilter = signal('');
   actionFilter = signal('');
+  fromFilter = signal('');
+  toFilter = signal('');
+  todayDate = signal(this.getTodayDateString());
+
+  private getTodayDateString(): string {
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(today.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  }
 
   filteredLogs = computed(() => {
     let list: any[] = [];
@@ -32,12 +43,24 @@ export class AuditLogsComponent implements OnInit {
 
     return list.filter(log => {
       return (!actor || log.actorType.toUpperCase().includes(actor)) &&
-             (!action || log.action.toUpperCase().includes(action));
+        (!action || log.action.toUpperCase().includes(action));
     });
   });
 
+  constructor() {
+    effect(() => {
+      const filters = {
+        actorType: this.actorFilter().trim() || undefined,
+        action: this.actionFilter().trim() || undefined,
+        from: this.fromFilter() ? new Date(this.fromFilter() + 'T00:00:00').toISOString() : undefined,
+        to: this.toFilter() ? new Date(this.toFilter() + 'T23:59:59').toISOString() : undefined
+      };
+
+      this.store.dispatch(AuditLogsActions.loadLogs({ filters }));
+    });
+  }
+
   ngOnInit(): void {
-    this.store.dispatch(AuditLogsActions.loadLogs());
+    // Không cần gọi loadLogs() thủ công ở đây nữa vì effect() phía trên sẽ tự động chạy lần đầu tiên
   }
 }
-

@@ -28,14 +28,6 @@ public interface ReportJobRepository extends JpaRepository<ReportJobEntity, UUID
         @Query("SELECT j FROM ReportJobEntity j INNER JOIN RetryAttemptEntity ra ON ra.job.id = j.id WHERE j.status = 'AWAITING_RETRY' AND ra.nextRetryAt <= :now")
         Page<ReportJobEntity> findAwaitingRetry(@Param("now") Instant now, Pageable pageable);
 
-        // CHANGED: thêm LEFT JOIN FETCH cho tenant +
-        // reportDefinitionVersion.reportDefinition
-        // để tránh LazyInitializationException khi JobQueryService.listJobs() map kết
-        // quả
-        // ngoài phạm vi session (entity LAZY theo khai báo trên ReportJobEntity).
-        // Dùng LEFT JOIN (không phải INNER JOIN) vì cả 2 quan hệ này hiện là
-        // nullable=false
-        // trên entity, nhưng LEFT giữ an toàn nếu dữ liệu cũ/migration có giá trị null.
         @Query("SELECT j FROM ReportJobEntity j " +
                         "LEFT JOIN FETCH j.tenant " +
                         "LEFT JOIN FETCH j.reportDefinitionVersion rdv " +
@@ -44,8 +36,8 @@ public interface ReportJobRepository extends JpaRepository<ReportJobEntity, UUID
                         "(:tenantId IS NULL OR j.tenant.id = :tenantId) AND " +
                         "(:reportCode IS NULL OR rdv.reportDefinition.reportCode = :reportCode) AND " +
                         "(:status IS NULL OR j.status = :status) AND " +
-                        "(:from IS NULL OR j.createdAt >= :from) AND " +
-                        "(:to IS NULL OR j.createdAt <= :to)")
+                        "(cast(:from as Instant) IS NULL OR j.createdAt >= :from) AND " +
+                        "(cast(:to as Instant) IS NULL OR j.createdAt <= :to)")
         Page<ReportJobEntity> findWithFilters(
                         @Param("tenantId") UUID tenantId,
                         @Param("reportCode") String reportCode,

@@ -1,7 +1,9 @@
-package com.reportplatform.core.infrastructure.security;
+package com.reportplatform.core.infrastructure.security.filter;
 
 import com.reportplatform.core.consumer.ConsumerRegistrationEntity;
 import com.reportplatform.core.consumer.ConsumerRepository;
+import com.reportplatform.core.infrastructure.security.model.AuthenticatedTenant;
+import com.reportplatform.core.infrastructure.security.util.HashService;
 import com.reportplatform.core.provider.ProviderRegistrationEntity;
 import com.reportplatform.core.provider.ProviderRepository;
 import jakarta.servlet.FilterChain;

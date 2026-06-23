@@ -1,4 +1,4 @@
-package com.reportplatform.core.infrastructure.security;
+package com.reportplatform.core.infrastructure.security.aspect;
 
 import com.reportplatform.core.admin.AdminUserEntity;
 import java.lang.annotation.ElementType;
