@@ -25,7 +25,7 @@ public class JobAdminController {
     private final JobService jobService;
 
     @GetMapping
-    @Operation(summary = "Danh sách job với bộ lọc (dashboard)")
+    @Operation(summary = "Tìm kiếm và thống kê lịch sử danh sách Job hỗ trợ lọc phân trang")
     public ResponseEntity<ApiResponse<PageResponse<JobSummaryResponse>>> listJobs(
             @RequestParam(required = false) UUID tenantId,
             @RequestParam(required = false) String reportCode,

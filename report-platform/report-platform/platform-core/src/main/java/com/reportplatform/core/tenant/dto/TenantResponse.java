@@ -1,3 +1,5 @@
+// Path: report-platform/platform-core/src/main/java/com/reportplatform/core/tenant/dto/TenantResponse.java
+
 package com.reportplatform.core.tenant.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -21,6 +23,10 @@ public class TenantResponse {
     private String name;
     private String description;
     private TenantEntity.TenantStatus status;
+    private Integer requestRateLimitPerMin;
+    private Integer maxConcurrentJobs;
+    private String s3Bucket;
+    private Integer maxJobsPerDay;
     private Instant createdAt;
     private Instant updatedAt;
 }

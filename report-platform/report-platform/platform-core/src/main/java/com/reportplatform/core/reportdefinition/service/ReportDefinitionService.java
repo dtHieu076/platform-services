@@ -6,6 +6,7 @@ import com.reportplatform.core.auditlog.AuditLogService;
 import com.reportplatform.core.common.exception.BusinessException;
 import com.reportplatform.core.provider.ProviderRepository;
 import com.reportplatform.core.reportdefinition.dto.CreateReportDefinitionRequest;
+import com.reportplatform.core.reportdefinition.dto.CreateReportVersionRequest;
 import com.reportplatform.core.reportdefinition.dto.PublishVersionResponse;
 import com.reportplatform.core.reportdefinition.dto.ReportDefinitionResponse;
 import com.reportplatform.core.reportdefinition.dto.ReportDefinitionVersionResponse;
@@ -42,32 +43,34 @@ public class ReportDefinitionService {
 
         @Transactional
         public ReportDefinitionResponse createReportDefinition(CreateReportDefinitionRequest request) {
+                // Step 1: Verify tenant existence
                 TenantEntity tenant = tenantRepository.findById(request.getTenantId())
                                 .orElseThrow(() -> new BusinessException("DEF_001",
                                                 "Tenant not found: " + request.getTenantId(),
                                                 HttpStatus.NOT_FOUND));
 
+                // Step 2: Check for unique report code
                 if (reportDefinitionRepository.existsByTenantIdAndReportCode(request.getTenantId(),
                                 request.getReportCode())) {
                         throw new BusinessException("DEF_002", "Report code already exists: " + request.getReportCode(),
                                         HttpStatus.CONFLICT);
                 }
 
+                // Step 3: Verify template existence
                 ReportTemplateEntity template = templateRepository.findById(request.getTemplateId())
                                 .orElseThrow(() -> new BusinessException("DEF_003",
                                                 "Template not found: " + request.getTemplateId(),
                                                 HttpStatus.NOT_FOUND));
 
+                // Step 4: Save ReportDefinitionEntity
                 ReportDefinitionEntity definition = ReportDefinitionEntity.builder()
                                 .tenant(tenant)
                                 .reportCode(request.getReportCode().trim())
                                 .status(ReportDefinitionEntity.ReportDefinitionStatus.ACTIVE)
                                 .build();
-
                 definition = reportDefinitionRepository.save(definition);
 
-                // 1. Thực hiện tuần tự hóa cấu hình phân phối mặc định an toàn bằng khối
-                // try-catch
+                // Step 5: Save first DRAFT version
                 String deliveryPrefJson = null;
                 if (request.getDeliveryPreference() != null) {
                         try {
@@ -80,7 +83,6 @@ public class ReportDefinitionService {
                         }
                 }
 
-                // 2. Nạp chuỗi JSON an toàn đã được xử lý vào khối Builder của thực thể
                 ReportDefinitionVersionEntity version = ReportDefinitionVersionEntity.builder()
                                 .reportDefinition(definition)
                                 .versionNumber("1.0")
@@ -99,11 +101,11 @@ public class ReportDefinitionService {
                                                                 : "PDF")
                                 .resultTtlSeconds(request.getResultTtlSeconds())
                                 .status(ReportDefinitionVersionEntity.VersionStatus.DRAFT)
-                                .deliveryPreference(deliveryPrefJson) // <--- Sử dụng biến an toàn đã xử lý ở trên
+                                .deliveryPreference(deliveryPrefJson)
                                 .build();
-
                 version = versionRepository.save(version);
 
+                // Step 6: Write Audit Log
                 auditLogService.recordSuccess(
                                 tenant.getId(),
                                 AuditLogEntity.ActorType.ADMIN,
@@ -117,25 +119,30 @@ public class ReportDefinitionService {
 
         @Transactional
         public PublishVersionResponse publishVersion(UUID reportDefId, UUID versionId) {
+                // Step 1: Retrieve version details
                 ReportDefinitionVersionEntity version = versionRepository.findById(versionId)
                                 .orElseThrow(() -> new BusinessException("DEF_004",
                                                 "Report definition version not found",
                                                 HttpStatus.NOT_FOUND));
 
+                // Step 2: Validate definition context
                 if (!version.getReportDefinition().getId().equals(reportDefId)) {
                         throw new BusinessException("DEF_004", "Report definition version mismatch context",
                                         HttpStatus.NOT_FOUND);
                 }
 
+                // Step 3: Verify draft status
                 if (version.getStatus() != ReportDefinitionVersionEntity.VersionStatus.DRAFT) {
                         throw new BusinessException("DEF_005", "Only version drafts can be published",
                                         HttpStatus.CONFLICT);
                 }
 
+                // Step 4: Fetch previous active version
                 Optional<ReportDefinitionVersionEntity> previousActiveOpt = versionRepository
                                 .findActiveByDefinitionId(reportDefId);
                 ReportDefinitionVersionEntity previousActive = previousActiveOpt.orElse(null);
 
+                // Step 5: Validate version compatibility (SemVer)
                 try {
                         versioningRuleService.validateBump(previousActive, version.getSchemaJson(),
                                         version.getVersionNumber());
@@ -145,11 +152,13 @@ public class ReportDefinitionService {
                                         HttpStatus.BAD_REQUEST);
                 }
 
+                // Step 6: Deprecate older version if exists
                 if (previousActive != null) {
                         previousActive.setStatus(ReportDefinitionVersionEntity.VersionStatus.DEPRECATED);
                         versionRepository.save(previousActive);
                 }
 
+                // Step 7: Activate current version and link to parent definition
                 version.setStatus(ReportDefinitionVersionEntity.VersionStatus.ACTIVE);
                 version.setPublishedAt(Instant.now());
                 versionRepository.save(version);
@@ -158,6 +167,7 @@ public class ReportDefinitionService {
                 definition.setCurrentActiveVersionId(version.getId());
                 reportDefinitionRepository.save(definition);
 
+                // Step 8: Write Audit Log and construct response
                 auditLogService.recordSuccess(
                                 definition.getTenant().getId(),
                                 AuditLogEntity.ActorType.ADMIN,
@@ -179,7 +189,88 @@ public class ReportDefinitionService {
                                 .collect(Collectors.toList());
         }
 
-        // Phương thức 1: Ánh xạ đầy đủ
+        @Transactional(readOnly = true)
+        public List<ReportDefinitionVersionResponse> getVersionsByDefinitionId(UUID definitionId) {
+                return versionRepository.findByReportDefinitionId(definitionId).stream()
+                                .map(this::toVersionResponse)
+                                .collect(Collectors.toList());
+        }
+
+        @Transactional
+        public ReportDefinitionVersionResponse createDraftVersion(UUID reportDefId,
+                        CreateReportVersionRequest request) {
+                // Step 1: Retrieve Report Definition
+                ReportDefinitionEntity definition = reportDefinitionRepository.findById(reportDefId)
+                                .orElseThrow(() -> new BusinessException("DEF_008",
+                                                "Report definition not found: " + reportDefId, HttpStatus.NOT_FOUND));
+
+                // Step 2: Validate unique version number
+                if (versionRepository.existsByReportDefinitionIdAndVersionNumber(reportDefId,
+                                request.getVersionNumber().trim())) {
+                        throw new BusinessException("DEF_009",
+                                        "Version number " + request.getVersionNumber()
+                                                        + " already exists for this report definition",
+                                        HttpStatus.CONFLICT);
+                }
+
+                // Step 3: Verify template existence
+                ReportTemplateEntity template = templateRepository.findById(request.getTemplateId())
+                                .orElseThrow(() -> new BusinessException("DEF_003",
+                                                "Template not found: " + request.getTemplateId(),
+                                                HttpStatus.NOT_FOUND));
+
+                // Step 4: Serialize metadata configuration
+                String deliveryPrefJson = null;
+                if (request.getDeliveryPreference() != null) {
+                        try {
+                                deliveryPrefJson = objectMapper.writeValueAsString(request.getDeliveryPreference());
+                        } catch (Exception e) {
+                                throw new BusinessException("DEF_007",
+                                                "Failed to serialize delivery preference: " + e.getMessage(),
+                                                HttpStatus.BAD_REQUEST);
+                        }
+                }
+
+                String deliveryPipelineJson = null;
+                if (request.getDeliveryPipeline() != null) {
+                        deliveryPipelineJson = request.getDeliveryPipeline().toString();
+                }
+
+                // Step 5: Persist draft version
+                ReportDefinitionVersionEntity version = ReportDefinitionVersionEntity.builder()
+                                .reportDefinition(definition)
+                                .versionNumber(request.getVersionNumber().trim())
+                                .schemaJson(request.getSchema().toString())
+                                .template(template)
+                                .channelDefault(request.getChannelDefault())
+                                .templateComplexity(request.getTemplateComplexity())
+                                .subReportCount(request.getSubReportCount() != null ? request.getSubReportCount() : 0)
+                                .providerRegistration(request.getProviderRegistrationId() != null
+                                                ? providerRepository
+                                                                .getReferenceById(request.getProviderRegistrationId())
+                                                : null)
+                                .defaultOutputFormat(request.getDefaultOutputFormat() != null
+                                                ? request.getDefaultOutputFormat()
+                                                : "PDF")
+                                .resultTtlSeconds(request.getResultTtlSeconds())
+                                .status(ReportDefinitionVersionEntity.VersionStatus.DRAFT)
+                                .deliveryPreference(deliveryPrefJson)
+                                .deliveryPipeline(deliveryPipelineJson)
+                                .build();
+                version = versionRepository.save(version);
+
+                // Step 6: Write Audit Log
+                auditLogService.recordSuccess(
+                                definition.getTenant().getId(),
+                                AuditLogEntity.ActorType.ADMIN,
+                                null,
+                                "REPORT_VERSION_DRAFT_CREATED",
+                                "report_definition_version",
+                                version.getId());
+
+                return toVersionResponse(version);
+        }
+
         private ReportDefinitionResponse toResponse(ReportDefinitionEntity definition,
                         ReportDefinitionVersionEntity version) {
                 return ReportDefinitionResponse.builder()
@@ -193,7 +284,6 @@ public class ReportDefinitionService {
                                 .build();
         }
 
-        // Phương thức 2: Ánh xạ rút gọn (sử dụng khi lấy danh sách)
         private ReportDefinitionResponse toResponseSimple(ReportDefinitionEntity definition) {
                 ReportDefinitionVersionEntity active = null;
                 if (definition.getCurrentActiveVersionId() != null) {

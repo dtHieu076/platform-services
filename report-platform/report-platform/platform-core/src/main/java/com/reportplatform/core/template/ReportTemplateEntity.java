@@ -34,8 +34,6 @@ public class ReportTemplateEntity extends BaseEntity {
     @Column(name = "compiled_cache_key", length = 512)
     private String compiledCacheKey;
 
-    // Đổi import từ String[] sang java.util.List
-
     @Column(name = "output_formats_supported", columnDefinition = "JSONB", nullable = false)
     @JdbcTypeCode(SqlTypes.JSON)
     private List<String> outputFormatsSupported; 

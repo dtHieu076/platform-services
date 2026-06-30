@@ -23,7 +23,7 @@ public class TenantController {
     private final TenantService tenantService;
 
     @PostMapping
-    @Operation(summary = "Táº¡o tenant má»›i")
+    @Operation(summary = "Create a new tenant")
     public ResponseEntity<ApiResponse<TenantResponse>> createTenant(
             @Valid @RequestBody CreateTenantRequest request) {
         TenantResponse response = tenantService.createTenant(request);
@@ -32,7 +32,7 @@ public class TenantController {
     }
 
     @PatchMapping("/{id}/status")
-    @Operation(summary = "Cáº­p nháº­t tráº¡ng thÃ¡i tenant (ACTIVE/SUSPENDED/DEACTIVATED)")
+    @Operation(summary = "Update tenant status (ACTIVE/SUSPENDED/DEACTIVATED)")
     public ResponseEntity<ApiResponse<TenantResponse>> updateTenantStatus(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateTenantStatusRequest request) {
@@ -41,9 +41,15 @@ public class TenantController {
     }
 
     @GetMapping
-    @Operation(summary = "Láº¥y danh sÃ¡ch táº¥t cáº£ cÃ¡c tenant")
+    @Operation(summary = "Get a list of all tenants")
     public ResponseEntity<ApiResponse<List<TenantResponse>>> getAllTenants() {
         List<TenantResponse> response = tenantService.getAllTenants();
         return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @GetMapping("/s3-buckets")
+    @Operation(summary = "Get a list of available S3 Buckets for dropdown selection")
+    public ResponseEntity<ApiResponse<List<String>>> listAvailableBuckets() {
+        return ResponseEntity.ok(ApiResponse.success(tenantService.listAvailableBuckets()));
     }
 }

@@ -4,7 +4,9 @@ import com.reportplatform.core.common.response.ApiResponse;
 import com.reportplatform.core.reportdefinition.dto.CreateReportDefinitionRequest;
 import com.reportplatform.core.reportdefinition.dto.PublishVersionResponse;
 import com.reportplatform.core.reportdefinition.dto.ReportDefinitionResponse;
+import com.reportplatform.core.reportdefinition.dto.ReportDefinitionVersionResponse;
 import com.reportplatform.core.reportdefinition.service.ReportDefinitionService;
+import com.reportplatform.core.reportdefinition.dto.CreateReportVersionRequest;
 
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
@@ -24,7 +26,7 @@ public class ReportDefinitionController {
     private final ReportDefinitionService reportDefinitionService;
 
     @PostMapping
-    @Operation(summary = "Táº¡o Ä‘á»‹nh nghÄ©a bÃ¡o cÃ¡o má»›i vá»›i báº£n nhÃ¡p Ä‘áº§u tiÃªn")
+    @Operation(summary = "Tạo định nghĩa báo cáo mới")
     public ResponseEntity<ApiResponse<ReportDefinitionResponse>> createReportDefinition(
             @Valid @RequestBody CreateReportDefinitionRequest request) {
         ReportDefinitionResponse response = reportDefinitionService.createReportDefinition(request);
@@ -32,19 +34,36 @@ public class ReportDefinitionController {
                 .body(ApiResponse.success(response));
     }
 
+    @GetMapping
+    @Operation(summary = "Lấy danh sách các định nghĩa báo cáo")
+    public ResponseEntity<ApiResponse<List<ReportDefinitionResponse>>> getAllReportDefinitions() {
+        List<ReportDefinitionResponse> response = reportDefinitionService.getAllReportDefinitions();
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
     @PostMapping("/{id}/versions/{versionId}/publish")
-    @Operation(summary = "Xuáº¥t báº£n báº£n nhÃ¡p cá»§a Ä‘á»‹nh nghÄ©a bÃ¡o cÃ¡o")
+    @Operation(summary = "Xuất bản phiên bản của định nghĩa báo cáo")
     public ResponseEntity<ApiResponse<PublishVersionResponse>> publishVersion(
-            @PathVariable UUID id,
-            @PathVariable UUID versionId) {
+            @PathVariable("id") UUID id,
+            @PathVariable("versionId") UUID versionId) {
         PublishVersionResponse response = reportDefinitionService.publishVersion(id, versionId);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
-    @GetMapping
-    @Operation(summary = "Láº¥y danh sÃ¡ch cÃ¡c Ä‘á»‹nh nghÄ©a bÃ¡o cÃ¡o")
-    public ResponseEntity<ApiResponse<List<ReportDefinitionResponse>>> getAllReportDefinitions() {
-        List<ReportDefinitionResponse> response = reportDefinitionService.getAllReportDefinitions();
+    @GetMapping("/{id}/versions")
+    @Operation(summary = "Lấy danh sách tất cả các phiên bản của định nghĩa báo cáo")
+    public ResponseEntity<ApiResponse<List<ReportDefinitionVersionResponse>>> getVersions(
+            @PathVariable("id") UUID id) {
+        List<ReportDefinitionVersionResponse> response = reportDefinitionService.getVersionsByDefinitionId(id);
         return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PostMapping("/{id}/versions")
+    @Operation(summary = "Tạo một bản nháp phiên bản mới cho định nghĩa báo cáo sẵn có")
+    public ResponseEntity<ApiResponse<ReportDefinitionVersionResponse>> createDraftVersion(
+            @PathVariable("id") UUID id,
+            @Valid @RequestBody CreateReportVersionRequest request) {
+        ReportDefinitionVersionResponse response = reportDefinitionService.createDraftVersion(id, request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
     }
 }

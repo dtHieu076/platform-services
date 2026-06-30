@@ -12,6 +12,10 @@ export const templatesFeature = createFeature({
     on(TemplateActions.uploadTemplateSuccess, (state, { template }) => ({
       ...state,
       templates: [template, ...state.templates]
+    })),
+    on(TemplateActions.deleteTemplateSuccess, (state, { id }) => ({
+      ...state,
+      templates: state.templates.filter(t => t.id !== id)
     }))
   )
 });

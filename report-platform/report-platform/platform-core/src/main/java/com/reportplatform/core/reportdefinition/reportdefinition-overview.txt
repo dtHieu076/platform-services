@@ -1,0 +1,351 @@
+1. Giới thiệu ngắn gọn chức năng
+
+Phân hệ Report Definition chịu trách nhiệm định nghĩa siêu dữ liệu (metadata)
+của các báo cáo, thiết lập cấu trúc ràng buộc tham số đầu vào (Schema JSON), hỗ
+trợ tiêm tham số hệ thống tự động (system parameters injection), kiểm soát hạn
+mức kết xuất và áp dụng quy tắc nâng phiên bản kiểm soát tương thích ngược
+(SemVer) khi xuất bản các cấu trúc báo cáo mới.
+
+2. Thông tin Lưu trữ (Entity Mapping)
+
+2.1 Thực thể định nghĩa báo cáo (ReportDefinitionEntity)
+
+Bảng dữ liệu: report_definition
+
+  - id (UUID, Primary Key): Khóa chính duy nhất đại diện cho định nghĩa báo cáo.
+  - tenant_id (UUID, Foreign Key): Liên kết tham chiếu tới bảng tenant sở hữu
+    định nghĩa báo cáo.
+  - report_code (VARCHAR, Not Null): Mã định danh nghiệp vụ của báo cáo (độc
+    nhất trong phạm vi Tenant).
+  - current_active_version_id (UUID, Foreign Key): Tham chiếu tới phiên bản cấu
+    trúc đang có hiệu lực (ACTIVE).
+  - status (VARCHAR, Not Null): Trạng thái hoạt động của định nghĩa báo cáo
+    (ACTIVE, INACTIVE).
+  - created_at (TIMESTAMPTZ, Not Null): Vết thời gian khởi tạo định nghĩa báo
+    cáo.
+  - updated_at (TIMESTAMPTZ, Not Null): Vết thời gian cập nhật định nghĩa báo
+    cáo gần nhất.
+
+2.2 Thực thể phiên bản định nghĩa báo cáo (ReportDefinitionVersionEntity)
+
+Bảng dữ liệu: report_definition_version
+
+  - id (UUID, Primary Key): Khóa chính duy nhất đại diện cho một bản cấu hình
+    phiên bản báo cáo.
+  - report_definition_id (UUID, Foreign Key): Liên kết tham chiếu tới thực thể
+    ReportDefinitionEntity.
+  - version_number (VARCHAR, Not Null): Mã số phiên bản dạng MAJOR.MINOR (ví dụ:
+    1.0, 1.1, 2.0).
+  - schema_json (JSONB, Not Null): Định nghĩa cấu trúc, kiểu dữ liệu và ràng
+    buộc của các tham số đầu vào.
+  - template_id (UUID, Foreign Key): Liên kết tham chiếu tới tệp thiết kế mẫu
+    ReportTemplateEntity.
+  - channel_default (VARCHAR): Thiết lập kênh xử lý cưỡng bức (SYNC hoặc ASYNC).
+    Nếu rỗng, hệ thống sẽ tự động quyết định.
+  - provider_registration_id (UUID, Foreign Key): Liên kết cấu hình hệ thống
+    Provider chuyên trách cung cấp dữ liệu.
+  - default_output_format (VARCHAR, Not Null): Định dạng xuất bản mặc định (mặc
+    định: PDF).
+  - result_ttl_seconds (INT): Thời gian sống (TTL) của file kết quả báo cáo đầu
+    ra.
+  - template_complexity (VARCHAR): Mức độ phức tạp của template thiết kế mẫu
+    (LOW, MEDIUM, HIGH).
+  - sub_report_count (INT, Not Null): Số lượng báo cáo con (sub-report) cấu hình
+    bên trong biểu mẫu.
+  - delivery_preference (JSONB): Cấu hình phân phối mặc định (Webhook Url, Kafka
+    Topic, cho phép Polling).
+  - delivery_pipeline (JSONB): Mảng các bước xử lý hậu kỳ của tệp báo cáo.
+  - status (VARCHAR, Not Null): Trạng thái của phiên bản (DRAFT, ACTIVE,
+    DEPRECATED).
+  - published_at (TIMESTAMPTZ): Vết thời gian xuất bản cấu hình phiên bản.
+  - created_at (TIMESTAMPTZ, Not Null): Vết thời gian khởi tạo bản ghi.
+  - updated_at (TIMESTAMPTZ, Not Null): Vết thời gian cập nhật bản ghi gần nhất.
+
+3. Danh sách API hiện có
+
+  - POST /api/v1/admin/report-definitions (Tạo định nghĩa báo cáo mới kèm phiên
+    bản 1.0 DRAFT đầu tiên)
+  - POST /api/v1/admin/report-definitions/{id}/versions (Tạo bản nháp phiên bản
+    mới cho định nghĩa hiện có)
+  - POST /api/v1/admin/report-definitions/{id}/versions/{versionId}/publish
+    (Xuất bản phiên bản của định nghĩa báo cáo)
+  - GET /api/v1/admin/report-definitions (Lấy danh sách các định nghĩa báo cáo)
+  - GET /api/v1/admin/report-definitions/{id}/versions (Lấy danh sách các phiên
+    bản cấu hình của định nghĩa báo cáo)
+
+4. Đặc tả chi tiết từng API
+
+4.1 Tạo định nghĩa báo cáo mới (POST /api/v1/admin/report-definitions)
+
+  - Ý nghĩa DTO:
+      - CreateReportDefinitionRequest (Request): Chứa thông tin Tenant sở hữu
+        (tenantId), mã báo cáo (reportCode), ID tệp thiết kế (templateId), cấu
+        hình schema tham số đầu vào (schema), các cấu hình kênh mặc định, độ
+        phức tạp và phân phối đầu ra.
+      - ReportDefinitionResponse (Response): Trả về thông tin định nghĩa báo cáo
+        được tạo cùng chi tiết phiên bản đầu tiên (firstVersion) ở trạng thái
+        nháp DRAFT.
+  - Các bước logic:
+      - Step 1: Verify tenant existence: Tìm kiếm thông tin Tenant sở hữu theo
+        ID. Nếu không có, ném lỗi DEF_001 (HTTP 404 Not Found).
+      - Step 2: Check for unique report code: Kiểm tra sự tồn tại của reportCode
+        trong phân vùng Tenant. Nếu mã code báo cáo đã tồn tại, ném lỗi DEF_002
+        (HTTP 409 Conflict).
+      - Step 3: Verify template existence: Tìm kiếm thực thể tệp thiết kế mẫu
+        theo templateId. Nếu không tồn tại, ném lỗi DEF_003 (HTTP 404 Not
+        Found).
+      - Step 4: Save ReportDefinitionEntity: Khởi tạo và thực hiện lưu thực thể
+        định nghĩa báo cáo với trạng thái mặc định ban đầu là ACTIVE.
+      - Step 5: Save first DRAFT version: Thực hiện biên dịch thông tin, gán số
+        phiên bản mặc định là "1.0", đặt trạng thái là DRAFT, lưu thông tin phân
+        phối mặc định (nếu có) dưới dạng JSON và lưu thực thể
+        ReportDefinitionVersionEntity.
+      - Step 6: Write Audit Log: Ghi nhận sự kiện kiểm tra thành công loại
+        REPORT_DEFINITION_CREATED.
+
+4.2 Tạo bản nháp phiên bản mới (POST /api/v1/admin/report-definitions/{id}/versions)
+
+  - Ý nghĩa DTO:
+      - CreateReportVersionRequest (Request): Chứa mã số phiên bản mới
+        (versionNumber), ID mẫu thiết kế mới (templateId), cấu hình schema tham
+        số đầu vào mới (schema) và các thuộc tính cấu hình hạn mức/phân phối đi
+        kèm.
+      - ReportDefinitionVersionResponse (Response): Trả về thông tin của bản
+        nháp phiên bản mới vừa tạo ở trạng thái nháp DRAFT.
+  - Các bước logic:
+      - Step 1: Retrieve Report Definition: Truy vấn kiểm tra sự tồn tại của
+        định nghĩa báo cáo đích theo reportDefId. Nếu không tồn tại, ném lỗi
+        DEF_008 (HTTP 404 Not Found).
+      - Step 2: Validate unique version number: Kiểm tra xem mã số phiên bản yêu
+        cầu đã tồn tại trong danh sách phiên bản của báo cáo này chưa. Nếu trùng
+        lặp, ném lỗi DEF_009 (HTTP 409 Conflict).
+      - Step 3: Verify template existence: Tìm kiếm thực thể mẫu thiết kế theo
+        templateId. Nếu không tồn tại, ném lỗi DEF_003 (HTTP 404 Not Found).
+      - Step 4: Serialize metadata configuration: Tiến hành chuyển đổi đối tượng
+        cấu hình phân phối (deliveryPreference) và mảng xử lý hậu kỳ
+        (deliveryPipeline) sang định dạng chuỗi JSON thô để lưu trữ vào các
+        trường cơ sở dữ liệu tương ứng.
+      - Step 5: Persist draft version: Khởi tạo thực thể
+        ReportDefinitionVersionEntity, gán trạng thái mặc định là DRAFT và thực
+        hiện lưu xuống cơ sở dữ liệu.
+      - Step 6: Write Audit Log: Ghi nhận nhật ký giám sát hoạt động thành công
+        của Admin loại REPORT_VERSION_DRAFT_CREATED.
+
+4.3 Xuất bản phiên bản định nghĩa báo cáo (POST /api/v1/admin/report-definitions/{id}/versions/{versionId}/publish)
+
+  - Ý nghĩa DTO:
+      - Request: Nhận ID của định nghĩa báo cáo (id) và ID của phiên bản cấu
+        hình (versionId) trên đường dẫn URL. Không có request body.
+      - PublishVersionResponse (Response): Trả về thông tin của phiên bản vừa
+        được xuất bản kích hoạt thành công (trạng thái chuyển thành ACTIVE), đi
+        kèm thông tin ID của phiên bản hoạt động trước đó vừa bị thay thế để
+        Admin nhận biết.
+  - Các bước logic:
+      - Step 1: Retrieve version details: Truy vấn thực thể phiên bản báo cáo
+        theo versionId. Nếu không tìm thấy, ném lỗi DEF_004 (HTTP 404 Not
+        Found).
+      - Step 2: Validate definition context: Kiểm tra xem phiên bản được yêu cầu
+        có thuộc quyền sở hữu của định nghĩa báo cáo truyền trên URL (id) hay
+        không. Nếu phát hiện sai lệch ngữ cảnh, chặn luồng và ném lỗi DEF_004
+        (HTTP 404 Not Found).
+      - Step 3: Verify draft status: Đảm bảo phiên bản yêu cầu xuất bản phải
+        đang ở trạng thái bản nháp. Nếu trạng thái khác DRAFT, ném lỗi DEF_005
+        (HTTP 409 Conflict).
+      - Step 4: Validate SemVer version bump rules: Truy vấn tìm kiếm phiên bản
+        đang ACTIVE hiện tại của báo cáo (nếu có). Chuyển tiếp cấu trúc schema
+        cũ, schema mới và chuỗi số phiên bản mới vào dịch vụ
+        versioningRuleService.validateBump().
+          - Quy tắc kiểm duyệt SemVer: Bộ xử lý sẽ phân tích cấu trúc so khớp dữ
+            liệu. Nếu phát hiện có trường bị xóa, trường đổi kiểu dữ liệu, hoặc
+            trường tùy chọn chuyển thành bắt buộc (Breaking changes) nhưng số
+            phiên bản mới không tăng số MAJOR tương ứng (ví dụ: từ 1.2 lên 1.3
+            thay vì 2.0), hệ thống sẽ từ chối xuất bản và ném lỗi DEF_006
+            (HTTP 400 Bad Request).
+      - Step 5: Deprecate previous active version: Nếu tồn tại phiên bản đang
+        hoạt động trước đó, hệ thống tiến hành cập nhật chuyển đổi trạng thái
+        của phiên bản cũ này thành DEPRECATED (Hết hiệu lực áp dụng mặc định) và
+        lưu lại.
+      - Step 6: Publish target version: Cập nhật trạng thái của phiên bản mới
+        thành ACTIVE, ghi nhận thời gian xuất bản (publishedAt). Cập nhật trường
+        tham chiếu currentActiveVersionId trong thực thể cha
+        ReportDefinitionEntity trỏ trực tiếp đến ID của phiên bản mới và thực
+        hiện lưu trữ xuống cơ sở dữ liệu.
+      - Step 7: Write Audit Log: Ghi nhận sự kiện kiểm tra thành công của Admin
+        loại REPORT_VERSION_PUBLISHED.
+
+4.4 Lấy danh sách định nghĩa báo cáo (GET /api/v1/admin/report-definitions)
+
+  - Ý nghĩa DTO:
+      - Request: Không yêu cầu tham số đầu vào.
+      - List<ReportDefinitionResponse> (Response): Trả về mảng danh sách định
+        nghĩa báo cáo, mỗi định nghĩa đính kèm thông tin của phiên bản đang hoạt
+        động hiện tại (nếu có) để phục vụ hiển thị lên giao diện.
+  - Các bước logic:
+      - Step 1: Fetch all definitions: Thực hiện gọi
+        reportDefinitionRepository.findAll() để truy vấn toàn bộ dữ liệu định
+        nghĩa báo cáo trong DB.
+      - Step 2: Map to Response DTO: Ánh xạ dữ liệu thực thể sang cấu trúc DTO,
+        chủ động truy vấn thêm thông tin chi tiết của phiên bản đang ACTIVE
+        tương ứng để gán vào trường phản hồi.
+      - Step 3: Return result: Trả kết quả bọc trong đối tượng phản hồi chuẩn
+        thành công.
+
+4.5 Lấy danh sách tất cả phiên bản của báo cáo (GET /api/v1/admin/report-definitions/{id}/versions)
+
+  - Ý nghĩa DTO:
+      - Request: Mã ID kiểu UUID của định nghĩa báo cáo trên đường dẫn URL.
+      - List<ReportDefinitionVersionResponse> (Response): Mảng chứa toàn bộ lịch
+        sử các phiên bản cấu hình của báo cáo đó (bao gồm tất cả các trạng thái
+        ACTIVE, DRAFT, DEPRECATED).
+  - Các bước logic:
+      - Step 1: Query versions by definition: Gọi repo findByReportDefinitionId
+        thực hiện truy vấn tất cả các bản ghi phiên bản liên kết với ID báo cáo,
+        sắp xếp theo thứ tự thời gian tạo mới nhất lên đầu (createdAt DESC).
+      - Step 2: Map to response list: Thực hiện chuyển đổi danh sách thực thể
+        thu được sang danh sách đối tượng DTO ReportDefinitionVersionResponse và
+        trả về kết quả.
+
+
+-----------------------------------------------------------------------------
+Định hướng mở rộng:
+1. Điểm hạn chế và điểm cần mở rộng
+Hip:
+
+Không có API xem chi tiết một version cụ thể ( GET .../versions/{versionId}) — chỉ có danh sách tất cả version (4.5), Admin muốn xem nguyên schema_jsonhoặcủa delivery_pipelinemột version riêng lẻ phải tự lọc từ mảng trả về.
+Không có API kiểm tra báo cáo độc lập với job — UC-A02 nhắc đến "Test render với data mẫu" ở tầng Template, nhưng ở tầng Report Definition không có API tương đương để Admin test toàn bộ luồng (schema validate + template fill + delivery config) trước khi publish version, dù đây là nơi gộp đầy đủ ngữ cảnh nhất (schema, template, channel, delivery).
+Field xóa khỏi schema ( schema_json) không có cơ chế deprecatedtường minh — DESIGN doc (mục 3.1, quyết định ③) và UC-A03 ( 02-report-platform-usecases-detail.md, mục H) nói rõ "field xóa phải giữ deprecated tối thiểu 2 version trước khi ẩn thật", nhưng versioningRuleService.validateBump()ở step 4 chỉ mô tả việc chặn breaking change khi version không tăng MAJOR — không thấy cơ chế nào lưu trạng thái deprecated_since_versioncho từng field như tài liệu yêu cầu. Đây là khoảng trống đúng với business rule đã định nghĩa nhưng entity schema_json(JSONB tự do) không có chỗ nào enforce.
+Không có API hủy publish / rollback — Nếu Admin publish nhầm version (dù đã qua kiểm tra SemVer), không có cách quay lại version ACTIVEtrước đó ngoài việc tạo version mới giống hệt bản cũ.
+Không có API xóa version DRAFT— nếu Admin tạo nhầm draft (4.2) rồi muốn hủy, không có DELETE nào để dọn version chưa publish.
+current_active_version_idcho phép null (không Not Null) nhưng API tạo mới (4.1) luôn tạo kèm version 1.0 DRAFT — nghĩa là ngay sau khi tạo, currentActiveVersionIdvẫn null cho tới khi publish lần đầu. Điều này hợp lý nhưng cần một field hoặc cách phân biệt rõ "định nghĩa báo cáo đã từng publish" vs "chưa từng publish" để UC-C02 ("ReportDefinition tồn tại và đang ACTIVE") biết khi nào trả 404.
+GET /report-definitions(4.4) không phân trang, không filter theo tenantId/ status/ reportCode— cùng vấn đề performance đã nêu ở các phân hệ trước.
+Không thấy API lien quan tới provider_registration_idvalidate khi tạo version — step 4.2 không có bước "Verify provider existence" như với templateId(step 3), dù field này là Foreign Key bắt buộc về mặt logic để UC-D01 (Data Resolution) hoạt động.
+Cross-tenant sharing ( report_share_permission) đây vì đây mới là nơi field reportCodethực sự gắn liền.
+
+Cần mở rộng: chi tiết version, validate provider khi tạo, dry-run publish, rollback, xóa draft, schema field deprecation tracking, pagination/filter.
+
+2. Danh sách API cần thêm
+2.1 Chi tiết Report Definition ( GET /api/v1/admin/report-definitions/{id})
+
+Ý nghĩa DTO:
+
+Request: path param id.
+ReportDefinitionDetailResponse(Response): các field hiện có + activeVersion(đầy đủ ReportDefinitionVersionResponse, không chỉ tóm tắt), totalVersionsCount, tenantCode.
+
+
+Các bước logic:
+
+Step 1: Retrieve Report Definition: Theo id. Không tồn tại → DEF_008(404).
+Step 2: Load active version detail: Nếu current_active_version_idkhông null, load đầy đủ version đó.
+Step 3: Count total versions.
+Step 4: Map to Response, return.
+
+
+
+2.2 Chi tiết một version ( GET /api/v1/admin/report-definitions/{id}/versions/{versionId})
+
+Ý nghĩa DTO:
+
+Request: path param id, versionId.
+ReportDefinitionVersionResponse(Answer): đầy đủ tất cả field (kể cả schema_json, delivery_pipelinenguyên vẹn) — không rút gọn như trong list 4.5.
+
+
+Các bước logic:
+
+Step 1: Retrieve version: Theo versionId. Không tồn tại → DEF_004(404).
+Step 2: Validate definition context: versionIdphải thuộc id. Sai → DEF_004(404), giống logic step 2 của API publish hiện có.
+Step 3: Map to Response, return.
+
+
+
+2.3 Validate provider khi tạo version (bổ sung step vào POST .../versionshiện có)
+
+Ý nghĩa DTO: giữ nguyên CreateReportVersionRequest/ ReportDefinitionVersionResponse.
+Bổ sung logic:
+
+Step 3b (chèn sau step 3 hiện có — Verify template existence): Verify provider existence: Nếu providerRegistrationIdđược tryền, tìm kiếm theo ID. Không tồn tại → DEF_010(404 Not Found). Nếu không truyền (cho phép null vì có thể dùng push-only), bỏ qua.
+Step 3c: Validate provider for tenantIdthe Report Definition. Khác tenant → DEF_011(400 Bad Request).
+
+
+
+2.4 Dry-run after which you publish ( POST /api/v1/admin/report-definitions/{id}/versions/{versionId}/dry-run)
+
+Ý nghĩa DTO:
+
+DryRunRequest(Request): sampleData(JSON mẫu khớp schema_json), outputFormat(optional, mặc định default_output_format).
+DryRunResponse(Response): schemaValidationPassed(bool, kèm danh sách lỗi field nếu có), previewUrl(presigned URL từ test-render template), expiresAt.
+
+
+Các bước logic:
+
+Step 1: Retrieve version: Theo versionId, validate this id. Không hợp lệ → DEF_004(404).
+Step 2: Validate sampleData against schema_json: Chạy cùng logic validate dùng ở UC-D09 (validate request theo schema) nhưng với sampleDatathay vì request thật. Lỗi field nào trả về strong response thay vì throw exception (để Admin sửa schema thử nhiều lần).
+Step 3: Delegate to Template test-render: After API 4.2, this is the Template ( templateIdcurrent version), sampleDatathen validate.
+Step 4: Return success response — you have a job, you have a quota , you have to "test render your report result" for UC-A02.
+
+
+
+2.5 Rollback về trước version ( POST /api/v1/admin/report-definitions/{id}/rollback)
+
+Ý nghĩa DTO:
+
+RollbackRequest(Request): targetVersionId(phải là version DEPRECATEDthuộc cùng id), reason.
+PublishVersionResponse(Response): tái dùng response hiện có.
+
+
+Các bước logic:
+
+Step 1: Retrieve Report Definition to targetVersion: Không tồn tại → DEF_008/ DEF_004(404).
+Step 2: Validate target status: targetVersionIdphải đang DEPRECATED. Khác → DEF_012(409 Conflict) — không cho rollback về DRAFT(chưa từng publish) hay chính version ACTIVEhiện tại.
+Step 3: Deprecate current active version: Version đang ACTIVE→ DEPRECATED.
+Step 4: Reactivate target version: targetVersionId→ , ACTIVEclick on the version_number (rollback on the version you want to publish version on).published_at
+Step 5: Update current_active_version_idtrên entity cha.
+Step 6: Write Audit Log: REPORT_VERSION_ROLLED_BACK(lưu reason).
+
+
+
+2.6 Xóa version DRAFT ( DELETE /api/v1/admin/report-definitions/{id}/versions/{versionId})
+
+Ý nghĩa DTO:
+
+Request: path param id, versionId.
+Response: 204 No Content.
+
+
+Các bước logic:
+
+Step 1: Retrieve version: Validate this id. Không tồn tại → DEF_004(404).
+Step 2: Validate status: Chỉ xóa được khi status = DRAFT. Khác → DEF_013(409 Conflict) — version đã ACTIVE/ DEPRECATEDkhông bao giờ xóa được (an toàn cho job cũ tham chiếu).
+Step 3: Delete database record.
+Step 4: Write Audit Log: REPORT_VERSION_DRAFT_DELETED.
+
+
+
+2.7 Danh sách có phân trang/filter (sửa GET /api/v1/admin/report-definitions)
+
+Ý nghĩa DTO:
+
+Request: query param tenantId, status, reportCode(search), page, size.
+PagedResponse<ReportDefinitionResponse>(Answer).
+
+
+Các bước logic:
+
+Step 1: Build query động theo filter, dùng Pageablethay findAll().
+Step 2: Execute paged query.
+Step 3: Map to Response kèm active version summary như cũ.
+Step 4: Return success response for metadata.
+
+
+
+
+3. Trường cần bổ sung
+Bang report_definition:
+
+default_channel_consumer_visible— không cần, đã có channel_defaultở version. Bỏ qua.
+
+Bang report_definition_version:
+
+deprecated_fields(JSONB, nullable) — mảng object {fieldName, deprecatedSinceVersion}để hiện thực đúng business rule "giữ deprecated tối thiểu 2 version" đã mô tả ở UC-A03 nhưng chưa có chỗ lưu trong schema_jsontự do.
+provider_registration_idnên đổi thành nullable rõ ràng có ghi chú trong tài liệu (hiện đang để trống ý nghĩa, dễ nhầm là bắt buộc) — vì Report Definition có thể chỉ dùng push (pre-push), không cần provider cấu hình pull.
+change_summary(TEXT, nullable) — Admin nhập mô tả ngắn lý do tạo version mới (vd: "thêm field discount, breaking change đổi kiểu amount"), hữu ích hiển thị trong danh sách version (4.5) thay vì Admin phải tự diff schema_json.
+created_by/ published_by(VARCHAR, nullable) — tương tự đề xuất ở Template, truy vết nhanh không cần tra Audit Log riêng.

@@ -1,0 +1,196 @@
+1. Giới thiệu ngắn gọn chức năng
+
+Phân hệ Audit Log chịu trách nhiệm ghi nhận tự động nhật ký vận hành dạng chỉ
+thêm (append-only) đối với mọi tác động cấu hình quan trọng hoặc trạng thái
+nghiệp vụ phát sinh từ quản trị viên, đối tác hoặc hệ thống. Phân hệ hỗ trợ lưu
+trữ chi tiết tác nhân (Actor), loại hành động (Action) và kết quả thực thi
+(Result), đồng thời cung cấp cổng tra cứu lọc dữ liệu an toàn phục vụ công tác
+giám sát bảo mật.
+
+2. Thông tin Lưu trữ (Entity Mapping)
+
+Bảng dữ liệu: audit_log
+
+  - id (UUID, Primary Key): Khóa chính duy nhất đại diện cho bản ghi nhật ký
+    kiểm tra.
+  - tenant_id (UUID, Foreign Key, Nullable): Liên kết tham chiếu tới bảng tenant
+    (bỏ trống nếu hành động mang tính chất toàn cục).
+  - actor_type (VARCHAR, Not Null): Phân loại nhóm tác nhân thực thi hành động
+    (ADMIN, CONSUMER, PROVIDER, SYSTEM).
+  - actor_id (VARCHAR): Định danh cụ thể của tác nhân (ví dụ: admin01,
+    apiKeyPrefix).
+  - action (VARCHAR, Not Null): Tên hành động nghiệp vụ thực hiện (ví dụ:
+    TEMPLATE_UPLOADED, DLQ_DISCARDED).
+  - target_entity_type (VARCHAR): Loại đối tượng nghiệp vụ chịu tác động (ví dụ:
+    report_job, tenant).
+  - target_entity_id (UUID): Mã khóa chính ID kiểu UUID của thực thể chịu tác
+    động.
+  - detail (JSONB): Thông tin mô tả chi tiết rút gọn của tác động dưới dạng cấu
+    trúc JSON.
+  - result (VARCHAR, Not Null): Kết quả thực thi của hành động (SUCCESS, FAIL).
+  - created_at (TIMESTAMPTZ, Not Null): Vết thời gian khởi tạo bản ghi nhật ký.
+  - updated_at (TIMESTAMPTZ, Not Null): Vết thời gian cập nhật bản ghi gần nhất.
+
+3. Danh sách API/Dịch vụ hiện có
+
+3.1 Nhóm API quản trị (REST API)
+
+  - GET /api/v1/admin/audit-logs (Truy vấn phân trang danh sách nhật ký kiểm tra
+    kèm bộ lọc)
+
+3.2 Dịch vụ hệ thống nội bộ (Internal Services)
+
+  - auditLogService.record(...) (Ghi nhận một bản ghi nhật ký kiểm tra mới bất
+    kể thành công hay thất bại)
+  - auditLogService.recordSuccess(...) (Phương thức bổ trợ ghi nhanh nhật ký
+    hành động thành công)
+
+4. Đặc tả chi tiết từng API/Dịch vụ
+
+4.1 Truy vấn danh sách nhật ký kiểm tra (GET /api/v1/admin/audit-logs)
+
+  - Ý nghĩa DTO:
+      - Request: Nhận các tham số truy vấn tùy chọn gồm ID Tenant lọc
+        (tenantId), tên hành động (action), nhóm tác nhân (actorType), khoảng
+        thời gian khởi tạo (from, to), chỉ số trang (page) và kích thước trang
+        (pageSize).
+      - PageResponse<AuditLogResponse> (Response): Trả về cấu trúc phân trang
+        hoàn chỉnh chứa mảng các bản ghi nhật ký kiểm tra, vết thời gian khởi
+        tạo và kết quả thực thi.
+  - Các bước logic:
+      - Step 1: Construct pageable details: Thiết lập cấu hình phân trang
+        PageRequest dựa trên page, pageSize yêu cầu và mặc định sắp xếp giảm dần
+        theo thời gian tạo bản ghi (createdAt DESC) để hiển thị thông tin mới
+        nhất lên đầu.
+      - Step 2: Query database with filters: Gọi
+        auditLogRepository.findWithFilters() để thực hiện truy vấn tối ưu trong
+        DB. Repository thực hiện phép LEFT JOIN FETCH tenant để giảm thiểu các
+        truy vấn N+1 khi hiển thị thông tin Tenant liên kết, đồng thời lọc dữ
+        liệu theo toàn bộ tham số tùy chọn được truyền lên.
+      - Step 3: Map to response layout: Duyệt danh sách thực thể thu được và ánh
+        xạ thông tin sang cấu trúc đối tượng AuditLogResponse.
+      - Step 4: Return paged results: Đóng gói dữ liệu danh sách DTO cùng các
+        thông số tổng số bản ghi và chỉ số trang trả về cho Client.
+
+4.2 Ghi nhận nhật ký kiểm tra mới (auditLogService.record)
+
+  - Ý nghĩa tham số: Nhận vào các thông tin chi tiết của hành động bao gồm ID
+    Tenant (tenantId), nhóm tác nhân (actorType), định danh tác nhân (actorId),
+    tên hành động (action), đối tượng chịu tác động (targetEntityType,
+    targetEntityId), mô tả JSON (detail) và trạng thái kết quả (result). Không
+    có dữ liệu trả về.
+  - Các bước logic:
+      - Step 1: Construct audit log entity: Khởi tạo đối tượng AuditLogEntity.
+        Sử dụng tenantRepository.getReferenceById() để lấy tham chiếu nhanh kiểu
+        Proxy của Tenant mà không cần thực thi câu lệnh SELECT truy vấn DB dư
+        thừa.
+      - Step 2: Persist audit record safely: Thực hiện lưu thực thể xuống cơ sở
+        dữ liệu. Toàn bộ khối lệnh xử lý ghi dữ liệu được bao bọc chặt chẽ trong
+        khối try-catch để đảm bảo bất kỳ sự cố DB nào xảy ra (ví dụ: mất kết
+        nối, đầy bộ nhớ) cũng sẽ bị nuốt lỗi (swallow) và ghi nhận log cảnh báo,
+        không bao giờ được phép làm ảnh hưởng hay phá vỡ luồng xử lý nghiệp vụ
+        chính của người dùng đang thực thi.
+
+---------------------------------------------------------------------
+Định hướng mở rộng:
+1. Điểm hạn chế và điểm cần mở rộng
+Hip:
+
+Không có API chi tiết một bản ghi ( GET /audit-logs/{id}) — danh sách (4.1) trả detailrút gọn (JSONB), nhưng nếu Admin cần xem đầy đủ nguyên vẹn nội dung detailcủa một sự kiện cụ thể (ví dụ payload đầy đủ của TEMPLATE_VERSION_CREATEDhay giá trị cũ/mới của TENANT_QUOTA_UPDATEDđã đề xuất ở các phần trước), không có endpoint riêng — phải đoán từ response danh sách.
+Không có filter theoactorId — chỉ filter được actorType(nhóm: ADMIN/CONSUMER/PROVIDER/SYSTEM), không filter được theo tác nhân cụ thể (ví dụ "xem mọi hành động của admin01" hay "xem mọi request từ Consumer có key prefix XYZ"). Đây là use case điều tra sự cố rất phổ biến — UC-A10 ( 02-report-platform-usecases-detail-part2.md) có nói "Dùng để truy vết khi có sự cố (ví dụ: ai đã discard 1 job DLQ)" nhưng API hiện tại không hỗ trợ tra theo actorIdtrực tiếp.
+Không có filter theo targetEntityType/targetEntityId — đây là khoảng trống quan trọng nhất. Muốn xem "toàn bộ lịch sử thao tác trên Job thủ công qua action/ tenantIdrồi tự soi targetEntityIdtrong kết quả — không có cách tra cứu trực tiếp theo entity bị tác động.
+Không có filter theoresult — Admin muốn xem riêng các hành động FAIL(ví dụ để phát hiện brute-force login, hay lỗi cấu hình lặp lại) không lọc được, phải duyệt thủ công qua toàn bộ danh sách.
+recordSuccesskhông thấy đặc tả chi tiết — chỉ được liệt kê tên ("phương thức bổ trợ ghi nhanh"), không rõ chữ ký tham số khác recordthế nào (có thể chỉ là overload mặc định result = SUCCESS), nên khó đánh giá đầy đủ.
+Không có recordFailuretương ứng — nếu có recordSuccesslàm tiện ích, logic đối xứng là cũng nên có recordFailuređể các nơi gọi không phải tự dựng result = FAILthủ công mỗi lần — không quan trọng nhưng là thiếu sót nhỏ về tính nhất quán API nội bộ.
+Không có cơ chế retention/archival — đây là bảng sẽ phình to vĩnh viễn theo thời gian (mọi hành động quan trọng trong toàn hệ thống đều ghi vào đây — push data, pull callback, mọi thay đổi cấu hình, mọi job state transition nếu áp dụng rộng). Không thấy cron job nào archive bản ghi cũ sang cold storage, trong khi incoming_datađã có 2 tầng cleanup (hourly + daily) và DESIGN doc (mục H, UC-A10) có nhắc "chỉ có policy retention/archival riêng, không thuộc phạm vi use case này" — ngụ ý việc này được biết là cần nhưng cố tình để ngoài phạm vi, và hiện tại vẫn chưa thấy phân hệ nào nhận trách nhiệm đó.
+updated_attrên một bảng append-only là thừa/gây hiểu lầm — theo đúng triết lý "append-only, không cho sửa/xóa qua UI" đã nêu rõ trong UC-A10, một bản ghi audit log không nên có khái niệm "cập nhật" — sự hiện diện của updated_at(Not Null) gợi ý entity có thể bị sửa, mâu thuẫn với chính nguyên tắc append-only đã tuyên bố. Nên cân nhắc bỏ field này hoặc ít nhất đảm bảo tầng code không bao giờ chạm vào nó sau khi insert.
+Không có export — với một bảng phục vụ mục đích compliance/audit, nhu cầu xuất CSV/JSON theo khoảng thời gian để gửi cho kiểm toán bên ngoài là rất tự nhiên, nhưng không có API nào hỗ trợ (chỉ có xem phân trang trong UI).
+Không validate giới hạn khoảng from/to — không thấy ràng buộc tương tự "tối đa 90 ngày" tôi từng đề xuất ở Job Metrics; một query không giới hạn range trên bảng sẽ phình to theo thời gian rất dễ gây quá tải nếu Admin chọn “từ đầu tới giờ”.
+detailJSONB rút gọn nhưng không có quy chuẩn rõ ràng "rút gọn" nghĩa là gì — DESIGN doc/UC-A10 nói "payload rút gọn, không log toàn bộ data nhạy cảm", nhưng đây là quy ước ở tầng business logic của từng nơi gọi record(), không phải ràng buộc kỹ thuật nào được entity này tự enforce — rủi ro là một số nơi gọi vô tình log nguyên payload nhạy cảm (ví dụ resolved_data_payloadcủa Job) nếu không có review kỹ.
+
+Cần mở rộng: chi tiết 1 bản ghi, filter theo actor/target/result, export, retention/archival, làm rõ field updated_at.
+
+2. Danh sách API/Service cần thêm
+2.1 Chi tiết một bản ghi ( GET /api/v1/admin/audit-logs/{id})
+
+Ý nghĩa DTO:
+
+Request: path param id.
+AuditLogDetailResponse(Response): toàn bộ field hiện có, detailtrả nguyên vẹn không rút gọn thêm (đã rút gọn từ lúc ghi).
+
+
+Các bước logic:
+
+Step 1: Retrieve audit log: Theo id. Không tồn tại → AUDIT_001(404 Not Found).
+Step 2: Map to Response, return.
+
+
+
+2.2 Mở rộng filter cho danh sach (sửa GET /api/v1/admin/audit-logshiện có)
+
+There are query parameters: actorId(optional), targetEntityType(optional), targetEntityId(optional), result(optional: SUCCESS/FAIL).
+Bổ sung logic:
+
+Step 2 (sửa): findWithFilters()mở rộng điều kiện WHEREđể nhận thêm 4 tham số mới, tất cả optional (null = bỏ qua điều kiện đó).
+Step 1b (mới, chèn đầu): Validate date range nếu from/ tođược truyền: giới hạn tối đa (ví dụ 180 ngày) để tránh full-scan. Vượt → AUDIT_002(400 Bad Request).
+targetEntityType=report_job&targetEntityId={jobId}Đây chính là API phục vụ trực tiếp "xem toàn bộ lịch sử trên Job hip.
+
+
+
+2.3 Truy vết theo entity cụ thể ( GET /api/v1/admin/audit-logs/entity/{entityType}/{entityId})
+(Tiện ích route riêng, tương đương việc gọi 2.2 với 2 filter cố định, nhưng tiện dùng trực tiếp từ trang chi tiết của entity đó trên Admin UI — ví dụ trang chi tiết Job có nút "Xem lịch sử audit" gọi thẳng route này.)
+
+Ý nghĩa DTO:
+
+Request: path param entityType, entityId; query param page, size.
+PagedResponse<AuditLogResponse>(Answer).
+
+
+Các bước logic:
+
+Step 1: Validate entityType: This enumeration includes (report_job, tenant, report_template, ...). Sai → AUDIT_003(400 Bad Request).
+Step 2: Query theo target_entity_type+ target_entity_id, sắp xếp giảm dần createdAt.
+Step 3: Map to Response, return your metadata.
+
+
+
+2.4 Export audit log ( GET /api/v1/admin/audit-logs/export)
+
+Ý nghĩa DTO:
+
+Request: query param giống 2.2 (tất cả filter), format(CSV/JSON, mặc định CSV).
+Response: file binary ( Content-Disposition: attachment), không bọc ApiResponse.
+
+
+Các bước logic:
+
+Step 1: Validate date range frombộ tolịch sử không giới hạn). Thiếu → AUDIT_004(400 Bad Request).
+Step 2: Validate range size: Take the API to access the export file (see 90 files for export, see the file in the file).
+Step 3: Stream query results: Dùng streaming/cursor thay vì load hết vào memory, tránh OOM với dataset lớn.
+Step 4: Format to CSV/JSON: Change the file to formatCSV/JSON.
+Step 5: Write Audit Log: Tự ghi lại chính hành động export này ( action = AUDIT_LOG_EXPORTED) — vì export dữ liệu audit cũng là một hành động cần audit (đệ quy nhưng hợp lý cho compliance).
+Step 6: Return file stream.
+
+
+2.5 Service recordFailure(đối xứng với recordSuccess)
+
+Service:auditLogService.recordFailure(tenantId, actorType, actorId, action, targetEntityType, targetEntityId, detail)
+Logic: Wrapper gọi record()với result = FAILcố định, giảm boilerplate ở các nơi gọi cần log thất bại (ví dụ login sai password, validate schema thất bại) — đối xứng đúng với recordSuccessđã có.
+
+2.6 Tác vụ lập lịch: Archive bản ghi cũ ( scheduler.archiveOldAuditLogs— Daily hoặc Weekly)
+
+Ý nghĩa tác vụ: Tương tự cleanupClaimedOldDatacủa Incoming Data, nhưng không xóa (vì audit log có giá trị compliance lâu dài) — di chuyển sang bảng/storage lạnh hơn.
+Các bước logic:
+
+Step 1: Fetch retention configuration: Đọc platformConfigService.getIntValue("auditlog.hot-retention-days"), mặc định ví dụ 90 ngày.
+Step 2: Calculate cutoff: cutoff = now() - retentionDays.
+Step 3: Move to archive: Copy các bản ghi created_at < cutoffsang bảng audit_log_archive(cùng schema, có thể đặt ở storage rẻ hơn hoặc partition riêng), sau đó xóa khỏi bảng chính audit_logđể giữ bảng "hot" gọn nhẹ cho truy vấn hàng ngày.
+Step 4: Logging statistics: Ghi nhận số lượng đã archive vào log hệ thống — không ghi vào chính audit_log(tránh vòng lặp, vì bảng chính đang được dọn).
+Lưu ý: API 2.2/2.3/2.4 khi cần truy vấn khoảng thời gian xa hơn hot-retention-daysnên tự động fallback sang query cả audit_log_archive(UNION), nhưng nằm ngoài phạm vi đặc tả nhanh ở đây.
+
+
+3. Trường cần xem xét
+
+updated_at— đề xuất loại bỏ khỏi entity, hoặc nếu giữ vì lý do kỹ thuật (ORM mapping chung), enforce ở tầng code rằng giá trị này luôn bằng created_atvà không bao giờ được ghi đè sau insert — giữ đúng tinh thần append-only đã tuyên bố.
+request_id/trace_id (VARCHAR, nullable) — nếu hệ thống có dùng distributed tracing (correlation giữa các service log), thêm field này giúp join audit log với log kỹ thuật chi tiết hơn (ngoài phạm vi audit) khi điều tra sự cố phức tạp xuyên nhiều bước (ví dụ một job đi qua push → pull → render → upload, mỗi bước ghi audit riêng nhưng cùng trace_id).
+ip_address(VARCHAR, nullable) — đặc biệt hữu ích cho actor_type = ADMIN(đăng nhập, đổi cấu hình) phục vụ điều tra bảo mật, hiện hoàn toàn vắng mặt dù đây là field audit log tiêu chuẩn phổ biến.

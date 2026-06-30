@@ -1,5 +1,4 @@
 import { environment } from '../../../environments/environment';
-// report-definitions.service.ts
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
@@ -24,14 +23,24 @@ export class ReportDefinitionsService {
     reportCode: string,
     templateId: string,
     schema: SchemaField[],
-    deliveryPreference?: any // Bổ sung tham số cấu hình tùy chọn
+    complexity: 'LOW' | 'MEDIUM' | 'HIGH',
+    defaultFormat: string,
+    subReportCount: number,
+    resultTtlSeconds: number,
+    deliveryPreference?: any,
+    deliveryPipeline?: any
   ): Observable<ReportDefinition> {
     return this.http.post<ApiResponse<ReportDefinition>>(`${this.apiUrl}/api/v1/admin/report-definitions`, {
       tenantId,
       reportCode,
       templateId,
       schema,
-      deliveryPreference
+      templateComplexity: complexity,
+      defaultOutputFormat: defaultFormat,
+      subReportCount,
+      resultTtlSeconds,
+      deliveryPreference,
+      deliveryPipeline
     }).pipe(
       map(res => res.data)
     );
@@ -42,5 +51,16 @@ export class ReportDefinitionsService {
       map(res => res.data)
     );
   }
-}
 
+  getVersions(definitionId: string): Observable<any[]> {
+    return this.http.get<ApiResponse<any[]>>(`${this.apiUrl}/api/v1/admin/report-definitions/${definitionId}/versions`).pipe(
+      map(res => res.data)
+    );
+  }
+
+  createDraftVersion(definitionId: string, payload: any): Observable<any> {
+    return this.http.post<ApiResponse<any>>(`${this.apiUrl}/api/v1/admin/report-definitions/${definitionId}/versions`, payload).pipe(
+      map(res => res.data)
+    );
+  }
+}

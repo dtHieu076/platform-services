@@ -1,0 +1,213 @@
+1. Giới thiệu ngắn gọn chức năng
+
+Phân hệ Platform Config đóng vai trò quản lý tập trung các tham số cấu hình vận
+hành của toàn bộ hệ thống (như ngưỡng phân kênh, thời gian thử lại, thời gian
+lưu trữ). Phân hệ hỗ trợ cơ chế kế thừa linh hoạt: định cấu hình áp dụng toàn
+cục (Global) và cho phép ghi đè (Override) tham số riêng biệt cho từng Tenant cụ
+thể mà không cần phải khởi động lại mã nguồn hệ thống.
+
+2. Thông tin Lưu trữ (Entity Mapping)
+
+Bảng dữ liệu: platform_config
+
+  - id (UUID, Primary Key): Khóa chính duy nhất đại diện cho bản ghi cấu hình hệ
+    thống.
+  - tenant_id (UUID, Foreign Key, Nullable): Liên kết tham chiếu tới bảng tenant
+    (bỏ trống nếu đây là cấu hình áp dụng toàn cục - Global).
+  - config_key (VARCHAR, Not Null): Tên khóa cấu hình duy nhất của tham số (ví
+    dụ: channel.threshold.record-count).
+  - config_value (JSONB, Not Null): Nội dung giá trị của cấu hình được định dạng
+    dưới dạng chuỗi JSON thô (hỗ trợ lưu số, chuỗi hoặc đối tượng phức tạp).
+  - description (TEXT): Mô tả chi tiết ý nghĩa và mục đích sử dụng của khóa cấu
+    hình.
+  - updated_by_admin_id (UUID, Foreign Key): Lưu vết ID của tài khoản Admin thực
+    hiện cập nhật cấu hình gần nhất.
+  - created_at (TIMESTAMPTZ, Not Null): Vết thời gian khởi tạo cấu hình.
+  - updated_at (TIMESTAMPTZ, Not Null): Vết thời gian cập nhật cấu hình gần
+    nhất.
+
+3. Danh sách API/Dịch vụ hiện có
+
+Vì đây là phân hệ bổ trợ hoạt động nội bộ phục vụ cấu hình động cho các phân hệ
+khác, hệ thống không expose các API cổng REST công khai trực tiếp. Phân hệ cung
+cấp các dịch vụ nghiệp vụ nội bộ (Internal Services) sau:
+
+  - platformConfigService.getValue(String, UUID) (Truy xuất giá trị chuỗi cấu
+    hình thô theo cơ chế ghi đè)
+  - platformConfigService.getIntValue(String, UUID) (Truy xuất và ép kiểu giá
+    trị cấu hình sang dạng số nguyên Integer)
+  - platformConfigService.getBooleanValue(String, UUID) (Truy xuất và ép kiểu
+    giá trị cấu hình sang dạng logic Boolean)
+
+4. Đặc tả chi tiết các Dịch vụ
+
+4.1 Truy xuất giá trị chuỗi cấu hình thô (platformConfigService.getValue)
+
+  - Ý nghĩa tham số:
+      - Đầu vào: Nhận khóa cấu hình yêu cầu (key) và ID của Tenant cần truy xuất
+        (tenantId - có thể bỏ trống).
+      - Đầu ra: Trả về chuỗi JSON giá trị cấu hình thô (configValue), hoặc trả
+        về null nếu không có cấu hình nào khớp.
+  - Các bước logic:
+      - Step 1: Check tenant-specific override: Nếu tenantId truyền vào phi
+        rỗng, dịch vụ gọi platformConfigRepository.findByTenantAndKey() tìm kiếm
+        bản ghi ghi đè dành riêng cho Tenant đó. Nếu tìm thấy bản ghi cấu hình
+        riêng, ngay lập tức trả về giá trị configValue và kết thúc luồng.
+      - Step 2: Fallback to global configuration: Nếu không có tenantId hoặc
+        không tìm thấy bản ghi ghi đè của Tenant, dịch vụ chuyển tiếp gọi
+        platformConfigRepository.findGlobalByKey() truy vấn bản ghi cấu hình
+        toàn cục (nơi trường tenant_id mang giá trị NULL).
+      - Step 3: Return raw value: Trả về chuỗi JSON thô thu được từ cơ sở dữ
+        liệu.
+
+4.2 Truy xuất giá trị cấu hình dạng số nguyên (platformConfigService.getIntValue)
+
+  - Ý nghĩa tham số:
+      - Đầu vào: Nhận khóa cấu hình (key) và ID của Tenant truy xuất (tenantId).
+      - Đầu ra: Trả về giá trị đã được ép sang kiểu Integer, hoặc trả về null
+        nếu không có cấu hình hoặc định dạng giá trị không hợp lệ.
+  - Các bước logic:
+      - Step 1: Resolve raw configuration string: Gọi phương thức nội bộ
+        getValue(key, tenantId) để lấy chuỗi JSON thô tương ứng với khóa cấu
+        hình. Nếu kết quả trả về là rỗng (null), dừng luồng và trả về null.
+      - Step 2: Deserialize raw value to integer: Sử dụng đối tượng ObjectMapper
+        nạp dữ liệu chuỗi vào cây nút JsonNode và chuyển đổi trực tiếp sang kiểu
+        số nguyên bằng phương thức asInt().
+      - Step 3: Handle parsing exception: Toàn bộ quá trình chuyển đổi kiểu dữ
+        liệu được đặt trong khối try-catch an toàn. Nếu giá trị cấu hình thô bị
+        sai định dạng (ví dụ: chuỗi ký tự không thể dịch thành số), hệ thống sẽ
+        ghi nhận log cảnh báo và trả về null để tránh lỗi sập luồng xử lý.
+
+4.3 Truy xuất giá trị cấu hình dạng logic (platformConfigService.getBooleanValue)
+
+  - Ý nghĩa tham số:
+      - Đầu vào: Nhận khóa cấu hình (key) và ID của Tenant truy xuất (tenantId).
+      - Đầu ra: Trả về giá trị đã được ép sang kiểu Boolean, hoặc trả về null
+        nếu không tìm thấy cấu hình hoặc sai định dạng.
+  - Các bước logic:
+      - Step 1: Resolve raw configuration string: Gọi phương thức nội bộ
+        getValue(key, tenantId) để lấy chuỗi JSON thô từ cơ sở dữ liệu. Nếu kết
+        quả là rỗng, trả về null.
+      - Step 2: Deserialize raw value to boolean: Sử dụng ObjectMapper phân tích
+        chuỗi thô thành cấu trúc JsonNode và chuyển đổi sang kiểu logic bằng
+        phương thức asBoolean().
+      - Step 3: Handle parsing exception: Toàn bộ quá trình chuyển đổi được bao
+        bọc an toàn trong try-catch, ghi log cảnh báo và trả về null nếu cấu
+        trúc JSON không tương thích kiểu dữ liệu logic.
+
+--------------------------------------------------------------------
+Định hướng mở rộng:
+1. Điểm hạn chế và điểm cần mở rộng
+Hip:
+
+Không có API ghi cấu hình (CREATE/UPDATE) nào cả — đây là vấn đề nghiêm trọng nhất. Entity có updated_by_admin_id(ngụ ý có quy trình Admin cập nhật), nhưng không một REST API nào được liệt kê để Admin thực sự set giá trị. Nếu đúng là chưa có, toàn bộ cơ chế "không cần khởi động lại hệ thống" mà phần giới thiệu quảng cáo hiện chỉ tồn tại được bằng cách thao tác trực tiếp DB — phủ nhận chính giá trị cốt lõi của phân hệ này.
+Không có API đọc cấu hình cho Admin xem — tương tự, Admin UI cần một màn hình liệt kê toàn bộ config_keyđang có giá trị gì (global vs override theo từng Tenant) để biết hệ thống đang vận hành với ngưỡng nào, nhưng không có endpoint nào phục vụ việc này.
+Không có cơ chế khai báo schema/danh mục config key hợp lệ — config_keythere VARCHAR tự do, không thấy validate Admin chỉ được nhập đúng những key đã biết trước (ví dụ channel.threshold.record-count, incomingdata.claimed-retention-days, auditlog.hot-retention-daysđã xuất hiện rải rác ở các phân hệ khác). Nếu Admin gõ sai tên key (typo), service sẽ không bao giờ đọc được giá trị đó và âm thầm fallback về default trong code — không có cảnh báo nào.
+getIntValue/ getBooleanValuenuốt lỗi parse và trảnull — đây là rủi ro vận hành: nếu Admin lỡ nhập giá trị sai định dạng (ví dụ nhập chuỗi "abc"cho một key đáng lẽ là số), hệ thống không throw lỗi ngay lúc ghi mà chỉ phát hiện khi đọc , và khi đó service trả về nullrồi nơi gọi phải tự xử lý fallback default — im lặng theo kiểu khó phát hiện, dễ gây sai lệch hành vi runtime mà không ai biết cho tới khi điều tra sự cố.
+Không thấygetDoubleValue — entity Provider có field backoff_multiplier(NUMERIC) cũng là một dạng config có thể cần override theo Tenant trong tương lai, nhưng service hiện tại chỉ hỗ trợ String/Int/Boolean, thiếu kiểu số thực.
+Không có validate khi tạo override cho Tenant — không thấy bước nào kiểm tra tenantIdđược truyền vào lúc set override có thực sự tồn tại hay không, dễ tạo ra bản ghi rác (override cho một Tenant đã bị xóa hoặc nhập nhầm UUID).
+Không có cơ chế xóa override để quay về dùng Global — nếu Admin đã set riêng cho một Tenant rồi muốn Tenant đó quay lại dùng giá trị toàn cục mặc định, không có API nào để xóa bản ghi override — chỉ có thể sửa giá trị override trùng với global (về mặt dữ liệu khác hẳn "không có override").
+Không có cache ở tầng service — mỗi lần getValue/ getIntValue/ getBooleanValueđược gọi đều query DB trực tiếp (2 parts: check override → global fallback). Với những config đọc rất thường xuyên trong hot path (ví dụ ngưỡng AUTO channel được gọi mỗi lần tạo job), việc không cache là một rủi ro hiệu năng đáng kể — đặc biệt khi DESIGN doc nhấn mạnh hệ thống cần xử lý khối lượng lớn.
+Không có audit log riêng cho thay đổi config — updated_by_admin_idchỉ lưu lần cập nhật gần nhất , không giữ lịch sử các lần thay đổi trước đó. ( audit_logaction PLATFORM_CONFIG_UPDATED) như mọi phân hệ khác đã làm, nhưng không thấy đề cập.
+
+Cần mở rộng: API ghi/đọc cho Admin, danh mục key hợp lệ, validate giá trị lúc ghi (fail-fast thay vì fail-silent lúc đọc), xóa override, cache, audit trail riêng.
+
+2. Danh sách API cần thêm
+2.1 Set your heart ( PUT /api/v1/admin/platform-configs)
+
+Ý nghĩa DTO:
+
+SetConfigRequest(Request): configKey, configValue(JSON thô), tenantId(optional, null = set Global), description(optional, chỉ áp dụng/ghi đè khi set Global).
+PlatformConfigResponse(Response): bản ghi đã lưu, kèm isOverride(bool: true nếu tenantIdkhác null).
+
+
+Các bước logic:
+
+Step 1: Validate config key against known registry: Đối chiếu với configKeydanh mục key hợp lệ đã khai báo sẵn trong code (xem mục 3 — registry), bao gồm cả kiểu dữ liệu mong đợi (INT/BOOLEAN/STRING/DOUBLE). Key không nằm trong danh mục → CONFIG_001(400 Bad Request).
+Step 2: Validate value type matches registry: Thử parse configValuetheo đúng kiểu đã khai báo cho key đó ngay tại bước ghi (fail-fast). Sai định dạng → CONFIG_002(400 Bad Request, kèm thông báo rõ kiểu mong đợi) — giải quyết đúng vấn đề "fail-silent lúc đọc" đã nêu ở phần hạn chế.
+Step 3: Verify tenant existence nếu có: Nếu tenantIdđược tryền, kiểm tra Tenant tồn tại. Không tồn tại → CONFIG_003(404 Not Found).
+Step 4: Upsert record: Nếu bản ghi (configKey, tenantId)đã tồn tại → update configValue, updated_by_admin_id, updated_at. Chưa tồn tại → insert mới.
+Step 5: Invalidate cache: cần khởi động lại”.
+Step 6: Write Audit Log: PLATFORM_CONFIG_UPDATED(lưu configKey, tenantId, giá trị cũ/mới trong detail).
+Step 7: Return success response.
+
+
+
+2.2 Danh sách cấu hình hiện có ( GET /api/v1/admin/platform-configs)
+
+Ý nghĩa DTO:
+
+Request: query param tenantId(optional — nếu truyền, trả về cả global lẫn override của Tenant đó để so sánh; nếu không truyền, chỉ trả global), configKey(optional, search theo prefix).
+List<PlatformConfigResponse>(Response): mỗi item kèm effectiveValue(giá trị thực sự đang áp dụng sau khi resolve override), isOverridden(bool).
+
+
+Các bước logic:
+
+Step 1: Query global configs: Lấy toàn bộ bản ghi tenant_id IS NULL, filter theo configKeyprefix nếu có.
+Step 2: Query tenant overrides nếu tenantIdđược tryền: Lấy bản ghi tenant_id = :tenantIdtương ứng.
+Step 3: Merge and compute effective value: Với mỗi key, nếu có override của Tenant → effectiveValuelấy từ override, isOverridden = true; ngược lại lấy global.
+Step 4: Map to Response, return.
+
+
+
+2.3 Chi tiết một key cho một scope cụ thể ( GET /api/v1/admin/platform-configs/{configKey})
+
+Ý nghĩa DTO:
+
+Request: path param configKey, query param tenantId(optional).
+PlatformConfigResponse(Response): bao gồm globalValue, tenantOverrideValue(nullable nếu không có override), effectiveValue.
+
+
+Các bước logic:
+
+Step 1: Validate key against registry: Sai → CONFIG_001(400 Bad Request).
+Step 2: Fetch global value.
+Step 3: Fetch holding override and tenantIdyou can do it.
+Step 4: Compute effective value, map to Response, return — hữu ích khi Admin debug "tại sao Tenant
+
+
+2.4 Xóa override ( DELETE /api/v1/admin/platform-configs/{configKey}/tenant/{tenantId})
+
+Ý nghĩa DTO:
+
+Request: path param configKey, tenantId.
+Response: 204 No Content.
+
+
+Các bước logic:
+
+Step 1: Retrieve override record: Theo (configKey, tenantId). Không tồn tại → CONFIG_004(404 Not Found) — không cho xóa override của Global ( tenantIdluôn bắt buộc ở route này, không thể null).
+Step 2: Delete record.
+Step 3: Invalidate cache.
+Step 4: Write Audit Log: PLATFORM_CONFIG_OVERRIDE_REMOVED— Now you can find out more about Global.
+Step 5: Return success response.
+
+
+2.5 Liệt kê danh mục key hợp lệ ( GET /api/v1/admin/platform-configs/registry)
+
+Ý nghĩa DTO:
+
+Request: không cần tham số.
+List<ConfigKeyDefinition>(Response): key, valueType(INT/BOOLEAN/STRING/DOUBLE), description, defaultValue, allowTenantOverride(bool — một vài key có thể chỉ cho phép Global, ví dụ ngưỡng bảo mật cấp toàn hệ thống).
+
+
+Các bước logic:
+
+Step 1: Load static registry: Take the code (enum hoặc config file) and add it to the DB.
+Step 2: Map to Response, return — phục vụ Admin UI render form nhập liệu đúng kiểu (dropdown cho boolean, input number cho int...) thay vì free-text JSON dễ sai.
+
+
+2.6 Service getDoubleValue(here you can getIntValue/getBooleanValue)
+
+Service:platformConfigService.getDoubleValue(String key, UUID tenantId)
+Logic: Giống hệt cấu trúc getIntValue/ getBooleanValue— gọi getValue()lấy raw string, parse qua asDouble(), bọc try-catch trả nullnếu sai định dạng — bổ sung cho đối xứng đầy đủ 4 kiểu dữ liệu cơ bản.
+
+
+3. Thiết kế bổ sung (không phải field DB, mà là thành phần kỹ thuật)
+
+Config Key Registry (static, strong code, không phải bảng DB) — danh mục cố định gồm key, valueType, defaultValue, allowTenantOverride, dùng để validate ở API 2.1 và hiển thị ở API 2.5. Đây là cách duy nhất để chặn lỗi "Admin gõ sai tên key" đã nêu ở phần hạn chế, vì bản thân cột config_keytrong DB không thể tự enforce điều này (VARCHAR tự do).
+In-memory cache với TTL ngắn (ví dụ 30-60 gây) hoặc event-based invalidation — đặt trước getValue()/ getIntValue()/ getBooleanValue(), key cache dạng {configKey}:{tenantId|GLOBAL}. API 2.1 và 2.4 chủ động invalidate đúng key vừa thay đổi để đảm bảo giá trị mới có hiệu lực gần như ngay lập tức mà vẫn giảm tải DB cho hot path (ví dụ ngưỡng AUTO channel được đọc ở mọi lần tạo job).
+
+Bảng platform_config(field cần xem xét bổ sung):
+
+value_type(VARCHAR, Not Null) — lưu tường minh kiểu dữ liệu mong đợi (INT/BOOLEAN/STRING/DOUBLE) ngay trên bản ghi, thay vì chỉ dựa vào registry tĩnh trong code — giúp validate chéo nếu registry go to DB lệch nhau do deploy phiên bản code khác nhau.

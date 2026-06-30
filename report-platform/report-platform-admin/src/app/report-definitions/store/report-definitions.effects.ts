@@ -25,7 +25,18 @@ export class ReportDefinitionsEffects {
     this.actions$.pipe(
       ofType(ReportDefinitionActions.createDefinition),
       mergeMap(action =>
-        this.defsService.create(action.tenantId, action.reportCode, action.templateId, action.schema).pipe(
+        this.defsService.create(
+          action.tenantId,
+          action.reportCode,
+          action.templateId,
+          action.schema,
+          action.complexity,
+          action.defaultFormat,
+          (action as any).subReportCount || 0,
+          (action as any).resultTtlSeconds || 86400,
+          (action as any).deliveryPreference,
+          (action as any).deliveryPipeline
+        ).pipe(
           map(definition => ReportDefinitionActions.createDefinitionSuccess({ definition })),
           catchError(err => of(ReportDefinitionActions.createDefinitionFailure({ error: err.message || 'Failed to create report definition' })))
         )

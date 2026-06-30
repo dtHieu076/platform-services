@@ -1,13 +1,19 @@
-﻿<div class="p-6 max-w-7xl mx-auto space-y-8" *transloco="let t">
+<div class="p-6 max-w-7xl mx-auto space-y-8" *transloco="let t">
   <header class="flex justify-between items-start border-b border-slate-100 pb-5">
     <div>
       <h1 class="text-2xl font-bold tracking-tight text-slate-900">{{ t('TENANTS.TITLE') }}</h1>
       <p class="text-sm text-slate-500 mt-1">{{ t('TENANTS.SUBTITLE') }}</p>
     </div>
-    <button (click)="openCreateModal()"
-      class="px-4 py-2 bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold rounded-lg shadow cursor-pointer transition-colors">
-      {{ t('TENANTS.REGISTER_BTN') }}
-    </button>
+    <div class="flex space-x-3">
+      <button (click)="openBucketModal()"
+        class="px-4 py-2 bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 text-sm font-semibold rounded-lg shadow-sm cursor-pointer transition-colors">
+        {{ t('TENANTS.MANAGE_BUCKETS_BTN') }}
+      </button>
+      <button (click)="openCreateModal()"
+        class="px-4 py-2 bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold rounded-lg shadow cursor-pointer transition-colors">
+        {{ t('TENANTS.REGISTER_BTN') }}
+      </button>
+    </div>
   </header>
 
   <div *ngIf="(status$ | async) === 'loading'" class="flex justify-center items-center py-20">
@@ -26,6 +32,10 @@
         <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-400">
           <th class="py-3 px-6">{{ t('COMMON.NAME') }} Code</th>
           <th class="py-3 px-6">{{ t('COMMON.NAME') }}</th>
+          <th class="py-3 px-6">{{ t('TENANTS.RATE_LIMIT') }}</th>
+          <th class="py-3 px-6">{{ t('TENANTS.MAX_CONCURRENT') }}</th>
+          <th class="py-3 px-6">{{ t('TENANTS.DAILY_QUOTA') }}</th>
+          <th class="py-3 px-6">{{ t('TENANTS.S3_BUCKET') }}</th>
           <th class="py-3 px-6">{{ t('COMMON.STATUS') }}</th>
           <th class="py-3 px-6">{{ t('COMMON.CREATED_AT') }}</th>
           <th class="py-3 px-6 text-right">{{ t('COMMON.ACTIONS') }}</th>
@@ -35,6 +45,12 @@
         <tr *ngFor="let tenant of tenants$ | async" class="hover:bg-slate-50/50 transition-colors">
           <td class="py-4 px-6 font-mono text-xs font-bold text-slate-700 select-all">{{ tenant.tenantCode }}</td>
           <td class="py-4 px-6 font-semibold text-slate-900">{{ tenant.name }}</td>
+          <td class="py-4 px-6 font-semibold text-slate-600">{{ tenant.requestRateLimitPerMin }} req/m</td>
+          <td class="py-4 px-6 font-semibold text-slate-600">{{ tenant.maxConcurrentJobs }}</td>
+          <td class="py-4 px-6 font-semibold text-slate-600">{{ tenant.maxJobsPerDay }}</td>
+          <td class="py-4 px-6 font-mono text-xs text-sky-600 select-all">
+            {{ tenant.s3Bucket || 'SYSTEM_DEFAULT' }}
+          </td>
           <td class="py-4 px-6">
             <span *ngIf="tenant.status === 'ACTIVE'"
               class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100">
@@ -49,13 +65,11 @@
           </td>
           <td class="py-4 px-6 text-xs text-slate-400">{{ tenant.createdAt | date:'short' }}</td>
           <td class="py-4 px-6 text-right">
-            <!-- Nút tạm khóa (Chỉ hiện khi ACTIVE) -->
             <button (click)="openSuspendModal(tenant.id)" *ngIf="tenant.status === 'ACTIVE'"
               class="px-3 py-1 rounded bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-semibold cursor-pointer transition-colors duration-150">
               {{ t('TENANTS.SUSPEND_BTN') }}
             </button>
 
-            <!-- Nút mở khóa (Chuẩn hóa đa ngôn ngữ Transloco) -->
             <button (click)="openActivateModal(tenant.id)" *ngIf="tenant.status === 'SUSPENDED'"
               class="px-3 py-1 rounded bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-semibold cursor-pointer transition-colors duration-150">
               {{ t('TENANTS.ACTIVATE_BTN') }}
@@ -68,7 +82,7 @@
 
   <!-- Create Tenant Modal Component -->
   <div *ngIf="isCreateModalOpen()" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-xl shadow-xl border border-slate-100 w-full max-w-md overflow-hidden">
+    <div class="bg-white rounded-xl shadow-xl border border-slate-100 w-full max-w-lg overflow-hidden">
       <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
         <h3 class="text-base font-bold text-slate-900">{{ t('TENANTS.CREATE_TITLE') }}</h3>
       </div>
@@ -76,29 +90,63 @@
         <div>
           <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('TENANTS.CODE_LABEL') }}</label>
           <input type="text" [(ngModel)]="newTenantCode"
-            class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
-            placeholder="e.g. finance-service" />
+            class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
+            [placeholder]="t('TENANTS.PLACEHOLDER_CODE')" />
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('TENANTS.NAME_LABEL') }}</label>
           <input type="text" [(ngModel)]="newTenantName"
-            class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
-            placeholder="e.g. Finance System" />
+            class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
+            [placeholder]="t('TENANTS.PLACEHOLDER_NAME')" />
         </div>
+
+        <div class="grid grid-cols-3 gap-4 border-t border-slate-100 pt-3">
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">{{ t('TENANTS.RATE_LIMIT_LABEL')
+              }}</label>
+            <input type="number" [(ngModel)]="requestRateLimit"
+              class="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">{{
+              t('TENANTS.MAX_CONCURRENT_LABEL') }}</label>
+            <input type="number" [(ngModel)]="maxConcurrent"
+              class="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">{{ t('TENANTS.MAX_DAILY_LABEL')
+              }}</label>
+            <input type="number" [(ngModel)]="maxDaily"
+              class="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-500 uppercase mb-1">
+            {{ t('TENANTS.S3_BUCKET_LABEL') }}
+          </label>
+          <select [(ngModel)]="newS3Bucket"
+            class="w-full px-3 py-2 border border-slate-200 bg-white rounded-lg text-sm focus:outline-none">
+            <option value="">SYSTEM_DEFAULT (Default)</option>
+            <option *ngFor="let bucket of availableBuckets()" [value]="bucket">{{ bucket }}</option>
+          </select>
+        </div>
+
         <div>
           <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('TENANTS.DESC_LABEL') }}</label>
-          <textarea [(ngModel)]="newTenantDesc"
-            class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2"
-            placeholder="Optional description..." rows="3"></textarea>
+          <textarea [(ngModel)]="newTenantDesc" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
+            [placeholder]="t('TENANTS.DESC_PLACEHOLDER')" rows="2"></textarea>
         </div>
       </div>
       <div class="px-6 py-4 bg-slate-50/50 border-t border-slate-100 flex justify-end space-x-3">
         <button (click)="closeCreateModal()"
-          class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-55 text-slate-700 text-sm font-semibold rounded-lg cursor-pointer">{{
-          t('COMMON.CANCEL') }}</button>
+          class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-55 text-slate-700 text-sm font-semibold rounded-lg cursor-pointer">
+          {{ t('COMMON.CANCEL') }}
+        </button>
         <button (click)="submitCreate()" [disabled]="!newTenantCode.trim() || !newTenantName.trim()"
-          class="px-4 py-2 bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white text-sm font-semibold rounded-lg cursor-pointer">{{
-          t('COMMON.SAVE') }}</button>
+          class="px-4 py-2 bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white text-sm font-semibold rounded-lg cursor-pointer">
+          {{ t('COMMON.SAVE') }}
+        </button>
       </div>
     </div>
   </div>
@@ -116,20 +164,23 @@
             }}</label>
           <textarea [(ngModel)]="suspendReason"
             class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none"
-            placeholder="Describe the reason for suspension..." rows="3"></textarea>
+            [placeholder]="t('TENANTS.SUSPEND_REASON_PLACEHOLDER')" rows="3"></textarea>
         </div>
       </div>
       <div class="px-6 py-4 bg-slate-50/50 border-t border-slate-100 flex justify-end space-x-3">
         <button (click)="closeSuspendModal()"
-          class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-55 text-slate-700 text-sm font-semibold rounded-lg cursor-pointer">{{
-          t('COMMON.CANCEL') }}</button>
+          class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-55 text-slate-700 text-sm font-semibold rounded-lg cursor-pointer">
+          {{ t('COMMON.CANCEL') }}
+        </button>
         <button (click)="submitSuspend()" [disabled]="!suspendReason.trim()"
-          class="px-4 py-2 bg-rose-500 hover:bg-rose-600 disabled:opacity-50 text-white text-sm font-semibold rounded-lg cursor-pointer">{{
-          t('COMMON.SUSPEND') }}</button>
+          class="px-4 py-2 bg-rose-500 hover:bg-rose-600 disabled:opacity-50 text-white text-sm font-semibold rounded-lg cursor-pointer">
+          {{ t('COMMON.SUSPEND') }}
+        </button>
       </div>
     </div>
   </div>
 
+  <!-- Activate Tenant Modal Component -->
   <div *ngIf="isActivateModalOpen()" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
     <div
       class="bg-white rounded-xl shadow-xl border border-slate-100 w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-150">
@@ -147,6 +198,60 @@
         <button (click)="submitActivate()"
           class="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold rounded-lg cursor-pointer">
           {{ t('TENANTS.ACTIVATE_BTN') }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Manage S3 Buckets Modal -->
+  <div *ngIf="isBucketModalOpen()" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div
+      class="bg-white rounded-xl shadow-xl border border-slate-100 w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
+        <h3 class="text-base font-bold text-slate-900">{{ t('TENANTS.BUCKET_MODAL_TITLE') }}</h3>
+        <button (click)="closeBucketModal()" class="text-slate-400 hover:text-slate-600 font-bold">✕</button>
+      </div>
+
+      <div class="p-6 space-y-4">
+        <!-- Form tạo Bucket mới -->
+        <div class="flex items-end space-x-2 bg-slate-50 p-3 rounded-lg border border-slate-100">
+          <div class="flex-1">
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">{{
+              t('TENANTS.NEW_BUCKET_NAME_LABEL') }}</label>
+            <input type="text" [(ngModel)]="newBucketName" placeholder="e.g. secure-finance-bucket"
+              class="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs bg-white focus:outline-none" />
+          </div>
+          <button (click)="submitCreateBucket()" [disabled]="!newBucketName.trim()"
+            class="px-4 py-1.5 bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white text-xs font-bold rounded-lg cursor-pointer transition-colors">
+            {{ t('TENANTS.CREATE_NEW_BTN') }}
+          </button>
+        </div>
+
+        <!-- Danh sách Buckets khả dụng -->
+        <div class="space-y-2">
+          <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider">{{ t('TENANTS.AVAILABLE_BUCKETS_TITLE')
+            }}</h4>
+          <div class="max-h-52 overflow-y-auto space-y-1.5 pr-1">
+            <div *ngIf="availableBuckets().length === 0"
+              class="text-center py-6 text-xs text-slate-400 bg-slate-50/50 rounded-lg border border-dashed border-slate-200">
+              {{ t('TENANTS.NO_BUCKETS_FOUND') }}
+            </div>
+            <div *ngFor="let bucket of availableBuckets()"
+              class="flex justify-between items-center p-2.5 bg-white border border-slate-100 rounded-lg hover:bg-slate-50/50 transition-colors">
+              <span class="font-mono text-xs text-slate-700 font-semibold">{{ bucket }}</span>
+              <button (click)="submitDeleteBucket(bucket)"
+                class="text-rose-500 hover:text-rose-700 text-xs font-bold px-2.5 py-1 hover:bg-rose-50 rounded transition-colors">
+                {{ t('TENANTS.DELETE_BTN') }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-4 bg-slate-50/50 border-t border-slate-100 flex justify-end">
+        <button (click)="closeBucketModal()"
+          class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-55 text-slate-700 text-sm font-semibold rounded-lg cursor-pointer">
+          {{ t('TENANTS.CLOSE_BTN') }}
         </button>
       </div>
     </div>

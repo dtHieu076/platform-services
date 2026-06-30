@@ -92,7 +92,9 @@ public class ValidationService {
                 String name = fieldSchema.get("name").asText();
                 String expectedType = fieldSchema.get("type").asText();
                 boolean required = fieldSchema.has("required") && fieldSchema.get("required").asBoolean();
-                String patternStr = fieldSchema.has("pattern") ? fieldSchema.get("pattern").asText() : null;
+                String patternStr = (fieldSchema.has("pattern") && !fieldSchema.get("pattern").isNull())
+                        ? fieldSchema.get("pattern").asText()
+                        : null;
                 String source = fieldSchema.has("source") ? fieldSchema.get("source").asText() : "USER_INPUT";
 
                 // Nếu là tham số tiêm ngầm từ hệ thống, bỏ qua việc kiểm duyệt từ phía client
@@ -102,8 +104,10 @@ public class ValidationService {
                 }
 
                 // 1. Kiểm tra thuộc tính bắt buộc (Required constraint) [1]
-                if (required
-                        && (!params.has(name) || params.get(name).isNull() || params.get(name).asText().isBlank())) {
+                if (required && (!params.has(name)
+                        || params.get(name).isNull()
+                        || (params.get(name).isTextual() && params.get(name).asText().isBlank())
+                        || (params.get(name).isContainerNode() && params.get(name).isEmpty()))) {
                     throw new BusinessException(
                             "VAL_001",
                             "Missing required parameter: " + name,

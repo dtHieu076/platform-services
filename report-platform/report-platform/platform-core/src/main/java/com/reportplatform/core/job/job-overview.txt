@@ -1,0 +1,390 @@
+1. Giới thiệu ngắn gọn chức năng
+
+Phân hệ Job là hạt nhân điều hành luồng xử lý trung tâm của hệ thống. Phân hệ
+chịu trách nhiệm tiếp nhận yêu cầu, phân tích các tín hiệu nghiệp vụ để quyết
+định kênh thực thi đồng bộ (SYNC) hay bất đồng bộ (ASYNC), phối hợp thu thập dữ
+liệu (Push/Pull), nạp và kết xuất dữ liệu qua Jasper Engine, đẩy tệp hoàn thiện
+lên S3, quản lý cơ chế thử lại tự động (Exponential Backoff), cách ly các tác vụ
+lỗi nghiêm trọng vào hàng đợi DLQ, và phân phối kết quả tới khách hàng.
+
+2. Thông tin Lưu trữ (Entity Mapping)
+
+2.1 Thực thể tiến trình báo cáo (ReportJobEntity)
+
+Bảng dữ liệu: report_job
+
+  - id (UUID, Primary Key): Khóa chính duy nhất đại diện cho tác vụ in báo cáo
+    (chính là reportRequestId).
+  - tenant_id (UUID, Foreign Key): Liên kết tới tenant gửi yêu cầu.
+  - report_definition_version_id (UUID, Foreign Key): Liên kết tới phiên bản cấu
+    trúc báo cáo áp dụng.
+  - correlation_id (VARCHAR): Mã khớp nối logic để liên kết dữ liệu Provider đẩy
+    lên trước.
+  - channel_requested (VARCHAR): Kênh xử lý khách hàng yêu cầu (AUTO, SYNC,
+    ASYNC).
+  - channel_resolved (VARCHAR): Kênh xử lý thực tế hệ thống quyết định (SYNC,
+    ASYNC).
+  - auto_decision_reason (VARCHAR): Tên tín hiệu làm căn cứ quyết định kênh xử
+    lý.
+  - params (JSONB): Tham số lọc đầu vào do khách hàng truyền lên.
+  - resolved_data_payload (JSONB): Toàn bộ dữ liệu thô thu thập được từ Provider
+    dùng để điền vào báo cáo.
+  - delivery_preference (JSONB): Cấu hình phân phối kết quả đầu ra.
+  - status (VARCHAR): Trạng thái tiến trình của Job (gồm 10 trạng thái theo máy
+    trạng thái).
+  - failure_reason (TEXT): Nguyên nhân chi tiết khi Job bị lỗi hoặc thất bại.
+  - result_id (UUID, Foreign Key): Liên kết tới bảng kết quả đầu ra
+    report_result (chỉ có khi thành công).
+  - started_at (TIMESTAMPTZ): Thời điểm bắt đầu dịch chuyển khỏi trạng thái chờ.
+  - completed_at (TIMESTAMPTZ): Thời điểm Job kết thúc (đạt trạng thái cuối
+    cùng).
+
+2.2 Thực thể vận hành liên quan (report_result, job_status_history, retry_attempt, dead_letter_record)
+
+  - report_result: Lưu thông tin file đầu ra hoàn thiện (storage_key,
+    file_size_bytes, ttl_expires_at, status là AVAILABLE hoặc EXPIRED).
+  - job_status_history: Nhật ký vết chuyển đổi trạng thái (from_status,
+    to_status, reason, tác nhân actor_type).
+  - retry_attempt: Nhật ký vết các lần tự động thử lại của bước lỗi
+    (attempt_type, attempt_number, next_retry_at).
+  - dead_letter_record: Hàng đợi cách ly các tác vụ lỗi vượt hạn mức
+    (failed_step, attempt_count, trạng thái xử lý status).
+
+3. Danh sách API hiện có
+
+3.1 Nhóm API dành cho đối tác gọi (Consumer Client API)
+
+  - POST /api/v1/reports/generate (Gửi yêu cầu khởi tạo Job in báo cáo)
+  - GET /api/v1/reports/jobs/{reportRequestId} (Truy vấn trạng thái tiến trình
+    Job)
+  - POST /api/v1/reports/jobs/{reportRequestId}/cancel (Yêu cầu hủy Job đang chờ
+    xử lý)
+  - GET /api/v1/reports/jobs/{reportRequestId}/download-url (Làm mới liên kết
+    tải xuống file báo cáo thành công)
+
+3.2 Nhóm API dành cho quản trị viên (Admin Monitor API)
+
+  - GET /api/v1/admin/jobs (Tìm kiếm và thống kê lịch sử danh sách Job hỗ trợ
+    lọc phân trang)
+  - POST /api/v1/admin/jobs/{id}/force-cancel (Quản trị viên cưỡng bức hủy Job
+    đang chạy)
+
+3.3 Nhóm API xử lý hàng đợi lỗi (Admin DLQ API)
+
+  - GET /api/v1/admin/dead-letters (Xem danh sách các tác vụ lỗi cách ly trong
+    DLQ)
+  - POST /api/v1/admin/dead-letters/{id}/retry (Yêu cầu tái xử lý ngay tác vụ
+    lỗi từ DLQ)
+  - POST /api/v1/admin/dead-letters/{id}/discard (Loại bỏ và hủy bỏ tác vụ lỗi
+    khỏi DLQ)
+
+4. Đặc tả chi tiết từng API
+
+4.1 Gửi yêu cầu khởi tạo Job in báo cáo (POST /api/v1/reports/generate)
+
+  - Ý nghĩa DTO:
+      - GenerateReportRequest (Request): Chứa mã báo cáo (reportCode), tham số
+        lọc (params), kênh yêu cầu (channel), số dòng ước lượng
+        (expectedRecordCount), thời gian chờ khách hàng (clientTimeoutMs) và
+        thông tin nhận kết quả (deliveryPreference).
+      - GenerateReportResponse (Response): Trả về ID của Job (reportRequestId),
+        trạng thái hiện tại, kênh thực tế được quyết định (channelResolved), URL
+        kiểm tra trạng thái (nếu bất đồng bộ) hoặc chi tiết file kết quả xuất
+        bản (nếu đồng bộ).
+  - Các bước logic:
+      - Step 1: Authenticate and check quota: Xác thực khóa API Key của
+        Consumer, kiểm tra trạng thái hoạt động của Tenant và gọi bộ kiểm soát
+        quotaService.checkAndIncrement() để xác thực hạn mức gọi trong phút và
+        trong ngày.
+      - Step 2: Resolve report definition: Truy vấn tìm kiếm phiên bản đang hoạt
+        động (ACTIVE) của định nghĩa báo cáo. Nếu không tìm thấy cấu hình hợp
+        lệ, ném lỗi JOB_004 (HTTP 404 Not Null).
+      - Step 3: Check cross-tenant permissions: Nếu Tenant gọi báo cáo khác với
+        Tenant sở hữu mẫu báo cáo, kiểm tra quyền truy cập chéo thông qua
+        sharePermissionRepository.checkCrossTenantAccess(). Nếu không được cấp
+        quyền, ném lỗi JOB_005 (HTTP 403 Forbidden).
+      - Step 4: Validate request parameters: Gọi validationService.validate()
+        đối chiếu mảng tham số gửi lên với Schema cấu hình của phiên bản báo
+        cáo.
+      - Step 5: Resolve delivery channel: Xác định kênh xử lý thực tế. Nếu cấu
+        hình là AUTO, gọi dịch vụ channelDecisionService.decide() phân tích các
+        tín hiệu nghiệp vụ để điều hướng.
+      - Step 6: Initialize job and status history: Thiết lập thực thể
+        ReportJobEntity ở trạng thái ban đầu là PENDING, gọi createJob() để ghi
+        nhận vào DB và khởi tạo dòng lịch sử trạng thái đầu tiên.
+      - Step 7: Handle SYNC channel: Nếu xử lý đồng bộ (SYNC), luồng xử lý bị
+        block để kích hoạt tuần tự dataResolutionService.resolve() thu thập dữ
+        liệu và renderService.render() biên dịch xuất bản file. Nếu render thất
+        bại, ném lỗi JOB_007. Ngược lại, sinh Presigned S3 URL động và phản hồi
+        trực tiếp dữ liệu file hoàn chỉnh.
+      - Step 8: Handle ASYNC channel: Nếu xử lý bất đồng bộ (ASYNC), gọi
+        asyncJobDispatcher.submit() để gửi sự kiện đẩy thông điệp ID tác vụ vào
+        Kafka topic report-request cho tiến trình chạy ngầm xử lý, phản hồi ngay
+        lập tức mã trạng thái HTTP 202 Accepted cho Client.
+
+4.2 Truy vấn trạng thái tiến trình Job (GET /api/v1/reports/jobs/{reportRequestId})
+
+  - Ý nghĩa DTO:
+      - Request: Nhận mã reportRequestId trên URL dẫn. Không có request body.
+      - JobStatusResponse (Response): Trả về toàn bộ trạng thái hiện tại, thời
+        gian các mốc tiến trình, lý do thất bại (nếu có), chi tiết file kết quả
+        đầu ra (nếu thành công) hoặc siêu dữ liệu lỗi chẩn đoán bước thất bại
+        (nếu nằm trong DLQ).
+  - Các bước logic:
+      - Step 1: Retrieve job by ID: Tìm kiếm thông tin tác vụ báo cáo theo ID.
+        Nếu không tồn tại, ném lỗi JOB_008 (HTTP 404 Not Found).
+      - Step 2: Fetch rendering result: Nếu Job có trạng thái SUCCESS, thực hiện
+        tìm kiếm ReportResultEntity liên kết để sinh liên kết tải về bảo mật có
+        thời hạn 15 phút (Presigned URL) dựa trên phân vùng S3 Bucket riêng biệt
+        của Tenant sở hữu Job.
+      - Step 3: Fetch dead letter metadata: Nếu Job có trạng thái là
+        DEAD_LETTER, thực hiện tìm kiếm thông tin trong bảng DLQ để lấy vết bước
+        trung gian bị lỗi (failedStep) và số lượt đã thử bổ sung thông tin cho
+        Client.
+      - Step 4: Construct status response: Đóng gói toàn bộ các thông tin chẩn
+        đoán, kết quả tải về và tiến trình thời gian phản hồi cho Client.
+
+4.3 Yêu cầu hủy Job đang chờ xử lý (POST /api/v1/reports/jobs/{reportRequestId}/cancel)
+
+  - Ý nghĩa DTO:
+      - Request: Nhận ID của Job trên đường dẫn URL.
+      - CancelJobResponse (Response): Xác nhận thông tin ID tác vụ hủy và trạng
+        thái đã chuyển đổi (CANCELLED).
+  - Các bước logic:
+      - Step 1: Retrieve job: Kiểm tra sự tồn tại của Job theo ID. Nếu không có,
+        ném lỗi JOB_008 (HTTP 404 Not Found).
+      - Step 2: Validate cancellable state: Kiểm tra trạng thái hiện hành của
+        Job. Chỉ cho phép hủy tác vụ khi chưa xử lý chuyên sâu (chỉ chấp nhận
+        trạng thái PENDING, RESOLVING_DATA, hoặc đang chờ thử lại
+        AWAITING_RETRY). Nếu Job đang render hoặc đã kết thúc, chặn luồng và ném
+        lỗi JOB_010 (HTTP 409 Conflict).
+      - Step 3: Execute cancellation: Gọi transitionStatus() để thực hiện cập
+        nhật trạng thái của Job sang CANCELLED ghi nhận tác nhân yêu cầu hủy là
+        khách hàng (CONSUMER).
+
+4.4 Làm mới liên kết tải xuống (GET /api/v1/reports/jobs/{reportRequestId}/download-url)
+
+  - Ý nghĩa DTO:
+      - Request: Nhận ID của Job trên URL dẫn.
+      - DownloadUrlResponse (Response): Trả về chuỗi liên kết tải xuống S3
+        Presigned URL mới tạo kèm thời điểm hết hạn.
+  - Các bước logic:
+      - Step 1: Retrieve job: Tìm kiếm thông tin Job theo ID.
+      - Step 2: Check job success status: Đảm bảo Job đã hoàn thành kết xuất
+        xuất sắc. Nếu trạng thái hiện hành không phải SUCCESS, ném lỗi JOB_011
+        (HTTP 409 Conflict).
+      - Step 3: Fetch result details: Truy vấn bản ghi ReportResultEntity liên
+        kết. Nếu bản ghi kết quả không tồn tại hoặc tệp tin đã bị dọn dẹp vật lý
+        do quá thời gian lưu trữ (TTL), ném lỗi JOB_012 (HTTP 410 Gone).
+      - Step 4: Generate new presigned URL: Gọi hạ tầng
+        storageService.generatePresignedUrl() tạo lập một đường dẫn tải về bảo
+        mật mới thời hạn 15 phút dựa trên phân vùng S3 Bucket riêng biệt của
+        Tenant và phản hồi cho Client.
+
+4.5 Lấy danh sách Job (GET /api/v1/admin/jobs)
+
+  - Ý nghĩa DTO:
+      - Request: Nhận các tham số truy vấn tùy chọn gồm ID Tenant lọc
+        (tenantId), mã báo cáo (reportCode), bộ lọc trạng thái (status), khoảng
+        thời gian khởi tạo (from, to), chỉ số trang (page) và kích thước trang
+        (pageSize).
+      - PageResponse<JobSummaryResponse> (Response): Trả về cấu trúc phân trang
+        chứa danh sách tóm tắt thông tin các Job.
+  - Các bước logic:
+      - Step 1: Parse filtering status: Thực hiện kiểm tra chuỗi trạng thái lọc
+        đầu vào và chuyển đổi sang Enum JobStatus. Nếu giá trị truyền lên không
+        hợp lệ, ném lỗi JOB_014 (HTTP 400 Bad Request).
+      - Step 2: Query filtered jobs page: Kích hoạt phương thức
+        reportJobRepository.findWithFilters() kết hợp phân trang, thực hiện tối
+        ưu truy vấn nạp dữ liệu bằng phép JOIN FETCH Tenant và Định nghĩa báo
+        cáo để loại bỏ lỗi truy vấn N+1, sắp xếp giảm dần theo thời gian tạo.
+      - Step 3: Return paged summary: Ánh xạ kết quả sang cấu trúc DTO phản hồi.
+
+4.6 Quản trị viên cưỡng bức hủy Job (POST /api/v1/admin/jobs/{id}/force-cancel)
+
+  - Ý nghĩa DTO:
+      - ForceCancelJobRequest (Request): Chứa chuỗi ký tự giải trình lý do quản
+        trị viên cưỡng bức dừng tác vụ (reason).
+      - JobSummaryResponse (Response): Trả về thông tin tóm tắt của Job sau khi
+        đã cưỡng bức dừng.
+  - Các bước logic:
+      - Step 1: Retrieve job: Tìm kiếm thông tin Job theo ID.
+      - Step 2: Check terminal state: Kiểm tra xem Job đã hoàn thành dứt điểm
+        hay chưa. Nếu đã ở trạng thái cuối cùng (SUCCESS, FAILED, CANCELLED), từ
+        chối can thiệp và ném lỗi JOB_016 (HTTP 409 Conflict).
+      - Step 3: Transition to cancelled: Gọi lệnh transitionStatus() thực hiện
+        chuyển đổi cưỡng bức trạng thái của Job hiện hành sang CANCELLED, ghi
+        nhận tác nhân tác động là quản trị viên (ADMIN), lưu lý do giải trình
+        cưỡng bức của Admin và gửi sự kiện thông báo dừng tiến trình cho các
+        phân hệ liên quan.
+
+4.7 Xem danh sách các tác vụ lỗi DLQ (GET /api/v1/admin/dead-letters)
+
+  - Ý nghĩa DTO:
+      - Request: Nhận các tham số lọc trạng thái DLQ tùy chọn (status) cùng chỉ
+        số phân trang.
+      - PageResponse<DeadLetterSummaryResponse> (Response): Trả về cấu trúc danh
+        sách phân trang các bản ghi tác vụ lỗi cách ly trong hàng đợi DLQ.
+  - Các bước logic:
+      - Step 1: Query dead letter page: Gọi repo findByStatus() thực hiện truy
+        vấn phân trang các bản ghi DLQ trong database lọc theo trạng thái yêu
+        cầu (mặc định lọc các bản ghi chờ duyệt PENDING_REVIEW), sắp xếp giảm
+        dần theo thời gian tạo.
+      - Step 2: Return summary list: Duyệt ánh xạ dữ liệu và trả về danh sách
+        kết quả cho Admin.
+
+4.8 Yêu cầu tái xử lý tác vụ lỗi từ DLQ (POST /api/v1/admin/dead-letters/{id}/retry)
+
+  - Ý nghĩa DTO:
+      - Request: Mã ID kiểu UUID của bản ghi DLQ trên đường dẫn URL.
+      - RetryDeadLetterResponse (Response): Trả về thông tin ID tác vụ được giải
+        cứu và trạng thái Job sau khi kích hoạt lại (AWAITING_RETRY).
+  - Các bước logic:
+      - Step 1: Retrieve dead letter record: Tìm kiếm thông tin bản ghi DLQ theo
+        ID. Nếu không có, ném lỗi DLQ_001 (HTTP 404 Not Found).
+      - Step 2: Check review state: Đảm bảo bản ghi DLQ đang ở trạng thái chờ
+        duyệt. Nếu đã được xử lý trước đó (trạng thái khác PENDING_REVIEW), ném
+        lỗi DLQ_002 (HTTP 409 Conflict).
+      - Step 3: Reset attempt counters: Gọi phương thức
+        retryAttemptRepository.resetCounter() thực hiện xóa bỏ toàn bộ lịch sử
+        ghi nhận các lần thử lỗi trước đó của Job ứng với bước lỗi. Việc dọn dẹp
+        bộ đếm lượt thử về không giúp tránh tình trạng Job bị bộ kiểm soát đẩy
+        trả ngược lại hàng đợi lỗi DLQ ngay lập tức khi phát sinh lỗi lần đầu ở
+        chu kỳ kích hoạt mới.
+      - Step 4: Update dead letter status: Cập nhật trạng thái bản ghi DLQ thành
+        RETRIED, ghi nhận thời điểm giải quyết.
+      - Step 5: Transition job state: Sử dụng dịch vụ
+        jobService.transitionStatus() đưa Job liên kết quay trở lại trạng thái
+        AWAITING_RETRY ghi nhận tác nhân là ADMIN.
+      - Step 6: Trigger immediate re-execution: Gọi
+        retryService.executeImmediately() phát lệnh khôi phục và trực tiếp chạy
+        lại ngay lập tức phân đoạn xử lý bị lỗi trung gian của Job (gồm chạy lại
+        bước kéo dữ liệu PULL hoặc chạy lại bước đổ dữ liệu, upload tệp S3).
+
+4.9 Loại bỏ tác vụ lỗi khỏi DLQ (POST /api/v1/admin/dead-letters/{id}/discard)
+
+  - Ý nghĩa DTO:
+      - DiscardDeadLetterRequest (Request): Chứa nội dung lý do Admin quyết định
+        loại bỏ dứt điểm tác vụ này (discardReason).
+      - DiscardDeadLetterResponse (Response): Trả về ID của Job liên kết và xác
+        nhận trạng thái thất bại dứt điểm (FAILED).
+  - Các bước logic:
+      - Step 1: Retrieve dead letter record: Tìm kiếm bản ghi DLQ theo ID. Nếu
+        không thấy, ném lỗi DLQ_003 (HTTP 404 Not Found).
+      - Step 2: Check review state: Đảm bảo bản ghi đang ở trạng thái chờ duyệt
+        PENDING_REVIEW. Nếu không phải, ném lỗi DLQ_003 (HTTP 409 Conflict).
+      - Step 3: Fail the associated job: Gọi lệnh chuyển đổi trạng thái của Job
+        liên kết sang trạng thái lỗi dứt điểm FAILED, ghi nhận tác nhân là ADMIN
+        và lưu lý do giải trình loại bỏ.
+      - Step 4: Discard dead letter record: Cập nhật trạng thái bản ghi DLQ
+        thành DISCARDED, lưu lý do hủy bỏ và thời gian xử lý thực tế của Admin
+        xuống database.
+
+
+--------------------------------------------------------------------------------------
+Định hướng mở rộng:
+1. Điểm hạn chế và điểm cần mở rộng
+Hip:
+Không có API webhook callback registration kiểm tra ( Test Callback) tương đương như đã có ở Provider (UC-A04) — nhưng đây không phải vấn đề của phân hệ Job.
+JOB_005(cross-tenant permission check, step 3 của 4.1) raise lỗi nhưng không thấy field nào trong GenerateReportRequestđể Consumer truyền ownerTenant— theo 02-report-platform-usecases-detail.md(mục B, bước 1) "Consumer có thể truyền options.ownerTenant", nhưng DTO GenerateReportRequestở đây không liệt kê field này. Nên therem rõ DTO có field ownerTenant(optional) hay không, vì nếu thiếu thì step 3 không bao giờ có lý do để kích hoạt.
+Không thấy field correlationIdtrong GenerateReportRequest— cùng vấn đề trên, vì correlationId là điều kiện tiên quyết để claim data đã push trước (UC-D01). Nếu DTO thiếu field này, toàn bộ cơ chế "ưu tiên push" mất ý nghĩa với luồng generate.
+Webhook delivery (UC-C05/06/07, lựa chọn 1) không có API riêng để Admin/Consumer xem lịch sử các lần gọi webhook đã thử (thành công/thất bại/retry) — hiện chỉ có job_status_historychung, không tách riêng theo dõi delivery attempt như retry_attemptđang làm cho pull callback.
+GET /reports/jobs/{reportRequestId}(4.2) dùng cho cả Consumer lẫn nội bộ nhưng không phân biệt rõ access control: Consumer tenant khác (kể cả có cross-tenant permission xem report) gọi job của tenant khác có bị chặn không? UC-C09 (hủy) có ghi rõ "không cho hủy job tenant khác", nhưng UC tương ứng cho xem trạng thái lại không có ràng buộc tương tự được lệt kê ở đặc tả 4.2.
+Không có API lấy job_status_historyriêng (timeline đầy đủ) cho Consumer hay Admin — GET /admin/jobs(4.5) chỉ trả tóm tắt ( JobSummaryResponse), còn UC-A06 (Dashboard) trong 02-report-platform-usecases-detail-part2.mdnói rõ Admin cần xem "lịch sử trạng thái (timeline), payload request, lỗi (nếu có), số lần retry" — đây là dữ liệu chi tiết hơn JobSummaryResponseđang cung cấp.
+Không có API lấy chi tiết một job cho Admin ( GET /admin/jobs/{id}) tách biệt với endpoint Consumer ( GET /reports/jobs/{reportRequestId}) — Admin cần xem cả resolved_data_payload, auto_decision_reasonmà Consumer không nên thấy (dữ liệu nội bộ/raw data từ Provider).
+force-cancel(4.6) không thấy phân biệt rule giống CANCEL_REQUESTED(best-effort) như UC-C09 đã mô tả cho Consumer — Admin cưỡng bức có bỏ qua best-effort flag hay vẫn phải chờ tới checkpoint an toàn? Cần làm rõ Admin force-cancel có dùng chung state machine transition rule ( PROCESSING/RENDERING → CANCEL_REQUESTED) hay là một nhánh đặc quyền khác hẳn.
+attempt_countDLQ ret sẽ lại tốn đúng 3 lần retry nữa rồi mới vào DLQ lần 2 — không có cảnh báo "lần thứ N quay lại DLQ" để Admin biết đây là vấn đề lặp lại, dễ rơi vào vòng lặp retry vô tận nếu Admin bấm retry nhiều lần mà không kiểm tra nguyên nhân gốc.
+Không có API thống kê tổng hợp (dashboard metrics) như UC-A06 mô tả "tỉ lệ thành công/thất bại theo tenant, thời gian xử lý trung bình theo reportCode" — GET /admin/jobschỉ là danh sách, không phải aggregation.
+Webhook URL is this part of the quota riêng theo UC-A04/A05 — Provider có payload tối đa, Consumer có request/phút, nhưng webhook outbound (Platform gọi ra Consumer) thì sao? Nếu Consumer cấu hình callbackUrlchậm/sai, Platform có policy timeout/circuit-breaker riêng không, hay dùng chung config với pull callback?
+
+Cần mở rộng: push data endpoint, job cho Admin, timeline đầy đủ, dashboard metrics, webhook delivery log, DLQ loop detection.
+
+2. Danh sách API cần thêm
+2.2 Chi tiết Job cho Admin ( GET /api/v1/admin/jobs/{id})
+
+Ý nghĩa DTO:
+
+Request: path param id.
+JobAdminDetailResponse(Answer): toàn bộ field của report_job(bao gồm resolved_data_payload, auto_decision_reason, failure_reason), cộng statusHistory(mảng đầy đủ từ job_status_history), retryAttempts(mảng từ retry_attemptnếu có), deadLetterDetail(nếu đang/đã từng DEAD_LETTER).
+
+
+Các bước logic:
+
+Step 1: Retrieve job: Theo id. Không tồn tại → JOB_008(404).
+Step 2: Load status history: Query job_status_historytheo jobId, sắp xếp tăng dần theo thời gian.
+Step 3: Load retry attempts: Query retry_attempttheo jobIdnếu có.
+Step 4: Load dead letter detail now.
+Step 5: Map to Response, return — dữ liệu đầy đủ phục vụ UC-A06 ("xem chi tiết 1 job: lịch sử trạng thái, payload request, lỗi, số lần retry").
+
+
+
+2.3 Dashboard metrics tổng hợp ( GET /api/v1/admin/jobs/metrics)
+
+Ý nghĩa DTO:
+
+Request: query param tenantId(optional), reportCode(optional), from, to.
+JobMetricsResponse(Response): successRate, failureRate, totalJobs, avgProcessingTimeMstheo từng reportCode(mảng group-by), deadLetterCount.
+
+
+Các bước logic:
+
+Step 1: Validate date range: from/ tohợp lệ, không vượt giới hạn cấu hình (ví dụ tối đa 90 ngày để tránh query nặng). Vượt → JOB_017(400 Bad Request).
+Step 2: Aggregate query: Gọi repository thực hiện GROUP BY reportCodetính tỉ lệ thành công/thất bại, trung bình completed_at - started_at.
+Step 3: Map to Response.
+Step 4: Return success response — phục vụ UC-A06 mục "số liệu tổng hợp".
+
+
+
+2.4 Lịch sử trạng thái riêng ( GET /api/v1/reports/jobs/{reportRequestId}/history)
+
+Ý nghĩa DTO:
+
+Request: path param reportRequestId.
+List<JobStatusHistoryEntry>(Answer): fromStatus, toStatus, reason, actorType, timestamp.
+
+
+Các bước logic:
+
+Step 1: Retrieve job: Kiểm tra tồn tại + thuộc đúng tenant của Consumer gọi (không cho xem job tenant khác, tương tự rule UC-C09). Không tồn tại/sai tenant → JOB_008(404) hoặc JOB_018(403 Forbidden).
+Step 2: Query job_status_history theo jobId, sắp xếp tăng dần.
+Step 3: Map to Response, return — dùng cho Consumer muốn debug tại sao job chậm mà không cần liên hệ Admin.
+
+
+
+2.5 Webhook Delivery Log ( GET /api/v1/admin/jobs/{id}/webhook-deliveries)
+
+Ý nghĩa DTO:
+
+Request: path param id.
+List<WebhookDeliveryAttempt>(Answer): attemptNumber, httpStatusCode, errorMessage, attemptedAt, succeeded(bool).
+
+
+Các bước logic:
+
+Step 1: Retrieve job: Không tồn tại → JOB_008(404).
+Step 2: Query webhook delivery log theo jobId(bảng mới, xem mục 3).
+Step 3: Map to Response, return — phục vụ debug khi Consumer báo “không nhận được webhook”.
+
+
+
+
+3. Trường/bảng cần bổ sung
+Bang report_job:
+
+owner_tenant_id(UUID, nullable) — tách riêng khỏi tenant_id(requesting tenant) để hỗ trợ đúng cross-tenant flow đã đặc tả (UC-C02/03/04 bước 1, 4): khi Consumer gọi options.ownerTenantkhác chính mình, cần lưu cả hai để truy vết job thuộc tenant nào sở hữu report vs tenant nào yêu cầu.
+expected_record_count(INT, nullable) — Consumer truyền lên dùng cho tín hiệu AUTO channel (2), hiện DTO GenerateReportRequestđã có field này nhưng entity report_job(2.1) không thấy lưu lại — nên bổ sung để phục vụ audit "tại sao AUTO chọn ASYNC".
+
+Bảng webhook_delivery_log(mới):
+
+id(UUID, Primary Key)
+job_id(UUID, Foreign Key)
+attempt_number(INT)
+http_status_code(INT, nullable)
+error_message(TEXT, nullable)
+attempted_at(TIMESTAMPTZ)
+succeeded(BOOLEAN)
+
+Bảng này tách biệt khỏi retry_attempt(vốn dùng cho pull callback) vì DESIGN doc (mục 3.4, định hướng trung hạn) đã nêu rõ "Webhook retry riêng biệt: hiện tại webhook delivery dùng chung policy với pull callback.
+Bang dead_letter_record:
+
+recurrence_count(INT, default 0) — đếm số lần job này từng vào DLQ trước đó (tăng mỗi khi Admin retry rồi job lại rơi vào DLQ lần nữa), dùng để cảnh báo "đây là lần thứ 3 quay lại DLQ" trước khi Admin bấm retry tiếp, tránh vòng lặp vô ích đã nêu ở phần hạn chế.

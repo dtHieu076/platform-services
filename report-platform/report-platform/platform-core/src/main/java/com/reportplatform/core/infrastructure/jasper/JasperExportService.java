@@ -1,31 +1,48 @@
 package com.reportplatform.core.infrastructure.jasper;
 
+import net.sf.jasperreports.engine.JasperExportManager;
+import net.sf.jasperreports.engine.JasperPrint;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
 
+import java.io.File;
+import java.nio.file.Files;
+
+@Slf4j
 @Component
 public class JasperExportService {
 
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(5))
-            .build();
-
+    /**
+     * Xuất tệp tin báo cáo hoàn chỉnh ra định dạng byte[] đích
+     */
     public byte[] export(Object filledReport, String format) {
         try {
-            // Tải một file PDF mẫu có thực trên Internet để lấp đầy byte
-            // Giúp tệp tin tải lên MinIO là tệp tin PDF hợp lệ 100% để trình duyệt hiển thị
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create("https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"))
-                    .GET()
-                    .build();
-            return httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray()).body();
+            log.info("[JASPER] Xuất bản báo cáo ra định dạng đích: {}", format);
+            JasperPrint jasperPrint = (JasperPrint) filledReport;
+
+            if ("PDF".equalsIgnoreCase(format)) {
+                return JasperExportManager.exportReportToPdf(jasperPrint);
+            } else {
+                // KỸ THUẬT SENIOR: Sử dụng tệp tạm để sinh byte xuất bản HTML ổn định ở mọi
+                // phiên bản Jasper
+                File tempFile = File.createTempFile("jasper_html_", ".html");
+
+                // Xuất bản ra tệp tạm vật lý
+                JasperExportManager.exportReportToHtmlFile(jasperPrint, tempFile.getAbsolutePath());
+
+                // Đọc toàn bộ byte dữ liệu từ tệp tạm
+                byte[] bytes = Files.readAllBytes(tempFile.toPath());
+
+                // Chủ động xóa bỏ tệp tạm sau khi đã lấy xong dữ liệu
+                if (tempFile.exists()) {
+                    boolean deleted = tempFile.delete();
+                    log.debug("[JASPER] Đã dọn dẹp tệp tạm HTML: {}", deleted);
+                }
+                return bytes;
+            }
         } catch (Exception e) {
-            // Fallback nếu máy của bạn không kết nối Internet
-            return "%PDF-1.4 ... (Fallback dummy PDF bytes)".getBytes();
+            log.error("[JASPER] Xuất bản báo cáo ra định dạng '{}' thất bại", format, e);
+            throw new RuntimeException("Xuất bản tệp tin báo cáo thất bại: " + e.getMessage(), e);
         }
     }
 }

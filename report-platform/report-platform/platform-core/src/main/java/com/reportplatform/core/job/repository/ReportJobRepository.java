@@ -1,3 +1,5 @@
+// Path: report-platform/platform-core/src/main/java/com/reportplatform/core/job/repository/ReportJobRepository.java
+
 package com.reportplatform.core.job.repository;
 
 import org.springframework.data.domain.Page;
@@ -51,4 +53,13 @@ public interface ReportJobRepository extends JpaRepository<ReportJobEntity, UUID
 
         @Query("SELECT COUNT(j) FROM ReportJobEntity j WHERE j.tenant.id = :tenantId AND j.createdAt >= :startOfDay")
         long countByTenantAndCreatedAfter(@Param("tenantId") UUID tenantId, @Param("startOfDay") Instant startOfDay);
+
+        // --- BỔ SUNG TRUY VẤN LỌC CÁC TIẾN TRÌNH ĐANG CHẠY CHƯA KẾT THÚC
+        // (NON-TERMINAL) --- [1]
+        @Query("SELECT j FROM ReportJobEntity j WHERE j.tenant.id = :tenantId " +
+                        "AND j.status NOT IN (" +
+                        "com.reportplatform.core.job.entity.ReportJobEntity.JobStatus.SUCCESS, " +
+                        "com.reportplatform.core.job.entity.ReportJobEntity.JobStatus.FAILED, " +
+                        "com.reportplatform.core.job.entity.ReportJobEntity.JobStatus.CANCELLED)")
+        java.util.List<ReportJobEntity> findNonTerminalJobsByTenant(@Param("tenantId") UUID tenantId);
 }

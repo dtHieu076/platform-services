@@ -51,28 +51,21 @@ public class ReportDefinitionVersionEntity extends BaseEntity {
     @Column(name = "result_ttl_seconds")
     private Integer resultTtlSeconds;
 
-    // NEW: bổ sung theo logic-contracts.txt (BLOCKING gap #2) — cần cho
-    // ChannelDecisionService.decide() Signal 2 (quyết định kênh xử lý) và
-    // CreateReportDefinitionRequest (đầu vào khi tạo report definition).
     @Column(name = "template_complexity", length = 8)
     @Enumerated(EnumType.STRING)
     private TemplateComplexity templateComplexity;
 
-    // NEW: cùng lý do như trên — Signal 2 cũng cần subReportCount > 3.
-    // DEFAULT 0 ở mức DB (migration); ở entity level dùng @Builder.Default
-    // để giá trị mặc định nhất quán khi build() mà không set field này.
     @Column(name = "sub_report_count", nullable = false)
     @Builder.Default
     private Integer subReportCount = 0;
 
-    // Bổ sung thuộc tính lưu cấu hình phân phối mặc định
     @Column(name = "delivery_preference", columnDefinition = "JSONB")
     @JdbcTypeCode(SqlTypes.JSON)
     private String deliveryPreference;
 
     @Column(name = "delivery_pipeline", columnDefinition = "JSONB")
     @JdbcTypeCode(SqlTypes.JSON)
-    private String deliveryPipeline; // Lưu mảng chuỗi xử lý hậu kỳ (Pipeline)
+    private String deliveryPipeline;
 
     @Column(name = "status", length = 16, nullable = false)
     @Enumerated(EnumType.STRING)

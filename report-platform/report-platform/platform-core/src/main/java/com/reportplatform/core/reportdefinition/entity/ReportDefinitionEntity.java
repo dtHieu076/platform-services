@@ -1,5 +1,7 @@
 package com.reportplatform.core.reportdefinition.entity;
 
+import java.util.UUID;
+
 import com.reportplatform.core.common.base.BaseEntity;
 import com.reportplatform.core.tenant.TenantEntity;
 import jakarta.persistence.*;
@@ -26,7 +28,7 @@ public class ReportDefinitionEntity extends BaseEntity {
     private String reportCode;
 
     @Column(name = "current_active_version_id")
-    private java.util.UUID currentActiveVersionId;
+    private UUID currentActiveVersionId;
 
     @Column(name = "status", length = 16, nullable = false)
     @Enumerated(EnumType.STRING)

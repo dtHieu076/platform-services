@@ -23,7 +23,7 @@ public class ProviderAdminController {
     private final ProviderService providerService;
 
     @PostMapping
-    @Operation(summary = "ÄÄƒng kÃ½ provider má»›i cho tenant")
+    @Operation(summary = "Đăng ký Provider mới")
     public ResponseEntity<ApiResponse<ProviderRegistrationResponse>> registerProvider(
             @Valid @RequestBody RegisterProviderRequest request) {
         ProviderRegistrationResponse response = providerService.registerProvider(request);
@@ -32,7 +32,7 @@ public class ProviderAdminController {
     }
 
     @PostMapping("/{id}/regenerate-key")
-    @Operation(summary = "Táº¡o láº¡i API key cho provider")
+    @Operation(summary = "Cấp lại API Key cho Provider")
     public ResponseEntity<ApiResponse<ApiKeyIssuedResponse>> regenerateKey(
             @PathVariable UUID id) {
         ApiKeyIssuedResponse response = providerService.regenerateKey(id);
@@ -40,7 +40,7 @@ public class ProviderAdminController {
     }
 
     @GetMapping
-    @Operation(summary = "Láº¥y danh sÃ¡ch cÃ¡c nhÃ  cung cáº¥p dá»¯ liá»‡u")
+    @Operation(summary = "Lấy danh sách các Provider")
     public ResponseEntity<ApiResponse<List<ProviderRegistrationResponse>>> getAllProviders() {
         List<ProviderRegistrationResponse> response = providerService.getAllProviders();
         return ResponseEntity.ok(ApiResponse.success(response));

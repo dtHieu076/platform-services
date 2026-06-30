@@ -1,0 +1,248 @@
+1. Giới thiệu ngắn gọn chức năng
+
+Phân hệ Consumer chịu trách nhiệm đăng ký ứng dụng khách (Consumer) thuộc quyền
+sở hữu của các Tenant, thiết lập hạn mức Quota chuyên biệt (tần suất gọi API,
+giới hạn tiến trình đồng thời, số Job tối đa một ngày) và cấp phát, băm mã hóa
+một chiều an toàn khóa bảo mật API Key phục vụ xác thực tích hợp qua SDK.
+
+2. Thông tin Lưu trữ (Entity Mapping)
+
+Bảng dữ liệu: consumer_registration
+
+  - id (UUID, Primary Key): Khóa chính duy nhất đại diện cho bản ghi đăng ký
+    Consumer.
+  - tenant_id (UUID, Foreign Key): Liên kết tham chiếu tới bảng tenant sở hữu
+    Consumer.
+  - api_key_hash (VARCHAR, Unique, Not Null): Chuỗi mật mã băm một chiều
+    (SHA-256) của API Key để đối chiếu an toàn.
+  - api_key_prefix (VARCHAR, Not Null): Tiền tố plaintext 12 ký tự đầu của API
+    Key hiển thị trên giao diện quản lý.
+  - request_rate_limit_per_min (INT, Not Null): Giới hạn số yêu cầu in báo cáo
+    tối đa của Consumer trong 1 phút.
+  - max_concurrent_jobs (INT, Not Null): Giới hạn số lượng tiến trình in báo cáo
+    chạy đồng thời tối đa.
+  - max_jobs_per_day (INT, Not Null): Hạn mức số lượng tác vụ in báo cáo tối đa
+    trong một ngày.
+  - status (VARCHAR, Not Null): Trạng thái hoạt động của Consumer (ACTIVE,
+    REVOKED).
+  - created_at (TIMESTAMPTZ, Not Null): Vết thời gian khởi tạo bản ghi.
+  - updated_at (TIMESTAMPTZ, Not Null): Vết thời gian cập nhật bản ghi gần nhất.
+
+3. Danh sách API hiện có
+
+  - POST /api/v1/admin/consumers (Đăng ký Consumer mới)
+  - POST /api/v1/admin/consumers/{id}/regenerate-key (Cấp lại API Key cho
+    Consumer)
+  - GET /api/v1/admin/consumers (Lấy danh sách Consumer)
+
+4. Đặc tả chi tiết từng API
+
+4.1 Đăng ký Consumer mới (POST /api/v1/admin/consumers)
+
+  - Ý nghĩa DTO:
+      - RegisterConsumerRequest (Request): Chứa thông tin Tenant sở hữu
+        (tenantId) và các thiết lập hạn mức Quota tùy chọn
+        (requestRateLimitPerMin, maxConcurrentJobs, maxJobsPerDay).
+      - ConsumerRegistrationResponse (Response): Trả về thông tin đăng ký thành
+        công bao gồm khóa API Key gốc ở dạng plaintext (chỉ hiển thị duy nhất
+        một lần tại bước này), tiền tố định danh (apiKeyPrefix), trạng thái kích
+        hoạt và thời gian khởi tạo.
+  - Các bước logic:
+      - Step 1: Verify tenant existence: Tìm kiếm thông tin Tenant trong DB theo
+        tenantId. Nếu không tồn tại hoặc bị ngưng hoạt động, ném lỗi CONS_001
+        (HTTP 404 Not Found).
+      - Step 2: Generate random secure key: Sử dụng trình CSPRNG
+        apiKeyGenerator.generate() để sinh ngẫu nhiên một chuỗi API Key gốc
+        dài 40 ký tự an toàn.
+      - Step 3: Extract prefix and generate hash: Cắt lấy 12 ký tự đầu tiên của
+        khóa làm tiền tố apiKeyPrefix phục vụ tra cứu. Gọi dịch vụ băm một chiều
+        hashService.hash() để chuyển đổi khóa gốc thành dạng băm SHA-256 lưu trữ
+        trong DB.
+      - Step 4: Persist Consumer configuration: Khởi tạo thực thể
+        ConsumerRegistrationEntity, liên kết với Tenant, gán các cấu hình Quota,
+        thiết lập trạng thái hoạt động mặc định ban đầu là ACTIVE và thực hiện
+        lưu xuống cơ sở dữ liệu.
+      - Step 5: Write Audit Log: Ghi nhận nhật ký giám sát hoạt động thành công
+        loại CONSUMER_REGISTERED.
+      - Step 6: Return success response: Đóng gói thông tin thực thể, đặc biệt
+        đính kèm chuỗi khóa API Key gốc thô để phản hồi cho quản trị viên cấu
+        hình.
+
+4.2 Cấp lại API Key cho Consumer (POST /api/v1/admin/consumers/{id}/regenerate-key)
+
+  - Ý nghĩa DTO:
+      - Request: Nhận mã định danh Consumer ID kiểu UUID trên đường dẫn URL,
+        không có request body.
+      - ApiKeyIssuedResponse (Response): Trả về cặp khóa API Key gốc thô mới
+        sinh cùng tiền tố hiển thị mới để cập nhật cấu hình cho hệ thống khách
+        hàng.
+  - Các bước logic:
+      - Step 1: Retrieve Consumer profile: Tìm kiếm Consumer theo ID trong DB.
+        Nếu không tồn tại, ném lỗi CONS_002 (HTTP 404 Not Found).
+      - Step 2: Check status eligibility: Kiểm tra trạng thái hoạt động của
+        Consumer. Nếu Consumer đã bị thu hồi quyền truy cập (REVOKED), từ chối
+        cấp lại và ném lỗi CONS_005 (HTTP 409 Conflict).
+      - Step 3: Generate new credentials: Sinh mới ngẫu nhiên một chuỗi API Key
+        thô. Cắt chuỗi lấy tiền tố 12 ký tự mới và thực hiện băm một chiều mã
+        SHA-256.
+      - Step 4: Update database registry: Gán chuỗi băm mới và tiền tố mới vào
+        thực thể Consumer, vô hiệu hóa ngay tức khắc khóa API Key cũ (mọi so
+        khớp băm với khóa cũ từ thời điểm này sẽ không còn khớp) và lưu thực
+        thể.
+      - Step 5: Write Audit Log: Ghi nhận nhật ký giám sát vận hành hoạt động
+        thành công loại CONSUMER_KEY_REGENERATED.
+      - Step 6: Return credentials: Trả về dữ liệu khóa thô mới sinh cho phía
+        Client.
+
+4.3 Lấy danh sách Consumer (GET /api/v1/admin/consumers)
+
+  - Ý nghĩa DTO:
+      - Request: Không có tham số yêu cầu.
+      - List<ConsumerRegistrationResponse> (Response): Trả về mảng danh sách
+        Consumer chứa mã code Tenant và các thông số Quota hỗ trợ hiển thị dữ
+        liệu bảng quản lý.
+  - Các bước logic:
+      - Step 1: Fetch all consumers: Gọi consumerRepository.findAll() để lấy
+        toàn bộ dữ liệu Consumer trong database.
+      - Step 2: Map to Response DTO: Duyệt danh sách, ánh xạ thông tin thực thể
+        và mã code Tenant liên kết sang đối tượng ConsumerRegistrationResponse.
+      - Step 3: Return result: Trả kết quả bọc trong đối tượng phản hồi chuẩn
+        ApiResponse.success.
+
+
+--------------------------------------------------
+Định hướng mở rộng:
+1. Điểm hạn chế và điểm cần mở rộng
+Hip:
+
+Không có API xem chi tiết một Consumer, không có cập nhật quota sau khi tạo (giống vấn đề đã nêu ở Tenant) — chỉ set lúc đăng ký, muốn đổi phải tạo lại.
+Không có API tự thu hồi (revoke) Consumer độc lập — chỉ có regenerate-key, còn đổi statussang REVOKEDchưa thấy endpoint nào.
+GET /consumerskhông phân trang, không filter theo tenantId/ status— không scale khi nhiều consumer.
+Thiếu lien kết với UC-CORE đã đặc tả: theo 02-report-platform-usecases-detail.md(mục J), quota Consumer được kiểm tra qua Token Bucket — nhưng không có API nào để Admin xem mức sử dụng hiện tại so với quota (tương tự usage đã đề xuất ở Tenant).
+Theo DESIGN doc (mục 2.2), Consumer có thể gọi cross-tenant nếu được cấp report_share_permission— nhưng module Consumer không có cách nào xem Consumer này đang được cấp quyền truy cập tenant nào khác.
+regenerate-keyđổi key ngay lập tức không có thời gian ân hạn (grace period) — Consumer đang chạy production sẽ gãy auth tức thì nếu chưa kịp deploy key mới.
+Không có API audit riêng cho Consumer (xem lịch sử ai tạo, ai regenerate key, khi nào) dù AuditLogđã tồn tại ở tầng hệ thống.
+
+Cần mở rộng:
+
+CRUD đầy đủ hơn (chi tiết, update quota, revoke/reactivate)
+Usage monitoring
+Pagination/filter
+Cơ chế xoay key an toàn hơn (dual-key grace period)
+
+
+2. Danh sách API cần thêm
+2.1 Chi tiết Consumer ( GET /api/v1/admin/consumers/{id})
+
+Ý nghĩa DTO:
+
+Request: path param id.
+ConsumerDetailResponse(Response): các field hiện có của ConsumerRegistrationResponse(trừ key thô) cộng tenantCode, tenantName(join hiển thị), không trả apiKeyHash.
+
+
+Các bước logic:
+
+Step 1: Retrieve Consumer: Theo id. Không tồn tại → CONS_002(404).
+Step 2: Join Tenant info: Lấy tenantCode/ tenantNametừ Tenant liên kết.
+Step 3: Map to Response — loại bỏ field nhạy cảm.
+Step 4: Return success response.
+
+
+
+2.2 Cập nhật Quota ( PATCH /api/v1/admin/consumers/{id}/quota)
+
+Ý nghĩa DTO:
+
+UpdateConsumerQuotaRequest(Request): các field optional — requestRateLimitPerMin, maxConcurrentJobs, maxJobsPerDay(partial update).
+ConsumerRegistrationResponse(Response): tái dùng response hiện có (không trả key thô).
+
+
+Các bước logic:
+
+Step 1: Retrieve Consumer: Không tồn tại → CONS_002(404).
+Step 2: Validate values: Mỗi field > 0 nếu có mặt. Sai → CONS_006(400 Bad Request).
+Step 3: Apply partial update to your entity.
+Step 4: Persist to database.
+Step 5: Write Audit Log: CONSUMER_QUOTA_UPDATED(lưu giá trị cũ/mới).
+
+
+
+2.3 Thu hồi Consumer ( PATCH /api/v1/admin/consumers/{id}/status)
+
+Ý nghĩa DTO:
+
+UpdateConsumerStatusRequest(Request): status(ACTIVE/REVOKED), reason.
+ConsumerRegistrationResponse(Answer).
+
+
+Các bước logic:
+
+Step 1: Retrieve Consumer: Không tồn tại → CONS_002(404).
+Step 2: Check current status: Nếu đã ở trạng thái target rồi → no-op, trả response hiện tại (idempotent), không lỗi.
+Step 3: Update and save status.
+Step 4: Nếu chuyển REVOKED: mọi request xác thực bằng key của Consumer này sẽ fail ngay ở bước verify (do middleware check statuskhi authenticate, không cần xóa key).
+Step 5: Write Audit Log: CONSUMER_STATUS_CHANGED.
+
+
+
+2.4 Danh sách Consumer có phân trang/filter (sửa GET /api/v1/admin/consumers)
+
+Ý nghĩa DTO:
+
+Request: query param tenantId(optional), status(optional), page, size.
+PagedResponse<ConsumerRegistrationResponse>(Answer).
+
+
+Các bước logic:
+
+Step 1: Build query động theo tenantId/ statusnếu có, dùng Pageable.
+Step 2: Execute paged query thay findAll().
+Step 3: Map to Response DTO kèm tenantCode.
+Step 4: Return success response for metadata.
+
+
+
+2.5 Usage hiện tại ( GET /api/v1/admin/consumers/{id}/usage)
+
+Ý nghĩa DTO:
+
+Request: path param id.
+ConsumerUsageResponse(Answer): currentConcurrentJobs, jobsCreatedToday, requestsLastMinute, kèm 3 quota tương ứng.
+
+
+Các bước logic:
+
+Step 1: Retrieve Consumer: Không tồn tại → CONS_002(404).
+Step 2: Query real-time counters: Đọc Token Bucket state + đếm job theo consumerIdở các trạng thái đang chạy, và job tạo trong ngày.
+Step 3: Map to Response.
+Step 4: Return success response.
+
+
+
+2.6 Xoay key an toàn — dual key grace period (sửa regenerate-keyhoặc thêm POST /api/v1/admin/consumers/{id}/rotate-key)
+
+Ý nghĩa DTO:
+
+RotateKeyRequest(Request): gracePeriodMinutes(optional, mặc định 0 = behavior cũ, đổi ngay).
+ApiKeyIssuedResponse(Response): key thô mới + oldKeyExpiresAt(thời điểm key cũ hết hiệu lực).
+
+
+Các bước logic:
+
+Step 1: Retrieve Consumer: Không tồn tại → CONS_002(404); REVOKED→ CONS_005(409).
+Step 2: Generate new credentials: Như cũ.
+Step 3: Lưu cả hai hash (cũ + mới) tạm thời nếu gracePeriodMinutes > 0, đánh dấu key cũ expiresAt = now + gracePeriodMinutes. Nếu = 0, vô hiệu hóa key cũ ngay (behavior hiện tại).
+Step 4: Schedule cleanup: Job nền xóa key cũ khi qua expiresAt.
+Step 5: Write Audit Log: CONSUMER_KEY_ROTATED.
+Step 6: Return response to oldKeyExpiresAtAdmin before deadline deploy key.
+
+
+
+
+3. Trường cần bổ sung
+
+last_used_at(TIMESTAMPTZ, nullable) — vết thời gian lần cuối Consumer gọi API thành công, phục vụ phát hiện consumer "chết" (key cấp nhưng không dùng) để cleanup.
+description(VARCHAR, nullable) — UC-A05 trong tài liệu use case có nhắc Consumer Registration có "mô tả" nhưng entity hiện tại không có field này.
+old_api_key_hash+ old_api_key_expires_at(nullable) — phục vụ cơ chế dual-key grace period ở mục 2.6.
+webhook_default_url(VARCHAR, nullable) — nếu muốn Consumer cấu hình sẵn callback URL mặc định ở mức đăng ký, thay vì phải truyền lại mỗi request (giảm trùng lặp, dù DESIGN doc hiện để callbackUrl theo từng request).
+created_by(VARCHAR, nullable) — username Admin đã tạo bản ghi này, hữu ích khi audit log bị archive/retention mà vẫn cần biết nhanh trên chính bảng chính.

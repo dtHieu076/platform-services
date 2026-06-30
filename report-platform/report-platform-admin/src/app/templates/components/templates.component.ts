@@ -8,7 +8,7 @@ import { TemplateActions } from '../store/templates.actions';
 import { templatesFeature } from '../store/templates.reducer';
 import { TenantActions } from '../../tenants/store/tenants.actions';
 import { tenantsFeature } from '../../tenants/store/tenants.reducer';
-import { OutputFormat } from '../../shared/types/template.model';
+import { OutputFormat, ReportTemplate } from '../../shared/types/template.model';
 import { TemplatesService } from '../services/templates.service';
 
 @Component({
@@ -29,6 +29,8 @@ export class TemplatesComponent implements OnInit {
 
   isUploadModalOpen = signal(false);
   isTestRenderModalOpen = signal(false);
+
+  currentTemplate = signal<ReportTemplate | null>(null);
 
   tenantId = '';
   selectedFile: File | null = null;
@@ -54,14 +56,17 @@ export class TemplatesComponent implements OnInit {
 
   closeUploadModal(): void { this.isUploadModalOpen.set(false); }
 
-
-  openTestRender(templateId: string): void {
-    this.testTemplateId = templateId;
+  openTestRender(template: ReportTemplate): void {
+    this.currentTemplate.set(template);
+    this.testTemplateId = template.id;
     this.previewUrl.set(null);
     this.isTestRenderModalOpen.set(true);
 
-    // TỰ ĐỘNG CHẠY LIVE PREVIEW NGAY KHI MỞ CỬA SỔ
-    this.submitTestRender(false);
+    if (template.outputFormatsSupported && template.outputFormatsSupported.length > 0) {
+      this.testFormat = template.outputFormatsSupported[0];
+    } else {
+      this.testFormat = 'PDF';
+    }
   }
 
   closeTestRender(): void { this.isTestRenderModalOpen.set(false); }
@@ -89,15 +94,18 @@ export class TemplatesComponent implements OnInit {
     }
   }
 
+  // BỔ SUNG: Hàm xử lý kích hoạt xóa mẫu JRXML trực tiếp từ bảng giao diện
+  onDeleteTemplate(id: string): void {
+    if (confirm('Bạn chắc chắn muốn xóa vĩnh viễn mẫu thiết kế báo cáo (JRXML) này chứ? Mọi định nghĩa báo cáo tham chiếu tới mẫu này có thể gặp lỗi.')) {
+      this.store.dispatch(TemplateActions.deleteTemplate({ id }));
+    }
+  }
+
   submitTestRender(triggerDownload: boolean = false): void {
     try {
       const parsedData = JSON.parse(this.sampleDataJson);
 
-      // =========================================================================
-      // LOG CHẨN ĐOÁN TRẠNG THÁI BIẾN KÍCH HOẠT TẢI XUỐNG
-      // =========================================================================
       console.log(`[DIAGNOSTIC] submitTestRender gọi với triggerDownload = ${triggerDownload}`);
-      // =========================================================================
 
       this.templatesService.testRender(this.testTemplateId, parsedData, this.testFormat).subscribe({
         next: (res) => {
@@ -106,11 +114,9 @@ export class TemplatesComponent implements OnInit {
 
           console.log(`[DIAGNOSTIC] Đã nhận phản hồi API. Trạng thái triggerDownload hiện tại = ${triggerDownload}`);
 
-          // Nếu người dùng chủ động bấm từ nút "Thực thi biên dịch" (triggerDownload === true)
           if (triggerDownload) {
             console.log(`[DIAGNOSTIC] Kích hoạt tải tệp tin xuống máy qua giả lập thẻ <a>`);
 
-            // KỸ THUẬT SENIOR: Giả lập thẻ <a> để tải file trực tiếp, kiểm soát tốt hơn cửa sổ popup của trình duyệt
             const link = document.createElement('a');
             link.href = res.previewUrl;
             link.target = '_blank';

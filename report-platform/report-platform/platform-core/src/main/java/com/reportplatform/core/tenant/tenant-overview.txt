@@ -1,0 +1,270 @@
+1. Giới thiệu ngắn gọn chức năng
+
+Phân hệ Tenant quản lý vòng đời hoạt động của các Tenant, thiết lập hạn mức tài
+nguyên (Quota), và thực thi cơ chế cô lập vật lý ở tầng lưu trữ thông qua việc
+phân bổ S3 Bucket riêng biệt.
+
+2. Thông tin Lưu trữ (Entity Mapping)
+
+Bảng dữ liệu: tenant
+
+  - id (UUID, Primary Key): Khóa chính duy nhất đại diện cho Tenant.
+  - tenant_code (VARCHAR, Unique, Not Null): Mã định danh nghiệp vụ viết thường,
+    chỉ gồm [a-z0-9-].
+  - name (VARCHAR, Not Null): Tên hiển thị của Tenant.
+  - description (TEXT): Mô tả chi tiết về phạm vi sử dụng Tenant.
+  - status (VARCHAR, Not Null): Trạng thái hoạt động (ACTIVE, SUSPENDED,
+    DEACTIVATED).
+  - request_rate_limit_per_min (INT, Not Null): Hạn mức yêu cầu gọi báo cáo tối
+    đa trong 1 phút.
+  - max_concurrent_jobs (INT, Not Null): Hạn mức số tiến trình in báo cáo chạy
+    đồng thời.
+  - max_jobs_per_day (INT, Not Null): Số lượng Job báo cáo được phép tạo tối đa
+    trong ngày.
+  - s3_bucket (VARCHAR): Tên phân vùng S3 Bucket vật lý gán riêng cho Tenant.
+  - created_at (TIMESTAMPTZ, Not Null): Vết thời gian khởi tạo bản ghi.
+  - updated_at (TIMESTAMPTZ, Not Null): Vết thời gian cập nhật bản ghi gần nhất.
+
+3. Danh sách API hiện có
+
+  - POST /api/v1/admin/tenants (Tạo Tenant)
+  - PATCH /api/v1/admin/tenants/{id}/status (Cập nhật Trạng thái Tenant)
+  - GET /api/v1/admin/tenants (Lấy Danh sách Tenant)
+  - GET /api/v1/admin/tenants/s3-buckets (Liệt kê S3 Buckets khả dụng)
+
+4. Đặc tả chi tiết từng API
+
+4.1 Tạo Tenant (POST /api/v1/admin/tenants)
+
+  - Ý nghĩa DTO:
+      - CreateTenantRequest (Request): Chứa thông tin đăng ký bắt buộc gồm mã
+        định danh (tenantCode), tên (name), các hạn mức sử dụng
+        (requestRateLimitPerMin, maxConcurrentJobs, maxJobsPerDay) và tên bucket
+        S3 vật lý tùy chọn (s3Bucket).
+      - TenantResponse (Response): Trả về cấu hình Tenant đã lưu hoàn thiện kèm
+        vết thời gian để Admin xác nhận.
+  - Các bước logic:
+      - Step 1: Normalize tenant code: Chuẩn hóa tenantCode (trim, lowercase).
+      - Step 2: Check for duplicates: Kiểm tra trùng lặp tenantCode trong cơ sở
+        dữ liệu. Nếu trùng, ném lỗi TENANT_001 (409 Conflict).
+      - Step 3: Verify and initialize physical storage: Nếu request có cấu hình
+        s3Bucket, gọi lớp hạ tầng storageService.ensureBucketExists() để xác
+        thực kết nối và tự động tạo mới bucket trên S3 nếu chưa tồn tại. Lỗi hạ
+        tầng S3 trả về mã lỗi TENANT_004 (400 Bad Request).
+      - Step 4: Initialize TenantEntity: Khởi tạo TenantEntity từ thông tin
+        Request (đặt trạng thái mặc định ban đầu là ACTIVE và thiết lập các
+        Quota hạn mức).
+      - Step 5: Persist to database: Thực hiện lưu cơ sở dữ liệu. Luồng xử lý
+        được bọc trong try-catch bắt ngoại lệ DataIntegrityViolationException
+        phòng ngừa ghi trùng lặp đồng thời để chuyển dịch thành lỗi TENANT_001
+        an toàn.
+      - Step 6: Write Audit Log: Ghi Audit Log hành động TENANT_CREATED thành
+        công.
+
+4.2 Cập nhật Trạng thái Tenant (PATCH /api/v1/admin/tenants/{id}/status)
+
+  - Ý nghĩa DTO:
+      - UpdateTenantStatusRequest (Request): Chứa trạng thái hoạt động mục tiêu
+        (status) và lý do thay đổi (reason).
+      - TenantResponse (Response): Trả về thực thể Tenant sau khi đã áp dụng
+        trạng thái mới.
+  - Các bước logic:
+      - Step 1: Retrieve Tenant: Truy vấn Tenant theo ID trong DB. Nếu không tồn
+        tại, ném lỗi TENANT_002 (404 Not Found).
+      - Step 2: Validate safety constraints: Nếu trạng thái mục tiêu là
+        DEACTIVATED, kiểm tra xem Tenant có sở hữu mẫu báo cáo đang kích hoạt
+        (existsActiveByTenant) hoặc Job đang xử lý chưa kết thúc
+        (existsActiveByTenant) không. Nếu có, hệ thống từ chối và ném lỗi
+        TENANT_003 (409 Conflict).
+      - Step 3: Update and save status: Cập nhật trạng thái mới vào thực thể và
+        thực hiện lưu database.
+      - Step 4: Publish state changed event: Phát đi sự kiện nội bộ
+        TenantStatusChangedEvent.
+          - Xử lý liên đới: Lớp TenantStatusChangedListener tự động bắt lấy sự
+            kiện. Nếu trạng thái mới là SUSPENDED, Listener sẽ truy vấn và
+            chuyển toàn bộ các Job chưa hoàn tất của Tenant này sang trạng thái
+            CANCELLED đi kèm nội dung lý do giải trình từ sự kiện.
+      - Step 5: Write Audit Log: Ghi Audit Log hành động TENANT_STATUS_CHANGED
+        thành công.
+
+4.3 Lấy Danh sách Tenant (GET /api/v1/admin/tenants)
+
+  - Ý nghĩa DTO:
+      - Request: Không yêu cầu tham số đầu vào.
+      - List<TenantResponse> (Response): Trả về danh sách mảng các Tenant kèm
+        cấu hình hạn mức phục vụ hiển thị cấu trúc bảng danh sách trên Admin UI.
+  - Các bước logic:
+      - Step 1: Retrieve all tenants: Gọi tenantRepository.findAll() để lấy toàn
+        bộ dữ liệu Tenant từ DB lên bộ nhớ.
+      - Step 2: Map to Response DTO: Ánh xạ danh sách thực thể TenantEntity sang
+        đối tượng TenantResponse.
+      - Step 3: Return success response: Trả kết quả bọc trong đối tượng phản
+        hồi chuẩn ApiResponse.success.
+
+4.4 Liệt kê S3 Buckets khả dụng (GET /api/v1/admin/tenants/s3-buckets)
+
+  - Ý nghĩa DTO:
+      - Request: Không yêu cầu tham số đầu vào.
+      - List<String> (Response): Trả về danh sách tên các bucket vật lý hiện hữu
+        trên máy chủ S3/MinIO.
+  - Các bước logic:
+      - Step 1: Query available buckets: Gọi phương thức hạ tầng
+        storageService.listBuckets().
+      - Step 2: Fetch physical storage states: StorageService sử dụng kết nối
+        S3Client của AWS SDK để lấy danh sách bucket vật lý thực tế từ server
+        lưu trữ.
+      - Step 3: Return bucket list: Trả về mảng tên bucket thu được bọc trong
+        phản hồi thành công.
+
+
+------------------------------------------------------------------------------------------------
+
+Định hướng mở rộng:
+1. Các API cần thêm
+
+GET /api/v1/admin/tenants/{id}— chi tiết một tenant
+PATCH /api/v1/admin/tenants/{id}/quota— cập nhật quota/cấu hình (tách khỏi đổi status)
+GET /api/v1/admin/tenants— bổ sung pagination + filter (không phải API mới, sửa API cũ)
+GET /api/v1/admin/tenants/{id}/usage— số liệu sử dụng thực tế so với quota
+GET /api/v1/admin/tenants/{id}/dependencies— liệt kê Report Definition/Provider/Consumer Registration this tenant
+POST /api/v1/admin/tenants/{ownerId}/share-permissions— tạo quyền cross-tenant
+GET /api/v1/admin/tenants/{ownerId}/share-permissions— danh sách quyền đã cấp
+DELETE /api/v1/admin/share-permissions/{id}— thu hồi quyền cross-tenant
+
+
+2. Đặc tả chi tiết
+2.1 Chi tiết Tenant ( GET /api/v1/admin/tenants/{id})
+
+Ý nghĩa DTO:
+
+Request: path param id(UUID).
+TenantDetailResponse(Response): toàn bộ field của TenantResponsehiện có, cộng thêm khối dependencySummary(đếm số Report Definition ACTIVE, Provider/Consumer Registration) để Admin có cái nhìn nhanh trước khi đổi status.
+
+
+Các bước logic:
+
+Step 1: Retrieve Tenant: Truy vấn theo id. Không tồn tại → TENANT_002(404).
+Step 2: Aggregate dependency counts: Gọi các repository liên quan ( reportDefinitionRepository.countActiveByTenant, providerRegistrationRepository.countByTenant, consumerRegistrationRepository.countByTenant) — đây là các hàm đã tồn tại sẵn (dùng lại logic của TENANT_003), chỉ exposes the response thay vì chỉ dùng nội bộ.
+Step 3: Map to Response: Map TenantEntity + next step TenantDetailResponse.
+Step 4: Return success response.
+
+
+
+2.2 Cập nhật Quota ( PATCH /api/v1/admin/tenants/{id}/quota)
+
+Ý nghĩa DTO:
+
+UpdateTenantQuotaRequest(Request): các field optional — requestRateLimitPerMin, maxConcurrentJobs, maxJobsPerDay. Chỉ field nào có mặt mới được cập nhật (partial update).
+TenantResponse(Response): tái dùng response hiện có.
+
+
+Các bước logic:
+
+Step 1: Retrieve Tenant: Theo id. Không tồn tại → TENANT_002(404).
+Step 2: Validate values: Mỗi field nếu có mặt phải > 0. Sai → TENANT_005(400 Bad Request).
+Step 3: Apply partial update: Chỉ ghi đè các field được truyền, giữ nguyên field không truyền.
+Step 4: Persist to database.
+Step 5: Write Audit Log: Now TENANT_QUOTA_UPDATED, this is true detail.
+
+
+
+2.3 Danh sách Tenant có phân trang/filter (sửa GET /api/v1/admin/tenants)
+
+Ý nghĩa DTO:
+
+Request: query param page, size(mặc định page=0, size=20), status(optional, filter theo trạng thái), search(optional, match tenant_codehoặc name).
+PagedResponse<TenantResponse>(Answer): gồm content(danh sách), totalElements, totalPages, page, size.
+
+
+Các bước logic:
+
+Step 1: Build query: Dựng query động dựa trên status/ searchnếu có, dùng Pageable.
+Step 2: Execute paged query: Thay findAll()bằng findAll(spec, pageable).
+Step 3: Map to Response DTO: Map từng TenantEntitysang TenantResponsetrong content.
+Step 4: Return success response kèm metadata phân trang.
+
+
+
+2.4 Số liệu sử dụng ( GET /api/v1/admin/tenants/{id}/usage)
+
+Ý nghĩa DTO:
+
+Request: path param id.
+TenantUsageResponse(Response): currentConcurrentJobs, jobsCreatedToday, requestsLastMinute, kèm 3 quota tương ứng để Admin so sánh tỉ lệ dùng/hạn mức.
+
+
+Các bước logic:
+
+Step 1: Retrieve Tenant: Không tồn tại → TENANT_002(404).
+Step 2: Query real-time counters: Đọc từ Token Bucket state (rate limit) và đếm job theo trạng thái đang chạy ( PROCESSING, RENDERING, RESOLVING_DATA...) + đếm job tạo trong ngày hiện tại (theo timezone hệ thống).
+Step 3: Map to Response: Ghép counter thực tế với quota đã cấu hình.
+Step 4: Return success response.
+
+
+
+2.5 Dependency chi tiết ( GET /api/v1/admin/tenants/{id}/dependencies)
+
+Ý nghĩa DTO:
+
+Request: path param id.
+TenantDependenciesResponse(Response): 3 danh sách rút gọn — reportDefinitions(id, reportCode, status), providerRegistrations(id, callbackUrl, status), consumerRegistrations(id, description, status).
+
+
+Các bước logic:
+
+Step 1: Retrieve Tenant: Không tồn tại → TENANT_002(404).
+Step 2: Query related entities: Gọi 3 repository tương ứng theo tenantId, giới hạn field trả về (không load toàn bộ entity).
+Step 3: Map to Response.
+Step 4: Return success response — dùng để Admin xem trước hệ quả trước khi gọi 4.2 (đổi sang SUSPENDED/DEACTIVATED).
+
+
+
+2.6 Tạo quyền Cross-tenant ( POST /api/v1/admin/tenants/{ownerId}/share-permissions)
+
+Ý nghĩa DTO:
+
+CreateSharePermissionRequest(Request): targetTenantId, reportCode, expiresAt(optional, null = vô hạn).
+SharePermissionResponse(Answer): id, ownerTenantId, targetTenantId, reportCode, expiresAt, createdAt.
+
+
+Các bước logic:
+
+Step 1: Retrieve owner & target Tenant: Cả hai phải tồn tại và đang ACTIVE. Không tồn tại → TENANT_002(404); không ACTIVE→ TENANT_006(409 Conflict).
+Step 2: Validate Report Definition: reportCodephải tồn tại thuộc ownerIdvà đang ACTIVE. Không hợp lệ → TENANT_007(404).
+Step 3: Check duplicate: Nếu đã tồn tại record (ownerTenant, targetTenant, reportCode)còn hiệu lực → TENANT_008(409 Conflict), gợi ý dùng API cập nhật thay vì tạo mới.
+Step 4: Persist report_share_permission.
+Step 5: Write Audit Log: SHARE_PERMISSION_GRANTED.
+
+
+
+2.7 Danh sách quyền đã cấp ( GET /api/v1/admin/tenants/{ownerId}/share-permissions)
+
+Ý nghĩa DTO:
+
+Request: path param ownerId, query param status(optional: active/expired).
+List<SharePermissionResponse>(Response): tái dùng DTO ở 2.6.
+
+
+Các bước logic:
+
+Step 1: Retrieve Tenant: Không tồn tại → TENANT_002(404).
+Step 2: Query permissions: Lấy theo ownerTenantId, filter theo expiresAtnếu status=activeđược tryền.
+Step 3: Map to Response.
+Step 4: Return success response.
+
+
+
+2.8 Thu hồi quyền Cross-tenant ( DELETE /api/v1/admin/share-permissions/{id})
+
+Ý nghĩa DTO:
+
+Request: path param id(UUID this record report_share_permission).
+Response: rỗng (204 No Content) hoặc ApiResponse.successkhông kèm body.
+
+
+Các bước logic:
+
+Step 1: Retrieve permission record: Theo id. Không tồn tại → TENANT_009(404).
+expiresAt = nowStep 2 : Delete record: lịch sử cho audit.
+Step 3: Write Audit Log: SHARE_PERMISSION_REVOKED, there is a Admin file (optional body field reason).
+Step 4: Return success response.

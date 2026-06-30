@@ -1,0 +1,258 @@
+1. Giới thiệu ngắn gọn chức năng
+
+Phân hệ Admin chịu trách nhiệm quản lý tài khoản người dùng quản trị, xác thực
+thông tin đăng nhập bằng mật khẩu (mã hóa bcrypt) và cấp phát mã thông báo an
+toàn JWT (JSON Web Token) để truy cập các API quản lý vận hành trên hệ thống.
+
+2. Thông tin Lưu trữ (Entity Mapping)
+
+Bảng dữ liệu: admin_user
+
+  - id (UUID, Primary Key): Khóa chính duy nhất đại diện cho tài khoản quản trị
+    viên.
+  - username (VARCHAR, Unique, Not Null): Tên đăng nhập duy nhất của quản trị
+    viên (tối đa 64 ký tự).
+  - password_hash (VARCHAR, Not Null): Chuỗi mật khẩu đã được băm mã hóa bcrypt
+    (tối đa 255 ký tự).
+  - role (VARCHAR, Not Null): Vai trò phân quyền hạn chế truy cập (SUPER_ADMIN,
+    OPERATOR).
+  - status (VARCHAR, Not Null): Trạng thái tài khoản (ACTIVE, DISABLED).
+  - created_at (TIMESTAMPTZ, Not Null): Vết thời gian khởi tạo tài khoản.
+  - updated_at (TIMESTAMPTZ, Not Null): Vết thời gian cập nhật tài khoản gần
+    nhất.
+
+3. Danh sách API hiện có
+
+  - POST /api/v1/admin/auth/login (Đăng nhập quản trị viên)
+
+4. Đặc tả chi tiết từng API
+
+4.1 Đăng nhập quản trị viên (POST /api/v1/admin/auth/login)
+
+  - Ý nghĩa DTO:
+      - AdminLoginRequest (Request): Chứa tên đăng nhập (username) và mật khẩu
+        thô dạng văn bản (password) gửi từ giao diện Admin UI để yêu cầu xác
+        thực phiên làm việc.
+      - AdminLoginResponse (Response): Trả về thông tin đăng nhập thành công gồm
+        chuỗi mã thông báo truy cập (accessToken), định dạng mã thông báo
+        (tokenType), tên tài khoản đăng nhập (username) và vai trò phân quyền
+        thực tế (role).
+  - Các bước logic:
+      - Step 1: Retrieve Admin profile: Thực hiện tìm kiếm thông tin tài khoản
+        trong DB theo username. Nếu không tồn tại tài khoản nào khớp, hệ thống
+        ném ngoại lệ BusinessException mã lỗi AUTH_001 (HTTP 401 Unauthorized)
+        nhằm bảo mật thông tin tài khoản.
+      - Step 2: Verify password credentials: Gọi hàm passwordEncoder.matches()
+        của Spring Security để đối chiếu, giải mã mật khẩu thô nhận được từ
+        Request với chuỗi mật khẩu băm bảo mật passwordHash lưu trong cơ sở dữ
+        liệu. Nếu đối chiếu thất bại, ném ngoại lệ mã lỗi AUTH_001 (HTTP 401
+        Unauthorized).
+      - Step 3: Validate account status: Kiểm tra trạng thái hoạt động của tài
+        khoản quản trị. Nếu thuộc tính status khác giá trị ACTIVE, hệ thống từ
+        chối đăng nhập và ném ngoại lệ lỗi AUTH_002 (HTTP 403 Forbidden).
+      - Step 4: Generate secure JWT token: Kích hoạt dịch vụ
+        jwtTokenProvider.generateToken(admin). Bộ sinh mã sẽ mã hóa tên đăng
+        nhập, quyền hạn, thời gian sống cấu hình và thực hiện ký số bằng thuật
+        toán mã hóa khóa đối xứng an toàn HS256 để tạo ra chuỗi JWT đại diện
+        phiên đăng nhập.
+      - Step 5: Return success response: Đóng gói chuỗi JWT token cùng các thông
+        tin phân quyền của tài khoản vào AdminLoginResponse phản hồi cho khách
+        hàng.
+
+
+-----------------------------------------------------------
+
+Định hướng mở rộng
+1. Các API cần thêm
+
+POST /api/v1/admin/auth/refresh— gia hạn token
+POST /api/v1/admin/auth/logout— thu hồi token hiện tại
+POST /api/v1/admin/auth/change-password— admin tự đổi mật khẩu
+POST /api/v1/admin/users— tạo tài khoản admin mới (chỉ SUPER_ADMIN)
+GET /api/v1/admin/users— danh sách tài khoản admin
+GET /api/v1/admin/users/{id}— chi tiết một tài khoản admin
+PATCH /api/v1/admin/users/{id}/status— khóa/mở tài khoản admin
+PATCH /api/v1/admin/users/{id}/role— đổi vai trò
+POST /api/v1/admin/users/{id}/reset-password— SUPER_ADMIN reset where your admin is
+GET /api/v1/admin/auth/me— lấy thông tin tài khoản đang đăng nhập từ token
+
+
+2. Đặc tả chi tiết
+2.1 Gia hạn token ( POST /api/v1/admin/auth/refresh)
+
+Ý nghĩa DTO:
+
+RefreshTokenRequest(Request): refreshToken(chuỗi refresh token đã cấp lúc login).
+AdminLoginResponse(Response): tái dùng response hiện có — accessTokenmới, tokenType, username, role.
+
+
+Các bước logic:
+
+Step 1: Validate refresh token: Verify your token refreshToken. Sai/hết hạn → AUTH_003(401 Unauthorized).
+Step 2: Retrieve Admin profile: There you usernamepayload token, then you will find the DB here ACTIVE. Không thỏa → AUTH_002(403 Forbidden).
+Step 3: Generate new access token: Gọi jwtTokenProvider.generateToken(admin)như bước 4 của login.
+Step 4: Rotate refresh token (optional nhưng khuyến nghị): Sinh refreshTokenmới, vô hiệu hóa token cũ để chống replay.
+Step 5: Return success response.
+
+
+
+2.2 Đăng xuất ( POST /api/v1/admin/auth/logout)
+
+Ý nghĩa DTO:
+
+Request: không cần body, lấy accessTokentừ header Authorization.
+Response: rỗng (204 No Content).
+
+
+Các bước logic:
+
+Step 1: Extract token: Lấy token từ header.
+Step 2: Add to blacklist/revocation store: Lưu token (hoặc jticlaim của nó) vào Redis/DB với TTL bằng đúng thời gian còn lại của token, để middleware xác thực kiểm tra danh sách thu hồi ở mọi request sau đó.
+Step 3: Revoke refresh token tương ứng (nếu có lưu mapping).
+Step 4: Return success response.
+
+
+
+2.3 Đổi mật khẩu ( POST /api/v1/admin/auth/change-password)
+
+Ý nghĩa DTO:
+
+ChangePasswordRequest(Request): oldPassword, newPassword.
+Response: rỗng (200 OK).
+
+
+Các bước logic:
+
+Step 1: Retrieve Admin profile: Lấy theo usernametrong token đang xác thực (không nhận idtừ body để tránh đổi mật khẩu người khác).
+Step 2: Verify old password: passwordEncoder.matches(oldPassword, passwordHash). Sai → AUTH_001(401).
+Step 3: Validate new password policy: Tối thiểu độ dài/độ phức tạp theo cấu hình. Không đạt → AUTH_004(400 Bad Request).
+Step 4: Hash and persist: passwordEncoder.encode(newPassword), cập nhật passwordHash, updated_at.
+Step 5: Revoke existing tokens: Vô hiệu hóa toàn bộ access/refresh token hiện có của tài khoản này (buộc đăng nhập lại trên mọi thiết bị).
+Step 6: Write Audit Log: ADMIN_PASSWORD_CHANGED.
+
+
+
+2.4 Tạo tài khoản admin ( POST /api/v1/admin/users)
+
+Ý nghĩa DTO:
+
+CreateAdminUserRequest(Request): username, password(thô, sẽ hash), role(SUPER_ADMIN/OPERATOR).
+AdminUserResponse(Response): id, username, role, status, createdAt— không bao giờ trảpasswordHash .
+
+
+Các bước logic:
+
+Step 1: Verify caller permission: Chỉ SUPER_ADMINmới gọi được. Không đủ quyền → AUTH_005(403 Forbidden).
+Step 2: Check for duplicates: Kiểm tra usernameđã tồn tại. Trùng → ADMIN_001(409 Conflict).
+Step 3: Validate password policy: Như 2.3 step 3. Không đạt → AUTH_004(400).
+Step 4: Hash password: passwordEncoder.encode(password).
+Step 5: Initialize and persist entity: Khởi tạo AdminUserEntityvới status = ACTIVE.
+Step 6: Write Audit Log: ADMIN_USER_CREATED.
+
+
+
+2.5 Danh sách tài khoản admin ( GET /api/v1/admin/users)
+
+Ý nghĩa DTO:
+
+Request: query param status, role(optional filter), page, size.
+PagedResponse<AdminUserResponse>(Answer).
+
+
+Các bước logic:
+
+Step 1: Verify caller permission: Chỉ SUPER_ADMIN. Không đủ quyền → AUTH_005(403).
+Step 2: Build paged query: Theo filter status/ rolenếu có.
+Step 3: Map to Response DTO: Loại bỏ passwordHashkhỏi output.
+Step 4: Return success response.
+
+
+
+2.6 Chi tiết tài khoản admin ( GET /api/v1/admin/users/{id})
+
+Ý nghĩa DTO:
+
+Request: path param id.
+AdminUserResponse(Answer): như 2.4.
+
+
+Các bước logic:
+
+Step 1: Verify caller SUPER_ADMINpermission id: Không thỏa → AUTH_005(403).
+Step 2: Retrieve Admin: Không tồn tại → ADMIN_002(404 Not Found).
+Step 3: Map to Response.
+Step 4: Return success response.
+
+
+
+2.7 Khóa/mở tài khoản admin ( PATCH /api/v1/admin/users/{id}/status)
+
+Ý nghĩa DTO:
+
+UpdateAdminUserStatusRequest(Request): status(ACTIVE/DISABLED), reason.
+AdminUserResponse(Answer).
+
+
+Các bước logic:
+
+Step 1: Verify caller permission: Chỉ SUPER_ADMIN. Không đủ quyền → AUTH_005(403).
+Step 2: Retrieve Admin: Không tồn tại → ADMIN_002(404).
+Step 3: Validate self-lock: Không cho phép tự khóa chính tài khoản đang đăng nhập ( idtrùng người gọi) để tránh tự khóa hết quyền truy cập. Vi phạm → ADMIN_003(409 Conflict).
+Step 4: Update and save status.
+Step 5: Revoke existing tokens nếu chuyển sang DISABLED: vô hiệu hóa toàn bộ access/refresh token hiện có của tài khoản đó.
+Step 6: Write Audit Log: ADMIN_USER_STATUS_CHANGED.
+
+
+
+2.8 Đổi vai trò ( PATCH /api/v1/admin/users/{id}/role)
+
+Ý nghĩa DTO:
+
+UpdateAdminUserRoleRequest(Request): role(SUPER_ADMIN/OPERATOR).
+AdminUserResponse(Answer).
+
+
+Các bước logic:
+
+Step 1: Verify caller permission: Chỉ SUPER_ADMIN. Không đủ quyền → AUTH_005(403).
+Step 2: Retrieve Admin: Không tồn tại → ADMIN_002(404).
+Step 3: Validate SUPER_ADMINlast OPERATOR- ADMIN_004super-admin constraint: nhất.
+Step 4: Update and save role.
+Step 5: Write Audit Log: ADMIN_USER_ROLE_CHANGED.
+
+
+
+2.9 Reset the username ( POST /api/v1/admin/users/{id}/reset-password)
+
+Ý nghĩa DTO:
+
+ResetAdminPasswordRequest(Request): rỗng hoặc temporaryPassword(optional, nếu không truyền thì hệ thống tự sinh).
+ResetAdminPasswordResponse(Response): temporaryPassword(chỉ trả về một lần duy nhất tại response này, không lưu plaintext, không log).
+
+
+Các bước logic:
+
+Step 1: Verify caller permission: Chỉ SUPER_ADMIN. Không đủ quyền → AUTH_005(403).
+Step 2: Retrieve Admin: Không tồn tại → ADMIN_002(404).
+Step 3: Generate temporary password: Nếu không truyền sẵn, sinh chuỗi ngẫu nhiên đủ độ phức tạp.
+Step 4: Hash and persist: Cập nhật passwordHash, đánh dấu mustChangePassword = true(nếu entity hỗ trợ, để bắt buộc đổi ở lần đăng nhập kế tiếp).
+Step 5: Revoke existing tokens here.
+Step 6: Write Audit Log: ADMIN_PASSWORD_RESET(không log giá trị mật khẩu).
+Step 7: Return success response to temporaryPasswordthe plaintext of the text.
+
+
+
+2.10 Lấy thông tin tài khoản hiện tại ( GET /api/v1/admin/auth/me)
+
+Ý nghĩa DTO:
+
+Request: không cần body, lấy từ token trong header Authorization.
+AdminUserResponse(Answer).
+
+
+Các bước logic:
+
+Step 1: Extract identity from token: Lấy username/ idtừ claims đã xác thực.
+Step 2: Retrieve Admin profile: Truy vấn lại DB (không chỉ tin claims cũ, đảm bảo statusmới nhất). Không tồn tại → AUTH_003(401).
+Step 3: Map to Response.
+Step 4: Return success response — dùng cho Admin UI hiển thị tên/role hiện tại sau khi refresh trang.

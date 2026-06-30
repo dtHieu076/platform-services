@@ -21,65 +21,58 @@ public class IncomingDataCleanupScheduler {
     private final IncomingDataRepository incomingDataRepository;
     private final PlatformConfigService platformConfigService;
 
-    /*
-     * FUNCTION: IncomingDataCleanupScheduler.cleanupExpiredIncomingData() (hourly)
-     *
-     * CHANGED vs. original spec: deleteExpired() now only removes UNCLAIMED rows
-     * (claimedByJob IS NULL AND expiresAt < now) — avoids deleting data that a
-     * job still in RESOLVING_DATA may be racing to claim. Claimed rows are
-     * handled separately by cleanupClaimedOldData().
-     *
-     * STEPS:
-     * 1. Call incomingDataRepository.deleteExpired(Instant.now())
-     * 2. Log count of deleted rows at INFO level
-     *
-     * EXCEPTIONS:
-     * - None thrown — log and swallow any repository error to prevent scheduler
-     * thread death
+    /**
+     * Tác vụ 1: Quét dọn các bản ghi dữ liệu tạm đã quá hạn sống mà không có Job
+     * nào claim.
+     * Chạy định kỳ mỗi giờ một lần (ví dụ: vào phút thứ 00 của mỗi giờ).
      */
-    @Scheduled(cron = "0 0 * * * *") // Every hour
+    @Scheduled(cron = "0 0 * * * *")
     @Transactional
     public void cleanupExpiredIncomingData() {
         try {
-            int deleted = incomingDataRepository.deleteExpired(Instant.now());
-            log.info("cleanupExpiredIncomingData: deleted {} unclaimed expired row(s)", deleted);
+            log.info("IncomingDataCleanupScheduler: Kích hoạt tác vụ dọn dẹp dữ liệu tạm hết hạn hằng giờ");
+
+            // Xóa các bản ghi có claimed_by_job_id IS NULL và expires_at < now
+            int deletedCount = incomingDataRepository.deleteExpired(Instant.now());
+
+            log.info("IncomingDataCleanupScheduler: Đã dọn dẹp thành công {} bản ghi dữ liệu tạm rác hết hạn",
+                    deletedCount);
         } catch (Exception e) {
-            log.error("cleanupExpiredIncomingData failed — will retry on next scheduled run", e);
+            // Đảm bảo không bao giờ để ném ngoại lệ làm chết luồng chạy của bộ lập lịch
+            log.error(
+                    "IncomingDataCleanupScheduler: Lỗi dọn dẹp dữ liệu tạm hết hạn hằng giờ — tác vụ sẽ chạy lại ở chu kỳ kế tiếp",
+                    e);
         }
     }
 
-    /*
-     * FUNCTION: IncomingDataCleanupScheduler.cleanupClaimedOldData() (daily at 3
-     * AM)
-     *
-     * CHANGED vs. original spec: retention period is now read from
-     * PlatformConfigService ("incomingdata.claimed-retention-days"), falling
-     * back to DEFAULT_RETENTION_DAYS (7) if not configured.
-     *
-     * STEPS:
-     * 1. Resolve retentionDays via platformConfigService.getIntValue(key, null);
-     * fallback to DEFAULT_RETENTION_DAYS if null
-     * 2. Compute cutoff = Instant.now() - retentionDays days
-     * 3. Call incomingDataRepository.deleteClaimedOlderThan(cutoff)
-     * 4. Log count of deleted rows at INFO level
-     *
-     * EXCEPTIONS:
-     * - None thrown — log and swallow any repository error to prevent scheduler
-     * thread death
+    /**
+     * Tác vụ 2: Quét dọn các bản ghi dữ liệu lịch sử cũ đã được claim thành công
+     * bởi các Job trước đây.
+     * Chạy định kỳ vào lúc 3 giờ sáng mỗi ngày.
      */
-    @Scheduled(cron = "0 0 3 * * *") // Daily at 3 AM
+    @Scheduled(cron = "0 0 3 * * *")
     @Transactional
     public void cleanupClaimedOldData() {
         try {
+            log.info("IncomingDataCleanupScheduler: Kích hoạt tác vụ dọn dẹp dữ liệu lịch sử cũ hằng ngày");
+
+            // Đọc cấu hình số ngày lưu trữ lịch sử tối đa từ PlatformConfigService
             Integer configuredDays = platformConfigService.getIntValue(RETENTION_DAYS_CONFIG_KEY, null);
             int retentionDays = configuredDays != null ? configuredDays : DEFAULT_RETENTION_DAYS;
 
+            // Tính toán mốc thời gian giới hạn (cutoff time)
             Instant cutoff = Instant.now().minus(retentionDays, ChronoUnit.DAYS);
-            int deleted = incomingDataRepository.deleteClaimedOlderThan(cutoff);
-            log.info("cleanupClaimedOldData: deleted {} claimed row(s) older than {} day(s) (cutoff={})",
-                    deleted, retentionDays, cutoff);
+
+            // Xóa các dữ liệu đã claim bởi các Job đã hoàn thành trước thời điểm giới hạn
+            int deletedCount = incomingDataRepository.deleteClaimedOlderThan(cutoff);
+
+            log.info(
+                    "IncomingDataCleanupScheduler: Đã dọn dẹp thành công {} bản ghi dữ liệu lịch sử cũ (retentionDays={} ngày, cutoff={})",
+                    deletedCount, retentionDays, cutoff);
         } catch (Exception e) {
-            log.error("cleanupClaimedOldData failed — will retry on next scheduled run", e);
+            log.error(
+                    "IncomingDataCleanupScheduler: Lỗi dọn dẹp dữ liệu lịch sử cũ hằng ngày — tác vụ sẽ chạy lại ở chu kỳ kế tiếp",
+                    e);
         }
     }
 }

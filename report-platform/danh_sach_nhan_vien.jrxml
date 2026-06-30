@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" 
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" 
+              xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" 
+              name="danh_sach_nhan_vien" 
+              pageWidth="595" pageHeight="842" 
+              columnWidth="555" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20" 
+              uuid="12345678-1234-1234-1234-123456789abc">
+    
+    <!-- Khai báo các trường dữ liệu (Fields) của danh sách nhân viên -->
+    <field name="maNhanSu" class="java.lang.String"/>
+    <field name="hoVaTen" class="java.lang.String"/>
+    <field name="phongBan" class="java.lang.String"/>
+    <field name="chucVu" class="java.lang.String"/>
+    
+    <!-- Tiêu đề của báo cáo -->
+    <title>
+        <band height="70">
+            <staticText>
+                <reportElement x="0" y="10" width="555" height="30" uuid="e0b1c0d2-e0f3-4a12-8231-1e94119854bc"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font fontName="Arial" size="18" isBold="true"/>
+                </textElement>
+                <text><![CDATA[DANH SÁCH NHÂN VIÊN]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="0" y="40" width="555" height="20" uuid="f0b1c0d2-e0f3-4a12-8231-1e94119854bc"/>
+                <textElement textAlignment="Center" verticalAlignment="Top">
+                    <font fontName="Arial" size="10" isItalic="true"/>
+                </textElement>
+                <text><![CDATA[Ngày lập báo cáo: ...... / ...... / 20...]]></text>
+            </staticText>
+        </band>
+    </title>
+    
+    <!-- Tiêu đề các cột dữ liệu (Column Header) -->
+    <columnHeader>
+        <band height="25">
+            <!-- STT -->
+            <staticText>
+                <reportElement x="0" y="0" width="40" height="25" backcolor="#E0E0E0" uuid="c1000001-0000-0000-0000-000000000000"/>
+                <box>
+                    <pen lineWidth="0.5" lineColor="#000000"/>
+                </box>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font fontName="Arial" size="11" isBold="true"/>
+                </textElement>
+                <text><![CDATA[STT]]></text>
+            </staticText>
+            <!-- Mã nhân sự -->
+            <staticText>
+                <reportElement x="40" y="0" width="100" height="25" backcolor="#E0E0E0" uuid="c1000002-0000-0000-0000-000000000000"/>
+                <box>
+                    <pen lineWidth="0.5" lineColor="#000000"/>
+                </box>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font fontName="Arial" size="11" isBold="true"/>
+                </textElement>
+                <text><![CDATA[Mã nhân sự]]></text>
+            </staticText>
+            <!-- Họ và Tên -->
+            <staticText>
+                <reportElement x="140" y="0" width="160" height="25" backcolor="#E0E0E0" uuid="c1000003-0000-0000-0000-000000000000"/>
+                <box>
+                    <pen lineWidth="0.5" lineColor="#000000"/>
+                </box>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font fontName="Arial" size="11" isBold="true"/>
+                </textElement>
+                <text><![CDATA[Họ và Tên]]></text>
+            </staticText>
+            <!-- Phòng ban -->
+            <staticText>
+                <reportElement x="300" y="0" width="130" height="25" backcolor="#E0E0E0" uuid="c1000004-0000-0000-0000-000000000000"/>
+                <box>
+                    <pen lineWidth="0.5" lineColor="#000000"/>
+                </box>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font fontName="Arial" size="11" isBold="true"/>
+                </textElement>
+                <text><![CDATA[Phòng ban]]></text>
+            </staticText>
+            <!-- Chức vụ -->
+            <staticText>
+                <reportElement x="430" y="0" width="125" height="25" backcolor="#E0E0E0" uuid="c1000005-0000-0000-0000-000000000000"/>
+                <box>
+                    <pen lineWidth="0.5" lineColor="#000000"/>
+                </box>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font fontName="Arial" size="11" isBold="true"/>
+                </textElement>
+                <text><![CDATA[Chức vụ]]></text>
+            </staticText>
+        </band>
+    </columnHeader>
+    
+    <!-- Phần hiển thị dữ liệu chi tiết lặp lại (Detail Band) -->
+    <detail>
+        <band height="25">
+            <!-- Số thứ tự tự động tăng bằng biểu thức có sẵn -->
+            <textField>
+                <reportElement x="0" y="0" width="40" height="25" uuid="d1000001-0000-0000-0000-000000000000"/>
+                <box>
+                    <pen lineWidth="0.5" lineColor="#000000"/>
+                </box>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font fontName="Arial" size="10"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$V{REPORT_COUNT}]]></textFieldExpression>
+            </textField>
+            <!-- Mã nhân sự -->
+            <textField>
+                <reportElement x="40" y="0" width="100" height="25" uuid="d1000002-0000-0000-0000-000000000000"/>
+                <box>
+                    <pen lineWidth="0.5" lineColor="#000000"/>
+                    <padding leftPadding="5"/>
+                </box>
+                <textElement textAlignment="Left" verticalAlignment="Middle">
+                    <font fontName="Arial" size="10"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{maNhanSu}]]></textFieldExpression>
+            </textField>
+            <!-- Họ và Tên -->
+            <textField>
+                <reportElement x="140" y="0" width="160" height="25" uuid="d1000003-0000-0000-0000-000000000000"/>
+                <box>
+                    <pen lineWidth="0.5" lineColor="#000000"/>
+                    <padding leftPadding="5"/>
+                </box>
+                <textElement textAlignment="Left" verticalAlignment="Middle">
+                    <font fontName="Arial" size="10"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{hoVaTen}]]></textFieldExpression>
+            </textField>
+            <!-- Phòng ban -->
+            <textField>
+                <reportElement x="300" y="0" width="130" height="25" uuid="d1000004-0000-0000-0000-000000000000"/>
+                <box>
+                    <pen lineWidth="0.5" lineColor="#000000"/>
+                    <padding leftPadding="5"/>
+                </box>
+                <textElement textAlignment="Left" verticalAlignment="Middle">
+                    <font fontName="Arial" size="10"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{phongBan}]]></textFieldExpression>
+            </textField>
+            <!-- Chức vụ -->
+            <textField>
+                <reportElement x="430" y="0" width="125" height="25" uuid="d1000005-0000-0000-0000-000000000000"/>
+                <box>
+                    <pen lineWidth="0.5" lineColor="#000000"/>
+                    <padding leftPadding="5"/>
+                </box>
+                <textElement textAlignment="Left" verticalAlignment="Middle">
+                    <font fontName="Arial" size="10"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{chucVu}]]></textFieldExpression>
+            </textField>
+        </band>
+    </detail>
+    
+    <!-- Phần chân trang hiển thị số trang (Page Footer) -->
+    <pageFooter>
+        <band height="20">
+            <textField>
+                <reportElement x="435" y="0" width="80" height="20" uuid="f1000001-0000-0000-0000-000000000000"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle">
+                    <font fontName="Arial" size="10"/>
+                </textElement>
+                <textFieldExpression><![CDATA["Trang " + $V{PAGE_NUMBER} + " /"]]></textFieldExpression>
+            </textField>
+            <textField evaluationTime="Report">
+                <reportElement x="515" y="0" width="40" height="20" uuid="f1000002-0000-0000-0000-000000000000"/>
+                <textElement textAlignment="Left" verticalAlignment="Middle">
+                    <font fontName="Arial" size="10"/>
+                </textElement>
+                <textFieldExpression><![CDATA[" " + $V{PAGE_NUMBER}]]></textFieldExpression>
+            </textField>
+        </band>
+    </pageFooter>
+</jasperReport>

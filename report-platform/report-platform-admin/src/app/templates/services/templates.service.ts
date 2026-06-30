@@ -12,9 +12,19 @@ export class TemplatesService {
   private http = inject(HttpClient);
   private apiUrl = environment.apiUrl;
 
-  getTemplates(): Observable<ReportTemplate[]> {
-    return this.http.get<ApiResponse<ReportTemplate[]>>(`${this.apiUrl}/api/v1/admin/templates`).pipe(
-      map(res => res.data)
+  // Cập nhật phương thức hỗ trợ nhận các tham số truy vấn phân trang tùy chọn
+  getTemplates(tenantId?: string, page: number = 0, size: number = 20): Observable<any> {
+    let queryParams: any = {
+      page: page.toString(),
+      size: size.toString()
+    };
+
+    if (tenantId) {
+      queryParams.tenantId = tenantId;
+    }
+
+    return this.http.get<ApiResponse<any>>(`${this.apiUrl}/api/v1/admin/templates`, { params: queryParams }).pipe(
+      map(res => res.data) // Trả về đối tượng PageResponse chứa thông tin phân trang
     );
   }
 
@@ -51,13 +61,15 @@ export class TemplatesService {
     );
   }
 
-  // Thêm phương thức gọi API lấy danh sách tham số động của tệp tin JRXML
-  getTemplateParameters(id: string): Observable<any[]> {
-    return this.http.get<ApiResponse<any[]>>(`${this.apiUrl}/api/v1/admin/templates/${id}/parameters`).pipe(
+  getTemplateParameters(id: string): Observable<any> {
+    return this.http.get<ApiResponse<any>>(`${this.apiUrl}/api/v1/admin/templates/${id}/parameters`).pipe(
+      map(res => res.data)
+    );
+  }
+
+  deleteTemplate(id: string): Observable<any> {
+    return this.http.delete<ApiResponse<any>>(`${this.apiUrl}/api/v1/admin/templates/${id}`).pipe(
       map(res => res.data)
     );
   }
 }
-
-
-

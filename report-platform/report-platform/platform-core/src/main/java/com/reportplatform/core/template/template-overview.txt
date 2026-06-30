@@ -1,0 +1,310 @@
+1. Giới thiệu ngắn gọn chức năng
+
+Phân hệ Template chịu trách nhiệm quản lý tệp thiết kế báo cáo mẫu dạng JRXML
+(JasperReports). Phân hệ hỗ trợ tải lên tệp mẫu, tự động kiểm duyệt cú pháp
+Jasper, phân tích và trích xuất tham số động từ tệp thiết kế, thực thi kết xuất
+báo cáo thử nghiệm (test-render) và sinh liên kết xem trước tạm thời (presigned
+URL) từ Object Storage.
+
+2. Thông tin Lưu trữ (Entity Mapping)
+
+Bảng dữ liệu: report_template
+
+  - id (UUID, Primary Key): Khóa chính duy nhất đại diện cho bản ghi mẫu báo
+    cáo.
+  - tenant_id (UUID, Foreign Key): Liên kết tham chiếu tới bảng tenant sở hữu
+    mẫu thiết kế này.
+  - file_storage_key (VARCHAR, Not Null): Đường dẫn lưu trữ tệp tin thiết kế
+    .jrxml gốc trên Object Storage.
+  - jrxml_checksum (VARCHAR, Not Null): Chuỗi băm SHA-256 của tệp tin thiết kế
+    để nhận diện thay đổi nội dung.
+  - compiled_cache_key (VARCHAR): Đường dẫn lưu trữ tệp tin nhị phân .jasper đã
+    biên dịch sẵn phục vụ bộ nhớ đệm (cache).
+  - output_formats_supported (JSONB, Not Null): Mảng JSON lưu trữ danh sách các
+    định dạng xuất bản được hỗ trợ (ví dụ: ["PDF", "XLSX", "HTML"]).
+  - created_at (TIMESTAMPTZ, Not Null): Vết thời gian khởi tạo bản ghi.
+  - updated_at (TIMESTAMPTZ, Not Null): Vết thời gian cập nhật bản ghi gần nhất.
+
+3. Danh sách API hiện có
+
+  - POST /api/v1/admin/templates (Tải lên tệp thiết kế mẫu .jrxml)
+  - POST /api/v1/admin/templates/{id}/test-render (Xem trước thiết kế báo cáo
+    với dữ liệu mẫu)
+  - GET /api/v1/admin/templates (Lấy danh sách các mẫu báo cáo hỗ trợ phân trang
+    và lọc)
+  - GET /api/v1/admin/templates/{id}/parameters (Trích xuất các tham số nghiệp
+    vụ cấu hình từ tệp mẫu)
+  - DELETE /api/v1/admin/templates/{id} (Xóa mẫu báo cáo khỏi hệ thống)
+
+4. Đặc tả chi tiết từng API
+
+4.1 Tải lên tệp thiết kế mẫu .jrxml (POST /api/v1/admin/templates)
+
+  - Ý nghĩa DTO:
+      - Request: Nhận tham số dưới dạng multipart/form-data gồm có ID của Tenant
+        sở hữu (tenantId), tệp tin dạng binary (file) và mảng tùy chọn các định
+        dạng hỗ trợ (outputFormatsSupported).
+      - TemplateResponse (Response): Trả về thông tin của thực thể thiết kế mẫu
+        được tạo kèm mã checksum SHA-256, đường dẫn lưu trữ hạ tầng và các định
+        dạng xuất bản được cấu hình hỗ trợ.
+  - Các bước logic:
+      - Step 1: Verify tenant existence: Tìm kiếm thông tin Tenant trong DB theo
+        tenantId. Nếu không tìm thấy, ném lỗi TEMPL_001 (HTTP 404 Not Found).
+      - Step 2: Check input file: Đảm bảo tệp tin tải lên không rỗng. Nếu rỗng,
+        ném lỗi TEMPL_002 (HTTP 400 Bad Request).
+      - Step 3: Parse well-formed XML: Đọc mảng byte của tệp tin và thực thi
+        kiểm tra cấu trúc XML bằng thư viện phân tích cú pháp DOM. Nếu XML lỗi
+        cấu trúc Well-formed, ném lỗi TEMPL_002 (HTTP 400 Bad Request).
+      - Step 4: Execute in-memory compile validation: Tiến hành biên dịch thử
+        nghiệm tệp tin JRXML trong bộ nhớ thông qua JasperCompileManager. Nếu
+        biên dịch thất bại (do khai báo sai cấu trúc thẻ Jasper, thiếu thẻ con
+        bắt buộc), ném lỗi TEMPL_009 (HTTP 400 Bad Request) kèm mô tả chi tiết
+        từ Engine.
+      - Step 5: Compute hash checksum: Thực hiện băm SHA-256 mảng byte để tạo
+        chuỗi checksum độc bản nhận diện nội dung.
+      - Step 6: Format and upload physical object: Chuẩn hóa tên tệp bằng cách
+        lọc loại bỏ khoảng trắng dư thừa thành ký tự gạch dưới (_). Gọi dịch vụ
+        storageService.upload đẩy tệp tin gốc lên phân vùng S3 Bucket của Tenant
+        tương ứng (tenant.getS3Bucket()).
+      - Step 7: Persist template metadata: Tạo lập, liên kết thực thể
+        ReportTemplateEntity xuống cơ sở dữ liệu.
+      - Step 8: Write Audit Log: Ghi nhận sự kiện giám sát an toàn thông tin
+        thành công loại TEMPLATE_UPLOADED.
+
+4.2 Xem trước thiết kế báo cáo với dữ liệu mẫu (POST /api/v1/admin/templates/{id}/test-render)
+
+  - Ý nghĩa DTO:
+      - TestRenderRequest (Request): Chứa dữ liệu đầu vào thô dạng JSON
+        (sampleData) và định dạng kết xuất thử nghiệm yêu cầu xem trước
+        (outputFormat).
+      - TestRenderResponse (Response): Trả về liên kết xem trước bảo mật có thời
+        hạn (Presigned URL) trỏ thẳng tới Object Storage và thời điểm hết hạn
+        của liên kết.
+  - Các bước logic:
+      - Step 1: Retrieve template: Thực hiện tìm kiếm tệp thiết kế theo ID. Nếu
+        không tồn tại, ném lỗi TEMPL_004 (HTTP 404 Not Found).
+      - Step 2: Check output format support: Kiểm chứng định dạng kết xuất có
+        thuộc danh sách mảng hỗ trợ (outputFormatsSupported) cấu hình trong
+        template không. Nếu không, ném lỗi TEMPL_008 (HTTP 400 Bad Request).
+      - Step 3: Compile and fill data: Thực thi tải tệp JRXML từ S3, biên dịch
+        (jasperCompileService.compile), nạp nguồn tham số dữ liệu mẫu
+        (jasperFillService.fill) vào bản vẽ.
+      - Step 4: Export to destination format: Gọi jasperExportService.export
+        chuyển đổi dữ liệu bản vẽ đã đổ sang mảng byte nhị phân định dạng yêu
+        cầu.
+      - Step 5: Upload preview artifact: Sinh đường dẫn tệp xem trước tạm thời
+        dạng preview/{templateId}/{UUID}.{format} và đẩy tệp tin lên phân vùng
+        S3 Bucket của Tenant.
+      - Step 6: Generate presigned link: Sử dụng S3 Presigner tạo lập liên kết
+        tải về trực tiếp, cấu hình tiêu đề Content-Type tương thích định dạng để
+        trình duyệt mở xem trực tiếp, cấu hình hết hạn sau 15 phút.
+
+4.3 Lấy danh sách mẫu báo cáo (GET /api/v1/admin/templates)
+
+  - Ý nghĩa DTO:
+      - Request: Nhận các tham số truy vấn tùy chọn gồm ID lọc của Tenant
+        (tenantId), chỉ số trang (page) và kích thước trang (size).
+      - PageResponse<TemplateResponse> (Response): Trả về cấu trúc phân trang
+        hoàn thiện chứa mảng các bản thiết kế mẫu và tổng số lượng bản ghi khả
+        dụng.
+  - Các bước logic:
+      - Step 1: Check tenant filtering: Nếu có truyền tham số tenantId, gọi repo
+        findAllByTenant_Id để lấy danh sách thiết kế mẫu thuộc phân vùng Tenant
+        đó. Ngược lại, tải toàn bộ danh sách phân trang (quyền hạn Super Admin).
+      - Step 2: Map to paged response: Duyệt và chuyển hóa danh sách thực thể
+        sang danh sách cấu trúc DTO TemplateResponse.
+
+4.4 Trích xuất tham số nghiệp vụ (GET /api/v1/admin/templates/{id}/parameters)
+
+  - Ý nghĩa DTO:
+      - Request: Mã ID kiểu UUID của mẫu thiết kế báo cáo trên đường dẫn URL.
+      - List<TemplateParameterDto> (Response): Danh sách các tham số nghiệp vụ
+        được khai báo định nghĩa sẵn trong tệp thiết kế, bao gồm: tên tham số
+        (name), kiểu lớp đối tượng Java (type), kiểu biểu diễn JSON thô
+        (jsonType) và phần giải nghĩa mô tả (description).
+  - Các bước logic:
+        - Step 1: Retrieve Report Template: Thực hiện tìm kiếm thực thể cấu hình mẫu
+          thiết kế báo cáo (ReportTemplateEntity) trong cơ sở dữ liệu dựa trên mã khóa
+          templateId. Nếu không tìm thấy bản ghi, hệ thống ném ra ngoại lệ
+          BusinessException kèm mã lỗi TEMPL_004 (HTTP Status: 404 Not Found).
+        - Step 2: Fetch JRXML template bytes from isolated storage: Kích hoạt phương
+          thức tải tệp storageService.download() để tải về tệp thiết kế .jrxml gốc
+          dưới dạng mảng byte (byte[]). Luồng xử lý truyền vào chính xác tên phân vùng
+          S3 Bucket riêng biệt của Tenant (template.getTenant().getS3Bucket()) và
+          đường dẫn khóa lưu trữ tệp (template.getFileStorageKey()), đảm bảo tính cô
+          lập và bảo mật dữ liệu ở tầng lưu trữ giữa các khách thuê.
+        - Step 3: Extract business parameters from bytes: Chuyển tiếp mảng byte thu
+          được vào phương thức bổ trợ nội bộ extractParametersFromJrxml(jrxmlBytes) để
+          tiến hành phân tích cú pháp XML, bóc tách cấu trúc dữ liệu và trả danh sách
+          kết quả về cho Client.
+
+4.5 Xóa mẫu báo cáo (DELETE /api/v1/admin/templates/{id})
+
+  - Ý nghĩa DTO:
+      - Request: Nhận ID kiểu UUID của mẫu thiết kế, không có request body.
+      - Response: Trả về trạng thái HTTP 204 No Content báo hiệu xử lý xóa thành
+        công.
+  - Các bước logic:
+      - Step 1: Retrieve template: Truy vấn kiểm tra sự tồn tại của tệp thiết
+        kế. Nếu không có, ném lỗi TEMPL_005 (HTTP 404 Not Found).
+      - Step 2: Delete physical S3 object: Gọi hạ tầng storageService.delete xóa
+        bỏ tệp tin .jrxml gốc thực tế trên phân vùng S3 Bucket của Tenant sở hữu
+        để giải phóng dung lượng.
+      - Step 3: Delete database record: Thực thi xóa bản ghi thực thể trong cơ
+        sở dữ liệu.
+      - Step 4: Write Audit Log: Ghi nhận vết hành vi của quản trị viên thành
+        công loại TEMPLATE_DELETED.
+
+ 4.6 Phương thức bổ trợ nội bộ: extractParametersFromJrxml
+
+Phương thức này thực thi logic phân tích cú pháp XML DOM thô để trích xuất các
+tham số nghiệp vụ được định nghĩa bên trong tệp JRXML.
+
+private List<TemplateParameterDto> extractParametersFromJrxml(byte[] jrxmlBytes)
+  - Step 1: Configure secure XML parser: Khởi tạo đối tượng
+    DocumentBuilderFactory và cấu hình vô hiệu hóa hoàn toàn cơ chế khai báo
+    loại tài liệu DOCTYPE (disallow-doctype-decl = true). Biện pháp kỹ thuật này
+    giúp ngăn chặn triệt để lỗ hổng bảo mật XXE (XML External Entity Injection),
+    không cho phép nạp các thực thể định nghĩa ngoài có hại từ tệp tin do người
+    dùng tải lên.
+  - Step 2: Parse XML DOM and normalize: Nạp mảng byte dữ liệu vào luồng bộ nhớ
+    tạm (ByteArrayInputStream), tiến hành biên dịch cấu trúc XML thành cây đối
+    tượng Document. Gọi phương thức normalize() trên phần tử gốc để chuẩn hóa
+    cấu trúc DOM (hợp nhất các nút văn bản liền kề, dọn dẹp các ký tự trống
+    thừa).
+  - Step 3: Query parameter nodes: Thực hiện tìm kiếm và thu thập tất cả các thẻ
+    có tên là <parameter> trong toàn bộ tệp XML để thu được một danh sách các
+    nút liên kết NodeList.
+  - Step 4: Iterate and extract element attributes: Duyệt qua từng phần tử trong
+    danh sách nút. Nếu nút hiện tại là một nút phần tử (ELEMENT_NODE), tiến hành
+    ép kiểu sang đối tượng Element để trích xuất hai thuộc tính cấu hình là name
+    (tên tham số đầu vào) và class (kiểu lớp đối tượng Java đầy đủ ánh xạ cho
+    tham số).
+  - Step 5: Filter out default system parameters: Thực hiện lọc bỏ các tham số
+    mặc định của bộ thư viện JasperReports. Hệ thống sẽ bỏ qua không xử lý các
+    tham số có tên bắt đầu bằng tiền tố REPORT_, hoặc các tên hệ thống đặc trưng
+    bao gồm: XML_DATA_DOCUMENT, JSON_INPUT_STREAM, và
+    net.sf.jasperreports.engine.JRDataSource.
+  - Step 6: Map Java classes to standard JSON types: Nếu thuộc tính class trong
+    thẻ bị thiếu, hệ thống gán kiểu mặc định là java.lang.String. Sau đó, tiến
+    hành phân tích chuỗi tên lớp Java để quy đổi sang định dạng kiểu JSON chuẩn
+    phục vụ luồng validate API sau này:
+      - Các lớp số (Integer, Long, Double, BigDecimal) ánh xạ thành kiểu number.
+      - Lớp logic (Boolean) ánh xạ thành kiểu boolean.
+      - Các lớp thời gian (Date, Timestamp) ánh xạ thành kiểu date.
+      - Các lớp tập hợp (Collection, List, Set) ánh xạ thành kiểu array.
+      - Các trường hợp còn lại mặc định ánh xạ thành kiểu string.
+  - Step 7: Extract business descriptions: Thực hiện tìm kiếm nút con có thẻ
+    <parameterDescription> nằm bên trong phần tử <parameter> hiện tại. Nếu tìm
+    thấy, lấy toàn bộ nội dung văn bản bên trong và cắt bỏ khoảng trắng ở hai
+    đầu để làm chuỗi mô tả ý nghĩa nghiệp vụ cho tham số.
+  - Step 8: Construct and accumulate DTOs: Đóng gói các thông tin thuộc tính đã
+    trích xuất thành công (Tên tham số, Kiểu Class Java, Kiểu dữ liệu JSON, Mô
+    tả nghiệp vụ) vào đối tượng dữ liệu TemplateParameterDto và đưa vào danh
+    sách tổng hợp để trả về kết quả.
+
+
+-------------------------------------------------------------------------------------------
+Định hướng mở rộng:
+
+1. Điểm hạn chế và điểm cần mở rộng
+Hip:
+
+Không có versioning cho template — DESIGN doc (mục 3.1, quyết định ⑤) và UC-A02 nói rõ "mỗi lần thay .jrxml → tạo ReportTemplate version mới (không sửa đè bản cũ), để job đang chạy với version cũ không bị ảnh hưởng", nhưng entity hiện tại không có field versionhay parentTemplateIdnào — chỉ có upload tạo mới, không có "update/replace" giữ lịch sử. Đây là khoảng trống lớn nhất vì cả hai tài liệu nền tảng đều coi versioning là core design.
+Không có field templateComplexity(LOW/MEDIUM/HIGH) và subReportCount— trong khi UC-A02 nói rõ "Admin gán templateComplexity và subReportCount thủ công tại bước này — dữ liệu này được UC-CORE-02 (AUTO channel) sử dụng". Thiếu 2 field này nghĩa là thuật toán AUTO channel (5 tín hiệu) đã đặc tả ở 02-report-platform-usecases-detail.mdkhông có dữ liệu để chạy tín hiệu (3) và (4).
+Không có trạng thái DRAFT/ ACTIVE/ INACTIVEcho template — UC-A02 mô tả luồng "test render OK → publish" ngụ ý có trạng thái trung gian trước khi publish, nhưng entity hiện tại không có status.
+However ReportDefinition, this entity is in the API section of the Template tenantId, but the DESIGN doc (mục 2.1, UC-A03) does not contain channel_defaultthe active template. Thiếu mối quan hệ Template ↔ Report Definition khiến không rõ "publish" nghĩa là gì trong hệ thống hiện tại.
+DELETExóa cứng vật lý ngay (step 2-3: xóa S3 + xóa DB record) — mâu thuẫn với chính nguyên tắc versioning ở trên: nếu job cũ đang dùng version này để render (do compiled_cache_keyđã cache), xóa cứng sẽ làm vỡ job đang chạy. DESIGN doc nhấn mạnh "job đang chạy vẫn dùng version cũ — không có race condition do template update", nhưng DELETE hiện tại không kiểm tra ràng buộc này.
+test-render(4.2) không tính vào quota nhưng cũng không thấy giới hạn rate riêng — Admin có thể spam test-render gây tốn CPU compiles.
+Không có API cập nhật outputFormatsSupportedsau khi tạo mà không cần re-upload file.
+
+Cần mở rộng: versioning, status lifecycle, complexity/subReportCount, soft-delete an toàn, usage tracking (template này đang được bao nhiêu Report Definition dùng).
+
+2. Danh sách API cần thêm
+2.1 Chi tiết Template ( GET /api/v1/admin/templates/{id})
+
+Ý nghĩa DTO:
+Request: path param id.
+TemplateDetailResponse(Response): các field hiện có của TemplateResponse, cộng version, status, templateComplexity, subReportCount, usedByReportDefinitions(số lượng Report Definition đang gắn template này).
+
+Các bước logic:
+Step 1: Retrieve template: Theo id. Không tồn tại → TEMPL_004(404).
+Step 2: Count usage: Đếm số ReportDefinitionđang tham chiếu templateIdnày (kể cả version cũ vẫn đang được job tham chiếu).
+Step 3: Map to Response.
+Step 4: Return success response.
+
+
+2.2 Tạo version mới cho template ( POST /api/v1/admin/templates/{id}/versions)
+
+Ý nghĩa DTO:
+Request: multipart/form-data — file(.jrxml mới), outputFormatsSupported(optional, but this version is also available).
+TemplateResponse(Response): bản ghi version mới, parentTemplateIdtrỏ về bản gốc/trước đó, versiontăng tự động.
+
+Các bước logic:
+Step 1: Retrieve parent template: Theo id. Không tồn tại → TEMPL_004(404).
+Step 2 → 6: Take the logic step 2-6 for API 4.1 (validate file, compile file, checksum, upload S3).
+Step 7: Persist as new version: Tạo bản ghi mới với parentTemplateId = id, version = parent.version + 1, status = DRAFT, không sửa đè bản ghi cũ . Now status = ACTIVEyou can publish it (xem 2.4).
+Step 8: Write Audit Log: TEMPLATE_VERSION_CREATED.
+
+
+2.3 Danh sách version của một template ( GET /api/v1/admin/templates/{id}/versions)
+
+Ý nghĩa DTO:
+Request: path param id(id của bất kỳ version nào trong chuỗi, dùng để truy ra root).
+List<TemplateVersionSummary>(Response): id, version, status, createdAt, jrxmlChecksum— please follow the version.
+
+Các bước logic:
+Step 1: Retrieve template: Theo id. Không tồn tại → TEMPL_004(404).
+Step 2: Resolve version chain: Truy ngược/xuôi theo parentTemplateIdđể lấy toàn bộ chuỗi version cùng gốc.
+Step 3: Map to Response, please versiontake the next step.
+Step 4: Return success response.
+
+
+2.4 Publish version ( POST /api/v1/admin/templates/{id}/publish)
+
+Ý nghĩa DTO:
+PublishTemplateRequest(Request): templateComplexity(LOW/MEDIUM/HIGH, bắt buộc), subReportCount(bắt buộc).
+TemplateResponse(Response): bản ghi đã chuyển status = ACTIVE.
+
+Các bước logic:
+Step 1: Retrieve template: Theo id. Không tồn tại → TEMPL_004(404).
+Step 2: Validate status: Chỉ publish được khi đang DRAFT. Đã ACTIVE→ TEMPL_010(409 Conflict).
+Step 3: Validate test-render: Yêu cầu đã có ít nhất 1 lần test-renderthành công cho version này (kiểm tra qua bảng log nội bộ), khớp đúng quy trình UC-A02 "preview OK → publish". Chưa test → TEMPL_011(409 Conflict).
+Step 4: Set complexity & subReportCount: Gán 2 field Admin truyền vào.
+Step 5: Update status: Version này → ACTIVE; version ACTIVEtrước đó cùng chuỗi (nếu có) → DEPRECATED(không xóa, vẫn dùng được nếu job tham chiếu đích danh version đó).
+Step 6: Write Audit Log: TEMPLATE_PUBLISHED.
+
+
+2.5 Xóa an toàn (sửa logic DELETE /api/v1/admin/templates/{id})
+
+Ý nghĩa DTO: giữ nguyên request/response hiện có.
+
+Các bước logic (bổ sung step kiểm tra trước khi xóa):
+Step 1: Retrieve template: Không tồn tại → TEMPL_005(404).
+Step 2 (mới): Validate not in use: Kiểm tra usedByReportDefinitions(như 2.1 step 2). Nếu > 0 → từ chối xóa cứng, Ném TEMPL_012(409 Conflict), gợi ý dùng soft-delete (step 2b).
+Step 2b (mới, nhánh thay thế): Nếu Admin muốn ẩn thay vì xóa cứng → đổi sang endpoint PATCH /templates/{id}/statusvới status = INACTIVE(không xóa file, chỉ ẩn khỏi danh sách chọn khi publish Report Definition mới).
+Step 3-5: Start (xóa S3, xóa DB, audit log) — chỉ chạy khi qua được step 2.
+
+
+2.6 Ẩn/khôi phục template ( PATCH /api/v1/admin/templates/{id}/status)
+
+Ý nghĩa DTO:
+UpdateTemplateStatusRequest(Request): status(DRAFT/ACTIVE/DEPRECATED/INACTIVE).
+TemplateResponse(Answer).
+
+Các bước logic:
+Step 1: Retrieve template: Không tồn tại → TEMPL_004(404).
+Step 2: Validate transition: Không cho chuyển ACTIVEđang được Report Definition tham chiếu trực tiếp sang INACTIVEmà không cảnh báo — trả về kèm usedByReportDefinitionstrong response lỗi nếu Admin chưa xác nhận ( force=truequery param để bỏ qua cảnh báo).
+Step 3: Update and save status.
+Step 4: Write Audit Log: TEMPLATE_STATUS_CHANGED.
+
+
+3. Trường cần bổ sung
+version(INT, Not Null, default 1) — số thứ tự trong chuỗi version.
+parent_template_id(UUID, Foreign Key, nullable) — trỏ về bản ghi gốc/version trước, dùng dựng chuỗi version.
+status(VARCHAR, Not Null) — DRAFT / ACTIVE / DEPRECATED / INACTIVE.
+template_complexity(VARCHAR, nullable) — LOW/MEDIUM/HIGH, Admin gán khi publish, dùng cho thuật toán AUTO channel.
+sub_report_count(INT, nullable, default 0) — dùng cho thuật toán AUTO channel.
+original_filename(VARCHAR, nullable) — tên file gốc trước khi chuẩn hóa, hữu ích hiển thị lại cho Admin biết file nào đã upload.
+published_at(TIMESTAMPTZ, nullable) — thời điểm chuyển ACTIVE, khác với created_at(lúc upload).
+published_by(VARCHAR, nullable) — username Admin to publish, phục vụ truy vết nhanh không cần tra Audit Log.

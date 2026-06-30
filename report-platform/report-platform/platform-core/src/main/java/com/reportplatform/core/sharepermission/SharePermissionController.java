@@ -22,7 +22,7 @@ public class SharePermissionController {
     private final SharePermissionService sharePermissionService;
 
     @PostMapping
-    @Operation(summary = "Cáº¥p quyá»n chia sáº» bÃ¡o cÃ¡o giá»¯a cÃ¡c tenant")
+    @Operation(summary = "Cấp quyền chia sẻ báo cáo chéo giữa các Tenant")
     public ResponseEntity<ApiResponse<SharePermissionResponse>> grantSharePermission(
             @Valid @RequestBody GrantSharePermissionRequest request) {
         SharePermissionResponse response = sharePermissionService.grantSharePermission(request);
@@ -31,7 +31,7 @@ public class SharePermissionController {
     }
 
     @GetMapping
-    @Operation(summary = "Láº¥y danh sÃ¡ch cÃ¡c quyá»n chia sáº» bÃ¡o cÃ¡o")
+    @Operation(summary = "Lấy danh sách các quyền chia sẻ báo cáo chéo")
     public ResponseEntity<ApiResponse<List<SharePermissionResponse>>> getAllSharePermissions() {
         List<SharePermissionResponse> response = sharePermissionService.getAllSharePermissions();
         return ResponseEntity.ok(ApiResponse.success(response));

@@ -42,14 +42,16 @@ public class RenderService {
 
     @Transactional
     public void render(ReportJobEntity job) {
-        jobService.transitionStatus(job, ReportJobEntity.JobStatus.RENDERING, JobStatusHistoryEntity.ActorType.SYSTEM, null);
+        jobService.transitionStatus(job, ReportJobEntity.JobStatus.RENDERING, JobStatusHistoryEntity.ActorType.SYSTEM,
+                null);
 
         Object compiled;
         try {
             compiled = jasperCompileService.compile(job.getReportDefinitionVersion().getTemplate().getFileStorageKey());
         } catch (Exception e) {
             log.error("Jasper template compilation failed for job {}", job.getId(), e);
-            jobService.transitionStatus(job, ReportJobEntity.JobStatus.FAILED, JobStatusHistoryEntity.ActorType.SYSTEM, "Compilation failure: " + e.getMessage());
+            jobService.transitionStatus(job, ReportJobEntity.JobStatus.FAILED, JobStatusHistoryEntity.ActorType.SYSTEM,
+                    "Compilation failure: " + e.getMessage());
             return;
         }
 
@@ -58,7 +60,8 @@ public class RenderService {
             filled = jasperFillService.fill(compiled, job.getResolvedDataPayload());
         } catch (Exception e) {
             log.error("Jasper report fill process failed for job {}", job.getId(), e);
-            jobService.transitionStatus(job, ReportJobEntity.JobStatus.FAILED, JobStatusHistoryEntity.ActorType.SYSTEM, "Fill execution failure: " + e.getMessage());
+            jobService.transitionStatus(job, ReportJobEntity.JobStatus.FAILED, JobStatusHistoryEntity.ActorType.SYSTEM,
+                    "Fill execution failure: " + e.getMessage());
             return;
         }
 
@@ -68,16 +71,19 @@ public class RenderService {
             exportedBytes = jasperExportService.export(filled, format);
         } catch (Exception e) {
             log.error("Jasper rendering export to {} failed for job {}", format, job.getId(), e);
-            jobService.transitionStatus(job, ReportJobEntity.JobStatus.FAILED, JobStatusHistoryEntity.ActorType.SYSTEM, "Export failure: " + e.getMessage());
+            jobService.transitionStatus(job, ReportJobEntity.JobStatus.FAILED, JobStatusHistoryEntity.ActorType.SYSTEM,
+                    "Export failure: " + e.getMessage());
             return;
         }
 
-        String storageKey = "results/" + job.getTenant().getId().toString() + "/" + job.getId().toString() + "." + format.toLowerCase();
+        String storageKey = "results/" + job.getTenant().getId().toString() + "/" + job.getId().toString() + "."
+                + format.toLowerCase();
+        String tenantBucket = job.getTenant().getS3Bucket(); // Lấy bucket của tenant nếu cấu hình
         try {
-            storageService.upload(exportedBytes, storageKey);
+            storageService.upload(tenantBucket, exportedBytes, storageKey,
+                    "application/pdf".equalsIgnoreCase(format) ? "application/pdf" : "application/octet-stream");
         } catch (Exception e) {
             log.error("Storage upload failed for compiled result key {} of job {}", storageKey, job.getId(), e);
-            // Storage upload is transient; route to RetryService
             retryService.scheduleRetry(job, RetryAttemptEntity.AttemptType.STORAGE_UPLOAD, e);
             return;
         }
@@ -98,7 +104,8 @@ public class RenderService {
         result = reportResultRepository.save(result);
         job.setResultId(result.getId());
 
-        jobService.transitionStatus(job, ReportJobEntity.JobStatus.SUCCESS, JobStatusHistoryEntity.ActorType.SYSTEM, null);
+        jobService.transitionStatus(job, ReportJobEntity.JobStatus.SUCCESS, JobStatusHistoryEntity.ActorType.SYSTEM,
+                null);
 
         // Fire webhook asynchronously
         webhookDeliveryService.sendWebhook(job);

@@ -29,16 +29,21 @@ public class ConsumerService {
 
         @Transactional
         public ConsumerRegistrationResponse registerConsumer(RegisterConsumerRequest request) {
+                // Step 1: Verify tenant existence
                 TenantEntity tenant = tenantRepository.findById(request.getTenantId())
                                 .orElseThrow(() -> new BusinessException(
                                                 "CONS_001",
                                                 "Tenant not found: " + request.getTenantId(),
                                                 HttpStatus.NOT_FOUND));
 
+                // Step 2: Generate random secure key
                 String rawKey = apiKeyGenerator.generate();
+
+                // Step 3: Extract prefix and generate hash
                 String prefix = rawKey.substring(0, 12);
                 String hash = hashService.hash(rawKey);
 
+                // Step 4: Persist Consumer configuration
                 ConsumerRegistrationEntity consumer = ConsumerRegistrationEntity.builder()
                                 .tenant(tenant)
                                 .apiKeyHash(hash)
@@ -48,9 +53,9 @@ public class ConsumerService {
                                 .maxJobsPerDay(request.getMaxJobsPerDay())
                                 .status(ConsumerRegistrationEntity.ConsumerStatus.ACTIVE)
                                 .build();
-
                 consumer = consumerRepository.save(consumer);
 
+                // Step 5: Write Audit Log
                 auditLogService.recordSuccess(
                                 tenant.getId(),
                                 AuditLogEntity.ActorType.ADMIN,
@@ -71,12 +76,14 @@ public class ConsumerService {
 
         @Transactional
         public ApiKeyIssuedResponse regenerateKey(UUID consumerId) {
+                // Step 1: Retriever consumer profile
                 ConsumerRegistrationEntity consumer = consumerRepository.findById(consumerId)
                                 .orElseThrow(() -> new BusinessException(
                                                 "CONS_002",
                                                 "Consumer not found: " + consumerId,
                                                 HttpStatus.NOT_FOUND));
 
+                // Step 2: Check status eligibility
                 if (consumer.getStatus() == ConsumerRegistrationEntity.ConsumerStatus.REVOKED) {
                         throw new BusinessException(
                                         "CONS_005",
@@ -84,14 +91,17 @@ public class ConsumerService {
                                         HttpStatus.CONFLICT);
                 }
 
+                // Step 3: Generate new credentials
                 String rawKey = apiKeyGenerator.generate();
                 String prefix = rawKey.substring(0, 12);
                 String hash = hashService.hash(rawKey);
 
+                // Step 4: Update database registry
                 consumer.setApiKeyHash(hash);
                 consumer.setApiKeyPrefix(prefix);
                 consumerRepository.save(consumer);
 
+                // Step 5: Write Audit Log
                 auditLogService.recordSuccess(
                                 consumer.getTenant().getId(),
                                 AuditLogEntity.ActorType.ADMIN,
@@ -117,11 +127,11 @@ public class ConsumerService {
                 return ConsumerRegistrationResponse.builder()
                                 .id(consumer.getId())
                                 .tenantId(consumer.getTenant().getId())
-                                .tenantCode(consumer.getTenant().getTenantCode()) // Lấy mã code từ quan hệ Tenant
+                                .tenantCode(consumer.getTenant().getTenantCode())
                                 .apiKeyPrefix(consumer.getApiKeyPrefix())
-                                .requestRateLimitPerMin(consumer.getRequestRateLimitPerMin()) // Ánh xạ sang DTO
-                                .maxConcurrentJobs(consumer.getMaxConcurrentJobs()) // Ánh xạ sang DTO
-                                .maxJobsPerDay(consumer.getMaxJobsPerDay()) // Ánh xạ sang DTO
+                                .requestRateLimitPerMin(consumer.getRequestRateLimitPerMin())
+                                .maxConcurrentJobs(consumer.getMaxConcurrentJobs())
+                                .maxJobsPerDay(consumer.getMaxJobsPerDay())
                                 .status(consumer.getStatus())
                                 .createdAt(consumer.getCreatedAt())
                                 .build();

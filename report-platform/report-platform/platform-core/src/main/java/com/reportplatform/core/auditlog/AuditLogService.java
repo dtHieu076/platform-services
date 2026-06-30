@@ -26,9 +26,10 @@ public class AuditLogService {
 
     @Transactional
     public void record(UUID tenantId, AuditLogEntity.ActorType actorType, String actorId,
-                       String action, String targetEntityType, UUID targetEntityId,
-                       String detail, AuditLogEntity.AuditResult result) {
+            String action, String targetEntityType, UUID targetEntityId,
+            String detail, AuditLogEntity.AuditResult result) {
         try {
+            // Step 1: Construct audit log entity
             AuditLogEntity entity = AuditLogEntity.builder()
                     .tenant(tenantId != null ? tenantRepository.getReferenceById(tenantId) : null)
                     .actorType(actorType)
@@ -40,6 +41,7 @@ public class AuditLogService {
                     .result(result)
                     .build();
 
+            // Step 2: Persist audit record safely
             auditLogRepository.save(entity);
         } catch (Exception e) {
             // Swallowing log failures to ensure that main business flows do not break
@@ -48,21 +50,24 @@ public class AuditLogService {
     }
 
     public void recordSuccess(UUID tenantId, AuditLogEntity.ActorType actorType, String actorId,
-                              String action, String targetEntityType, UUID targetEntityId) {
+            String action, String targetEntityType, UUID targetEntityId) {
         record(tenantId, actorType, actorId, action, targetEntityType, targetEntityId,
                 null, AuditLogEntity.AuditResult.SUCCESS);
     }
 
     @Transactional(readOnly = true)
     public PageResponse<AuditLogResponse> queryAuditLog(UUID tenantId, String action,
-                                                        AuditLogEntity.ActorType actorType,
-                                                        Instant from, Instant to,
-                                                        int page, int pageSize) {
+            AuditLogEntity.ActorType actorType,
+            Instant from, Instant to,
+            int page, int pageSize) {
+        // Step 1: Construct pageable details
         Pageable pageable = PageRequest.of(page, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
-        
+
+        // Step 2: Query database with filters
         Page<AuditLogEntity> resultPage = auditLogRepository.findWithFilters(
                 tenantId, action, actorType, from, to, pageable);
 
+        // Step 3: Map to response layout & Step 4: Return paged results
         return PageResponse.<AuditLogResponse>builder()
                 .items(resultPage.getContent().stream().map(this::toResponse).collect(Collectors.toList()))
                 .page(resultPage.getNumber())

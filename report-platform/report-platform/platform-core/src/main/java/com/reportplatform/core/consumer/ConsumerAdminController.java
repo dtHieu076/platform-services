@@ -23,7 +23,7 @@ public class ConsumerAdminController {
     private final ConsumerService consumerService;
 
     @PostMapping
-    @Operation(summary = "ÄÄƒng kÃ½ consumer má»›i cho tenant")
+    @Operation(summary = "Đăng ký Consumer mới")
     public ResponseEntity<ApiResponse<ConsumerRegistrationResponse>> registerConsumer(
             @Valid @RequestBody RegisterConsumerRequest request) {
         ConsumerRegistrationResponse response = consumerService.registerConsumer(request);
@@ -32,7 +32,7 @@ public class ConsumerAdminController {
     }
 
     @PostMapping("/{id}/regenerate-key")
-    @Operation(summary = "Táº¡o láº¡i API key cho consumer")
+    @Operation(summary = "Cấp lại API Key cho Consumer")
     public ResponseEntity<ApiResponse<ApiKeyIssuedResponse>> regenerateKey(
             @PathVariable UUID id) {
         ApiKeyIssuedResponse response = consumerService.regenerateKey(id);
@@ -40,7 +40,7 @@ public class ConsumerAdminController {
     }
 
     @GetMapping
-    @Operation(summary = "Láº¥y danh sÃ¡ch cÃ¡c consumer")
+    @Operation(summary = "Lấy danh sách Consumer")
     public ResponseEntity<ApiResponse<List<ConsumerRegistrationResponse>>> getAllConsumers() {
         List<ConsumerRegistrationResponse> response = consumerService.getAllConsumers();
         return ResponseEntity.ok(ApiResponse.success(response));

@@ -23,33 +23,21 @@ public class JobQueryService {
 
     private final ReportJobRepository reportJobRepository;
 
-    /**
-     * FUNCTION: listJobs(tenantId, reportCode, status, from, to, page, pageSize)
-     *
-     * STEPS:
-     * 1. Parse status string -> JobStatus enum if non-null; if invalid value
-     * throw BusinessException(JOB_014, 400 BAD_REQUEST)
-     * 2. Build Pageable ordered by createdAt DESC
-     * 3. Call reportJobRepository.findWithFilters(...) (JOIN FETCH tenant +
-     * reportDefinitionVersion.reportDefinition to avoid lazy-load issues)
-     * 4. Map each ReportJobEntity -> JobSummaryResponse
-     * 5. Wrap in PageResponse and return
-     *
-     * EXCEPTIONS:
-     * - JOB_014: Invalid status value (400 BAD_REQUEST)
-     */
     @Transactional(readOnly = true)
     public PageResponse<JobSummaryResponse> listJobs(UUID tenantId, String reportCode,
             String status, Instant from, Instant to,
             int page, int pageSize) {
 
+        // Step 1: Parse filtering status
         ReportJobEntity.JobStatus parsedStatus = parseStatus(status);
 
         Pageable pageable = PageRequest.of(page, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
 
+        // Step 2: Query filtered jobs page
         Page<ReportJobEntity> result = reportJobRepository.findWithFilters(
                 tenantId, reportCode, parsedStatus, from, to, pageable);
 
+        // Step 3: Return paged summary
         Page<JobSummaryResponse> mapped = result.map(this::toSummary);
 
         return PageResponse.<JobSummaryResponse>builder()

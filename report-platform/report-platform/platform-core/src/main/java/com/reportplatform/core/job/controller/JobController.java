@@ -34,7 +34,7 @@ public class JobController {
     }
 
     @GetMapping("/jobs/{reportRequestId}")
-    @Operation(summary = "Lấy trạng thái job theo ID yêu cầu báo cáo")
+    @Operation(summary = "Truy vấn trạng thái tiến trình Job")
     public ResponseEntity<ApiResponse<JobStatusResponse>> getJobStatus(
             @PathVariable UUID reportRequestId) {
         JobStatusResponse response = jobService.getJobStatus(reportRequestId);
