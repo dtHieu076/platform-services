@@ -1,0 +1,361 @@
+workflow-platform/                                  (root, packaging=pom)
+├── pom.xml
+├── ARCHITECTURE.md
+├── repomix.core-feature.json
+├── repomix.infra.json
+├── repomix.sdk.json
+├── repomix.full.json
+│
+├── platform-core/                                   (Spring Boot app — REST API + business logic)
+│   ├── pom.xml
+│   └── src/main/
+│       ├── java/com/yourplatform/core/
+│       │   ├── PlatformCoreApplication.java
+│       │   │
+│       │   ├── processdefinition/                   (UC-01..UC-12)
+│       │   │   ├── ProcessDefinitionController.java
+│       │   │   ├── ProcessDefinitionService.java
+│       │   │   ├── ProcessDefinitionRepository.java
+│       │   │   ├── ProcessDefinitionVersionRepository.java
+│       │   │   ├── ProcessTagRepository.java
+│       │   │   ├── ProcessDefinitionEntity.java
+│       │   │   ├── ProcessDefinitionVersionEntity.java
+│       │   │   ├── ProcessTagEntity.java
+│       │   │   ├── BpmnValidator.java
+│       │   │   ├── BpmnDiffService.java
+│       │   │   └── dto/
+│       │   │       ├── DeployProcessDefinitionRequest.java
+│       │   │       ├── ProcessDefinitionResponse.java
+│       │   │       ├── ProcessDefinitionListItemResponse.java
+│       │   │       ├── ProcessDefinitionDetailResponse.java
+│       │   │       ├── ProcessDefinitionVersionResponse.java
+│       │   │       ├── SuspendProcessDefinitionRequest.java
+│       │   │       ├── ArchiveProcessDefinitionRequest.java
+│       │   │       ├── ChangeOwnerRequest.java
+│       │   │       ├── UpdateMetadataRequest.java
+│       │   │       ├── MigrateProcessDefinitionRequest.java
+│       │   │       ├── ValidateBpmnResponse.java
+│       │   │       └── VersionDiffResponse.java
+│       │   │
+│       │   ├── processinstance/                     (UC-13..UC-23)
+│       │   │   ├── ProcessInstanceController.java
+│       │   │   ├── ProcessInstanceService.java
+│       │   │   ├── ProcessInstanceRepository.java
+│       │   │   ├── ProcessInstanceElementRepository.java
+│       │   │   ├── ProcessInstanceVariableRepository.java
+│       │   │   ├── InstanceTokenMoveRepository.java
+│       │   │   ├── ProcessInstanceEntity.java
+│       │   │   ├── ProcessInstanceElementEntity.java
+│       │   │   ├── ProcessInstanceVariableEntity.java
+│       │   │   ├── InstanceTokenMoveEntity.java
+│       │   │   └── dto/
+│       │   │       ├── StartProcessInstanceRequest.java
+│       │   │       ├── ProcessInstanceResponse.java
+│       │   │       ├── ProcessInstanceListItemResponse.java
+│       │   │       ├── ProcessInstanceDetailResponse.java
+│       │   │       ├── ProcessInstanceHistoryResponse.java
+│       │   │       ├── TerminateProcessInstanceRequest.java
+│       │   │       ├── UpdateVariableRequest.java
+│       │   │       └── MoveTokenRequest.java
+│       │   │
+│       │   ├── job/                                 (UC-24, UC-32 — read/list side of Zeebe Job)
+│       │   │   ├── JobController.java
+│       │   │   ├── JobService.java
+│       │   │   ├── JobRepository.java
+│       │   │   ├── JobEntity.java
+│       │   │   └── dto/
+│       │   │       └── JobResponse.java
+│       │   │
+│       │   ├── incident/                            (UC-25..UC-29)
+│       │   │   ├── IncidentController.java
+│       │   │   ├── IncidentService.java
+│       │   │   ├── IncidentRepository.java
+│       │   │   ├── IncidentCommentRepository.java
+│       │   │   ├── IncidentEntity.java
+│       │   │   ├── IncidentCommentEntity.java
+│       │   │   └── dto/
+│       │   │       ├── IncidentListItemResponse.java
+│       │   │       ├── IncidentDetailResponse.java
+│       │   │       ├── RetryIncidentRequest.java
+│       │   │       ├── BulkRetryIncidentRequest.java
+│       │   │       └── ResolveIncidentRequest.java
+│       │   │
+│       │   ├── topic/                               (UC-30, UC-31, GET /topics)
+│       │   │   ├── TopicController.java
+│       │   │   ├── TopicService.java
+│       │   │   ├── TopicRepository.java
+│       │   │   ├── TopicConfigRepository.java
+│       │   │   ├── TopicEntity.java
+│       │   │   ├── TopicConfigEntity.java
+│       │   │   └── dto/
+│       │   │       ├── TopicResponse.java
+│       │   │       └── UpdateTopicConfigRequest.java
+│       │   │
+│       │   ├── integration/                         (UC-33..UC-40 — satellite services)
+│       │   │   ├── IntegrationController.java
+│       │   │   ├── IntegrationService.java
+│       │   │   ├── ServiceRepository.java
+│       │   │   ├── ServiceCredentialRepository.java
+│       │   │   ├── ServiceTopicPermissionRepository.java
+│       │   │   ├── ServiceProcessPermissionRepository.java
+│       │   │   ├── ServiceEntity.java
+│       │   │   ├── ServiceCredentialEntity.java
+│       │   │   ├── ServiceTopicPermissionEntity.java
+│       │   │   ├── ServiceProcessPermissionEntity.java
+│       │   │   └── dto/
+│       │   │       ├── RegisterServiceRequest.java
+│       │   │       ├── ServiceResponse.java
+│       │   │       ├── ServiceDetailResponse.java
+│       │   │       ├── UpdateServiceRequest.java
+│       │   │       ├── IssueCredentialRequest.java
+│       │   │       ├── CredentialResponse.java
+│       │   │       ├── UpdateTopicPermissionsRequest.java
+│       │   │       └── HealthCheckResponse.java
+│       │   │
+│       │   ├── jobgateway/                          (UC-59..UC-66 — "/sdk/*" endpoints, called by
+│       │   │   │                                      satellite services via platform-sdk, X-Api-Key auth)
+│       │   │   ├── JobGatewayController.java
+│       │   │   ├── JobGatewayService.java
+│       │   │   ├── WorkerRegistryEntry.java
+│       │   │   └── dto/
+│       │   │       ├── RegisterWorkerRequest.java
+│       │   │       ├── RegisterWorkerResponse.java
+│       │   │       ├── FetchJobsRequest.java
+│       │   │       ├── FetchJobsResponse.java
+│       │   │       ├── ActivatedJobDto.java
+│       │   │       ├── CompleteJobRequest.java
+│       │   │       ├── CompleteJobResponse.java
+│       │   │       ├── FailJobRequest.java
+│       │   │       ├── FailJobResponse.java
+│       │   │       ├── ThrowBpmnErrorRequest.java
+│       │   │       ├── ThrowBpmnErrorResponse.java
+│       │   │       ├── HeartbeatRequest.java
+│       │   │       └── HeartbeatResponse.java
+│       │   │
+│       │   ├── systemconfig/                        (UC-41..UC-47)
+│       │   │   ├── SystemConfigController.java
+│       │   │   ├── SystemConfigService.java
+│       │   │   ├── SystemConfigRepository.java
+│       │   │   ├── EnvironmentController.java
+│       │   │   ├── EnvironmentService.java
+│       │   │   ├── EnvironmentRepository.java
+│       │   │   ├── SystemConfigEntity.java
+│       │   │   ├── EnvironmentEntity.java
+│       │   │   ├── SystemLogController.java
+│       │   │   └── dto/
+│       │   │       ├── UpdateSystemConfigRequest.java
+│       │   │       ├── SystemConfigResponse.java
+│       │   │       ├── ExportConfigRequest.java
+│       │   │       ├── ExportConfigResponse.java
+│       │   │       ├── RestoreConfigRequest.java
+│       │   │       ├── CreateEnvironmentRequest.java
+│       │   │       └── EnvironmentResponse.java
+│       │   │
+│       │   ├── user/                                (UC-48..UC-52, incl. SSO)
+│       │   │   ├── UserController.java
+│       │   │   ├── UserService.java
+│       │   │   ├── UserRepository.java
+│       │   │   ├── RoleRepository.java
+│       │   │   ├── UserRoleRepository.java
+│       │   │   ├── UserTeamScopeRepository.java
+│       │   │   ├── TeamController.java
+│       │   │   ├── TeamService.java
+│       │   │   ├── TeamRepository.java
+│       │   │   ├── AuthController.java
+│       │   │   ├── AuthService.java
+│       │   │   ├── UserEntity.java
+│       │   │   ├── RoleEntity.java
+│       │   │   ├── UserRoleEntity.java
+│       │   │   ├── UserTeamScopeEntity.java
+│       │   │   ├── TeamEntity.java
+│       │   │   └── dto/
+│       │   │       ├── CreateUserRequest.java
+│       │   │       ├── UpdateUserRequest.java
+│       │   │       ├── UserResponse.java
+│       │   │       ├── UpdateRolesRequest.java
+│       │   │       ├── UpdateTeamScopesRequest.java
+│       │   │       ├── SsoConfigRequest.java
+│       │   │       └── SsoTestConnectionResponse.java
+│       │   │
+│       │   ├── auditlog/                            (UC-51 read side)
+│       │   │   ├── AuditLogController.java
+│       │   │   ├── AuditLogService.java
+│       │   │   ├── AuditLogRepository.java
+│       │   │   ├── AuditLogEntity.java
+│       │   │   └── dto/
+│       │   │       └── AuditLogResponse.java
+│       │   │
+│       │   ├── dashboard/                           (UC-53..UC-55, UC-58)
+│       │   │   ├── DashboardController.java
+│       │   │   ├── DashboardService.java
+│       │   │   ├── ReportController.java
+│       │   │   ├── ReportService.java
+│       │   │   └── dto/
+│       │   │       ├── DashboardOverviewResponse.java
+│       │   │       ├── ProcessPerformanceResponse.java
+│       │   │       ├── ServicePerformanceResponse.java
+│       │   │       └── ExportReportRequest.java
+│       │   │
+│       │   ├── alert/                               (UC-56, UC-57)
+│       │   │   ├── AlertRuleController.java
+│       │   │   ├── AlertRuleService.java
+│       │   │   ├── AlertRuleRepository.java
+│       │   │   ├── AlertNotificationRepository.java
+│       │   │   ├── NotificationChannelController.java
+│       │   │   ├── NotificationChannelService.java
+│       │   │   ├── NotificationChannelRepository.java
+│       │   │   ├── AlertRuleEntity.java
+│       │   │   ├── AlertNotificationEntity.java
+│       │   │   ├── NotificationChannelEntity.java
+│       │   │   └── dto/
+│       │   │       ├── CreateAlertRuleRequest.java
+│       │   │       ├── AlertRuleResponse.java
+│       │   │       ├── CreateNotificationChannelRequest.java
+│       │   │       └── NotificationChannelResponse.java
+│       │   │
+│       │   ├── webhook/                             (UC-68)
+│       │   │   ├── WebhookController.java
+│       │   │   ├── WebhookService.java
+│       │   │   ├── WebhookRepository.java
+│       │   │   ├── WebhookDeliveryLogRepository.java
+│       │   │   ├── WebhookSubscriptionEntity.java
+│       │   │   ├── WebhookDeliveryLogEntity.java
+│       │   │   ├── WebhookDispatcher.java            (background listener on domain events)
+│       │   │   └── dto/
+│       │   │       ├── CreateWebhookRequest.java
+│       │   │       └── WebhookResponse.java
+│       │   │
+│       │   ├── backgroundjob/                        (async job polling: UC-10, UC-28, UC-46, UC-58)
+│       │   │   ├── BackgroundJobController.java
+│       │   │   ├── BackgroundJobService.java
+│       │   │   ├── BackgroundJobRepository.java
+│       │   │   ├── BackgroundJobEntity.java
+│       │   │   ├── worker/
+│       │   │   │   ├── BulkRetryWorker.java
+│       │   │   │   ├── InstanceMigrateWorker.java
+│       │   │   │   ├── ConfigRestoreWorker.java
+│       │   │   │   └── ReportExportWorker.java
+│       │   │   └── dto/
+│       │   │       └── BackgroundJobResponse.java
+│       │   │
+│       │   ├── infrastructure/
+│       │   │   ├── zeebe/
+│       │   │   │   ├── ZeebeClientConfig.java
+│       │   │   │   ├── ZeebeCommandService.java       (wraps all Zeebe gRPC commands, see mục 9.3)
+│       │   │   │   └── ZeebeTopologyHealthIndicator.java
+│       │   │   ├── sync/                              (Zeebe Exporter → Kafka → Sync Consumer)
+│       │   │   │   ├── SyncConsumerConfig.java
+│       │   │   │   ├── ZeebeRecordListener.java
+│       │   │   │   ├── SyncCheckpointService.java
+│       │   │   │   ├── SyncCheckpointRepository.java
+│       │   │   │   ├── SyncCheckpointEntity.java
+│       │   │   │   └── handler/
+│       │   │   │       ├── ProcessInstanceRecordHandler.java
+│       │   │   │       ├── ElementRecordHandler.java
+│       │   │   │       ├── VariableRecordHandler.java
+│       │   │   │       ├── JobRecordHandler.java
+│       │   │   │       └── IncidentRecordHandler.java
+│       │   │   ├── kafka/
+│       │   │   │   ├── KafkaConfig.java
+│       │   │   │   ├── KafkaProducerService.java
+│       │   │   │   └── events/
+│       │   │   │       ├── ProcessInstanceStartedEvent.java
+│       │   │   │       ├── ProcessInstanceTerminatedEvent.java
+│       │   │   │       ├── IncidentOpenedEvent.java
+│       │   │   │       └── IncidentResolvedEvent.java
+│       │   │   ├── redis/
+│       │   │   │   ├── RedisConfig.java
+│       │   │   │   ├── CacheService.java
+│       │   │   │   ├── WorkerRegistryService.java     (worker_id -> granted topics, TTL 60s)
+│       │   │   │   └── RateLimitService.java          (token bucket, max_tasks_per_second)
+│       │   │   └── security/
+│       │   │       ├── SecurityConfig.java
+│       │   │       ├── JwtAuthenticationFilter.java
+│       │   │       ├── ApiKeyAuthenticationFilter.java
+│       │   │       ├── CurrentUser.java
+│       │   │       └── CurrentServicePrincipal.java
+│       │   │
+│       │   └── common/
+│       │       ├── exception/
+│       │       │   ├── BusinessException.java
+│       │       │   ├── GlobalExceptionHandler.java
+│       │       │   └── ErrorCode.java                  (enum — mục 9.1 + 10.1 phụ lục)
+│       │       ├── response/
+│       │       │   ├── ApiResponse.java
+│       │       │   ├── PageResponse.java
+│       │       │   └── ResponseMeta.java
+│       │       ├── base/
+│       │       │   └── BaseEntity.java
+│       │       └── scope/
+│       │           └── ScopeGuard.java                 (team-scope filter, dùng chung mọi feature)
+│       │
+│       └── resources/
+│           ├── application.yml
+│           ├── application-dev.yml
+│           ├── application-staging.yml
+│           ├── application-production.yml
+│           └── db/migration/                           (Flyway — 30 bảng theo 03-database-spec-v2.md)
+│               ├── V1__environments.sql
+│               ├── V2__system_configs.sql
+│               ├── V3__teams.sql
+│               ├── V4__process_definitions.sql
+│               ├── V5__process_instances.sql
+│               ├── V6__jobs_incidents.sql
+│               ├── V7__topics.sql
+│               ├── V8__services_integration.sql
+│               ├── V9__users_roles.sql
+│               ├── V10__audit_logs.sql
+│               ├── V11__monitoring_alert.sql
+│               ├── V12__webhooks.sql
+│               ├── V13__background_jobs.sql
+│               └── V14__sync_checkpoints.sql
+│
+├── platform-sdk/                                    (pure Java client, no Spring dependency)
+│   ├── pom.xml
+│   └── src/main/java/com/yourplatform/sdk/
+│       ├── PlatformClient.java                       (single public entry point)
+│       ├── config/
+│       │   ├── PlatformConfig.java                   (url, apiKey, timeout, retryPolicy)
+│       │   └── RetryPolicy.java
+│       ├── domain/                                   (grouped accessors: client.worker(), client.job()...)
+│       │   ├── WorkerOperations.java
+│       │   ├── JobOperations.java
+│       │   ├── HeartbeatOperations.java
+│       │   └── ProcessInstanceOperations.java
+│       ├── model/
+│       │   ├── request/
+│       │   │   ├── RegisterWorkerRequest.java
+│       │   │   ├── FetchJobsRequest.java
+│       │   │   ├── CompleteJobRequest.java
+│       │   │   ├── FailJobRequest.java
+│       │   │   ├── ThrowBpmnErrorRequest.java
+│       │   │   ├── HeartbeatRequest.java
+│       │   │   └── StartProcessInstanceRequest.java
+│       │   └── response/
+│       │       ├── RegisterWorkerResponse.java
+│       │       ├── FetchJobsResponse.java
+│       │       ├── ActivatedJob.java
+│       │       ├── CompleteJobResponse.java
+│       │       ├── FailJobResponse.java
+│       │       ├── ThrowBpmnErrorResponse.java
+│       │       ├── HeartbeatResponse.java
+│       │       ├── ProcessInstanceResponse.java
+│       │       └── ProcessInstanceDetailResponse.java
+│       ├── exception/
+│       │   ├── PlatformException.java                (wraps HTTP/error-code responses)
+│       │   └── PlatformAuthException.java
+│       └── internal/                                 (package-private, not exposed to SDK users)
+│           ├── HttpClient.java
+│           ├── RequestBuilder.java
+│           ├── JsonMapper.java
+│           └── LongPollingSupport.java                (long_poll_ms handling for /sdk/jobs/fetch)
+│
+└── platform-sdk-spring/                             (Spring Boot auto-configuration)
+    ├── pom.xml
+    └── src/main/
+        ├── java/com/yourplatform/sdk/spring/
+        │   ├── PlatformProperties.java                (@ConfigurationProperties prefix="platform")
+        │   └── PlatformAutoConfiguration.java          (@Configuration, @ConditionalOnMissingBean)
+        └── resources/
+            └── META-INF/spring/
+                └── org.springframework.boot.autoconfigure.AutoConfiguration.imports

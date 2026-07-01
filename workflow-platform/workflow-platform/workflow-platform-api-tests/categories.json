@@ -1,0 +1,27 @@
+﻿[
+  {
+    "name": "Authentication / Authorization failures",
+    "matchedStatuses": ["failed"],
+    "messageRegex": ".*(401|403|Unauthorized|Forbidden).*"
+  },
+  {
+    "name": "Validation failures (400)",
+    "matchedStatuses": ["failed"],
+    "messageRegex": ".*(400|VALIDATION_ERROR).*"
+  },
+  {
+    "name": "Not found (404)",
+    "matchedStatuses": ["failed"],
+    "messageRegex": ".*(404|NOT_FOUND).*"
+  },
+  {
+    "name": "Conflict (409)",
+    "matchedStatuses": ["failed"],
+    "messageRegex": ".*(409|_EXISTS|CONFLICT).*"
+  },
+  {
+    "name": "Server errors (500) - defects",
+    "matchedStatuses": ["failed", "broken"],
+    "messageRegex": ".*(500|INTERNAL_ERROR).*"
+  }
+]

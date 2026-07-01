@@ -1,0 +1,24 @@
+﻿# Staging profile overrides.
+# Mirrors production topology but with looser alerting thresholds and
+# verbose logging enabled for pre-release validation.
+
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+
+  datasource:
+    hikari:
+      maximum-pool-size: 15
+      minimum-idle: 3
+
+platform:
+  zeebe:
+    grpc-address: ${ZEEBE_GRPC_ADDRESS:zeebe-gateway.staging.internal:26500}
+    plaintext: false
+
+logging:
+  level:
+    root: INFO
+    com.yourplatform.core: INFO

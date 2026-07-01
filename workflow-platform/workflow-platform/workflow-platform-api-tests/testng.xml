@@ -1,0 +1,63 @@
+﻿<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<!-- Master suite: aggregates every API test class. Parallel by class for speed;
+     each class internally is thread-safe (uses its own RequestSpecification). -->
+<suite name="WorkflowPlatformApiTestSuite" parallel="classes" thread-count="4" verbose="1">
+
+    <listeners>
+        <listener class-name="io.qameta.allure.testng.AllureTestNg"/>
+    </listeners>
+
+    <test name="ProcessDefinitionTests">
+        <classes>
+            <class name="com.yourplatform.apitest.tests.ProcessDefinitionApiTest"/>
+        </classes>
+    </test>
+
+    <test name="ProcessInstanceTests">
+        <classes>
+            <class name="com.yourplatform.apitest.tests.ProcessInstanceApiTest"/>
+        </classes>
+    </test>
+
+    <test name="JobIncidentTests">
+        <classes>
+            <class name="com.yourplatform.apitest.tests.JobApiTest"/>
+            <class name="com.yourplatform.apitest.tests.IncidentApiTest"/>
+            <class name="com.yourplatform.apitest.tests.TopicApiTest"/>
+        </classes>
+    </test>
+
+    <test name="IntegrationServiceTests">
+        <classes>
+            <class name="com.yourplatform.apitest.tests.ServiceIntegrationApiTest"/>
+        </classes>
+    </test>
+
+    <test name="SystemConfigTests">
+        <classes>
+            <class name="com.yourplatform.apitest.tests.SystemConfigApiTest"/>
+            <class name="com.yourplatform.apitest.tests.EnvironmentApiTest"/>
+        </classes>
+    </test>
+
+    <test name="UserAccessTests">
+        <classes>
+            <class name="com.yourplatform.apitest.tests.UserApiTest"/>
+        </classes>
+    </test>
+
+    <test name="MonitoringReportingTests">
+        <classes>
+            <class name="com.yourplatform.apitest.tests.DashboardApiTest"/>
+            <class name="com.yourplatform.apitest.tests.AlertRuleApiTest"/>
+            <class name="com.yourplatform.apitest.tests.WebhookApiTest"/>
+        </classes>
+    </test>
+
+    <test name="SdkGatewayTests">
+        <classes>
+            <class name="com.yourplatform.apitest.tests.SdkJobGatewayApiTest"/>
+        </classes>
+    </test>
+
+</suite>
