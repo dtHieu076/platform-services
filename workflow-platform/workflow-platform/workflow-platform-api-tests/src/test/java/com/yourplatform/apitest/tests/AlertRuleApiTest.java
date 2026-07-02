@@ -1,4 +1,4 @@
-﻿package com.yourplatform.apitest.tests;
+package com.yourplatform.apitest.tests;
 
 import com.yourplatform.apitest.base.BaseApiTest;
 import com.yourplatform.apitest.utils.TestDataFactory;

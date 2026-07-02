@@ -1,6 +1,5 @@
-﻿package com.yourplatform.core.infrastructure.security;
+package com.yourplatform.core.infrastructure.security;
 
-import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
@@ -19,7 +18,6 @@ import java.util.stream.Collectors;
 
 /**
  * HMAC-SHA256 based JWT implementation using the jjwt library.
- * Signing key and token TTL are externalized to application properties.
  */
 @Component
 public class JwtServiceImpl implements JwtService {
@@ -34,20 +32,20 @@ public class JwtServiceImpl implements JwtService {
     }
 
     @Override
-    public Claims1 parseInternal(String token) {
-        throw new UnsupportedOperationException();
-    }
-
-    @Override
     public com.yourplatform.core.infrastructure.security.JwtService.Claims parse(String token) {
         try {
-            // Step 1: verify signature and expiration, extract claims
-            Claims claims = Jwts.parserBuilder().setSigningKey(signingKey).build()
-                    .parseClaimsJws(token).getBody();
+            // Step 1: Verify token signature and expiration, then extract claims payload using fully qualified name
+            io.jsonwebtoken.Claims claims = Jwts.parserBuilder()
+                    .setSigningKey(signingKey)
+                    .build()
+                    .parseClaimsJws(token)
+                    .getBody();
 
-            // Step 2: map JWT claims into the platform Claims record
+            // Step 2: Extract individual claims from the parsed JWT body
             UUID userId = UUID.fromString(claims.getSubject());
             String email = claims.get("email", String.class);
+            
+            // Step 3: Deserialize nested roles and team IDs arrays securely
             @SuppressWarnings("unchecked")
             List<String> rolesList = claims.get("roles", List.class);
             @SuppressWarnings("unchecked")
@@ -57,20 +55,21 @@ public class JwtServiceImpl implements JwtService {
             Set<UUID> teamIds = teamIdsList == null ? Set.of()
                     : teamIdsList.stream().map(UUID::fromString).collect(Collectors.toSet());
 
+            // Step 4: Map and return the validated JWT claims DTO
             return new com.yourplatform.core.infrastructure.security.JwtService.Claims(userId, email, roles, teamIds);
         } catch (Exception ex) {
-            // Step 3: any parsing/signature/expiration failure means the token is unauthenticated
+            // Step 5: Wrap validation/parsing failures into an unauthenticated exception
             throw BusinessException.of(ErrorCode.UNAUTHENTICATED, "Invalid or expired token");
         }
     }
 
     @Override
     public String issue(UUID userId, String email, Set<String> roles, Set<UUID> teamIds) {
-        // Step 1: compute expiration from configured TTL
+        // Step 1: Calculate the token expiration date based on the configured TTL
         Date now = new Date();
         Date expiry = new Date(now.getTime() + tokenTtl.toMillis());
 
-        // Step 2: build and sign the token
+        // Step 2: Build and sign the compact JWT string containing core claims
         return Jwts.builder()
                 .setSubject(userId.toString())
                 .claim("email", email)
@@ -81,7 +80,4 @@ public class JwtServiceImpl implements JwtService {
                 .signWith(signingKey, SignatureAlgorithm.HS256)
                 .compact();
     }
-
-    // Placeholder marker type kept private-ish to satisfy the compiler without exposing the raw jjwt Claims type.
-    private interface Claims1 { }
 }

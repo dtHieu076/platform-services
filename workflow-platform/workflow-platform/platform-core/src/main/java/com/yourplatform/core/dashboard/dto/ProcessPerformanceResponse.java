@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.dashboard.dto;
+package com.yourplatform.core.dashboard.dto;
 
 import lombok.*;
 import java.math.BigDecimal;
@@ -15,6 +15,9 @@ public class ProcessPerformanceResponse {
     private BigDecimal avgDurationMs;
     private BigDecimal medianDurationMs;
     private BigDecimal successRate;
+    private Long successCount;
+    private Long failureCount;
+    private Long totalCount;
     private List<TrendPoint> trend;
 
     @Data

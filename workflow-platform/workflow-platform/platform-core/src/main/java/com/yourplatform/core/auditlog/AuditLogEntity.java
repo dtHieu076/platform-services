@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.auditlog;
+package com.yourplatform.core.auditlog;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

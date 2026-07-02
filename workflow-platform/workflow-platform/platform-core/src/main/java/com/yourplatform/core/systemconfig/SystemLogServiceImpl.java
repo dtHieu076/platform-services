@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.systemconfig;
+package com.yourplatform.core.systemconfig;
 
 import com.yourplatform.core.common.response.PageResponse;
 import com.yourplatform.core.infrastructure.http.HttpProbeService;
@@ -28,12 +28,12 @@ public class SystemLogServiceImpl implements SystemLogService {
 
     @Override
     public PageResponse<Map<String, Object>> list(String environment, Integer page, Integer pageSize, String level,
-        String module, String search, OffsetDateTime from, OffsetDateTime to) {
+            String module, String search, OffsetDateTime from, OffsetDateTime to) {
         // Step 1: build the query URI against the centralized logging backend
         UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(logQueryEndpoint)
-        .queryParam("environment", environment)
-        .queryParam("page", page)
-        .queryParam("pageSize", pageSize);
+                .queryParam("environment", environment)
+                .queryParam("page", page)
+                .queryParam("pageSize", pageSize);
         if (level != null) builder.queryParam("level", level);
         if (module != null) builder.queryParam("module", module);
         if (search != null) builder.queryParam("q", search);

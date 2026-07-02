@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.topic;
+package com.yourplatform.core.topic;
 
 import com.yourplatform.core.common.response.ApiResponse;
 import com.yourplatform.core.common.response.PageResponse;

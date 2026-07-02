@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.infrastructure.security;
+package com.yourplatform.core.infrastructure.security;
 
 import com.yourplatform.core.user.UserRepository;
 import com.yourplatform.core.user.UserEntity;
@@ -25,7 +25,8 @@ import java.util.stream.Collectors;
  * Authenticates AdminUI requests carrying "Authorization: Bearer <jwt>".
  * On success, sets a {@link CurrentUser} as the Authentication principal.
  * Requests without a bearer token (e.g. /sdk/** endpoints) simply pass
- * through unauthenticated here and are handled by {@link ApiKeyAuthenticationFilter}.
+ * through unauthenticated here and are handled by
+ * {@link ApiKeyAuthenticationFilter}.
  */
 @Component
 @RequiredArgsConstructor
@@ -40,36 +41,34 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
 
-        // Step 1: extract bearer token, skip if absent
         String header = request.getHeader("Authorization");
         if (header == null || !header.startsWith("Bearer ")) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        // Step 2: parse and validate the token
         String token = header.substring("Bearer ".length());
-        JwtService.Claims claims = jwtService.parse(token);
 
-        // Step 3: refresh role/team-scope from DB (claims may be stale for long-lived tokens)
-        UserEntity userEntity = userRepository.findById(claims.userId()).orElse(null);
-        if (userEntity == null || userEntity.getDeletedAt() != null) {
-            filterChain.doFilter(request, response);
-            return;
+        try { // <-- BỌC KHỐI TRY-CATCH NÀY
+            JwtService.Claims claims = jwtService.parse(token);
+            UserEntity userEntity = userRepository.findById(claims.userId()).orElse(null);
+            if (userEntity != null && userEntity.getDeletedAt() == null) {
+                Set<String> roles = userRoleRepository.findRoleNamesByUserId(claims.userId());
+                Set<UUID> teamIds = userTeamScopeRepository.findTeamIdsByUserId(claims.userId());
+
+                CurrentUser currentUser = new CurrentUser(claims.userId(), claims.email(), roles, teamIds);
+                List<SimpleGrantedAuthority> authorities = roles.stream()
+                        .map(role -> new SimpleGrantedAuthority("ROLE_" + role.toUpperCase()))
+                        .collect(Collectors.toList());
+                UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
+                        currentUser, null, authorities);
+                SecurityContextHolder.getContext().setAuthentication(authentication);
+            }
+        } catch (Exception ex) {
+            // Ghi nhận lỗi thầm lặng và cho phép đi tiếp không xác thực,
+            // để Spring Security tự động chặn lại và trả về 401 hợp lệ.
         }
-        Set<String> roles = userRoleRepository.findRoleNamesByUserId(claims.userId());
-        Set<UUID> teamIds = userTeamScopeRepository.findTeamIdsByUserId(claims.userId());
 
-        // Step 4: build the principal and populate the security context
-        CurrentUser currentUser = new CurrentUser(claims.userId(), claims.email(), roles, teamIds);
-        List<SimpleGrantedAuthority> authorities = roles.stream()
-                .map(role -> new SimpleGrantedAuthority("ROLE_" + role.toUpperCase()))
-                .collect(Collectors.toList());
-        UsernamePasswordAuthenticationToken authentication =
-                new UsernamePasswordAuthenticationToken(currentUser, null, authorities);
-        SecurityContextHolder.getContext().setAuthentication(authentication);
-
-        // Step 5: continue the filter chain
         filterChain.doFilter(request, response);
     }
 }

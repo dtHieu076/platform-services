@@ -1,4 +1,4 @@
-﻿package com.yourplatform.apitest.config;
+package com.yourplatform.apitest.config;
 
 /**
  * Central test configuration. All values can be overridden via -D system

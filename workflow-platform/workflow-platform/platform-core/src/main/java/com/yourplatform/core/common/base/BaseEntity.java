@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.common.base;
+package com.yourplatform.core.common.base;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.EntityListeners;

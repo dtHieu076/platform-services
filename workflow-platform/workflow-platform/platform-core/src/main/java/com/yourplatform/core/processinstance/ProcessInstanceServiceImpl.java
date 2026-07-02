@@ -1,16 +1,10 @@
-﻿package com.yourplatform.core.processinstance;
+package com.yourplatform.core.processinstance;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.yourplatform.core.common.audit.AuditLogWriter;
-import com.yourplatform.core.common.environment.EnvironmentResolver;
 import com.yourplatform.core.common.exception.BusinessException;
 import com.yourplatform.core.common.exception.ErrorCode;
 import com.yourplatform.core.common.response.PageResponse;
 import com.yourplatform.core.common.scope.ScopeGuard;
-import com.yourplatform.core.infrastructure.kafka.KafkaProducerService;
-import com.yourplatform.core.infrastructure.kafka.events.ProcessInstanceStartedEvent;
-import com.yourplatform.core.infrastructure.kafka.events.ProcessInstanceTerminatedEvent;
-import com.yourplatform.core.infrastructure.redis.CacheService;
+import com.yourplatform.core.common.scope.ScopedPrincipal;
 import com.yourplatform.core.infrastructure.security.AuthContextService;
 import com.yourplatform.core.infrastructure.security.CurrentServicePrincipal;
 import com.yourplatform.core.infrastructure.security.CurrentUser;
@@ -18,13 +12,19 @@ import com.yourplatform.core.infrastructure.zeebe.ZeebeCommandService;
 import com.yourplatform.core.integration.ServiceEntity;
 import com.yourplatform.core.integration.ServiceRepository;
 import com.yourplatform.core.integration.ServiceTopicPermissionRepository;
+import com.yourplatform.core.integration.ServiceTopicPermissionRepositoryCustom;
+import com.yourplatform.core.job.JobEntity;
 import com.yourplatform.core.job.JobRepository;
-import com.yourplatform.core.incident.IncidentRepository;
 import com.yourplatform.core.processdefinition.ProcessDefinitionEntity;
 import com.yourplatform.core.processdefinition.ProcessDefinitionRepository;
+import com.yourplatform.core.processdefinition.ProcessDefinitionVersionEntity;
 import com.yourplatform.core.processdefinition.ProcessDefinitionVersionRepository;
 import com.yourplatform.core.processinstance.dto.*;
-import com.yourplatform.core.auditlog.AuditLogRepository;
+import com.yourplatform.core.topic.TopicEntity;
+import com.yourplatform.core.user.UserEntity;
+import com.yourplatform.core.user.UserRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -32,486 +32,727 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Duration;
+import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.*;
-import java.util.stream.Collectors;
 
 /**
-* Implements UC-13 -> UC-23. All Zeebe interaction is delegated to
-* { @link ZeebeCommandService }; suspend/resume are platform-only state
-* transitions (no engine call), per DB spec section 3.3.
-*/
+ * Service implementation for managing Zeebe process instances.
+ */
 @Service
 @RequiredArgsConstructor
 public class ProcessInstanceServiceImpl implements ProcessInstanceService {
 
-    private static final String SUSPEND_REGISTRY_PREFIX = "instance-suspended:";
+        private final ProcessInstanceRepository processInstanceRepository;
+        private final ProcessInstanceElementRepository elementRepository;
+        private final ProcessInstanceVariableRepository variableRepository;
+        private final InstanceTokenMoveRepository tokenMoveRepository;
+        private final ProcessDefinitionRepository processDefinitionRepository;
+        private final ProcessDefinitionVersionRepository versionRepository;
+        private final JobRepository jobRepository;
+        private final ServiceRepository serviceRepository;
+        private final ServiceTopicPermissionRepository serviceTopicPermissionRepository;
+        private final UserRepository userRepository;
+        private final ZeebeCommandService zeebeCommandService;
+        private final ScopeGuard scopeGuard;
+        private final AuthContextService authContextService;
+        private final com.yourplatform.core.common.audit.AuditLogWriter auditLogWriter;
+        private final EntityManager entityManager;
+        private final ObjectMapper objectMapper;
 
-    private final ProcessInstanceRepository processInstanceRepository;
-    private final ProcessInstanceElementRepository processInstanceElementRepository;
-    private final ProcessInstanceVariableRepository processInstanceVariableRepository;
-    private final InstanceTokenMoveRepository instanceTokenMoveRepository;
-    private final ProcessDefinitionRepository processDefinitionRepository;
-    private final ProcessDefinitionVersionRepository processDefinitionVersionRepository;
-    private final JobRepository jobRepository;
-    private final IncidentRepository incidentRepository;
-    private final ServiceRepository serviceRepository;
-    private final ServiceTopicPermissionRepository serviceTopicPermissionRepository;
-    private final AuditLogRepository auditLogRepository;
+        @Override
+        @Transactional
+        public ProcessInstanceResponse start(String environment, StartProcessInstanceRequest request) {
+                UUID environmentId = resolveEnvironmentId(environment);
 
-    private final ZeebeCommandService zeebeCommandService;
-    private final EnvironmentResolver environmentResolver;
-    private final ScopeGuard scopeGuard;
-    private final AuthContextService authContextService;
-    private final AuditLogWriter auditLogWriter;
-    private final KafkaProducerService kafkaProducerService;
-    private final CacheService cacheService;
-    private final ObjectMapper objectMapper;
+                // Step 1: Resolve the target process definition entity
+                ProcessDefinitionEntity processDefinition = processDefinitionRepository
+                                .findByEnvironmentIdAndBpmnProcessIdAndArchivedAtIsNull(environmentId,
+                                                request.getProcessKey())
+                                .orElseThrow(() -> BusinessException.of(ErrorCode.PROCESS_NOT_FOUND));
+                if ("suspended".equals(processDefinition.getStatus())) {
+                        throw BusinessException.of(ErrorCode.PROCESS_SUSPENDED);
+                }
+                if ("archived".equals(processDefinition.getStatus())) {
+                        throw BusinessException.of(ErrorCode.PROCESS_ARCHIVED);
+                }
 
-    @Override
-    @Transactional
-    public ProcessInstanceResponse start(String environment, StartProcessInstanceRequest request) {
-        // Step 1: resolve environment and the target process definition
-        UUID environmentId = environmentResolver.resolve(environment);
-        ProcessDefinitionEntity processDefinition = processDefinitionRepository
-        .findByEnvironmentIdAndBpmnProcessIdAndArchivedAtIsNull(environmentId, request.getProcessKey())
-        .orElseThrow(() - > BusinessException.of(ErrorCode.PROCESS_NOT_FOUND, "Process not found"));
-        if ("suspended".equals(processDefinition.getStatus()) || "archived".equals(processDefinition.getStatus())) {
-            throw BusinessException.of(ErrorCode.PROCESS_SUSPENDED, "Process is suspended or archived");
+                // Step 2: Resolve the active ScopedPrincipal context (supports both users and
+                // services)
+                String callerType;
+                UUID callerUserId = null;
+                UUID callerServiceId = null;
+                ScopedPrincipal principal = currentPrincipal();
+
+                if (principal instanceof CurrentServicePrincipal) {
+                        callerType = "service";
+                        callerServiceId = principal.getId();
+                        ServiceEntity service = serviceRepository.findById(callerServiceId)
+                                        .filter(s -> "active".equals(s.getStatus()))
+                                        .orElseThrow(() -> BusinessException.of(ErrorCode.SERVICE_NOT_AUTHORIZED));
+                        boolean authorized = serviceTopicPermissionRepository
+                                        .existsActivePermissionForProcess(service.getId(), processDefinition.getId());
+                        if (!authorized) {
+                                throw BusinessException.of(ErrorCode.SERVICE_NOT_AUTHORIZED);
+                        }
+                } else {
+                        callerType = "user";
+                        callerUserId = principal.getId();
+                        scopeGuard.assertInScope(principal, processDefinition.getOwnerTeamId());
+                }
+
+                // Step 3: Fetch the latest process definition version
+                ProcessDefinitionVersionEntity latestVersion = versionRepository
+                                .findByProcessDefinitionIdAndVersionNumber(processDefinition.getId(),
+                                                processDefinition.getLatestVersion())
+                                .orElseThrow(() -> BusinessException.of(ErrorCode.PROCESS_NOT_FOUND,
+                                                "No deployed version found"));
+
+                // Step 4: Dispatch the CreateProcessInstance command to the Zeebe broker
+                Map<String, Object> variables = new LinkedHashMap<>(
+                                request.getVariables() == null ? Map.of() : request.getVariables());
+                if (request.getBusinessKey() != null) {
+                        variables.put("businessKey", request.getBusinessKey());
+                }
+                long zeebeProcessInstanceKey = zeebeCommandService.createProcessInstance(
+                                latestVersion.getZeebeProcessDefinitionKey(), variables);
+
+                // Step 5: Save the shadow instance record directly
+                ProcessInstanceEntity instance = new ProcessInstanceEntity();
+                instance.setEnvironmentId(environmentId);
+                instance.setZeebeProcessInstanceKey(zeebeProcessInstanceKey);
+                instance.setProcessDefinitionId(processDefinition.getId());
+                instance.setProcessVersion(processDefinition.getLatestVersion());
+                instance.setStatus("running");
+                instance.setStartedByType(callerType);
+                instance.setStartedByUserId(callerUserId);
+                instance.setStartedByServiceId(callerServiceId);
+                instance.setBusinessKey(request.getBusinessKey());
+                instance.setInitialVariables(request.getVariables());
+                instance.setStartTime(Instant.now());
+                instance = processInstanceRepository.save(instance);
+
+                // Step 6: Log the creation event to system audit logs
+                writeAuditLog("instance.start", "process_instance", instance.getId().toString(), null,
+                                Map.of("process_key", request.getProcessKey(), "started_by_type", callerType), null);
+
+                // Step 7: Construct and return basic Response DTO
+                return ProcessInstanceResponse.builder()
+                                .instanceId(instance.getId())
+                                .zeebeProcessInstanceKey(zeebeProcessInstanceKey)
+                                .processKey(request.getProcessKey())
+                                .processDefinitionId(processDefinition.getId())
+                                .processVersion(processDefinition.getLatestVersion())
+                                .businessKey(request.getBusinessKey())
+                                .status("running")
+                                .startedByType(callerType)
+                                .startTime(instance.getStartTime() != null
+                                                ? instance.getStartTime().atOffset(ZoneOffset.UTC)
+                                                : null)
+                                .build();
         }
 
-        // Step 2: authorize the caller depending on whether it's a user or a satellite service
-        String startedByType;
-        UUID startedByUserId = null;
-        UUID startedByServiceId = null;
-        Optional<CurrentUser> currentUser = authContextService.getCurrentUser();
-        if (currentUser.isPresent()) {
-            scopeGuard.assertInScope(currentUser.get(), processDefinition.getOwnerTeamId());
-            startedByType = "user";
-            startedByUserId = currentUser.get().getId();
-        } else {
-            CurrentServicePrincipal service = authContextService.requireCurrentServicePrincipal();
-            ServiceEntity serviceEntity = serviceRepository.findById(service.getId())
-                    .filter(s -> "active".equals(s.getStatus()))
-                    .orElseThrow(() -> BusinessException.of(ErrorCode.SERVICE_NOT_AUTHORIZED, "Service is not active"));
-            boolean authorized = serviceTopicPermissionRepository.existsActivePermissionForProcess(service.getId(), processDefinition.getId());
-            if (!authorized) {
-                throw BusinessException.of(ErrorCode.SERVICE_NOT_AUTHORIZED, "Service not authorized to start this process");
-            }
-            startedByType = "service";
-            startedByServiceId = serviceEntity.getId();
+        @Override
+        public PageResponse<ProcessInstanceListItemResponse> list(String environment, Integer page, Integer pageSize,
+                        List<String> status, UUID processDefinitionId,
+                        String processKey, String businessKey,
+                        UUID startedByServiceId, OffsetDateTime startedAfter,
+                        OffsetDateTime startedBefore, Boolean hasIncident,
+                        String sortBy, String sortDir) {
+                UUID environmentId = resolveEnvironmentId(environment);
+                int pageIndex = Math.max(0, (page == null ? 1 : page) - 1);
+                int size = pageSize == null ? 20 : Math.min(pageSize, 100);
+
+                // Step 1: Resolve the team scope filters for the active principal
+                Set<UUID> scopeTeamIds = scopeGuard.resolveTeamFilter(currentPrincipal());
+                List<UUID> scopedProcessDefIds = scopeTeamIds == null ? null
+                                : processDefinitionRepository.findIdsByOwnerTeamIdIn(scopeTeamIds);
+
+                // Step 2: Build dynamic specifications
+                Specification<ProcessInstanceEntity> spec = (root, query, cb) -> {
+                        List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
+                        predicates.add(cb.equal(root.get("environmentId"), environmentId));
+                        if (scopedProcessDefIds != null) {
+                                predicates.add(root.get("processDefinitionId")
+                                                .in(scopedProcessDefIds.isEmpty() ? List.of(UUID.randomUUID())
+                                                                : scopedProcessDefIds));
+                        }
+                        if (status != null && !status.isEmpty()) {
+                                predicates.add(root.get("status").in(status));
+                        }
+                        if (processDefinitionId != null) {
+                                predicates.add(cb.equal(root.get("processDefinitionId"), processDefinitionId));
+                        }
+                        if (businessKey != null) {
+                                predicates.add(cb.equal(root.get("businessKey"), businessKey));
+                        }
+                        if (startedByServiceId != null) {
+                                predicates.add(cb.equal(root.get("startedByServiceId"), startedByServiceId));
+                        }
+                        if (startedAfter != null) {
+                                predicates.add(cb.greaterThanOrEqualTo(root.get("startTime"),
+                                                startedAfter.toInstant()));
+                        }
+                        if (startedBefore != null) {
+                                predicates.add(cb.lessThanOrEqualTo(root.get("startTime"), startedBefore.toInstant()));
+                        }
+                        return cb.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
+                };
+
+                String sortField = "start_time".equals(sortBy) || sortBy == null ? "startTime" : toCamelCase(sortBy);
+                Sort.Direction direction = "asc".equalsIgnoreCase(sortDir) ? Sort.Direction.ASC : Sort.Direction.DESC;
+                var pageResult = processInstanceRepository.findAll(spec,
+                                PageRequest.of(pageIndex, size, Sort.by(direction, sortField)));
+
+                // Step 3: Filter by processKey post-fetch if specified
+                List<ProcessInstanceEntity> content = pageResult.getContent();
+                if (processKey != null) {
+                        content = content.stream().filter(pi -> {
+                                ProcessDefinitionEntity pd = processDefinitionRepository
+                                                .findById(pi.getProcessDefinitionId())
+                                                .orElse(null);
+                                return pd != null && processKey.equals(pd.getBpmnProcessId());
+                        }).toList();
+                }
+
+                // Step 4: Filter by active incidents status
+                if (Boolean.TRUE.equals(hasIncident)) {
+                        content = content.stream().filter(
+                                        pi -> jobRepository.findByProcessInstanceIdAndStatusIn(pi.getId(),
+                                                        List.of("pending")) != null
+                                                        && countOpenIncidents(pi.getId()) > 0)
+                                        .toList();
+                }
+
+                // Step 5: Map each item and compile list item responses
+                List<ProcessInstanceListItemResponse> items = content.stream().map(this::toListItemResponse).toList();
+                return PageResponse.of(items, pageIndex + 1, size, pageResult.getTotalElements());
         }
 
-        // Step 3: resolve the Zeebe process definition key for the latest platform version
-        ProcessDefinitionVersionEntity latestVersion = processDefinitionVersionRepository
-                .findByProcessDefinitionIdAndVersionNumber(processDefinition.getId(), processDefinition.getLatestVersion())
-                .orElseThrow(() -> BusinessException.of(ErrorCode.VERSION_NOT_FOUND, "Latest version metadata missing"));
+        @Override
+        public ProcessInstanceDetailResponse getById(String environment, UUID id, Boolean includeVariables,
+                        Boolean includeActiveElements) {
+                UUID environmentId = resolveEnvironmentId(environment);
 
-        // Step 4: merge business key into variables (Zeebe has no native businessKey field)
-        Map<String, Object> variables = new HashMap<>(request.getVariables() == null ? Map.of() : request.getVariables());
-        if (request.getBusinessKey() != null) {
-            variables.put("businessKey", request.getBusinessKey());
+                // Step 1: Load targeted entity and verify permissions
+                ProcessInstanceEntity instance = processInstanceRepository.findByIdAndEnvironmentId(id, environmentId)
+                                .orElseThrow(() -> BusinessException.of(ErrorCode.INSTANCE_NOT_FOUND));
+                ProcessDefinitionEntity processDefinition = processDefinitionRepository
+                                .findById(instance.getProcessDefinitionId()).orElse(null);
+                if (processDefinition != null) {
+                        scopeGuard.assertInScope(currentPrincipal(), processDefinition.getOwnerTeamId());
+                }
+
+                // Step 2: Map plain fields to detailed response DTO converting timestamps to
+                // OffsetDateTime
+                ProcessInstanceDetailResponse dto = new ProcessInstanceDetailResponse();
+                dto.setId(instance.getId());
+                dto.setZeebeProcessInstanceKey(instance.getZeebeProcessInstanceKey());
+                dto.setProcessDefinitionId(instance.getProcessDefinitionId());
+                dto.setProcessKey(processDefinition == null ? null : processDefinition.getBpmnProcessId());
+                dto.setProcessName(processDefinition == null ? null : processDefinition.getName());
+                dto.setProcessVersion(instance.getProcessVersion());
+                dto.setBusinessKey(instance.getBusinessKey());
+                dto.setStatus(instance.getStatus());
+                dto.setStartedByType(instance.getStartedByType());
+                dto.setStartTime(instance.getStartTime() != null ? instance.getStartTime().atOffset(ZoneOffset.UTC)
+                                : null);
+                dto.setEndTime(instance.getEndTime() != null ? instance.getEndTime().atOffset(ZoneOffset.UTC) : null);
+                dto.setTerminateReason(instance.getTerminateReason());
+
+                // Step 3: Populate active elements and locked jobs if requested
+                if (!Boolean.FALSE.equals(includeActiveElements)) {
+                        List<ProcessInstanceDetailResponse.ActiveElement> activeElements = elementRepository
+                                        .findByProcessInstanceIdAndState(id, "active").stream()
+                                        .map(e -> ProcessInstanceDetailResponse.ActiveElement.builder()
+                                                        .elementInstanceKey(e.getElementInstanceKey())
+                                                        .elementId(e.getElementId())
+                                                        .elementName(e.getElementName() != null ? e.getElementName()
+                                                                        : "")
+                                                        .elementType(e.getElementType())
+                                                        .enteredAt(e.getEnteredAt() != null
+                                                                        ? e.getEnteredAt().atOffset(ZoneOffset.UTC)
+                                                                        : null)
+                                                        .build())
+                                        .toList();
+                        dto.setActiveElements(activeElements);
+
+                        List<ProcessInstanceDetailResponse.ActiveJobItem> activeJobs = jobRepository
+                                        .findByProcessInstanceIdAndStatusIn(id, List.of("pending", "locked")).stream()
+                                        .map(j -> ProcessInstanceDetailResponse.ActiveJobItem.builder()
+                                                        .jobId(j.getId())
+                                                        .zeebeJobKey(j.getZeebeJobKey())
+                                                        .topicName(j.getTopicId() != null
+                                                                        ? entityManager.find(TopicEntity.class,
+                                                                                        j.getTopicId()).getName()
+                                                                        : null)
+                                                        .elementId(j.getActivityId())
+                                                        .elementName(j.getActivityName() != null ? j.getActivityName()
+                                                                        : "")
+                                                        .status(j.getStatus())
+                                                        .retryRemaining(j.getRetryRemaining())
+                                                        .build())
+                                        .toList();
+                        dto.setActiveJobs(activeJobs);
+                }
+
+                // Step 4: Populate variable snapshots
+                if (!Boolean.FALSE.equals(includeVariables)) {
+                        List<ProcessInstanceDetailResponse.VariableItem> variables = variableRepository
+                                        .findByProcessInstanceId(id)
+                                        .stream()
+                                        .map(v -> ProcessInstanceDetailResponse.VariableItem.builder()
+                                                        .variableName(v.getVariableName())
+                                                        .currentValue(v.getCurrentValue())
+                                                        .scopeElementInstanceKey(v.getScopeElementInstanceKey())
+                                                        .build())
+                                        .toList();
+                        dto.setVariables(variables);
+                }
+
+                // Step 5: Populate active incidents
+                @SuppressWarnings("unchecked")
+                List<Object[]> rawIncidents = (List<Object[]>) entityManager.createNativeQuery(
+                                "SELECT id, incident_type, incident_message, created_at FROM incidents " +
+                                                "WHERE process_instance_id = :id AND status = 'open'")
+                                .setParameter("id", id).getResultList();
+                List<ProcessInstanceDetailResponse.OpenIncidentItem> openIncidents = rawIncidents.stream()
+                                .map(row -> ProcessInstanceDetailResponse.OpenIncidentItem.builder()
+                                                .incidentId((UUID) row[0])
+                                                .incidentType((String) row[1])
+                                                .incidentMessage(row[2] != null ? (String) row[2] : "")
+                                                .createdAt(row[3] != null
+                                                                ? ((java.sql.Timestamp) row[3]).toInstant()
+                                                                                .atOffset(ZoneOffset.UTC)
+                                                                : null)
+                                                .build())
+                                .toList();
+                dto.setOpenIncidents(openIncidents);
+
+                return dto;
         }
 
-        // Step 5: dispatch CreateProcessInstanceCommand via the shared Zeebe service
-        long zeebeInstanceKey = zeebeCommandService.createProcessInstance(latestVersion.getZeebeProcessDefinitionKey(), variables);
+        @Override
+        @Transactional
+        public ProcessInstanceResponse suspend(String environment, UUID id) {
+                UUID environmentId = resolveEnvironmentId(environment);
 
-        // Step 6: persist the shadow record immediately (Sync Consumer will later reconcile it)
-        ProcessInstanceEntity instance = new ProcessInstanceEntity();
-        instance.setEnvironmentId(environmentId);
-        instance.setZeebeProcessInstanceKey(zeebeInstanceKey);
-        instance.setProcessDefinitionId(processDefinition.getId());
-        instance.setProcessVersion(processDefinition.getLatestVersion());
-        instance.setStatus("running");
-        instance.setStartedByType(startedByType);
-        instance.setStartedByUserId(startedByUserId);
-        instance.setStartedByServiceId(startedByServiceId);
-        instance.setBusinessKey(request.getBusinessKey());
-        instance.setInitialVariables(writeJson(variables));
-        instance.setStartTime(OffsetDateTime.now());
-        instance = processInstanceRepository.save(instance);
+                // Step 1: Load and verify definition is running
+                ProcessInstanceEntity instance = processInstanceRepository.findByIdAndEnvironmentId(id, environmentId)
+                                .orElseThrow(() -> BusinessException.of(ErrorCode.INSTANCE_NOT_FOUND));
+                if (!"running".equals(instance.getStatus())) {
+                        throw BusinessException.of(ErrorCode.INSTANCE_NOT_RUNNING);
+                }
 
-        // Step 7: write audit log and publish the domain event for webhook/alert fan-out
-        auditLogWriter.write(environmentId, "instance.start", "process_instance", instance.getId().toString(), request.getProcessKey(),
-                null, Map.of("processKey", request.getProcessKey(), "businessKey", String.valueOf(request.getBusinessKey()),
-                        "startedByType", startedByType), null);
-        kafkaProducerService.publish(new ProcessInstanceStartedEvent(environmentId, instance.getId(), request.getProcessKey(), request.getBusinessKey()));
+                // Step 2: Apply soft suspend in database (bypasses Zeebe)
+                instance.setStatus("suspended");
+                processInstanceRepository.save(instance);
 
-        // Step 8: build and return the response DTO
-        return toResponse(instance, processDefinition.getBpmnProcessId());
-    }
+                // Step 3: Write event into audit logs
+                writeAuditLog("instance.suspend", "process_instance", id.toString(), null, null, null);
 
-    @Override
-    public PageResponse<ProcessInstanceListItemResponse> list(String environment, Integer page, Integer pageSize, List<String> status,
-                                                                UUID processDefinitionId, String processKey, String businessKey,
-                                                                UUID startedByServiceId, OffsetDateTime startedAfter, OffsetDateTime startedBefore,
-                                                                Boolean hasIncident, String sortBy, String sortDir) {
-        // Step 1: resolve environment and caller scope
-        UUID environmentId = environmentResolver.resolve(environment);
-        CurrentUser currentUser = authContextService.requireCurrentUser();
-        Set<UUID> scopeTeamIds = scopeGuard.resolveTeamFilter(currentUser);
-
-        // Step 2: resolve process key -> process definition id filter, if given
-        UUID resolvedProcessDefinitionId = processDefinitionId;
-        if (resolvedProcessDefinitionId == null && processKey != null) {
-            resolvedProcessDefinitionId = processDefinitionRepository
-                    .findByEnvironmentIdAndBpmnProcessIdAndArchivedAtIsNull(environmentId, processKey)
-                    .map(ProcessDefinitionEntity::getId).orElse(null);
+                return toBasicResponse(instance);
         }
 
-        // Step 3: build the dynamic query specification
-        Specification<ProcessInstanceEntity> spec = (root, query, cb) -> cb.equal(root.get("environmentId"), environmentId);
-        if (scopeTeamIds != null) {
-            List<UUID> allowedProcessIds = processDefinitionRepository.findIdsByOwnerTeamIdIn(scopeTeamIds);
-            spec = spec.and((root, query, cb) -> root.get("processDefinitionId").in(allowedProcessIds));
-        }
-        if (status != null && !status.isEmpty()) {
-            spec = spec.and((root, query, cb) -> root.get("status").in(status));
-        }
-        if (resolvedProcessDefinitionId != null) {
-            UUID pdId = resolvedProcessDefinitionId;
-            spec = spec.and((root, query, cb) -> cb.equal(root.get("processDefinitionId"), pdId));
-        }
-        if (businessKey != null) {
-            spec = spec.and((root, query, cb) -> cb.equal(root.get("businessKey"), businessKey));
-        }
-        if (startedByServiceId != null) {
-            spec = spec.and((root, query, cb) -> cb.equal(root.get("startedByServiceId"), startedByServiceId));
-        }
-        if (startedAfter != null) {
-            spec = spec.and((root, query, cb) -> cb.greaterThanOrEqualTo(root.get("startTime"), startedAfter));
-        }
-        if (startedBefore != null) {
-            spec = spec.and((root, query, cb) -> cb.lessThanOrEqualTo(root.get("startTime"), startedBefore));
-        }
-        if (Boolean.TRUE.equals(hasIncident)) {
-            List<UUID> withIncident = incidentRepository.findDistinctProcessInstanceIdsByStatus("open");
-            spec = spec.and((root, query, cb) -> root.get("id").in(withIncident));
+        @Override
+        @Transactional
+        public ProcessInstanceResponse resume(String environment, UUID id) {
+                UUID environmentId = resolveEnvironmentId(environment);
+
+                // Step 1: Load and verify definition is suspended
+                ProcessInstanceEntity instance = processInstanceRepository.findByIdAndEnvironmentId(id, environmentId)
+                                .orElseThrow(() -> BusinessException.of(ErrorCode.INSTANCE_NOT_FOUND));
+                if (!"suspended".equals(instance.getStatus())) {
+                        throw BusinessException.of(ErrorCode.INSTANCE_NOT_RUNNING, "Instance is not suspended");
+                }
+
+                // Step 2: Apply active running status in database
+                instance.setStatus("running");
+                processInstanceRepository.save(instance);
+
+                // Step 3: Write event into audit logs
+                writeAuditLog("instance.resume", "process_instance", id.toString(), null, null, null);
+                return toBasicResponse(instance);
         }
 
-        // Step 4: execute paginated query
-        Sort.Direction direction = "asc".equalsIgnoreCase(sortDir) ? Sort.Direction.ASC : Sort.Direction.DESC;
-        var pageResult = processInstanceRepository.findAll(spec, PageRequest.of(page - 1, pageSize, Sort.by(direction, sortBy)));
+        @Override
+        @Transactional
+        public ProcessInstanceResponse terminate(String environment, UUID id, TerminateProcessInstanceRequest request) {
+                UUID environmentId = resolveEnvironmentId(environment);
 
-        // Step 5: enrich rows with process name/key and open-incident count (batch)
-        List<UUID> ids = pageResult.getContent().stream().map(ProcessInstanceEntity::getId).collect(Collectors.toList());
-        Map<UUID, Long> incidentCounts = incidentRepository.countOpenByProcessInstanceIdIn(ids).stream()
-                .collect(Collectors.toMap(r -> (UUID) r[0], r -> (Long) r[1]));
+                // Step 1: Load and verify targeted instance is running
+                ProcessInstanceEntity instance = processInstanceRepository.findByIdAndEnvironmentId(id, environmentId)
+                                .orElseThrow(() -> BusinessException.of(ErrorCode.INSTANCE_NOT_FOUND));
+                if (List.of("completed", "terminated").contains(instance.getStatus())) {
+                        throw BusinessException.of(ErrorCode.INSTANCE_ALREADY_ENDED);
+                }
 
-        return PageResponse.fromPage(pageResult, entity -> {
-            ProcessDefinitionEntity pd = processDefinitionRepository.findById(entity.getProcessDefinitionId()).orElse(null);
-            ProcessInstanceListItemResponse dto = new ProcessInstanceListItemResponse();
-            dto.setId(entity.getId());
-            dto.setZeebeProcessInstanceKey(entity.getZeebeProcessInstanceKey());
-            dto.setProcessDefinitionId(entity.getProcessDefinitionId());
-            dto.setProcessKey(pd == null ? null : pd.getBpmnProcessId());
-            dto.setProcessName(pd == null ? null : pd.getName());
-            dto.setProcessVersion(entity.getProcessVersion());
-            dto.setBusinessKey(entity.getBusinessKey());
-            dto.setStatus(entity.getStatus());
-            dto.setStartedByType(entity.getStartedByType());
-            dto.setOpenIncidentCount(incidentCounts.getOrDefault(entity.getId(), 0L).intValue());
-            dto.setStartTime(entity.getStartTime());
-            dto.setEndTime(entity.getEndTime());
-            return dto;
-        });
-    }
+                // Step 2: Dispatch synchronous CancelProcessInstanceCommand to Zeebe
+                zeebeCommandService.cancelProcessInstance(instance.getZeebeProcessInstanceKey());
 
-    @Override
-    public ProcessInstanceDetailResponse getById(String environment, UUID id, Boolean includeVariables, Boolean includeActiveElements) {
-        // Step 1: load + scope-check
-        UUID environmentId = environmentResolver.resolve(environment);
-        ProcessInstanceEntity instance = loadOrThrow(environmentId, id);
-        assertReadAccess(instance);
-        ProcessDefinitionEntity pd = processDefinitionRepository.findById(instance.getProcessDefinitionId()).orElseThrow();
+                // Step 3: Update local entities state and cancel active locked jobs
+                instance.setStatus("terminated");
+                instance.setEndTime(Instant.now());
+                instance.setTerminateReason(request.getReason());
+                instance.setTerminatedBy(currentPrincipal().getId());
+                processInstanceRepository.save(instance);
 
-        ProcessInstanceDetailResponse response = new ProcessInstanceDetailResponse();
-        response.setId(instance.getId());
-        response.setZeebeProcessInstanceKey(instance.getZeebeProcessInstanceKey());
-        response.setProcessDefinitionId(instance.getProcessDefinitionId());
-        response.setProcessKey(pd.getBpmnProcessId());
-        response.setProcessName(pd.getName());
-        response.setProcessVersion(instance.getProcessVersion());
-        response.setBusinessKey(instance.getBusinessKey());
-        response.setStatus(instance.getStatus());
-        response.setStartedByType(instance.getStartedByType());
-        response.setStartTime(instance.getStartTime());
-        response.setEndTime(instance.getEndTime());
-        response.setTerminateReason(instance.getTerminateReason());
+                entityManager.createNativeQuery(
+                                "UPDATE jobs SET status='failed' WHERE process_instance_id = :id AND status IN ('pending','locked')")
+                                .setParameter("id", id).executeUpdate();
+                entityManager.createNativeQuery(
+                                "UPDATE incidents SET status='resolved', resolution_note='Instance terminated' " +
+                                                "WHERE process_instance_id = :id AND status = 'open'")
+                                .setParameter("id", id).executeUpdate();
 
-        // Step 2: active elements — from the shadow table, not Zeebe
-        if (Boolean.TRUE.equals(includeActiveElements)) {
-            response.setActiveElements(processInstanceElementRepository.findByProcessInstanceIdAndState(id, "active"));
-            response.setActiveJobs(jobRepository.findByProcessInstanceIdAndStatusIn(id, List.of("pending", "locked")));
+                // Step 4: Write cancellation event into system audit logs
+                writeAuditLog("instance.terminate", "process_instance", id.toString(),
+                                Map.of("status", "running"), Map.of("status", "terminated"), request.getReason());
+
+                return toBasicResponse(instance);
         }
 
-        // Step 3: variables — from the shadow table, client merges by scope if needed
-        if (Boolean.TRUE.equals(includeVariables)) {
-            response.setVariables(processInstanceVariableRepository.findByProcessInstanceId(id));
+        @Override
+        public ProcessInstanceHistoryResponse getHistory(String environment, UUID id) {
+                UUID environmentId = resolveEnvironmentId(environment);
+
+                // Step 1: Load process instance entity
+                ProcessInstanceEntity instance = processInstanceRepository.findByIdAndEnvironmentId(id, environmentId)
+                                .orElseThrow(() -> BusinessException.of(ErrorCode.INSTANCE_NOT_FOUND));
+                ProcessDefinitionEntity processDefinition = processDefinitionRepository
+                                .findById(instance.getProcessDefinitionId()).orElse(null);
+
+                // Step 2: Build detailed history payload
+                ProcessInstanceHistoryResponse dto = new ProcessInstanceHistoryResponse();
+                dto.setInstanceId(instance.getId());
+                dto.setProcessKey(processDefinition == null ? null : processDefinition.getBpmnProcessId());
+                dto.setBusinessKey(instance.getBusinessKey());
+                dto.setStartTime(instance.getStartTime() != null ? instance.getStartTime().atOffset(ZoneOffset.UTC)
+                                : null);
+                dto.setEndTime(instance.getEndTime() != null ? instance.getEndTime().atOffset(ZoneOffset.UTC) : null);
+                dto.setStatus(instance.getStatus());
+
+                // Step 3: Map element history list
+                List<ProcessInstanceHistoryResponse.ElementHistoryItem> elementHistory = elementRepository
+                                .findByProcessInstanceIdOrderByEnteredAtAsc(id).stream()
+                                .map(e -> ProcessInstanceHistoryResponse.ElementHistoryItem.builder()
+                                                .elementInstanceKey(e.getElementInstanceKey())
+                                                .elementId(e.getElementId())
+                                                .elementName(e.getElementName() != null ? e.getElementName() : "")
+                                                .elementType(e.getElementType())
+                                                .state(e.getState())
+                                                .enteredAt(e.getEnteredAt() != null
+                                                                ? e.getEnteredAt().atOffset(ZoneOffset.UTC)
+                                                                : null)
+                                                .exitedAt(e.getExitedAt() != null
+                                                                ? e.getExitedAt().atOffset(ZoneOffset.UTC)
+                                                                : null)
+                                                .build())
+                                .toList();
+                dto.setElementHistory(elementHistory);
+
+                // Step 4: Map variable updates from system audit trail
+                @SuppressWarnings("unchecked")
+                List<Object[]> rawVariableHistory = (List<Object[]>) entityManager.createNativeQuery(
+                                "SELECT variable_name, before_state, after_state, reason, created_at " +
+                                                "FROM audit_logs WHERE resource_type='process_instance' AND resource_id=:id "
+                                                +
+                                                "AND action='instance.variable_update' ORDER BY created_at ASC")
+                                .setParameter("id", id.toString()).getResultList();
+                List<ProcessInstanceHistoryResponse.VariableHistoryItem> variableHistory = rawVariableHistory.stream()
+                                .map(row -> {
+                                        Map<String, Object> before = row[1] != null
+                                                        ? objectMapper.convertValue(row[1], Map.class)
+                                                        : Map.of();
+                                        Map<String, Object> after = row[2] != null
+                                                        ? objectMapper.convertValue(row[2], Map.class)
+                                                        : Map.of();
+                                        UserEntity user = row[3] != null
+                                                        ? entityManager.find(UserEntity.class, (UUID) row[3])
+                                                        : null;
+                                        return ProcessInstanceHistoryResponse.VariableHistoryItem.builder()
+                                                        .variableName((String) row[0])
+                                                        .oldValue(before.get("value"))
+                                                        .newValue(after.get("value"))
+                                                        .changeReason((String) row[3])
+                                                        .changedBy(user != null ? user.getDisplayName() : "System")
+                                                        .changedAt(
+                                                                        row[4] != null ? ((java.sql.Timestamp) row[4])
+                                                                                        .toInstant()
+                                                                                        .atOffset(ZoneOffset.UTC)
+                                                                                        : null)
+                                                        .build();
+                                })
+                                .toList();
+                dto.setVariableHistory(variableHistory);
+
+                // Step 5: Map resolved incident logs
+                @SuppressWarnings("unchecked")
+                List<Object[]> rawIncidentHistory = (List<Object[]>) entityManager.createNativeQuery(
+                                "SELECT id, incident_type, incident_message, status, retry_attempts, resolved_at, resolution_note "
+                                                +
+                                                "FROM incidents WHERE process_instance_id = :id ORDER BY created_at ASC")
+                                .setParameter("id", id).getResultList();
+                List<ProcessInstanceHistoryResponse.IncidentHistoryItem> incidentHistory = rawIncidentHistory.stream()
+                                .map(row -> ProcessInstanceHistoryResponse.IncidentHistoryItem.builder()
+                                                .incidentId((UUID) row[0])
+                                                .incidentType((String) row[1])
+                                                .incidentMessage(row[2] != null ? (String) row[2] : "")
+                                                .status((String) row[3])
+                                                .retryAttempts(((Number) row[4]).intValue())
+                                                .resolvedAt(row[5] != null
+                                                                ? ((java.sql.Timestamp) row[5]).toInstant()
+                                                                                .atOffset(ZoneOffset.UTC)
+                                                                : null)
+                                                .resolutionNote((String) row[6])
+                                                .build())
+                                .toList();
+                dto.setIncidentHistory(incidentHistory);
+
+                // Step 6: Map administrator activities
+                @SuppressWarnings("unchecked")
+                List<Object[]> rawAdminActions = (List<Object[]>) entityManager.createNativeQuery(
+                                "SELECT action, resource_name, actor_user_id, created_at, reason FROM audit_logs " +
+                                                "WHERE resource_type='process_instance' AND resource_id=:id " +
+                                                "AND action != 'instance.variable_update' ORDER BY created_at ASC")
+                                .setParameter("id", id.toString()).getResultList();
+                List<ProcessInstanceHistoryResponse.AdminActionItem> adminActions = rawAdminActions.stream()
+                                .map(row -> {
+                                        UserEntity user = row[2] != null
+                                                        ? entityManager.find(UserEntity.class, (UUID) row[2])
+                                                        : null;
+                                        return ProcessInstanceHistoryResponse.AdminActionItem.builder()
+                                                        .action((String) row[0])
+                                                        .description((String) row[1])
+                                                        .performedBy(user != null ? user.getDisplayName() : "System")
+                                                        .performedAt(
+                                                                        row[3] != null ? ((java.sql.Timestamp) row[3])
+                                                                                        .toInstant()
+                                                                                        .atOffset(ZoneOffset.UTC)
+                                                                                        : null)
+                                                        .reason((String) row[4])
+                                                        .build();
+                                })
+                                .toList();
+                dto.setAdminActions(adminActions);
+
+                return dto;
         }
 
-        // Step 4: open incidents
-        response.setOpenIncidents(incidentRepository.findByProcessInstanceIdAndStatus(id, "open"));
+        @Override
+        @Transactional
+        public Map<String, Object> updateVariable(String environment, UUID id, UpdateVariableRequest request) {
+                UUID environmentId = resolveEnvironmentId(environment);
 
-        return response;
-    }
+                // Step 1: Load and verify definition is active
+                ProcessInstanceEntity instance = processInstanceRepository.findByIdAndEnvironmentId(id, environmentId)
+                                .orElseThrow(() -> BusinessException.of(ErrorCode.INSTANCE_NOT_FOUND));
+                if (!List.of("running", "suspended").contains(instance.getStatus())) {
+                        throw BusinessException.of(ErrorCode.INSTANCE_ALREADY_ENDED);
+                }
 
-    @Override
-    @Transactional
-    public ProcessInstanceResponse suspend(String environment, UUID id) {
-        // Step 1: load, scope-check, validate state
-        UUID environmentId = environmentResolver.resolve(environment);
-        ProcessInstanceEntity instance = loadOrThrow(environmentId, id);
-        assertWriteAccess(instance);
-        if (!"running".equals(instance.getStatus())) {
-            throw BusinessException.of(ErrorCode.INSTANCE_NOT_RUNNING, "Instance is not running");
+                // Step 2: Enforce mandatory two-step confirmation
+                if (!Boolean.TRUE.equals(request.getConfirm())) {
+                        throw BusinessException.of(ErrorCode.CONFIRMATION_REQUIRED);
+                }
+
+                // Step 3: Map prior variables states
+                long scopeKey = request.getScopeElementInstanceKey() == null
+                                ? instance.getZeebeProcessInstanceKey()
+                                : request.getScopeElementInstanceKey();
+                Object oldValue = variableRepository
+                                .findByProcessInstanceIdAndVariableNameAndScopeElementInstanceKey(id,
+                                                request.getVariableName(),
+                                                scopeKey)
+                                .map(ProcessInstanceVariableEntity::getCurrentValue)
+                                .orElse(null);
+
+                // Step 4: Dispatch the SetVariables command to Zeebe
+                zeebeCommandService.setVariables(scopeKey, Map.of(request.getVariableName(), request.getNewValue()),
+                                request.getScopeElementInstanceKey() != null);
+
+                // Step 5: Write the modification event into audit logs
+                writeAuditLog("instance.variable_update", "process_instance", id.toString(),
+                                Map.of("value", oldValue == null ? Map.of() : oldValue),
+                                Map.of("value", request.getNewValue(), "variableName", request.getVariableName()),
+                                request.getReason());
+
+                return Map.of("variable_name", request.getVariableName(), "old_value",
+                                oldValue == null ? Map.of() : oldValue,
+                                "new_value", request.getNewValue(), "changed_at", Instant.now().toString());
         }
 
-        // Step 2: platform-only status change — no Zeebe call, per DB spec section 3.3
-        instance.setStatus("suspended");
-        processInstanceRepository.save(instance);
+        @Override
+        @Transactional
+        public Map<String, Object> moveToken(String environment, UUID id, MoveTokenRequest request) {
+                UUID environmentId = resolveEnvironmentId(environment);
 
-        // Step 3: flag the instance in the Job Gateway's suspend registry so dispatch skips it
-        cacheService.set(SUSPEND_REGISTRY_PREFIX + instance.getZeebeProcessInstanceKey(), true, Duration.ofDays(30));
+                // Step 1: Load and verify targeted instance is active
+                ProcessInstanceEntity instance = processInstanceRepository.findByIdAndEnvironmentId(id, environmentId)
+                                .orElseThrow(() -> BusinessException.of(ErrorCode.INSTANCE_NOT_FOUND));
+                if (!List.of("running", "suspended", "incident").contains(instance.getStatus())) {
+                        throw BusinessException.of(ErrorCode.INSTANCE_ALREADY_ENDED);
+                }
 
-        // Step 4: audit log
-        auditLogWriter.write(environmentId, "instance.suspend", "process_instance", id.toString(), instance.getBusinessKey(),
-            Map.of("status", "running"), Map.of("status", "suspended"), null);
+                // Step 2: Enforce two-step confirmation
+                if (!Boolean.TRUE.equals(request.getConfirm())) {
+                        throw BusinessException.of(ErrorCode.CONFIRMATION_REQUIRED);
+                }
 
-        return toResponse(instance, null);
-    }
+                // Step 3: Validate element instance exits and is active
+                ProcessInstanceElementEntity sourceElement = elementRepository
+                                .findByProcessInstanceIdAndElementInstanceKeyAndState(id,
+                                                request.getFromElementInstanceKey(), "active")
+                                .orElseThrow(() -> BusinessException.of(ErrorCode.ELEMENT_INSTANCE_NOT_FOUND));
 
-    @Override
-    @Transactional
-    public ProcessInstanceResponse resume(String environment, UUID id) {
-        // Step 1: load, scope-check, validate state
-        UUID environmentId = environmentResolver.resolve(environment);
-        ProcessInstanceEntity instance = loadOrThrow(environmentId, id);
-        assertWriteAccess(instance);
-        if (!"suspended".equals(instance.getStatus())) {
-            throw BusinessException.of(ErrorCode.INSTANCE_NOT_RUNNING, "Instance is not suspended");
+                // Step 4: Confirm targets are valid for the active BPMN version
+                ProcessDefinitionVersionEntity version = versionRepository
+                                .findByProcessDefinitionIdAndVersionNumber(instance.getProcessDefinitionId(),
+                                                instance.getProcessVersion())
+                                .orElseThrow(() -> BusinessException.of(ErrorCode.VERSION_NOT_FOUND));
+                boolean targetExists = version.getBpmnContent().contains("id=\"" + request.getToElementId() + "\"");
+                if (!targetExists) {
+                        throw BusinessException.of(ErrorCode.INVALID_TARGET_ELEMENT);
+                }
+
+                // Step 5: Dispatch ModifyProcessInstanceCommand to Zeebe broker
+                boolean cancelCurrent = request.getCancelCurrentToken() == null || request.getCancelCurrentToken();
+                zeebeCommandService.modifyProcessInstance(instance.getZeebeProcessInstanceKey(),
+                                request.getToElementId(),
+                                cancelCurrent ? request.getFromElementInstanceKey() : null);
+
+                // Step 6: Save move record tracking entity
+                InstanceTokenMoveEntity move = new InstanceTokenMoveEntity();
+                move.setProcessInstanceId(id);
+                move.setFromElementInstanceKey(request.getFromElementInstanceKey());
+                move.setFromElementId(request.getFromElementId());
+                move.setFromElementName(sourceElement.getElementName());
+                move.setToElementId(request.getToElementId());
+                move.setMoveReason(request.getReason());
+                move.setMovedBy(currentPrincipal().getId());
+                move.setMovedAt(Instant.now());
+                tokenMoveRepository.save(move);
+
+                // Step 7: Log events into the system audit trail
+                writeAuditLog("instance.token_move", "process_instance", id.toString(),
+                                Map.of("from_element_id", request.getFromElementId()),
+                                Map.of("to_element_id", request.getToElementId()), request.getReason());
+
+                return Map.of("instance_id", id, "from_element_instance_key", request.getFromElementInstanceKey(),
+                                "from_element_id", request.getFromElementId(), "to_element_id",
+                                request.getToElementId(),
+                                "moved_at", move.getMovedAt().toString());
         }
 
-        // Step 2: platform-only status change
-        instance.setStatus("running");
-        processInstanceRepository.save(instance);
+        // -------------------------------------------------------------------------------
+        // Private helpers
+        // -------------------------------------------------------------------------------
 
-        // Step 3: remove the suspend flag so the Job Gateway resumes dispatching
-        cacheService.evict(SUSPEND_REGISTRY_PREFIX + instance.getZeebeProcessInstanceKey());
-
-        // Step 4: audit log
-        auditLogWriter.write(environmentId, "instance.resume", "process_instance", id.toString(), instance.getBusinessKey(),
-            Map.of("status", "suspended"), Map.of("status", "running"), null);
-
-        return toResponse(instance, null);
-    }
-
-    @Override
-    @Transactional
-    public ProcessInstanceResponse terminate(String environment, UUID id, TerminateProcessInstanceRequest request) {
-        // Step 1: load, scope-check, validate state
-        UUID environmentId = environmentResolver.resolve(environment);
-        ProcessInstanceEntity instance = loadOrThrow(environmentId, id);
-        assertWriteAccess(instance);
-        if (List.of("completed", "terminated").contains(instance.getStatus())) {
-            throw BusinessException.of(ErrorCode.INSTANCE_ALREADY_ENDED, "Instance already ended");
+        private UUID resolveEnvironmentId(String environmentName) {
+                // Step 1: Query targeted environment ID using SQL query
+                return (UUID) entityManager.createNativeQuery("SELECT id FROM environments WHERE name = :name")
+                                .setParameter("name", environmentName).getSingleResult();
         }
 
-        // Step 2: cancel on Zeebe
-        zeebeCommandService.cancelProcessInstance(instance.getZeebeProcessInstanceKey());
-
-        // Step 3: notify active workers so they discard results for now-dead jobs
-        boolean notify = request.getNotifyActiveWorkers() == null || request.getNotifyActiveWorkers();
-        if (notify) {
-            jobRepository.findByProcessInstanceIdAndStatusIn(id, List.of("locked")).forEach(job ->
-                kafkaProducerService.publishRaw("platform.job.terminated-notice", job.getZeebeJobKey().toString(),
-                    writeJson(Map.of("instanceId", id, "jobId", job.getId(), "event", "instance.terminated"))));
+        private long countOpenIncidents(UUID processInstanceId) {
+                // Step 1: Count active incidents linked to this process instance ID
+                return ((Number) entityManager.createNativeQuery(
+                                "SELECT COUNT(*) FROM incidents WHERE process_instance_id = :id AND status = 'open'")
+                                .setParameter("id", processInstanceId).getSingleResult()).longValue();
         }
 
-        // Step 4: update platform DB
-        instance.setStatus("terminated");
-        instance.setEndTime(OffsetDateTime.now());
-        instance.setTerminateReason(request.getReason());
-        CurrentUser currentUser = authContextService.getCurrentUser().orElse(null);
-        instance.setTerminatedBy(currentUser == null ? null : currentUser.getId());
-        processInstanceRepository.save(instance);
-        jobRepository.bulkFailPendingAndLockedByProcessInstanceId(id);
-        incidentRepository.bulkResolveOpenByProcessInstanceId(id, "Instance terminated");
+        private ProcessInstanceListItemResponse toListItemResponse(ProcessInstanceEntity entity) {
+                // Step 1: Map fields and fetch started by display name
+                ProcessDefinitionEntity pd = processDefinitionRepository.findById(entity.getProcessDefinitionId())
+                                .orElse(null);
+                String startedByName = null;
+                if ("user".equals(entity.getStartedByType()) && entity.getStartedByUserId() != null) {
+                        UserEntity user = userRepository.findById(entity.getStartedByUserId()).orElse(null);
+                        startedByName = user == null ? null : user.getDisplayName();
+                } else if ("service".equals(entity.getStartedByType()) && entity.getStartedByServiceId() != null) {
+                        ServiceEntity service = serviceRepository.findById(entity.getStartedByServiceId()).orElse(null);
+                        startedByName = service == null ? null : service.getDisplayName();
+                }
 
-        // Step 5: audit log + domain event
-        auditLogWriter.write(environmentId, "instance.terminate", "process_instance", id.toString(), instance.getBusinessKey(),
-            Map.of("status", "running"), Map.of("status", "terminated"), request.getReason());
-        kafkaProducerService.publish(new ProcessInstanceTerminatedEvent(environmentId, id, request.getReason()));
-
-        return toResponse(instance, null);
-    }
-
-    @Override
-    public ProcessInstanceHistoryResponse getHistory(String environment, UUID id) {
-        // Step 1: load (allow already-ended instances) + scope-check
-        UUID environmentId = environmentResolver.resolve(environment);
-        ProcessInstanceEntity instance = loadOrThrow(environmentId, id);
-        assertReadAccess(instance);
-        ProcessDefinitionEntity pd = processDefinitionRepository.findById(instance.getProcessDefinitionId()).orElseThrow();
-
-        // Step 2: element history from the shadow table
-        var elementHistory = processInstanceElementRepository.findByProcessInstanceIdOrderByEnteredAtAsc(id);
-
-        // Step 3: variable history from audit_logs (only manual overrides are tracked as "history")
-        var variableHistory = auditLogRepository.findByResourceTypeAndResourceIdAndAction(
-            "process_instance", id.toString(), "instance.variable_update");
-
-        // Step 4: incident history
-        var incidentHistory = incidentRepository.findByProcessInstanceIdOrderByCreatedAtAsc(id);
-
-        // Step 5: admin actions (everything except variable updates, already covered above)
-        var adminActions = auditLogRepository.findByResourceTypeAndResourceIdAndActionNot(
-            "process_instance", id.toString(), "instance.variable_update");
-
-        // Step 6: assemble the response
-        ProcessInstanceHistoryResponse response = new ProcessInstanceHistoryResponse();
-        response.setInstanceId(id);
-        response.setProcessKey(pd.getBpmnProcessId());
-        response.setBusinessKey(instance.getBusinessKey());
-        response.setStartTime(instance.getStartTime());
-        response.setEndTime(instance.getEndTime());
-        response.setStatus(instance.getStatus());
-        response.setElementHistory(elementHistory);
-        response.setVariableHistory(variableHistory);
-        response.setIncidentHistory(incidentHistory);
-        response.setAdminActions(adminActions);
-        return response;
-    }
-
-    @Override
-    @Transactional
-    public Map<String, Object> updateVariable(String environment, UUID id, UpdateVariableRequest request) {
-        // Step 1: load, scope-check, validate state and confirmation
-        UUID environmentId = environmentResolver.resolve(environment);
-        ProcessInstanceEntity instance = loadOrThrow(environmentId, id);
-        assertWriteAccess(instance);
-        if (!List.of("running", "suspended").contains(instance.getStatus())) {
-            throw BusinessException.of(ErrorCode.INSTANCE_NOT_RUNNING, "Instance is not running or suspended");
-        }
-        if (!Boolean.TRUE.equals(request.getConfirm())) {
-            throw BusinessException.of(ErrorCode.CONFIRMATION_REQUIRED, "confirm=true is required for this operation");
+                // Step 2: Construct response DTO converting timestamps to OffsetDateTime
+                ProcessInstanceListItemResponse dto = new ProcessInstanceListItemResponse();
+                dto.setId(entity.getId());
+                dto.setZeebeProcessInstanceKey(entity.getZeebeProcessInstanceKey());
+                dto.setProcessDefinitionId(entity.getProcessDefinitionId());
+                dto.setProcessKey(pd == null ? null : pd.getBpmnProcessId());
+                dto.setProcessName(pd == null ? null : pd.getName());
+                dto.setProcessVersion(entity.getProcessVersion());
+                dto.setBusinessKey(entity.getBusinessKey());
+                dto.setStatus(entity.getStatus());
+                dto.setStartedByType(entity.getStartedByType());
+                dto.setStartedByName(startedByName);
+                dto.setOpenIncidentCount((int) countOpenIncidents(entity.getId()));
+                dto.setStartTime(entity.getStartTime() != null ? entity.getStartTime().atOffset(ZoneOffset.UTC) : null);
+                dto.setEndTime(entity.getEndTime() != null ? entity.getEndTime().atOffset(ZoneOffset.UTC) : null);
+                return dto;
         }
 
-        // Step 2: read the old value from the platform DB shadow table
-        long scopeKey = request.getScopeElementInstanceKey() != null
-        ? request.getScopeElementInstanceKey() : instance.getZeebeProcessInstanceKey();
-        Object oldValue = processInstanceVariableRepository
-        .findByProcessInstanceIdAndVariableNameAndScopeElementInstanceKey(id, request.getVariableName(), scopeKey)
-        .map(v -> readJson(v.getCurrentValue())).orElse(null);
-
-        // Step 3: dispatch SetVariablesCommand to Zeebe
-        boolean local = request.getScopeElementInstanceKey() != null;
-        zeebeCommandService.setVariables(scopeKey, Map.of(request.getVariableName(), request.getNewValue()), local);
-
-        // Step 4: write the audit log (Sync Consumer will later reconcile process_instance_variables)
-        auditLogWriter.write(environmentId, "instance.variable_update", "process_instance", id.toString(), instance.getBusinessKey(),
-            Map.of("value", oldValue), Map.of("value", request.getNewValue()), request.getReason());
-
-        return Map.of("variableName", request.getVariableName(), "oldValue", oldValue,
-            "newValue", request.getNewValue(), "changedAt", OffsetDateTime.now());
-    }
-
-    @Override
-    @Transactional
-    public Map<String, Object> moveToken(String environment, UUID id, MoveTokenRequest request) {
-        // Step 1: load, scope-check, validate state and confirmation
-        UUID environmentId = environmentResolver.resolve(environment);
-        ProcessInstanceEntity instance = loadOrThrow(environmentId, id);
-        assertWriteAccess(instance);
-        if (!List.of("running", "suspended", "incident").contains(instance.getStatus())) {
-            throw BusinessException.of(ErrorCode.INSTANCE_NOT_RUNNING, "Instance is not in a movable state");
-        }
-        if (!Boolean.TRUE.equals(request.getConfirm())) {
-            throw BusinessException.of(ErrorCode.CONFIRMATION_REQUIRED, "confirm=true is required for this operation");
+        private ProcessInstanceResponse toBasicResponse(ProcessInstanceEntity entity) {
+                // Step 1: Construct response DTO converting timestamps to OffsetDateTime
+                ProcessInstanceResponse dto = new ProcessInstanceResponse();
+                dto.setInstanceId(entity.getId());
+                dto.setZeebeProcessInstanceKey(entity.getZeebeProcessInstanceKey());
+                dto.setProcessDefinitionId(entity.getProcessDefinitionId());
+                dto.setProcessVersion(entity.getProcessVersion());
+                dto.setBusinessKey(entity.getBusinessKey());
+                dto.setStatus(entity.getStatus());
+                dto.setStartedByType(entity.getStartedByType());
+                dto.setStartTime(entity.getStartTime() != null ? entity.getStartTime().atOffset(ZoneOffset.UTC) : null);
+                return dto;
         }
 
-        // Step 2: validate the source element instance is currently active
-        var sourceElement = processInstanceElementRepository
-        .findByProcessInstanceIdAndElementInstanceKeyAndState(id, request.getFromElementInstanceKey(), "active")
-        .orElseThrow(() - > BusinessException.of(ErrorCode.ELEMENT_INSTANCE_NOT_FOUND,
-                "from_element_instance_key not found or not active"));
-
-        // Step 3: dispatch ModifyProcessInstanceCommand to Zeebe
-        boolean cancelCurrent = request.getCancelCurrentToken() == null || request.getCancelCurrentToken();
-        zeebeCommandService.modifyProcessInstance(instance.getZeebeProcessInstanceKey(), request.getToElementId(),
-            cancelCurrent ? request.getFromElementInstanceKey() : null);
-
-        // Step 4: record the token move in its dedicated audit table
-        CurrentUser currentUser = authContextService.requireCurrentUser();
-        InstanceTokenMoveEntity move = new InstanceTokenMoveEntity();
-        move.setProcessInstanceId(id);
-        move.setFromElementInstanceKey(request.getFromElementInstanceKey());
-        move.setFromElementId(request.getFromElementId());
-        move.setFromElementName(sourceElement.getElementName());
-        move.setToElementId(request.getToElementId());
-        move.setMoveReason(request.getReason());
-        move.setMovedBy(currentUser.getId());
-        move.setMovedAt(OffsetDateTime.now());
-        instanceTokenMoveRepository.save(move);
-
-        // Step 5: write the generic audit log too
-        auditLogWriter.write(environmentId, "instance.token_move", "process_instance", id.toString(), instance.getBusinessKey(),
-            Map.of("fromElementId", request.getFromElementId()), Map.of("toElementId", request.getToElementId()), request.getReason());
-
-        return Map.of("instanceId", id, "fromElementInstanceKey", request.getFromElementInstanceKey(),
-            "fromElementId", request.getFromElementId(), "toElementId", request.getToElementId(), "movedAt", move.getMovedAt());
-    }
-
-    // ---------------------------------------------------------------------------------
-    // Private helpers
-    // ---------------------------------------------------------------------------------
-
-    private ProcessInstanceEntity loadOrThrow(UUID environmentId, UUID id) {
-        return processInstanceRepository.findByIdAndEnvironmentId(id, environmentId)
-        .orElseThrow(() - > BusinessException.of(ErrorCode.INSTANCE_NOT_FOUND, "Process instance not found"));
-    }
-
-    private void assertReadAccess(ProcessInstanceEntity instance) {
-        ProcessDefinitionEntity pd = processDefinitionRepository.findById(instance.getProcessDefinitionId()).orElseThrow();
-        authContextService.getCurrentUser().ifPresent(u -> scopeGuard.assertInScope(u, pd.getOwnerTeamId()));
-    }
-
-    private void assertWriteAccess(ProcessInstanceEntity instance) {
-        ProcessDefinitionEntity pd = processDefinitionRepository.findById(instance.getProcessDefinitionId()).orElseThrow();
-        CurrentUser currentUser = authContextService.requireCurrentUser();
-        scopeGuard.assertInScope(currentUser, pd.getOwnerTeamId());
-    }
-
-    private ProcessInstanceResponse toResponse(ProcessInstanceEntity instance, String processKey) {
-        ProcessInstanceResponse response = new ProcessInstanceResponse();
-        response.setInstanceId(instance.getId());
-        response.setZeebeProcessInstanceKey(instance.getZeebeProcessInstanceKey());
-        response.setProcessKey(processKey);
-        response.setProcessDefinitionId(instance.getProcessDefinitionId());
-        response.setProcessVersion(instance.getProcessVersion());
-        response.setBusinessKey(instance.getBusinessKey());
-        response.setStatus(instance.getStatus());
-        response.setStartedByType(instance.getStartedByType());
-        response.setStartTime(instance.getStartTime());
-        return response;
-    }
-
-    private String writeJson(Object value) {
-        try {
-            return objectMapper.writeValueAsString(value);
+        private String toCamelCase(String snake) {
+                // Step 1: Map snake_case to camelCase
+                String[] parts = snake.split("_");
+                StringBuilder sb = new StringBuilder(parts[0]);
+                for (int i = 1; i < parts.length; i++) {
+                        sb.append(Character.toUpperCase(parts[i].charAt(0))).append(parts[i].substring(1));
+                }
+                return sb.toString();
         }
-        catch (Exception ex) {
-            throw BusinessException.of(ErrorCode.INTERNAL_ERROR, "Failed to serialize JSON payload");
-        }
-    }
 
-    private Object readJson(String json) {
-        try {
-            return json == null ? null : objectMapper.readValue(json, Object.class);
+        private void writeAuditLog(String action, String resourceType, String resourceId,
+                        Map<String, Object> before, Map<String, Object> after, String reason) {
+                // Step 1: Execute insert query to persist audit log record
+                entityManager.createNativeQuery(
+                                "INSERT INTO audit_logs (id, actor_type, actor_user_id, action, resource_type, resource_id, "
+                                                +
+                                                "before_state, after_state, reason, created_at) VALUES " +
+                                                "(gen_random_uuid(), 'user', :userId, :action, :resourceType, :resourceId, "
+                                                +
+                                                "CAST(:before AS jsonb), CAST(:after AS jsonb), :reason, now())")
+                                .setParameter("userId", currentPrincipal().getId())
+                                .setParameter("action", action)
+                                .setParameter("resourceType", resourceType)
+                                .setParameter("resourceId", resourceId)
+                                .setParameter("before", toJson(before))
+                                .setParameter("after", toJson(after))
+                                .setParameter("reason", reason)
+                                .executeUpdate();
         }
-        catch (Exception ex) {
-            return json;
+
+        private String toJson(Map<String, Object> map) {
+                // Step 1: Serialize Map payload to JSON string representation
+                if (map == null)
+                        return null;
+                try {
+                        return new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(map);
+                } catch (Exception e) {
+                        return "{}";
+                }
         }
-    }
+
+        private ScopedPrincipal currentPrincipal() {
+                // Step 1: Retrieve current active ScopedPrincipal context from security filter
+                // chain
+                return authContextService.getCurrentUser()
+                                .map(user -> (ScopedPrincipal) user)
+                                .orElseGet(() -> authContextService.requireCurrentServicePrincipal());
+        }
 }

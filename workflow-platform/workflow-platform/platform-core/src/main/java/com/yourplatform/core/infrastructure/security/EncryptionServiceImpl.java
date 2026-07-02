@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.infrastructure.security;
+package com.yourplatform.core.infrastructure.security;
 
 import com.yourplatform.core.common.exception.BusinessException;
 import com.yourplatform.core.common.exception.ErrorCode;

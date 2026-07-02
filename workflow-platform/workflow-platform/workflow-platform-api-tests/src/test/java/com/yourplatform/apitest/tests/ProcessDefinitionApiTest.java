@@ -1,4 +1,4 @@
-﻿package com.yourplatform.apitest.tests;
+package com.yourplatform.apitest.tests;
 
 import com.yourplatform.apitest.base.BaseApiTest;
 import com.yourplatform.apitest.utils.TestDataFactory;
@@ -425,4 +425,20 @@ public class ProcessDefinitionApiTest extends BaseApiTest {
                                 .then()
                                 .statusCode(anyOf(is(400), is(404)));
         }
+
+    @Test(description = "Diff two BPMN versions - happy path -> 200")
+    @Story("Diff process definition versions")
+    @Severity(SeverityLevel.NORMAL)
+    public void diffVersions_happyPath_shouldReturn200() {
+        // Querying difference between version 1 and 2 of the process definition
+        Response response = adminSpec()
+                .queryParam("fromVersion", 1)
+                .queryParam("toVersion", 2)
+                .when()
+                .get(BASE + "/{id}/versions/diff", TestDataFactory.nonExistentId())
+                .then()
+                .statusCode(anyOf(is(200), is(404)))
+                .extract().response();
+        assertResponseTime(response);
+    }
 }

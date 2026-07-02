@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.dashboard;
+package com.yourplatform.core.dashboard;
 
 import com.yourplatform.core.common.response.ApiResponse;
 import com.yourplatform.core.dashboard.dto.ExportReportRequest;

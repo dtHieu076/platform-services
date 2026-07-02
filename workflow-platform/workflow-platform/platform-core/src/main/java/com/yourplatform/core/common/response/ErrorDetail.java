@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.common.response;
+package com.yourplatform.core.common.response;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;

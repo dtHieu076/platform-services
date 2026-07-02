@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.user;
+package com.yourplatform.core.user;
 
 import com.yourplatform.core.infrastructure.security.AuthContextService;
 import com.yourplatform.core.systemconfig.SystemConfigEntity;
@@ -11,7 +11,9 @@ import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.Set;
 
-/** Default implementation of {@link SystemConfigStore}. */
+/**
+ * Default implementation of {@link SystemConfigStore}.
+ */
 @Component
 @RequiredArgsConstructor
 public class SystemConfigStoreImpl implements SystemConfigStore {
@@ -24,10 +26,10 @@ public class SystemConfigStoreImpl implements SystemConfigStore {
     @Override
     @Transactional
     public void saveGroup(String configGroup, Map<String, String> keyValues) {
-        // Step 1: resolve the updating user (best-effort, may be absent for system-initiated calls)
+        // Step 1: Resolve the updating user context from security context
         var currentUser = authContextService.getCurrentUser().orElse(null);
 
-        // Step 2: upsert each key/value pair, marking known secret keys
+        // Step 2: Upsert each key/value pair into database
         for (var entry : keyValues.entrySet()) {
             SystemConfigEntity entity = systemConfigRepository
                     .findByEnvironmentIdAndConfigGroupAndConfigKey(null, configGroup, entry.getKey())
@@ -37,8 +39,11 @@ public class SystemConfigStoreImpl implements SystemConfigStore {
             entity.setConfigKey(entry.getKey());
             entity.setPreviousValue(entity.getConfigValue());
             entity.setConfigValue(entry.getValue());
-            entity.setIsSecret(SECRET_KEYS.contains(entry.getKey()));
-            entity.setVersion((entity.getVersion() == null ? 0 : entity.getVersion()) + 1);
+
+            // Step 2.1: Call the correct Lombok boolean setter and increment primitive
+            // version
+            entity.setSecret(SECRET_KEYS.contains(entry.getKey()));
+            entity.setVersion(entity.getVersion() + 1);
             entity.setUpdatedBy(currentUser == null ? null : currentUser.getId());
             entity.setUpdatedAt(OffsetDateTime.now());
             systemConfigRepository.save(entity);

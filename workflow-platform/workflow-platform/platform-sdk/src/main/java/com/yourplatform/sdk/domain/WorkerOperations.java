@@ -1,4 +1,4 @@
-﻿package com.yourplatform.sdk.domain;
+package com.yourplatform.sdk.domain;
 
 import com.yourplatform.sdk.model.request.RegisterWorkerRequest;
 import com.yourplatform.sdk.model.response.RegisterWorkerResponse;

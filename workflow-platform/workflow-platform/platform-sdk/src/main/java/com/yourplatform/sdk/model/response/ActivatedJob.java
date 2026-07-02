@@ -1,4 +1,4 @@
-﻿package com.yourplatform.sdk.model.response;
+package com.yourplatform.sdk.model.response;
 
 import java.time.OffsetDateTime;
 import java.util.Map;

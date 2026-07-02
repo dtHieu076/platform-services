@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.webhook;
+package com.yourplatform.core.webhook;
 
 import com.yourplatform.core.common.environment.EnvironmentResolver;
 import com.yourplatform.core.common.exception.BusinessException;
@@ -17,10 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.UUID;
 
 /**
- * Implements UC-68 subscription management. The signing secret is stored
- * encrypted (two-way, via {@link EncryptionService}) rather than hashed,
- * since {@link com.yourplatform.core.webhook.WebhookDispatcher} needs the
- * plain value back to compute the HMAC signature on outbound deliveries.
+ * Service implementation for managing webhook subscription lifecycles.
  */
 @Service
 @RequiredArgsConstructor
@@ -37,52 +34,64 @@ public class WebhookServiceImpl implements WebhookService {
     @Override
     @Transactional
     public WebhookResponse create(String environment, CreateWebhookRequest request) {
-        // Step 1: resolve environment and generate a fresh signing secret
+        // Step 1: Resolve targeted environment context and fetch active user ID
         UUID environmentId = environmentResolver.resolve(environment);
         var currentUser = authContextService.requireCurrentUser();
+
+        // Step 2: Generate a fresh signing token using secure token generator
         String secret = secureTokenGenerator.generateRandomToken(SECRET_LENGTH);
 
-        // Step 2: persist, encrypting the secret at rest via the shared EncryptionService
+        // Step 3: Populate and save the webhook subscription entity encrypting the
+        // secret
         WebhookSubscriptionEntity entity = new WebhookSubscriptionEntity();
         entity.setEnvironmentId(environmentId);
         entity.setTargetUrl(request.getTargetUrl());
-        entity.setEventTypes(String.join(",", request.getEventTypes()));
+        entity.setEventTypes(request.getEventTypes());
         entity.setSecretEncrypted(encryptionService.encrypt(secret));
         entity.setScopeProcessDefinitionId(request.getScopeProcessDefinitionId());
         entity.setCreatedBy(currentUser.getId());
         entity.setActive(true);
         entity = webhookRepository.save(entity);
 
+        // Step 4: Map and return the mapped response DTO
         return toResponse(entity);
     }
 
     @Override
     public PageResponse<WebhookResponse> list(String environment, Integer page, Integer pageSize) {
-        // Step 1: resolve environment and query active subscriptions
+        // Step 1: Resolve targeted environment context UUID
         UUID environmentId = environmentResolver.resolve(environment);
+
+        // Step 2: Fetch paginated subscriptions matching the resolved environment ID
         var pageResult = webhookRepository.findByEnvironmentId(environmentId, PageRequest.of(page - 1, pageSize));
+
+        // Step 3: Map paginated database entities to response DTOs
         return PageResponse.fromPage(pageResult, this::toResponse);
     }
 
     @Override
     @Transactional
     public void delete(String environment, UUID id) {
-        // Step 1: resolve environment and load the subscription
+        // Step 1: Resolve targeted environment context UUID
         UUID environmentId = environmentResolver.resolve(environment);
+
+        // Step 2: Load targeted entity from database or throw validation exception if
+        // not found
         WebhookSubscriptionEntity entity = webhookRepository.findByIdAndEnvironmentId(id, environmentId)
                 .orElseThrow(() -> BusinessException.of(ErrorCode.VALIDATION_ERROR, "Webhook subscription not found"));
 
-        // Step 2: deactivate rather than hard-delete, preserving delivery log FK integrity
+        // Step 3: Apply active status update to soft-delete
         entity.setActive(false);
         webhookRepository.save(entity);
     }
 
     private WebhookResponse toResponse(WebhookSubscriptionEntity entity) {
+        // Step 1: Map fields from database entity directly to response DTO
         WebhookResponse dto = new WebhookResponse();
         dto.setId(entity.getId());
         dto.setTargetUrl(entity.getTargetUrl());
-        dto.setEventTypes(java.util.Arrays.asList(entity.getEventTypes().split(",")));
-        dto.setActive(entity.getActive());
+        dto.setEventTypes(entity.getEventTypes());
+        dto.setActive(entity.isActive());
         dto.setCreatedAt(entity.getCreatedAt());
         return dto;
     }

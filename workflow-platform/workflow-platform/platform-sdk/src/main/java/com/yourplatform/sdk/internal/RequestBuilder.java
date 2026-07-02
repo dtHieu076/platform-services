@@ -1,4 +1,4 @@
-﻿package com.yourplatform.sdk.internal;
+package com.yourplatform.sdk.internal;
 
 import java.net.URI;
 import java.net.URLEncoder;

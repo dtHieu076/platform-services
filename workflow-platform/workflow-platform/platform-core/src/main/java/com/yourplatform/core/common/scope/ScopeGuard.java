@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.common.scope;
+package com.yourplatform.core.common.scope;
 
 import com.yourplatform.core.common.exception.BusinessException;
 import com.yourplatform.core.common.exception.ErrorCode;

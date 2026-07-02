@@ -49,6 +49,7 @@ CREATE TABLE service_topic_permissions (
     id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     service_id    UUID           NOT NULL REFERENCES services(id),
     topic_id      UUID           NOT NULL REFERENCES topics(id),
+    granted_by    UUID,                                                 -- <-- BỔ SUNG
     granted_at    TIMESTAMPTZ    NOT NULL DEFAULT now(),
     revoked_at    TIMESTAMPTZ
 );
@@ -61,6 +62,7 @@ CREATE TABLE service_process_permissions (
     id                        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     service_id                UUID           NOT NULL REFERENCES services(id),
     process_definition_id     UUID           NOT NULL REFERENCES process_definitions(id),
+    granted_by                UUID,                                                 -- <-- BỔ SUNG
     granted_at                TIMESTAMPTZ    NOT NULL DEFAULT now(),
     revoked_at                TIMESTAMPTZ
 );

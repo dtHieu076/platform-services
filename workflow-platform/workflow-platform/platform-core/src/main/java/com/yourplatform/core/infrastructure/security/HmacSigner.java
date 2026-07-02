@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.infrastructure.security;
+package com.yourplatform.core.infrastructure.security;
 
 /** Signs outbound webhook payloads with HMAC-SHA256 (UC-68, BR-023). */
 public interface HmacSigner {

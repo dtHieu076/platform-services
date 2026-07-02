@@ -1,56 +1,44 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0"
-         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+<project 
+  xmlns="http://maven.apache.org/POM/4.0.0"
+         
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
-
   <parent>
     <groupId>com.yourplatform</groupId>
     <artifactId>workflow-platform</artifactId>
     <version>1.0.0-SNAPSHOT</version>
   </parent>
-
   <artifactId>platform-sdk-spring</artifactId>
   <packaging>jar</packaging>
   <name>platform-sdk-spring</name>
-  <description>Spring Boot auto-configuration for platform-sdk — lets any Spring Boot satellite service inject a ready-made PlatformClient bean via application.yml</description>
-
+  <description>Spring Boot auto-configuration for platform-sdk — lets any Spring Boot satellite service inject a ready-made WorkflowPlatformClient bean via application.yml</description>
   <dependencies>
     <dependency>
       <groupId>com.yourplatform</groupId>
       <artifactId>platform-sdk</artifactId>
     </dependency>
-
-    <!-- Autoconfigure machinery only — the consuming app brings its own Spring Boot version -->
+    <!-- Spring Boot Autoconfigure - changed to default compile scope to ensure proper local compilation -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-autoconfigure</artifactId>
-      <scope>provided</scope>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-configuration-processor</artifactId>
       <scope>provided</scope>
     </dependency>
-
     <dependency>
       <groupId>org.projectlombok</groupId>
       <artifactId>lombok</artifactId>
       <scope>provided</scope>
     </dependency>
-
-    <!-- Test -->
+    <!-- Test dependencies -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>
       <scope>test</scope>
     </dependency>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-autoconfigure</artifactId>
-      <scope>test</scope>
-    </dependency>
   </dependencies>
-
-  <!-- NO spring-boot-maven-plugin here — this module is a plain library jar, not an executable app. -->
 </project>

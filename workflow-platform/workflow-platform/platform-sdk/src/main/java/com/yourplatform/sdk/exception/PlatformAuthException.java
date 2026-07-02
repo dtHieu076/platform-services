@@ -1,4 +1,4 @@
-﻿package com.yourplatform.sdk.exception;
+package com.yourplatform.sdk.exception;
 
 import java.util.List;
 

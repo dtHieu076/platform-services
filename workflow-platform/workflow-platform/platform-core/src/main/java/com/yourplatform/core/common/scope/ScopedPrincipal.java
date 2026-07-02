@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.common.scope;
+package com.yourplatform.core.common.scope;
 
 import java.util.Set;
 import java.util.UUID;

@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.jobgateway;
+package com.yourplatform.core.jobgateway;
 
 import com.yourplatform.core.common.response.ApiResponse;
 import com.yourplatform.core.jobgateway.dto.CompleteJobRequest;

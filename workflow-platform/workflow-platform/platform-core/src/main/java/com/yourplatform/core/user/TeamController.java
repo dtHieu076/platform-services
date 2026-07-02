@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.user;
+package com.yourplatform.core.user;
 
 import com.yourplatform.core.common.response.ApiResponse;
 import com.yourplatform.core.common.response.PageResponse;

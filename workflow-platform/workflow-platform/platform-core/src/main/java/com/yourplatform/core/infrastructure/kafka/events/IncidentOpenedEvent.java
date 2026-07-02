@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.infrastructure.kafka.events;
+package com.yourplatform.core.infrastructure.kafka.events;
 
 import java.util.UUID;
 

@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.alert;
+package com.yourplatform.core.alert;
 
 import com.yourplatform.core.common.base.BaseEntity;
 import jakarta.persistence.Column;
@@ -11,29 +11,37 @@ import lombok.Setter;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-/** UC-56. metric_type computed entirely from Platform DB shadow tables (incident_count, ...). */
+/**
+ * Entity representing threshold-based alert rules.
+ */
 @Getter
 @Setter
 @Entity
 @Table(name = "alert_rules")
 public class AlertRuleEntity extends BaseEntity {
 
+    @Column(name = "environment_id", nullable = false)
+    private UUID environmentId;
+
     @Column(name = "name", nullable = false)
     private String name;
 
     @Column(name = "metric_type", nullable = false, length = 100)
-    private String metricType; // incident_count/instance_duration/task_pending_count/...
+    private String metricType;
 
-    @Column(name = "condition_operator", nullable = false, length = 20)
-    private String conditionOperator; // gt/lt/gte/lte/eq
+    @Column(name = "threshold_operator", nullable = false, length = 20)
+    private String thresholdOperator;
 
     @Column(name = "threshold_value", nullable = false)
-    private double thresholdValue;
+    private java.math.BigDecimal thresholdValue;
 
-    @Column(name = "scope_team_id")
-    private UUID scopeTeamId;
+    @Column(name = "window_minutes", nullable = false)
+    private Integer windowMinutes;
 
-    @Column(name = "notification_channel_id")
+    @Column(name = "owner_team_id")
+    private UUID ownerTeamId;
+
+    @Column(name = "notification_channel_id", nullable = false)
     private UUID notificationChannelId;
 
     @JdbcTypeCode(SqlTypes.JSON)

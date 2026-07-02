@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.job;
+package com.yourplatform.core.job;
 
 import com.yourplatform.core.common.environment.EnvironmentResolver;
 import com.yourplatform.core.common.response.PageResponse;
@@ -31,9 +31,9 @@ public class JobServiceImpl implements JobService {
 
     @Override
     public PageResponse<JobResponse> list(String environment, Integer page, Integer pageSize, List<String> status,
-        UUID topicId, String topicName, UUID processDefinitionId, UUID processInstanceId,
-        UUID lockedByServiceId, OffsetDateTime createdAfter, OffsetDateTime createdBefore,
-        String sortBy, String sortDir) {
+            UUID topicId, String topicName, UUID processDefinitionId, UUID processInstanceId,
+            UUID lockedByServiceId, OffsetDateTime createdAfter, OffsetDateTime createdBefore,
+            String sortBy, String sortDir) {
         // Step 1: resolve environment and scope
         UUID environmentId = environmentResolver.resolve(environment);
         CurrentUser currentUser = authContextService.requireCurrentUser();
@@ -47,23 +47,23 @@ public class JobServiceImpl implements JobService {
         if (scopeTeamIds != null) {
             List<UUID> allowedProcessIds = processDefinitionRepository.findIdsByOwnerTeamIdIn(scopeTeamIds);
             List<UUID> allowedInstanceIds = jobRepository.findInstanceIdsByProcessDefinitionIdIn(allowedProcessIds);
-            spec = spec.and((root, query, cb) - > root.get("processInstanceId").in(allowedInstanceIds));
+            spec = spec.and((root, query, cb) -> root.get("processInstanceId").in(allowedInstanceIds));
         }
         if (topicId != null) {
             UUID t = topicId;
-            spec = spec.and((root, query, cb) - > cb.equal(root.get("topicId"), t));
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("topicId"), t));
         }
         if (processInstanceId != null) {
-            spec = spec.and((root, query, cb) - > cb.equal(root.get("processInstanceId"), processInstanceId));
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("processInstanceId"), processInstanceId));
         }
         if (lockedByServiceId != null) {
-            spec = spec.and((root, query, cb) - > cb.equal(root.get("lockedByServiceId"), lockedByServiceId));
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("lockedByServiceId"), lockedByServiceId));
         }
         if (createdAfter != null) {
-            spec = spec.and((root, query, cb) - > cb.greaterThanOrEqualTo(root.get("createdAt"), createdAfter));
+            spec = spec.and((root, query, cb) -> cb.greaterThanOrEqualTo(root.get("createdAt"), createdAfter));
         }
         if (createdBefore != null) {
-            spec = spec.and((root, query, cb) - > cb.lessThanOrEqualTo(root.get("createdAt"), createdBefore));
+            spec = spec.and((root, query, cb) -> cb.lessThanOrEqualTo(root.get("createdAt"), createdBefore));
         }
 
         // Step 4: execute paginated query and map to response DTOs (repository enriches topic/service names via projection)

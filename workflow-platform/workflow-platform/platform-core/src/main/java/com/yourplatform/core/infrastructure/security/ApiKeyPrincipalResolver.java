@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.infrastructure.security;
+package com.yourplatform.core.infrastructure.security;
 
 /**
  * Resolves a raw "X-Api-Key" header value into a {@link CurrentServicePrincipal}.

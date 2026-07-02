@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.common.response;
+package com.yourplatform.core.common.response;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.AllArgsConstructor;

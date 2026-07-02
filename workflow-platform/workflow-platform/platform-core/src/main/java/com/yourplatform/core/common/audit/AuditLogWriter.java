@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.common.audit;
+package com.yourplatform.core.common.audit;
 
 import java.util.UUID;
 

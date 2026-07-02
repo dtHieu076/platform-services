@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.infrastructure.zeebe.dto;
+package com.yourplatform.core.infrastructure.zeebe.dto;
 
 import java.time.Instant;
 import java.util.Map;

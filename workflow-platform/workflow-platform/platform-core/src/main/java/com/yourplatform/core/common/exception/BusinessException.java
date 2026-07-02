@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.common.exception;
+package com.yourplatform.core.common.exception;
 
 import lombok.Getter;
 

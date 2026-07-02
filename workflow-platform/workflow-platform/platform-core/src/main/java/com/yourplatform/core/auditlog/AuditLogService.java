@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.auditlog;
+package com.yourplatform.core.auditlog;
 
 import com.yourplatform.core.auditlog.dto.AuditLogResponse;
 import com.yourplatform.core.common.response.PageResponse;

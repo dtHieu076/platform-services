@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.webhook;
+package com.yourplatform.core.webhook;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

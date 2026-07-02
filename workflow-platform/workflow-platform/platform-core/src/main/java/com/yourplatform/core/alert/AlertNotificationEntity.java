@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.alert;
+package com.yourplatform.core.alert;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -24,15 +24,18 @@ public class AlertNotificationEntity {
     @Column(name = "alert_rule_id", nullable = false)
     private UUID alertRuleId;
 
-    @Column(name = "triggered_value")
-    private Double triggeredValue;
+    @Column(name = "triggered_value", nullable = false)
+    private java.math.BigDecimal triggeredValue;
 
-    @Column(name = "status", nullable = false, length = 50)
-    private String status; // sent/failed
+    @Column(name = "message", columnDefinition = "TEXT")
+    private String message;
+
+    @Column(name = "sent_successfully", nullable = false)
+    private boolean sentSuccessfully;
 
     @Column(name = "error_message", columnDefinition = "TEXT")
     private String errorMessage;
 
-    @Column(name = "sent_at", nullable = false)
-    private Instant sentAt;
+    @Column(name = "triggered_at", nullable = false)
+    private Instant triggeredAt;
 }

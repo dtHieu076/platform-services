@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.infrastructure.sync;
+package com.yourplatform.core.infrastructure.sync;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;

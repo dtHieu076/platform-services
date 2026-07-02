@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.backgroundjob;
+package com.yourplatform.core.backgroundjob;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

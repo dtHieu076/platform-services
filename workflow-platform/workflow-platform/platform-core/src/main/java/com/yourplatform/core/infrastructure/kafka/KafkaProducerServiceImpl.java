@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.infrastructure.kafka;
+package com.yourplatform.core.infrastructure.kafka;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yourplatform.core.infrastructure.kafka.events.DomainEvent;

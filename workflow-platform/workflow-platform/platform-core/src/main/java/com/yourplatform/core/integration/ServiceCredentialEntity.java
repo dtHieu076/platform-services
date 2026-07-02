@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.integration;
+package com.yourplatform.core.integration;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

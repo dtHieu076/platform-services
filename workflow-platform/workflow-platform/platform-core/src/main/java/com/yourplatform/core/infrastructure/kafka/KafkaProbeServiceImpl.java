@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.infrastructure.kafka;
+package com.yourplatform.core.infrastructure.kafka;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

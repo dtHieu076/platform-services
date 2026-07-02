@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.dashboard.dto;
+package com.yourplatform.core.dashboard.dto;
 
 import lombok.*;
 import java.math.BigDecimal;

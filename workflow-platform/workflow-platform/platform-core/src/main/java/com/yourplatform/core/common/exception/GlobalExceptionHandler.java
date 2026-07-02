@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.common.exception;
+package com.yourplatform.core.common.exception;
 
 import com.yourplatform.core.common.response.ApiResponse;
 import io.grpc.StatusRuntimeException;

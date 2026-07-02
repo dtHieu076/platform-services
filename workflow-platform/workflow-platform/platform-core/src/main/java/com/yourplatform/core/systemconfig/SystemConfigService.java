@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.systemconfig;
+package com.yourplatform.core.systemconfig;
 
 import com.yourplatform.core.systemconfig.dto.ExportConfigRequest;
 import com.yourplatform.core.systemconfig.dto.ExportConfigResponse;

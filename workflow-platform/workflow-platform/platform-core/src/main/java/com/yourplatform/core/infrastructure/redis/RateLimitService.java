@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.infrastructure.redis;
+package com.yourplatform.core.infrastructure.redis;
 
 /** Token-bucket based rate limiter used to enforce per-service throughput/concurrency limits (UC-40). */
 public interface RateLimitService {

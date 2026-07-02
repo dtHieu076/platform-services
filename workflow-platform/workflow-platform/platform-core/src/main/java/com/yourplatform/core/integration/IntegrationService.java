@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.integration;
+package com.yourplatform.core.integration;
 
 import com.yourplatform.core.common.response.PageResponse;
 import com.yourplatform.core.integration.dto.CredentialResponse;

@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.infrastructure.security;
+package com.yourplatform.core.infrastructure.security;
 
 /**
  * Two-way symmetric encryption for secrets that must be readable again by

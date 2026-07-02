@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.infrastructure.report;
+package com.yourplatform.core.infrastructure.report;
 
 import com.yourplatform.core.common.exception.BusinessException;
 import com.yourplatform.core.common.exception.ErrorCode;

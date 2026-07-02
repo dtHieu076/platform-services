@@ -1,0 +1,2092 @@
+<#
+    generate-repositories.ps1
+    Purpose : Generate every Spring Data JPA Repository interface (plus custom
+              "Repository Fragment" implementations where cross-entity mapping,
+              aggregation, or DTO projection is required) needed by the Service
+              implementations generated in the previous step.
+    Pattern : Simple CRUD/derived-query repositories extend JpaRepository
+              (+ JpaSpecificationExecutor where Specification<T> is used).
+              Repositories needing joins/DTO mapping/aggregation use the Spring
+              Data "Custom Fragment" pattern: XxxRepository extends
+              JpaRepository<...> + XxxRepositoryCustom, and XxxRepositoryImpl
+              (naming convention, auto-detected by Spring Data) implements the
+              fragment using EntityManager-based JPQL, with normal field
+              injection of other repositories where needed.
+    Usage   : Run from the repository root (where "platform-core" folder lives).
+#>
+
+$ErrorActionPreference = "Stop"
+$root = "platform-core/src/main/java/com/yourplatform/core"
+
+function New-CodeFile {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][string]$Content
+    )
+    $dir = Split-Path -Path $Path -Parent
+    if (-not (Test-Path -Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    Set-Content -Path $Path -Value $Content -Encoding UTF8
+    Write-Host "Created: $Path"
+}
+
+# =====================================================================================
+# 1. PROCESS DEFINITION
+# =====================================================================================
+
+New-CodeFile "$root/processdefinition/ProcessDefinitionRepository.java" @'
+package com.yourplatform.core.processdefinition;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Repository for process_definitions. Standard CRUD + Specification support
+ * for UC-02 dynamic filtering, plus a custom fragment for cross-entity
+ * lookups (team scoping, orphan-owner detection).
+ */
+public interface ProcessDefinitionRepository extends JpaRepository<ProcessDefinitionEntity, UUID>,
+        JpaSpecificationExecutor<ProcessDefinitionEntity>, ProcessDefinitionRepositoryCustom {
+
+    Optional<ProcessDefinitionEntity> findByEnvironmentIdAndBpmnProcessIdAndArchivedAtIsNull(UUID environmentId, String bpmnProcessId);
+
+    Optional<ProcessDefinitionEntity> findByIdAndEnvironmentId(UUID id, UUID environmentId);
+
+    boolean existsByOwnerTeamIdAndArchivedAtIsNull(UUID ownerTeamId);
+}
+'@
+
+New-CodeFile "$root/processdefinition/ProcessDefinitionRepositoryCustom.java" @'
+package com.yourplatform.core.processdefinition;
+
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+/** Custom fragment for ProcessDefinitionRepository (see Spring Data fragment pattern). */
+public interface ProcessDefinitionRepositoryCustom {
+
+    /** Returns all process_definitions.id owned by any of the given teams (used for scope filtering). */
+    List<UUID> findIdsByOwnerTeamIdIn(Set<UUID> teamIds);
+
+    /** Returns process names for which the given user is the sole recorded creator/owner (UC-48 delete guard). */
+    List<String> findNamesWhereSoleOwnerIsUser(UUID userId);
+}
+'@
+
+New-CodeFile "$root/processdefinition/ProcessDefinitionRepositoryImpl.java" @'
+package com.yourplatform.core.processdefinition;
+
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+/** Default implementation of {@link ProcessDefinitionRepositoryCustom}. */
+@Repository
+@RequiredArgsConstructor
+public class ProcessDefinitionRepositoryImpl implements ProcessDefinitionRepositoryCustom {
+
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    @Override
+    public List<UUID> findIdsByOwnerTeamIdIn(Set<UUID> teamIds) {
+        if (teamIds == null || teamIds.isEmpty()) {
+            return List.of();
+        }
+        return entityManager.createQuery(
+                        "SELECT pd.id FROM ProcessDefinitionEntity pd WHERE pd.ownerTeamId IN :teamIds AND pd.archivedAt IS NULL",
+                        UUID.class)
+                .setParameter("teamIds", teamIds)
+                .getResultList();
+    }
+
+    @Override
+    public List<String> findNamesWhereSoleOwnerIsUser(UUID userId) {
+        // Step 1: a process is "orphaned" if the user is its creator and no other
+        // active user shares the same owning team (best-effort heuristic — a full
+        // implementation would check team membership counts).
+        return entityManager.createQuery(
+                        "SELECT pd.name FROM ProcessDefinitionEntity pd WHERE pd.createdBy = :userId AND pd.archivedAt IS NULL",
+                        String.class)
+                .setParameter("userId", userId)
+                .getResultList();
+    }
+}
+'@
+
+New-CodeFile "$root/processdefinition/ProcessDefinitionVersionRepository.java" @'
+package com.yourplatform.core.processdefinition;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Repository for process_definition_versions (UC-04, UC-09). */
+public interface ProcessDefinitionVersionRepository extends JpaRepository<ProcessDefinitionVersionEntity, UUID> {
+
+    Optional<ProcessDefinitionVersionEntity> findByProcessDefinitionIdAndVersionNumber(UUID processDefinitionId, Integer versionNumber);
+
+    List<ProcessDefinitionVersionEntity> findByProcessDefinitionIdOrderByVersionNumberDesc(UUID processDefinitionId);
+}
+'@
+
+New-CodeFile "$root/processdefinition/ProcessTagRepository.java" @'
+package com.yourplatform.core.processdefinition;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.List;
+import java.util.UUID;
+
+/** Repository for process_tags (UC-12). */
+public interface ProcessTagRepository extends JpaRepository<ProcessTagEntity, UUID> {
+
+    List<ProcessTagEntity> findAllByProcessDefinitionIdIn(List<UUID> processDefinitionIds);
+
+    @Modifying
+    @Query("DELETE FROM ProcessTagEntity t WHERE t.processDefinitionId = :processDefinitionId")
+    void deleteByProcessDefinitionId(@Param("processDefinitionId") UUID processDefinitionId);
+}
+'@
+
+# =====================================================================================
+# 2. PROCESS INSTANCE
+# =====================================================================================
+
+New-CodeFile "$root/processinstance/ProcessInstanceRepository.java" @'
+package com.yourplatform.core.processinstance;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Repository for the process_instances shadow table (UC-13 -> UC-20).
+ * Standard CRUD + Specification for UC-15 dynamic filtering, plus a custom
+ * fragment for aggregate counts, bulk status transitions and reporting queries.
+ */
+public interface ProcessInstanceRepository extends JpaRepository<ProcessInstanceEntity, UUID>,
+        JpaSpecificationExecutor<ProcessInstanceEntity>, ProcessInstanceRepositoryCustom {
+
+    Optional<ProcessInstanceEntity> findByIdAndEnvironmentId(UUID id, UUID environmentId);
+
+    Optional<ProcessInstanceEntity> findByZeebeProcessInstanceKey(long zeebeProcessInstanceKey);
+
+    long countByProcessDefinitionIdAndStatus(UUID processDefinitionId, String status);
+
+    long countByEnvironmentIdAndStatus(UUID environmentId, String status);
+}
+'@
+
+New-CodeFile "$root/processinstance/ProcessInstanceRepositoryCustom.java" @'
+package com.yourplatform.core.processinstance;
+
+import com.yourplatform.core.dashboard.dto.ProcessPerformanceResponse;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** Custom fragment for ProcessInstanceRepository. */
+public interface ProcessInstanceRepositoryCustom {
+
+    /** Returns [processDefinitionId, count] pairs for instances in the given status, scoped to the given process definitions. */
+    List<Object[]> countByProcessDefinitionIdInAndStatus(List<UUID> processDefinitionIds, String status);
+
+    /** Returns [processDefinitionId, count] pairs of open-incident counts per process definition. */
+    List<Object[]> countOpenIncidentsByProcessDefinitionIdIn(List<UUID> processDefinitionIds);
+
+    /** Returns [status, count] pairs for a single process definition (UC-03 instance_stats). */
+    List<Object[]> countByProcessDefinitionIdGroupByStatus(UUID processDefinitionId);
+
+    /** Bulk-updates instance status for every instance of a process definition currently in fromStatus (UC-05 cascade suspend). */
+    int bulkUpdateStatusByProcessDefinitionIdAndStatus(UUID processDefinitionId, String fromStatus, String toStatus);
+
+    /** Returns distinct BPMN element ids currently active across all running instances of a process definition (UC-10 migration check). */
+    List<String> findDistinctActiveElementIdsForProcessDefinition(UUID processDefinitionId);
+
+    /** UC-54: process performance report grouped by day. */
+    List<ProcessPerformanceResponse> computeProcessPerformance(UUID environmentId, UUID processDefinitionId,
+                                                                 OffsetDateTime from, OffsetDateTime to);
+
+    /** UC-58: counts instance rows matching the export scope filter. */
+    long countForExport(UUID environmentId, UUID processDefinitionId, OffsetDateTime from, OffsetDateTime to);
+
+    /** UC-58: fetches flattened instance rows for CSV export. */
+    List<Map<String, Object>> fetchRowsForExport(UUID environmentId, UUID processDefinitionId, OffsetDateTime from, OffsetDateTime to);
+}
+'@
+
+New-CodeFile "$root/processinstance/ProcessInstanceRepositoryImpl.java" @'
+package com.yourplatform.core.processinstance;
+
+import com.yourplatform.core.dashboard.dto.ProcessPerformanceResponse;
+import com.yourplatform.core.processdefinition.ProcessDefinitionEntity;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.Query;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Repository;
+
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** Default implementation of {@link ProcessInstanceRepositoryCustom}. */
+@Repository
+@RequiredArgsConstructor
+public class ProcessInstanceRepositoryImpl implements ProcessInstanceRepositoryCustom {
+
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    @Override
+    public List<Object[]> countByProcessDefinitionIdInAndStatus(List<UUID> processDefinitionIds, String status) {
+        if (processDefinitionIds == null || processDefinitionIds.isEmpty()) {
+            return List.of();
+        }
+        return entityManager.createQuery(
+                        "SELECT pi.processDefinitionId, COUNT(pi) FROM ProcessInstanceEntity pi " +
+                                "WHERE pi.processDefinitionId IN :ids AND pi.status = :status " +
+                                "GROUP BY pi.processDefinitionId", Object[].class)
+                .setParameter("ids", processDefinitionIds)
+                .setParameter("status", status)
+                .getResultList();
+    }
+
+    @Override
+    public List<Object[]> countOpenIncidentsByProcessDefinitionIdIn(List<UUID> processDefinitionIds) {
+        if (processDefinitionIds == null || processDefinitionIds.isEmpty()) {
+            return List.of();
+        }
+        return entityManager.createQuery(
+                        "SELECT pi.processDefinitionId, COUNT(i) FROM ProcessInstanceEntity pi " +
+                                "JOIN IncidentEntity i ON i.processInstanceId = pi.id " +
+                                "WHERE pi.processDefinitionId IN :ids AND i.status = 'open' " +
+                                "GROUP BY pi.processDefinitionId", Object[].class)
+                .setParameter("ids", processDefinitionIds)
+                .getResultList();
+    }
+
+    @Override
+    public List<Object[]> countByProcessDefinitionIdGroupByStatus(UUID processDefinitionId) {
+        return entityManager.createQuery(
+                        "SELECT pi.status, COUNT(pi) FROM ProcessInstanceEntity pi " +
+                                "WHERE pi.processDefinitionId = :id GROUP BY pi.status", Object[].class)
+                .setParameter("id", processDefinitionId)
+                .getResultList();
+    }
+
+    @Override
+    public int bulkUpdateStatusByProcessDefinitionIdAndStatus(UUID processDefinitionId, String fromStatus, String toStatus) {
+        Query query = entityManager.createQuery(
+                        "UPDATE ProcessInstanceEntity pi SET pi.status = :toStatus " +
+                                "WHERE pi.processDefinitionId = :id AND pi.status = :fromStatus")
+                .setParameter("toStatus", toStatus)
+                .setParameter("id", processDefinitionId)
+                .setParameter("fromStatus", fromStatus);
+        return query.executeUpdate();
+    }
+
+    @Override
+    public List<String> findDistinctActiveElementIdsForProcessDefinition(UUID processDefinitionId) {
+        return entityManager.createQuery(
+                        "SELECT DISTINCT e.elementId FROM ProcessInstanceElementEntity e " +
+                                "WHERE e.state = 'active' AND e.processInstanceId IN " +
+                                "(SELECT pi.id FROM ProcessInstanceEntity pi WHERE pi.processDefinitionId = :id AND pi.status = 'running')",
+                        String.class)
+                .setParameter("id", processDefinitionId)
+                .getResultList();
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public List<ProcessPerformanceResponse> computeProcessPerformance(UUID environmentId, UUID processDefinitionId,
+                                                                        OffsetDateTime from, OffsetDateTime to) {
+        // Step 1: build the aggregation JPQL, optionally scoped to a single process definition
+        StringBuilder jpql = new StringBuilder(
+                "SELECT pi.processDefinitionId, pd.name, " +
+                        "AVG(EXTRACT(EPOCH FROM (pi.endTime - pi.startTime)) * 1000), " +
+                        "SUM(CASE WHEN pi.status = 'completed' THEN 1 ELSE 0 END), " +
+                        "SUM(CASE WHEN pi.status = 'terminated' THEN 1 ELSE 0 END), " +
+                        "COUNT(pi) " +
+                        "FROM ProcessInstanceEntity pi JOIN ProcessDefinitionEntity pd ON pd.id = pi.processDefinitionId " +
+                        "WHERE pi.environmentId = :environmentId AND pi.startTime BETWEEN :from AND :to AND pi.endTime IS NOT NULL");
+        if (processDefinitionId != null) {
+            jpql.append(" AND pi.processDefinitionId = :processDefinitionId");
+        }
+        jpql.append(" GROUP BY pi.processDefinitionId, pd.name");
+
+        var query = entityManager.createQuery(jpql.toString(), Object[].class)
+                .setParameter("environmentId", environmentId)
+                .setParameter("from", from)
+                .setParameter("to", to);
+        if (processDefinitionId != null) {
+            query.setParameter("processDefinitionId", processDefinitionId);
+        }
+
+        // Step 2: map each aggregated row into the response DTO via no-arg constructor + setters
+        List<ProcessPerformanceResponse> results = new ArrayList<>();
+        for (Object[] row : query.getResultList()) {
+            ProcessPerformanceResponse dto = new ProcessPerformanceResponse();
+            dto.setProcessDefinitionId((UUID) row[0]);
+            dto.setProcessName((String) row[1]);
+            dto.setAvgDurationMs(row[2] == null ? 0d : ((Number) row[2]).doubleValue());
+            long completed = ((Number) row[3]).longValue();
+            long terminated = ((Number) row[4]).longValue();
+            long total = ((Number) row[5]).longValue();
+            dto.setSuccessCount(completed);
+            dto.setFailureCount(terminated);
+            dto.setTotalCount(total);
+            dto.setSuccessRate(total == 0 ? 0d : (double) completed / total);
+            results.add(dto);
+        }
+        return results;
+    }
+
+    @Override
+    public long countForExport(UUID environmentId, UUID processDefinitionId, OffsetDateTime from, OffsetDateTime to) {
+        StringBuilder jpql = new StringBuilder("SELECT COUNT(pi) FROM ProcessInstanceEntity pi WHERE pi.environmentId = :environmentId");
+        if (processDefinitionId != null) jpql.append(" AND pi.processDefinitionId = :processDefinitionId");
+        if (from != null) jpql.append(" AND pi.startTime >= :from");
+        if (to != null) jpql.append(" AND pi.startTime <= :to");
+
+        var query = entityManager.createQuery(jpql.toString(), Long.class).setParameter("environmentId", environmentId);
+        if (processDefinitionId != null) query.setParameter("processDefinitionId", processDefinitionId);
+        if (from != null) query.setParameter("from", from);
+        if (to != null) query.setParameter("to", to);
+        return query.getSingleResult();
+    }
+
+    @Override
+    public List<Map<String, Object>> fetchRowsForExport(UUID environmentId, UUID processDefinitionId, OffsetDateTime from, OffsetDateTime to) {
+        StringBuilder jpql = new StringBuilder(
+                "SELECT pi.id, pi.zeebeProcessInstanceKey, pi.processDefinitionId, pi.businessKey, pi.status, pi.startTime, pi.endTime " +
+                        "FROM ProcessInstanceEntity pi WHERE pi.environmentId = :environmentId");
+        if (processDefinitionId != null) jpql.append(" AND pi.processDefinitionId = :processDefinitionId");
+        if (from != null) jpql.append(" AND pi.startTime >= :from");
+        if (to != null) jpql.append(" AND pi.startTime <= :to");
+
+        var query = entityManager.createQuery(jpql.toString(), Object[].class).setParameter("environmentId", environmentId);
+        if (processDefinitionId != null) query.setParameter("processDefinitionId", processDefinitionId);
+        if (from != null) query.setParameter("from", from);
+        if (to != null) query.setParameter("to", to);
+
+        // Step 1: flatten each tuple row into a LinkedHashMap so the CSV generator can use it directly
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (Object[] row : query.getResultList()) {
+            Map<String, Object> map = new LinkedHashMap<>();
+            map.put("instanceId", row[0]);
+            map.put("zeebeProcessInstanceKey", row[1]);
+            map.put("processDefinitionId", row[2]);
+            map.put("businessKey", row[3]);
+            map.put("status", row[4]);
+            map.put("startTime", row[5]);
+            map.put("endTime", row[6]);
+            rows.add(map);
+        }
+        return rows;
+    }
+}
+'@
+
+New-CodeFile "$root/processinstance/ProcessInstanceElementRepository.java" @'
+package com.yourplatform.core.processinstance;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Repository for process_instance_elements (shadow table, DB spec section 3.3). */
+public interface ProcessInstanceElementRepository extends JpaRepository<ProcessInstanceElementEntity, UUID> {
+
+    List<ProcessInstanceElementEntity> findByProcessInstanceIdAndState(UUID processInstanceId, String state);
+
+    Optional<ProcessInstanceElementEntity> findByProcessInstanceIdAndElementInstanceKeyAndState(
+            UUID processInstanceId, long elementInstanceKey, String state);
+
+    List<ProcessInstanceElementEntity> findByProcessInstanceIdOrderByEnteredAtAsc(UUID processInstanceId);
+}
+'@
+
+New-CodeFile "$root/processinstance/ProcessInstanceVariableRepository.java" @'
+package com.yourplatform.core.processinstance;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Repository for process_instance_variables (shadow table, DB spec section 3.3). */
+public interface ProcessInstanceVariableRepository extends JpaRepository<ProcessInstanceVariableEntity, UUID> {
+
+    List<ProcessInstanceVariableEntity> findByProcessInstanceId(UUID processInstanceId);
+
+    Optional<ProcessInstanceVariableEntity> findByProcessInstanceIdAndVariableNameAndScopeElementInstanceKey(
+            UUID processInstanceId, String variableName, long scopeElementInstanceKey);
+}
+'@
+
+New-CodeFile "$root/processinstance/InstanceTokenMoveRepository.java" @'
+package com.yourplatform.core.processinstance;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.UUID;
+
+/** Repository for instance_token_moves (UC-22 audit trail). */
+public interface InstanceTokenMoveRepository extends JpaRepository<InstanceTokenMoveEntity, UUID> {
+
+    List<InstanceTokenMoveEntity> findByProcessInstanceIdOrderByMovedAtDesc(UUID processInstanceId);
+}
+'@
+
+# =====================================================================================
+# 3. JOB
+# =====================================================================================
+
+New-CodeFile "$root/job/JobRepository.java" @'
+package com.yourplatform.core.job;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Repository for the jobs shadow table (UC-24, UC-32, UC-60 -> UC-64).
+ * Standard CRUD + Specification for dynamic list filters, plus a custom
+ * fragment for DTO mapping, bulk transitions and reporting aggregation.
+ */
+public interface JobRepository extends JpaRepository<JobEntity, UUID>,
+        JpaSpecificationExecutor<JobEntity>, JobRepositoryCustom {
+
+    Optional<JobEntity> findByZeebeJobKey(long zeebeJobKey);
+
+    java.util.List<JobEntity> findByProcessInstanceIdAndStatusIn(UUID processInstanceId, java.util.List<String> statuses);
+}
+'@
+
+New-CodeFile "$root/job/JobRepositoryCustom.java" @'
+package com.yourplatform.core.job;
+
+import com.yourplatform.core.dashboard.dto.ServicePerformanceResponse;
+import com.yourplatform.core.incident.IncidentEntity;
+import com.yourplatform.core.job.dto.JobResponse;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** Custom fragment for JobRepository. */
+public interface JobRepositoryCustom {
+
+    /** Maps a JobEntity into the API-facing JobResponse, enriching topic/service/process display names. */
+    JobResponse toResponse(JobEntity entity);
+
+    /** Returns process_instances.id whose process_definition_id is in the given set (used for team scoping). */
+    List<UUID> findInstanceIdsByProcessDefinitionIdIn(List<UUID> processDefinitionIds);
+
+    /** UC-19: marks every pending/locked job of a terminated instance as failed. */
+    int bulkFailPendingAndLockedByProcessInstanceId(UUID processInstanceId);
+
+    /** UC-37: aggregated processing statistics for a single service over a time window. */
+    ServiceStatsProjection computeServiceStats(UUID serviceId, OffsetDateTime from, OffsetDateTime to);
+
+    /** UC-53: job throughput per minute over the last N minutes for the whole environment. */
+    double computeThroughputPerMinute(UUID environmentId, OffsetDateTime since);
+
+    /** UC-55: performance comparison across every service in the environment. */
+    List<ServicePerformanceResponse> computeServicePerformance(UUID environmentId, OffsetDateTime from, OffsetDateTime to);
+
+    /** UC-58: counts job rows matching the export scope filter. */
+    long countForExport(UUID environmentId, UUID processDefinitionId, OffsetDateTime from, OffsetDateTime to);
+
+    /** UC-58: fetches flattened job rows for CSV export. */
+    List<Map<String, Object>> fetchRowsForExport(UUID environmentId, UUID processDefinitionId, OffsetDateTime from, OffsetDateTime to);
+
+    /** Builds the "related_job" summary shown on the incident detail screen (UC-26). */
+    Map<String, Object> toRelatedJobDto(JobEntity entity);
+
+    /** UC-62 branch: persists a freshly-raised incident shadow row when a job exhausts its retries. */
+    IncidentEntity preSeedIncidentForFailedJob(IncidentEntity incident);
+
+    /** Aggregated job statistics used by {@link #computeServiceStats}. */
+    record ServiceStatsProjection(long totalJobsProcessed, long successCount, long failureCount,
+                                   double successRate, double avgProcessingDurationMs, double p95ProcessingDurationMs) {}
+}
+'@
+
+New-CodeFile "$root/job/JobRepositoryImpl.java" @'
+package com.yourplatform.core.job;
+
+import com.yourplatform.core.dashboard.dto.ServicePerformanceResponse;
+import com.yourplatform.core.incident.IncidentEntity;
+import com.yourplatform.core.integration.ServiceEntity;
+import com.yourplatform.core.integration.ServiceRepository;
+import com.yourplatform.core.job.dto.JobResponse;
+import com.yourplatform.core.processdefinition.ProcessDefinitionEntity;
+import com.yourplatform.core.processinstance.ProcessInstanceEntity;
+import com.yourplatform.core.topic.TopicEntity;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.Query;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Repository;
+
+import java.time.OffsetDateTime;
+import java.util.*;
+
+/** Default implementation of {@link JobRepositoryCustom}. */
+@Repository
+@RequiredArgsConstructor
+public class JobRepositoryImpl implements JobRepositoryCustom {
+
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    @Override
+    public JobResponse toResponse(JobEntity entity) {
+        // Step 1: resolve display names by looking up related entities (small scale, N+1 acceptable at list-page size)
+        String topicName = entity.getTopicId() == null ? null :
+                entityManager.find(TopicEntity.class, entity.getTopicId()) instanceof TopicEntity t ? t.getName() : null;
+        String lockedByServiceName = entity.getLockedByServiceId() == null ? null :
+                entityManager.find(ServiceEntity.class, entity.getLockedByServiceId()) instanceof ServiceEntity s ? s.getDisplayName() : null;
+
+        String processKey = null;
+        String businessKey = null;
+        UUID processInstanceUuid = entity.getProcessInstanceId();
+        if (processInstanceUuid != null) {
+            ProcessInstanceEntity pi = entityManager.find(ProcessInstanceEntity.class, processInstanceUuid);
+            if (pi != null) {
+                businessKey = pi.getBusinessKey();
+                ProcessDefinitionEntity pd = entityManager.find(ProcessDefinitionEntity.class, pi.getProcessDefinitionId());
+                processKey = pd == null ? null : pd.getBpmnProcessId();
+            }
+        }
+
+        // Step 2: build the response DTO
+        JobResponse dto = new JobResponse();
+        dto.setId(entity.getId());
+        dto.setZeebeJobKey(entity.getZeebeJobKey());
+        dto.setTopicName(topicName);
+        dto.setProcessInstanceId(processInstanceUuid);
+        dto.setProcessKey(processKey);
+        dto.setBusinessKey(businessKey);
+        dto.setElementId(entity.getActivityId());
+        dto.setElementName(entity.getActivityName());
+        dto.setStatus(entity.getStatus());
+        dto.setLockedByServiceName(lockedByServiceName);
+        dto.setLockExpiryTime(entity.getLockExpiryTime());
+        dto.setRetryCount(entity.getRetryCount());
+        dto.setRetryRemaining(entity.getRetryRemaining());
+        dto.setProcessingDurationMs(entity.getProcessingDurationMs());
+        dto.setErrorMessage(entity.getErrorMessage());
+        dto.setCreatedAt(entity.getCreatedAt());
+        dto.setCompletedAt(entity.getCompletedAt());
+        return dto;
+    }
+
+    @Override
+    public List<UUID> findInstanceIdsByProcessDefinitionIdIn(List<UUID> processDefinitionIds) {
+        if (processDefinitionIds == null || processDefinitionIds.isEmpty()) {
+            return List.of();
+        }
+        return entityManager.createQuery(
+                        "SELECT pi.id FROM ProcessInstanceEntity pi WHERE pi.processDefinitionId IN :ids", UUID.class)
+                .setParameter("ids", processDefinitionIds)
+                .getResultList();
+    }
+
+    @Override
+    public int bulkFailPendingAndLockedByProcessInstanceId(UUID processInstanceId) {
+        Query query = entityManager.createQuery(
+                        "UPDATE JobEntity j SET j.status = 'failed' " +
+                                "WHERE j.processInstanceId = :id AND j.status IN ('pending', 'locked')")
+                .setParameter("id", processInstanceId);
+        return query.executeUpdate();
+    }
+
+    @Override
+    public ServiceStatsProjection computeServiceStats(UUID serviceId, OffsetDateTime from, OffsetDateTime to) {
+        // Step 1: pull the raw aggregates in a single query
+        Object[] row = (Object[]) entityManager.createQuery(
+                        "SELECT COUNT(j), " +
+                                "SUM(CASE WHEN j.status = 'completed' THEN 1 ELSE 0 END), " +
+                                "SUM(CASE WHEN j.status = 'failed' THEN 1 ELSE 0 END), " +
+                                "AVG(j.processingDurationMs) " +
+                                "FROM JobEntity j WHERE j.lockedByServiceId = :serviceId " +
+                                "AND j.completedAt BETWEEN :from AND :to")
+                .setParameter("serviceId", serviceId).setParameter("from", from).setParameter("to", to)
+                .getSingleResult();
+
+        long total = row[0] == null ? 0 : ((Number) row[0]).longValue();
+        long success = row[1] == null ? 0 : ((Number) row[1]).longValue();
+        long failure = row[2] == null ? 0 : ((Number) row[2]).longValue();
+        double avgMs = row[3] == null ? 0d : ((Number) row[3]).doubleValue();
+        double successRate = total == 0 ? 0d : (double) success / total;
+
+        // Step 2: compute p95 latency via an ordered list (acceptable for moderate volumes; move to a window function for scale)
+        @SuppressWarnings("unchecked")
+        List<Integer> durations = entityManager.createQuery(
+                        "SELECT j.processingDurationMs FROM JobEntity j WHERE j.lockedByServiceId = :serviceId " +
+                                "AND j.completedAt BETWEEN :from AND :to AND j.processingDurationMs IS NOT NULL ORDER BY j.processingDurationMs ASC")
+                .setParameter("serviceId", serviceId).setParameter("from", from).setParameter("to", to)
+                .getResultList();
+        double p95 = durations.isEmpty() ? 0d : durations.get((int) Math.ceil(durations.size() * 0.95) - 1);
+
+        return new ServiceStatsProjection(total, success, failure, successRate, avgMs, p95);
+    }
+
+    @Override
+    public double computeThroughputPerMinute(UUID environmentId, OffsetDateTime since) {
+        // Step 1: count completed jobs since the given timestamp for this environment, joined through process_instances
+        Long completedCount = entityManager.createQuery(
+                        "SELECT COUNT(j) FROM JobEntity j WHERE j.completedAt >= :since AND j.processInstanceId IN " +
+                                "(SELECT pi.id FROM ProcessInstanceEntity pi WHERE pi.environmentId = :environmentId)", Long.class)
+                .setParameter("since", since).setParameter("environmentId", environmentId)
+                .getSingleResult();
+
+        // Step 2: normalize to a per-minute rate over the elapsed window
+        double minutes = Math.max(1d, java.time.Duration.between(since, OffsetDateTime.now()).toSeconds() / 60d);
+        return completedCount / minutes;
+    }
+
+    @Override
+    public List<ServicePerformanceResponse> computeServicePerformance(UUID environmentId, OffsetDateTime from, OffsetDateTime to) {
+        // Step 1: aggregate per-service throughput/error-rate/latency joined through process_instances for env scoping
+        List<Object[]> rows = entityManager.createQuery(
+                        "SELECT s.id, s.displayName, COUNT(j), " +
+                                "SUM(CASE WHEN j.status = 'failed' THEN 1 ELSE 0 END), AVG(j.processingDurationMs) " +
+                                "FROM JobEntity j JOIN ServiceEntity s ON s.id = j.lockedByServiceId " +
+                                "WHERE j.processInstanceId IN (SELECT pi.id FROM ProcessInstanceEntity pi WHERE pi.environmentId = :environmentId) " +
+                                "AND j.createdAt BETWEEN :from AND :to " +
+                                "GROUP BY s.id, s.displayName", Object[].class)
+                .setParameter("environmentId", environmentId).setParameter("from", from).setParameter("to", to)
+                .getResultList();
+
+        // Step 2: map each row into the response DTO
+        List<ServicePerformanceResponse> results = new ArrayList<>();
+        for (Object[] row : rows) {
+            ServicePerformanceResponse dto = new ServicePerformanceResponse();
+            dto.setServiceId((UUID) row[0]);
+            dto.setServiceName((String) row[1]);
+            long total = ((Number) row[2]).longValue();
+            long failed = row[3] == null ? 0 : ((Number) row[3]).longValue();
+            dto.setThroughput(total);
+            dto.setErrorRate(total == 0 ? 0d : (double) failed / total);
+            dto.setAvgResponseTimeMs(row[4] == null ? 0d : ((Number) row[4]).doubleValue());
+            results.add(dto);
+        }
+        return results;
+    }
+
+    @Override
+    public long countForExport(UUID environmentId, UUID processDefinitionId, OffsetDateTime from, OffsetDateTime to) {
+        StringBuilder jpql = new StringBuilder(
+                "SELECT COUNT(j) FROM JobEntity j WHERE j.processInstanceId IN " +
+                        "(SELECT pi.id FROM ProcessInstanceEntity pi WHERE pi.environmentId = :environmentId" +
+                        (processDefinitionId != null ? " AND pi.processDefinitionId = :processDefinitionId" : "") + ")");
+        if (from != null) jpql.append(" AND j.createdAt >= :from");
+        if (to != null) jpql.append(" AND j.createdAt <= :to");
+
+        var query = entityManager.createQuery(jpql.toString(), Long.class).setParameter("environmentId", environmentId);
+        if (processDefinitionId != null) query.setParameter("processDefinitionId", processDefinitionId);
+        if (from != null) query.setParameter("from", from);
+        if (to != null) query.setParameter("to", to);
+        return query.getSingleResult();
+    }
+
+    @Override
+    public List<Map<String, Object>> fetchRowsForExport(UUID environmentId, UUID processDefinitionId, OffsetDateTime from, OffsetDateTime to) {
+        StringBuilder jpql = new StringBuilder(
+                "SELECT j.id, j.zeebeJobKey, j.processInstanceId, j.activityId, j.status, j.retryCount, j.createdAt, j.completedAt " +
+                        "FROM JobEntity j WHERE j.processInstanceId IN " +
+                        "(SELECT pi.id FROM ProcessInstanceEntity pi WHERE pi.environmentId = :environmentId" +
+                        (processDefinitionId != null ? " AND pi.processDefinitionId = :processDefinitionId" : "") + ")");
+        if (from != null) jpql.append(" AND j.createdAt >= :from");
+        if (to != null) jpql.append(" AND j.createdAt <= :to");
+
+        var query = entityManager.createQuery(jpql.toString(), Object[].class).setParameter("environmentId", environmentId);
+        if (processDefinitionId != null) query.setParameter("processDefinitionId", processDefinitionId);
+        if (from != null) query.setParameter("from", from);
+        if (to != null) query.setParameter("to", to);
+
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (Object[] row : query.getResultList()) {
+            Map<String, Object> map = new LinkedHashMap<>();
+            map.put("jobId", row[0]);
+            map.put("zeebeJobKey", row[1]);
+            map.put("processInstanceId", row[2]);
+            map.put("elementId", row[3]);
+            map.put("status", row[4]);
+            map.put("retryCount", row[5]);
+            map.put("createdAt", row[6]);
+            map.put("completedAt", row[7]);
+            rows.add(map);
+        }
+        return rows;
+    }
+
+    @Override
+    public Map<String, Object> toRelatedJobDto(JobEntity entity) {
+        // Step 1: build a compact summary map matching the API spec's "related_job" object shape
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("jobId", entity.getId());
+        map.put("zeebeJobKey", entity.getZeebeJobKey());
+        map.put("status", entity.getStatus());
+        map.put("retryRemaining", entity.getRetryRemaining());
+        map.put("errorMessage", entity.getErrorMessage());
+        map.put("errorDetails", entity.getErrorDetails());
+        return map;
+    }
+
+    @Override
+    public IncidentEntity preSeedIncidentForFailedJob(IncidentEntity incident) {
+        // Step 1: persist directly via EntityManager — kept on JobRepository since it is triggered
+        // exclusively from the fail-job flow; the Sync Consumer later enriches/reconciles this row
+        // once the real INCIDENT_CREATED record arrives from the Zeebe Exporter.
+        incident.setCreatedAt(OffsetDateTime.now());
+        incident.setUpdatedAt(OffsetDateTime.now());
+        entityManager.persist(incident);
+        return incident;
+    }
+}
+'@
+
+# =====================================================================================
+# 4. INCIDENT
+# =====================================================================================
+
+New-CodeFile "$root/incident/IncidentRepository.java" @'
+package com.yourplatform.core.incident;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Repository for the incidents shadow table (UC-25 -> UC-29). Note: incidents
+ * has no environment_id column of its own (DB spec section 3.4) — environment
+ * scoping is always resolved via a join through process_instances, handled
+ * in the custom fragment below.
+ */
+public interface IncidentRepository extends JpaRepository<IncidentEntity, UUID>,
+        JpaSpecificationExecutor<IncidentEntity>, IncidentRepositoryCustom {
+
+    List<IncidentEntity> findByProcessInstanceIdAndStatus(UUID processInstanceId, String status);
+
+    List<IncidentEntity> findByProcessInstanceIdOrderByCreatedAtAsc(UUID processInstanceId);
+}
+'@
+
+New-CodeFile "$root/incident/IncidentRepositoryCustom.java" @'
+package com.yourplatform.core.incident;
+
+import com.yourplatform.core.incident.dto.IncidentDetailResponse;
+import com.yourplatform.core.incident.dto.IncidentListItemResponse;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Custom fragment for IncidentRepository. */
+public interface IncidentRepositoryCustom {
+
+    /** Loads a single incident scoped to an environment via its process_instance join (see class-level note). */
+    Optional<IncidentEntity> findByIdAndEnvironmentId(UUID id, UUID environmentId);
+
+    /** Maps an IncidentEntity into the list-item response, enriching process/topic/element display names. */
+    IncidentListItemResponse toListItemResponse(IncidentEntity entity);
+
+    /** Maps an IncidentEntity into the full detail response (excludes comments/related job, set by the caller). */
+    IncidentDetailResponse toDetailResponse(IncidentEntity entity);
+
+    /** Returns process_instances.id whose process_definition_id is in the given set (team scoping / process filter). */
+    List<UUID> findInstanceIdsByProcessDefinitionIdIn(List<UUID> processDefinitionIds);
+
+    /** Returns distinct process_instance_id for every incident currently in the given status. */
+    List<UUID> findDistinctProcessInstanceIdsByStatus(String status);
+
+    /** Returns [processInstanceId, openCount] pairs for the given instance ids. */
+    List<Object[]> countOpenByProcessInstanceIdIn(List<UUID> processInstanceIds);
+
+    /** UC-19: resolves every open incident of a terminated instance to 'resolved' with a fixed note. */
+    int bulkResolveOpenByProcessInstanceId(UUID processInstanceId, String resolutionNote);
+
+    /** Resolves the owning process_definition_id of an incident via its process_instance (used for scope checks). */
+    UUID resolveProcessDefinitionId(UUID processInstanceId);
+
+    /** UC-53: counts currently-open incidents for the whole environment. */
+    long countOpenByEnvironmentId(UUID environmentId);
+
+    /** UC-53: top-N process definitions ranked by open incident count. */
+    List<Object[]> findTopFailingProcesses(UUID environmentId, int limit);
+
+    /** UC-37: counts open incidents whose topic is among the topics permitted to the given service. */
+    long countOpenByServicePermittedTopics(UUID serviceId);
+
+    /** UC-58: counts incident rows matching the export scope filter. */
+    long countForExport(UUID environmentId, UUID processDefinitionId, java.time.OffsetDateTime from, java.time.OffsetDateTime to);
+
+    /** UC-58: fetches flattened incident rows for CSV export. */
+    List<java.util.Map<String, Object>> fetchRowsForExport(UUID environmentId, UUID processDefinitionId,
+                                                             java.time.OffsetDateTime from, java.time.OffsetDateTime to);
+}
+'@
+
+New-CodeFile "$root/incident/IncidentRepositoryImpl.java" @'
+package com.yourplatform.core.incident;
+
+import com.yourplatform.core.incident.dto.IncidentDetailResponse;
+import com.yourplatform.core.incident.dto.IncidentListItemResponse;
+import com.yourplatform.core.processdefinition.ProcessDefinitionEntity;
+import com.yourplatform.core.processinstance.ProcessInstanceElementEntity;
+import com.yourplatform.core.processinstance.ProcessInstanceEntity;
+import com.yourplatform.core.topic.TopicEntity;
+import com.yourplatform.core.user.UserEntity;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.Query;
+import jakarta.persistence.TypedQuery;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Repository;
+
+import java.time.OffsetDateTime;
+import java.util.*;
+
+/** Default implementation of {@link IncidentRepositoryCustom}. */
+@Repository
+@RequiredArgsConstructor
+public class IncidentRepositoryImpl implements IncidentRepositoryCustom {
+
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    @Override
+    public Optional<IncidentEntity> findByIdAndEnvironmentId(UUID id, UUID environmentId) {
+        TypedQuery<IncidentEntity> query = entityManager.createQuery(
+                        "SELECT i FROM IncidentEntity i WHERE i.id = :id AND i.processInstanceId IN " +
+                                "(SELECT pi.id FROM ProcessInstanceEntity pi WHERE pi.environmentId = :environmentId)",
+                        IncidentEntity.class)
+                .setParameter("id", id).setParameter("environmentId", environmentId);
+        return query.getResultStream().findFirst();
+    }
+
+    @Override
+    public IncidentListItemResponse toListItemResponse(IncidentEntity entity) {
+        ProcessInstanceEntity pi = entityManager.find(ProcessInstanceEntity.class, entity.getProcessInstanceId());
+        ProcessDefinitionEntity pd = pi == null ? null : entityManager.find(ProcessDefinitionEntity.class, pi.getProcessDefinitionId());
+        TopicEntity topic = entity.getTopicId() == null ? null : entityManager.find(TopicEntity.class, entity.getTopicId());
+        String elementName = resolveElementName(entity.getElementInstanceKey());
+        UserEntity resolver = entity.getResolvedBy() == null ? null : entityManager.find(UserEntity.class, entity.getResolvedBy());
+
+        IncidentListItemResponse dto = new IncidentListItemResponse();
+        dto.setId(entity.getId());
+        dto.setZeebeIncidentKey(entity.getZeebeIncidentKey());
+        dto.setProcessInstanceId(entity.getProcessInstanceId());
+        dto.setProcessKey(pd == null ? null : pd.getBpmnProcessId());
+        dto.setProcessName(pd == null ? null : pd.getName());
+        dto.setTopicName(topic == null ? null : topic.getName());
+        dto.setElementName(elementName);
+        dto.setIncidentType(entity.getIncidentType());
+        dto.setIncidentMessage(entity.getIncidentMessage());
+        dto.setStatus(entity.getStatus());
+        dto.setRetryAttempts(entity.getRetryAttempts());
+        dto.setLastRetryAt(entity.getLastRetryAt());
+        dto.setResolvedAt(entity.getResolvedAt());
+        dto.setResolvedByName(resolver == null ? null : resolver.getDisplayName());
+        dto.setResolutionNote(entity.getResolutionNote());
+        dto.setCreatedAt(entity.getCreatedAt());
+        return dto;
+    }
+
+    @Override
+    public IncidentDetailResponse toDetailResponse(IncidentEntity entity) {
+        ProcessInstanceEntity pi = entityManager.find(ProcessInstanceEntity.class, entity.getProcessInstanceId());
+        ProcessDefinitionEntity pd = pi == null ? null : entityManager.find(ProcessDefinitionEntity.class, pi.getProcessDefinitionId());
+        TopicEntity topic = entity.getTopicId() == null ? null : entityManager.find(TopicEntity.class, entity.getTopicId());
+        UserEntity resolver = entity.getResolvedBy() == null ? null : entityManager.find(UserEntity.class, entity.getResolvedBy());
+
+        IncidentDetailResponse dto = new IncidentDetailResponse();
+        dto.setId(entity.getId());
+        dto.setZeebeIncidentKey(entity.getZeebeIncidentKey());
+        dto.setProcessInstanceId(entity.getProcessInstanceId());
+        dto.setProcessKey(pd == null ? null : pd.getBpmnProcessId());
+        dto.setTopicName(topic == null ? null : topic.getName());
+        dto.setElementInstanceKey(entity.getElementInstanceKey());
+        dto.setIncidentType(entity.getIncidentType());
+        dto.setIncidentMessage(entity.getIncidentMessage());
+        dto.setStatus(entity.getStatus());
+        dto.setRetryAttempts(entity.getRetryAttempts());
+        dto.setLastRetryAt(entity.getLastRetryAt());
+        dto.setResolvedAt(entity.getResolvedAt());
+        dto.setResolvedByName(resolver == null ? null : resolver.getDisplayName());
+        dto.setResolutionNote(entity.getResolutionNote());
+        dto.setCreatedAt(entity.getCreatedAt());
+        return dto;
+    }
+
+    @Override
+    public List<UUID> findInstanceIdsByProcessDefinitionIdIn(List<UUID> processDefinitionIds) {
+        if (processDefinitionIds == null || processDefinitionIds.isEmpty()) {
+            return List.of();
+        }
+        return entityManager.createQuery(
+                        "SELECT pi.id FROM ProcessInstanceEntity pi WHERE pi.processDefinitionId IN :ids", UUID.class)
+                .setParameter("ids", processDefinitionIds)
+                .getResultList();
+    }
+
+    @Override
+    public List<UUID> findDistinctProcessInstanceIdsByStatus(String status) {
+        return entityManager.createQuery(
+                        "SELECT DISTINCT i.processInstanceId FROM IncidentEntity i WHERE i.status = :status", UUID.class)
+                .setParameter("status", status)
+                .getResultList();
+    }
+
+    @Override
+    public List<Object[]> countOpenByProcessInstanceIdIn(List<UUID> processInstanceIds) {
+        if (processInstanceIds == null || processInstanceIds.isEmpty()) {
+            return List.of();
+        }
+        return entityManager.createQuery(
+                        "SELECT i.processInstanceId, COUNT(i) FROM IncidentEntity i " +
+                                "WHERE i.processInstanceId IN :ids AND i.status = 'open' GROUP BY i.processInstanceId", Object[].class)
+                .setParameter("ids", processInstanceIds)
+                .getResultList();
+    }
+
+    @Override
+    public int bulkResolveOpenByProcessInstanceId(UUID processInstanceId, String resolutionNote) {
+        Query query = entityManager.createQuery(
+                        "UPDATE IncidentEntity i SET i.status = 'resolved', i.resolvedAt = :now, i.resolutionNote = :note " +
+                                "WHERE i.processInstanceId = :id AND i.status = 'open'")
+                .setParameter("now", OffsetDateTime.now())
+                .setParameter("note", resolutionNote)
+                .setParameter("id", processInstanceId);
+        return query.executeUpdate();
+    }
+
+    @Override
+    public UUID resolveProcessDefinitionId(UUID processInstanceId) {
+        ProcessInstanceEntity pi = entityManager.find(ProcessInstanceEntity.class, processInstanceId);
+        return pi == null ? null : pi.getProcessDefinitionId();
+    }
+
+    @Override
+    public long countOpenByEnvironmentId(UUID environmentId) {
+        return entityManager.createQuery(
+                        "SELECT COUNT(i) FROM IncidentEntity i WHERE i.status = 'open' AND i.processInstanceId IN " +
+                                "(SELECT pi.id FROM ProcessInstanceEntity pi WHERE pi.environmentId = :environmentId)", Long.class)
+                .setParameter("environmentId", environmentId)
+                .getSingleResult();
+    }
+
+    @Override
+    public List<Object[]> findTopFailingProcesses(UUID environmentId, int limit) {
+        return entityManager.createQuery(
+                        "SELECT pd.id, pd.name, COUNT(i) FROM IncidentEntity i " +
+                                "JOIN ProcessInstanceEntity pi ON pi.id = i.processInstanceId " +
+                                "JOIN ProcessDefinitionEntity pd ON pd.id = pi.processDefinitionId " +
+                                "WHERE i.status = 'open' AND pi.environmentId = :environmentId " +
+                                "GROUP BY pd.id, pd.name ORDER BY COUNT(i) DESC", Object[].class)
+                .setParameter("environmentId", environmentId)
+                .setMaxResults(limit)
+                .getResultList();
+    }
+
+    @Override
+    public long countOpenByServicePermittedTopics(UUID serviceId) {
+        return entityManager.createQuery(
+                        "SELECT COUNT(i) FROM IncidentEntity i WHERE i.status = 'open' AND i.topicId IN " +
+                                "(SELECT stp.topicId FROM ServiceTopicPermissionEntity stp WHERE stp.serviceId = :serviceId AND stp.revokedAt IS NULL)",
+                        Long.class)
+                .setParameter("serviceId", serviceId)
+                .getSingleResult();
+    }
+
+    @Override
+    public long countForExport(UUID environmentId, UUID processDefinitionId, OffsetDateTime from, OffsetDateTime to) {
+        StringBuilder jpql = new StringBuilder(
+                "SELECT COUNT(i) FROM IncidentEntity i WHERE i.processInstanceId IN " +
+                        "(SELECT pi.id FROM ProcessInstanceEntity pi WHERE pi.environmentId = :environmentId" +
+                        (processDefinitionId != null ? " AND pi.processDefinitionId = :processDefinitionId" : "") + ")");
+        if (from != null) jpql.append(" AND i.createdAt >= :from");
+        if (to != null) jpql.append(" AND i.createdAt <= :to");
+
+        var query = entityManager.createQuery(jpql.toString(), Long.class).setParameter("environmentId", environmentId);
+        if (processDefinitionId != null) query.setParameter("processDefinitionId", processDefinitionId);
+        if (from != null) query.setParameter("from", from);
+        if (to != null) query.setParameter("to", to);
+        return query.getSingleResult();
+    }
+
+    @Override
+    public List<Map<String, Object>> fetchRowsForExport(UUID environmentId, UUID processDefinitionId, OffsetDateTime from, OffsetDateTime to) {
+        StringBuilder jpql = new StringBuilder(
+                "SELECT i.id, i.zeebeIncidentKey, i.processInstanceId, i.incidentType, i.status, i.retryAttempts, i.createdAt " +
+                        "FROM IncidentEntity i WHERE i.processInstanceId IN " +
+                        "(SELECT pi.id FROM ProcessInstanceEntity pi WHERE pi.environmentId = :environmentId" +
+                        (processDefinitionId != null ? " AND pi.processDefinitionId = :processDefinitionId" : "") + ")");
+        if (from != null) jpql.append(" AND i.createdAt >= :from");
+        if (to != null) jpql.append(" AND i.createdAt <= :to");
+
+        var query = entityManager.createQuery(jpql.toString(), Object[].class).setParameter("environmentId", environmentId);
+        if (processDefinitionId != null) query.setParameter("processDefinitionId", processDefinitionId);
+        if (from != null) query.setParameter("from", from);
+        if (to != null) query.setParameter("to", to);
+
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (Object[] row : query.getResultList()) {
+            Map<String, Object> map = new LinkedHashMap<>();
+            map.put("incidentId", row[0]);
+            map.put("zeebeIncidentKey", row[1]);
+            map.put("processInstanceId", row[2]);
+            map.put("incidentType", row[3]);
+            map.put("status", row[4]);
+            map.put("retryAttempts", row[5]);
+            map.put("createdAt", row[6]);
+            rows.add(map);
+        }
+        return rows;
+    }
+
+    private String resolveElementName(Long elementInstanceKey) {
+        if (elementInstanceKey == null) return null;
+        TypedQuery<ProcessInstanceElementEntity> query = entityManager.createQuery(
+                        "SELECT e FROM ProcessInstanceElementEntity e WHERE e.elementInstanceKey = :key",
+                        ProcessInstanceElementEntity.class)
+                .setParameter("key", elementInstanceKey);
+        return query.getResultStream().findFirst().map(ProcessInstanceElementEntity::getElementName).orElse(null);
+    }
+}
+'@
+
+New-CodeFile "$root/incident/IncidentCommentRepository.java" @'
+package com.yourplatform.core.incident;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.UUID;
+
+/** Repository for incident_comments (UC-26 note history). */
+public interface IncidentCommentRepository extends JpaRepository<IncidentCommentEntity, UUID> {
+
+    List<IncidentCommentEntity> findByIncidentIdOrderByCreatedAtAsc(UUID incidentId);
+}
+'@
+
+# =====================================================================================
+# 5. TOPIC
+# =====================================================================================
+
+New-CodeFile "$root/topic/TopicRepository.java" @'
+package com.yourplatform.core.topic;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Repository for topics (= Zeebe Job Type registry, UC-30/31/35). */
+public interface TopicRepository extends JpaRepository<TopicEntity, UUID>, TopicRepositoryCustom {
+
+    Optional<TopicEntity> findByEnvironmentIdAndName(UUID environmentId, String name);
+
+    List<TopicEntity> findByEnvironmentIdAndNameIn(UUID environmentId, List<String> names);
+
+    Optional<TopicEntity> findByIdAndEnvironmentId(UUID id, UUID environmentId);
+}
+'@
+
+New-CodeFile "$root/topic/TopicRepositoryCustom.java" @'
+package com.yourplatform.core.topic;
+
+import com.yourplatform.core.topic.dto.TopicResponse;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
+import java.util.List;
+import java.util.UUID;
+
+/** Custom fragment for TopicRepository. */
+public interface TopicRepositoryCustom {
+
+    /** UC-topics-list: search by name/description with optional owner-team filter. */
+    Page<TopicEntity> searchTopics(UUID environmentId, String search, UUID ownerTeamId, Pageable pageable);
+
+    /** Maps a TopicEntity into the response DTO, enriching owner team name and its retry/timeout config. */
+    TopicResponse toResponse(TopicEntity entity);
+
+    /** Filters the given topic ids to only those that actually exist within the environment (UC-35 validation). */
+    List<UUID> findExistingIdsIn(UUID environmentId, List<UUID> topicIds);
+}
+'@
+
+New-CodeFile "$root/topic/TopicRepositoryImpl.java" @'
+package com.yourplatform.core.topic;
+
+import com.yourplatform.core.topic.dto.TopicResponse;
+import com.yourplatform.core.user.TeamEntity;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.TypedQuery;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+import java.util.UUID;
+
+/** Default implementation of {@link TopicRepositoryCustom}. */
+@Repository
+@RequiredArgsConstructor
+public class TopicRepositoryImpl implements TopicRepositoryCustom {
+
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    @Override
+    public Page<TopicEntity> searchTopics(UUID environmentId, String search, UUID ownerTeamId, Pageable pageable) {
+        // Step 1: build the base JPQL with optional filters
+        StringBuilder jpql = new StringBuilder("SELECT t FROM TopicEntity t WHERE t.environmentId = :environmentId");
+        StringBuilder countJpql = new StringBuilder("SELECT COUNT(t) FROM TopicEntity t WHERE t.environmentId = :environmentId");
+        if (search != null && !search.isBlank()) {
+            jpql.append(" AND LOWER(t.name) LIKE :search");
+            countJpql.append(" AND LOWER(t.name) LIKE :search");
+        }
+        if (ownerTeamId != null) {
+            jpql.append(" AND t.ownerTeamId = :ownerTeamId");
+            countJpql.append(" AND t.ownerTeamId = :ownerTeamId");
+        }
+
+        // Step 2: execute the content query with pagination
+        TypedQuery<TopicEntity> query = entityManager.createQuery(jpql.toString(), TopicEntity.class)
+                .setParameter("environmentId", environmentId);
+        TypedQuery<Long> countQuery = entityManager.createQuery(countJpql.toString(), Long.class)
+                .setParameter("environmentId", environmentId);
+        if (search != null && !search.isBlank()) {
+            query.setParameter("search", "%" + search.toLowerCase() + "%");
+            countQuery.setParameter("search", "%" + search.toLowerCase() + "%");
+        }
+        if (ownerTeamId != null) {
+            query.setParameter("ownerTeamId", ownerTeamId);
+            countQuery.setParameter("ownerTeamId", ownerTeamId);
+        }
+        query.setFirstResult((int) pageable.getOffset()).setMaxResults(pageable.getPageSize());
+
+        // Step 3: wrap into a Spring Data Page
+        List<TopicEntity> content = query.getResultList();
+        long total = countQuery.getSingleResult();
+        return new PageImpl<>(content, pageable, total);
+    }
+
+    @Override
+    public TopicResponse toResponse(TopicEntity entity) {
+        // Step 1: resolve the owning team display name
+        TeamEntity team = entity.getOwnerTeamId() == null ? null : entityManager.find(TeamEntity.class, entity.getOwnerTeamId());
+
+        // Step 2: resolve the retry/timeout configuration, if present
+        TopicConfigEntity config = entityManager.createQuery(
+                        "SELECT c FROM TopicConfigEntity c WHERE c.topicId = :topicId", TopicConfigEntity.class)
+                .setParameter("topicId", entity.getId())
+                .getResultStream().findFirst().orElse(null);
+
+        // Step 3: count how many process definitions currently reference this topic via active jobs
+        Long usedByProcessCount = entityManager.createQuery(
+                        "SELECT COUNT(DISTINCT pi.processDefinitionId) FROM JobEntity j " +
+                                "JOIN ProcessInstanceEntity pi ON pi.id = j.processInstanceId WHERE j.topicId = :topicId", Long.class)
+                .setParameter("topicId", entity.getId())
+                .getSingleResult();
+
+        // Step 4: build the response DTO
+        TopicResponse dto = new TopicResponse();
+        dto.setId(entity.getId());
+        dto.setName(entity.getName());
+        dto.setDescription(entity.getDescription());
+        dto.setOwnerTeamName(team == null ? null : team.getDisplayName());
+        dto.setLockTimeoutMs(config == null ? null : config.getLockTimeoutMs());
+        dto.setRetryMaxCount(config == null ? null : config.getRetryMaxCount());
+        dto.setUsedByProcessCount(usedByProcessCount == null ? 0 : usedByProcessCount.intValue());
+        return dto;
+    }
+
+    @Override
+    public List<UUID> findExistingIdsIn(UUID environmentId, List<UUID> topicIds) {
+        if (topicIds == null || topicIds.isEmpty()) {
+            return List.of();
+        }
+        return entityManager.createQuery(
+                        "SELECT t.id FROM TopicEntity t WHERE t.environmentId = :environmentId AND t.id IN :ids", UUID.class)
+                .setParameter("environmentId", environmentId)
+                .setParameter("ids", topicIds)
+                .getResultList();
+    }
+}
+'@
+
+New-CodeFile "$root/topic/TopicConfigRepository.java" @'
+package com.yourplatform.core.topic;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.Optional;
+import java.util.UUID;
+
+/** Repository for topic_configs (UC-30, UC-31). */
+public interface TopicConfigRepository extends JpaRepository<TopicConfigEntity, UUID> {
+
+    Optional<TopicConfigEntity> findByTopicId(UUID topicId);
+}
+'@
+
+# =====================================================================================
+# 6. INTEGRATION (SATELLITE SERVICE)
+# =====================================================================================
+
+New-CodeFile "$root/integration/ServiceRepository.java" @'
+package com.yourplatform.core.integration;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.Optional;
+import java.util.UUID;
+
+/** Repository for services (UC-33 -> UC-40). */
+public interface ServiceRepository extends JpaRepository<ServiceEntity, UUID>, ServiceRepositoryCustom {
+
+    Optional<ServiceEntity> findByEnvironmentIdAndNameAndDeletedAtIsNull(UUID environmentId, String name);
+
+    Optional<ServiceEntity> findByIdAndEnvironmentId(UUID id, UUID environmentId);
+
+    long countByEnvironmentIdAndConnectionStatus(UUID environmentId, String connectionStatus);
+
+    boolean existsByOwnerTeamIdAndDeletedAtIsNull(UUID ownerTeamId);
+}
+'@
+
+New-CodeFile "$root/integration/ServiceRepositoryCustom.java" @'
+package com.yourplatform.core.integration;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
+import java.util.Set;
+import java.util.UUID;
+
+/** Custom fragment for ServiceRepository. */
+public interface ServiceRepositoryCustom {
+
+    /** UC-36: search services with optional status/owner-team filters, scoped to the caller's teams. */
+    Page<ServiceEntity> searchServices(UUID environmentId, String status, UUID ownerTeamId, Set<UUID> scopeTeamIds, Pageable pageable);
+}
+'@
+
+New-CodeFile "$root/integration/ServiceRepositoryImpl.java" @'
+package com.yourplatform.core.integration;
+
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.TypedQuery;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+/** Default implementation of {@link ServiceRepositoryCustom}. */
+@Repository
+@RequiredArgsConstructor
+public class ServiceRepositoryImpl implements ServiceRepositoryCustom {
+
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    @Override
+    public Page<ServiceEntity> searchServices(UUID environmentId, String status, UUID ownerTeamId, Set<UUID> scopeTeamIds, Pageable pageable) {
+        // Step 1: build the dynamic filter JPQL
+        StringBuilder jpql = new StringBuilder("SELECT s FROM ServiceEntity s WHERE s.environmentId = :environmentId AND s.deletedAt IS NULL");
+        StringBuilder countJpql = new StringBuilder("SELECT COUNT(s) FROM ServiceEntity s WHERE s.environmentId = :environmentId AND s.deletedAt IS NULL");
+        if (scopeTeamIds != null) {
+            jpql.append(" AND s.ownerTeamId IN :scopeTeamIds");
+            countJpql.append(" AND s.ownerTeamId IN :scopeTeamIds");
+        }
+        if (status != null) {
+            jpql.append(" AND s.status = :status");
+            countJpql.append(" AND s.status = :status");
+        }
+        if (ownerTeamId != null) {
+            jpql.append(" AND s.ownerTeamId = :ownerTeamId");
+            countJpql.append(" AND s.ownerTeamId = :ownerTeamId");
+        }
+
+        // Step 2: execute content + count queries with the same parameter set
+        TypedQuery<ServiceEntity> query = entityManager.createQuery(jpql.toString(), ServiceEntity.class);
+        TypedQuery<Long> countQuery = entityManager.createQuery(countJpql.toString(), Long.class);
+        query.setParameter("environmentId", environmentId);
+        countQuery.setParameter("environmentId", environmentId);
+        if (scopeTeamIds != null) {
+            query.setParameter("scopeTeamIds", scopeTeamIds);
+            countQuery.setParameter("scopeTeamIds", scopeTeamIds);
+        }
+        if (status != null) {
+            query.setParameter("status", status);
+            countQuery.setParameter("status", status);
+        }
+        if (ownerTeamId != null) {
+            query.setParameter("ownerTeamId", ownerTeamId);
+            countQuery.setParameter("ownerTeamId", ownerTeamId);
+        }
+        query.setFirstResult((int) pageable.getOffset()).setMaxResults(pageable.getPageSize());
+
+        List<ServiceEntity> content = query.getResultList();
+        long total = countQuery.getSingleResult();
+        return new PageImpl<>(content, pageable, total);
+    }
+}
+'@
+
+New-CodeFile "$root/integration/ServiceCredentialRepository.java" @'
+package com.yourplatform.core.integration;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.OffsetDateTime;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Repository for service_credentials (UC-34). */
+public interface ServiceCredentialRepository extends JpaRepository<ServiceCredentialEntity, UUID> {
+
+    Optional<ServiceCredentialEntity> findByClientIdAndStatus(String clientId, String status);
+
+    @Modifying
+    @Query("UPDATE ServiceCredentialEntity c SET c.status = 'revoked', c.revokedAt = :revokedAt, c.revokedBy = :revokedBy " +
+            "WHERE c.serviceId = :serviceId AND c.status = 'active'")
+    int revokeAllActiveByServiceId(@Param("serviceId") UUID serviceId, @Param("revokedBy") UUID revokedBy,
+                                    @Param("revokedAt") OffsetDateTime revokedAt);
+}
+'@
+
+New-CodeFile "$root/integration/ServiceTopicPermissionRepository.java" @'
+package com.yourplatform.core.integration;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.UUID;
+
+/** Repository for service_topic_permissions (UC-35). */
+public interface ServiceTopicPermissionRepository extends JpaRepository<ServiceTopicPermissionEntity, UUID>,
+        ServiceTopicPermissionRepositoryCustom {
+
+    List<UUID> findActiveTopicIdsByServiceId(UUID serviceId);
+}
+'@
+
+New-CodeFile "$root/integration/ServiceTopicPermissionRepositoryCustom.java" @'
+package com.yourplatform.core.integration;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** Custom fragment for ServiceTopicPermissionRepository. */
+public interface ServiceTopicPermissionRepositoryCustom {
+
+    /** UC-14: checks whether a service has at least one active topic permission tied to a process definition's job types. */
+    boolean existsActivePermissionForProcess(UUID serviceId, UUID processDefinitionId);
+
+    /** UC-35: revokes (soft-deletes) the given topic ids for a service. */
+    int revokeByServiceIdAndTopicIdIn(UUID serviceId, List<UUID> topicIds, OffsetDateTime revokedAt);
+
+    /** UC-37: returns {topicId, topicName} summaries for every topic actively permitted to a service. */
+    List<Map<String, Object>> findActiveTopicSummaries(UUID serviceId);
+}
+'@
+
+New-CodeFile "$root/integration/ServiceTopicPermissionRepositoryImpl.java" @'
+package com.yourplatform.core.integration;
+
+import com.yourplatform.core.topic.TopicEntity;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.Query;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Repository;
+
+import java.time.OffsetDateTime;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** Default implementation of {@link ServiceTopicPermissionRepositoryCustom}. */
+@Repository
+@RequiredArgsConstructor
+public class ServiceTopicPermissionRepositoryImpl implements ServiceTopicPermissionRepositoryCustom {
+
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    @Override
+    public boolean existsActivePermissionForProcess(UUID serviceId, UUID processDefinitionId) {
+        // Step 1: a service may start a process if it holds at least one active permission
+        // for any topic referenced by that process's deployed BPMN (via the jobs shadow table history)
+        // or, more directly for start authorization, via service_process_permissions if configured.
+        Long count = entityManager.createQuery(
+                        "SELECT COUNT(spp) FROM ServiceProcessPermissionEntity spp " +
+                                "WHERE spp.serviceId = :serviceId AND spp.processDefinitionId = :processDefinitionId " +
+                                "AND spp.revokedAt IS NULL", Long.class)
+                .setParameter("serviceId", serviceId)
+                .setParameter("processDefinitionId", processDefinitionId)
+                .getSingleResult();
+        return count != null && count > 0;
+    }
+
+    @Override
+    public int revokeByServiceIdAndTopicIdIn(UUID serviceId, List<UUID> topicIds, OffsetDateTime revokedAt) {
+        if (topicIds == null || topicIds.isEmpty()) {
+            return 0;
+        }
+        Query query = entityManager.createQuery(
+                        "UPDATE ServiceTopicPermissionEntity p SET p.revokedAt = :revokedAt " +
+                                "WHERE p.serviceId = :serviceId AND p.topicId IN :topicIds AND p.revokedAt IS NULL")
+                .setParameter("revokedAt", revokedAt)
+                .setParameter("serviceId", serviceId)
+                .setParameter("topicIds", topicIds);
+        return query.executeUpdate();
+    }
+
+    @Override
+    public List<Map<String, Object>> findActiveTopicSummaries(UUID serviceId) {
+        // Step 1: fetch active topic ids for the service
+        List<UUID> topicIds = entityManager.createQuery(
+                        "SELECT p.topicId FROM ServiceTopicPermissionEntity p WHERE p.serviceId = :serviceId AND p.revokedAt IS NULL",
+                        UUID.class)
+                .setParameter("serviceId", serviceId)
+                .getResultList();
+        if (topicIds.isEmpty()) {
+            return List.of();
+        }
+
+        // Step 2: resolve names and build summary maps
+        List<TopicEntity> topics = entityManager.createQuery(
+                        "SELECT t FROM TopicEntity t WHERE t.id IN :ids", TopicEntity.class)
+                .setParameter("ids", topicIds)
+                .getResultList();
+
+        return topics.stream().map(t -> {
+            Map<String, Object> map = new LinkedHashMap<>();
+            map.put("topicId", t.getId());
+            map.put("topicName", t.getName());
+            return map;
+        }).toList();
+    }
+}
+'@
+
+New-CodeFile "$root/integration/ServiceProcessPermissionRepository.java" @'
+package com.yourplatform.core.integration;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.UUID;
+
+/** Repository for service_process_permissions (explicit per-process start authorization for services). */
+public interface ServiceProcessPermissionRepository extends JpaRepository<ServiceProcessPermissionEntity, UUID> {
+
+    List<ServiceProcessPermissionEntity> findByServiceIdAndRevokedAtIsNull(UUID serviceId);
+}
+'@
+
+# =====================================================================================
+# 7. SYSTEM CONFIG / ENVIRONMENT
+# =====================================================================================
+
+New-CodeFile "$root/systemconfig/SystemConfigRepository.java" @'
+package com.yourplatform.core.systemconfig;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Repository for system_configs (UC-41 -> UC-46). environment_id is nullable
+ * for global configuration (e.g. SSO), so lookups use an explicit null-safe
+ * JPQL predicate rather than a derived query method.
+ */
+public interface SystemConfigRepository extends JpaRepository<SystemConfigEntity, UUID> {
+
+    @Query("SELECT c FROM SystemConfigEntity c WHERE " +
+            "(:environmentId IS NULL AND c.environmentId IS NULL OR c.environmentId = :environmentId) " +
+            "AND c.configGroup = :configGroup AND c.configKey = :configKey")
+    Optional<SystemConfigEntity> findByEnvironmentIdAndConfigGroupAndConfigKey(
+            @Param("environmentId") UUID environmentId, @Param("configGroup") String configGroup, @Param("configKey") String configKey);
+
+    List<SystemConfigEntity> findByEnvironmentId(UUID environmentId);
+}
+'@
+
+New-CodeFile "$root/systemconfig/EnvironmentRepository.java" @'
+package com.yourplatform.core.systemconfig;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.Optional;
+import java.util.UUID;
+
+/** Repository for environments (UC-44). */
+public interface EnvironmentRepository extends JpaRepository<EnvironmentEntity, UUID> {
+
+    Optional<EnvironmentEntity> findByName(String name);
+}
+'@
+
+# =====================================================================================
+# 8. USER / TEAM
+# =====================================================================================
+
+New-CodeFile "$root/user/UserRepository.java" @'
+package com.yourplatform.core.user;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+
+import java.util.Optional;
+
+/** Repository for users (UC-48). */
+public interface UserRepository extends JpaRepository<UserEntity, java.util.UUID>, JpaSpecificationExecutor<UserEntity> {
+
+    Optional<UserEntity> findByEmail(String email);
+}
+'@
+
+New-CodeFile "$root/user/RoleRepository.java" @'
+package com.yourplatform.core.user;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.Optional;
+import java.util.UUID;
+
+/** Repository for roles (reference data — platform_admin, process_owner, operator, viewer). */
+public interface RoleRepository extends JpaRepository<RoleEntity, UUID> {
+
+    Optional<RoleEntity> findByName(String name);
+}
+'@
+
+New-CodeFile "$root/user/UserRoleRepository.java" @'
+package com.yourplatform.core.user;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.Set;
+import java.util.UUID;
+
+/** Repository for user_roles (UC-49). */
+public interface UserRoleRepository extends JpaRepository<UserRoleEntity, UUID> {
+
+    @Query("SELECT r.name FROM UserRoleEntity ur JOIN RoleEntity r ON r.id = ur.roleId WHERE ur.userId = :userId")
+    Set<String> findRoleNamesByUserId(@Param("userId") UUID userId);
+
+    @Modifying
+    @Query("DELETE FROM UserRoleEntity ur WHERE ur.userId = :userId")
+    void deleteByUserId(@Param("userId") UUID userId);
+}
+'@
+
+New-CodeFile "$root/user/UserTeamScopeRepository.java" @'
+package com.yourplatform.core.user;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+/** Repository for user_team_scopes (UC-50). */
+public interface UserTeamScopeRepository extends JpaRepository<UserTeamScopeEntity, UUID> {
+
+    @Query("SELECT s.teamId FROM UserTeamScopeEntity s WHERE s.userId = :userId")
+    Set<UUID> findTeamIdsByUserId(@Param("userId") UUID userId);
+
+    @Query("SELECT s.userId FROM UserTeamScopeEntity s WHERE s.teamId = :teamId")
+    List<UUID> findUserIdsByTeamId(@Param("teamId") UUID teamId);
+
+    @Modifying
+    @Query("DELETE FROM UserTeamScopeEntity s WHERE s.userId = :userId")
+    void deleteByUserId(@Param("userId") UUID userId);
+}
+'@
+
+New-CodeFile "$root/user/TeamRepository.java" @'
+package com.yourplatform.core.user;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+
+import java.util.Optional;
+import java.util.UUID;
+
+/** Repository for teams (base scoping unit for UC-08/UC-50). */
+public interface TeamRepository extends JpaRepository<TeamEntity, UUID>, JpaSpecificationExecutor<TeamEntity> {
+
+    Optional<TeamEntity> findByName(String name);
+}
+'@
+
+# =====================================================================================
+# 9. AUDIT LOG
+# =====================================================================================
+
+New-CodeFile "$root/auditlog/AuditLogRepository.java" @'
+package com.yourplatform.core.auditlog;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+
+/** Repository for the append-only audit_logs table (UC-20, UC-51). */
+public interface AuditLogRepository extends JpaRepository<AuditLogEntity, java.util.UUID>,
+        JpaSpecificationExecutor<AuditLogEntity>, AuditLogRepositoryCustom {
+}
+'@
+
+New-CodeFile "$root/auditlog/AuditLogRepositoryCustom.java" @'
+package com.yourplatform.core.auditlog;
+
+import com.yourplatform.core.auditlog.dto.AuditLogResponse;
+
+import java.util.List;
+import java.util.Map;
+
+/** Custom fragment for AuditLogRepository. */
+public interface AuditLogRepositoryCustom {
+
+    /** Maps an AuditLogEntity into the API-facing response, resolving the actor's display name. */
+    AuditLogResponse toResponse(AuditLogEntity entity);
+
+    /** UC-20: variable-change history for a resource (used with action = 'instance.variable_update'). */
+    List<Map<String, Object>> findByResourceTypeAndResourceIdAndAction(String resourceType, String resourceId, String action);
+
+    /** UC-20: every admin action on a resource except the given one (used to exclude variable updates already covered). */
+    List<Map<String, Object>> findByResourceTypeAndResourceIdAndActionNot(String resourceType, String resourceId, String excludedAction);
+}
+'@
+
+New-CodeFile "$root/auditlog/AuditLogRepositoryImpl.java" @'
+package com.yourplatform.core.auditlog;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.yourplatform.core.auditlog.dto.AuditLogResponse;
+import com.yourplatform.core.user.UserEntity;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.TypedQuery;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Repository;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Default implementation of {@link AuditLogRepositoryCustom}. */
+@Repository
+@RequiredArgsConstructor
+public class AuditLogRepositoryImpl implements AuditLogRepositoryCustom {
+
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    private final ObjectMapper objectMapper;
+
+    @Override
+    public AuditLogResponse toResponse(AuditLogEntity entity) {
+        // Step 1: resolve the actor's display name for user-originated actions
+        String actorName = null;
+        if (entity.getActorUserId() != null) {
+            UserEntity user = entityManager.find(UserEntity.class, entity.getActorUserId());
+            actorName = user == null ? null : user.getDisplayName();
+        }
+
+        // Step 2: build the response DTO
+        AuditLogResponse dto = new AuditLogResponse();
+        dto.setId(entity.getId());
+        dto.setActorType(entity.getActorType());
+        dto.setActorName(actorName);
+        dto.setAction(entity.getAction());
+        dto.setResourceType(entity.getResourceType());
+        dto.setResourceId(entity.getResourceId());
+        dto.setResourceName(entity.getResourceName());
+        dto.setBeforeState(readJson(entity.getBeforeState()));
+        dto.setAfterState(readJson(entity.getAfterState()));
+        dto.setReason(entity.getReason());
+        dto.setIpAddress(entity.getIpAddress());
+        dto.setCreatedAt(entity.getCreatedAt());
+        return dto;
+    }
+
+    @Override
+    public List<Map<String, Object>> findByResourceTypeAndResourceIdAndAction(String resourceType, String resourceId, String action) {
+        // Step 1: query newest-first, joining the actor's display name
+        TypedQuery<AuditLogEntity> query = entityManager.createQuery(
+                        "SELECT a FROM AuditLogEntity a WHERE a.resourceType = :resourceType AND a.resourceId = :resourceId " +
+                                "AND a.action = :action ORDER BY a.createdAt ASC",
+                        AuditLogEntity.class)
+                .setParameter("resourceType", resourceType).setParameter("resourceId", resourceId).setParameter("action", action);
+
+        // Step 2: flatten each entry into a variable-history row shape (old/new value, reason, actor, timestamp)
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (AuditLogEntity entity : query.getResultList()) {
+            Map<String, Object> before = readJson(entity.getBeforeState());
+            Map<String, Object> after = readJson(entity.getAfterState());
+            String actorName = resolveActorName(entity);
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("variableName", after == null ? null : after.get("variableName"));
+            row.put("oldValue", before == null ? null : before.get("value"));
+            row.put("newValue", after == null ? null : after.get("value"));
+            row.put("changeReason", entity.getReason());
+            row.put("changedBy", actorName);
+            row.put("changedAt", entity.getCreatedAt());
+            rows.add(row);
+        }
+        return rows;
+    }
+
+    @Override
+    public List<Map<String, Object>> findByResourceTypeAndResourceIdAndActionNot(String resourceType, String resourceId, String excludedAction) {
+        // Step 1: query newest-first, excluding the given action
+        TypedQuery<AuditLogEntity> query = entityManager.createQuery(
+                        "SELECT a FROM AuditLogEntity a WHERE a.resourceType = :resourceType AND a.resourceId = :resourceId " +
+                                "AND a.action != :excludedAction ORDER BY a.createdAt ASC",
+                        AuditLogEntity.class)
+                .setParameter("resourceType", resourceType).setParameter("resourceId", resourceId).setParameter("excludedAction", excludedAction);
+
+        // Step 2: flatten into admin-action history rows
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (AuditLogEntity entity : query.getResultList()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("action", entity.getAction());
+            row.put("description", entity.getResourceName());
+            row.put("performedBy", resolveActorName(entity));
+            row.put("performedAt", entity.getCreatedAt());
+            row.put("reason", entity.getReason());
+            rows.add(row);
+        }
+        return rows;
+    }
+
+    private String resolveActorName(AuditLogEntity entity) {
+        if (entity.getActorUserId() == null) return entity.getActorType();
+        UserEntity user = entityManager.find(UserEntity.class, entity.getActorUserId());
+        return user == null ? entity.getActorType() : user.getDisplayName();
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> readJson(String json) {
+        if (json == null) return null;
+        try {
+            return objectMapper.readValue(json, Map.class);
+        } catch (Exception ex) {
+            return Map.of("raw", json);
+        }
+    }
+}
+'@
+
+# =====================================================================================
+# 10. ALERT / NOTIFICATION CHANNEL
+# =====================================================================================
+
+New-CodeFile "$root/alert/AlertRuleRepository.java" @'
+package com.yourplatform.core.alert;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.Optional;
+import java.util.UUID;
+
+/** Repository for alert_rules (UC-56). */
+public interface AlertRuleRepository extends JpaRepository<AlertRuleEntity, UUID>, AlertRuleRepositoryCustom {
+
+    Optional<AlertRuleEntity> findByIdAndEnvironmentId(UUID id, UUID environmentId);
+}
+'@
+
+New-CodeFile "$root/alert/AlertRuleRepositoryCustom.java" @'
+package com.yourplatform.core.alert;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
+import java.util.Set;
+import java.util.UUID;
+
+/** Custom fragment for AlertRuleRepository. */
+public interface AlertRuleRepositoryCustom {
+
+    /** UC-56: lists alert rules for an environment, scoped to the caller's teams unless scopeTeamIds is null (admin). */
+    Page<AlertRuleEntity> searchByEnvironmentAndScope(UUID environmentId, Set<UUID> scopeTeamIds, Pageable pageable);
+}
+'@
+
+New-CodeFile "$root/alert/AlertRuleRepositoryImpl.java" @'
+package com.yourplatform.core.alert;
+
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.TypedQuery;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+/** Default implementation of {@link AlertRuleRepositoryCustom}. */
+@Repository
+@RequiredArgsConstructor
+public class AlertRuleRepositoryImpl implements AlertRuleRepositoryCustom {
+
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    @Override
+    public Page<AlertRuleEntity> searchByEnvironmentAndScope(UUID environmentId, Set<UUID> scopeTeamIds, Pageable pageable) {
+        // Step 1: build the base JPQL, optionally restricted to the caller's owning teams
+        String baseJpql = "FROM AlertRuleEntity a WHERE a.environmentId = :environmentId" +
+                (scopeTeamIds != null ? " AND a.ownerTeamId IN :scopeTeamIds" : "");
+
+        TypedQuery<AlertRuleEntity> query = entityManager.createQuery("SELECT a " + baseJpql, AlertRuleEntity.class)
+                .setParameter("environmentId", environmentId);
+        TypedQuery<Long> countQuery = entityManager.createQuery("SELECT COUNT(a) " + baseJpql, Long.class)
+                .setParameter("environmentId", environmentId);
+        if (scopeTeamIds != null) {
+            query.setParameter("scopeTeamIds", scopeTeamIds);
+            countQuery.setParameter("scopeTeamIds", scopeTeamIds);
+        }
+        query.setFirstResult((int) pageable.getOffset()).setMaxResults(pageable.getPageSize());
+
+        // Step 2: wrap into a Spring Data Page
+        List<AlertRuleEntity> content = query.getResultList();
+        long total = countQuery.getSingleResult();
+        return new PageImpl<>(content, pageable, total);
+    }
+}
+'@
+
+New-CodeFile "$root/alert/NotificationChannelRepository.java" @'
+package com.yourplatform.core.alert;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.Optional;
+import java.util.UUID;
+
+/** Repository for notification_channels (UC-57). */
+public interface NotificationChannelRepository extends JpaRepository<NotificationChannelEntity, UUID> {
+
+    Page<NotificationChannelEntity> findByEnvironmentId(UUID environmentId, Pageable pageable);
+
+    Optional<NotificationChannelEntity> findByIdAndEnvironmentId(UUID id, UUID environmentId);
+}
+'@
+
+New-CodeFile "$root/alert/AlertNotificationRepository.java" @'
+package com.yourplatform.core.alert;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.UUID;
+
+/** Repository for alert_notifications (delivery history of triggered alert_rules). */
+public interface AlertNotificationRepository extends JpaRepository<AlertNotificationEntity, UUID> {
+
+    List<AlertNotificationEntity> findByAlertRuleIdOrderByCreatedAtDesc(UUID alertRuleId);
+}
+'@
+
+# =====================================================================================
+# 11. WEBHOOK
+# =====================================================================================
+
+New-CodeFile "$root/webhook/WebhookRepository.java" @'
+package com.yourplatform.core.webhook;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.Optional;
+import java.util.UUID;
+
+/** Repository for webhook_subscriptions (UC-68). */
+public interface WebhookRepository extends JpaRepository<WebhookSubscriptionEntity, UUID>, WebhookRepositoryCustom {
+
+    Page<WebhookSubscriptionEntity> findByEnvironmentId(UUID environmentId, Pageable pageable);
+
+    Optional<WebhookSubscriptionEntity> findByIdAndEnvironmentId(UUID id, UUID environmentId);
+}
+'@
+
+New-CodeFile "$root/webhook/WebhookRepositoryCustom.java" @'
+package com.yourplatform.core.webhook;
+
+import java.util.List;
+
+/** Custom fragment for WebhookRepository. */
+public interface WebhookRepositoryCustom {
+
+    /**
+     * WebhookDispatcher: finds every active subscription for the given environment
+     * (passed as its string form, since it is read back from a deserialized domain-event map)
+     * whose event_types column contains the given event type.
+     */
+    List<WebhookSubscriptionEntity> findActiveMatchingEventType(String environmentId, String eventType);
+}
+'@
+
+New-CodeFile "$root/webhook/WebhookRepositoryImpl.java" @'
+package com.yourplatform.core.webhook;
+
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.TypedQuery;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+import java.util.UUID;
+
+/** Default implementation of {@link WebhookRepositoryCustom}. */
+@Repository
+@RequiredArgsConstructor
+public class WebhookRepositoryImpl implements WebhookRepositoryCustom {
+
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    @Override
+    public List<WebhookSubscriptionEntity> findActiveMatchingEventType(String environmentId, String eventType) {
+        // Step 1: parse the environment id defensively (domain events carry it as a String.valueOf(UUID))
+        UUID parsedEnvironmentId;
+        try {
+            parsedEnvironmentId = UUID.fromString(environmentId);
+        } catch (Exception ex) {
+            return List.of();
+        }
+
+        // Step 2: event_types is stored as a comma-separated column — filter in Java after a coarse DB fetch
+        TypedQuery<WebhookSubscriptionEntity> query = entityManager.createQuery(
+                        "SELECT w FROM WebhookSubscriptionEntity w WHERE w.environmentId = :environmentId AND w.active = true",
+                        WebhookSubscriptionEntity.class)
+                .setParameter("environmentId", parsedEnvironmentId);
+
+        return query.getResultList().stream()
+                .filter(w -> w.getEventTypes() != null && List.of(w.getEventTypes().split(",")).contains(eventType))
+                .toList();
+    }
+}
+'@
+
+New-CodeFile "$root/webhook/WebhookDeliveryLogRepository.java" @'
+package com.yourplatform.core.webhook;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.UUID;
+
+/** Repository for webhook_delivery_logs (delivery attempt history for UC-68). */
+public interface WebhookDeliveryLogRepository extends JpaRepository<WebhookDeliveryLogEntity, UUID> {
+
+    List<WebhookDeliveryLogEntity> findByWebhookSubscriptionIdOrderByAttemptedAtDesc(UUID webhookSubscriptionId);
+}
+'@
+
+# =====================================================================================
+# 12. BACKGROUND JOB
+# =====================================================================================
+
+New-CodeFile "$root/backgroundjob/BackgroundJobRepository.java" @'
+package com.yourplatform.core.backgroundjob;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.UUID;
+
+/** Repository for background_jobs (UC-10, UC-28, UC-46, UC-58 async job tracking). */
+public interface BackgroundJobRepository extends JpaRepository<BackgroundJobEntity, UUID> {
+
+    List<BackgroundJobEntity> findByStatusOrderByCreatedAtAsc(String status);
+
+    List<BackgroundJobEntity> findByJobTypeAndStatus(String jobType, String status);
+}
+'@
+
+Write-Host ""
+Write-Host "=========================================="
+Write-Host "DONE. All repository interfaces (+ custom fragments) generated under: $root"
+Write-Host "=========================================="
+

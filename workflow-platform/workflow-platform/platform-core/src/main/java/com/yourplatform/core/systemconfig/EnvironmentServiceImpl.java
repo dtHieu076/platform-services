@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.systemconfig;
+package com.yourplatform.core.systemconfig;
 
 import com.yourplatform.core.common.exception.BusinessException;
 import com.yourplatform.core.common.exception.ErrorCode;
@@ -11,7 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/** Implements UC-44 (environment isolation/registration). */
+/**
+ * Service implementation for managing environments.
+ */
 @Service
 @RequiredArgsConstructor
 public class EnvironmentServiceImpl implements EnvironmentService {
@@ -21,17 +23,19 @@ public class EnvironmentServiceImpl implements EnvironmentService {
     @Override
     @Transactional
     public EnvironmentResponse create(CreateEnvironmentRequest request) {
-        // Step 1: reject duplicate environment names
+        // Step 1: Reject duplicate environment names
         if (environmentRepository.findByName(request.getName()).isPresent()) {
             throw BusinessException.of(ErrorCode.ENVIRONMENT_NAME_EXISTS, "Environment name already exists");
         }
 
-        // Step 2: persist the new environment
+        // Step 2: Persist the new environment entity
         EnvironmentEntity entity = new EnvironmentEntity();
         entity.setName(request.getName());
         entity.setDisplayName(request.getDisplayName());
         entity.setDescription(request.getDescription());
-        entity.setIsProduction(request.getIsProduction() != null && request.getIsProduction());
+
+        // Step 2.1: Call the correct boolean Lombok setter
+        entity.setProduction(request.getIsProduction() != null && request.getIsProduction());
         entity = environmentRepository.save(entity);
 
         return toResponse(entity);
@@ -39,17 +43,20 @@ public class EnvironmentServiceImpl implements EnvironmentService {
 
     @Override
     public List<EnvironmentResponse> list() {
-        // Step 1: return every registered environment
+        // Step 1: Return list of all registered environments
         return environmentRepository.findAll().stream().map(this::toResponse).collect(Collectors.toList());
     }
 
     private EnvironmentResponse toResponse(EnvironmentEntity entity) {
+        // Step 1: Map entity fields to standard response DTO
         EnvironmentResponse dto = new EnvironmentResponse();
         dto.setId(entity.getId());
         dto.setName(entity.getName());
         dto.setDisplayName(entity.getDisplayName());
         dto.setDescription(entity.getDescription());
-        dto.setIsProduction(entity.getIsProduction());
+
+        // Step 1.1: Call the correct boolean Lombok is-getter
+        dto.setIsProduction(entity.isProduction());
         return dto;
     }
 }

@@ -1,4 +1,4 @@
-﻿package com.yourplatform.apitest.utils;
+package com.yourplatform.apitest.utils;
 
 import com.github.javafaker.Faker;
 

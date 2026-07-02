@@ -1,0 +1,2284 @@
+<#
+    generate-controllers.ps1
+    Purpose : Scaffold all REST Controllers (with Swagger @Operation annotations)
+              and their corresponding Service interfaces (no implementation yet)
+              for the Workflow Platform, based on:
+                - 02-usecase-spec.md
+                - 03-database-spec-v2.md
+                - 04-workflow-platform-api-spec-c8.md (Part 1 - MVP)
+                - 04-workflow-platform-api-spec-phan2-c8.md (Part 2 - extended)
+                - tree.txt (package layout)
+    Usage   : Run this script from the repository root (where "platform-core" folder lives).
+              It will create/overwrite the Controller.java and Service.java (interface) files.
+#>
+
+$ErrorActionPreference = "Stop"
+
+# Root package folder for platform-core module
+$root = "platform-core/src/main/java/com/yourplatform/core"
+
+# Helper function: writes content to a file, creating parent directories if needed
+function New-CodeFile {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][string]$Content
+    )
+    $dir = Split-Path -Path $Path -Parent
+    if (-not (Test-Path -Path $dir)) {
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    }
+    Set-Content -Path $Path -Value $Content -Encoding UTF8
+    Write-Host "Created: $Path"
+}
+
+# =====================================================================================
+# 1. PROCESS DEFINITION  (UC-01 -> UC-12)
+# =====================================================================================
+
+New-CodeFile -Path "$root/processdefinition/ProcessDefinitionController.java" -Content @'
+package com.yourplatform.core.processdefinition;
+
+import com.yourplatform.core.backgroundjob.dto.BackgroundJobResponse;
+import com.yourplatform.core.common.response.ApiResponse;
+import com.yourplatform.core.common.response.PageResponse;
+import com.yourplatform.core.processdefinition.dto.ArchiveProcessDefinitionRequest;
+import com.yourplatform.core.processdefinition.dto.ChangeOwnerRequest;
+import com.yourplatform.core.processdefinition.dto.DeployProcessDefinitionRequest;
+import com.yourplatform.core.processdefinition.dto.MigrateProcessDefinitionRequest;
+import com.yourplatform.core.processdefinition.dto.ProcessDefinitionDetailResponse;
+import com.yourplatform.core.processdefinition.dto.ProcessDefinitionListItemResponse;
+import com.yourplatform.core.processdefinition.dto.ProcessDefinitionResponse;
+import com.yourplatform.core.processdefinition.dto.SuspendProcessDefinitionRequest;
+import com.yourplatform.core.processdefinition.dto.UpdateMetadataRequest;
+import com.yourplatform.core.processdefinition.dto.ValidateBpmnResponse;
+import com.yourplatform.core.processdefinition.dto.VersionDiffResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * REST controller for Process Definition management.
+ * Covers UC-01 -> UC-12 (deploy, list, detail, suspend/activate/archive,
+ * ownership, version diff, migration, validation and metadata).
+ */
+@RestController
+@RequestMapping("/api/v1/process-definitions")
+@RequiredArgsConstructor
+@Tag(name = "Process Definition", description = "APIs for managing BPMN process definitions on Zeebe")
+public class ProcessDefinitionController {
+
+    private final ProcessDefinitionService processDefinitionService;
+
+    @Operation(summary = "Deploy a new BPMN file", description = "UC-01 / UC-04: deploy a new process or a new version of an existing process")
+    @PostMapping(value = "/deploy", consumes = "multipart/form-data")
+    public ResponseEntity<ApiResponse<ProcessDefinitionResponse>> deploy(
+            @RequestHeader("X-Environment") String environment,
+            @RequestPart("file") MultipartFile file,
+            @Valid @ModelAttribute DeployProcessDefinitionRequest request) {
+        ProcessDefinitionResponse response = processDefinitionService.deploy(environment, file, request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "List process definitions", description = "UC-02: list process definitions with pagination, search and filters")
+    @GetMapping
+    public ResponseEntity<PageResponse<ProcessDefinitionListItemResponse>> list(
+            @RequestHeader("X-Environment") String environment,
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "20") Integer pageSize,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) UUID teamId,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) List<String> tags,
+            @RequestParam(defaultValue = "created_at") String sortBy,
+            @RequestParam(defaultValue = "desc") String sortDir) {
+        PageResponse<ProcessDefinitionListItemResponse> response = processDefinitionService.list(
+                environment, page, pageSize, status, teamId, search, tags, sortBy, sortDir);
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(summary = "Get process definition detail", description = "UC-03: view diagram, versions and instance statistics of a process definition")
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<ProcessDefinitionDetailResponse>> getById(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "false") Boolean includeBpmn,
+            @RequestParam(defaultValue = "false") Boolean includeVersions) {
+        ProcessDefinitionDetailResponse response = processDefinitionService.getById(environment, id, includeBpmn, includeVersions);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Suspend process definition", description = "UC-05: block new instance creation at platform level (no Zeebe call)")
+    @PostMapping("/{id}/suspend")
+    public ResponseEntity<ApiResponse<ProcessDefinitionResponse>> suspend(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @Valid @org.springframework.web.bind.annotation.RequestBody(required = false) SuspendProcessDefinitionRequest request) {
+        ProcessDefinitionResponse response = processDefinitionService.suspend(environment, id, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Activate process definition", description = "UC-06: reactivate a suspended process definition")
+    @PostMapping("/{id}/activate")
+    public ResponseEntity<ApiResponse<ProcessDefinitionResponse>> activate(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id) {
+        ProcessDefinitionResponse response = processDefinitionService.activate(environment, id);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Archive process definition", description = "UC-07: soft-delete a process definition that is no longer used")
+    @PostMapping("/{id}/archive")
+    public ResponseEntity<ApiResponse<ProcessDefinitionResponse>> archive(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @Valid @org.springframework.web.bind.annotation.RequestBody ArchiveProcessDefinitionRequest request) {
+        ProcessDefinitionResponse response = processDefinitionService.archive(environment, id, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Change process definition owner", description = "UC-08: assign an owning team to a process definition")
+    @PutMapping("/{id}/owner")
+    public ResponseEntity<ApiResponse<ProcessDefinitionResponse>> changeOwner(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @Valid @org.springframework.web.bind.annotation.RequestBody ChangeOwnerRequest request) {
+        ProcessDefinitionResponse response = processDefinitionService.changeOwner(environment, id, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Diff two BPMN versions", description = "UC-09: compare added/removed/modified elements between two versions")
+    @GetMapping("/{id}/versions/diff")
+    public ResponseEntity<ApiResponse<VersionDiffResponse>> diffVersions(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @RequestParam Integer fromVersion,
+            @RequestParam Integer toVersion) {
+        VersionDiffResponse response = processDefinitionService.diffVersions(environment, id, fromVersion, toVersion);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Migrate running instances", description = "UC-10: migrate running instances of an old version to a target version (async)")
+    @PostMapping("/{id}/migrate")
+    public ResponseEntity<ApiResponse<BackgroundJobResponse>> migrate(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @Valid @org.springframework.web.bind.annotation.RequestBody MigrateProcessDefinitionRequest request) {
+        BackgroundJobResponse response = processDefinitionService.migrate(environment, id, request);
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Validate BPMN file", description = "UC-11: dry-run validation of a BPMN file before deployment, no data is persisted")
+    @PostMapping(value = "/validate", consumes = "multipart/form-data")
+    public ResponseEntity<ApiResponse<ValidateBpmnResponse>> validate(
+            @RequestHeader("X-Environment") String environment,
+            @RequestPart("file") MultipartFile file) {
+        ValidateBpmnResponse response = processDefinitionService.validate(environment, file);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Update process definition metadata", description = "UC-12: update description and tags of a process definition")
+    @PutMapping("/{id}/metadata")
+    public ResponseEntity<ApiResponse<ProcessDefinitionResponse>> updateMetadata(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @Valid @org.springframework.web.bind.annotation.RequestBody UpdateMetadataRequest request) {
+        ProcessDefinitionResponse response = processDefinitionService.updateMetadata(environment, id, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+}
+'@
+
+New-CodeFile -Path "$root/processdefinition/ProcessDefinitionService.java" -Content @'
+package com.yourplatform.core.processdefinition;
+
+import com.yourplatform.core.backgroundjob.dto.BackgroundJobResponse;
+import com.yourplatform.core.common.response.PageResponse;
+import com.yourplatform.core.processdefinition.dto.ArchiveProcessDefinitionRequest;
+import com.yourplatform.core.processdefinition.dto.ChangeOwnerRequest;
+import com.yourplatform.core.processdefinition.dto.DeployProcessDefinitionRequest;
+import com.yourplatform.core.processdefinition.dto.MigrateProcessDefinitionRequest;
+import com.yourplatform.core.processdefinition.dto.ProcessDefinitionDetailResponse;
+import com.yourplatform.core.processdefinition.dto.ProcessDefinitionListItemResponse;
+import com.yourplatform.core.processdefinition.dto.ProcessDefinitionResponse;
+import com.yourplatform.core.processdefinition.dto.SuspendProcessDefinitionRequest;
+import com.yourplatform.core.processdefinition.dto.UpdateMetadataRequest;
+import com.yourplatform.core.processdefinition.dto.ValidateBpmnResponse;
+import com.yourplatform.core.processdefinition.dto.VersionDiffResponse;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Service contract for Process Definition use cases (UC-01 -> UC-12).
+ * Implementation handles BPMN validation, Zeebe DeployResourceCommand dispatch
+ * and Platform DB persistence, as described in the API specification.
+ */
+public interface ProcessDefinitionService {
+
+    // UC-01 / UC-04: deploy a new BPMN file or a new version of an existing process key
+    ProcessDefinitionResponse deploy(String environment, MultipartFile file, DeployProcessDefinitionRequest request);
+
+    // UC-02: list process definitions with pagination and filters, scoped to current user's teams
+    PageResponse<ProcessDefinitionListItemResponse> list(String environment, Integer page, Integer pageSize,
+                                                           String status, UUID teamId, String search,
+                                                           List<String> tags, String sortBy, String sortDir);
+
+    // UC-03: get process definition detail, optionally including BPMN content and version history
+    ProcessDefinitionDetailResponse getById(String environment, UUID id, Boolean includeBpmn, Boolean includeVersions);
+
+    // UC-05: suspend a process definition (platform-level only, no Zeebe call)
+    ProcessDefinitionResponse suspend(String environment, UUID id, SuspendProcessDefinitionRequest request);
+
+    // UC-06: reactivate a suspended process definition
+    ProcessDefinitionResponse activate(String environment, UUID id);
+
+    // UC-07: archive a process definition (soft delete)
+    ProcessDefinitionResponse archive(String environment, UUID id, ArchiveProcessDefinitionRequest request);
+
+    // UC-08: change the owning team of a process definition
+    ProcessDefinitionResponse changeOwner(String environment, UUID id, ChangeOwnerRequest request);
+
+    // UC-09: compute diff between two BPMN versions on-the-fly
+    VersionDiffResponse diffVersions(String environment, UUID id, Integer fromVersion, Integer toVersion);
+
+    // UC-10: enqueue an async migration job for running instances
+    BackgroundJobResponse migrate(String environment, UUID id, MigrateProcessDefinitionRequest request);
+
+    // UC-11: validate a BPMN file without persisting anything (dry-run)
+    ValidateBpmnResponse validate(String environment, MultipartFile file);
+
+    // UC-12: update description and tags of a process definition
+    ProcessDefinitionResponse updateMetadata(String environment, UUID id, UpdateMetadataRequest request);
+}
+'@
+
+# =====================================================================================
+# 2. PROCESS INSTANCE  (UC-13 -> UC-23)
+# =====================================================================================
+
+New-CodeFile -Path "$root/processinstance/ProcessInstanceController.java" -Content @'
+package com.yourplatform.core.processinstance;
+
+import com.yourplatform.core.common.response.ApiResponse;
+import com.yourplatform.core.common.response.PageResponse;
+import com.yourplatform.core.processinstance.dto.MoveTokenRequest;
+import com.yourplatform.core.processinstance.dto.ProcessInstanceDetailResponse;
+import com.yourplatform.core.processinstance.dto.ProcessInstanceHistoryResponse;
+import com.yourplatform.core.processinstance.dto.ProcessInstanceListItemResponse;
+import com.yourplatform.core.processinstance.dto.ProcessInstanceResponse;
+import com.yourplatform.core.processinstance.dto.StartProcessInstanceRequest;
+import com.yourplatform.core.processinstance.dto.TerminateProcessInstanceRequest;
+import com.yourplatform.core.processinstance.dto.UpdateVariableRequest;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * REST controller for Process Instance management.
+ * Covers UC-13 -> UC-23 (start, list, detail, suspend/resume, terminate,
+ * history, variable override and manual token move).
+ * Note: caller may be an AdminUI user (Bearer JWT) or a satellite service /
+ * external system (X-Api-Key) for the start/get endpoints, per spec section 1.2.
+ */
+@RestController
+@RequestMapping("/api/v1/process-instances")
+@RequiredArgsConstructor
+@Tag(name = "Process Instance", description = "APIs for managing Zeebe process instances")
+public class ProcessInstanceController {
+
+    private final ProcessInstanceService processInstanceService;
+
+    @Operation(summary = "Start a process instance", description = "UC-13 / UC-14: create a new process instance from a process definition")
+    @PostMapping
+    public ResponseEntity<ApiResponse<ProcessInstanceResponse>> start(
+            @RequestHeader("X-Environment") String environment,
+            @Valid @RequestBody StartProcessInstanceRequest request) {
+        ProcessInstanceResponse response = processInstanceService.start(environment, request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "List process instances", description = "UC-15: list instances with status/process/time filters")
+    @GetMapping
+    public ResponseEntity<PageResponse<ProcessInstanceListItemResponse>> list(
+            @RequestHeader("X-Environment") String environment,
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "20") Integer pageSize,
+            @RequestParam(required = false) List<String> status,
+            @RequestParam(required = false) UUID processDefinitionId,
+            @RequestParam(required = false) String processKey,
+            @RequestParam(required = false) String businessKey,
+            @RequestParam(required = false) UUID startedByServiceId,
+            @RequestParam(required = false) OffsetDateTime startedAfter,
+            @RequestParam(required = false) OffsetDateTime startedBefore,
+            @RequestParam(required = false) Boolean hasIncident,
+            @RequestParam(defaultValue = "start_time") String sortBy,
+            @RequestParam(defaultValue = "desc") String sortDir) {
+        PageResponse<ProcessInstanceListItemResponse> response = processInstanceService.list(
+                environment, page, pageSize, status, processDefinitionId, processKey, businessKey,
+                startedByServiceId, startedAfter, startedBefore, hasIncident, sortBy, sortDir);
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(summary = "Get process instance detail", description = "UC-16: view current elements, variables, jobs and incidents of an instance")
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<ProcessInstanceDetailResponse>> getById(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "true") Boolean includeVariables,
+            @RequestParam(defaultValue = "true") Boolean includeActiveElements) {
+        ProcessInstanceDetailResponse response = processInstanceService.getById(environment, id, includeVariables, includeActiveElements);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Suspend a process instance", description = "UC-17: soft-suspend at platform level, Job Gateway stops dispatching jobs for this instance")
+    @PostMapping("/{id}/suspend")
+    public ResponseEntity<ApiResponse<ProcessInstanceResponse>> suspend(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id) {
+        ProcessInstanceResponse response = processInstanceService.suspend(environment, id);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Resume a process instance", description = "UC-18: resume dispatching jobs for a previously suspended instance")
+    @PostMapping("/{id}/resume")
+    public ResponseEntity<ApiResponse<ProcessInstanceResponse>> resume(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id) {
+        ProcessInstanceResponse response = processInstanceService.resume(environment, id);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Terminate a process instance", description = "UC-19: permanently cancel a process instance via Zeebe CancelProcessInstanceCommand")
+    @PostMapping("/{id}/terminate")
+    public ResponseEntity<ApiResponse<ProcessInstanceResponse>> terminate(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @Valid @RequestBody TerminateProcessInstanceRequest request) {
+        ProcessInstanceResponse response = processInstanceService.terminate(environment, id, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Get full execution history", description = "UC-20: full audit trail of elements, variables, incidents and admin actions")
+    @GetMapping("/{id}/history")
+    public ResponseEntity<ApiResponse<ProcessInstanceHistoryResponse>> getHistory(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id) {
+        ProcessInstanceHistoryResponse response = processInstanceService.getHistory(environment, id);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Override a running instance variable", description = "UC-21: high-risk operational override, requires confirm=true and a mandatory reason")
+    @PutMapping("/{id}/variables")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> updateVariable(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @Valid @RequestBody UpdateVariableRequest request) {
+        Map<String, Object> response = processInstanceService.updateVariable(environment, id, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Manually move an execution token", description = "UC-22: highest-risk use case, moves the token to another BPMN element, requires confirm=true")
+    @PostMapping("/{id}/move-token")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> moveToken(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @Valid @RequestBody MoveTokenRequest request) {
+        Map<String, Object> response = processInstanceService.moveToken(environment, id, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+}
+'@
+
+New-CodeFile -Path "$root/processinstance/ProcessInstanceService.java" -Content @'
+package com.yourplatform.core.processinstance;
+
+import com.yourplatform.core.common.response.PageResponse;
+import com.yourplatform.core.processinstance.dto.MoveTokenRequest;
+import com.yourplatform.core.processinstance.dto.ProcessInstanceDetailResponse;
+import com.yourplatform.core.processinstance.dto.ProcessInstanceHistoryResponse;
+import com.yourplatform.core.processinstance.dto.ProcessInstanceListItemResponse;
+import com.yourplatform.core.processinstance.dto.ProcessInstanceResponse;
+import com.yourplatform.core.processinstance.dto.StartProcessInstanceRequest;
+import com.yourplatform.core.processinstance.dto.TerminateProcessInstanceRequest;
+import com.yourplatform.core.processinstance.dto.UpdateVariableRequest;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Service contract for Process Instance use cases (UC-13 -> UC-23).
+ * Implementation dispatches Zeebe gRPC commands (Create/Cancel/SetVariables/
+ * ModifyProcessInstance) and reads current state from Platform DB shadow tables.
+ */
+public interface ProcessInstanceService {
+
+    // UC-13 / UC-14: start a new process instance (user, satellite service or external system)
+    ProcessInstanceResponse start(String environment, StartProcessInstanceRequest request);
+
+    // UC-15: list process instances with filters, scoped to caller's teams
+    PageResponse<ProcessInstanceListItemResponse> list(String environment, Integer page, Integer pageSize,
+                                                         List<String> status, UUID processDefinitionId,
+                                                         String processKey, String businessKey,
+                                                         UUID startedByServiceId, OffsetDateTime startedAfter,
+                                                         OffsetDateTime startedBefore, Boolean hasIncident,
+                                                         String sortBy, String sortDir);
+
+    // UC-16: get process instance detail from Platform DB shadow records
+    ProcessInstanceDetailResponse getById(String environment, UUID id, Boolean includeVariables, Boolean includeActiveElements);
+
+    // UC-17: soft-suspend an instance at platform level (no Zeebe call)
+    ProcessInstanceResponse suspend(String environment, UUID id);
+
+    // UC-18: resume a previously suspended instance
+    ProcessInstanceResponse resume(String environment, UUID id);
+
+    // UC-19: terminate an instance via Zeebe CancelProcessInstanceCommand
+    ProcessInstanceResponse terminate(String environment, UUID id, TerminateProcessInstanceRequest request);
+
+    // UC-20: get the full execution history (elements, variables, incidents, admin actions)
+    ProcessInstanceHistoryResponse getHistory(String environment, UUID id);
+
+    // UC-21: override a variable of a running/suspended instance (requires confirm=true)
+    Map<String, Object> updateVariable(String environment, UUID id, UpdateVariableRequest request);
+
+    // UC-22: manually move the execution token to another element (requires confirm=true)
+    Map<String, Object> moveToken(String environment, UUID id, MoveTokenRequest request);
+}
+'@
+
+# =====================================================================================
+# 3. JOB  (UC-24, UC-32)
+# =====================================================================================
+
+New-CodeFile -Path "$root/job/JobController.java" -Content @'
+package com.yourplatform.core.job;
+
+import com.yourplatform.core.common.response.PageResponse;
+import com.yourplatform.core.job.dto.JobResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * REST controller for Zeebe Job shadow records (read/list side only).
+ * Covers UC-24 (pending/locked jobs) and UC-32 (completed/failed job history).
+ */
+@RestController
+@RequestMapping("/api/v1/jobs")
+@RequiredArgsConstructor
+@Tag(name = "Job", description = "APIs for querying Zeebe Job shadow records")
+public class JobController {
+
+    private final JobService jobService;
+
+    @Operation(summary = "List jobs", description = "UC-24 / UC-32: list pending/locked jobs, or completed/failed job history depending on the status filter")
+    @GetMapping
+    public ResponseEntity<PageResponse<JobResponse>> list(
+            @RequestHeader("X-Environment") String environment,
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "20") Integer pageSize,
+            @RequestParam(required = false) List<String> status,
+            @RequestParam(required = false) UUID topicId,
+            @RequestParam(required = false) String topicName,
+            @RequestParam(required = false) UUID processDefinitionId,
+            @RequestParam(required = false) UUID processInstanceId,
+            @RequestParam(required = false) UUID lockedByServiceId,
+            @RequestParam(required = false) OffsetDateTime createdAfter,
+            @RequestParam(required = false) OffsetDateTime createdBefore,
+            @RequestParam(defaultValue = "created_at") String sortBy,
+            @RequestParam(defaultValue = "desc") String sortDir) {
+        PageResponse<JobResponse> response = jobService.list(environment, page, pageSize, status, topicId, topicName,
+                processDefinitionId, processInstanceId, lockedByServiceId, createdAfter, createdBefore, sortBy, sortDir);
+        return ResponseEntity.ok(response);
+    }
+}
+'@
+
+New-CodeFile -Path "$root/job/JobService.java" -Content @'
+package com.yourplatform.core.job;
+
+import com.yourplatform.core.common.response.PageResponse;
+import com.yourplatform.core.job.dto.JobResponse;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Service contract for Job shadow record queries (UC-24, UC-32).
+ * Implementation reads exclusively from the "jobs" table maintained by the Sync Consumer.
+ */
+public interface JobService {
+
+    // UC-24 / UC-32: list jobs filtered by status (pending/locked or completed/failed) and other criteria
+    PageResponse<JobResponse> list(String environment, Integer page, Integer pageSize, List<String> status,
+                                    UUID topicId, String topicName, UUID processDefinitionId, UUID processInstanceId,
+                                    UUID lockedByServiceId, OffsetDateTime createdAfter, OffsetDateTime createdBefore,
+                                    String sortBy, String sortDir);
+}
+'@
+
+# =====================================================================================
+# 4. INCIDENT  (UC-25 -> UC-29)
+# =====================================================================================
+
+New-CodeFile -Path "$root/incident/IncidentController.java" -Content @'
+package com.yourplatform.core.incident;
+
+import com.yourplatform.core.common.response.ApiResponse;
+import com.yourplatform.core.common.response.PageResponse;
+import com.yourplatform.core.incident.dto.BulkRetryIncidentRequest;
+import com.yourplatform.core.incident.dto.IncidentDetailResponse;
+import com.yourplatform.core.incident.dto.IncidentListItemResponse;
+import com.yourplatform.core.incident.dto.ResolveIncidentRequest;
+import com.yourplatform.core.incident.dto.RetryIncidentRequest;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.OffsetDateTime;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * REST controller for Incident management.
+ * Covers UC-25 -> UC-29 (list, detail, single retry, bulk retry, manual resolve).
+ */
+@RestController
+@RequestMapping("/api/v1/incidents")
+@RequiredArgsConstructor
+@Tag(name = "Incident", description = "APIs for managing Zeebe incidents")
+public class IncidentController {
+
+    private final IncidentService incidentService;
+
+    @Operation(summary = "List incidents", description = "UC-25: list incidents filtered by status, process, topic and time range")
+    @GetMapping
+    public ResponseEntity<PageResponse<IncidentListItemResponse>> list(
+            @RequestHeader("X-Environment") String environment,
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "20") Integer pageSize,
+            @RequestParam(defaultValue = "open") String status,
+            @RequestParam(required = false) UUID processDefinitionId,
+            @RequestParam(required = false) UUID topicId,
+            @RequestParam(required = false) String incidentType,
+            @RequestParam(required = false) OffsetDateTime createdAfter,
+            @RequestParam(required = false) OffsetDateTime createdBefore,
+            @RequestParam(defaultValue = "created_at") String sortBy,
+            @RequestParam(defaultValue = "desc") String sortDir) {
+        PageResponse<IncidentListItemResponse> response = incidentService.list(environment, page, pageSize, status,
+                processDefinitionId, topicId, incidentType, createdAfter, createdBefore, sortBy, sortDir);
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(summary = "Get incident detail", description = "UC-26: view root cause, related job and comment history of an incident")
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<IncidentDetailResponse>> getById(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id) {
+        IncidentDetailResponse response = incidentService.getById(environment, id);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Retry an incident", description = "UC-27: retry a job-linked incident (UpdateJobRetriesCommand) or a non-job incident (ResolveIncidentCommand)")
+    @PostMapping("/{id}/retry")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> retry(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @Valid @RequestBody(required = false) RetryIncidentRequest request) {
+        Map<String, Object> response = incidentService.retry(environment, id, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Bulk retry incidents", description = "UC-28: retry many incidents matching a filter, processed synchronously or as a background job")
+    @PostMapping("/bulk-retry")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> bulkRetry(
+            @RequestHeader("X-Environment") String environment,
+            @Valid @RequestBody BulkRetryIncidentRequest request) {
+        Map<String, Object> response = incidentService.bulkRetry(environment, request);
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Resolve an incident manually", description = "UC-29: mark an incident as resolved outside the system (platform tracking only, no Zeebe call)")
+    @PostMapping("/{id}/resolve")
+    public ResponseEntity<ApiResponse<IncidentDetailResponse>> resolve(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @Valid @RequestBody ResolveIncidentRequest request) {
+        IncidentDetailResponse response = incidentService.resolve(environment, id, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+}
+'@
+
+New-CodeFile -Path "$root/incident/IncidentService.java" -Content @'
+package com.yourplatform.core.incident;
+
+import com.yourplatform.core.common.response.PageResponse;
+import com.yourplatform.core.incident.dto.BulkRetryIncidentRequest;
+import com.yourplatform.core.incident.dto.IncidentDetailResponse;
+import com.yourplatform.core.incident.dto.IncidentListItemResponse;
+import com.yourplatform.core.incident.dto.ResolveIncidentRequest;
+import com.yourplatform.core.incident.dto.RetryIncidentRequest;
+
+import java.time.OffsetDateTime;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Service contract for Incident use cases (UC-25 -> UC-29).
+ * Implementation dispatches UpdateJobRetriesCommand / ResolveIncidentCommand to Zeebe
+ * depending on whether the incident is job-linked, per DB spec section 5.
+ */
+public interface IncidentService {
+
+    // UC-25: list incidents, scoped to caller's teams
+    PageResponse<IncidentListItemResponse> list(String environment, Integer page, Integer pageSize, String status,
+                                                 UUID processDefinitionId, UUID topicId, String incidentType,
+                                                 OffsetDateTime createdAfter, OffsetDateTime createdBefore,
+                                                 String sortBy, String sortDir);
+
+    // UC-26: get incident detail including related job and comments
+    IncidentDetailResponse getById(String environment, UUID id);
+
+    // UC-27: retry a single incident (two branches: job-linked vs non-job-linked)
+    Map<String, Object> retry(String environment, UUID id, RetryIncidentRequest request);
+
+    // UC-28: bulk retry incidents matching a filter (sync for small batches, async job for large ones)
+    Map<String, Object> bulkRetry(String environment, BulkRetryIncidentRequest request);
+
+    // UC-29: manually mark an incident as resolved (platform DB only, no Zeebe call)
+    IncidentDetailResponse resolve(String environment, UUID id, ResolveIncidentRequest request);
+}
+'@
+
+# =====================================================================================
+# 5. TOPIC  (UC-30, UC-31, GET /topics)
+# =====================================================================================
+
+New-CodeFile -Path "$root/topic/TopicController.java" -Content @'
+package com.yourplatform.core.topic;
+
+import com.yourplatform.core.common.response.ApiResponse;
+import com.yourplatform.core.common.response.PageResponse;
+import com.yourplatform.core.topic.dto.TopicResponse;
+import com.yourplatform.core.topic.dto.UpdateTopicConfigRequest;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.UUID;
+
+/**
+ * REST controller for Topic (Zeebe Job Type) management.
+ * Covers UC-30 (retry policy), UC-31 (timeout policy) and the topic listing endpoint.
+ */
+@RestController
+@RequestMapping("/api/v1/topics")
+@RequiredArgsConstructor
+@Tag(name = "Topic", description = "APIs for managing Job Type (topic) registry and retry/timeout configuration")
+public class TopicController {
+
+    private final TopicService topicService;
+
+    @Operation(summary = "List topics", description = "List Job Types auto-discovered from deployed BPMN files, used to pick topics on UC-30/31/35 screens")
+    @GetMapping
+    public ResponseEntity<PageResponse<TopicResponse>> list(
+            @RequestHeader("X-Environment") String environment,
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "20") Integer pageSize,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) UUID ownerTeamId) {
+        PageResponse<TopicResponse> response = topicService.list(environment, page, pageSize, search, ownerTeamId);
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(summary = "Update topic retry/timeout config", description = "UC-30 / UC-31: configure retry policy and job lock timeout for a topic")
+    @PutMapping("/{id}/config")
+    public ResponseEntity<ApiResponse<TopicResponse>> updateConfig(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @Valid @RequestBody UpdateTopicConfigRequest request) {
+        TopicResponse response = topicService.updateConfig(environment, id, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+}
+'@
+
+New-CodeFile -Path "$root/topic/TopicService.java" -Content @'
+package com.yourplatform.core.topic;
+
+import com.yourplatform.core.common.response.PageResponse;
+import com.yourplatform.core.topic.dto.TopicResponse;
+import com.yourplatform.core.topic.dto.UpdateTopicConfigRequest;
+
+import java.util.UUID;
+
+/**
+ * Service contract for Topic (Job Type) use cases (UC-30, UC-31).
+ * Implementation only affects jobs activated after the config is saved (see spec note).
+ */
+public interface TopicService {
+
+    // List topics with search and owner-team filter
+    PageResponse<TopicResponse> list(String environment, Integer page, Integer pageSize, String search, UUID ownerTeamId);
+
+    // UC-30 / UC-31: upsert retry_max_count, retry backoff strategy and lock_timeout_ms for a topic
+    TopicResponse updateConfig(String environment, UUID id, UpdateTopicConfigRequest request);
+}
+'@
+
+# =====================================================================================
+# 6. INTEGRATION (SATELLITE SERVICE)  (UC-33 -> UC-40)
+# =====================================================================================
+
+New-CodeFile -Path "$root/integration/IntegrationController.java" -Content @'
+package com.yourplatform.core.integration;
+
+import com.yourplatform.core.common.response.ApiResponse;
+import com.yourplatform.core.common.response.PageResponse;
+import com.yourplatform.core.integration.dto.CredentialResponse;
+import com.yourplatform.core.integration.dto.HealthCheckResponse;
+import com.yourplatform.core.integration.dto.IssueCredentialRequest;
+import com.yourplatform.core.integration.dto.RegisterServiceRequest;
+import com.yourplatform.core.integration.dto.ServiceDetailResponse;
+import com.yourplatform.core.integration.dto.ServiceResponse;
+import com.yourplatform.core.integration.dto.UpdateServiceRequest;
+import com.yourplatform.core.integration.dto.UpdateTopicPermissionsRequest;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.OffsetDateTime;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * REST controller for Satellite Service (Integration) management.
+ * Covers UC-33 -> UC-40 (registration, credentials, topic permissions,
+ * connection status, detail/stats, communication channel & rate limit, health check).
+ */
+@RestController
+@RequestMapping("/api/v1/services")
+@RequiredArgsConstructor
+@Tag(name = "Integration", description = "APIs for managing satellite services integrated with the platform")
+public class IntegrationController {
+
+    private final IntegrationService integrationService;
+
+    @Operation(summary = "Register a new satellite service", description = "UC-33: register a new service allowed to integrate with the platform")
+    @PostMapping
+    public ResponseEntity<ApiResponse<ServiceResponse>> register(
+            @RequestHeader("X-Environment") String environment,
+            @Valid @RequestBody RegisterServiceRequest request) {
+        ServiceResponse response = integrationService.register(environment, request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Issue a service credential", description = "UC-34: issue a new API key or OAuth2 client credential, shown only once")
+    @PostMapping("/{id}/credentials")
+    public ResponseEntity<ApiResponse<CredentialResponse>> issueCredential(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @Valid @RequestBody IssueCredentialRequest request) {
+        CredentialResponse response = integrationService.issueCredential(environment, id, request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Update topic permissions", description = "UC-35: replace the full set of topics a service is allowed to process")
+    @PutMapping("/{id}/topic-permissions")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> updateTopicPermissions(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @Valid @RequestBody UpdateTopicPermissionsRequest request) {
+        Map<String, Object> response = integrationService.updateTopicPermissions(environment, id, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "List satellite services", description = "UC-36: list services with connection status (online/offline)")
+    @GetMapping
+    public ResponseEntity<PageResponse<ServiceResponse>> list(
+            @RequestHeader("X-Environment") String environment,
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "20") Integer pageSize,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) UUID ownerTeamId) {
+        PageResponse<ServiceResponse> response = integrationService.list(environment, page, pageSize, status, ownerTeamId);
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(summary = "Get service detail and stats", description = "UC-37: performance statistics of a single satellite service")
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<ServiceDetailResponse>> getById(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @RequestParam(required = false) OffsetDateTime statsFrom,
+            @RequestParam(required = false) OffsetDateTime statsTo) {
+        ServiceDetailResponse response = integrationService.getById(environment, id, statsFrom, statsTo);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Update service configuration", description = "UC-38 / UC-40: update communication channel and rate/throughput limits")
+    @PutMapping("/{id}")
+    public ResponseEntity<ApiResponse<ServiceResponse>> update(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @Valid @RequestBody UpdateServiceRequest request) {
+        ServiceResponse response = integrationService.update(environment, id, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Health check a service", description = "UC-39: actively probe the communication channel to a satellite service")
+    @PostMapping("/{id}/health-check")
+    public ResponseEntity<ApiResponse<HealthCheckResponse>> healthCheck(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id) {
+        HealthCheckResponse response = integrationService.healthCheck(environment, id);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+}
+'@
+
+New-CodeFile -Path "$root/integration/IntegrationService.java" -Content @'
+package com.yourplatform.core.integration;
+
+import com.yourplatform.core.common.response.PageResponse;
+import com.yourplatform.core.integration.dto.CredentialResponse;
+import com.yourplatform.core.integration.dto.HealthCheckResponse;
+import com.yourplatform.core.integration.dto.IssueCredentialRequest;
+import com.yourplatform.core.integration.dto.RegisterServiceRequest;
+import com.yourplatform.core.integration.dto.ServiceDetailResponse;
+import com.yourplatform.core.integration.dto.ServiceResponse;
+import com.yourplatform.core.integration.dto.UpdateServiceRequest;
+import com.yourplatform.core.integration.dto.UpdateTopicPermissionsRequest;
+
+import java.time.OffsetDateTime;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Service contract for Satellite Service (Integration) use cases (UC-33 -> UC-40).
+ * Implementation manages service lifecycle, credential issuance/revocation and
+ * topic permission grants, fully independent of the Zeebe engine.
+ */
+public interface IntegrationService {
+
+    // UC-33: register a new satellite service (starts in 'inactive' status)
+    ServiceResponse register(String environment, RegisterServiceRequest request);
+
+    // UC-34: issue a new credential for a service, optionally revoking the existing one
+    CredentialResponse issueCredential(String environment, UUID serviceId, IssueCredentialRequest request);
+
+    // UC-35: replace the full set of topics a service is permitted to process
+    Map<String, Object> updateTopicPermissions(String environment, UUID serviceId, UpdateTopicPermissionsRequest request);
+
+    // UC-36: list services and their connection status
+    PageResponse<ServiceResponse> list(String environment, Integer page, Integer pageSize, String status, UUID ownerTeamId);
+
+    // UC-37: get service detail with processing statistics for a time range
+    ServiceDetailResponse getById(String environment, UUID id, OffsetDateTime statsFrom, OffsetDateTime statsTo);
+
+    // UC-38 / UC-40: update communication mode, Kafka topics and rate/throughput limits
+    ServiceResponse update(String environment, UUID id, UpdateServiceRequest request);
+
+    // UC-39: actively check the communication channel to a service (heartbeat check or Kafka probe)
+    HealthCheckResponse healthCheck(String environment, UUID id);
+}
+'@
+
+# =====================================================================================
+# 7. JOB GATEWAY (CLIENT SDK)  (UC-59 -> UC-64)
+# =====================================================================================
+
+New-CodeFile -Path "$root/jobgateway/JobGatewayController.java" -Content @'
+package com.yourplatform.core.jobgateway;
+
+import com.yourplatform.core.common.response.ApiResponse;
+import com.yourplatform.core.jobgateway.dto.CompleteJobRequest;
+import com.yourplatform.core.jobgateway.dto.CompleteJobResponse;
+import com.yourplatform.core.jobgateway.dto.FailJobRequest;
+import com.yourplatform.core.jobgateway.dto.FailJobResponse;
+import com.yourplatform.core.jobgateway.dto.FetchJobsResponse;
+import com.yourplatform.core.jobgateway.dto.HeartbeatRequest;
+import com.yourplatform.core.jobgateway.dto.HeartbeatResponse;
+import com.yourplatform.core.jobgateway.dto.RegisterWorkerRequest;
+import com.yourplatform.core.jobgateway.dto.RegisterWorkerResponse;
+import com.yourplatform.core.jobgateway.dto.ThrowBpmnErrorRequest;
+import com.yourplatform.core.jobgateway.dto.ThrowBpmnErrorResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+/**
+ * REST controller exposed to satellite services through the Client SDK.
+ * Covers UC-59 -> UC-64 (worker registration, job fetch/complete/fail/bpmn-error, heartbeat).
+ * Authenticated exclusively via X-Api-Key, never rendered on AdminUI.
+ */
+@RestController
+@RequestMapping("/api/v1/sdk")
+@RequiredArgsConstructor
+@Tag(name = "Client SDK", description = "APIs consumed by satellite services via the Client SDK (X-Api-Key auth)")
+public class JobGatewayController {
+
+    private final JobGatewayService jobGatewayService;
+
+    @Operation(summary = "Register a worker", description = "UC-59: register a worker instance to listen to one or more job types (topics)")
+    @PostMapping("/workers/register")
+    public ResponseEntity<ApiResponse<RegisterWorkerResponse>> registerWorker(
+            @RequestHeader("X-Api-Key") String apiKey,
+            @RequestHeader("X-Environment") String environment,
+            @Valid @RequestBody RegisterWorkerRequest request) {
+        RegisterWorkerResponse response = jobGatewayService.registerWorker(apiKey, environment, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Fetch jobs", description = "UC-60: activate and fetch jobs for the requested topics, supports long-polling")
+    @GetMapping("/jobs/fetch")
+    public ResponseEntity<ApiResponse<FetchJobsResponse>> fetchJobs(
+            @RequestHeader("X-Api-Key") String apiKey,
+            @RequestHeader("X-Environment") String environment,
+            @RequestParam String workerId,
+            @RequestParam List<String> topicNames,
+            @RequestParam(required = false) Integer maxJobs,
+            @RequestParam(required = false) Long jobTimeoutMs,
+            @RequestParam(required = false) Long longPollMs) {
+        FetchJobsResponse response = jobGatewayService.fetchJobs(apiKey, environment, workerId, topicNames, maxJobs, jobTimeoutMs, longPollMs);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Complete a job", description = "UC-61: report a job as successfully completed with output variables")
+    @PostMapping("/jobs/{jobKey}/complete")
+    public ResponseEntity<ApiResponse<CompleteJobResponse>> completeJob(
+            @RequestHeader("X-Api-Key") String apiKey,
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable Long jobKey,
+            @Valid @RequestBody CompleteJobRequest request) {
+        CompleteJobResponse response = jobGatewayService.completeJob(apiKey, environment, jobKey, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Report a job failure", description = "UC-62: report a technical failure, engine applies the configured retry policy")
+    @PostMapping("/jobs/{jobKey}/fail")
+    public ResponseEntity<ApiResponse<FailJobResponse>> failJob(
+            @RequestHeader("X-Api-Key") String apiKey,
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable Long jobKey,
+            @Valid @RequestBody FailJobRequest request) {
+        FailJobResponse response = jobGatewayService.failJob(apiKey, environment, jobKey, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Throw a BPMN error", description = "UC-63: throw a business error matching an Error Boundary Event defined in the BPMN")
+    @PostMapping("/jobs/{jobKey}/bpmn-error")
+    public ResponseEntity<ApiResponse<ThrowBpmnErrorResponse>> throwBpmnError(
+            @RequestHeader("X-Api-Key") String apiKey,
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable Long jobKey,
+            @Valid @RequestBody ThrowBpmnErrorRequest request) {
+        ThrowBpmnErrorResponse response = jobGatewayService.throwBpmnError(apiKey, environment, jobKey, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Send worker heartbeat", description = "UC-64: keep the worker registration alive and extend timeout for active jobs")
+    @PostMapping("/heartbeat")
+    public ResponseEntity<ApiResponse<HeartbeatResponse>> heartbeat(
+            @RequestHeader("X-Api-Key") String apiKey,
+            @RequestHeader("X-Environment") String environment,
+            @Valid @RequestBody HeartbeatRequest request) {
+        HeartbeatResponse response = jobGatewayService.heartbeat(apiKey, environment, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+}
+'@
+
+New-CodeFile -Path "$root/jobgateway/JobGatewayService.java" -Content @'
+package com.yourplatform.core.jobgateway;
+
+import com.yourplatform.core.jobgateway.dto.CompleteJobRequest;
+import com.yourplatform.core.jobgateway.dto.CompleteJobResponse;
+import com.yourplatform.core.jobgateway.dto.FailJobRequest;
+import com.yourplatform.core.jobgateway.dto.FailJobResponse;
+import com.yourplatform.core.jobgateway.dto.FetchJobsResponse;
+import com.yourplatform.core.jobgateway.dto.HeartbeatRequest;
+import com.yourplatform.core.jobgateway.dto.HeartbeatResponse;
+import com.yourplatform.core.jobgateway.dto.RegisterWorkerRequest;
+import com.yourplatform.core.jobgateway.dto.RegisterWorkerResponse;
+import com.yourplatform.core.jobgateway.dto.ThrowBpmnErrorRequest;
+import com.yourplatform.core.jobgateway.dto.ThrowBpmnErrorResponse;
+
+import java.util.List;
+
+/**
+ * Service contract for the Client SDK Job Gateway (UC-59 -> UC-64).
+ * Implementation wraps Zeebe ActivateJobsCommand / CompleteJobCommand /
+ * FailJobCommand / ThrowErrorCommand / UpdateJobTimeoutCommand, and manages
+ * the worker registry in Redis (TTL 60s) plus rate limiting.
+ */
+public interface JobGatewayService {
+
+    // UC-59: register a worker for one or more topics, validated against service_topic_permissions
+    RegisterWorkerResponse registerWorker(String apiKey, String environment, RegisterWorkerRequest request);
+
+    // UC-60: fan-out ActivateJobsCommand (one call per topic) and return activated jobs
+    FetchJobsResponse fetchJobs(String apiKey, String environment, String workerId, List<String> topicNames,
+                                 Integer maxJobs, Long jobTimeoutMs, Long longPollMs);
+
+    // UC-61: complete a job with output variables (JSON-plain, no type wrapper)
+    CompleteJobResponse completeJob(String apiKey, String environment, Long jobKey, CompleteJobRequest request);
+
+    // UC-62: report a technical failure and let Zeebe apply the retry/backoff policy
+    FailJobResponse failJob(String apiKey, String environment, Long jobKey, FailJobRequest request);
+
+    // UC-63: throw a business BPMN error, errorCode must belong to the closed set declared in the BPMN
+    ThrowBpmnErrorResponse throwBpmnError(String apiKey, String environment, Long jobKey, ThrowBpmnErrorRequest request);
+
+    // UC-64: refresh worker TTL, update service heartbeat, and extend timeout for active jobs
+    HeartbeatResponse heartbeat(String apiKey, String environment, HeartbeatRequest request);
+}
+'@
+
+# =====================================================================================
+# 8. SYSTEM CONFIG  (UC-41, UC-42, UC-43, UC-45, UC-46)
+# =====================================================================================
+
+New-CodeFile -Path "$root/systemconfig/SystemConfigController.java" -Content @'
+package com.yourplatform.core.systemconfig;
+
+import com.yourplatform.core.common.response.ApiResponse;
+import com.yourplatform.core.systemconfig.dto.ExportConfigRequest;
+import com.yourplatform.core.systemconfig.dto.ExportConfigResponse;
+import com.yourplatform.core.systemconfig.dto.RestoreConfigRequest;
+import com.yourplatform.core.systemconfig.dto.SystemConfigResponse;
+import com.yourplatform.core.systemconfig.dto.UpdateSystemConfigRequest;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Map;
+
+/**
+ * REST controller for System Configuration management.
+ * Covers UC-41 (infrastructure), UC-42 (engine), UC-43 (security),
+ * UC-45 (export/backup) and UC-46 (restore).
+ */
+@RestController
+@RequestMapping("/api/v1/system/configs")
+@RequiredArgsConstructor
+@Tag(name = "System Config", description = "APIs for managing infrastructure/engine/security configuration via AdminUI")
+public class SystemConfigController {
+
+    private final SystemConfigService systemConfigService;
+
+    @Operation(summary = "Update system configuration", description = "UC-41 / UC-42 / UC-43: update whitelisted config keys, optionally testing the Zeebe Gateway connection first")
+    @PutMapping
+    public ResponseEntity<ApiResponse<SystemConfigResponse>> update(
+            @RequestHeader("X-Environment") String environment,
+            @Valid @RequestBody UpdateSystemConfigRequest request) {
+        SystemConfigResponse response = systemConfigService.update(environment, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Export system configuration", description = "UC-45: export all configuration as a backup file, secrets masked unless include_secrets=true")
+    @PostMapping("/export")
+    public ResponseEntity<ApiResponse<ExportConfigResponse>> export(
+            @RequestHeader("X-Environment") String environment,
+            @Valid @RequestBody(required = false) ExportConfigRequest request) {
+        ExportConfigResponse response = systemConfigService.export(environment, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Restore system configuration", description = "UC-46: restore configuration from a backup file, supports dry-run preview")
+    @PostMapping("/restore")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> restore(
+            @RequestHeader("X-Environment") String environment,
+            @Valid @RequestBody RestoreConfigRequest request) {
+        Map<String, Object> response = systemConfigService.restore(environment, request);
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.success(response));
+    }
+}
+'@
+
+New-CodeFile -Path "$root/systemconfig/SystemConfigService.java" -Content @'
+package com.yourplatform.core.systemconfig;
+
+import com.yourplatform.core.systemconfig.dto.ExportConfigRequest;
+import com.yourplatform.core.systemconfig.dto.ExportConfigResponse;
+import com.yourplatform.core.systemconfig.dto.RestoreConfigRequest;
+import com.yourplatform.core.systemconfig.dto.SystemConfigResponse;
+import com.yourplatform.core.systemconfig.dto.UpdateSystemConfigRequest;
+
+import java.util.Map;
+
+/**
+ * Service contract for System Configuration use cases (UC-41, UC-42, UC-43, UC-45, UC-46).
+ * Implementation validates keys against a whitelist, tests the Zeebe Gateway connection
+ * (TopologyCommand) before saving infrastructure changes, and hot-reloads dependent clients.
+ */
+public interface SystemConfigService {
+
+    // UC-41 / UC-42 / UC-43: update infrastructure/engine/security configuration keys
+    SystemConfigResponse update(String environment, UpdateSystemConfigRequest request);
+
+    // UC-45: export current configuration (excludes operational data such as instances/incidents)
+    ExportConfigResponse export(String environment, ExportConfigRequest request);
+
+    // UC-46: restore configuration from a backup file (dry-run supported, async apply for large payloads)
+    Map<String, Object> restore(String environment, RestoreConfigRequest request);
+}
+'@
+
+New-CodeFile -Path "$root/systemconfig/EnvironmentController.java" -Content @'
+package com.yourplatform.core.systemconfig;
+
+import com.yourplatform.core.common.response.ApiResponse;
+import com.yourplatform.core.systemconfig.dto.CreateEnvironmentRequest;
+import com.yourplatform.core.systemconfig.dto.EnvironmentResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+/**
+ * REST controller for Environment management (UC-44).
+ * Environments isolate data between dev/staging/production.
+ */
+@RestController
+@RequestMapping("/api/v1/environments")
+@RequiredArgsConstructor
+@Tag(name = "Environment", description = "APIs for managing dev/staging/production environments")
+public class EnvironmentController {
+
+    private final EnvironmentService environmentService;
+
+    @Operation(summary = "Create a new environment", description = "UC-44: register a new operating environment")
+    @PostMapping
+    public ResponseEntity<ApiResponse<EnvironmentResponse>> create(
+            @Valid @RequestBody CreateEnvironmentRequest request) {
+        EnvironmentResponse response = environmentService.create(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "List environments", description = "UC-44: list all registered environments")
+    @GetMapping
+    public ResponseEntity<ApiResponse<List<EnvironmentResponse>>> list() {
+        List<EnvironmentResponse> response = environmentService.list();
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+}
+'@
+
+New-CodeFile -Path "$root/systemconfig/EnvironmentService.java" -Content @'
+package com.yourplatform.core.systemconfig;
+
+import com.yourplatform.core.systemconfig.dto.CreateEnvironmentRequest;
+import com.yourplatform.core.systemconfig.dto.EnvironmentResponse;
+
+import java.util.List;
+
+/**
+ * Service contract for Environment use cases (UC-44).
+ */
+public interface EnvironmentService {
+
+    // UC-44: create a new environment (dev/staging/production)
+    EnvironmentResponse create(CreateEnvironmentRequest request);
+
+    // UC-44: list all environments
+    List<EnvironmentResponse> list();
+}
+'@
+
+New-CodeFile -Path "$root/systemconfig/SystemLogController.java" -Content @'
+package com.yourplatform.core.systemconfig;
+
+import com.yourplatform.core.common.response.PageResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.OffsetDateTime;
+import java.util.Map;
+
+/**
+ * REST controller for platform operational logs (UC-47).
+ * This endpoint proxies to a centralized logging system (e.g. ELK), it does not
+ * read from the platform's own relational database.
+ */
+@RestController
+@RequestMapping("/api/v1/system/logs")
+@RequiredArgsConstructor
+@Tag(name = "System Log", description = "APIs for querying platform-internal operational logs")
+public class SystemLogController {
+
+    private final SystemLogService systemLogService;
+
+    @Operation(summary = "Query system logs", description = "UC-47: proxy query to the centralized logging system, filtered by level/module/time range")
+    @GetMapping
+    public ResponseEntity<PageResponse<Map<String, Object>>> list(
+            @RequestHeader("X-Environment") String environment,
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "20") Integer pageSize,
+            @RequestParam(required = false) String level,
+            @RequestParam(required = false) String module,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) OffsetDateTime from,
+            @RequestParam(required = false) OffsetDateTime to) {
+        PageResponse<Map<String, Object>> response = systemLogService.list(environment, page, pageSize, level, module, search, from, to);
+        return ResponseEntity.ok(response);
+    }
+}
+'@
+
+New-CodeFile -Path "$root/systemconfig/SystemLogService.java" -Content @'
+package com.yourplatform.core.systemconfig;
+
+import com.yourplatform.core.common.response.PageResponse;
+
+import java.time.OffsetDateTime;
+import java.util.Map;
+
+/**
+ * Service contract for platform operational log queries (UC-47).
+ * Implementation proxies requests to the centralized logging backend.
+ */
+public interface SystemLogService {
+
+    // UC-47: query platform-internal logs by level/module/time range
+    PageResponse<Map<String, Object>> list(String environment, Integer page, Integer pageSize, String level,
+                                            String module, String search, OffsetDateTime from, OffsetDateTime to);
+}
+'@
+
+# =====================================================================================
+# 9. USER & TEAM & AUTH  (UC-48 -> UC-52)
+# =====================================================================================
+
+New-CodeFile -Path "$root/user/UserController.java" -Content @'
+package com.yourplatform.core.user;
+
+import com.yourplatform.core.common.response.ApiResponse;
+import com.yourplatform.core.common.response.PageResponse;
+import com.yourplatform.core.user.dto.CreateUserRequest;
+import com.yourplatform.core.user.dto.UpdateRolesRequest;
+import com.yourplatform.core.user.dto.UpdateTeamScopesRequest;
+import com.yourplatform.core.user.dto.UpdateUserRequest;
+import com.yourplatform.core.user.dto.UserResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.UUID;
+
+/**
+ * REST controller for User account, role and scope management.
+ * Covers UC-48 (CRUD), UC-49 (RBAC) and UC-50 (team scope). Fully engine-independent.
+ */
+@RestController
+@RequestMapping("/api/v1/users")
+@RequiredArgsConstructor
+@Tag(name = "User", description = "APIs for managing AdminUI user accounts, roles and team scopes")
+public class UserController {
+
+    private final UserService userService;
+
+    @Operation(summary = "Create a user", description = "UC-48: create a new AdminUI user account")
+    @PostMapping
+    public ResponseEntity<ApiResponse<UserResponse>> create(@Valid @RequestBody CreateUserRequest request) {
+        UserResponse response = userService.create(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "List users", description = "UC-48: list AdminUI user accounts")
+    @GetMapping
+    public ResponseEntity<PageResponse<UserResponse>> list(
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "20") Integer pageSize,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) UUID teamId) {
+        PageResponse<UserResponse> response = userService.list(page, pageSize, search, teamId);
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(summary = "Get user detail", description = "UC-48: get a single user account by id")
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<UserResponse>> getById(@PathVariable UUID id) {
+        UserResponse response = userService.getById(id);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Update a user", description = "UC-48: update user profile information")
+    @PutMapping("/{id}")
+    public ResponseEntity<ApiResponse<UserResponse>> update(
+            @PathVariable UUID id,
+            @Valid @RequestBody UpdateUserRequest request) {
+        UserResponse response = userService.update(id, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Delete (disable) a user", description = "UC-48: soft-delete/disable a user account")
+    @DeleteMapping("/{id}")
+    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable UUID id) {
+        userService.delete(id);
+        return ResponseEntity.ok(ApiResponse.success(null));
+    }
+
+    @Operation(summary = "Update user roles", description = "UC-49: assign RBAC roles to a user")
+    @PutMapping("/{id}/roles")
+    public ResponseEntity<ApiResponse<UserResponse>> updateRoles(
+            @PathVariable UUID id,
+            @Valid @RequestBody UpdateRolesRequest request) {
+        UserResponse response = userService.updateRoles(id, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Update user team scopes", description = "UC-50: restrict a user's visibility/actions to specific team(s)")
+    @PutMapping("/{id}/team-scopes")
+    public ResponseEntity<ApiResponse<UserResponse>> updateTeamScopes(
+            @PathVariable UUID id,
+            @Valid @RequestBody UpdateTeamScopesRequest request) {
+        UserResponse response = userService.updateTeamScopes(id, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+}
+'@
+
+New-CodeFile -Path "$root/user/UserService.java" -Content @'
+package com.yourplatform.core.user;
+
+import com.yourplatform.core.common.response.PageResponse;
+import com.yourplatform.core.user.dto.CreateUserRequest;
+import com.yourplatform.core.user.dto.UpdateRolesRequest;
+import com.yourplatform.core.user.dto.UpdateTeamScopesRequest;
+import com.yourplatform.core.user.dto.UpdateUserRequest;
+import com.yourplatform.core.user.dto.UserResponse;
+
+import java.util.UUID;
+
+/**
+ * Service contract for User account, role and scope use cases (UC-48, UC-49, UC-50).
+ */
+public interface UserService {
+
+    // UC-48: create a new AdminUI user account
+    UserResponse create(CreateUserRequest request);
+
+    // UC-48: list user accounts with search and team filter
+    PageResponse<UserResponse> list(Integer page, Integer pageSize, String search, UUID teamId);
+
+    // UC-48: get a single user account
+    UserResponse getById(UUID id);
+
+    // UC-48: update user profile information
+    UserResponse update(UUID id, UpdateUserRequest request);
+
+    // UC-48: soft-delete/disable a user account, guarding against orphaned process ownership
+    void delete(UUID id);
+
+    // UC-49: assign one or more RBAC roles to a user
+    UserResponse updateRoles(UUID id, UpdateRolesRequest request);
+
+    // UC-50: restrict a user to specific team scope(s)
+    UserResponse updateTeamScopes(UUID id, UpdateTeamScopesRequest request);
+}
+'@
+
+New-CodeFile -Path "$root/user/TeamController.java" -Content @'
+package com.yourplatform.core.user;
+
+import com.yourplatform.core.common.response.ApiResponse;
+import com.yourplatform.core.common.response.PageResponse;
+import com.yourplatform.core.user.dto.CreateTeamRequest;
+import com.yourplatform.core.user.dto.TeamResponse;
+import com.yourplatform.core.user.dto.UpdateTeamRequest;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.UUID;
+
+/**
+ * REST controller for Team management.
+ * Teams are the base scoping unit used by UC-08 (process ownership) and UC-50 (user scope).
+ */
+@RestController
+@RequestMapping("/api/v1/teams")
+@RequiredArgsConstructor
+@Tag(name = "Team", description = "APIs for managing teams used as the base scoping unit for RBAC")
+public class TeamController {
+
+    private final TeamService teamService;
+
+    @Operation(summary = "Create a team", description = "Register a new team/business unit for ownership and scope assignment")
+    @PostMapping
+    public ResponseEntity<ApiResponse<TeamResponse>> create(@Valid @RequestBody CreateTeamRequest request) {
+        TeamResponse response = teamService.create(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "List teams", description = "List all registered teams")
+    @GetMapping
+    public ResponseEntity<PageResponse<TeamResponse>> list(
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "20") Integer pageSize,
+            @RequestParam(required = false) String search) {
+        PageResponse<TeamResponse> response = teamService.list(page, pageSize, search);
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(summary = "Get team detail", description = "Get a single team by id")
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<TeamResponse>> getById(@PathVariable UUID id) {
+        TeamResponse response = teamService.getById(id);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Update a team", description = "Update team display name and description")
+    @PutMapping("/{id}")
+    public ResponseEntity<ApiResponse<TeamResponse>> update(
+            @PathVariable UUID id,
+            @Valid @RequestBody UpdateTeamRequest request) {
+        TeamResponse response = teamService.update(id, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Delete a team", description = "Soft-delete a team, guarding against processes/services still owned by it")
+    @DeleteMapping("/{id}")
+    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable UUID id) {
+        teamService.delete(id);
+        return ResponseEntity.ok(ApiResponse.success(null));
+    }
+}
+'@
+
+New-CodeFile -Path "$root/user/TeamService.java" -Content @'
+package com.yourplatform.core.user;
+
+import com.yourplatform.core.common.response.PageResponse;
+import com.yourplatform.core.user.dto.CreateTeamRequest;
+import com.yourplatform.core.user.dto.TeamResponse;
+import com.yourplatform.core.user.dto.UpdateTeamRequest;
+
+import java.util.UUID;
+
+/**
+ * Service contract for Team use cases.
+ */
+public interface TeamService {
+
+    // Create a new team
+    TeamResponse create(CreateTeamRequest request);
+
+    // List teams with search
+    PageResponse<TeamResponse> list(Integer page, Integer pageSize, String search);
+
+    // Get a single team by id
+    TeamResponse getById(UUID id);
+
+    // Update team display name/description
+    TeamResponse update(UUID id, UpdateTeamRequest request);
+
+    // Soft-delete a team
+    void delete(UUID id);
+}
+'@
+
+New-CodeFile -Path "$root/user/AuthController.java" -Content @'
+package com.yourplatform.core.user;
+
+import com.yourplatform.core.common.response.ApiResponse;
+import com.yourplatform.core.user.dto.SsoConfigRequest;
+import com.yourplatform.core.user.dto.SsoTestConnectionResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Map;
+
+/**
+ * REST controller for SSO / centralized authentication configuration (UC-52).
+ */
+@RestController
+@RequestMapping("/api/v1/auth/sso")
+@RequiredArgsConstructor
+@Tag(name = "Auth", description = "APIs for configuring SSO / centralized authentication (OIDC/SAML)")
+public class AuthController {
+
+    private final AuthService authService;
+
+    @Operation(summary = "Configure SSO", description = "UC-52: configure SSO provider settings (client id, issuer URL, etc.)")
+    @PostMapping("/config")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> configureSso(@Valid @RequestBody SsoConfigRequest request) {
+        Map<String, Object> response = authService.configureSso(request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Test SSO connection", description = "UC-52: test connectivity to the configured SSO provider before activating it")
+    @PostMapping("/test-connection")
+    public ResponseEntity<ApiResponse<SsoTestConnectionResponse>> testSsoConnection(@Valid @RequestBody SsoConfigRequest request) {
+        SsoTestConnectionResponse response = authService.testSsoConnection(request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+}
+'@
+
+New-CodeFile -Path "$root/user/AuthService.java" -Content @'
+package com.yourplatform.core.user;
+
+import com.yourplatform.core.user.dto.SsoConfigRequest;
+import com.yourplatform.core.user.dto.SsoTestConnectionResponse;
+
+import java.util.Map;
+
+/**
+ * Service contract for SSO configuration use cases (UC-52).
+ * A local-account fallback must always remain available for Platform Admin
+ * in case SSO configuration is incorrect, per the use case exception flow.
+ */
+public interface AuthService {
+
+    // UC-52: save SSO provider configuration
+    Map<String, Object> configureSso(SsoConfigRequest request);
+
+    // UC-52: test connectivity to the SSO provider without activating it
+    SsoTestConnectionResponse testSsoConnection(SsoConfigRequest request);
+}
+'@
+
+# =====================================================================================
+# 10. AUDIT LOG  (UC-51)
+# =====================================================================================
+
+New-CodeFile -Path "$root/auditlog/AuditLogController.java" -Content @'
+package com.yourplatform.core.auditlog;
+
+import com.yourplatform.core.auditlog.dto.AuditLogResponse;
+import com.yourplatform.core.common.response.PageResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
+/**
+ * REST controller for Audit Log queries (UC-51). Read-only, the underlying
+ * table is append-only and never updated or deleted.
+ */
+@RestController
+@RequestMapping("/api/v1/audit-logs")
+@RequiredArgsConstructor
+@Tag(name = "Audit Log", description = "APIs for querying the append-only administrative audit trail")
+public class AuditLogController {
+
+    private final AuditLogService auditLogService;
+
+    @Operation(summary = "Query audit logs", description = "UC-51: list administrative actions filtered by user/action/resource/time range")
+    @GetMapping
+    public ResponseEntity<PageResponse<AuditLogResponse>> list(
+            @RequestHeader("X-Environment") String environment,
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "20") Integer pageSize,
+            @RequestParam(required = false) UUID actorUserId,
+            @RequestParam(required = false) String action,
+            @RequestParam(required = false) String resourceType,
+            @RequestParam(required = false) OffsetDateTime createdAfter,
+            @RequestParam(required = false) OffsetDateTime createdBefore) {
+        PageResponse<AuditLogResponse> response = auditLogService.list(environment, page, pageSize, actorUserId,
+                action, resourceType, createdAfter, createdBefore);
+        return ResponseEntity.ok(response);
+    }
+}
+'@
+
+New-CodeFile -Path "$root/auditlog/AuditLogService.java" -Content @'
+package com.yourplatform.core.auditlog;
+
+import com.yourplatform.core.auditlog.dto.AuditLogResponse;
+import com.yourplatform.core.common.response.PageResponse;
+
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
+/**
+ * Service contract for Audit Log queries (UC-51).
+ * Implementation reads exclusively from the append-only "audit_logs" table.
+ */
+public interface AuditLogService {
+
+    // UC-51: query audit log entries with filters
+    PageResponse<AuditLogResponse> list(String environment, Integer page, Integer pageSize, UUID actorUserId,
+                                         String action, String resourceType, OffsetDateTime createdAfter,
+                                         OffsetDateTime createdBefore);
+}
+'@
+
+# =====================================================================================
+# 11. DASHBOARD & REPORT  (UC-53 -> UC-55, UC-58)
+# =====================================================================================
+
+New-CodeFile -Path "$root/dashboard/DashboardController.java" -Content @'
+package com.yourplatform.core.dashboard;
+
+import com.yourplatform.core.common.response.ApiResponse;
+import com.yourplatform.core.dashboard.dto.DashboardOverviewResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * REST controller for the real-time overview dashboard (UC-53).
+ */
+@RestController
+@RequestMapping("/api/v1/dashboard")
+@RequiredArgsConstructor
+@Tag(name = "Dashboard", description = "APIs for the real-time platform health overview")
+public class DashboardController {
+
+    private final DashboardService dashboardService;
+
+    @Operation(summary = "Get dashboard overview", description = "UC-53: running instance count, open incidents, job throughput, top failing processes, sync consumer lag")
+    @GetMapping("/overview")
+    public ResponseEntity<ApiResponse<DashboardOverviewResponse>> overview(
+            @RequestHeader("X-Environment") String environment) {
+        DashboardOverviewResponse response = dashboardService.getOverview(environment);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+}
+'@
+
+New-CodeFile -Path "$root/dashboard/DashboardService.java" -Content @'
+package com.yourplatform.core.dashboard;
+
+import com.yourplatform.core.dashboard.dto.DashboardOverviewResponse;
+
+/**
+ * Service contract for the real-time dashboard use case (UC-53).
+ * Implementation reads exclusively from Platform DB shadow records,
+ * short-lived caching (5-10s) is recommended.
+ */
+public interface DashboardService {
+
+    // UC-53: compute the real-time overview metrics for the current environment
+    DashboardOverviewResponse getOverview(String environment);
+}
+'@
+
+New-CodeFile -Path "$root/dashboard/ReportController.java" -Content @'
+package com.yourplatform.core.dashboard;
+
+import com.yourplatform.core.common.response.ApiResponse;
+import com.yourplatform.core.dashboard.dto.ExportReportRequest;
+import com.yourplatform.core.dashboard.dto.ProcessPerformanceResponse;
+import com.yourplatform.core.dashboard.dto.ServicePerformanceResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * REST controller for performance reports and history export.
+ * Covers UC-54 (process performance), UC-55 (service performance) and UC-58 (export).
+ */
+@RestController
+@RequestMapping("/api/v1/reports")
+@RequiredArgsConstructor
+@Tag(name = "Report", description = "APIs for performance reports and execution history export")
+public class ReportController {
+
+    private final ReportService reportService;
+
+    @Operation(summary = "Process performance report", description = "UC-54: completion time and success/failure rate trends for a process definition")
+    @GetMapping("/process-performance")
+    public ResponseEntity<ApiResponse<List<ProcessPerformanceResponse>>> processPerformance(
+            @RequestHeader("X-Environment") String environment,
+            @RequestParam(required = false) UUID processDefinitionId,
+            @RequestParam(required = false) OffsetDateTime from,
+            @RequestParam(required = false) OffsetDateTime to) {
+        List<ProcessPerformanceResponse> response = reportService.getProcessPerformance(environment, processDefinitionId, from, to);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Service performance report", description = "UC-55: compare throughput/error-rate/latency across satellite services")
+    @GetMapping("/service-performance")
+    public ResponseEntity<ApiResponse<List<ServicePerformanceResponse>>> servicePerformance(
+            @RequestHeader("X-Environment") String environment,
+            @RequestParam(required = false) OffsetDateTime from,
+            @RequestParam(required = false) OffsetDateTime to) {
+        List<ServicePerformanceResponse> response = reportService.getServicePerformance(environment, from, to);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Export execution history report", description = "UC-58: export instances/incidents/jobs history to CSV/Excel, async for large datasets")
+    @PostMapping("/export")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> export(
+            @RequestHeader("X-Environment") String environment,
+            @Valid @RequestBody ExportReportRequest request) {
+        Map<String, Object> response = reportService.export(environment, request);
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.success(response));
+    }
+}
+'@
+
+New-CodeFile -Path "$root/dashboard/ReportService.java" -Content @'
+package com.yourplatform.core.dashboard;
+
+import com.yourplatform.core.dashboard.dto.ExportReportRequest;
+import com.yourplatform.core.dashboard.dto.ProcessPerformanceResponse;
+import com.yourplatform.core.dashboard.dto.ServicePerformanceResponse;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Service contract for performance reports and history export (UC-54, UC-55, UC-58).
+ */
+public interface ReportService {
+
+    // UC-54: compute performance metrics for a single process definition over time
+    List<ProcessPerformanceResponse> getProcessPerformance(String environment, UUID processDefinitionId,
+                                                             OffsetDateTime from, OffsetDateTime to);
+
+    // UC-55: compare performance metrics across multiple satellite services
+    List<ServicePerformanceResponse> getServicePerformance(String environment, OffsetDateTime from, OffsetDateTime to);
+
+    // UC-58: export historical data (instances/incidents/jobs) to a downloadable file
+    Map<String, Object> export(String environment, ExportReportRequest request);
+}
+'@
+
+# =====================================================================================
+# 12. ALERT & NOTIFICATION CHANNEL  (UC-56, UC-57)
+# =====================================================================================
+
+New-CodeFile -Path "$root/alert/AlertRuleController.java" -Content @'
+package com.yourplatform.core.alert;
+
+import com.yourplatform.core.alert.dto.AlertRuleResponse;
+import com.yourplatform.core.alert.dto.CreateAlertRuleRequest;
+import com.yourplatform.core.common.response.ApiResponse;
+import com.yourplatform.core.common.response.PageResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.UUID;
+
+/**
+ * REST controller for Alert Rule management (UC-56).
+ */
+@RestController
+@RequestMapping("/api/v1/alert-rules")
+@RequiredArgsConstructor
+@Tag(name = "Alert Rule", description = "APIs for configuring threshold-based alert rules")
+public class AlertRuleController {
+
+    private final AlertRuleService alertRuleService;
+
+    @Operation(summary = "Create an alert rule", description = "UC-56: define a condition that triggers an automatic alert")
+    @PostMapping
+    public ResponseEntity<ApiResponse<AlertRuleResponse>> create(
+            @RequestHeader("X-Environment") String environment,
+            @Valid @RequestBody CreateAlertRuleRequest request) {
+        AlertRuleResponse response = alertRuleService.create(environment, request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "List alert rules", description = "UC-56: list configured alert rules")
+    @GetMapping
+    public ResponseEntity<PageResponse<AlertRuleResponse>> list(
+            @RequestHeader("X-Environment") String environment,
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "20") Integer pageSize) {
+        PageResponse<AlertRuleResponse> response = alertRuleService.list(environment, page, pageSize);
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(summary = "Update an alert rule", description = "UC-56: update the condition or notification channel of an existing rule")
+    @PutMapping("/{id}")
+    public ResponseEntity<ApiResponse<AlertRuleResponse>> update(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @Valid @RequestBody CreateAlertRuleRequest request) {
+        AlertRuleResponse response = alertRuleService.update(environment, id, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Delete an alert rule", description = "UC-56: remove an alert rule")
+    @DeleteMapping("/{id}")
+    public ResponseEntity<ApiResponse<Void>> delete(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id) {
+        alertRuleService.delete(environment, id);
+        return ResponseEntity.ok(ApiResponse.success(null));
+    }
+}
+'@
+
+New-CodeFile -Path "$root/alert/AlertRuleService.java" -Content @'
+package com.yourplatform.core.alert;
+
+import com.yourplatform.core.alert.dto.AlertRuleResponse;
+import com.yourplatform.core.alert.dto.CreateAlertRuleRequest;
+import com.yourplatform.core.common.response.PageResponse;
+
+import java.util.UUID;
+
+/**
+ * Service contract for Alert Rule use cases (UC-56).
+ */
+public interface AlertRuleService {
+
+    // UC-56: create a new alert rule
+    AlertRuleResponse create(String environment, CreateAlertRuleRequest request);
+
+    // UC-56: list alert rules
+    PageResponse<AlertRuleResponse> list(String environment, Integer page, Integer pageSize);
+
+    // UC-56: update an existing alert rule
+    AlertRuleResponse update(String environment, UUID id, CreateAlertRuleRequest request);
+
+    // UC-56: delete an alert rule
+    void delete(String environment, UUID id);
+}
+'@
+
+New-CodeFile -Path "$root/alert/NotificationChannelController.java" -Content @'
+package com.yourplatform.core.alert;
+
+import com.yourplatform.core.alert.dto.CreateNotificationChannelRequest;
+import com.yourplatform.core.alert.dto.NotificationChannelResponse;
+import com.yourplatform.core.common.response.ApiResponse;
+import com.yourplatform.core.common.response.PageResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * REST controller for Notification Channel management (UC-57).
+ */
+@RestController
+@RequestMapping("/api/v1/notification-channels")
+@RequiredArgsConstructor
+@Tag(name = "Notification Channel", description = "APIs for configuring outbound alert channels (email, Slack, webhook)")
+public class NotificationChannelController {
+
+    private final NotificationChannelService notificationChannelService;
+
+    @Operation(summary = "Create a notification channel", description = "UC-57: register a new outbound channel for alert delivery")
+    @PostMapping
+    public ResponseEntity<ApiResponse<NotificationChannelResponse>> create(
+            @RequestHeader("X-Environment") String environment,
+            @Valid @RequestBody CreateNotificationChannelRequest request) {
+        NotificationChannelResponse response = notificationChannelService.create(environment, request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "List notification channels", description = "UC-57: list configured notification channels")
+    @GetMapping
+    public ResponseEntity<PageResponse<NotificationChannelResponse>> list(
+            @RequestHeader("X-Environment") String environment,
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "20") Integer pageSize) {
+        PageResponse<NotificationChannelResponse> response = notificationChannelService.list(environment, page, pageSize);
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(summary = "Test a notification channel", description = "UC-57: send a test notification to verify the channel configuration")
+    @PostMapping("/{id}/test")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> test(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id) {
+        Map<String, Object> response = notificationChannelService.test(environment, id);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+}
+'@
+
+New-CodeFile -Path "$root/alert/NotificationChannelService.java" -Content @'
+package com.yourplatform.core.alert;
+
+import com.yourplatform.core.alert.dto.CreateNotificationChannelRequest;
+import com.yourplatform.core.alert.dto.NotificationChannelResponse;
+import com.yourplatform.core.common.response.PageResponse;
+
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Service contract for Notification Channel use cases (UC-57).
+ */
+public interface NotificationChannelService {
+
+    // UC-57: create a new notification channel
+    NotificationChannelResponse create(String environment, CreateNotificationChannelRequest request);
+
+    // UC-57: list notification channels
+    PageResponse<NotificationChannelResponse> list(String environment, Integer page, Integer pageSize);
+
+    // UC-57: send a test notification through the channel
+    Map<String, Object> test(String environment, UUID id);
+}
+'@
+
+# =====================================================================================
+# 13. WEBHOOK  (UC-68)
+# =====================================================================================
+
+New-CodeFile -Path "$root/webhook/WebhookController.java" -Content @'
+package com.yourplatform.core.webhook;
+
+import com.yourplatform.core.common.response.ApiResponse;
+import com.yourplatform.core.common.response.PageResponse;
+import com.yourplatform.core.webhook.dto.CreateWebhookRequest;
+import com.yourplatform.core.webhook.dto.WebhookResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.UUID;
+
+/**
+ * REST controller for Webhook subscription management (UC-68).
+ * Actual delivery is performed by the background WebhookDispatcher, not by this controller.
+ */
+@RestController
+@RequestMapping("/api/v1/webhooks")
+@RequiredArgsConstructor
+@Tag(name = "Webhook", description = "APIs for external systems to subscribe to platform domain events")
+public class WebhookController {
+
+    private final WebhookService webhookService;
+
+    @Operation(summary = "Create a webhook subscription", description = "UC-68: register a URL to receive push notifications for selected event types")
+    @PostMapping
+    public ResponseEntity<ApiResponse<WebhookResponse>> create(
+            @RequestHeader("X-Environment") String environment,
+            @Valid @RequestBody CreateWebhookRequest request) {
+        WebhookResponse response = webhookService.create(environment, request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "List webhook subscriptions", description = "UC-68: list registered webhook subscriptions")
+    @GetMapping
+    public ResponseEntity<PageResponse<WebhookResponse>> list(
+            @RequestHeader("X-Environment") String environment,
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "20") Integer pageSize) {
+        PageResponse<WebhookResponse> response = webhookService.list(environment, page, pageSize);
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(summary = "Delete a webhook subscription", description = "UC-68: unsubscribe a webhook")
+    @DeleteMapping("/{id}")
+    public ResponseEntity<ApiResponse<Void>> delete(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id) {
+        webhookService.delete(environment, id);
+        return ResponseEntity.ok(ApiResponse.success(null));
+    }
+}
+'@
+
+New-CodeFile -Path "$root/webhook/WebhookService.java" -Content @'
+package com.yourplatform.core.webhook;
+
+import com.yourplatform.core.common.response.PageResponse;
+import com.yourplatform.core.webhook.dto.CreateWebhookRequest;
+import com.yourplatform.core.webhook.dto.WebhookResponse;
+
+import java.util.UUID;
+
+/**
+ * Service contract for Webhook subscription use cases (UC-68).
+ * Note: secret must be stored using two-way encryption (not a one-way hash)
+ * so it can be used later to sign the HMAC payload, per the DB spec technical debt note.
+ */
+public interface WebhookService {
+
+    // UC-68: create a new webhook subscription
+    WebhookResponse create(String environment, CreateWebhookRequest request);
+
+    // UC-68: list webhook subscriptions
+    PageResponse<WebhookResponse> list(String environment, Integer page, Integer pageSize);
+
+    // UC-68: delete a webhook subscription
+    void delete(String environment, UUID id);
+}
+'@
+
+# =====================================================================================
+# 14. BACKGROUND JOB (async job polling, UC-10 / UC-28 / UC-46 / UC-58)
+# =====================================================================================
+
+New-CodeFile -Path "$root/backgroundjob/BackgroundJobController.java" -Content @'
+package com.yourplatform.core.backgroundjob;
+
+import com.yourplatform.core.backgroundjob.dto.BackgroundJobResponse;
+import com.yourplatform.core.common.response.ApiResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.UUID;
+
+/**
+ * REST controller for polling generic background jobs.
+ * Used by every API that returns 202 Accepted with a job_id: UC-10 (migrate),
+ * UC-28 (bulk retry), UC-46 (config restore) and UC-58 (report export).
+ */
+@RestController
+@RequestMapping("/api/v1/background-jobs")
+@RequiredArgsConstructor
+@Tag(name = "Background Job", description = "APIs for polling the status of asynchronous background jobs")
+public class BackgroundJobController {
+
+    private final BackgroundJobService backgroundJobService;
+
+    @Operation(summary = "Get background job status", description = "Poll the status/result of an async job (queued/running/completed/failed)")
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<BackgroundJobResponse>> getById(@PathVariable UUID id) {
+        BackgroundJobResponse response = backgroundJobService.getById(id);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+}
+'@
+
+New-CodeFile -Path "$root/backgroundjob/BackgroundJobService.java" -Content @'
+package com.yourplatform.core.backgroundjob;
+
+import com.yourplatform.core.backgroundjob.dto.BackgroundJobResponse;
+
+import java.util.UUID;
+
+/**
+ * Service contract for generic background job queries.
+ * Implementation reads from the "background_jobs" table shared by all
+ * async workers (bulk retry, instance migrate, config restore, report export).
+ */
+public interface BackgroundJobService {
+
+    // Get the current status and result of a background job by id
+    BackgroundJobResponse getById(UUID id);
+}
+'@
+
+Write-Host ""
+Write-Host "Done. All controllers and service interfaces have been generated under: $root"

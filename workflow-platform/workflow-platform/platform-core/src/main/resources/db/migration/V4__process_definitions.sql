@@ -29,6 +29,7 @@ CREATE INDEX idx_process_definitions_owner_team ON process_definitions (owner_te
 CREATE INDEX idx_process_definitions_status ON process_definitions (status);
 
 -- process_definition_versions: one row per successful Zeebe deployment (UC-04, UC-09).
+-- Mở file V4__process_definitions.sql, sửa bảng process_definition_versions:
 CREATE TABLE process_definition_versions (
     id                              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     process_definition_id           UUID          NOT NULL REFERENCES process_definitions(id),
@@ -42,6 +43,8 @@ CREATE TABLE process_definition_versions (
     deployed_by                     UUID,
     deployed_at                     TIMESTAMPTZ   NOT NULL DEFAULT now(),
     change_summary                  TEXT,
+    created_at                      TIMESTAMPTZ   NOT NULL DEFAULT now(), -- <-- BỔ SUNG
+    updated_at                      TIMESTAMPTZ   NOT NULL DEFAULT now(), -- <-- BỔ SUNG
 
     CONSTRAINT uq_pdv_definition_version UNIQUE (process_definition_id, version_number),
     CONSTRAINT uq_pdv_zeebe_definition_key UNIQUE (zeebe_process_definition_key)

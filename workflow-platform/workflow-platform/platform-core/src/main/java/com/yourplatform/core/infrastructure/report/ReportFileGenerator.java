@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.infrastructure.report;
+package com.yourplatform.core.infrastructure.report;
 
 import java.util.List;
 import java.util.Map;

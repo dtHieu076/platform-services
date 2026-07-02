@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.jobgateway;
+package com.yourplatform.core.jobgateway;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;

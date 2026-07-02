@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.processinstance;
+package com.yourplatform.core.processinstance;
 
 import com.yourplatform.core.common.response.PageResponse;
 import com.yourplatform.core.processinstance.dto.MoveTokenRequest;

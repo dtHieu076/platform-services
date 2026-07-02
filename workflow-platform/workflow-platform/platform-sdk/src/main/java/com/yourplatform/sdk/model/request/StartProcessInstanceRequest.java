@@ -1,4 +1,4 @@
-﻿package com.yourplatform.sdk.model.request;
+package com.yourplatform.sdk.model.request;
 
 import java.util.Map;
 

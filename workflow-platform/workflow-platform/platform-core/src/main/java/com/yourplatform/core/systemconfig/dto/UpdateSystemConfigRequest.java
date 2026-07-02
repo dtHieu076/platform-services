@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.systemconfig.dto;
+package com.yourplatform.core.systemconfig.dto;
 
 import lombok.*;
 import java.util.List;

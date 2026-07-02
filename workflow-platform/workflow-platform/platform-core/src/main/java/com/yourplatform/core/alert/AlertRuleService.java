@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.alert;
+package com.yourplatform.core.alert;
 
 import com.yourplatform.core.alert.dto.AlertRuleResponse;
 import com.yourplatform.core.alert.dto.CreateAlertRuleRequest;

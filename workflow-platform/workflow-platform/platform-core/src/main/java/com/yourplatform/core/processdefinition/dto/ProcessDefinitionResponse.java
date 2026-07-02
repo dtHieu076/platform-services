@@ -1,10 +1,13 @@
-﻿package com.yourplatform.core.processdefinition.dto;
+package com.yourplatform.core.processdefinition.dto;
 
 import lombok.*;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Response payload representing basic process definition information.
+ */
 @Data
 @Builder
 @NoArgsConstructor
@@ -22,4 +25,5 @@ public class ProcessDefinitionResponse {
     private List<String> tags;
     private UUID deployedBy;
     private OffsetDateTime deployedAt;
+    private Integer suspendedInstanceCount; // Added to resolve compiling issue
 }

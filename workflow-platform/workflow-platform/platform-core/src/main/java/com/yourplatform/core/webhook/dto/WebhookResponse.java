@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.webhook.dto;
+package com.yourplatform.core.webhook.dto;
 
 import lombok.*;
 import java.time.OffsetDateTime;

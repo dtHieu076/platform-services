@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.processdefinition.dto;
+package com.yourplatform.core.processdefinition.dto;
 
 import lombok.*;
 

@@ -1,4 +1,6 @@
-﻿package com.yourplatform.apitest.tests;
+package com.yourplatform.apitest.tests;
+import java.util.Map;
+import java.util.List;
 
 import com.yourplatform.apitest.base.BaseApiTest;
 import io.qameta.allure.*;
@@ -78,4 +80,25 @@ public class DashboardApiTest extends BaseApiTest {
                                 .then()
                                 .statusCode(400);
         }
+
+    @Test(description = "Export execution history report - happy path -> 200/202")
+    @Story("Export report")
+    @Severity(SeverityLevel.CRITICAL)
+    public void exportReport_happyPath_shouldReturn202() {
+        // Exporting report under 'instances' scope for a specific date range
+        Response response = adminSpec()
+                .body(Map.of(
+                        "scope", List.of("instances"),
+                        "from", "2026-01-01T00:00:00Z",
+                        "to", "2026-12-31T23:59:59Z",
+                        "format", "csv"
+                ))
+                .when()
+                .post("/reports/export")
+                .then()
+                .statusCode(anyOf(is(200), is(202)))
+                .body("success", equalTo(true))
+                .extract().response();
+        assertResponseTime(response);
+    }
 }

@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.topic.dto;
+package com.yourplatform.core.topic.dto;
 
 import lombok.*;
 import java.util.UUID;

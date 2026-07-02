@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.processinstance;
+package com.yourplatform.core.processinstance;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

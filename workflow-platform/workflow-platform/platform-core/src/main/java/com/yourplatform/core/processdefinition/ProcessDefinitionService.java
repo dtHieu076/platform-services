@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.processdefinition;
+package com.yourplatform.core.processdefinition;
 
 import com.yourplatform.core.backgroundjob.dto.BackgroundJobResponse;
 import com.yourplatform.core.common.response.PageResponse;

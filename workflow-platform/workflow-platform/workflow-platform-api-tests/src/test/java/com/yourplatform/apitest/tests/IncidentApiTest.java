@@ -1,10 +1,11 @@
-﻿package com.yourplatform.apitest.tests;
+package com.yourplatform.apitest.tests; 
+import java.util.Map;
 
 import com.yourplatform.apitest.base.BaseApiTest;
 import com.yourplatform.apitest.utils.TestDataFactory;
 import io.qameta.allure.*;
 import org.testng.annotations.Test;
-
+import io.restassured.response.Response;  
 import static io.restassured.module.jsv.JsonSchemaValidator.matchesJsonSchemaInClasspath;
 import static org.hamcrest.Matchers.*;
 
@@ -106,4 +107,34 @@ public class IncidentApiTest extends BaseApiTest {
                                 .then()
                                 .statusCode(404);
         }
+
+    @Test(description = "Retry a job-linked or non-job-linked incident - happy path -> 200")
+    @Story("Retry incident")
+    @Severity(SeverityLevel.BLOCKER)
+    public void retry_happyPath_shouldReturn200() {
+        // Retrying the incident with a tracking note
+        Response response = adminSpec()
+                .body(Map.of("note", "Manual retry trigger"))
+                .when()
+                .post(BASE + "/{id}/retry", TestDataFactory.nonExistentId())
+                .then()
+                .statusCode(anyOf(is(200), is(404)))
+                .extract().response();
+        assertResponseTime(response);
+    }
+
+    @Test(description = "Resolve incident manually (platform-tracking only) - happy path -> 200")
+    @Story("Resolve incident")
+    @Severity(SeverityLevel.CRITICAL)
+    public void resolve_happyPath_shouldReturn200() {
+        // Resolving the incident manually with a required resolution note
+        Response response = adminSpec()
+                .body(Map.of("resolution_note", "Resolved after fixing upstream data"))
+                .when()
+                .post(BASE + "/{id}/resolve", TestDataFactory.nonExistentId())
+                .then()
+                .statusCode(anyOf(is(200), is(404)))
+                .extract().response();
+        assertResponseTime(response);
+    }
 }

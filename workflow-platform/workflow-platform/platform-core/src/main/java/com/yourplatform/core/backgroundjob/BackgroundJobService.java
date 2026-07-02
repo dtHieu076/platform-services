@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.backgroundjob;
+package com.yourplatform.core.backgroundjob;
 
 import com.yourplatform.core.backgroundjob.dto.BackgroundJobResponse;
 

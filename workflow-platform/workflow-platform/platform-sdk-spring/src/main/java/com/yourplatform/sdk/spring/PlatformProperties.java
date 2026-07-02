@@ -1,28 +1,33 @@
-﻿package com.yourplatform.sdk.spring;
+package com.yourplatform.sdk.spring;
 
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Binds application.yml/properties under prefix "platform" to build a PlatformConfig.
+ * Binds application.yml/properties under prefix "platform" to build a
+ * PlatformConfig.
  *
  * platform:
- *   url: https://workflow.internal/api/v1
- *   api-key: svc_xxx
- *   environment: production
- *   timeout: 5s
- *   long-poll-timeout: 30s
- *   retry:
- *     max-attempts: 3
- *     backoff: 500ms
+ * url: https://workflow.internal/api/v1
+ * api-key: svc_xxx
+ * environment: production
+ * timeout: 5s
+ * long-poll-timeout: 30s
+ * retry:
+ * max-attempts: 3
+ * backoff: 500ms
  */
 @ConfigurationProperties(prefix = "platform")
 public class PlatformProperties {
 
-    /** Base URL of the Workflow Platform API, e.g. https://workflow.internal/api/v1 */
+    /**
+     * Base URL of the Workflow Platform API, e.g. https://workflow.internal/api/v1
+     */
     private String url;
 
-    /** X-Api-Key issued to this satellite service (POST /services/:id/credentials). */
+    /** 
+     * X-Api-Key issued to this satellite service (POST /services/:id/credentials).
+     */
     private String apiKey;
 
     /** X-Environment header value: dev / staging / production. */

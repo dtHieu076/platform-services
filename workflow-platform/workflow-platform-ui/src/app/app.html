@@ -1,0 +1,12 @@
+<div class="layout-container">
+  <!-- Thêm Sidebar dùng chung toàn app -->
+  <app-sidebar [title]="title()" (collapsedChange)="onSidebarCollapseChange($event)">
+  </app-sidebar>
+
+  <!-- Vùng nội dung chính hiển thị các Route -->
+  <main class="layout-content" [class.expanded]="sidebarCollapsed()">
+    <div class="content-wrapper">
+      <router-outlet></router-outlet>
+    </div>
+  </main>
+</div>

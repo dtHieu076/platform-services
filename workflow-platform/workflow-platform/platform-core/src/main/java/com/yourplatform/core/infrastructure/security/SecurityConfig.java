@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.infrastructure.security;
+package com.yourplatform.core.infrastructure.security;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
@@ -10,6 +10,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
+import jakarta.servlet.http.HttpServletResponse;
 
 /**
  * Stateless security filter chain. Both {@link JwtAuthenticationFilter} and
@@ -26,27 +28,29 @@ public class SecurityConfig {
     private final ApiKeyAuthenticationFilter apiKeyAuthenticationFilter;
 
     @Bean
-    public PasswordEncoder passwordEncoder() {
-        // Step 1: bcrypt with default strength (12 rounds), used for user passwords and service secrets
-        return new BCryptPasswordEncoder(12);
-    }
-
-    @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-        // Step 1: disable CSRF (stateless JSON API, no cookie-based session)
         http.csrf(csrf -> csrf.disable());
-
-        // Step 2: stateless sessions — every request re-authenticates via header
         http.sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
 
-        // Step 3: authorization rules — actuator open, everything else requires a resolved principal
         http.authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/health/**").permitAll()
+                // Bổ sung các đường dẫn Swagger/OpenAPI tại đây:
+                .requestMatchers(
+                        "/v3/api-docs/**",
+                        "/swagger-ui/**",
+                        "/swagger-ui.html")
+                .permitAll()
                 .anyRequest().authenticated());
 
-        // Step 4: register both custom filters ahead of the standard username/password filter
         http.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         http.addFilterBefore(apiKeyAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+
+        http.exceptionHandling(eh -> eh.authenticationEntryPoint((request, response, authException) -> {
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setContentType("application/json");
+            response.getWriter()
+                    .write("{\"success\":false,\"error\":{\"code\":\"UNAUTHENTICATED\",\"message\":\"Unauthorized\"}}");
+        }));
 
         return http.build();
     }

@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.webhook;
+package com.yourplatform.core.webhook;
 
 import com.yourplatform.core.common.response.ApiResponse;
 import com.yourplatform.core.common.response.PageResponse;

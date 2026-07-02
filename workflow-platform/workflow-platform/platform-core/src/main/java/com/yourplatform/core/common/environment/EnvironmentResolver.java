@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.common.environment;
+package com.yourplatform.core.common.environment;
 
 import java.util.UUID;
 

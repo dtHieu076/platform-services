@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.jobgateway.dto;
+package com.yourplatform.core.jobgateway.dto;
 
 import lombok.*;
 import java.util.List;

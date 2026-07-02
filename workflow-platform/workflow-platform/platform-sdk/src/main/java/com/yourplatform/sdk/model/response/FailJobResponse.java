@@ -1,4 +1,4 @@
-﻿package com.yourplatform.sdk.model.response;
+package com.yourplatform.sdk.model.response;
 
 public class FailJobResponse {
     private Long jobKey;

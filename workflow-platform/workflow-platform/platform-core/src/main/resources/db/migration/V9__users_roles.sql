@@ -1,10 +1,12 @@
-﻿-- users: AdminUI accounts (UC-48).
+﻿
+-- 1. Bảng users (Bổ sung cột last_login_at)
 CREATE TABLE users (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     email           VARCHAR(255)  NOT NULL,
     display_name    VARCHAR(255)  NOT NULL,
     password_hash   VARCHAR(255)  NOT NULL,
     status          VARCHAR(50)   NOT NULL DEFAULT 'active',
+    last_login_at   TIMESTAMPTZ,                                            -- <-- BỔ SUNG
     created_at      TIMESTAMPTZ   NOT NULL DEFAULT now(),
     updated_at      TIMESTAMPTZ   NOT NULL DEFAULT now(),
     deleted_at      TIMESTAMPTZ,
@@ -12,41 +14,40 @@ CREATE TABLE users (
     CONSTRAINT uq_users_email UNIQUE (email)
 );
 
--- roles: fixed set of role definitions (UC-49), seeded below (see 4.1 of
--- 03-database-spec-v2.md).
+-- 2. Bảng roles (Sử dụng "name" làm Khóa chính tương tự như định nghĩa trong Java @Id)
 CREATE TABLE roles (
-    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    name            VARCHAR(100)  NOT NULL,
+    name            VARCHAR(50) PRIMARY KEY,                                -- <-- ĐỒNG BỘ @Id
     display_name    VARCHAR(255)  NOT NULL,
-    description     TEXT,
-
-    CONSTRAINT uq_roles_name UNIQUE (name)
+    description     TEXT
 );
 
--- user_roles: many-to-many assignment of roles to users (UC-49).
+-- 3. Bảng user_roles (Ánh xạ qua cột role_name thay vì role_id)
 CREATE TABLE user_roles (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id     UUID   NOT NULL REFERENCES users(id),
-    role_id     UUID   NOT NULL REFERENCES roles(id),
+    user_id     UUID        NOT NULL REFERENCES users(id),
+    role_name   VARCHAR(50) NOT NULL REFERENCES roles(name),                -- <-- ĐỒNG BỘ
+    granted_by  UUID,
+    granted_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
 
-    CONSTRAINT uq_user_roles_user_role UNIQUE (user_id, role_id)
+    CONSTRAINT uq_user_roles_user_role UNIQUE (user_id, role_name)
 );
 
 CREATE INDEX idx_user_roles_user ON user_roles (user_id);
 
--- user_team_scopes: scope-based access restriction (UC-50).
+-- 4. Bảng user_team_scopes (Bổ sung hai cột granted_by và granted_at)
 CREATE TABLE user_team_scopes (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id     UUID   NOT NULL REFERENCES users(id),
     team_id     UUID   NOT NULL REFERENCES teams(id),
+    granted_by  UUID,                                                       -- <-- BỔ SUNG
+    granted_at  TIMESTAMPTZ NOT NULL DEFAULT now(),                         -- <-- BỔ SUNG
 
     CONSTRAINT uq_user_team_scopes_user_team UNIQUE (user_id, team_id)
 );
 
 CREATE INDEX idx_user_team_scopes_user ON user_team_scopes (user_id);
 
--- Wire the forward references left as plain columns in earlier migrations,
--- now that the users table exists.
+-- 5. Ràng buộc các Khóa ngoại liên kết muộn
 ALTER TABLE system_configs
     ADD CONSTRAINT fk_system_configs_updated_by FOREIGN KEY (updated_by) REFERENCES users(id);
 
@@ -92,7 +93,7 @@ ALTER TABLE services
 ALTER TABLE service_credentials
     ADD CONSTRAINT fk_service_credentials_revoked_by FOREIGN KEY (revoked_by) REFERENCES users(id);
 
--- Seed data: default roles (03-database-spec-v2.md section 4.1).
+-- Gieo dữ liệu quyền mặc định
 INSERT INTO roles (name, display_name, description) VALUES
     ('platform_admin', 'Platform Admin', 'Full control over the entire platform'),
     ('process_owner',  'Process Owner',  'Manages processes within owned scope'),

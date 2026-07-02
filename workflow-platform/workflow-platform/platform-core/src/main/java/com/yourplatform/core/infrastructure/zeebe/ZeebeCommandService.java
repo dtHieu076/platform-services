@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.infrastructure.zeebe;
+package com.yourplatform.core.infrastructure.zeebe;
 
 import com.yourplatform.core.infrastructure.zeebe.dto.ActivatedJobResult;
 import com.yourplatform.core.infrastructure.zeebe.dto.DeployResult;

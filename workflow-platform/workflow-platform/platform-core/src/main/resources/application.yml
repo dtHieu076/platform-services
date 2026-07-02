@@ -19,6 +19,8 @@ spring:
       connection-timeout: 30000
       idle-timeout: 600000
       max-lifetime: 1800000
+  jackson:
+    property-naming-strategy: SNAKE_CASE
 
   jpa:
     open-in-view: false
@@ -84,7 +86,7 @@ platform:
       secret: ${JWT_SECRET:change-this-secret-in-every-environment}
       ttl-minutes: ${JWT_TTL_MINUTES:480}
     encryption:
-      key: ${ENCRYPTION_KEY_BASE64:}
+      key: ${ENCRYPTION_KEY_BASE64:MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=}
     secret-config-keys: zeebe.oauth.client_secret,sso.client_secret
 
 logging:

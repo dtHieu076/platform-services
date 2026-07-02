@@ -1,0 +1,24 @@
+// Định nghĩa layout hệ thống
+.layout-container {
+    display: flex;
+    height: 100dvh;
+    width: 100vw;
+    overflow: hidden;
+    background-color: #f5f6f8;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.layout-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow-y: auto;
+    transition: padding var(--transition-speed, 0.25s) ease-in-out;
+    box-sizing: border-box;
+
+    .content-wrapper {
+        padding: 2rem;
+        flex: 1;
+    }
+}

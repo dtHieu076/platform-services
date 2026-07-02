@@ -1,4 +1,4 @@
-﻿package com.yourplatform.sdk.config;
+package com.yourplatform.sdk.config;
 
 import java.time.Duration;
 import lombok.Builder;

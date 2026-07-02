@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.job;
+package com.yourplatform.core.job;
 
 import com.yourplatform.core.common.base.BaseEntity;
 import jakarta.persistence.Column;

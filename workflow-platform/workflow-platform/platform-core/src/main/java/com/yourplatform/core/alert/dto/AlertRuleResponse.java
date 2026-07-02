@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.alert.dto;
+package com.yourplatform.core.alert.dto;
 
 import lombok.*;
 import java.time.OffsetDateTime;

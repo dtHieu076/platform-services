@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.processdefinition;
+package com.yourplatform.core.processdefinition;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

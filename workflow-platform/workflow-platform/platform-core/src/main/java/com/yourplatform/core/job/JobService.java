@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.job;
+package com.yourplatform.core.job;
 
 import com.yourplatform.core.common.response.PageResponse;
 import com.yourplatform.core.job.dto.JobResponse;

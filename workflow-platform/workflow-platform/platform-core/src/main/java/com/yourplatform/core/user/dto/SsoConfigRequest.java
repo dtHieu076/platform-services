@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.user.dto;
+package com.yourplatform.core.user.dto;
 
 import lombok.*;
 

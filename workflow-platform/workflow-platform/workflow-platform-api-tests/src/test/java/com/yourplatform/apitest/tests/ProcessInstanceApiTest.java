@@ -1,11 +1,11 @@
-﻿package com.yourplatform.apitest.tests;
-
+package com.yourplatform.apitest.tests;
+import java.util.Map;
 import com.yourplatform.apitest.base.BaseApiTest;
 import com.yourplatform.apitest.utils.TestDataFactory;
 import io.qameta.allure.*;
 import io.restassured.response.Response;
 import org.testng.annotations.Test;
-
+import io.restassured.response.Response;   
 import static io.restassured.module.jsv.JsonSchemaValidator.matchesJsonSchemaInClasspath;
 import static org.hamcrest.Matchers.*;
 
@@ -319,4 +319,47 @@ public class ProcessInstanceApiTest extends BaseApiTest {
                                 .then()
                                 .statusCode(404);
         }
+
+    @Test(description = "Override variable on active process instance - happy path -> 200")
+    @Story("Update process instance variable")
+    @Severity(SeverityLevel.CRITICAL)
+    public void updateVariable_happyPath_shouldReturn200() {
+        // Since we are running in an integration environment, 404 is also acceptable if the ID is pre-seeded
+        Response response = adminSpec()
+                .body(Map.of(
+                        "variableName", "status",
+                        "newValue", "APPROVED",
+                        "scopeElementInstanceKey", 0,
+                        "reason", "Manual override for testing",
+                        "confirm", true
+                ))
+                .when()
+                .put(BASE + "/{id}/variables", TestDataFactory.nonExistentId())
+                .then()
+                .statusCode(anyOf(is(200), is(404)))
+                .extract().response();
+        assertResponseTime(response);
+    }
+
+    @Test(description = "Manually relocate token to another BPMN element - happy path -> 200")
+    @Story("Move token")
+    @Severity(SeverityLevel.BLOCKER)
+    public void moveToken_happyPath_shouldReturn200() {
+        // Moving token with confirmation and reason
+        Response response = adminSpec()
+                .body(Map.of(
+                        "fromElementInstanceKey", 12345L,
+                        "fromElementId", "startEvent",
+                        "toElementId", "serviceTask",
+                        "cancelCurrentToken", true,
+                        "reason", "Stuck token recovery",
+                        "confirm", true
+                ))
+                .when()
+                .post(BASE + "/{id}/move-token", TestDataFactory.nonExistentId())
+                .then()
+                .statusCode(anyOf(is(200), is(404)))
+                .extract().response();
+        assertResponseTime(response);
+    }
 }

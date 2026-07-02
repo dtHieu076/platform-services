@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.user;
+package com.yourplatform.core.user;
 
 import com.yourplatform.core.common.exception.BusinessException;
 import com.yourplatform.core.common.exception.ErrorCode;
@@ -14,6 +14,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -43,7 +44,8 @@ public class TeamServiceImpl implements TeamService {
         // Step 1: build the search specification, excluding soft-deleted teams
         Specification<TeamEntity> spec = (root, query, cb) -> cb.isNull(root.get("deletedAt"));
         if (search != null && !search.isBlank()) {
-            spec = spec.and((root, query, cb) - > cb.like(cb.lower(root.get("displayName")), "%" + search.toLowerCase() + "%"));
+            spec = spec.and(
+                    (root, query, cb) -> cb.like(cb.lower(root.get("displayName")), "%" + search.toLowerCase() + "%"));
         }
         var pageResult = teamRepository.findAll(spec, PageRequest.of(page - 1, pageSize));
         return PageResponse.fromPage(pageResult, this::toResponse);
@@ -58,8 +60,10 @@ public class TeamServiceImpl implements TeamService {
     @Transactional
     public TeamResponse update(UUID id, UpdateTeamRequest request) {
         TeamEntity entity = loadOrThrow(id);
-        if (request.getDisplayName() != null) entity.setDisplayName(request.getDisplayName());
-        if (request.getDescription() != null) entity.setDescription(request.getDescription());
+        if (request.getDisplayName() != null)
+            entity.setDisplayName(request.getDisplayName());
+        if (request.getDescription() != null)
+            entity.setDescription(request.getDescription());
         teamRepository.save(entity);
         return toResponse(entity);
     }
@@ -67,26 +71,27 @@ public class TeamServiceImpl implements TeamService {
     @Override
     @Transactional
     public void delete(UUID id) {
-        // Step 1: load the team
+        // Step 1: Load the targeted team entity
         TeamEntity entity = loadOrThrow(id);
 
-        // Step 2: guard against orphaning processes/services still owned by this team
+        // Step 2: Guard against orphaning processes or services still owned by this
+        // team
         boolean hasOwnedProcesses = processDefinitionRepository.existsByOwnerTeamIdAndArchivedAtIsNull(id);
         boolean hasOwnedServices = serviceRepository.existsByOwnerTeamIdAndDeletedAtIsNull(id);
         if (hasOwnedProcesses || hasOwnedServices) {
             throw BusinessException.of(ErrorCode.OWNER_TEAM_ORPHAN_RISK,
-                "Team still owns process definitions or services; reassign ownership before deleting");
+                    "Team still owns process definitions or services; reassign ownership before deleting");
         }
 
-        // Step 3: soft-delete
-        entity.setDeletedAt(OffsetDateTime.now());
+        // Step 3: Execute soft-deletion using Instant timestamp
+        entity.setDeletedAt(Instant.now());
         teamRepository.save(entity);
     }
 
     private TeamEntity loadOrThrow(UUID id) {
         return teamRepository.findById(id)
-        .filter(t -> t.getDeletedAt() == null)
-        .orElseThrow(() - > BusinessException.of(ErrorCode.TEAM_NOT_FOUND, "Team not found"));
+                .filter(t -> t.getDeletedAt() == null)
+                .orElseThrow(() -> BusinessException.of(ErrorCode.TEAM_NOT_FOUND, "Team not found"));
     }
 
     private TeamResponse toResponse(TeamEntity entity) {

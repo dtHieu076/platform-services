@@ -1,12 +1,11 @@
-﻿package com.yourplatform.core.user;
+package com.yourplatform.core.user;
 
 import java.util.Map;
 
 /**
- * Thin facade over {@link com.yourplatform.core.systemconfig.SystemConfigRepository}
- * exposed to the "user" package (SSO config) so it does not need to depend
- * on the full SystemConfigService orchestration (which also runs Zeebe
- * connection tests irrelevant to SSO settings).
+ * Thin facade over SystemConfigRepository exposed to the "user" package
+ * (SSO config) so it does not need to depend on the full SystemConfigService
+ * orchestration (which also runs Zeebe connection tests irrelevant to SSO settings).
  */
 public interface SystemConfigStore {
 

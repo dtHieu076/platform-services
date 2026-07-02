@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.incident;
+package com.yourplatform.core.incident;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

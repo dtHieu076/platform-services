@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.auditlog.dto;
+package com.yourplatform.core.auditlog.dto;
 
 import lombok.*;
 import java.time.OffsetDateTime;

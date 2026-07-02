@@ -1,4 +1,4 @@
-﻿package com.yourplatform.sdk.domain;
+package com.yourplatform.sdk.domain;
 
 import com.yourplatform.sdk.model.request.HeartbeatRequest;
 import com.yourplatform.sdk.model.response.HeartbeatResponse;

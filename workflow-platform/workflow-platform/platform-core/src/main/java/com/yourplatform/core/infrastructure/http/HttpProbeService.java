@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.infrastructure.http;
+package com.yourplatform.core.infrastructure.http;
 
 import java.time.Duration;
 import java.util.Map;

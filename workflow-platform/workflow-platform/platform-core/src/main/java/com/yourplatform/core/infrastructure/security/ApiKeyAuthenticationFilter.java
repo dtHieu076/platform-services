@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.infrastructure.security;
+package com.yourplatform.core.infrastructure.security;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -28,22 +28,21 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
 
-        // Step 1: extract the API key header, skip if absent (JWT filter may have already authenticated)
         String apiKey = request.getHeader("X-Api-Key");
         if (apiKey == null || apiKey.isBlank()) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        // Step 2: resolve and validate the credential
-        CurrentServicePrincipal principal = apiKeyPrincipalResolver.resolve(apiKey);
+        try { // <-- BỌC KHỐI TRY-CATCH NÀY
+            CurrentServicePrincipal principal = apiKeyPrincipalResolver.resolve(apiKey);
+            UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(principal,
+                    null, List.of());
+            SecurityContextHolder.getContext().setAuthentication(authentication);
+        } catch (Exception ex) {
+            // Bỏ qua lỗi và để đi tiếp không xác thực
+        }
 
-        // Step 3: populate the security context
-        UsernamePasswordAuthenticationToken authentication =
-                new UsernamePasswordAuthenticationToken(principal, null, List.of());
-        SecurityContextHolder.getContext().setAuthentication(authentication);
-
-        // Step 4: continue the filter chain
         filterChain.doFilter(request, response);
     }
 }

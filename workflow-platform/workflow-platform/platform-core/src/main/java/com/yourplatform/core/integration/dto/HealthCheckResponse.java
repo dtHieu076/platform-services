@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.integration.dto;
+package com.yourplatform.core.integration.dto;
 
 import lombok.*;
 import java.time.OffsetDateTime;

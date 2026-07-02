@@ -1,4 +1,4 @@
-﻿package com.yourplatform.core.webhook;
+package com.yourplatform.core.webhook;
 
 import com.yourplatform.core.common.base.BaseEntity;
 import jakarta.persistence.Column;
@@ -12,8 +12,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /**
- * UC-68. secret_encrypted (AES-GCM, two-way) â€” NOT secret_hash, since HMAC signing
- * requires the raw secret (technical-debt note carried over from Camunda-7 version).
+ * Entity representing an outbound webhook subscription.
  */
 @Getter
 @Setter
@@ -21,21 +20,27 @@ import org.hibernate.type.SqlTypes;
 @Table(name = "webhook_subscriptions")
 public class WebhookSubscriptionEntity extends BaseEntity {
 
+    @Column(name = "environment_id", nullable = false)
+    private UUID environmentId;
+
     @Column(name = "target_url", nullable = false)
     private String targetUrl;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "event_types", nullable = false, columnDefinition = "jsonb")
-    private List<String> eventTypes; // instance.completed, instance.terminated, incident.opened, ...
+    private List<String> eventTypes;
 
     @Column(name = "scope_team_id")
     private UUID scopeTeamId;
 
-    @Column(name = "secret_encrypted", nullable = false)
-    private String secretEncrypted; // AES-GCM, decrypted only to sign HMAC-SHA256 payload
+    @Column(name = "scope_process_definition_id")
+    private UUID scopeProcessDefinitionId;
 
-    @Column(name = "enabled", nullable = false)
-    private boolean enabled = true;
+    @Column(name = "secret_encrypted", nullable = false)
+    private String secretEncrypted;
+
+    @Column(name = "active", nullable = false)
+    private boolean active = true;
 
     @Column(name = "created_by")
     private UUID createdBy;

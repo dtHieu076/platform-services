@@ -1,4 +1,4 @@
-﻿package com.yourplatform.apitest.base;
+package com.yourplatform.apitest.base;
 
 import com.yourplatform.apitest.config.TestConfig;
 import io.qameta.allure.restassured.AllureRestAssured;
