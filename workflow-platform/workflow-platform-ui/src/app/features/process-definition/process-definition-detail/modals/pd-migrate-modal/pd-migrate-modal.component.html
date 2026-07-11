@@ -1,0 +1,36 @@
+<pd-modal-shell title="processDefinition.modal.migrate.title" size="md" (close)="close.emit()">
+    <form [formGroup]="form" (ngSubmit)="onSubmit()">
+        <p class="pd-modal__hint">
+            {{ 'processDefinition.modal.migrate.description' | translate }}
+        </p>
+
+        <pd-form-field labelKey="processDefinition.modal.migrate.targetVersion" [required]="true">
+            <select formControlName="targetVersion">
+                @for (v of versions(); track v.versionNumber) {
+                <option [value]="v.versionNumber">v{{ v.versionNumber }}</option>
+                }
+            </select>
+        </pd-form-field>
+
+        <pd-form-field labelKey="processDefinition.modal.migrate.reasonLabel" [translateLabel]="true" [required]="true">
+            <textarea formControlName="reason" rows="2"
+                [placeholder]="'processDefinition.modal.migrate.reasonPlaceholder' | translate"></textarea>
+        </pd-form-field>
+
+        <label class="pd-migrate__checkbox">
+            <input type="checkbox" formControlName="confirm" />
+            <span>{{ 'processDefinition.modal.migrate.checkboxLabel' | translate }}</span>
+        </label>
+
+        <div class="modal-actions">
+            <button type="button" (click)="close.emit()" class="btn btn-secondary">
+                {{ 'common.actions.cancel' | translate }}
+            </button>
+            <button type="submit" [disabled]="form.invalid || status() === 'loading'" class="btn btn-primary">
+                {{ (status() === 'loading'
+                ? 'processDefinition.modal.migrate.processing'
+                : 'processDefinition.modal.migrate.startButton') | translate }}
+            </button>
+        </div>
+    </form>
+</pd-modal-shell>

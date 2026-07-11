@@ -1,0 +1,17 @@
+<pd-modal-shell title="processDefinition.modal.changeOwner.title" size="sm" (close)="close.emit()">
+    <form [formGroup]="form" (ngSubmit)="onSubmit()">
+        <pd-form-field labelKey="processDefinition.modal.changeOwner.newTeam" [required]="true">
+            <pd-team-select formControlName="ownerTeamId"
+                placeholderKey="processDefinition.modal.changeOwner.selectTeam" />
+        </pd-form-field>
+
+        <div class="modal-actions">
+            <button type="button" (click)="close.emit()" class="btn btn-secondary">
+                {{ 'common.actions.cancel' | translate }}
+            </button>
+            <button type="submit" [disabled]="form.invalid" class="btn btn-primary">
+                {{ 'common.actions.confirm' | translate }}
+            </button>
+        </div>
+    </form>
+</pd-modal-shell>

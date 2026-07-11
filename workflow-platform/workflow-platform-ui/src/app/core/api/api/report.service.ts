@@ -51,10 +51,10 @@ export class ReportService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public export1(xEnvironment: string, exportReportRequest: ExportReportRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseMapStringObject>;
-    public export1(xEnvironment: string, exportReportRequest: ExportReportRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseMapStringObject>>;
-    public export1(xEnvironment: string, exportReportRequest: ExportReportRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseMapStringObject>>;
-    public export1(xEnvironment: string, exportReportRequest: ExportReportRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public export1(xEnvironment: string, exportReportRequest: ExportReportRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseMapStringObject>;
+    public export1(xEnvironment: string, exportReportRequest: ExportReportRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseMapStringObject>>;
+    public export1(xEnvironment: string, exportReportRequest: ExportReportRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseMapStringObject>>;
+    public export1(xEnvironment: string, exportReportRequest: ExportReportRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
             throw new Error('Required parameter xEnvironment was null or undefined when calling export1.');
         }
@@ -68,7 +68,7 @@ export class ReportService extends BaseService {
         }
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -120,17 +120,17 @@ export class ReportService extends BaseService {
      * UC-54: completion time and success/failure rate trends for a process definition
      * @endpoint get /api/v1/reports/process-performance
      * @param xEnvironment 
-     * @param arg1 
-     * @param arg2 
-     * @param arg3 
+     * @param processDefinitionId 
+     * @param from 
+     * @param to 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public processPerformance(xEnvironment: string, arg1?: string, arg2?: string, arg3?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseListProcessPerformanceResponse>;
-    public processPerformance(xEnvironment: string, arg1?: string, arg2?: string, arg3?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseListProcessPerformanceResponse>>;
-    public processPerformance(xEnvironment: string, arg1?: string, arg2?: string, arg3?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseListProcessPerformanceResponse>>;
-    public processPerformance(xEnvironment: string, arg1?: string, arg2?: string, arg3?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public processPerformance(xEnvironment: string, processDefinitionId?: string, from?: string, to?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseListProcessPerformanceResponse>;
+    public processPerformance(xEnvironment: string, processDefinitionId?: string, from?: string, to?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseListProcessPerformanceResponse>>;
+    public processPerformance(xEnvironment: string, processDefinitionId?: string, from?: string, to?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseListProcessPerformanceResponse>>;
+    public processPerformance(xEnvironment: string, processDefinitionId?: string, from?: string, to?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
             throw new Error('Required parameter xEnvironment was null or undefined when calling processPerformance.');
         }
@@ -139,8 +139,8 @@ export class ReportService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg1',
-            <any>arg1,
+            'processDefinitionId',
+            <any>processDefinitionId,
             QueryParamStyle.Form,
             true,
         );
@@ -148,8 +148,8 @@ export class ReportService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg2',
-            <any>arg2,
+            'from',
+            <any>from,
             QueryParamStyle.Form,
             true,
         );
@@ -157,8 +157,8 @@ export class ReportService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg3',
-            <any>arg3,
+            'to',
+            <any>to,
             QueryParamStyle.Form,
             true,
         );
@@ -170,7 +170,7 @@ export class ReportService extends BaseService {
         }
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -213,16 +213,16 @@ export class ReportService extends BaseService {
      * UC-55: compare throughput/error-rate/latency across satellite services
      * @endpoint get /api/v1/reports/service-performance
      * @param xEnvironment 
-     * @param arg1 
-     * @param arg2 
+     * @param from 
+     * @param to 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public servicePerformance(xEnvironment: string, arg1?: string, arg2?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseListServicePerformanceResponse>;
-    public servicePerformance(xEnvironment: string, arg1?: string, arg2?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseListServicePerformanceResponse>>;
-    public servicePerformance(xEnvironment: string, arg1?: string, arg2?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseListServicePerformanceResponse>>;
-    public servicePerformance(xEnvironment: string, arg1?: string, arg2?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public servicePerformance(xEnvironment: string, from?: string, to?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseListServicePerformanceResponse>;
+    public servicePerformance(xEnvironment: string, from?: string, to?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseListServicePerformanceResponse>>;
+    public servicePerformance(xEnvironment: string, from?: string, to?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseListServicePerformanceResponse>>;
+    public servicePerformance(xEnvironment: string, from?: string, to?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
             throw new Error('Required parameter xEnvironment was null or undefined when calling servicePerformance.');
         }
@@ -231,8 +231,8 @@ export class ReportService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg1',
-            <any>arg1,
+            'from',
+            <any>from,
             QueryParamStyle.Form,
             true,
         );
@@ -240,8 +240,8 @@ export class ReportService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg2',
-            <any>arg2,
+            'to',
+            <any>to,
             QueryParamStyle.Form,
             true,
         );
@@ -253,7 +253,7 @@ export class ReportService extends BaseService {
         }
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);

@@ -1,7 +1,7 @@
 package com.yourplatform.core.jobgateway.dto;
 
 import lombok.*;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 
 @Data
 @Builder
@@ -10,6 +10,6 @@ import java.time.OffsetDateTime;
 public class HeartbeatResponse {
     private Boolean acknowledged;
     private Integer extendedDeadlinesCount;
-    private OffsetDateTime serverTimestamp;
+    private Instant serverTimestamp;
     private Boolean requiresReregister;
 }

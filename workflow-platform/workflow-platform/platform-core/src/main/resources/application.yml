@@ -20,7 +20,7 @@ spring:
       idle-timeout: 600000
       max-lifetime: 1800000
   jackson:
-    property-naming-strategy: SNAKE_CASE
+    property-naming-strategy: LOWER_CAMEL_CASE
 
   jpa:
     open-in-view: false
@@ -67,9 +67,10 @@ management:
       show-details: when-authorized
       probes:
         enabled: true
+springdoc:
+  default-produces-media-type: application/json
+  default-consumes-media-type: application/json
 
-# Platform-specific properties. Most infrastructure/engine settings can also
-# be overridden at runtime via PUT /system/configs (see 04-workflow-platform-api-spec-c8.md).
 platform:
   zeebe:
     grpc-address: ${ZEEBE_GRPC_ADDRESS:localhost:26500}
@@ -88,6 +89,10 @@ platform:
     encryption:
       key: ${ENCRYPTION_KEY_BASE64:MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=}
     secret-config-keys: zeebe.oauth.client_secret,sso.client_secret
+    admin:
+      email: ${ADMIN_EMAIL:admin@yourplatform.com}
+      password: ${ADMIN_PASSWORD:changeme}
+      display-name: ${ADMIN_DISPLAY_NAME:Platform Administrator}
 
 logging:
   level:

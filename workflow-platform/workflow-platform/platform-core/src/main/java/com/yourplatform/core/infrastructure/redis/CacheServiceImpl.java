@@ -6,7 +6,10 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 
-/** Default implementation of {@link CacheService} backed by {@link RedisTemplate}. */
+/**
+ * Default implementation of {@link CacheService} backed by
+ * {@link RedisTemplate}.
+ */
 @Service
 @RequiredArgsConstructor
 public class CacheServiceImpl implements CacheService {
@@ -31,5 +34,16 @@ public class CacheServiceImpl implements CacheService {
     public void evict(String key) {
         // Step 1: remove the key immediately
         redisTemplate.delete(key);
+    }
+
+    @Override
+    public Long increment(String key) {
+        // Thực hiện phép cộng nguyên tử trực tiếp trên Redis (thread-safe)
+        return redisTemplate.opsForValue().increment(key);
+    }
+
+    @Override
+    public void expire(String key, Duration ttl) {
+        redisTemplate.expire(key, ttl);
     }
 }

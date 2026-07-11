@@ -1,7 +1,7 @@
 package com.yourplatform.core.jobgateway.dto;
 
 import lombok.*;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 
 @Data
 @Builder
@@ -11,5 +11,5 @@ public class ThrowBpmnErrorResponse {
     private Long jobKey;
     private String status;
     private String errorCode;
-    private OffsetDateTime thrownAt;
+    private Instant thrownAt;
 }

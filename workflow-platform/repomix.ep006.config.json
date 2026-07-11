@@ -1,0 +1,50 @@
+{
+    "output": {
+        "filePath": "repomix-ep006-users-scopes.txt",
+        "style": "plain",
+        "removeComments": false,
+        "removeEmptyLines": false
+    },
+    "include": [
+        "workflow-platform/platform-core/src/main/java/com/yourplatform/core/user/**",
+        "workflow-platform/platform-core/src/main/java/com/yourplatform/core/auditlog/**",
+        "workflow-platform/platform-core/src/main/java/com/yourplatform/core/common/scope/**",
+        "workflow-platform/platform-core/src/main/java/com/yourplatform/core/infrastructure/security/JwtAuthenticationFilter.java",
+        "workflow-platform/platform-core/src/main/java/com/yourplatform/core/infrastructure/security/JwtService.java",
+        "workflow-platform/platform-core/src/main/java/com/yourplatform/core/infrastructure/security/JwtServiceImpl.java",
+        "workflow-platform-ui/src/app/features/user/**",
+        "workflow-platform-ui/src/app/features/audit/**",
+        "workflow-platform-ui/src/app/features/auth/**",
+        "workflow-platform-ui/src/app/core/auth/**",
+        "workflow-platform-ui/src/app/core/api/api/user.service.ts",
+        "workflow-platform-ui/src/app/core/api/api/team.service.ts",
+        "workflow-platform-ui/src/app/core/api/api/auth.service.ts",
+        "workflow-platform-ui/src/app/core/api/api/auditLog.service.ts",
+        "workflow-platform-ui/src/app/core/api/model/createUserRequest.ts",
+        "workflow-platform-ui/src/app/core/api/model/updateUserRequest.ts",
+        "workflow-platform-ui/src/app/core/api/model/userResponse.ts",
+        "workflow-platform-ui/src/app/core/api/model/updateRolesRequest.ts",
+        "workflow-platform-ui/src/app/core/api/model/updateTeamScopesRequest.ts",
+        "workflow-platform-ui/src/app/core/api/model/createTeamRequest.ts",
+        "workflow-platform-ui/src/app/core/api/model/updateTeamRequest.ts",
+        "workflow-platform-ui/src/app/core/api/model/teamResponse.ts",
+        "workflow-platform-ui/src/app/core/api/model/loginRequest.ts",
+        "workflow-platform-ui/src/app/core/api/model/loginResponse.ts",
+        "workflow-platform-ui/src/app/core/api/model/ssoConfigRequest.ts",
+        "workflow-platform-ui/src/app/core/api/model/ssoTestConnectionResponse.ts",
+        "workflow-platform-ui/src/app/core/api/model/auditLogResponse.ts",
+        "workflow-platform-ui/src/app/share/ui/entity-picker/**",
+        "workflow-platform-ui/src/app/share/ui/skeleton/**",
+        "workflow-platform-ui/src/app/share/ui/empty-state/**",
+        "workflow-platform-ui/src/app/share/ui/status-badge/**"
+    ],
+    "ignore": {
+        "useGitignore": true,
+        "customPatterns": [
+            "**/node_modules/**",
+            "**/target/**",
+            "**/*.spec.ts",
+            "**/*Test.java"
+        ]
+    }
+}

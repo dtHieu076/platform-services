@@ -1,7 +1,7 @@
 package com.yourplatform.core.systemconfig.dto;
 
 import lombok.*;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -13,7 +13,7 @@ public class SystemConfigResponse {
     private List<String> updatedKeys;
     private ConnectionTestResult connectionTestResult;
     private UUID updatedBy;
-    private OffsetDateTime updatedAt;
+    private Instant updatedAt;
 
     @Data
     @Builder

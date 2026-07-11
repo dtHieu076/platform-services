@@ -16,7 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.*;
 
@@ -67,9 +67,9 @@ public class JobRepositoryImpl implements JobRepositoryCustom {
         dto.setStatus(entity.getStatus());
         dto.setLockedByServiceName(lockedByServiceName);
 
-        // Convert Instant fields to OffsetDateTime for DTO compatibility
+        // Convert Instant fields to Instant for DTO compatibility
         dto.setLockExpiryTime(
-                entity.getLockExpiryTime() != null ? entity.getLockExpiryTime().atOffset(ZoneOffset.UTC) : null);
+                entity.getLockExpiryTime() != null ? entity.getLockExpiryTime() : null);
 
         dto.setRetryCount(entity.getRetryCount());
         dto.setRetryRemaining(entity.getRetryRemaining());
@@ -77,8 +77,8 @@ public class JobRepositoryImpl implements JobRepositoryCustom {
         dto.setErrorMessage(entity.getErrorMessage());
         dto.setCreatedAt(entity.getCreatedAt());
 
-        // Convert Instant fields to OffsetDateTime for DTO compatibility
-        dto.setCompletedAt(entity.getCompletedAt() != null ? entity.getCompletedAt().atOffset(ZoneOffset.UTC) : null);
+        // Convert Instant fields to Instant for DTO compatibility
+        dto.setCompletedAt(entity.getCompletedAt() != null ? entity.getCompletedAt() : null);
         return dto;
     }
 
@@ -106,7 +106,7 @@ public class JobRepositoryImpl implements JobRepositoryCustom {
     }
 
     @Override
-    public ServiceStatsProjection computeServiceStats(UUID serviceId, OffsetDateTime from, OffsetDateTime to) {
+    public ServiceStatsProjection computeServiceStats(UUID serviceId, Instant from, Instant to) {
         // Step 1: Pull the raw aggregates in a single query
         Object[] row = (Object[]) entityManager.createQuery(
                 "SELECT COUNT(j), " +
@@ -137,7 +137,7 @@ public class JobRepositoryImpl implements JobRepositoryCustom {
     }
 
     @Override
-    public double computeThroughputPerMinute(UUID environmentId, OffsetDateTime since) {
+    public double computeThroughputPerMinute(UUID environmentId, Instant since) {
         // Step 1: Count completed jobs since the given timestamp for this environment
         Long completedCount = entityManager.createQuery(
                 "SELECT COUNT(j) FROM JobEntity j WHERE j.completedAt >= :since AND j.processInstanceId IN " +
@@ -147,13 +147,13 @@ public class JobRepositoryImpl implements JobRepositoryCustom {
                 .getSingleResult();
 
         // Step 2: Normalize to a per-minute rate over the elapsed window
-        double minutes = Math.max(1d, java.time.Duration.between(since, OffsetDateTime.now()).toSeconds() / 60d);
+        double minutes = Math.max(1d, java.time.Duration.between(since, Instant.now()).toSeconds() / 60d);
         return completedCount / minutes;
     }
 
     @Override
-    public List<ServicePerformanceResponse> computeServicePerformance(UUID environmentId, OffsetDateTime from,
-            OffsetDateTime to) {
+    public List<ServicePerformanceResponse> computeServicePerformance(UUID environmentId, Instant from,
+            Instant to) {
         // Step 1: Aggregate per-service throughput/error-rate/latency joined through
         // process_instances for env scoping
         List<Object[]> rows = entityManager.createQuery(
@@ -188,7 +188,7 @@ public class JobRepositoryImpl implements JobRepositoryCustom {
     }
 
     @Override
-    public long countForExport(UUID environmentId, UUID processDefinitionId, OffsetDateTime from, OffsetDateTime to) {
+    public long countForExport(UUID environmentId, UUID processDefinitionId, Instant from, Instant to) {
         // Step 1: Count total jobs matching query parameters for export scope
         // evaluation
         StringBuilder jpql = new StringBuilder(
@@ -213,7 +213,7 @@ public class JobRepositoryImpl implements JobRepositoryCustom {
 
     @Override
     public List<Map<String, Object>> fetchRowsForExport(UUID environmentId, UUID processDefinitionId,
-            OffsetDateTime from, OffsetDateTime to) {
+            Instant from, Instant to) {
         // Step 2: Retrieve structured job records directly formatted for tabular data
         // serialization
         StringBuilder jpql = new StringBuilder(
@@ -270,8 +270,8 @@ public class JobRepositoryImpl implements JobRepositoryCustom {
     @Override
     public IncidentEntity preSeedIncidentForFailedJob(IncidentEntity incident) {
         // Step 1: Persist directly via EntityManager
-        incident.setCreatedAt(OffsetDateTime.now());
-        incident.setUpdatedAt(OffsetDateTime.now());
+        incident.setCreatedAt(Instant.now());
+        incident.setUpdatedAt(Instant.now());
         entityManager.persist(incident);
         return incident;
     }

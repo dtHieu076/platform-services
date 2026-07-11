@@ -88,14 +88,15 @@ public class ZeebeCommandServiceImpl implements ZeebeCommandService {
     public List<ActivatedJobResult> activateJobs(String jobType, int maxJobsToActivate, String workerName,
             Duration timeout) {
         try {
-            // Step 1: Dispatch ActivateJobsCommand for a single job type
+            // Step 1: Dispatch ActivateJobsCommand với requestTimeout cực ngắn
             ActivateJobsResponse response = zeebeClient.newActivateJobsCommand()
                     .jobType(jobType)
                     .maxJobsToActivate(maxJobsToActivate)
                     .workerName(workerName)
                     .timeout(timeout)
+                    .requestTimeout(Duration.ofMillis(200))
                     .send()
-                    .get(timeout.toSeconds() + COMMAND_TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+                    .get(5, TimeUnit.SECONDS);
 
             // Step 2: Map each activated job into the platform DTO
             return response.getJobs().stream()

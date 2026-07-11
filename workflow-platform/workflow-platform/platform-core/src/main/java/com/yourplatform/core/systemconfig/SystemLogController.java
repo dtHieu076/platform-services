@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.Map;
 
 /**
@@ -36,9 +36,10 @@ public class SystemLogController {
             @RequestParam(required = false) String level,
             @RequestParam(required = false) String module,
             @RequestParam(required = false) String search,
-            @RequestParam(required = false) OffsetDateTime from,
-            @RequestParam(required = false) OffsetDateTime to) {
-        PageResponse<Map<String, Object>> response = systemLogService.list(environment, page, pageSize, level, module, search, from, to);
+            @RequestParam(required = false) Instant from,
+            @RequestParam(required = false) Instant to) {
+        PageResponse<Map<String, Object>> response = systemLogService.list(environment, page, pageSize, level, module,
+                search, from, to);
         return ResponseEntity.ok(response);
     }
 }

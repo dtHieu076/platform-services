@@ -12,7 +12,7 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.time.Duration;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -48,7 +48,7 @@ public class DashboardServiceImpl implements DashboardService {
         long runningInstances = processInstanceRepository.countByEnvironmentIdAndStatus(environmentId, "running");
         long openIncidents = incidentRepository.countOpenByEnvironmentId(environmentId);
         double throughputPerMinute = jobRepository.computeThroughputPerMinute(environmentId,
-                OffsetDateTime.now().minusMinutes(5));
+                Instant.now().minus(5, java.time.temporal.ChronoUnit.MINUTES));
         List<Object[]> topFailing = incidentRepository.findTopFailingProcesses(environmentId, 5);
         long onlineServices = serviceRepository.countByEnvironmentIdAndConnectionStatus(environmentId, "online");
         long offlineServices = serviceRepository.countByEnvironmentIdAndConnectionStatus(environmentId, "offline");

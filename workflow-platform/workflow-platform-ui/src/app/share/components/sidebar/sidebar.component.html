@@ -1,3 +1,5 @@
+<!-- app/share/components/sidebar/sidebar.component.html -->
+
 <div class="app-sidebar" [class.collapsed]="collapsed()">
     <div class="sidebar-header">
         @if (!collapsed()) {
@@ -11,10 +13,8 @@
         <button class="btn-toggle" (click)="toggleCollapse()" aria-label="Toggle Sidebar">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 @if (collapsed()) {
-                <!-- Icon Menu (Mở rộng) -->
                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
                 } @else {
-                <!-- Icon Arrow Left (Thu hẹp) -->
                 <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
                 }
             </svg>
@@ -28,7 +28,6 @@
                 [class.submenu-open]="isExpanded(item)">
 
                 @if (item.children && item.children.length > 0) {
-                <!-- Nút tương tác cho Menu Cha có Menu Con -->
                 <button class="nav-link" (click)="toggleSubmenu(item, $event)">
                     @if (item.icon) {
                     <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -36,7 +35,8 @@
                     </svg>
                     }
                     @if (!collapsed()) {
-                    <span class="nav-label">{{ item.label }}</span>
+                    <!-- 1. Thêm bộ lọc translate vào nhãn danh mục cha -->
+                    <span class="nav-label">{{ item.label | translate }}</span>
                     <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         @if (isExpanded(item)) {
                         <path stroke-linecap="round" stroke-linejoin="round" [attr.d]="getIconPath('chevronUp')" />
@@ -47,7 +47,6 @@
                     }
                 </button>
 
-                <!-- Khối Render Submenu -->
                 @if (isExpanded(item) && !collapsed()) {
                 <ul class="submenu-list">
                     @for (subItem of item.children; track subItem.label) {
@@ -60,14 +59,14 @@
                                     [attr.d]="getIconPath(subItem.icon)" />
                             </svg>
                             }
-                            <span class="submenu-label">{{ subItem.label }}</span>
+                            <!-- 2. Thêm bộ lọc translate vào nhãn danh mục con -->
+                            <span class="submenu-label">{{ subItem.label | translate }}</span>
                         </a>
                     </li>
                     }
                 </ul>
                 }
                 } @else {
-                <!-- Thẻ Điều Hướng Trực Tiếp -->
                 <a class="nav-link" [routerLink]="item.route" routerLinkActive="active"
                     [routerLinkActiveOptions]="{ exact: item.route === '/' }">
                     @if (item.icon) {
@@ -76,7 +75,8 @@
                     </svg>
                     }
                     @if (!collapsed()) {
-                    <span class="nav-label">{{ item.label }}</span>
+                    <!-- 3. Thêm bộ lọc translate cho phần liên kết đơn -->
+                    <span class="nav-label">{{ item.label | translate }}</span>
                     }
                 </a>
                 }

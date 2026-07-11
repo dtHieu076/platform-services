@@ -1,5 +1,7 @@
 package com.yourplatform.core.user;
 
+import com.yourplatform.core.user.dto.LoginRequest;
+import com.yourplatform.core.user.dto.LoginResponse;
 import com.yourplatform.core.user.dto.SsoConfigRequest;
 import com.yourplatform.core.user.dto.SsoTestConnectionResponse;
 
@@ -17,4 +19,6 @@ public interface AuthService {
 
     // UC-52: test connectivity to the SSO provider without activating it
     SsoTestConnectionResponse testSsoConnection(SsoConfigRequest request);
+
+    LoginResponse login(LoginRequest request);
 }

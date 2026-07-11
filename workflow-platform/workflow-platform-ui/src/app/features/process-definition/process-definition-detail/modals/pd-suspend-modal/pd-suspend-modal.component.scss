@@ -1,0 +1,30 @@
+@use "../../../share/styles" as pd;
+
+:host {
+    display: block;
+}
+
+.pd-suspend-modal {
+    &__warning-box {
+        margin-top: var(--pd-space-md);
+        padding: var(--pd-space-md);
+        background: var(--pd-color-status-suspended-bg);
+        border: 1px solid #fcd34d;
+        border-radius: var(--pd-radius-lg);
+    }
+
+    &__checkbox-label {
+        display: flex;
+        align-items: center;
+        gap: var(--pd-space-sm);
+        font-weight: var(--pd-font-weight-semibold);
+        cursor: pointer;
+    }
+
+    &__warning-text {
+        margin: var(--pd-space-sm) 0 0;
+        font-size: var(--pd-font-size-sm);
+        color: #b45309;
+        line-height: 1.5;
+    }
+}

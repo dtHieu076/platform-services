@@ -10,7 +10,7 @@ export class WebhookListEffects {
   constructor(
     private actions$: Actions,
     private webhookService: WebhookService,
-  ) {}
+  ) { }
 
   loadList$ = createEffect(() =>
     this.actions$.pipe(
@@ -40,7 +40,7 @@ export class WebhookListEffects {
     this.actions$.pipe(
       ofType(WebhookListActions.delete),
       switchMap(({ id }) =>
-        this.webhookService._delete("dev").pipe(
+        this.webhookService._delete("dev", id).pipe(
           map(() => WebhookListActions.deleteSuccess({ id })),
           catchError((error) => of(WebhookListActions.deleteFailure({ error }))),
         ),

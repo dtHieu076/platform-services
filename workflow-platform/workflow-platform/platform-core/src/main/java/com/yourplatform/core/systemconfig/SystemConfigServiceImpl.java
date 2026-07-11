@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.*;
 
 /**
@@ -112,7 +112,7 @@ public class SystemConfigServiceImpl implements SystemConfigService {
                         entity.setSecret(secretKeys.contains(config.getKey()));
                         entity.setVersion(entity.getVersion() + 1);
                         entity.setUpdatedBy(currentUser.getId());
-                        entity.setUpdatedAt(OffsetDateTime.now());
+                        entity.setUpdatedAt(Instant.now());
                         systemConfigRepository.save(entity);
                         updatedKeys.add(config.getKey());
                 }
@@ -128,7 +128,7 @@ public class SystemConfigServiceImpl implements SystemConfigService {
                 response.setUpdatedKeys(updatedKeys);
                 response.setConnectionTestResult(connectionTestResult);
                 response.setUpdatedBy(currentUser.getId());
-                response.setUpdatedAt(OffsetDateTime.now());
+                response.setUpdatedAt(Instant.now());
                 return response;
         }
 
@@ -154,7 +154,7 @@ public class SystemConfigServiceImpl implements SystemConfigService {
 
                 // Step 4: Map and return the configuration export response payload
                 ExportConfigResponse response = new ExportConfigResponse();
-                response.setExportedAt(OffsetDateTime.now());
+                response.setExportedAt(Instant.now());
                 response.setConfig(exported);
                 return response;
         }

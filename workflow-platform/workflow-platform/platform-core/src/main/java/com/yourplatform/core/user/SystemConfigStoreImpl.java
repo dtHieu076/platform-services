@@ -7,7 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Set;
 
@@ -45,7 +45,7 @@ public class SystemConfigStoreImpl implements SystemConfigStore {
             entity.setSecret(SECRET_KEYS.contains(entry.getKey()));
             entity.setVersion(entity.getVersion() + 1);
             entity.setUpdatedBy(currentUser == null ? null : currentUser.getId());
-            entity.setUpdatedAt(OffsetDateTime.now());
+            entity.setUpdatedAt(Instant.now());
             systemConfigRepository.save(entity);
         }
     }

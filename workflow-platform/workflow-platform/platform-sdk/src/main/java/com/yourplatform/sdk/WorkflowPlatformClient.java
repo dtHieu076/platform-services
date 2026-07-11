@@ -91,16 +91,16 @@ public final class WorkflowPlatformClient {
         @Override
         public FetchJobsResponse fetch(FetchJobsRequest request) {
             Map<String, Object> query = new LinkedHashMap<>();
-            query.put("worker_id", request.getWorkerId());
-            query.put("topic_names", request.getTopicNames());
-            query.put("max_jobs", request.getMaxJobs());
-            query.put("job_timeout_ms", request.getJobTimeoutMs());
-            query.put("long_poll_ms", request.getLongPollMs());
+            // THAY ĐỔI CÁC KHÓA SANG camelCase
+            query.put("workerId", request.getWorkerId());
+            query.put("topicNames", request.getTopicNames());
+            query.put("maxJobs", request.getMaxJobs());
+            query.put("jobTimeoutMs", request.getJobTimeoutMs());
+            query.put("longPollMs", request.getLongPollMs());
 
-            // Convert Integer longPollMs safely to Long to match effectiveTimeout method signature
             Long longPollMs = request.getLongPollMs() != null ? request.getLongPollMs().longValue() : null;
             var timeout = LongPollingSupport.effectiveTimeout(config.getLongPollTimeout(), longPollMs);
-            
+
             JsonNode data = http.get("/sdk/jobs/fetch", query, timeout);
             return JsonMapper.convert(data, FetchJobsResponse.class);
         }

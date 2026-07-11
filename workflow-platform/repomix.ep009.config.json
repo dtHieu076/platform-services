@@ -1,0 +1,28 @@
+{
+    "output": {
+        "filePath": "repomix-ep009-webhooks.txt",
+        "style": "plain",
+        "removeComments": false,
+        "removeEmptyLines": false
+    },
+    "include": [
+        "workflow-platform/platform-core/src/main/java/com/yourplatform/core/webhook/**",
+        "workflow-platform/platform-core/src/main/java/com/yourplatform/core/infrastructure/security/EncryptionService.java",
+        "workflow-platform/platform-core/src/main/java/com/yourplatform/core/infrastructure/security/EncryptionServiceImpl.java",
+        "workflow-platform/platform-core/src/main/java/com/yourplatform/core/infrastructure/security/HmacSigner.java",
+        "workflow-platform/platform-core/src/main/java/com/yourplatform/core/infrastructure/security/HmacSignerImpl.java",
+        "workflow-platform-ui/src/app/features/system/webhook-list/**",
+        "workflow-platform-ui/src/app/core/api/api/webhook.service.ts",
+        "workflow-platform-ui/src/app/core/api/model/createWebhookRequest.ts",
+        "workflow-platform-ui/src/app/core/api/model/webhookResponse.ts"
+    ],
+    "ignore": {
+        "useGitignore": true,
+        "customPatterns": [
+            "**/node_modules/**",
+            "**/target/**",
+            "**/*.spec.ts",
+            "**/*Test.java"
+        ]
+    }
+}

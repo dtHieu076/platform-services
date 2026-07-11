@@ -11,7 +11,7 @@ export class AlertingSettingsEffects {
     private actions$: Actions,
     private alertRuleService: AlertRuleService,
     private notificationChannelService: NotificationChannelService,
-  ) {}
+  ) { }
 
   // Alert Rules
   loadAlertRules$ = createEffect(() =>
@@ -42,7 +42,7 @@ export class AlertingSettingsEffects {
     this.actions$.pipe(
       ofType(AlertingSettingsActions.updateAlertRule),
       switchMap(({ id, request }) =>
-        this.alertRuleService.update4("dev", request).pipe(
+        this.alertRuleService.update4("dev", id, request).pipe(
           map((response) => AlertingSettingsActions.updateAlertRuleSuccess({ response: response.data! })),
           catchError((error) => of(AlertingSettingsActions.updateAlertRuleFailure({ error }))),
         ),
@@ -54,7 +54,7 @@ export class AlertingSettingsEffects {
     this.actions$.pipe(
       ofType(AlertingSettingsActions.deleteAlertRule),
       switchMap(({ id }) =>
-        this.alertRuleService.delete3("dev").pipe(
+        this.alertRuleService.delete3("dev", id).pipe(
           map(() => AlertingSettingsActions.deleteAlertRuleSuccess({ id })),
           catchError((error) => of(AlertingSettingsActions.deleteAlertRuleFailure({ error }))),
         ),
@@ -91,7 +91,7 @@ export class AlertingSettingsEffects {
     this.actions$.pipe(
       ofType(AlertingSettingsActions.testNotificationChannel),
       switchMap(({ id }) =>
-        this.notificationChannelService.test("dev").pipe(
+        this.notificationChannelService.test("dev", id).pipe(
           map((response) => AlertingSettingsActions.testNotificationChannelSuccess({ response: response.data! })),
           catchError((error) => of(AlertingSettingsActions.testNotificationChannelFailure({ error }))),
         ),

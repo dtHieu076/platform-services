@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -36,8 +36,8 @@ public class AuditLogController {
             @RequestParam(required = false) UUID actorUserId,
             @RequestParam(required = false) String action,
             @RequestParam(required = false) String resourceType,
-            @RequestParam(required = false) OffsetDateTime createdAfter,
-            @RequestParam(required = false) OffsetDateTime createdBefore) {
+            @RequestParam(required = false) Instant createdAfter,
+            @RequestParam(required = false) Instant createdBefore) {
         PageResponse<AuditLogResponse> response = auditLogService.list(environment, page, pageSize, actorUserId,
                 action, resourceType, createdAfter, createdBefore);
         return ResponseEntity.ok(response);

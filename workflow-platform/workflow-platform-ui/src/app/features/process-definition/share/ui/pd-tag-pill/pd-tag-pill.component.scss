@@ -1,0 +1,35 @@
+@use "../../styles" as pd;
+
+.pd-tag-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: var(--pd-space-xs) var(--pd-space-md);
+    background: var(--pd-color-pill-idle-bg);
+    color: var(--pd-color-pill-idle-fg);
+    border: 1px solid transparent;
+    border-radius: var(--pd-radius-pill);
+    font-size: var(--pd-font-size-sm);
+    font-weight: var(--pd-font-weight-medium);
+    cursor: pointer;
+    transition: all var(--pd-motion-fast) var(--pd-easing-standard);
+
+    @include pd.focus-ring;
+
+    &:hover:not(:disabled) {
+        background: var(--color-gray-200, #e5e7eb);
+    }
+
+    &--active {
+        background: var(--pd-color-pill-active-bg);
+        color: var(--pd-color-pill-active-fg);
+
+        &:hover:not(:disabled) {
+            background: var(--color-primary-hover, #1d4ed8);
+        }
+    }
+
+    &:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+}

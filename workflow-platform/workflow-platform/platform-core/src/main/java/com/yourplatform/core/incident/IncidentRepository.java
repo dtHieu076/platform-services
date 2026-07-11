@@ -18,4 +18,6 @@ public interface IncidentRepository extends JpaRepository<IncidentEntity, UUID>,
     List<IncidentEntity> findByProcessInstanceIdAndStatus(UUID processInstanceId, String status);
 
     List<IncidentEntity> findByProcessInstanceIdOrderByCreatedAtAsc(UUID processInstanceId);
+
+    long countByProcessInstanceIdAndStatus(UUID processInstanceId, String status);
 }

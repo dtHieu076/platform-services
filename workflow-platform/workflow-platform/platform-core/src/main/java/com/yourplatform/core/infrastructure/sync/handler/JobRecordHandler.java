@@ -8,7 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 
 @Slf4j
 @Component
@@ -49,8 +49,8 @@ public class JobRecordHandler {
                 break;
         }
 
-        // updatedAt thuộc BaseEntity nên sử dụng OffsetDateTime
-        job.setUpdatedAt(OffsetDateTime.now());
+        // updatedAt thuộc BaseEntity nên sử dụng Instant
+        job.setUpdatedAt(Instant.now());
         jobRepository.save(job);
         log.debug("Synced Job {}: {}", jobKey, intent);
     }

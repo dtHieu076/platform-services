@@ -1,7 +1,7 @@
 package com.yourplatform.core.processinstance.dto;
 
 import lombok.*;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 @Data
@@ -17,5 +17,5 @@ public class ProcessInstanceResponse {
     private String businessKey;
     private String status;
     private String startedByType;
-    private OffsetDateTime startTime;
+    private Instant startTime;
 }

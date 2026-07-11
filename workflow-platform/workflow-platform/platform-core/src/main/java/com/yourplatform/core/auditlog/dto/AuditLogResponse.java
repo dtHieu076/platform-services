@@ -1,7 +1,7 @@
 package com.yourplatform.core.auditlog.dto;
 
 import lombok.*;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 
@@ -22,5 +22,5 @@ public class AuditLogResponse {
     private Map<String, Object> afterState;
     private String reason;
     private String ipAddress;
-    private OffsetDateTime createdAt;
+    private Instant createdAt;
 }

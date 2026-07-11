@@ -17,6 +17,12 @@ import { Observable }                                        from 'rxjs';
 import { OpenApiHttpParams, QueryParamStyle } from '../query.params';
 
 // @ts-ignore
+import { ApiResponseBulkTerminatePreviewResponse } from '../model/apiResponseBulkTerminatePreviewResponse';
+// @ts-ignore
+import { ApiResponseBulkTerminateResponse } from '../model/apiResponseBulkTerminateResponse';
+// @ts-ignore
+import { ApiResponseListBpmnTargetElementResponse } from '../model/apiResponseListBpmnTargetElementResponse';
+// @ts-ignore
 import { ApiResponseMapStringObject } from '../model/apiResponseMapStringObject';
 // @ts-ignore
 import { ApiResponseProcessInstanceDetailResponse } from '../model/apiResponseProcessInstanceDetailResponse';
@@ -24,6 +30,12 @@ import { ApiResponseProcessInstanceDetailResponse } from '../model/apiResponsePr
 import { ApiResponseProcessInstanceHistoryResponse } from '../model/apiResponseProcessInstanceHistoryResponse';
 // @ts-ignore
 import { ApiResponseProcessInstanceResponse } from '../model/apiResponseProcessInstanceResponse';
+// @ts-ignore
+import { ApiResponseProcessInstanceSummaryResponse } from '../model/apiResponseProcessInstanceSummaryResponse';
+// @ts-ignore
+import { BulkTerminatePreviewRequest } from '../model/bulkTerminatePreviewRequest';
+// @ts-ignore
+import { BulkTerminateProcessInstanceRequest } from '../model/bulkTerminateProcessInstanceRequest';
 // @ts-ignore
 import { MoveTokenRequest } from '../model/moveTokenRequest';
 // @ts-ignore
@@ -52,30 +64,106 @@ export class ProcessInstanceService extends BaseService {
     }
 
     /**
-     * Get process instance detail
-     * UC-16: view current elements, variables, jobs and incidents of an instance
-     * @endpoint get /api/v1/process-instances/{id}
+     * Bulk terminate process instances
+     * US-015 extended: cancel multiple instances matching a filter. Runs synchronously when matched&lt;&#x3D;100, otherwise queues a background job (poll GET /background-jobs/{id}). Requires confirm&#x3D;true + reason.
+     * @endpoint post /api/v1/process-instances/bulk-terminate
      * @param xEnvironment 
-     * @param arg2 
-     * @param arg3 
+     * @param bulkTerminateProcessInstanceRequest 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getById3(xEnvironment: string, arg2?: boolean, arg3?: boolean, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessInstanceDetailResponse>;
-    public getById3(xEnvironment: string, arg2?: boolean, arg3?: boolean, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessInstanceDetailResponse>>;
-    public getById3(xEnvironment: string, arg2?: boolean, arg3?: boolean, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessInstanceDetailResponse>>;
-    public getById3(xEnvironment: string, arg2?: boolean, arg3?: boolean, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public bulkTerminate(xEnvironment: string, bulkTerminateProcessInstanceRequest: BulkTerminateProcessInstanceRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseBulkTerminateResponse>;
+    public bulkTerminate(xEnvironment: string, bulkTerminateProcessInstanceRequest: BulkTerminateProcessInstanceRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseBulkTerminateResponse>>;
+    public bulkTerminate(xEnvironment: string, bulkTerminateProcessInstanceRequest: BulkTerminateProcessInstanceRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseBulkTerminateResponse>>;
+    public bulkTerminate(xEnvironment: string, bulkTerminateProcessInstanceRequest: BulkTerminateProcessInstanceRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling getById3.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling bulkTerminate.');
+        }
+        if (bulkTerminateProcessInstanceRequest === null || bulkTerminateProcessInstanceRequest === undefined) {
+            throw new Error('Required parameter bulkTerminateProcessInstanceRequest was null or undefined when calling bulkTerminate.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+        if (xEnvironment !== undefined && xEnvironment !== null) {
+            localVarHeaders = localVarHeaders.set('X-Environment', String(xEnvironment));
+        }
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        // to determine the Content-Type header
+        const consumes: string[] = [
+            'application/json'
+        ];
+        const httpContentTypeSelected: string | undefined = this.configuration.selectHeaderContentType(consumes);
+        if (httpContentTypeSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Content-Type', httpContentTypeSelected);
+        }
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/process-instances/bulk-terminate`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<ApiResponseBulkTerminateResponse>('post', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                body: bulkTerminateProcessInstanceRequest,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Xuất dữ liệu danh sách quy trình thành luồng CSV
+     * SÓNG 2 (API 8): Nhận query params bộ lọc, stream dữ liệu CSV trực tiếp về Client
+     * @endpoint get /api/v1/process-instances/export
+     * @param xEnvironment 
+     * @param status 
+     * @param processDefinitionId 
+     * @param startedAfter 
+     * @param startedBefore 
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public exportListCsv(xEnvironment: string, status?: Array<string>, processDefinitionId?: string, startedAfter?: string, startedBefore?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<object>;
+    public exportListCsv(xEnvironment: string, status?: Array<string>, processDefinitionId?: string, startedAfter?: string, startedBefore?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<object>>;
+    public exportListCsv(xEnvironment: string, status?: Array<string>, processDefinitionId?: string, startedAfter?: string, startedBefore?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<object>>;
+    public exportListCsv(xEnvironment: string, status?: Array<string>, processDefinitionId?: string, startedAfter?: string, startedBefore?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (xEnvironment === null || xEnvironment === undefined) {
+            throw new Error('Required parameter xEnvironment was null or undefined when calling exportListCsv.');
         }
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg2',
-            <any>arg2,
+            'status',
+            <any>status,
             QueryParamStyle.Form,
             true,
         );
@@ -83,8 +171,26 @@ export class ProcessInstanceService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg3',
-            <any>arg3,
+            'processDefinitionId',
+            <any>processDefinitionId,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'startedAfter',
+            <any>startedAfter,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'startedBefore',
+            <any>startedBefore,
             QueryParamStyle.Form,
             true,
         );
@@ -96,7 +202,7 @@ export class ProcessInstanceService extends BaseService {
         }
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -118,7 +224,158 @@ export class ProcessInstanceService extends BaseService {
             }
         }
 
-        let localVarPath = `/api/v1/process-instances/`;
+        let localVarPath = `/api/v1/process-instances/export`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<object>('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                params: localVarQueryParameters.toHttpParams(),
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Lấy sơ đồ BPMN XML thô của thực thể
+     * US-019 MR: Stream trực tiếp cấu trúc XML không bọc JSON, hỗ trợ ETag và Browser Cache
+     * @endpoint get /api/v1/process-instances/{id}/bpmn
+     * @param xEnvironment 
+     * @param id 
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public getBpmnXml(xEnvironment: string, id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/xml', context?: HttpContext, transferCache?: boolean}): Observable<string>;
+    public getBpmnXml(xEnvironment: string, id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/xml', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<string>>;
+    public getBpmnXml(xEnvironment: string, id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/xml', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<string>>;
+    public getBpmnXml(xEnvironment: string, id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/xml', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (xEnvironment === null || xEnvironment === undefined) {
+            throw new Error('Required parameter xEnvironment was null or undefined when calling getBpmnXml.');
+        }
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling getBpmnXml.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+        if (xEnvironment !== undefined && xEnvironment !== null) {
+            localVarHeaders = localVarHeaders.set('X-Environment', String(xEnvironment));
+        }
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/xml'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/process-instances/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/bpmn`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<string>('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Get process instance detail
+     * UC-16: view current elements, variables, jobs and incidents of an instance
+     * @endpoint get /api/v1/process-instances/{id}
+     * @param xEnvironment 
+     * @param id 
+     * @param includeVariables 
+     * @param includeActiveElements 
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public getById3(xEnvironment: string, id: string, includeVariables?: boolean, includeActiveElements?: boolean, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessInstanceDetailResponse>;
+    public getById3(xEnvironment: string, id: string, includeVariables?: boolean, includeActiveElements?: boolean, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessInstanceDetailResponse>>;
+    public getById3(xEnvironment: string, id: string, includeVariables?: boolean, includeActiveElements?: boolean, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessInstanceDetailResponse>>;
+    public getById3(xEnvironment: string, id: string, includeVariables?: boolean, includeActiveElements?: boolean, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (xEnvironment === null || xEnvironment === undefined) {
+            throw new Error('Required parameter xEnvironment was null or undefined when calling getById3.');
+        }
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling getById3.');
+        }
+
+        let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'includeVariables',
+            <any>includeVariables,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'includeActiveElements',
+            <any>includeActiveElements,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        let localVarHeaders = this.defaultHeaders;
+        if (xEnvironment !== undefined && xEnvironment !== null) {
+            localVarHeaders = localVarHeaders.set('X-Environment', String(xEnvironment));
+        }
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/process-instances/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}`;
         const { basePath, withCredentials } = this.configuration;
         return this.httpClient.request<ApiResponseProcessInstanceDetailResponse>('get', `${basePath}${localVarPath}`,
             {
@@ -139,16 +396,20 @@ export class ProcessInstanceService extends BaseService {
      * UC-20: full audit trail of elements, variables, incidents and admin actions
      * @endpoint get /api/v1/process-instances/{id}/history
      * @param xEnvironment 
+     * @param id 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getHistory(xEnvironment: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessInstanceHistoryResponse>;
-    public getHistory(xEnvironment: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessInstanceHistoryResponse>>;
-    public getHistory(xEnvironment: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessInstanceHistoryResponse>>;
-    public getHistory(xEnvironment: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getHistory(xEnvironment: string, id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessInstanceHistoryResponse>;
+    public getHistory(xEnvironment: string, id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessInstanceHistoryResponse>>;
+    public getHistory(xEnvironment: string, id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessInstanceHistoryResponse>>;
+    public getHistory(xEnvironment: string, id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
             throw new Error('Required parameter xEnvironment was null or undefined when calling getHistory.');
+        }
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling getHistory.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -157,7 +418,7 @@ export class ProcessInstanceService extends BaseService {
         }
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -179,9 +440,137 @@ export class ProcessInstanceService extends BaseService {
             }
         }
 
-        let localVarPath = `/api/v1/process-instances//history`;
+        let localVarPath = `/api/v1/process-instances/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/history`;
         const { basePath, withCredentials } = this.configuration;
         return this.httpClient.request<ApiResponseProcessInstanceHistoryResponse>('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Lấy danh sách các điểm đích dịch chuyển Token hợp lệ
+     * US-018: Trả về danh sách Task/Gateways/Events tĩnh lọc từ sơ đồ phục vụ dropdown dịch chuyển
+     * @endpoint get /api/v1/process-instances/{id}/bpmn/target-elements
+     * @param xEnvironment 
+     * @param id 
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public getMovableTargetElements(xEnvironment: string, id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseListBpmnTargetElementResponse>;
+    public getMovableTargetElements(xEnvironment: string, id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseListBpmnTargetElementResponse>>;
+    public getMovableTargetElements(xEnvironment: string, id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseListBpmnTargetElementResponse>>;
+    public getMovableTargetElements(xEnvironment: string, id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (xEnvironment === null || xEnvironment === undefined) {
+            throw new Error('Required parameter xEnvironment was null or undefined when calling getMovableTargetElements.');
+        }
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling getMovableTargetElements.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+        if (xEnvironment !== undefined && xEnvironment !== null) {
+            localVarHeaders = localVarHeaders.set('X-Environment', String(xEnvironment));
+        }
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/process-instances/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/bpmn/target-elements`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<ApiResponseListBpmnTargetElementResponse>('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Lấy dữ liệu tóm tắt siêu nhẹ của thực thể quy trình
+     * US-020 MR: Polling định kỳ mỗi 10s lấy trạng thái, số lượng sự cố/phần tử để refresh UI chi tiết
+     * @endpoint get /api/v1/process-instances/{id}/summary
+     * @param xEnvironment 
+     * @param id 
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public getSummary(xEnvironment: string, id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessInstanceSummaryResponse>;
+    public getSummary(xEnvironment: string, id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessInstanceSummaryResponse>>;
+    public getSummary(xEnvironment: string, id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessInstanceSummaryResponse>>;
+    public getSummary(xEnvironment: string, id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (xEnvironment === null || xEnvironment === undefined) {
+            throw new Error('Required parameter xEnvironment was null or undefined when calling getSummary.');
+        }
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling getSummary.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+        if (xEnvironment !== undefined && xEnvironment !== null) {
+            localVarHeaders = localVarHeaders.set('X-Environment', String(xEnvironment));
+        }
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/process-instances/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/summary`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<ApiResponseProcessInstanceSummaryResponse>('get', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
                 responseType: <any>responseType_,
@@ -199,26 +588,26 @@ export class ProcessInstanceService extends BaseService {
      * UC-15: list instances with status/process/time filters
      * @endpoint get /api/v1/process-instances
      * @param xEnvironment 
-     * @param arg1 
-     * @param arg2 
-     * @param arg3 
-     * @param arg4 
-     * @param arg5 
-     * @param arg6 
-     * @param arg7 
-     * @param arg8 
-     * @param arg9 
-     * @param arg10 
-     * @param arg11 
-     * @param arg12 
+     * @param page 
+     * @param pageSize 
+     * @param status 
+     * @param processDefinitionId 
+     * @param processKey 
+     * @param businessKey 
+     * @param startedByServiceId 
+     * @param startedAfter 
+     * @param startedBefore 
+     * @param hasIncident 
+     * @param sortBy 
+     * @param sortDir 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public list6(xEnvironment: string, arg1?: number, arg2?: number, arg3?: Array<string>, arg4?: string, arg5?: string, arg6?: string, arg7?: string, arg8?: string, arg9?: string, arg10?: boolean, arg11?: string, arg12?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<PageResponseProcessInstanceListItemResponse>;
-    public list6(xEnvironment: string, arg1?: number, arg2?: number, arg3?: Array<string>, arg4?: string, arg5?: string, arg6?: string, arg7?: string, arg8?: string, arg9?: string, arg10?: boolean, arg11?: string, arg12?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PageResponseProcessInstanceListItemResponse>>;
-    public list6(xEnvironment: string, arg1?: number, arg2?: number, arg3?: Array<string>, arg4?: string, arg5?: string, arg6?: string, arg7?: string, arg8?: string, arg9?: string, arg10?: boolean, arg11?: string, arg12?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PageResponseProcessInstanceListItemResponse>>;
-    public list6(xEnvironment: string, arg1?: number, arg2?: number, arg3?: Array<string>, arg4?: string, arg5?: string, arg6?: string, arg7?: string, arg8?: string, arg9?: string, arg10?: boolean, arg11?: string, arg12?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public list6(xEnvironment: string, page?: number, pageSize?: number, status?: Array<string>, processDefinitionId?: string, processKey?: string, businessKey?: string, startedByServiceId?: string, startedAfter?: string, startedBefore?: string, hasIncident?: boolean, sortBy?: string, sortDir?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PageResponseProcessInstanceListItemResponse>;
+    public list6(xEnvironment: string, page?: number, pageSize?: number, status?: Array<string>, processDefinitionId?: string, processKey?: string, businessKey?: string, startedByServiceId?: string, startedAfter?: string, startedBefore?: string, hasIncident?: boolean, sortBy?: string, sortDir?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PageResponseProcessInstanceListItemResponse>>;
+    public list6(xEnvironment: string, page?: number, pageSize?: number, status?: Array<string>, processDefinitionId?: string, processKey?: string, businessKey?: string, startedByServiceId?: string, startedAfter?: string, startedBefore?: string, hasIncident?: boolean, sortBy?: string, sortDir?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PageResponseProcessInstanceListItemResponse>>;
+    public list6(xEnvironment: string, page?: number, pageSize?: number, status?: Array<string>, processDefinitionId?: string, processKey?: string, businessKey?: string, startedByServiceId?: string, startedAfter?: string, startedBefore?: string, hasIncident?: boolean, sortBy?: string, sortDir?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
             throw new Error('Required parameter xEnvironment was null or undefined when calling list6.');
         }
@@ -227,8 +616,8 @@ export class ProcessInstanceService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg1',
-            <any>arg1,
+            'page',
+            <any>page,
             QueryParamStyle.Form,
             true,
         );
@@ -236,8 +625,8 @@ export class ProcessInstanceService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg2',
-            <any>arg2,
+            'pageSize',
+            <any>pageSize,
             QueryParamStyle.Form,
             true,
         );
@@ -245,8 +634,8 @@ export class ProcessInstanceService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg3',
-            <any>arg3,
+            'status',
+            <any>status,
             QueryParamStyle.Form,
             true,
         );
@@ -254,8 +643,8 @@ export class ProcessInstanceService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg4',
-            <any>arg4,
+            'processDefinitionId',
+            <any>processDefinitionId,
             QueryParamStyle.Form,
             true,
         );
@@ -263,8 +652,8 @@ export class ProcessInstanceService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg5',
-            <any>arg5,
+            'processKey',
+            <any>processKey,
             QueryParamStyle.Form,
             true,
         );
@@ -272,8 +661,8 @@ export class ProcessInstanceService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg6',
-            <any>arg6,
+            'businessKey',
+            <any>businessKey,
             QueryParamStyle.Form,
             true,
         );
@@ -281,8 +670,8 @@ export class ProcessInstanceService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg7',
-            <any>arg7,
+            'startedByServiceId',
+            <any>startedByServiceId,
             QueryParamStyle.Form,
             true,
         );
@@ -290,8 +679,8 @@ export class ProcessInstanceService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg8',
-            <any>arg8,
+            'startedAfter',
+            <any>startedAfter,
             QueryParamStyle.Form,
             true,
         );
@@ -299,8 +688,8 @@ export class ProcessInstanceService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg9',
-            <any>arg9,
+            'startedBefore',
+            <any>startedBefore,
             QueryParamStyle.Form,
             true,
         );
@@ -308,8 +697,8 @@ export class ProcessInstanceService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg10',
-            <any>arg10,
+            'hasIncident',
+            <any>hasIncident,
             QueryParamStyle.Form,
             true,
         );
@@ -317,8 +706,8 @@ export class ProcessInstanceService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg11',
-            <any>arg11,
+            'sortBy',
+            <any>sortBy,
             QueryParamStyle.Form,
             true,
         );
@@ -326,8 +715,8 @@ export class ProcessInstanceService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg12',
-            <any>arg12,
+            'sortDir',
+            <any>sortDir,
             QueryParamStyle.Form,
             true,
         );
@@ -339,7 +728,7 @@ export class ProcessInstanceService extends BaseService {
         }
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -382,17 +771,21 @@ export class ProcessInstanceService extends BaseService {
      * UC-22: highest-risk use case, moves the token to another BPMN element, requires confirm&#x3D;true
      * @endpoint post /api/v1/process-instances/{id}/move-token
      * @param xEnvironment 
+     * @param id 
      * @param moveTokenRequest 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public moveToken(xEnvironment: string, moveTokenRequest: MoveTokenRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseMapStringObject>;
-    public moveToken(xEnvironment: string, moveTokenRequest: MoveTokenRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseMapStringObject>>;
-    public moveToken(xEnvironment: string, moveTokenRequest: MoveTokenRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseMapStringObject>>;
-    public moveToken(xEnvironment: string, moveTokenRequest: MoveTokenRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public moveToken(xEnvironment: string, id: string, moveTokenRequest: MoveTokenRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseMapStringObject>;
+    public moveToken(xEnvironment: string, id: string, moveTokenRequest: MoveTokenRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseMapStringObject>>;
+    public moveToken(xEnvironment: string, id: string, moveTokenRequest: MoveTokenRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseMapStringObject>>;
+    public moveToken(xEnvironment: string, id: string, moveTokenRequest: MoveTokenRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
             throw new Error('Required parameter xEnvironment was null or undefined when calling moveToken.');
+        }
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling moveToken.');
         }
         if (moveTokenRequest === null || moveTokenRequest === undefined) {
             throw new Error('Required parameter moveTokenRequest was null or undefined when calling moveToken.');
@@ -404,7 +797,7 @@ export class ProcessInstanceService extends BaseService {
         }
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -435,7 +828,7 @@ export class ProcessInstanceService extends BaseService {
             }
         }
 
-        let localVarPath = `/api/v1/process-instances//move-token`;
+        let localVarPath = `/api/v1/process-instances/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/move-token`;
         const { basePath, withCredentials } = this.configuration;
         return this.httpClient.request<ApiResponseMapStringObject>('post', `${basePath}${localVarPath}`,
             {
@@ -452,20 +845,24 @@ export class ProcessInstanceService extends BaseService {
     }
 
     /**
-     * Resume a process instance
-     * UC-18: resume dispatching jobs for a previously suspended instance
-     * @endpoint post /api/v1/process-instances/{id}/resume
+     * Xem trước số lượng bản ghi chịu ảnh hưởng trước khi Bulk Terminate
+     * US-015 MR/S1: Nhận bộ lọc lọc, trả về số đếm an toàn khớp điều kiện
+     * @endpoint post /api/v1/process-instances/bulk-terminate/preview
      * @param xEnvironment 
+     * @param bulkTerminatePreviewRequest 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public resume(xEnvironment: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessInstanceResponse>;
-    public resume(xEnvironment: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessInstanceResponse>>;
-    public resume(xEnvironment: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessInstanceResponse>>;
-    public resume(xEnvironment: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public previewBulkTerminate(xEnvironment: string, bulkTerminatePreviewRequest: BulkTerminatePreviewRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseBulkTerminatePreviewResponse>;
+    public previewBulkTerminate(xEnvironment: string, bulkTerminatePreviewRequest: BulkTerminatePreviewRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseBulkTerminatePreviewResponse>>;
+    public previewBulkTerminate(xEnvironment: string, bulkTerminatePreviewRequest: BulkTerminatePreviewRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseBulkTerminatePreviewResponse>>;
+    public previewBulkTerminate(xEnvironment: string, bulkTerminatePreviewRequest: BulkTerminatePreviewRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling resume.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling previewBulkTerminate.');
+        }
+        if (bulkTerminatePreviewRequest === null || bulkTerminatePreviewRequest === undefined) {
+            throw new Error('Required parameter bulkTerminatePreviewRequest was null or undefined when calling previewBulkTerminate.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -474,7 +871,81 @@ export class ProcessInstanceService extends BaseService {
         }
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        // to determine the Content-Type header
+        const consumes: string[] = [
+            'application/json'
+        ];
+        const httpContentTypeSelected: string | undefined = this.configuration.selectHeaderContentType(consumes);
+        if (httpContentTypeSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Content-Type', httpContentTypeSelected);
+        }
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/process-instances/bulk-terminate/preview`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<ApiResponseBulkTerminatePreviewResponse>('post', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                body: bulkTerminatePreviewRequest,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Resume a process instance
+     * UC-18: resume dispatching jobs for a previously suspended instance
+     * @endpoint post /api/v1/process-instances/{id}/resume
+     * @param xEnvironment 
+     * @param id 
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public resume(xEnvironment: string, id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessInstanceResponse>;
+    public resume(xEnvironment: string, id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessInstanceResponse>>;
+    public resume(xEnvironment: string, id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessInstanceResponse>>;
+    public resume(xEnvironment: string, id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (xEnvironment === null || xEnvironment === undefined) {
+            throw new Error('Required parameter xEnvironment was null or undefined when calling resume.');
+        }
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling resume.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+        if (xEnvironment !== undefined && xEnvironment !== null) {
+            localVarHeaders = localVarHeaders.set('X-Environment', String(xEnvironment));
+        }
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -496,7 +967,7 @@ export class ProcessInstanceService extends BaseService {
             }
         }
 
-        let localVarPath = `/api/v1/process-instances//resume`;
+        let localVarPath = `/api/v1/process-instances/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/resume`;
         const { basePath, withCredentials } = this.configuration;
         return this.httpClient.request<ApiResponseProcessInstanceResponse>('post', `${basePath}${localVarPath}`,
             {
@@ -521,10 +992,10 @@ export class ProcessInstanceService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public start(xEnvironment: string, startProcessInstanceRequest: StartProcessInstanceRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessInstanceResponse>;
-    public start(xEnvironment: string, startProcessInstanceRequest: StartProcessInstanceRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessInstanceResponse>>;
-    public start(xEnvironment: string, startProcessInstanceRequest: StartProcessInstanceRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessInstanceResponse>>;
-    public start(xEnvironment: string, startProcessInstanceRequest: StartProcessInstanceRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public start(xEnvironment: string, startProcessInstanceRequest: StartProcessInstanceRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessInstanceResponse>;
+    public start(xEnvironment: string, startProcessInstanceRequest: StartProcessInstanceRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessInstanceResponse>>;
+    public start(xEnvironment: string, startProcessInstanceRequest: StartProcessInstanceRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessInstanceResponse>>;
+    public start(xEnvironment: string, startProcessInstanceRequest: StartProcessInstanceRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
             throw new Error('Required parameter xEnvironment was null or undefined when calling start.');
         }
@@ -538,7 +1009,7 @@ export class ProcessInstanceService extends BaseService {
         }
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -590,16 +1061,20 @@ export class ProcessInstanceService extends BaseService {
      * UC-17: soft-suspend at platform level, Job Gateway stops dispatching jobs for this instance
      * @endpoint post /api/v1/process-instances/{id}/suspend
      * @param xEnvironment 
+     * @param id 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public suspend(xEnvironment: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessInstanceResponse>;
-    public suspend(xEnvironment: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessInstanceResponse>>;
-    public suspend(xEnvironment: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessInstanceResponse>>;
-    public suspend(xEnvironment: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public suspend(xEnvironment: string, id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessInstanceResponse>;
+    public suspend(xEnvironment: string, id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessInstanceResponse>>;
+    public suspend(xEnvironment: string, id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessInstanceResponse>>;
+    public suspend(xEnvironment: string, id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
             throw new Error('Required parameter xEnvironment was null or undefined when calling suspend.');
+        }
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling suspend.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -608,7 +1083,7 @@ export class ProcessInstanceService extends BaseService {
         }
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -630,7 +1105,7 @@ export class ProcessInstanceService extends BaseService {
             }
         }
 
-        let localVarPath = `/api/v1/process-instances//suspend`;
+        let localVarPath = `/api/v1/process-instances/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/suspend`;
         const { basePath, withCredentials } = this.configuration;
         return this.httpClient.request<ApiResponseProcessInstanceResponse>('post', `${basePath}${localVarPath}`,
             {
@@ -650,17 +1125,21 @@ export class ProcessInstanceService extends BaseService {
      * UC-19: permanently cancel a process instance via Zeebe CancelProcessInstanceCommand
      * @endpoint post /api/v1/process-instances/{id}/terminate
      * @param xEnvironment 
+     * @param id 
      * @param terminateProcessInstanceRequest 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public terminate(xEnvironment: string, terminateProcessInstanceRequest: TerminateProcessInstanceRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessInstanceResponse>;
-    public terminate(xEnvironment: string, terminateProcessInstanceRequest: TerminateProcessInstanceRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessInstanceResponse>>;
-    public terminate(xEnvironment: string, terminateProcessInstanceRequest: TerminateProcessInstanceRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessInstanceResponse>>;
-    public terminate(xEnvironment: string, terminateProcessInstanceRequest: TerminateProcessInstanceRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public terminate(xEnvironment: string, id: string, terminateProcessInstanceRequest: TerminateProcessInstanceRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessInstanceResponse>;
+    public terminate(xEnvironment: string, id: string, terminateProcessInstanceRequest: TerminateProcessInstanceRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessInstanceResponse>>;
+    public terminate(xEnvironment: string, id: string, terminateProcessInstanceRequest: TerminateProcessInstanceRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessInstanceResponse>>;
+    public terminate(xEnvironment: string, id: string, terminateProcessInstanceRequest: TerminateProcessInstanceRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
             throw new Error('Required parameter xEnvironment was null or undefined when calling terminate.');
+        }
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling terminate.');
         }
         if (terminateProcessInstanceRequest === null || terminateProcessInstanceRequest === undefined) {
             throw new Error('Required parameter terminateProcessInstanceRequest was null or undefined when calling terminate.');
@@ -672,7 +1151,7 @@ export class ProcessInstanceService extends BaseService {
         }
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -703,7 +1182,7 @@ export class ProcessInstanceService extends BaseService {
             }
         }
 
-        let localVarPath = `/api/v1/process-instances//terminate`;
+        let localVarPath = `/api/v1/process-instances/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/terminate`;
         const { basePath, withCredentials } = this.configuration;
         return this.httpClient.request<ApiResponseProcessInstanceResponse>('post', `${basePath}${localVarPath}`,
             {
@@ -724,17 +1203,21 @@ export class ProcessInstanceService extends BaseService {
      * UC-21: high-risk operational override, requires confirm&#x3D;true and a mandatory reason
      * @endpoint put /api/v1/process-instances/{id}/variables
      * @param xEnvironment 
+     * @param id 
      * @param updateVariableRequest 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public updateVariable(xEnvironment: string, updateVariableRequest: UpdateVariableRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseMapStringObject>;
-    public updateVariable(xEnvironment: string, updateVariableRequest: UpdateVariableRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseMapStringObject>>;
-    public updateVariable(xEnvironment: string, updateVariableRequest: UpdateVariableRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseMapStringObject>>;
-    public updateVariable(xEnvironment: string, updateVariableRequest: UpdateVariableRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public updateVariable(xEnvironment: string, id: string, updateVariableRequest: UpdateVariableRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseMapStringObject>;
+    public updateVariable(xEnvironment: string, id: string, updateVariableRequest: UpdateVariableRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseMapStringObject>>;
+    public updateVariable(xEnvironment: string, id: string, updateVariableRequest: UpdateVariableRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseMapStringObject>>;
+    public updateVariable(xEnvironment: string, id: string, updateVariableRequest: UpdateVariableRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
             throw new Error('Required parameter xEnvironment was null or undefined when calling updateVariable.');
+        }
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling updateVariable.');
         }
         if (updateVariableRequest === null || updateVariableRequest === undefined) {
             throw new Error('Required parameter updateVariableRequest was null or undefined when calling updateVariable.');
@@ -746,7 +1229,7 @@ export class ProcessInstanceService extends BaseService {
         }
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -777,7 +1260,7 @@ export class ProcessInstanceService extends BaseService {
             }
         }
 
-        let localVarPath = `/api/v1/process-instances//variables`;
+        let localVarPath = `/api/v1/process-instances/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/variables`;
         const { basePath, withCredentials } = this.configuration;
         return this.httpClient.request<ApiResponseMapStringObject>('put', `${basePath}${localVarPath}`,
             {

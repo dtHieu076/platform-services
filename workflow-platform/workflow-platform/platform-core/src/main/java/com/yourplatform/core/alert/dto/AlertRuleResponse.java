@@ -1,7 +1,7 @@
 package com.yourplatform.core.alert.dto;
 
 import lombok.*;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -18,5 +18,5 @@ public class AlertRuleResponse {
     private Integer windowMinutes;
     private List<UUID> notificationChannelIds;
     private Boolean enabled;
-    private OffsetDateTime createdAt;
+    private Instant createdAt;
 }

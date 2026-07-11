@@ -1,0 +1,26 @@
+<header class="pd-page-header">
+    <div class="pd-page-header__text">
+        <h1 class="pd-page-header__title">
+            @if (translateKeys()) {
+            {{ title() | translate }}
+            } @else {
+            {{ title() }}
+            }
+        </h1>
+
+        @if (subtitle(); as sub) {
+        <p class="pd-page-header__subtitle">
+            @if (translateKeys()) {
+            {{ sub | translate }}
+            } @else {
+            {{ sub }}
+            }
+        </p>
+        }
+    </div>
+
+    <!-- Slot cho action buttons phía phải -->
+    <div class="pd-page-header__actions">
+        <ng-content select="[pdPageHeaderActions]" />
+    </div>
+</header>

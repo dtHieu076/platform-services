@@ -18,14 +18,15 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 /**
  * REST controller for performance reports and history export.
- * Covers UC-54 (process performance), UC-55 (service performance) and UC-58 (export).
+ * Covers UC-54 (process performance), UC-55 (service performance) and UC-58
+ * (export).
  */
 @RestController
 @RequestMapping("/api/v1/reports")
@@ -40,9 +41,10 @@ public class ReportController {
     public ResponseEntity<ApiResponse<List<ProcessPerformanceResponse>>> processPerformance(
             @RequestHeader("X-Environment") String environment,
             @RequestParam(required = false) UUID processDefinitionId,
-            @RequestParam(required = false) OffsetDateTime from,
-            @RequestParam(required = false) OffsetDateTime to) {
-        List<ProcessPerformanceResponse> response = reportService.getProcessPerformance(environment, processDefinitionId, from, to);
+            @RequestParam(required = false) Instant from,
+            @RequestParam(required = false) Instant to) {
+        List<ProcessPerformanceResponse> response = reportService.getProcessPerformance(environment,
+                processDefinitionId, from, to);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
@@ -50,8 +52,8 @@ public class ReportController {
     @GetMapping("/service-performance")
     public ResponseEntity<ApiResponse<List<ServicePerformanceResponse>>> servicePerformance(
             @RequestHeader("X-Environment") String environment,
-            @RequestParam(required = false) OffsetDateTime from,
-            @RequestParam(required = false) OffsetDateTime to) {
+            @RequestParam(required = false) Instant from,
+            @RequestParam(required = false) Instant to) {
         List<ServicePerformanceResponse> response = reportService.getServicePerformance(environment, from, to);
         return ResponseEntity.ok(ApiResponse.success(response));
     }

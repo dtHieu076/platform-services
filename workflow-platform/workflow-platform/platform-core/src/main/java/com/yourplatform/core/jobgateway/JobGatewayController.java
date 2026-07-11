@@ -30,7 +30,8 @@ import java.util.List;
 
 /**
  * REST controller exposed to satellite services through the Client SDK.
- * Covers UC-59 -> UC-64 (worker registration, job fetch/complete/fail/bpmn-error, heartbeat).
+ * Covers UC-59 -> UC-64 (worker registration, job
+ * fetch/complete/fail/bpmn-error, heartbeat).
  * Authenticated exclusively via X-Api-Key, never rendered on AdminUI.
  */
 @RestController
@@ -56,12 +57,13 @@ public class JobGatewayController {
     public ResponseEntity<ApiResponse<FetchJobsResponse>> fetchJobs(
             @RequestHeader("X-Api-Key") String apiKey,
             @RequestHeader("X-Environment") String environment,
-            @RequestParam String workerId,
-            @RequestParam List<String> topicNames,
-            @RequestParam(required = false) Integer maxJobs,
-            @RequestParam(required = false) Long jobTimeoutMs,
-            @RequestParam(required = false) Long longPollMs) {
-        FetchJobsResponse response = jobGatewayService.fetchJobs(apiKey, environment, workerId, topicNames, maxJobs, jobTimeoutMs, longPollMs);
+            @RequestParam(value = "workerId") String workerId,
+            @RequestParam(value = "topicNames") List<String> topicNames,
+            @RequestParam(value = "maxJobs", required = false) Integer maxJobs,
+            @RequestParam(value = "jobTimeoutMs", required = false) Long jobTimeoutMs,
+            @RequestParam(value = "longPollMs", required = false) Long longPollMs) {
+        FetchJobsResponse response = jobGatewayService.fetchJobs(apiKey, environment, workerId, topicNames, maxJobs,
+                jobTimeoutMs, longPollMs);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
@@ -70,7 +72,7 @@ public class JobGatewayController {
     public ResponseEntity<ApiResponse<CompleteJobResponse>> completeJob(
             @RequestHeader("X-Api-Key") String apiKey,
             @RequestHeader("X-Environment") String environment,
-            @PathVariable Long jobKey,
+            @PathVariable("jobKey") Long jobKey,
             @Valid @RequestBody CompleteJobRequest request) {
         CompleteJobResponse response = jobGatewayService.completeJob(apiKey, environment, jobKey, request);
         return ResponseEntity.ok(ApiResponse.success(response));
@@ -81,7 +83,7 @@ public class JobGatewayController {
     public ResponseEntity<ApiResponse<FailJobResponse>> failJob(
             @RequestHeader("X-Api-Key") String apiKey,
             @RequestHeader("X-Environment") String environment,
-            @PathVariable Long jobKey,
+            @PathVariable("jobKey") Long jobKey,
             @Valid @RequestBody FailJobRequest request) {
         FailJobResponse response = jobGatewayService.failJob(apiKey, environment, jobKey, request);
         return ResponseEntity.ok(ApiResponse.success(response));
@@ -92,7 +94,7 @@ public class JobGatewayController {
     public ResponseEntity<ApiResponse<ThrowBpmnErrorResponse>> throwBpmnError(
             @RequestHeader("X-Api-Key") String apiKey,
             @RequestHeader("X-Environment") String environment,
-            @PathVariable Long jobKey,
+            @PathVariable("jobKey") Long jobKey,
             @Valid @RequestBody ThrowBpmnErrorRequest request) {
         ThrowBpmnErrorResponse response = jobGatewayService.throwBpmnError(apiKey, environment, jobKey, request);
         return ResponseEntity.ok(ApiResponse.success(response));

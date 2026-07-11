@@ -9,7 +9,10 @@ import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
 
-/** UC-04, UC-09. Platform assigns version_number independently of Zeebe's own version counter. */
+/**
+ * UC-04, UC-09. Platform assigns version_number independently of Zeebe's own
+ * version counter.
+ */
 @Getter
 @Setter
 @Entity
@@ -25,7 +28,7 @@ public class ProcessDefinitionVersionEntity extends BaseEntity {
     @Column(name = "zeebe_deployment_key", nullable = false)
     private Long zeebeDeploymentKey;
 
-    @Column(name = "zeebe_process_definition_key", nullable = false, unique = true)
+    @Column(name = "zeebe_process_definition_key", nullable = false)
     private Long zeebeProcessDefinitionKey;
 
     @Column(name = "bpmn_content", nullable = false, columnDefinition = "TEXT")

@@ -25,7 +25,8 @@ import java.util.UUID;
 
 /**
  * REST controller for Team management.
- * Teams are the base scoping unit used by UC-08 (process ownership) and UC-50 (user scope).
+ * Teams are the base scoping unit used by UC-08 (process ownership) and UC-50
+ * (user scope).
  */
 @RestController
 @RequestMapping("/api/v1/teams")
@@ -45,16 +46,16 @@ public class TeamController {
     @Operation(summary = "List teams", description = "List all registered teams")
     @GetMapping
     public ResponseEntity<PageResponse<TeamResponse>> list(
-            @RequestParam(defaultValue = "1") Integer page,
-            @RequestParam(defaultValue = "20") Integer pageSize,
-            @RequestParam(required = false) String search) {
+            @RequestParam(value = "page", defaultValue = "1") Integer page,
+            @RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize,
+            @RequestParam(value = "search", required = false) String search) {
         PageResponse<TeamResponse> response = teamService.list(page, pageSize, search);
         return ResponseEntity.ok(response);
     }
 
     @Operation(summary = "Get team detail", description = "Get a single team by id")
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<TeamResponse>> getById(@PathVariable UUID id) {
+    public ResponseEntity<ApiResponse<TeamResponse>> getById(@PathVariable("id") UUID id) {
         TeamResponse response = teamService.getById(id);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
@@ -62,7 +63,7 @@ public class TeamController {
     @Operation(summary = "Update a team", description = "Update team display name and description")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<TeamResponse>> update(
-            @PathVariable UUID id,
+            @PathVariable("id") UUID id,
             @Valid @RequestBody UpdateTeamRequest request) {
         TeamResponse response = teamService.update(id, request);
         return ResponseEntity.ok(ApiResponse.success(response));
@@ -70,7 +71,7 @@ public class TeamController {
 
     @Operation(summary = "Delete a team", description = "Soft-delete a team, guarding against processes/services still owned by it")
     @DeleteMapping("/{id}")
-    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable UUID id) {
+    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable("id") UUID id) {
         teamService.delete(id);
         return ResponseEntity.ok(ApiResponse.success(null));
     }

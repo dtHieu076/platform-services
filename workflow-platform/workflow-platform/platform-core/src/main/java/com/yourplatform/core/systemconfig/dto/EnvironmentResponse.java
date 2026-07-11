@@ -1,7 +1,7 @@
 package com.yourplatform.core.systemconfig.dto;
 
 import lombok.*;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 @Data
@@ -14,6 +14,6 @@ public class EnvironmentResponse {
     private String displayName;
     private String description;
     private Boolean isProduction;
-    private OffsetDateTime createdAt;
-    private OffsetDateTime updatedAt;
+    private Instant createdAt;
+    private Instant updatedAt;
 }

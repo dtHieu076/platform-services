@@ -1,7 +1,7 @@
 package com.yourplatform.core.incident.dto;
 
 import lombok.*;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 @Data
@@ -19,8 +19,8 @@ public class BulkRetryIncidentRequest {
     public static class Filters {
         private UUID processDefinitionId;
         private UUID topicId;
-        private OffsetDateTime createdAfter;
-        private OffsetDateTime createdBefore;
+        private Instant createdAfter;
+        private Instant createdBefore;
         private String incidentType;
     }
 }

@@ -1,0 +1,34 @@
+@use "../../styles" as pd;
+
+:host {
+    display: inline-flex;
+}
+
+.pd-status-badge {
+    @include pd.badge-base;
+    gap: var(--pd-space-xs);
+
+    &__dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: currentColor;
+    }
+
+    /* ==================== VARIANTS ==================== */
+
+    &[data-status="active"] {
+        background: var(--pd-color-status-active-bg);
+        color: var(--pd-color-status-active-fg);
+    }
+
+    &[data-status="suspended"] {
+        background: var(--pd-color-status-suspended-bg);
+        color: var(--pd-color-status-suspended-fg);
+    }
+
+    &[data-status="archived"] {
+        background: var(--pd-color-status-archived-bg);
+        color: var(--pd-color-status-archived-fg);
+    }
+}

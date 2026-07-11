@@ -25,7 +25,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -97,7 +96,7 @@ public class JobGatewayServiceImpl implements JobGatewayService {
                 .serviceName(principal.getServiceName())
                 .grantedTopics(granted)
                 .rejectedTopics(rejectedTopics)
-                .registeredAt(OffsetDateTime.now())
+                .registeredAt(Instant.now())
                 .build();
     }
 
@@ -146,8 +145,11 @@ public class JobGatewayServiceImpl implements JobGatewayService {
             dtoList.add(new ActivatedJobDto(activated.jobKey(), activated.type(),
                     processInstanceRepository.findByZeebeProcessInstanceKey(activated.processInstanceKey())
                             .map(pi -> pi.getId()).orElse(null),
-                    activated.bpmnProcessId(), activated.elementId(), activated.elementName(),
-                    activated.variables(), OffsetDateTime.ofInstant(activated.deadline(), java.time.ZoneOffset.UTC),
+                    activated.bpmnProcessId(),
+                    activated.elementId(),
+                    activated.elementName(),
+                    activated.variables(),
+                    activated.deadline(),
                     activated.retries()));
         }
 
@@ -172,18 +174,18 @@ public class JobGatewayServiceImpl implements JobGatewayService {
         job.setStatus("completed");
         job.setCompletedAt(Instant.now());
         job.setProcessingDurationMs(
-                (int) java.time.Duration.between(job.getCreatedAt(), OffsetDateTime.now()).toMillis());
+                (int) java.time.Duration.between(job.getCreatedAt(), Instant.now()).toMillis());
         jobRepository.save(job);
 
         // Step 4: Decrement Redis-backed concurrency counter on completion
         rateLimitService.decrementConcurrency("service:" + principal.getId());
 
-        // Step 5: Construct response payload converting completedAt to OffsetDateTime
+        // Step 5: Construct response payload converting completedAt to Instant
         // via Builder
         return CompleteJobResponse.builder()
                 .jobKey(jobKey)
                 .status("completed")
-                .completedAt(job.getCompletedAt() != null ? job.getCompletedAt().atOffset(ZoneOffset.UTC) : null)
+                .completedAt(job.getCompletedAt() != null ? job.getCompletedAt() : null)
                 .build();
     }
 
@@ -266,12 +268,12 @@ public class JobGatewayServiceImpl implements JobGatewayService {
         rateLimitService.decrementConcurrency("service:" + principal.getId());
 
         // Step 4: Construct and return the BPNN error response payload via Builder
-        // converting Instant to OffsetDateTime
+        // converting Instant to Instant
         return ThrowBpmnErrorResponse.builder()
                 .jobKey(jobKey)
                 .status("bpmn_error_thrown")
                 .errorCode(request.getErrorCode())
-                .thrownAt(job.getCompletedAt() != null ? job.getCompletedAt().atOffset(ZoneOffset.UTC) : null)
+                .thrownAt(job.getCompletedAt() != null ? job.getCompletedAt() : null)
                 .build();
     }
 
@@ -296,8 +298,8 @@ public class JobGatewayServiceImpl implements JobGatewayService {
                     continue;
                 JobEntity job = jobOpt.get();
 
-                // Convert OffsetDateTime to Instant to safely perform Duration evaluation
-                long totalMs = Duration.between(job.getCreatedAt().toInstant(), job.getLockExpiryTime()).toMillis();
+                // Convert Instant to Instant to safely perform Duration evaluation
+                long totalMs = Duration.between(job.getCreatedAt(), job.getLockExpiryTime()).toMillis();
                 long remainingMs = Duration.between(Instant.now(), job.getLockExpiryTime()).toMillis();
                 if (totalMs > 0 && (double) remainingMs / totalMs < DEADLINE_EXTENSION_THRESHOLD) {
                     TopicConfigEntity config = topicConfigRepository.findByTopicId(job.getTopicId()).orElse(null);
@@ -314,7 +316,7 @@ public class JobGatewayServiceImpl implements JobGatewayService {
         HeartbeatResponse response = new HeartbeatResponse();
         response.setAcknowledged(true);
         response.setExtendedDeadlinesCount(extendedCount);
-        response.setServerTimestamp(OffsetDateTime.now());
+        response.setServerTimestamp(Instant.now());
         return response;
     }
 

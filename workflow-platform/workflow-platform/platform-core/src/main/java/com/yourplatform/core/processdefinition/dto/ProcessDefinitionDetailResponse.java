@@ -1,7 +1,7 @@
 package com.yourplatform.core.processdefinition.dto;
 
 import lombok.*;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -22,8 +22,8 @@ public class ProcessDefinitionDetailResponse {
     private List<String> tags;
     private Map<String, Integer> instanceStats; // running/suspended/completed/terminated/incident
     private List<ProcessDefinitionVersionResponse> versions;
-    private OffsetDateTime createdAt;
-    private OffsetDateTime updatedAt;
-    private OffsetDateTime archivedAt;
+    private Instant createdAt;
+    private Instant updatedAt;
+    private Instant archivedAt;
     private String archivedReason;
 }

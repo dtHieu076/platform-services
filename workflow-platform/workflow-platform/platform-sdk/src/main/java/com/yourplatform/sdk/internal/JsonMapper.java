@@ -1,3 +1,4 @@
+// Sửa đổi trong file platform-sdk/src/main/java/com/yourplatform/sdk/internal/JsonMapper.java
 package com.yourplatform.sdk.internal;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -7,10 +8,6 @@ import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
-/**
- * Package-private singleton ObjectMapper: snake_case <-> camelCase (matches API spec Â§1.5),
- * ISO-8601 dates (no epoch timestamps), unknown-property tolerant for forward compatibility.
- */
 public final class JsonMapper {
 
     public static final ObjectMapper MAPPER = build();
@@ -20,7 +17,7 @@ public final class JsonMapper {
 
     private static ObjectMapper build() {
         ObjectMapper mapper = new ObjectMapper();
-        mapper.setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE);
+        mapper.setPropertyNamingStrategy(PropertyNamingStrategies.LOWER_CAMEL_CASE);
         mapper.registerModule(new JavaTimeModule());
         mapper.configure(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, false);
         mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);

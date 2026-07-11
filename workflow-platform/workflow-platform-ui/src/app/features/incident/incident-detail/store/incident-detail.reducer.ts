@@ -4,65 +4,111 @@ import { IncidentDetailActions } from './incident-detail.action';
 
 export const incidentDetailReducer = createReducer(
   initialIncidentDetailState,
-  on(IncidentDetailActions.loadDetail, (state) => ({
+
+  on(IncidentDetailActions.loadDetail, (state, { id }) => ({
     ...state,
-    status: 'loading',
+    status: 'loading' as const,
+    error: null,
+    lastLoadId: id,
+  })),
+  on(IncidentDetailActions.refreshDetail, (state) => ({
+    ...state,
+    status: 'loading' as const,
     error: null,
   })),
   on(IncidentDetailActions.loadDetailSuccess, (state, { response }) => ({
     ...state,
-    status: 'succeeded',
+    status: 'succeeded' as const,
     detail: response,
   })),
   on(IncidentDetailActions.loadDetailFailure, (state, { error }) => ({
     ...state,
-    status: 'failed',
+    status: 'failed' as const,
     error,
   })),
-  on(IncidentDetailActions.retry, (state) => ({
-    ...state,
-    actionStatus: 'loading',
-    actionError: null,
-  })),
+
+  // Retry / Resolve
+  on(
+    IncidentDetailActions.retry,
+    IncidentDetailActions.resolve,
+    (state) => ({
+      ...state,
+      actionStatus: 'loading' as const,
+      actionError: null,
+    }),
+  ),
   on(IncidentDetailActions.retrySuccess, (state) => ({
     ...state,
-    actionStatus: 'succeeded',
-  })),
-  on(IncidentDetailActions.retryFailure, (state, { error }) => ({
-    ...state,
-    actionStatus: 'failed',
-    actionError: error,
-  })),
-  on(IncidentDetailActions.resolve, (state) => ({
-    ...state,
-    actionStatus: 'loading',
-    actionError: null,
+    actionStatus: 'succeeded' as const,
+    confirmingAction: null,
   })),
   on(IncidentDetailActions.resolveSuccess, (state, { response }) => ({
     ...state,
-    actionStatus: 'succeeded',
+    actionStatus: 'succeeded' as const,
+    detail: response,
+    confirmingAction: null,
+  })),
+  on(
+    IncidentDetailActions.retryFailure,
+    IncidentDetailActions.resolveFailure,
+    (state, { error }) => ({
+      ...state,
+      actionStatus: 'failed' as const,
+      actionError: error,
+    }),
+  ),
+
+  // Add / Delete comment
+  on(
+    IncidentDetailActions.addComment,
+    IncidentDetailActions.deleteComment,
+    (state) => ({
+      ...state,
+      commentStatus: 'loading' as const,
+      commentError: null,
+    }),
+  ),
+  on(IncidentDetailActions.addCommentSuccess, (state, { response }) => ({
+    ...state,
+    commentStatus: 'succeeded' as const,
     detail: response,
   })),
-  on(IncidentDetailActions.resolveFailure, (state, { error }) => ({
+  on(IncidentDetailActions.deleteCommentSuccess, (state, { commentId }) => ({
     ...state,
-    actionStatus: 'failed',
-    actionError: error,
+    commentStatus: 'succeeded' as const,
+    detail: state.detail
+      ? {
+        ...state.detail,
+        comments: (state.detail.comments || []).filter((c: any) => c.id !== commentId),
+      }
+      : null,
   })),
-  on(IncidentDetailActions.bulkRetry, (state) => ({
+  on(
+    IncidentDetailActions.addCommentFailure,
+    IncidentDetailActions.deleteCommentFailure,
+    (state, { error }) => ({
+      ...state,
+      commentStatus: 'failed' as const,
+      commentError: error,
+    }),
+  ),
+
+  // Confirm dialog
+  on(IncidentDetailActions.setConfirmingAction, (state, { action }) => ({
     ...state,
-    actionStatus: 'loading',
+    confirmingAction: action,
+  })),
+
+  // Errors
+  on(IncidentDetailActions.clearActionError, (state) => ({
+    ...state,
     actionError: null,
+    actionStatus: state.actionStatus === 'failed' ? ('idle' as const) : state.actionStatus,
   })),
-  on(IncidentDetailActions.bulkRetrySuccess, (state) => ({
+  on(IncidentDetailActions.clearLoadError, (state) => ({
     ...state,
-    actionStatus: 'succeeded',
+    error: null,
+    status: state.status === 'failed' ? ('idle' as const) : state.status,
   })),
-  on(IncidentDetailActions.bulkRetryFailure, (state, { error }) => ({
-    ...state,
-    actionStatus: 'failed',
-    actionError: error,
-  })),
-  on(IncidentDetailActions.reset, () => ({
-    ...initialIncidentDetailState,
-  })),
+  on(IncidentDetailActions.reset, () => ({ ...initialIncidentDetailState })),
 );

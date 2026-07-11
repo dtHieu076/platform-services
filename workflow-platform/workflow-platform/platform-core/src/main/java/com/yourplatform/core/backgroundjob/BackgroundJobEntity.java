@@ -42,6 +42,9 @@ public class BackgroundJobEntity {
     @Column(name = "error_message", columnDefinition = "TEXT")
     private String errorMessage;
 
+    @Column(name = "processed_count", nullable = false)
+    private int processedCount = 0;
+
     @Column(name = "created_by")
     private UUID createdBy;
 

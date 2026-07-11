@@ -1,7 +1,7 @@
 package com.yourplatform.core.jobgateway.dto;
 
 import lombok.*;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 
 @Data
 @Builder
@@ -10,5 +10,5 @@ import java.time.OffsetDateTime;
 public class CompleteJobResponse {
     private Long jobKey;
     private String status;
-    private OffsetDateTime completedAt;
+    private Instant completedAt;
 }

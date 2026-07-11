@@ -1,0 +1,86 @@
+@use "../../styles" as pd;
+
+:host {
+    display: block;
+}
+
+.pd-bpmn-viewer-panel {
+    &__header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: var(--pd-space-md) 0 var(--pd-space-sm);
+    }
+
+    &__title {
+        margin: 0;
+        font-size: var(--pd-font-size-lg);
+        font-weight: var(--pd-font-weight-semibold);
+        color: var(--color-gray-800, #1f2937);
+    }
+
+    &__canvas {
+        position: relative;
+        overflow: hidden;
+        background: var(--pd-canvas-bg);
+        border-radius: var(--pd-radius-lg);
+
+        &--bordered {
+            border: 1px solid var(--pd-border-color);
+        }
+
+        &[data-height="sm"] {
+            height: var(--pd-canvas-height-sm);
+        }
+
+        &[data-height="md"] {
+            height: var(--pd-canvas-height-md);
+        }
+
+        &[data-height="lg"] {
+            height: var(--pd-canvas-height-lg);
+        }
+
+        &[data-height="full"] {
+            height: 100%;
+        }
+    }
+
+    &__viewer {
+        display: block;
+        width: 100%;
+        height: 100%;
+    }
+
+    &__placeholder {
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(90deg,
+                var(--color-gray-100, #f3f4f6) 0%,
+                var(--color-gray-50, #f9fafb) 50%,
+                var(--color-gray-100, #f3f4f6) 100%);
+        background-size: 200% 100%;
+        animation: pd-shimmer 1.5s ease-in-out infinite;
+    }
+
+    &__overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(255, 255, 255, 0.8);
+        z-index: 5;
+        backdrop-filter: blur(2px);
+    }
+}
+
+@keyframes pd-shimmer {
+    0% {
+        background-position: 200% 0;
+    }
+
+    100% {
+        background-position: -200% 0;
+    }
+}

@@ -11,11 +11,6 @@ import org.springframework.stereotype.Component;
 import java.time.Duration;
 import java.util.UUID;
 
-/**
- * Default implementation of {@link EnvironmentResolver}. Environment rows
- * change extremely rarely, so lookups are cached in Redis via
- * {@link CacheService} to avoid a DB round-trip on every single request.
- */
 @Component
 @RequiredArgsConstructor
 public class EnvironmentResolverImpl implements EnvironmentResolver {
@@ -33,11 +28,11 @@ public class EnvironmentResolverImpl implements EnvironmentResolver {
             throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "X-Environment header is required");
         }
 
-        // Step 2: try cache first
+        // Step 2: try cache first (Read as String.class instead of UUID.class)
         String cacheKey = CACHE_PREFIX + environmentName;
-        UUID cached = cacheService.get(cacheKey, UUID.class);
-        if (cached != null) {
-            return cached;
+        String cachedString = cacheService.get(cacheKey, String.class);
+        if (cachedString != null) {
+            return UUID.fromString(cachedString);
         }
 
         // Step 3: fall back to database lookup
@@ -45,8 +40,8 @@ public class EnvironmentResolverImpl implements EnvironmentResolver {
                 .orElseThrow(() -> BusinessException.of(ErrorCode.VALIDATION_ERROR,
                         "Unknown environment: " + environmentName));
 
-        // Step 4: populate cache for subsequent lookups
-        cacheService.set(cacheKey, entity.getId(), CACHE_TTL);
+        // Step 4: populate cache (Convert UUID to String before storing in Redis)
+        cacheService.set(cacheKey, entity.getId().toString(), CACHE_TTL);
         return entity.getId();
     }
 }

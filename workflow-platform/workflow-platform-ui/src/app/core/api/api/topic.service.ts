@@ -44,18 +44,18 @@ export class TopicService extends BaseService {
      * List Job Types auto-discovered from deployed BPMN files, used to pick topics on UC-30/31/35 screens
      * @endpoint get /api/v1/topics
      * @param xEnvironment 
-     * @param arg1 
-     * @param arg2 
-     * @param arg3 
-     * @param arg4 
+     * @param page 
+     * @param pageSize 
+     * @param search 
+     * @param ownerTeamId 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public list2(xEnvironment: string, arg1?: number, arg2?: number, arg3?: string, arg4?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<PageResponseTopicResponse>;
-    public list2(xEnvironment: string, arg1?: number, arg2?: number, arg3?: string, arg4?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PageResponseTopicResponse>>;
-    public list2(xEnvironment: string, arg1?: number, arg2?: number, arg3?: string, arg4?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PageResponseTopicResponse>>;
-    public list2(xEnvironment: string, arg1?: number, arg2?: number, arg3?: string, arg4?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public list2(xEnvironment: string, page?: number, pageSize?: number, search?: string, ownerTeamId?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PageResponseTopicResponse>;
+    public list2(xEnvironment: string, page?: number, pageSize?: number, search?: string, ownerTeamId?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PageResponseTopicResponse>>;
+    public list2(xEnvironment: string, page?: number, pageSize?: number, search?: string, ownerTeamId?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PageResponseTopicResponse>>;
+    public list2(xEnvironment: string, page?: number, pageSize?: number, search?: string, ownerTeamId?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
             throw new Error('Required parameter xEnvironment was null or undefined when calling list2.');
         }
@@ -64,8 +64,8 @@ export class TopicService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg1',
-            <any>arg1,
+            'page',
+            <any>page,
             QueryParamStyle.Form,
             true,
         );
@@ -73,8 +73,8 @@ export class TopicService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg2',
-            <any>arg2,
+            'pageSize',
+            <any>pageSize,
             QueryParamStyle.Form,
             true,
         );
@@ -82,8 +82,8 @@ export class TopicService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg3',
-            <any>arg3,
+            'search',
+            <any>search,
             QueryParamStyle.Form,
             true,
         );
@@ -91,8 +91,8 @@ export class TopicService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg4',
-            <any>arg4,
+            'ownerTeamId',
+            <any>ownerTeamId,
             QueryParamStyle.Form,
             true,
         );
@@ -104,7 +104,7 @@ export class TopicService extends BaseService {
         }
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -147,17 +147,21 @@ export class TopicService extends BaseService {
      * UC-30 / UC-31: configure retry policy and job lock timeout for a topic
      * @endpoint put /api/v1/topics/{id}/config
      * @param xEnvironment 
+     * @param id 
      * @param updateTopicConfigRequest 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public updateConfig(xEnvironment: string, updateTopicConfigRequest: UpdateTopicConfigRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseTopicResponse>;
-    public updateConfig(xEnvironment: string, updateTopicConfigRequest: UpdateTopicConfigRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseTopicResponse>>;
-    public updateConfig(xEnvironment: string, updateTopicConfigRequest: UpdateTopicConfigRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseTopicResponse>>;
-    public updateConfig(xEnvironment: string, updateTopicConfigRequest: UpdateTopicConfigRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public updateConfig(xEnvironment: string, id: string, updateTopicConfigRequest: UpdateTopicConfigRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseTopicResponse>;
+    public updateConfig(xEnvironment: string, id: string, updateTopicConfigRequest: UpdateTopicConfigRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseTopicResponse>>;
+    public updateConfig(xEnvironment: string, id: string, updateTopicConfigRequest: UpdateTopicConfigRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseTopicResponse>>;
+    public updateConfig(xEnvironment: string, id: string, updateTopicConfigRequest: UpdateTopicConfigRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
             throw new Error('Required parameter xEnvironment was null or undefined when calling updateConfig.');
+        }
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling updateConfig.');
         }
         if (updateTopicConfigRequest === null || updateTopicConfigRequest === undefined) {
             throw new Error('Required parameter updateTopicConfigRequest was null or undefined when calling updateConfig.');
@@ -169,7 +173,7 @@ export class TopicService extends BaseService {
         }
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -200,7 +204,7 @@ export class TopicService extends BaseService {
             }
         }
 
-        let localVarPath = `/api/v1/topics//config`;
+        let localVarPath = `/api/v1/topics/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/config`;
         const { basePath, withCredentials } = this.configuration;
         return this.httpClient.request<ApiResponseTopicResponse>('put', `${basePath}${localVarPath}`,
             {

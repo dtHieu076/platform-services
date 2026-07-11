@@ -13,7 +13,7 @@ public class RegisterServiceRequest {
     private String displayName;
     private String description;
     private UUID ownerTeamId;
-    private String communicationMode; // rest_polling | kafka
+    private String communicationMode;
     private String kafkaCommandTopic;
     private String kafkaResultTopic;
     private Integer maxConcurrentTasks;

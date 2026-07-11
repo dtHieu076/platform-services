@@ -10,7 +10,7 @@
 
 
 export interface ArchiveProcessDefinitionRequest { 
-    reason?: string;
+    reason: string;
     force?: boolean;
 }
 

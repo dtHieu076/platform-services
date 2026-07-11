@@ -9,7 +9,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 /** Implements UC-51, read-only access to the append-only audit_logs table. */
@@ -22,8 +22,8 @@ public class AuditLogServiceImpl implements AuditLogService {
 
     @Override
     public PageResponse<AuditLogResponse> list(String environment, Integer page, Integer pageSize, UUID actorUserId,
-            String action, String resourceType, OffsetDateTime createdAfter,
-            OffsetDateTime createdBefore) {
+            String action, String resourceType, Instant createdAfter,
+            Instant createdBefore) {
         // Step 1: resolve environment
         UUID environmentId = environmentResolver.resolve(environment);
 
@@ -46,7 +46,8 @@ public class AuditLogServiceImpl implements AuditLogService {
         }
 
         // Step 3: execute newest-first and map to the response DTO
-        var pageResult = auditLogRepository.findAll(spec, PageRequest.of(page - 1, pageSize, Sort.by(Sort.Direction.DESC, "createdAt")));
+        var pageResult = auditLogRepository.findAll(spec,
+                PageRequest.of(page - 1, pageSize, Sort.by(Sort.Direction.DESC, "createdAt")));
         return PageResponse.fromPage(pageResult, auditLogRepository::toResponse);
     }
 }

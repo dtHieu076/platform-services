@@ -1,7 +1,7 @@
 package com.yourplatform.core.integration.dto;
 
 import lombok.*;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 @Data
@@ -10,7 +10,7 @@ import java.util.UUID;
 @AllArgsConstructor
 public class HealthCheckResponse {
     private UUID serviceId;
-    private OffsetDateTime checkedAt;
+    private Instant checkedAt;
     private String connectionStatus; // online | offline
     private Integer lastHeartbeatSecondsAgo;
     private ProbeResult probeResult;

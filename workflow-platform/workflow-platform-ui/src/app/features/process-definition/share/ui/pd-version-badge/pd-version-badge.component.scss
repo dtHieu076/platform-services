@@ -1,0 +1,26 @@
+@use "../../styles" as pd;
+
+:host {
+    display: inline-flex;
+}
+
+.pd-version-badge {
+    @include pd.badge-base;
+    font-family: monospace;
+
+    &[data-variant="default"] {
+        background: var(--pd-color-badge-version-bg);
+        color: var(--pd-color-badge-version-fg);
+    }
+
+    &[data-variant="primary"] {
+        background: var(--color-primary-light, #dbeafe);
+        color: var(--color-primary, #2563eb);
+        border: 1px solid var(--color-primary, #2563eb);
+    }
+
+    &[data-variant="latest"] {
+        background: var(--pd-color-badge-tag-bg);
+        color: var(--pd-color-badge-tag-fg);
+    }
+}

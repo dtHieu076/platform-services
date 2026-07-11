@@ -1,7 +1,7 @@
 package com.yourplatform.core.processdefinition.dto;
 
 import lombok.*;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 @Data
@@ -15,7 +15,7 @@ public class ProcessDefinitionVersionResponse {
     private String deploySource;
     private UUID deployedBy;
     private String deployedByName;
-    private OffsetDateTime deployedAt;
+    private Instant deployedAt;
     private String changeSummary;
     private String bpmnContent;
 }

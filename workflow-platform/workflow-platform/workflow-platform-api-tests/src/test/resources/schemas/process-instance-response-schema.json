@@ -2,20 +2,51 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Process instance response",
   "type": "object",
-  "required": ["success", "data", "meta"],
+  "required": [
+    "success",
+    "data",
+    "meta"
+  ],
   "properties": {
-    "success": { "type": "boolean", "enum": [true] },
+    "success": {
+      "type": "boolean",
+      "enum": [
+        true
+      ]
+    },
     "data": {
       "type": "object",
-      "required": ["instance_id", "zeebe_process_instance_key", "status"],
+      "required": [
+        "instance_id",
+        "zeebe_process_instance_key",
+        "status"
+      ],
       "properties": {
-        "instance_id": { "type": "string" },
-        "zeebe_process_instance_key": { "type": ["integer", "number"] },
-        "process_key": { "type": ["string", "null"] },
-        "status": { "type": "string" },
-        "start_time": { "type": "string" }
+        "instance_id": {
+          "type": "string"
+        },
+        "zeebe_process_instance_key": {
+          "type": [
+            "integer",
+            "number"
+          ]
+        },
+        "process_key": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "type": "string"
+        },
+        "startTime": {
+          "type": "string"
+        }
       }
     },
-    "meta": { "type": "object" }
+    "meta": {
+      "type": "object"
+    }
   }
 }

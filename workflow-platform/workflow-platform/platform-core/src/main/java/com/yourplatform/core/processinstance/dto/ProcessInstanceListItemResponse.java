@@ -1,7 +1,7 @@
 package com.yourplatform.core.processinstance.dto;
 
 import lombok.*;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 @Data
@@ -20,6 +20,6 @@ public class ProcessInstanceListItemResponse {
     private String startedByType;
     private String startedByName;
     private Integer openIncidentCount;
-    private OffsetDateTime startTime;
-    private OffsetDateTime endTime;
+    private Instant startTime;
+    private Instant endTime;
 }

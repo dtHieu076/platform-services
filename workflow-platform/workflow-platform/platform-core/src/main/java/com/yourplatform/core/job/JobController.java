@@ -11,8 +11,11 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import com.yourplatform.core.common.response.ApiResponse;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -40,12 +43,22 @@ public class JobController {
             @RequestParam(required = false) UUID processDefinitionId,
             @RequestParam(required = false) UUID processInstanceId,
             @RequestParam(required = false) UUID lockedByServiceId,
-            @RequestParam(required = false) OffsetDateTime createdAfter,
-            @RequestParam(required = false) OffsetDateTime createdBefore,
-            @RequestParam(defaultValue = "created_at") String sortBy,
+            @RequestParam(required = false) Instant createdAfter,
+            @RequestParam(required = false) Instant createdBefore,
+            @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "desc") String sortDir) {
         PageResponse<JobResponse> response = jobService.list(environment, page, pageSize, status, topicId, topicName,
-                processDefinitionId, processInstanceId, lockedByServiceId, createdAfter, createdBefore, sortBy, sortDir);
+                processDefinitionId, processInstanceId, lockedByServiceId, createdAfter, createdBefore, sortBy,
+                sortDir);
         return ResponseEntity.ok(response);
+    }
+
+    @Operation(summary = "Get job detail", description = "UC-24: Xem chi tiết một job shadow record")
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<JobResponse>> getById(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable("id") UUID id) {
+        JobResponse response = jobService.getById(environment, id);
+        return ResponseEntity.ok(ApiResponse.success(response));
     }
 }

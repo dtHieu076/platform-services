@@ -1,0 +1,43 @@
+{
+    "output": {
+        "filePath": "repomix-ep003-jobs-incidents.txt",
+        "style": "plain",
+        "removeComments": false,
+        "removeEmptyLines": false
+    },
+    "include": [
+        "workflow-platform/platform-core/src/main/java/com/yourplatform/core/job/**",
+        "workflow-platform/platform-core/src/main/java/com/yourplatform/core/incident/**",
+        "workflow-platform/platform-core/src/main/java/com/yourplatform/core/topic/**",
+        "workflow-platform/platform-core/src/main/java/com/yourplatform/core/infrastructure/sync/handler/JobRecordHandler.java",
+        "workflow-platform/platform-core/src/main/java/com/yourplatform/core/infrastructure/sync/handler/IncidentRecordHandler.java",
+        "workflow-platform-ui/src/app/features/task/**",
+        "workflow-platform-ui/src/app/features/incident/**",
+        "workflow-platform-ui/src/app/features/topic/**",
+        "workflow-platform-ui/src/app/core/api/api/job.service.ts",
+        "workflow-platform-ui/src/app/core/api/api/incident.service.ts",
+        "workflow-platform-ui/src/app/core/api/api/topic.service.ts",
+        "workflow-platform-ui/src/app/core/api/model/jobResponse.ts",
+        "workflow-platform-ui/src/app/core/api/model/incidentListItemResponse.ts",
+        "workflow-platform-ui/src/app/core/api/model/incidentDetailResponse.ts",
+        "workflow-platform-ui/src/app/core/api/model/commentItem.ts",
+        "workflow-platform-ui/src/app/core/api/model/relatedJob.ts",
+        "workflow-platform-ui/src/app/core/api/model/retryIncidentRequest.ts",
+        "workflow-platform-ui/src/app/core/api/model/bulkRetryIncidentRequest.ts",
+        "workflow-platform-ui/src/app/core/api/model/resolveIncidentRequest.ts",
+        "workflow-platform-ui/src/app/core/api/model/filters.ts",
+        "workflow-platform-ui/src/app/core/api/model/topicResponse.ts",
+        "workflow-platform-ui/src/app/core/api/model/updateTopicConfigRequest.ts",
+        "workflow-platform-ui/src/app/share/pipes/date-relative.pipe.ts",
+        "workflow-platform-ui/src/app/share/ui/confirm-dialog/**"
+    ],
+    "ignore": {
+        "useGitignore": true,
+        "customPatterns": [
+            "**/node_modules/**",
+            "**/target/**",
+            "**/*.spec.ts",
+            "**/*Test.java"
+        ]
+    }
+}

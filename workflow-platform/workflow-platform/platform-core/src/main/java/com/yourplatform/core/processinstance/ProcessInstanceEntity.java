@@ -13,9 +13,12 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /**
- * UC-13..UC-23. Shadow record synced from Zeebe via Sync Consumer (Exporter -> Kafka).
- * status='suspended' is a platform-only "soft suspend" â€” Zeebe itself keeps running
- * the instance; only Service Task dispatch is paused at the Job Gateway (DB spec Â§3.3 note).
+ * UC-13..UC-23. Shadow record synced from Zeebe via Sync Consumer (Exporter ->
+ * Kafka).
+ * status='suspended' is a platform-only "soft suspend" â€” Zeebe itself keeps
+ * running
+ * the instance; only Service Task dispatch is paused at the Job Gateway (DB
+ * spec Â§3.3 note).
  */
 @Getter
 @Setter

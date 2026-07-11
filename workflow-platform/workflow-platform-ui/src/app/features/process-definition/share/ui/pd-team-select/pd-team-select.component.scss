@@ -1,0 +1,28 @@
+@use "../../styles" as pd;
+
+:host {
+    display: block; // Ép custom element hiển thị dạng khối để nhận đủ width 100%
+    width: 100%;
+}
+
+.pd-team-select {
+    width: 100%;
+    padding: var(--pd-space-sm) var(--pd-space-md);
+    border: 1px solid var(--pd-border-color);
+    border-radius: var(--pd-radius-md);
+    background: #ffffff;
+    font-size: var(--pd-font-size-md);
+    cursor: pointer;
+    transition: border-color var(--pd-motion-fast) var(--pd-easing-standard);
+
+    @include pd.focus-ring;
+
+    &:focus {
+        border-color: var(--color-primary, #2563eb);
+    }
+
+    &:disabled {
+        background: var(--color-gray-50, #f9fafb);
+        cursor: not-allowed;
+    }
+}

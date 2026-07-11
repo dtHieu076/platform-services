@@ -6,7 +6,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -21,7 +21,7 @@ public class ResponseMeta {
     private String requestId;
 
     @JsonFormat(shape = JsonFormat.Shape.STRING)
-    private OffsetDateTime timestamp;
+    private Instant timestamp;
 
     /**
      * Builds a fresh meta block with a random request id and the current
@@ -30,7 +30,7 @@ public class ResponseMeta {
     public static ResponseMeta now() {
         return ResponseMeta.builder()
                 .requestId(UUID.randomUUID().toString())
-                .timestamp(OffsetDateTime.now())
+                .timestamp(Instant.now())
                 .build();
     }
 }

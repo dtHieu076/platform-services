@@ -1,7 +1,7 @@
 package com.yourplatform.core.incident.dto;
 
 import lombok.*;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 @Data
@@ -20,9 +20,9 @@ public class IncidentListItemResponse {
     private String incidentMessage;
     private String status;
     private Integer retryAttempts;
-    private OffsetDateTime lastRetryAt;
-    private OffsetDateTime resolvedAt;
+    private Instant lastRetryAt;
+    private Instant resolvedAt;
     private String resolvedByName;
     private String resolutionNote;
-    private OffsetDateTime createdAt;
+    private Instant createdAt;
 }

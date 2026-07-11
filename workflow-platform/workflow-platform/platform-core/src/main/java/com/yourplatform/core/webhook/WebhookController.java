@@ -24,7 +24,8 @@ import java.util.UUID;
 
 /**
  * REST controller for Webhook subscription management (UC-68).
- * Actual delivery is performed by the background WebhookDispatcher, not by this controller.
+ * Actual delivery is performed by the background WebhookDispatcher, not by this
+ * controller.
  */
 @RestController
 @RequestMapping("/api/v1/webhooks")
@@ -47,8 +48,8 @@ public class WebhookController {
     @GetMapping
     public ResponseEntity<PageResponse<WebhookResponse>> list(
             @RequestHeader("X-Environment") String environment,
-            @RequestParam(defaultValue = "1") Integer page,
-            @RequestParam(defaultValue = "20") Integer pageSize) {
+            @RequestParam(value = "page", defaultValue = "1") Integer page,
+            @RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize) {
         PageResponse<WebhookResponse> response = webhookService.list(environment, page, pageSize);
         return ResponseEntity.ok(response);
     }
@@ -57,7 +58,7 @@ public class WebhookController {
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> delete(
             @RequestHeader("X-Environment") String environment,
-            @PathVariable UUID id) {
+            @PathVariable("id") UUID id) {
         webhookService.delete(environment, id);
         return ResponseEntity.ok(ApiResponse.success(null));
     }

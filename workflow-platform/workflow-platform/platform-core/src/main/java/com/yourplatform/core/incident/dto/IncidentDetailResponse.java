@@ -1,7 +1,7 @@
 package com.yourplatform.core.incident.dto;
 
 import lombok.*;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -22,13 +22,13 @@ public class IncidentDetailResponse {
     private String incidentMessage;
     private String status;
     private Integer retryAttempts;
-    private OffsetDateTime lastRetryAt;
-    private OffsetDateTime resolvedAt;
+    private Instant lastRetryAt;
+    private Instant resolvedAt;
     private String resolvedByName;
     private String resolutionNote;
     private List<CommentItem> comments;
     private RelatedJob relatedJob;
-    private OffsetDateTime createdAt;
+    private Instant createdAt;
 
     @Data
     @Builder
@@ -38,7 +38,7 @@ public class IncidentDetailResponse {
         private UUID id;
         private String comment;
         private String commentedBy;
-        private OffsetDateTime createdAt;
+        private Instant createdAt;
     }
 
     @Data

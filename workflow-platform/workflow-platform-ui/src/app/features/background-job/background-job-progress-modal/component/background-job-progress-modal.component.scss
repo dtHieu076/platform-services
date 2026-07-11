@@ -1,0 +1,138 @@
+.job-info {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.info-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+}
+
+.info-label {
+    color: var(--color-gray-500);
+}
+
+.info-value {
+    font-weight: 600;
+}
+
+.info-value.mono {
+    font-family: monospace;
+    font-size: 12px;
+}
+
+.status-badge {
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 600;
+
+    &.status-queued {
+        background: var(--color-gray-100);
+        color: var(--color-gray-700);
+    }
+
+    &.status-running {
+        background: var(--color-primary-light);
+        color: var(--color-primary);
+    }
+
+    &.status-completed {
+        background: var(--color-success-light);
+        color: var(--color-success);
+    }
+
+    &.status-failed,
+    &.status-cancelled {
+        background: var(--color-error-light);
+        color: var(--color-error);
+    }
+}
+
+.progress-wrapper {
+    margin: 20px 0;
+}
+
+.progress-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    margin-bottom: 6px;
+    color: var(--color-gray-700);
+}
+
+.progress-track {
+    background: var(--color-gray-100);
+    height: 8px;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.progress-fill {
+    height: 100%;
+    background: var(--color-primary);
+    transition: width 0.4s ease;
+
+    &.completed {
+        background: var(--color-success);
+    }
+
+    &.failed {
+        background: var(--color-error);
+    }
+}
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.stat {
+    background: var(--color-gray-50);
+    padding: 10px;
+    border-radius: 6px;
+    text-align: center;
+}
+
+.stat-label {
+    display: block;
+    font-size: 11px;
+    color: var(--color-gray-500);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+}
+
+.stat-value {
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.stat-value.text-success {
+    color: var(--color-success);
+}
+
+.stat-value.text-error {
+    color: var(--color-error);
+}
+
+.error-message {
+    margin-top: 12px;
+    padding: 10px;
+    background: var(--color-error-light);
+    color: var(--color-error);
+    border-radius: 6px;
+    font-size: 13px;
+}
+
+.loading-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 24px;
+}

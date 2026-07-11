@@ -40,21 +40,21 @@ export class SystemLogService extends BaseService {
      * UC-47: proxy query to the centralized logging system, filtered by level/module/time range
      * @endpoint get /api/v1/system/logs
      * @param xEnvironment 
-     * @param arg1 
-     * @param arg2 
-     * @param arg3 
-     * @param arg4 
-     * @param arg5 
-     * @param arg6 
-     * @param arg7 
+     * @param page 
+     * @param pageSize 
+     * @param level 
+     * @param module 
+     * @param search 
+     * @param from 
+     * @param to 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public list4(xEnvironment: string, arg1?: number, arg2?: number, arg3?: string, arg4?: string, arg5?: string, arg6?: string, arg7?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<PageResponseMapStringObject>;
-    public list4(xEnvironment: string, arg1?: number, arg2?: number, arg3?: string, arg4?: string, arg5?: string, arg6?: string, arg7?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PageResponseMapStringObject>>;
-    public list4(xEnvironment: string, arg1?: number, arg2?: number, arg3?: string, arg4?: string, arg5?: string, arg6?: string, arg7?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PageResponseMapStringObject>>;
-    public list4(xEnvironment: string, arg1?: number, arg2?: number, arg3?: string, arg4?: string, arg5?: string, arg6?: string, arg7?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public list4(xEnvironment: string, page?: number, pageSize?: number, level?: string, module?: string, search?: string, from?: string, to?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PageResponseMapStringObject>;
+    public list4(xEnvironment: string, page?: number, pageSize?: number, level?: string, module?: string, search?: string, from?: string, to?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PageResponseMapStringObject>>;
+    public list4(xEnvironment: string, page?: number, pageSize?: number, level?: string, module?: string, search?: string, from?: string, to?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PageResponseMapStringObject>>;
+    public list4(xEnvironment: string, page?: number, pageSize?: number, level?: string, module?: string, search?: string, from?: string, to?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
             throw new Error('Required parameter xEnvironment was null or undefined when calling list4.');
         }
@@ -63,8 +63,8 @@ export class SystemLogService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg1',
-            <any>arg1,
+            'page',
+            <any>page,
             QueryParamStyle.Form,
             true,
         );
@@ -72,8 +72,8 @@ export class SystemLogService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg2',
-            <any>arg2,
+            'pageSize',
+            <any>pageSize,
             QueryParamStyle.Form,
             true,
         );
@@ -81,8 +81,8 @@ export class SystemLogService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg3',
-            <any>arg3,
+            'level',
+            <any>level,
             QueryParamStyle.Form,
             true,
         );
@@ -90,8 +90,8 @@ export class SystemLogService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg4',
-            <any>arg4,
+            'module',
+            <any>module,
             QueryParamStyle.Form,
             true,
         );
@@ -99,8 +99,8 @@ export class SystemLogService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg5',
-            <any>arg5,
+            'search',
+            <any>search,
             QueryParamStyle.Form,
             true,
         );
@@ -108,8 +108,8 @@ export class SystemLogService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg6',
-            <any>arg6,
+            'from',
+            <any>from,
             QueryParamStyle.Form,
             true,
         );
@@ -117,8 +117,8 @@ export class SystemLogService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg7',
-            <any>arg7,
+            'to',
+            <any>to,
             QueryParamStyle.Form,
             true,
         );
@@ -130,7 +130,7 @@ export class SystemLogService extends BaseService {
         }
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);

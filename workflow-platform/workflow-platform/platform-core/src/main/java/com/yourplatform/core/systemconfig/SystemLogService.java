@@ -2,7 +2,7 @@ package com.yourplatform.core.systemconfig;
 
 import com.yourplatform.core.common.response.PageResponse;
 
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.Map;
 
 /**
@@ -13,5 +13,5 @@ public interface SystemLogService {
 
     // UC-47: query platform-internal logs by level/module/time range
     PageResponse<Map<String, Object>> list(String environment, Integer page, Integer pageSize, String level,
-                                            String module, String search, OffsetDateTime from, OffsetDateTime to);
+            String module, String search, Instant from, Instant to);
 }

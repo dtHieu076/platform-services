@@ -1,7 +1,7 @@
 package com.yourplatform.core.integration.dto;
 
 import lombok.*;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -20,5 +20,5 @@ public class ServiceResponse {
     private String communicationMode;
     private UUID ownerTeamId;
     private String ownerTeamName;
-    private OffsetDateTime createdAt;
+    private Instant createdAt;
 }

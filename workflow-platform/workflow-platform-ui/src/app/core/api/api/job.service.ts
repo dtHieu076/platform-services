@@ -17,6 +17,8 @@ import { Observable }                                        from 'rxjs';
 import { OpenApiHttpParams, QueryParamStyle } from '../query.params';
 
 // @ts-ignore
+import { ApiResponseJobResponse } from '../model/apiResponseJobResponse';
+// @ts-ignore
 import { PageResponseJobResponse } from '../model/pageResponseJobResponse';
 
 // @ts-ignore
@@ -36,30 +38,94 @@ export class JobService extends BaseService {
     }
 
     /**
-     * List jobs
-     * UC-24 / UC-32: list pending/locked jobs, or completed/failed job history depending on the status filter
-     * @endpoint get /api/v1/jobs
+     * Get job detail
+     * UC-24: Xem chi tiết một job shadow record
+     * @endpoint get /api/v1/jobs/{id}
      * @param xEnvironment 
-     * @param arg1 
-     * @param arg2 
-     * @param arg3 
-     * @param arg4 
-     * @param arg5 
-     * @param arg6 
-     * @param arg7 
-     * @param arg8 
-     * @param arg9 
-     * @param arg10 
-     * @param arg11 
-     * @param arg12 
+     * @param id 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public list9(xEnvironment: string, arg1?: number, arg2?: number, arg3?: Array<string>, arg4?: string, arg5?: string, arg6?: string, arg7?: string, arg8?: string, arg9?: string, arg10?: string, arg11?: string, arg12?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<PageResponseJobResponse>;
-    public list9(xEnvironment: string, arg1?: number, arg2?: number, arg3?: Array<string>, arg4?: string, arg5?: string, arg6?: string, arg7?: string, arg8?: string, arg9?: string, arg10?: string, arg11?: string, arg12?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PageResponseJobResponse>>;
-    public list9(xEnvironment: string, arg1?: number, arg2?: number, arg3?: Array<string>, arg4?: string, arg5?: string, arg6?: string, arg7?: string, arg8?: string, arg9?: string, arg10?: string, arg11?: string, arg12?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PageResponseJobResponse>>;
-    public list9(xEnvironment: string, arg1?: number, arg2?: number, arg3?: Array<string>, arg4?: string, arg5?: string, arg6?: string, arg7?: string, arg8?: string, arg9?: string, arg10?: string, arg11?: string, arg12?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getById5(xEnvironment: string, id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseJobResponse>;
+    public getById5(xEnvironment: string, id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseJobResponse>>;
+    public getById5(xEnvironment: string, id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseJobResponse>>;
+    public getById5(xEnvironment: string, id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (xEnvironment === null || xEnvironment === undefined) {
+            throw new Error('Required parameter xEnvironment was null or undefined when calling getById5.');
+        }
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling getById5.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+        if (xEnvironment !== undefined && xEnvironment !== null) {
+            localVarHeaders = localVarHeaders.set('X-Environment', String(xEnvironment));
+        }
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/jobs/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<ApiResponseJobResponse>('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * List jobs
+     * UC-24 / UC-32: list pending/locked jobs, or completed/failed job history depending on the status filter
+     * @endpoint get /api/v1/jobs
+     * @param xEnvironment 
+     * @param page 
+     * @param pageSize 
+     * @param status 
+     * @param topicId 
+     * @param topicName 
+     * @param processDefinitionId 
+     * @param processInstanceId 
+     * @param lockedByServiceId 
+     * @param createdAfter 
+     * @param createdBefore 
+     * @param sortBy 
+     * @param sortDir 
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public list9(xEnvironment: string, page?: number, pageSize?: number, status?: Array<string>, topicId?: string, topicName?: string, processDefinitionId?: string, processInstanceId?: string, lockedByServiceId?: string, createdAfter?: string, createdBefore?: string, sortBy?: string, sortDir?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PageResponseJobResponse>;
+    public list9(xEnvironment: string, page?: number, pageSize?: number, status?: Array<string>, topicId?: string, topicName?: string, processDefinitionId?: string, processInstanceId?: string, lockedByServiceId?: string, createdAfter?: string, createdBefore?: string, sortBy?: string, sortDir?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PageResponseJobResponse>>;
+    public list9(xEnvironment: string, page?: number, pageSize?: number, status?: Array<string>, topicId?: string, topicName?: string, processDefinitionId?: string, processInstanceId?: string, lockedByServiceId?: string, createdAfter?: string, createdBefore?: string, sortBy?: string, sortDir?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PageResponseJobResponse>>;
+    public list9(xEnvironment: string, page?: number, pageSize?: number, status?: Array<string>, topicId?: string, topicName?: string, processDefinitionId?: string, processInstanceId?: string, lockedByServiceId?: string, createdAfter?: string, createdBefore?: string, sortBy?: string, sortDir?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
             throw new Error('Required parameter xEnvironment was null or undefined when calling list9.');
         }
@@ -68,8 +134,8 @@ export class JobService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg1',
-            <any>arg1,
+            'page',
+            <any>page,
             QueryParamStyle.Form,
             true,
         );
@@ -77,8 +143,8 @@ export class JobService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg2',
-            <any>arg2,
+            'pageSize',
+            <any>pageSize,
             QueryParamStyle.Form,
             true,
         );
@@ -86,8 +152,8 @@ export class JobService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg3',
-            <any>arg3,
+            'status',
+            <any>status,
             QueryParamStyle.Form,
             true,
         );
@@ -95,8 +161,8 @@ export class JobService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg4',
-            <any>arg4,
+            'topicId',
+            <any>topicId,
             QueryParamStyle.Form,
             true,
         );
@@ -104,8 +170,8 @@ export class JobService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg5',
-            <any>arg5,
+            'topicName',
+            <any>topicName,
             QueryParamStyle.Form,
             true,
         );
@@ -113,8 +179,8 @@ export class JobService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg6',
-            <any>arg6,
+            'processDefinitionId',
+            <any>processDefinitionId,
             QueryParamStyle.Form,
             true,
         );
@@ -122,8 +188,8 @@ export class JobService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg7',
-            <any>arg7,
+            'processInstanceId',
+            <any>processInstanceId,
             QueryParamStyle.Form,
             true,
         );
@@ -131,8 +197,8 @@ export class JobService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg8',
-            <any>arg8,
+            'lockedByServiceId',
+            <any>lockedByServiceId,
             QueryParamStyle.Form,
             true,
         );
@@ -140,8 +206,8 @@ export class JobService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg9',
-            <any>arg9,
+            'createdAfter',
+            <any>createdAfter,
             QueryParamStyle.Form,
             true,
         );
@@ -149,8 +215,8 @@ export class JobService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg10',
-            <any>arg10,
+            'createdBefore',
+            <any>createdBefore,
             QueryParamStyle.Form,
             true,
         );
@@ -158,8 +224,8 @@ export class JobService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg11',
-            <any>arg11,
+            'sortBy',
+            <any>sortBy,
             QueryParamStyle.Form,
             true,
         );
@@ -167,8 +233,8 @@ export class JobService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg12',
-            <any>arg12,
+            'sortDir',
+            <any>sortDir,
             QueryParamStyle.Form,
             true,
         );
@@ -180,7 +246,7 @@ export class JobService extends BaseService {
         }
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);

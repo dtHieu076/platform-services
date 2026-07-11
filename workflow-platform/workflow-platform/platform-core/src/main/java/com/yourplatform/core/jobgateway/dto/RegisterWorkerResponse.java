@@ -1,7 +1,7 @@
 package com.yourplatform.core.jobgateway.dto;
 
 import lombok.*;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -15,7 +15,7 @@ public class RegisterWorkerResponse {
     private String serviceName;
     private List<String> grantedTopics;
     private List<RejectedTopic> rejectedTopics;
-    private OffsetDateTime registeredAt;
+    private Instant registeredAt;
 
     @Data
     @Builder

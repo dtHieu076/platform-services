@@ -40,21 +40,21 @@ export class AuditLogService extends BaseService {
      * UC-51: list administrative actions filtered by user/action/resource/time range
      * @endpoint get /api/v1/audit-logs
      * @param xEnvironment 
-     * @param arg1 
-     * @param arg2 
-     * @param arg3 
-     * @param arg4 
-     * @param arg5 
-     * @param arg6 
-     * @param arg7 
+     * @param page 
+     * @param pageSize 
+     * @param actorUserId 
+     * @param action 
+     * @param resourceType 
+     * @param createdAfter 
+     * @param createdBefore 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public list12(xEnvironment: string, arg1?: number, arg2?: number, arg3?: string, arg4?: string, arg5?: string, arg6?: string, arg7?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<PageResponseAuditLogResponse>;
-    public list12(xEnvironment: string, arg1?: number, arg2?: number, arg3?: string, arg4?: string, arg5?: string, arg6?: string, arg7?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PageResponseAuditLogResponse>>;
-    public list12(xEnvironment: string, arg1?: number, arg2?: number, arg3?: string, arg4?: string, arg5?: string, arg6?: string, arg7?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PageResponseAuditLogResponse>>;
-    public list12(xEnvironment: string, arg1?: number, arg2?: number, arg3?: string, arg4?: string, arg5?: string, arg6?: string, arg7?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public list12(xEnvironment: string, page?: number, pageSize?: number, actorUserId?: string, action?: string, resourceType?: string, createdAfter?: string, createdBefore?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PageResponseAuditLogResponse>;
+    public list12(xEnvironment: string, page?: number, pageSize?: number, actorUserId?: string, action?: string, resourceType?: string, createdAfter?: string, createdBefore?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PageResponseAuditLogResponse>>;
+    public list12(xEnvironment: string, page?: number, pageSize?: number, actorUserId?: string, action?: string, resourceType?: string, createdAfter?: string, createdBefore?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PageResponseAuditLogResponse>>;
+    public list12(xEnvironment: string, page?: number, pageSize?: number, actorUserId?: string, action?: string, resourceType?: string, createdAfter?: string, createdBefore?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
             throw new Error('Required parameter xEnvironment was null or undefined when calling list12.');
         }
@@ -63,8 +63,8 @@ export class AuditLogService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg1',
-            <any>arg1,
+            'page',
+            <any>page,
             QueryParamStyle.Form,
             true,
         );
@@ -72,8 +72,8 @@ export class AuditLogService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg2',
-            <any>arg2,
+            'pageSize',
+            <any>pageSize,
             QueryParamStyle.Form,
             true,
         );
@@ -81,8 +81,8 @@ export class AuditLogService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg3',
-            <any>arg3,
+            'actorUserId',
+            <any>actorUserId,
             QueryParamStyle.Form,
             true,
         );
@@ -90,8 +90,8 @@ export class AuditLogService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg4',
-            <any>arg4,
+            'action',
+            <any>action,
             QueryParamStyle.Form,
             true,
         );
@@ -99,8 +99,8 @@ export class AuditLogService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg5',
-            <any>arg5,
+            'resourceType',
+            <any>resourceType,
             QueryParamStyle.Form,
             true,
         );
@@ -108,8 +108,8 @@ export class AuditLogService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg6',
-            <any>arg6,
+            'createdAfter',
+            <any>createdAfter,
             QueryParamStyle.Form,
             true,
         );
@@ -117,8 +117,8 @@ export class AuditLogService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg7',
-            <any>arg7,
+            'createdBefore',
+            <any>createdBefore,
             QueryParamStyle.Form,
             true,
         );
@@ -130,7 +130,7 @@ export class AuditLogService extends BaseService {
         }
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);

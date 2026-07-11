@@ -1,7 +1,7 @@
 package com.yourplatform.core.integration.dto;
 
 import lombok.*;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 @Data
@@ -13,7 +13,7 @@ public class CredentialResponse {
     private String credentialType;
     private String clientId;
     private String clientSecret;
-    private OffsetDateTime expiresAt;
-    private OffsetDateTime issuedAt;
+    private Instant expiresAt;
+    private Instant issuedAt;
     private String warning;
 }

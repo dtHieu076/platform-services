@@ -8,7 +8,7 @@ import jakarta.persistence.TypedQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -51,9 +51,9 @@ public class AuditLogRepositoryImpl implements AuditLogRepositoryCustom {
         dto.setReason(entity.getReason());
         dto.setIpAddress(entity.getIpAddress());
 
-        // Step 4: Convert Instant timestamp to OffsetDateTime with UTC offset
+        // Step 4: Convert Instant timestamp to Instant with UTC offset
         if (entity.getCreatedAt() != null) {
-            dto.setCreatedAt(entity.getCreatedAt().atOffset(ZoneOffset.UTC));
+            dto.setCreatedAt(entity.getCreatedAt());
         }
 
         return dto;
@@ -86,9 +86,9 @@ public class AuditLogRepositoryImpl implements AuditLogRepositoryCustom {
             row.put("changeReason", entity.getReason());
             row.put("changedBy", actorName);
 
-            // Step 3: Convert timestamp from Instant to OffsetDateTime before flattening
+            // Step 3: Convert timestamp from Instant to Instant before flattening
             if (entity.getCreatedAt() != null) {
-                row.put("changedAt", entity.getCreatedAt().atOffset(ZoneOffset.UTC));
+                row.put("changedAt", entity.getCreatedAt());
             } else {
                 row.put("changedAt", null);
             }
@@ -119,7 +119,7 @@ public class AuditLogRepositoryImpl implements AuditLogRepositoryCustom {
             row.put("performedBy", resolveActorName(entity));
 
             if (entity.getCreatedAt() != null) {
-                row.put("performedAt", entity.getCreatedAt().atOffset(ZoneOffset.UTC));
+                row.put("performedAt", entity.getCreatedAt());
             } else {
                 row.put("performedAt", null);
             }

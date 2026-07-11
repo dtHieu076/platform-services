@@ -61,20 +61,24 @@ export class ClientSDKService extends BaseService {
      * @endpoint post /api/v1/sdk/jobs/{jobKey}/complete
      * @param xApiKey 
      * @param xEnvironment 
+     * @param jobKey 
      * @param completeJobRequest 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public completeJob(xApiKey: string, xEnvironment: string, completeJobRequest: CompleteJobRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseCompleteJobResponse>;
-    public completeJob(xApiKey: string, xEnvironment: string, completeJobRequest: CompleteJobRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseCompleteJobResponse>>;
-    public completeJob(xApiKey: string, xEnvironment: string, completeJobRequest: CompleteJobRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseCompleteJobResponse>>;
-    public completeJob(xApiKey: string, xEnvironment: string, completeJobRequest: CompleteJobRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public completeJob(xApiKey: string, xEnvironment: string, jobKey: number, completeJobRequest: CompleteJobRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseCompleteJobResponse>;
+    public completeJob(xApiKey: string, xEnvironment: string, jobKey: number, completeJobRequest: CompleteJobRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseCompleteJobResponse>>;
+    public completeJob(xApiKey: string, xEnvironment: string, jobKey: number, completeJobRequest: CompleteJobRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseCompleteJobResponse>>;
+    public completeJob(xApiKey: string, xEnvironment: string, jobKey: number, completeJobRequest: CompleteJobRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xApiKey === null || xApiKey === undefined) {
             throw new Error('Required parameter xApiKey was null or undefined when calling completeJob.');
         }
         if (xEnvironment === null || xEnvironment === undefined) {
             throw new Error('Required parameter xEnvironment was null or undefined when calling completeJob.');
+        }
+        if (jobKey === null || jobKey === undefined) {
+            throw new Error('Required parameter jobKey was null or undefined when calling completeJob.');
         }
         if (completeJobRequest === null || completeJobRequest === undefined) {
             throw new Error('Required parameter completeJobRequest was null or undefined when calling completeJob.');
@@ -89,7 +93,7 @@ export class ClientSDKService extends BaseService {
         }
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -120,7 +124,7 @@ export class ClientSDKService extends BaseService {
             }
         }
 
-        let localVarPath = `/api/v1/sdk/jobs//complete`;
+        let localVarPath = `/api/v1/sdk/jobs/${this.configuration.encodeParam({name: "jobKey", value: jobKey, in: "path", style: "simple", explode: false, dataType: "number", dataFormat: "int64"})}/complete`;
         const { basePath, withCredentials } = this.configuration;
         return this.httpClient.request<ApiResponseCompleteJobResponse>('post', `${basePath}${localVarPath}`,
             {
@@ -142,20 +146,24 @@ export class ClientSDKService extends BaseService {
      * @endpoint post /api/v1/sdk/jobs/{jobKey}/fail
      * @param xApiKey 
      * @param xEnvironment 
+     * @param jobKey 
      * @param failJobRequest 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public failJob(xApiKey: string, xEnvironment: string, failJobRequest: FailJobRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseFailJobResponse>;
-    public failJob(xApiKey: string, xEnvironment: string, failJobRequest: FailJobRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseFailJobResponse>>;
-    public failJob(xApiKey: string, xEnvironment: string, failJobRequest: FailJobRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseFailJobResponse>>;
-    public failJob(xApiKey: string, xEnvironment: string, failJobRequest: FailJobRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public failJob(xApiKey: string, xEnvironment: string, jobKey: number, failJobRequest: FailJobRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseFailJobResponse>;
+    public failJob(xApiKey: string, xEnvironment: string, jobKey: number, failJobRequest: FailJobRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseFailJobResponse>>;
+    public failJob(xApiKey: string, xEnvironment: string, jobKey: number, failJobRequest: FailJobRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseFailJobResponse>>;
+    public failJob(xApiKey: string, xEnvironment: string, jobKey: number, failJobRequest: FailJobRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xApiKey === null || xApiKey === undefined) {
             throw new Error('Required parameter xApiKey was null or undefined when calling failJob.');
         }
         if (xEnvironment === null || xEnvironment === undefined) {
             throw new Error('Required parameter xEnvironment was null or undefined when calling failJob.');
+        }
+        if (jobKey === null || jobKey === undefined) {
+            throw new Error('Required parameter jobKey was null or undefined when calling failJob.');
         }
         if (failJobRequest === null || failJobRequest === undefined) {
             throw new Error('Required parameter failJobRequest was null or undefined when calling failJob.');
@@ -170,7 +178,7 @@ export class ClientSDKService extends BaseService {
         }
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -201,7 +209,7 @@ export class ClientSDKService extends BaseService {
             }
         }
 
-        let localVarPath = `/api/v1/sdk/jobs//fail`;
+        let localVarPath = `/api/v1/sdk/jobs/${this.configuration.encodeParam({name: "jobKey", value: jobKey, in: "path", style: "simple", explode: false, dataType: "number", dataFormat: "int64"})}/fail`;
         const { basePath, withCredentials } = this.configuration;
         return this.httpClient.request<ApiResponseFailJobResponse>('post', `${basePath}${localVarPath}`,
             {
@@ -223,38 +231,38 @@ export class ClientSDKService extends BaseService {
      * @endpoint get /api/v1/sdk/jobs/fetch
      * @param xApiKey 
      * @param xEnvironment 
-     * @param arg2 
-     * @param arg3 
-     * @param arg4 
-     * @param arg5 
-     * @param arg6 
+     * @param workerId 
+     * @param topicNames 
+     * @param maxJobs 
+     * @param jobTimeoutMs 
+     * @param longPollMs 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public fetchJobs(xApiKey: string, xEnvironment: string, arg2: string, arg3: Array<string>, arg4?: number, arg5?: number, arg6?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseFetchJobsResponse>;
-    public fetchJobs(xApiKey: string, xEnvironment: string, arg2: string, arg3: Array<string>, arg4?: number, arg5?: number, arg6?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseFetchJobsResponse>>;
-    public fetchJobs(xApiKey: string, xEnvironment: string, arg2: string, arg3: Array<string>, arg4?: number, arg5?: number, arg6?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseFetchJobsResponse>>;
-    public fetchJobs(xApiKey: string, xEnvironment: string, arg2: string, arg3: Array<string>, arg4?: number, arg5?: number, arg6?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public fetchJobs(xApiKey: string, xEnvironment: string, workerId: string, topicNames: Array<string>, maxJobs?: number, jobTimeoutMs?: number, longPollMs?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseFetchJobsResponse>;
+    public fetchJobs(xApiKey: string, xEnvironment: string, workerId: string, topicNames: Array<string>, maxJobs?: number, jobTimeoutMs?: number, longPollMs?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseFetchJobsResponse>>;
+    public fetchJobs(xApiKey: string, xEnvironment: string, workerId: string, topicNames: Array<string>, maxJobs?: number, jobTimeoutMs?: number, longPollMs?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseFetchJobsResponse>>;
+    public fetchJobs(xApiKey: string, xEnvironment: string, workerId: string, topicNames: Array<string>, maxJobs?: number, jobTimeoutMs?: number, longPollMs?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xApiKey === null || xApiKey === undefined) {
             throw new Error('Required parameter xApiKey was null or undefined when calling fetchJobs.');
         }
         if (xEnvironment === null || xEnvironment === undefined) {
             throw new Error('Required parameter xEnvironment was null or undefined when calling fetchJobs.');
         }
-        if (arg2 === null || arg2 === undefined) {
-            throw new Error('Required parameter arg2 was null or undefined when calling fetchJobs.');
+        if (workerId === null || workerId === undefined) {
+            throw new Error('Required parameter workerId was null or undefined when calling fetchJobs.');
         }
-        if (arg3 === null || arg3 === undefined) {
-            throw new Error('Required parameter arg3 was null or undefined when calling fetchJobs.');
+        if (topicNames === null || topicNames === undefined) {
+            throw new Error('Required parameter topicNames was null or undefined when calling fetchJobs.');
         }
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg2',
-            <any>arg2,
+            'workerId',
+            <any>workerId,
             QueryParamStyle.Form,
             true,
         );
@@ -262,8 +270,8 @@ export class ClientSDKService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg3',
-            <any>arg3,
+            'topicNames',
+            <any>topicNames,
             QueryParamStyle.Form,
             true,
         );
@@ -271,8 +279,8 @@ export class ClientSDKService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg4',
-            <any>arg4,
+            'maxJobs',
+            <any>maxJobs,
             QueryParamStyle.Form,
             true,
         );
@@ -280,8 +288,8 @@ export class ClientSDKService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg5',
-            <any>arg5,
+            'jobTimeoutMs',
+            <any>jobTimeoutMs,
             QueryParamStyle.Form,
             true,
         );
@@ -289,8 +297,8 @@ export class ClientSDKService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'arg6',
-            <any>arg6,
+            'longPollMs',
+            <any>longPollMs,
             QueryParamStyle.Form,
             true,
         );
@@ -305,7 +313,7 @@ export class ClientSDKService extends BaseService {
         }
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -354,10 +362,10 @@ export class ClientSDKService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public heartbeat(xApiKey: string, xEnvironment: string, heartbeatRequest: HeartbeatRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseHeartbeatResponse>;
-    public heartbeat(xApiKey: string, xEnvironment: string, heartbeatRequest: HeartbeatRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseHeartbeatResponse>>;
-    public heartbeat(xApiKey: string, xEnvironment: string, heartbeatRequest: HeartbeatRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseHeartbeatResponse>>;
-    public heartbeat(xApiKey: string, xEnvironment: string, heartbeatRequest: HeartbeatRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public heartbeat(xApiKey: string, xEnvironment: string, heartbeatRequest: HeartbeatRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseHeartbeatResponse>;
+    public heartbeat(xApiKey: string, xEnvironment: string, heartbeatRequest: HeartbeatRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseHeartbeatResponse>>;
+    public heartbeat(xApiKey: string, xEnvironment: string, heartbeatRequest: HeartbeatRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseHeartbeatResponse>>;
+    public heartbeat(xApiKey: string, xEnvironment: string, heartbeatRequest: HeartbeatRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xApiKey === null || xApiKey === undefined) {
             throw new Error('Required parameter xApiKey was null or undefined when calling heartbeat.');
         }
@@ -377,7 +385,7 @@ export class ClientSDKService extends BaseService {
         }
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -435,10 +443,10 @@ export class ClientSDKService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public registerWorker(xApiKey: string, xEnvironment: string, registerWorkerRequest: RegisterWorkerRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseRegisterWorkerResponse>;
-    public registerWorker(xApiKey: string, xEnvironment: string, registerWorkerRequest: RegisterWorkerRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseRegisterWorkerResponse>>;
-    public registerWorker(xApiKey: string, xEnvironment: string, registerWorkerRequest: RegisterWorkerRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseRegisterWorkerResponse>>;
-    public registerWorker(xApiKey: string, xEnvironment: string, registerWorkerRequest: RegisterWorkerRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public registerWorker(xApiKey: string, xEnvironment: string, registerWorkerRequest: RegisterWorkerRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseRegisterWorkerResponse>;
+    public registerWorker(xApiKey: string, xEnvironment: string, registerWorkerRequest: RegisterWorkerRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseRegisterWorkerResponse>>;
+    public registerWorker(xApiKey: string, xEnvironment: string, registerWorkerRequest: RegisterWorkerRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseRegisterWorkerResponse>>;
+    public registerWorker(xApiKey: string, xEnvironment: string, registerWorkerRequest: RegisterWorkerRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xApiKey === null || xApiKey === undefined) {
             throw new Error('Required parameter xApiKey was null or undefined when calling registerWorker.');
         }
@@ -458,7 +466,7 @@ export class ClientSDKService extends BaseService {
         }
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -511,20 +519,24 @@ export class ClientSDKService extends BaseService {
      * @endpoint post /api/v1/sdk/jobs/{jobKey}/bpmn-error
      * @param xApiKey 
      * @param xEnvironment 
+     * @param jobKey 
      * @param throwBpmnErrorRequest 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public throwBpmnError(xApiKey: string, xEnvironment: string, throwBpmnErrorRequest: ThrowBpmnErrorRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseThrowBpmnErrorResponse>;
-    public throwBpmnError(xApiKey: string, xEnvironment: string, throwBpmnErrorRequest: ThrowBpmnErrorRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseThrowBpmnErrorResponse>>;
-    public throwBpmnError(xApiKey: string, xEnvironment: string, throwBpmnErrorRequest: ThrowBpmnErrorRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseThrowBpmnErrorResponse>>;
-    public throwBpmnError(xApiKey: string, xEnvironment: string, throwBpmnErrorRequest: ThrowBpmnErrorRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public throwBpmnError(xApiKey: string, xEnvironment: string, jobKey: number, throwBpmnErrorRequest: ThrowBpmnErrorRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseThrowBpmnErrorResponse>;
+    public throwBpmnError(xApiKey: string, xEnvironment: string, jobKey: number, throwBpmnErrorRequest: ThrowBpmnErrorRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseThrowBpmnErrorResponse>>;
+    public throwBpmnError(xApiKey: string, xEnvironment: string, jobKey: number, throwBpmnErrorRequest: ThrowBpmnErrorRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseThrowBpmnErrorResponse>>;
+    public throwBpmnError(xApiKey: string, xEnvironment: string, jobKey: number, throwBpmnErrorRequest: ThrowBpmnErrorRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xApiKey === null || xApiKey === undefined) {
             throw new Error('Required parameter xApiKey was null or undefined when calling throwBpmnError.');
         }
         if (xEnvironment === null || xEnvironment === undefined) {
             throw new Error('Required parameter xEnvironment was null or undefined when calling throwBpmnError.');
+        }
+        if (jobKey === null || jobKey === undefined) {
+            throw new Error('Required parameter jobKey was null or undefined when calling throwBpmnError.');
         }
         if (throwBpmnErrorRequest === null || throwBpmnErrorRequest === undefined) {
             throw new Error('Required parameter throwBpmnErrorRequest was null or undefined when calling throwBpmnError.');
@@ -539,7 +551,7 @@ export class ClientSDKService extends BaseService {
         }
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            '*/*'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -570,7 +582,7 @@ export class ClientSDKService extends BaseService {
             }
         }
 
-        let localVarPath = `/api/v1/sdk/jobs//bpmn-error`;
+        let localVarPath = `/api/v1/sdk/jobs/${this.configuration.encodeParam({name: "jobKey", value: jobKey, in: "path", style: "simple", explode: false, dataType: "number", dataFormat: "int64"})}/bpmn-error`;
         const { basePath, withCredentials } = this.configuration;
         return this.httpClient.request<ApiResponseThrowBpmnErrorResponse>('post', `${basePath}${localVarPath}`,
             {

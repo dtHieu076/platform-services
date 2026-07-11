@@ -26,7 +26,8 @@ public class TopicRepositoryImpl implements TopicRepositoryCustom {
     public Page<TopicEntity> searchTopics(UUID environmentId, String search, UUID ownerTeamId, Pageable pageable) {
         // Step 1: build the base JPQL with optional filters
         StringBuilder jpql = new StringBuilder("SELECT t FROM TopicEntity t WHERE t.environmentId = :environmentId");
-        StringBuilder countJpql = new StringBuilder("SELECT COUNT(t) FROM TopicEntity t WHERE t.environmentId = :environmentId");
+        StringBuilder countJpql = new StringBuilder(
+                "SELECT COUNT(t) FROM TopicEntity t WHERE t.environmentId = :environmentId");
         if (search != null && !search.isBlank()) {
             jpql.append(" AND LOWER(t.name) LIKE :search");
             countJpql.append(" AND LOWER(t.name) LIKE :search");
@@ -60,18 +61,21 @@ public class TopicRepositoryImpl implements TopicRepositoryCustom {
     @Override
     public TopicResponse toResponse(TopicEntity entity) {
         // Step 1: resolve the owning team display name
-        TeamEntity team = entity.getOwnerTeamId() == null ? null : entityManager.find(TeamEntity.class, entity.getOwnerTeamId());
+        TeamEntity team = entity.getOwnerTeamId() == null ? null
+                : entityManager.find(TeamEntity.class, entity.getOwnerTeamId());
 
         // Step 2: resolve the retry/timeout configuration, if present
         TopicConfigEntity config = entityManager.createQuery(
-                        "SELECT c FROM TopicConfigEntity c WHERE c.topicId = :topicId", TopicConfigEntity.class)
+                "SELECT c FROM TopicConfigEntity c WHERE c.topicId = :topicId", TopicConfigEntity.class)
                 .setParameter("topicId", entity.getId())
-                .getResultStream().findFirst().orElse(null);
+                .getResultList().stream().findFirst().orElse(null); // Đã thay đổi thành .getResultList().stream()
 
-        // Step 3: count how many process definitions currently reference this topic via active jobs
+        // Step 3: count how many process definitions currently reference this topic via
+        // active jobs
         Long usedByProcessCount = entityManager.createQuery(
-                        "SELECT COUNT(DISTINCT pi.processDefinitionId) FROM JobEntity j " +
-                                "JOIN ProcessInstanceEntity pi ON pi.id = j.processInstanceId WHERE j.topicId = :topicId", Long.class)
+                "SELECT COUNT(DISTINCT pi.processDefinitionId) FROM JobEntity j " +
+                        "JOIN ProcessInstanceEntity pi ON pi.id = j.processInstanceId WHERE j.topicId = :topicId",
+                Long.class)
                 .setParameter("topicId", entity.getId())
                 .getSingleResult();
 
@@ -93,7 +97,7 @@ public class TopicRepositoryImpl implements TopicRepositoryCustom {
             return List.of();
         }
         return entityManager.createQuery(
-                        "SELECT t.id FROM TopicEntity t WHERE t.environmentId = :environmentId AND t.id IN :ids", UUID.class)
+                "SELECT t.id FROM TopicEntity t WHERE t.environmentId = :environmentId AND t.id IN :ids", UUID.class)
                 .setParameter("environmentId", environmentId)
                 .setParameter("ids", topicIds)
                 .getResultList();

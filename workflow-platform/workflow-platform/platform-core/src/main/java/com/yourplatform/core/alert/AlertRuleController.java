@@ -47,8 +47,8 @@ public class AlertRuleController {
     @GetMapping
     public ResponseEntity<PageResponse<AlertRuleResponse>> list(
             @RequestHeader("X-Environment") String environment,
-            @RequestParam(defaultValue = "1") Integer page,
-            @RequestParam(defaultValue = "20") Integer pageSize) {
+            @RequestParam(value = "page", defaultValue = "1") Integer page,
+            @RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize) {
         PageResponse<AlertRuleResponse> response = alertRuleService.list(environment, page, pageSize);
         return ResponseEntity.ok(response);
     }
@@ -57,7 +57,7 @@ public class AlertRuleController {
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<AlertRuleResponse>> update(
             @RequestHeader("X-Environment") String environment,
-            @PathVariable UUID id,
+            @PathVariable("id") UUID id,
             @Valid @RequestBody CreateAlertRuleRequest request) {
         AlertRuleResponse response = alertRuleService.update(environment, id, request);
         return ResponseEntity.ok(ApiResponse.success(response));
@@ -67,7 +67,7 @@ public class AlertRuleController {
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> delete(
             @RequestHeader("X-Environment") String environment,
-            @PathVariable UUID id) {
+            @PathVariable("id") UUID id) {
         alertRuleService.delete(environment, id);
         return ResponseEntity.ok(ApiResponse.success(null));
     }

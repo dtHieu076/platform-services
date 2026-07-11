@@ -1,3 +1,581 @@
 ﻿<div class="service-detail-container">
-  <h2>service-detail Works!</h2>
+
+  <!-- Loading state -->
+  @if (status() === 'loading' && !detail()) {
+  <div class="loading-state">
+    <div class="spinner"></div>
+    <p>Loading service configurations...</p>
+  </div>
+  }
+
+  <!-- Error banner -->
+  @if (actionError(); as err) {
+  <div class="error-banner">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+    </svg>
+    <span>{{ err?.error?.message || err?.message || 'Error occurred' }}</span>
+  </div>
+  }
+
+  <!-- Main detail content -->
+  @if (detail(); as d) {
+  <header class="detail-header">
+    <div class="header-left">
+      <a class="back-link" routerLink="/services">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+        </svg>
+        Back to Services
+      </a>
+      <h1 class="service-title">{{ d.displayName }}</h1>
+      <p class="service-subtitle">ID: <code>{{ d.name }}</code></p>
+    </div>
+    <div class="header-right">
+      <span class="status-badge" [class]="'status-badge-' + d.status">{{ d.status }}</span>
+      <span class="conn-badge" [class]="d.connectionStatus">{{ d.connectionStatus }}</span>
+    </div>
+  </header>
+
+  <!-- P1 – Health Check result banner -->
+  @if (healthCheckResult(); as hr) {
+  <div class="state-card" [class.state-success]="hr.connectionStatus === 'online'"
+    [class.state-error]="hr.connectionStatus === 'offline'"
+    style="margin-top:16px; display:flex; align-items:center; gap:12px; padding:12px 16px; border-radius:8px;">
+    <div class="state-icon" style="font-size:20px;">
+      {{ hr.connectionStatus === 'online' ? '🟢' : '🔴' }}
+    </div>
+    <div style="flex:1;">
+      <p class="state-title" style="margin:0 0 4px; font-weight:600; font-size:14px;">Kết quả Health Check</p>
+      <p class="state-desc" style="margin:0; font-size:12px; color:var(--color-gray-600);">
+        Trạng thái: <strong>{{ hr.connectionStatus | uppercase }}</strong>
+        · Phương thức: <code>{{ hr.probeResult?.method }}</code>
+        · Độ trễ: <strong>{{ hr.probeResult?.latencyMs }}ms</strong>
+        @if (hr.probeResult?.detail) {
+        · Chi tiết: <em>{{ hr.probeResult?.detail }}</em>
+        }
+      </p>
+    </div>
+  </div>
+  }
+
+  <!-- Action bar -->
+  <div class="action-bar">
+    <div class="action-group">
+      <button (click)="openIssueCredModal()" class="btn btn-secondary">Issue API Key</button>
+      <button (click)="onHealthCheck()" class="btn btn-secondary">Health Check</button>
+      <button (click)="showConfigModal.set(true)" class="btn btn-secondary">Update Parameters</button>
+      @if (d.status === 'active') {
+      <button (click)="openSuspendModal()" class="btn btn-warning">Suspend</button>
+      }
+      @if (d.status === 'suspended') {
+      <button (click)="onActivate()" class="btn btn-primary">Activate</button>
+      }
+      <button (click)="openUnregisterModal()" class="btn btn-danger">Unregister</button>
+    </div>
+    <div class="action-group">
+      <a [routerLink]="['/audit-logs']" [queryParams]="{ resourceId: d.id }" class="link-action">
+        View Audit Logs →
+      </a>
+    </div>
+  </div>
+
+  <!-- Stats grid -->
+  @if (d.stats; as st) {
+  <div class="stats-grid">
+    <div class="stat-card">
+      <span class="stat-label">Throughput limit</span>
+      <span class="stat-value">{{ d.maxTasksPerSecond || 'Unlimited' }} / s</span>
+      <!-- P2 – Sparkline placeholder (chưa có endpoint throughput-history) -->
+      <span class="stat-value-sub" style="opacity:0.5; font-size:11px; margin-top:4px;">
+        Sparkline coming soon
+      </span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Active Concurrency</span>
+      <div class="progress-container">
+        <div class="progress-bar" [style.width.%]="((d.activeJobsCount || 0) / (d.maxConcurrentTasks || 1)) * 100"
+          [class]="getProgressClass(d.activeJobsCount || 0, d.maxConcurrentTasks || 10)">
+        </div>
+      </div>
+      <span class="stat-value-sub">
+        {{ d.activeJobsCount || 0 }} / {{ d.maxConcurrentTasks || 10 }} in flight
+      </span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Success Rate</span>
+      <span class="stat-value">{{ (st.successRate || 0) * 100 | number:'1.0-0' }}%</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Open Incidents</span>
+      <span class="stat-value" [class.has-incident]="st.currentOpenIncidentCount > 0">
+        {{ st.currentOpenIncidentCount }}
+      </span>
+    </div>
+  </div>
+  }
+
+  <!-- P1 – Tab navigation -->
+  <div class="tabs-nav"
+    style="border-bottom:1px solid var(--color-gray-200); margin:24px 0 16px; display:flex; gap:12px;">
+    <button class="tab-btn" [class.active]="activeTab() === 'topics'" (click)="activeTab.set('topics')">Topics</button>
+    <button class="tab-btn" [class.active]="activeTab() === 'processes'" (click)="activeTab.set('processes')">Process
+      Permissions</button>
+    <button class="tab-btn" [class.active]="activeTab() === 'workers'"
+      (click)="activeTab.set('workers')">Workers</button>
+    <button class="tab-btn" [class.active]="activeTab() === 'jobs'" (click)="activeTab.set('jobs')">Locked Jobs</button>
+    <button class="tab-btn" [class.active]="activeTab() === 'health-checks'"
+      (click)="activeTab.set('health-checks')">Health History</button>
+  </div>
+
+  <div class="tab-content">
+    <!-- Tab Topics -->
+    @if (activeTab() === 'topics') {
+    <div class="panel">
+      <div class="panel-body">
+        <p class="permission-hint">
+          Assigning topics replaces current settings. Deselected topics will refuse matching workers immediately.
+        </p>
+        @if (topicsLoading()) {
+        <p>Loading Topics...</p>
+        } @else {
+        <div class="checkbox-grid">
+          @for (tp of allTopics(); track tp.id) {
+          <label class="checkbox-item" [class.checked]="selectedTopicIds().has(tp.id)">
+            <input type="checkbox" [checked]="selectedTopicIds().has(tp.id)" (change)="toggleTopic(tp.id)" />
+            <span>{{ tp.name }}</span>
+          </label>
+          }
+        </div>
+        <div class="form-actions-panel">
+          <button (click)="onSaveTopicPermissions()" class="btn btn-primary btn-sm">Save Permissions</button>
+        </div>
+        }
+      </div>
+    </div>
+    }
+
+    <!-- Tab Process Permissions -->
+    @if (activeTab() === 'processes') {
+    <div class="panel">
+      <div class="panel-body">
+        <p class="permission-hint">
+          Chỉ định các quy trình BPMN mà dịch vụ vệ tinh này được phép khởi chạy.
+        </p>
+        @if (processesLoading()) {
+        <p>Loading Processes...</p>
+        } @else {
+        <div class="checkbox-grid">
+          @for (p of allProcesses(); track p.id) {
+          <label class="checkbox-item" [class.checked]="selectedProcessIds().has(p.id)">
+            <input type="checkbox" [checked]="selectedProcessIds().has(p.id)" (change)="toggleProcess(p.id)" />
+            <span>{{ p.name }} (<code>{{ p.bpmnProcessId }}</code>)</span>
+          </label>
+          }
+        </div>
+        <div class="form-actions-panel">
+          <button (click)="onSaveProcessPermissions()" class="btn btn-primary btn-sm">Lưu quyền quy trình</button>
+        </div>
+        }
+      </div>
+    </div>
+    }
+
+    <!-- Tab Workers -->
+    @if (activeTab() === 'workers') {
+    <div class="panel">
+      <div class="panel-body">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Worker Instance ID</th>
+              <th>Chủ đề lắng nghe (Topics)</th>
+              <th>Heartbeat cuối</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (w of activeWorkers(); track w.workerId) {
+            <tr>
+              <td><code class="mono">{{ w.workerId }}</code></td>
+              <td>
+                @for (tp of w.topics; track tp) {
+                <span class="version-badge" style="margin-right:4px;">{{ tp }}</span>
+                }
+              </td>
+              <td>{{ w.lastHeartbeatAt | dateRelative }}</td>
+            </tr>
+            } @empty {
+            <tr>
+              <td colspan="3" class="text-center" style="color:var(--color-gray-400); padding:24px;">
+                Không có worker nào kết nối
+              </td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+    }
+
+    <!-- Tab Locked Jobs -->
+    @if (activeTab() === 'jobs') {
+    <div class="panel">
+      <div class="panel-body">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Job Key</th>
+              <th>Hoạt động</th>
+              <th>Trạng thái</th>
+              <th>Hạn khóa</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (j of lockedJobs(); track j.id) {
+            <tr>
+              <td><code class="mono">{{ j.zeebeJobKey }}</code></td>
+              <td>{{ j.activityName || j.activityId }}</td>
+              <td><span class="status-badge status-badge-active">{{ j.status }}</span></td>
+              <td>{{ j.lockExpiryTime | dateRelative }}</td>
+            </tr>
+            } @empty {
+            <tr>
+              <td colspan="4" class="text-center" style="color:var(--color-gray-400); padding:24px;">
+                Không có tác vụ nào đang bị khóa giữ
+              </td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+    }
+
+    <!-- Tab Health Check History (tiếp) -->
+    @if (activeTab() === 'health-checks') {
+    <div class="panel">
+      <div class="panel-body">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Thời gian</th>
+              <th>Phương thức</th>
+              <th>Kết quả</th>
+              <th>Độ trễ</th>
+              <th>Chi tiết lỗi</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (hc of healthCheckHistory(); track hc.id) {
+            <tr>
+              <td>{{ hc.checkedAt | date:'dd/MM/yyyy HH:mm:ss' }}</td>
+              <td><code>{{ hc.method }}</code></td>
+              <td>
+                <span class="status-badge" [class.status-badge-active]="hc.success">
+                  {{ hc.success ? 'ONLINE' : 'OFFLINE' }}
+                </span>
+              </td>
+              <td>{{ hc.latencyMs }}ms</td>
+              <td style="color:var(--color-error)">{{ hc.errorDetail || '—' }}</td>
+            </tr>
+            } @empty {
+            <tr>
+              <td colspan="5" class="text-center" style="color:var(--color-gray-400); padding:24px;">
+                Chưa thực hiện kiểm tra kết nối nào
+              </td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+    }
+  </div>
+
+  <!-- Credentials panel (nằm TRONG scope 'd' để tránh reference lỗi) -->
+  <div class="panel" style="margin-top:24px;">
+    <div class="panel-header">
+      <h3>Credentials</h3>
+    </div>
+    <div class="panel-body">
+      @if (!d.credentials || d.credentials.length === 0) {
+      <div class="empty-state-mini">
+        <p>No active API keys found</p>
+        <button (click)="openIssueCredModal()" class="btn btn-primary btn-sm">Issue Key</button>
+      </div>
+      } @else {
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Client ID</th>
+            <th>Expires</th>
+            <th class="text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (cred of d.credentials; track cred.id) {
+          <tr>
+            <td><code class="mono">{{ cred.clientId }}</code></td>
+            <td>{{ cred.expiresAt ? (cred.expiresAt | date:'dd/MM/yyyy') : 'Never' }}</td>
+            <td class="text-right">
+              <!-- P1 – Dùng modal thay confirm() browser -->
+              <button (click)="openRevokeCredModal(cred.id)" class="btn btn-danger btn-sm">Revoke</button>
+            </td>
+          </tr>
+          }
+        </tbody>
+      </table>
+      }
+    </div>
+  </div>
+  }
 </div>
+
+<!-- ================================================== -->
+<!-- MODALS (đặt ở cuối file, ngoài scope 'd')          -->
+<!-- ================================================== -->
+
+<!-- Modal 1: Show-Once Secret (khi có credential mới) -->
+@if (showSecretModal()) {
+<div class="modal-overlay">
+  <div class="modal modal-danger" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2 style="color: var(--color-error);">⚠️ Critical Security Secret Created</h2>
+    </div>
+    <div class="modal-body">
+      <p>Save this secret now. It cannot be shown or recovered later.</p>
+      <div class="secret-box">
+        <code>{{ credential()?.clientSecret }}</code>
+        <button (click)="copySecret(credential()?.clientSecret)" class="btn btn-secondary btn-sm">Copy</button>
+      </div>
+      <div class="form-field" style="margin-top: 16px;">
+        <label class="checkbox-label">
+          <input type="checkbox" [checked]="isSecretCopied()" (change)="isSecretCopied.set(!isSecretCopied())" />
+          <span>I have successfully copied and backed up the Secret</span>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button [disabled]="!isSecretCopied()" (click)="showSecretModal.set(false)" class="btn btn-primary"
+          style="background: var(--color-error); border-color: var(--color-error);">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+}
+
+<!-- Modal 2: Update Configuration (US-031) -->
+@if (showConfigModal()) {
+<div class="modal-overlay" (click)="showConfigModal.set(false)">
+  <div class="modal modal-lg" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2>Sửa cấu hình dịch vụ</h2>
+      <button (click)="showConfigModal.set(false)" class="modal-close">×</button>
+    </div>
+    <form [formGroup]="configForm" (ngSubmit)="onConfigSubmit()" class="modal-body">
+      <div class="form-grid">
+        <div class="form-field">
+          <label class="field-label">Tên hiển thị <span class="required">*</span></label>
+          <input type="text" formControlName="displayName" class="field-input" />
+        </div>
+        <div class="form-field">
+          <label class="field-label">Giao thức kết nối <span class="required">*</span></label>
+          <select formControlName="communicationMode" class="field-select">
+            <option value="rest_polling">REST Polling</option>
+            <option value="kafka">Kafka Topic</option>
+          </select>
+        </div>
+        <div class="form-field full-width">
+          <label class="field-label">Mô tả chi tiết</label>
+          <textarea formControlName="description" class="field-textarea" rows="2"></textarea>
+        </div>
+        @if (configForm.get('communicationMode')?.value === 'kafka') {
+        <div class="form-field">
+          <label class="field-label">Kafka Command Topic <span class="required">*</span></label>
+          <input type="text" formControlName="kafkaCommandTopic" class="field-input" />
+        </div>
+        <div class="form-field">
+          <label class="field-label">Kafka Result Topic <span class="required">*</span></label>
+          <input type="text" formControlName="kafkaResultTopic" class="field-input" />
+        </div>
+        }
+        <div class="form-field">
+          <label class="field-label">Số task xử lý đồng thời tối đa <span class="required">*</span></label>
+          <input type="number" formControlName="maxConcurrentTasks" class="field-input" />
+        </div>
+        <div class="form-field">
+          <label class="field-label">Tần suất kéo việc tối đa/giây <span class="required">*</span></label>
+          <input type="number" formControlName="maxTasksPerSecond" class="field-input" step="0.1" />
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" (click)="showConfigModal.set(false)" class="btn btn-secondary">Hủy</button>
+        <button type="submit" [disabled]="configForm.invalid" class="btn btn-primary">Lưu cấu hình</button>
+      </div>
+    </form>
+  </div>
+</div>
+}
+
+<!-- Modal 3: Issue Credential (US-027) -->
+@if (showIssueCredModal()) {
+<div class="modal-overlay" (click)="showIssueCredModal.set(false)">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2>Cấp API Key mới</h2>
+      <button (click)="showIssueCredModal.set(false)" class="modal-close">×</button>
+    </div>
+    <form [formGroup]="issueCredForm" (ngSubmit)="onIssueCredSubmit()" class="modal-body">
+      <div class="form-field">
+        <label class="field-label">Loại bảo mật <span class="required">*</span></label>
+        <select formControlName="credentialType" class="field-select">
+          <option value="api_key">API Key (X-Api-Key)</option>
+          <option value="oauth2_client">OAuth2 Client Credentials</option>
+        </select>
+      </div>
+      <div class="form-field" style="margin-top:12px;">
+        <label class="field-label">Thời hạn hết hạn (ngày) <span class="required">*</span></label>
+        <input type="number" formControlName="expiresInDays" class="field-input" />
+      </div>
+      <div class="form-field" style="margin-top:12px;">
+        <label class="checkbox-label">
+          <input type="checkbox" formControlName="revokeExisting" />
+          <span>Vô hiệu hóa toàn bộ khóa cũ đang hoạt động</span>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button type="button" (click)="showIssueCredModal.set(false)" class="btn btn-secondary">Hủy</button>
+        <button type="submit" [disabled]="issueCredForm.invalid" class="btn btn-primary">Cấp mã khóa</button>
+      </div>
+    </form>
+  </div>
+</div>
+}
+
+<!-- Modal 4: Suspend Service (US-050) -->
+@if (showSuspendModal()) {
+<div class="modal-overlay" (click)="showSuspendModal.set(false)">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2>Tạm ngưng dịch vụ vệ tinh</h2>
+      <button (click)="showSuspendModal.set(false)" class="modal-close">×</button>
+    </div>
+    <form [formGroup]="suspendForm" (ngSubmit)="onSuspendSubmit()" class="modal-body">
+      <p style="font-size:13px; color:var(--color-gray-600); line-height:1.5;">
+        Hành động này sẽ tạm dừng chuyển giao các nhiệm vụ mới. Các task dở dang vẫn tiếp tục xử lý.
+      </p>
+      <div class="form-field" style="margin-top:12px;">
+        <label class="field-label">Lý do tạm ngưng <span class="required">*</span></label>
+        <textarea formControlName="reason" class="field-textarea" rows="3"
+          placeholder="Tối thiểu 10 ký tự..."></textarea>
+      </div>
+      <div class="form-field" style="margin-top:12px;">
+        <label class="checkbox-label">
+          <input type="checkbox" formControlName="confirm" />
+          <span>Tôi xác nhận tạm ngưng điều phối hoạt động đối với dịch vụ này</span>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button type="button" (click)="showSuspendModal.set(false)" class="btn btn-secondary">Hủy</button>
+        <button type="submit" [disabled]="suspendForm.invalid" class="btn btn-primary"
+          style="background:var(--color-warning);">Xác nhận ngưng</button>
+      </div>
+    </form>
+  </div>
+</div>
+}
+
+<!-- Modal 5: Unregister Service (US-051) - có cảnh báo Locked Jobs -->
+@if (showUnregisterModal()) {
+<div class="modal-overlay" (click)="showUnregisterModal.set(false)">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2 style="color:var(--color-error)">Hủy đăng ký / Xóa mềm dịch vụ</h2>
+      <button (click)="showUnregisterModal.set(false)" class="modal-close">×</button>
+    </div>
+    <form [formGroup]="unregisterForm" (ngSubmit)="onUnregisterSubmit()" class="modal-body">
+
+      <!-- P1 – Cảnh báo Job locked (safety guard US-051) -->
+      @if (hasLockedJobs()) {
+      <div class="state-card state-error"
+        style="margin-bottom:12px; display:flex; gap:8px; padding:12px; border-radius:8px;">
+        <div>⚠️</div>
+        <div>
+          <strong>Còn {{ lockedJobs().length }} jobs đang locked.</strong>
+          <p style="margin:2px 0 0; font-size:12px;">
+            Vui lòng terminate hoặc chờ hoàn tất trước khi xóa.
+          </p>
+        </div>
+      </div>
+      }
+
+      <p style="font-size:13px; color:var(--color-error); font-weight:600;">
+        Cảnh báo: Hành động xóa sẽ thu hồi toàn bộ API Keys và hủy kết nối Webhook/Kafka ngay lập tức.
+      </p>
+
+      <div class="form-field" style="margin-top:12px;">
+        <label class="field-label">
+          Nhập lại chính xác ID <code>{{ detail()?.name }}</code> để xác nhận
+          <span class="required">*</span>
+        </label>
+        <input type="text" formControlName="confirmId" class="field-input mono" />
+      </div>
+      <div class="form-field" style="margin-top:12px;">
+        <label class="field-label">Lý do xóa <span class="required">*</span></label>
+        <textarea formControlName="reason" class="field-textarea" rows="2"
+          placeholder="Tối thiểu 10 ký tự..."></textarea>
+      </div>
+      <div class="form-field" style="margin-top:12px;">
+        <label class="checkbox-label">
+          <input type="checkbox" formControlName="confirm" />
+          <span>Tôi chắc chắn muốn hủy đăng ký và chịu trách nhiệm về hoạt động này</span>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button type="button" (click)="showUnregisterModal.set(false)" class="btn btn-secondary">Hủy</button>
+        <button type="submit" [disabled]="unregisterForm.invalid || hasLockedJobs()" class="btn btn-danger">Xác nhận xóa
+          mềm</button>
+      </div>
+    </form>
+  </div>
+</div>
+}
+
+<!-- Modal 6: Revoke Credential (US-027) - NEW, thay confirm() -->
+@if (showRevokeCredModal()) {
+<div class="modal-overlay" (click)="showRevokeCredModal.set(false)">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2>Thu hồi API Key</h2>
+      <button (click)="showRevokeCredModal.set(false)" class="modal-close">×</button>
+    </div>
+    <form [formGroup]="revokeCredForm" (ngSubmit)="onRevokeCredSubmit()" class="modal-body">
+
+      <!-- P1 – Cảnh báo credential cuối cùng -->
+      @if (isLastCredential()) {
+      <div class="state-card state-error" style="margin-bottom:12px; padding:12px; border-radius:8px;">
+        ⚠️ Chú ý: Đây là API Key hoạt động cuối cùng của dịch vụ này.
+        Thu hồi khóa này sẽ đưa trạng thái Service về <strong>Inactive</strong>.
+      </div>
+      }
+
+      <div class="form-field">
+        <label class="field-label">Lý do thu hồi <span class="required">*</span></label>
+        <textarea formControlName="reason" rows="3" class="field-textarea"
+          placeholder="Tối thiểu 10 ký tự..."></textarea>
+      </div>
+      <div class="form-field" style="margin-top:12px;">
+        <label class="checkbox-label">
+          <input type="checkbox" formControlName="confirm" />
+          <span>Tôi xác nhận muốn vô hiệu hóa vĩnh viễn khóa truy cập này</span>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button type="button" (click)="showRevokeCredModal.set(false)" class="btn btn-secondary">Hủy</button>
+        <button type="submit" [disabled]="revokeCredForm.invalid" class="btn btn-danger">Thu hồi</button>
+      </div>
+    </form>
+  </div>
+</div>
+}

@@ -9,6 +9,9 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 
+import com.yourplatform.core.integration.dto.ServiceLookupResponse;
+
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -22,10 +25,13 @@ public class ServiceRepositoryImpl implements ServiceRepositoryCustom {
     private EntityManager entityManager;
 
     @Override
-    public Page<ServiceEntity> searchServices(UUID environmentId, String status, UUID ownerTeamId, Set<UUID> scopeTeamIds, Pageable pageable) {
+    public Page<ServiceEntity> searchServices(UUID environmentId, String status, UUID ownerTeamId,
+            Set<UUID> scopeTeamIds, Pageable pageable) {
         // Step 1: build the dynamic filter JPQL
-        StringBuilder jpql = new StringBuilder("SELECT s FROM ServiceEntity s WHERE s.environmentId = :environmentId AND s.deletedAt IS NULL");
-        StringBuilder countJpql = new StringBuilder("SELECT COUNT(s) FROM ServiceEntity s WHERE s.environmentId = :environmentId AND s.deletedAt IS NULL");
+        StringBuilder jpql = new StringBuilder(
+                "SELECT s FROM ServiceEntity s WHERE s.environmentId = :environmentId AND s.deletedAt IS NULL");
+        StringBuilder countJpql = new StringBuilder(
+                "SELECT COUNT(s) FROM ServiceEntity s WHERE s.environmentId = :environmentId AND s.deletedAt IS NULL");
         if (scopeTeamIds != null) {
             jpql.append(" AND s.ownerTeamId IN :scopeTeamIds");
             countJpql.append(" AND s.ownerTeamId IN :scopeTeamIds");
@@ -61,5 +67,36 @@ public class ServiceRepositoryImpl implements ServiceRepositoryCustom {
         List<ServiceEntity> content = query.getResultList();
         long total = countQuery.getSingleResult();
         return new PageImpl<>(content, pageable, total);
+    }
+
+    @Override
+    public List<ServiceLookupResponse> lookupActiveServices(UUID environmentId, Set<UUID> scopeTeamIds, int limit) {
+        StringBuilder jpql = new StringBuilder(
+                "SELECT s.id, s.name, s.displayName FROM ServiceEntity s " +
+                        "WHERE s.environmentId = :envId AND s.status = 'active' AND s.deletedAt IS NULL");
+
+        if (scopeTeamIds != null) {
+            jpql.append(" AND s.ownerTeamId IN :scopeTeamIds");
+        }
+        jpql.append(" ORDER BY s.displayName ASC");
+
+        var query = entityManager.createQuery(jpql.toString(), Object[].class)
+                .setParameter("envId", environmentId);
+
+        if (scopeTeamIds != null) {
+            query.setParameter("scopeTeamIds", scopeTeamIds.isEmpty() ? List.of(UUID.randomUUID()) : scopeTeamIds);
+        }
+
+        query.setMaxResults(limit);
+
+        List<Object[]> rows = query.getResultList();
+        List<ServiceLookupResponse> result = new ArrayList<>();
+        for (Object[] row : rows) {
+            result.add(new ServiceLookupResponse(
+                    (UUID) row[0],
+                    (String) row[1],
+                    (String) row[2]));
+        }
+        return result;
     }
 }

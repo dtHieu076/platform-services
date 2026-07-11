@@ -1,0 +1,11 @@
+@use "../../styles" as pd;
+
+:host {
+    display: inline-flex;
+}
+
+.pd-tag-badge {
+    @include pd.badge-base;
+    background: var(--pd-color-badge-tag-bg);
+    color: var(--pd-color-badge-tag-fg);
+}

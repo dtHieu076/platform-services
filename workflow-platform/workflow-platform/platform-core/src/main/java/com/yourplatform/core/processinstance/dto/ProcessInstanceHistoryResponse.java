@@ -1,7 +1,7 @@
 package com.yourplatform.core.processinstance.dto;
 
 import lombok.*;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -13,8 +13,8 @@ public class ProcessInstanceHistoryResponse {
     private UUID instanceId;
     private String processKey;
     private String businessKey;
-    private OffsetDateTime startTime;
-    private OffsetDateTime endTime;
+    private Instant startTime;
+    private Instant endTime;
     private String status;
     private List<ElementHistoryItem> elementHistory;
     private List<VariableHistoryItem> variableHistory;
@@ -31,8 +31,8 @@ public class ProcessInstanceHistoryResponse {
         private String elementName;
         private String elementType;
         private String state;
-        private OffsetDateTime enteredAt;
-        private OffsetDateTime exitedAt;
+        private Instant enteredAt;
+        private Instant exitedAt;
         private String assigneeServiceName;
     }
 
@@ -46,7 +46,7 @@ public class ProcessInstanceHistoryResponse {
         private Object newValue;
         private String changeReason;
         private String changedBy;
-        private OffsetDateTime changedAt;
+        private Instant changedAt;
     }
 
     @Data
@@ -59,7 +59,7 @@ public class ProcessInstanceHistoryResponse {
         private String incidentMessage;
         private String status;
         private Integer retryAttempts;
-        private OffsetDateTime resolvedAt;
+        private Instant resolvedAt;
         private String resolutionNote;
     }
 
@@ -71,7 +71,7 @@ public class ProcessInstanceHistoryResponse {
         private String action;
         private String description;
         private String performedBy;
-        private OffsetDateTime performedAt;
+        private Instant performedAt;
         private String reason;
     }
 }

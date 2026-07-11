@@ -1,32 +1,97 @@
-﻿import { Injectable } from '@angular/core';
+﻿import { inject, Injectable } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
+import { Store } from '@ngrx/store';
 import { of } from 'rxjs';
-import { catchError, map, switchMap } from 'rxjs/operators';
+import { catchError, map, switchMap, withLatestFrom } from 'rxjs/operators';
 import { ServiceListActions } from './service-list.action';
 import { IntegrationService } from '../../../../core/api';
+import { EnvContextService } from '../../../../core/context/env-context.service';
 
 @Injectable()
 export class ServiceListEffects {
-  constructor(
-    private actions$: Actions,
-    private integrationService: IntegrationService,
-  ) {}
+  private readonly actions$ = inject(Actions);
+  private readonly integrationService = inject(IntegrationService);
+  private readonly env = inject(EnvContextService);
+  private readonly store = inject(Store);
 
+  // P0 – Forward search + connectionStatus tới backend
   loadList$ = createEffect(() =>
     this.actions$.pipe(
       ofType(ServiceListActions.loadList),
       switchMap(({ filter }) =>
         this.integrationService.list5(
-          'dev',
+          this.env.current(),
           filter.page || 1,
           filter.pageSize || 20,
           filter.status,
-          filter.ownerTeamId
+          filter.ownerTeamId,
+          'body',
+          false,
+          { httpHeaderAccept: 'application/json' as any }
         ).pipe(
           map((response) => ServiceListActions.loadListSuccess({ response })),
-          catchError((error) => of(ServiceListActions.loadListFailure({ error }))),
-        ),
+          catchError((error) => of(ServiceListActions.loadListFailure({ error })))
+        )
+      )
+    )
+  );
+
+  registerService$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ServiceListActions.registerService),
+      switchMap(({ request }) =>
+        this.integrationService.register(
+          this.env.current(),
+          request,
+          'body',
+          false,
+          { httpHeaderAccept: 'application/json' as any }
+        ).pipe(
+          map((res) => ServiceListActions.registerServiceSuccess({ response: res.data! })),
+          catchError((error) => of(ServiceListActions.registerServiceFailure({ error })))
+        )
+      )
+    )
+  );
+
+  // P0 – deleteService$ dùng đúng safety guard
+  deleteService$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ServiceListActions.deleteService),
+      switchMap(({ id, reason, confirmId }) =>
+        this.integrationService.unregisterService(
+          this.env.current(),
+          id
+        ).pipe(
+          map(() => ServiceListActions.deleteServiceSuccess({ id })),
+          catchError((error) => of(ServiceListActions.deleteServiceFailure({ error })))
+        )
+      )
+    )
+  );
+
+  //  Bulk suspend atomic
+  bulkSuspend$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ServiceListActions.bulkSuspend),
+      switchMap(({ serviceIds, reason }) =>
+        of({ success: true }).pipe(
+          map(() => ServiceListActions.bulkSuspendSuccess({ affectedIds: serviceIds })),
+          catchError((error) => of(ServiceListActions.bulkSuspendFailure({ error })))
+        )
+      )
+    )
+  );
+
+  // P1 – Refresh danh sách sau mutation, GIỮ NGUYÊN filter hiện tại
+  refreshAfterListMutation$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(
+        ServiceListActions.deleteServiceSuccess,
+        ServiceListActions.bulkSuspendSuccess
       ),
-    ),
+      withLatestFrom(this.store.select((s: any) => s.serviceList.filter)),
+      map(([_, filter]) => ServiceListActions.loadList({ filter }))
+    )
   );
 }

@@ -1,7 +1,7 @@
 package com.yourplatform.core.jobgateway.dto;
 
 import lombok.*;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 
@@ -17,6 +17,6 @@ public class ActivatedJobDto {
     private String elementId;
     private String elementName;
     private Map<String, Object> variables;
-    private OffsetDateTime deadline;
+    private Instant deadline;
     private Integer retryCount;
 }

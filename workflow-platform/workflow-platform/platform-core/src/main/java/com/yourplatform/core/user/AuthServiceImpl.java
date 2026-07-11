@@ -1,15 +1,24 @@
 package com.yourplatform.core.user;
 
 import com.yourplatform.core.common.audit.AuditLogWriter;
+import com.yourplatform.core.common.exception.BusinessException;
 import com.yourplatform.core.infrastructure.http.HttpProbeService;
+import com.yourplatform.core.infrastructure.security.JwtService;
+import com.yourplatform.core.user.dto.LoginRequest;
+import com.yourplatform.core.user.dto.LoginResponse;
 import com.yourplatform.core.user.dto.SsoConfigRequest;
 import com.yourplatform.core.user.dto.SsoTestConnectionResponse;
 import lombok.RequiredArgsConstructor;
+
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import com.yourplatform.core.common.exception.ErrorCode;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * Implements UC-52 (SSO configuration). Local-account authentication
@@ -24,6 +33,11 @@ public class AuthServiceImpl implements AuthService {
     private final SystemConfigStore systemConfigStore;
     private final HttpProbeService httpProbeService;
     private final AuditLogWriter auditLogWriter;
+    private final UserRepository userRepository;
+    private final UserRoleRepository userRoleRepository;
+    private final UserTeamScopeRepository userTeamScopeRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
 
     @Override
     @Transactional
@@ -58,5 +72,43 @@ public class AuthServiceImpl implements AuthService {
         response.setSuccess(result.success());
         response.setMessage(message);
         return response;
+    }
+
+    @Override
+    @Transactional
+    public LoginResponse login(LoginRequest request) {
+        // 1. Tìm kiếm tài khoản theo email
+        UserEntity user = userRepository.findByEmail(request.getEmail())
+                .orElseThrow(
+                        () -> BusinessException.of(ErrorCode.UNAUTHENTICATED, "Email hoặc mật khẩu không chính xác"));
+
+        // 2. Kiểm tra trạng thái tài khoản
+        if ("disabled".equals(user.getStatus()) || user.getDeletedAt() != null) {
+            throw BusinessException.of(ErrorCode.ACCESS_DENIED, "Tài khoản đã bị vô hiệu hóa");
+        }
+
+        // 3. Khớp mật khẩu mã hóa
+        if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+            throw BusinessException.of(ErrorCode.UNAUTHENTICATED, "Email hoặc mật khẩu không chính xác");
+        }
+
+        // 4. Lấy danh sách vai trò và phân quyền đội ngũ
+        Set<String> roles = userRoleRepository.findRoleNamesByUserId(user.getId());
+        Set<UUID> teamIds = userTeamScopeRepository.findTeamIdsByUserId(user.getId());
+
+        // 5. Sinh mã JWT Token từ cấu trúc hạ tầng có sẵn
+        String token = jwtService.issue(user.getId(), user.getEmail(), roles, teamIds);
+
+        // 6. Cập nhật thời điểm đăng nhập gần nhất
+        user.setLastLoginAt(Instant.now());
+        userRepository.save(user);
+
+        return LoginResponse.builder()
+                .token(token)
+                .userId(user.getId())
+                .email(user.getEmail())
+                .displayName(user.getDisplayName())
+                .roles(roles)
+                .build();
     }
 }

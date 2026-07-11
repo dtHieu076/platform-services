@@ -1,0 +1,6 @@
+<pd-modal-shell [title]="'processDefinition.modal.bpmnViewer.title' | translate:{ version: version() }"
+    [translateTitle]="false" size="xl" (close)="close.emit()">
+    <div class="pd-version-viewer__canvas">
+        <pd-bpmn-viewer-panel [xml]="xml()" [loading]="loading()" height="full" [bordered]="false" />
+    </div>
+</pd-modal-shell>

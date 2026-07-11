@@ -1,7 +1,7 @@
 package com.yourplatform.core.job.dto;
 
 import lombok.*;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 @Data
@@ -19,11 +19,11 @@ public class JobResponse {
     private String elementName;
     private String status;
     private String lockedByServiceName;
-    private OffsetDateTime lockExpiryTime;
+    private Instant lockExpiryTime;
     private Integer retryCount;
     private Integer retryRemaining;
     private Integer processingDurationMs;
     private String errorMessage;
-    private OffsetDateTime createdAt;
-    private OffsetDateTime completedAt;
+    private Instant createdAt;
+    private Instant completedAt;
 }

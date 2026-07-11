@@ -1,3 +1,157 @@
-﻿<div class="topic-list-container">
-  <h2>topic-list Works!</h2>
+﻿<div class="topic-container">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Topics (Job Types)</h1>
+      <p class="page-subtitle">Danh sách job type được sinh tự động khi deploy BPMN, cấu hình chính sách retry &amp;
+        timeout</p>
+    </div>
+    <div>
+      <button (click)="onRefresh()" class="btn btn-secondary">Làm mới</button>
+    </div>
+  </div>
+
+  <!-- Filter -->
+  <div class="table-card" style="padding: 16px; margin-bottom: 16px; display: flex; gap: 12px; flex-wrap: wrap;">
+    <div style="flex: 1; min-width: 240px;">
+      <input type="text" class="field-input" placeholder="Tìm theo tên topic..." [ngModel]="searchTerm()"
+        (ngModelChange)="searchTerm.set($event)" (keyup.enter)="onSearch()" />
+    </div>
+    <button (click)="onSearch()" class="btn btn-primary">Tìm kiếm</button>
+  </div>
+
+  @if (status() === 'loading') {
+  <div class="loading-state">
+    <div class="spinner"></div>
+    <p>Đang tải topics...</p>
+  </div>
+  }
+
+  @if (status() === 'succeeded' && items().length === 0) {
+  <div class="empty-state">
+    <h3>Không có topic nào</h3>
+    <p>Deploy BPMN có Service Task để tạo topic tự động</p>
+  </div>
+  }
+
+  @if (status() === 'succeeded' && items().length > 0) {
+  <div class="table-card">
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Tên topic</th>
+            <th>Mô tả</th>
+            <th>Team sở hữu</th>
+            <th>Lock timeout</th>
+            <th>Retry tối đa</th>
+            <th>Sử dụng bởi</th>
+            <th class="text-right">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (topic of items(); track topic.id) {
+          <tr>
+            <td><span style="font-weight: 600; color: #111827;">{{ topic.name }}</span></td>
+            <td>
+              <span style="font-size: 13px; color: #4b5563;">
+                {{ topic.description || '—' }}
+              </span>
+            </td>
+            <td>
+              @if (topic.ownerTeamName) {
+              <span style="font-size: 13px;">{{ topic.ownerTeamName }}</span>
+              } @else {
+              <span class="status-badge" style="background: #fef3c7; color: #92400e;">⚠️ Chưa gán</span>
+              }
+            </td>
+            <td><span style="font-size: 13px;">{{ (topic.lockTimeoutMs || 0) / 1000 }}s</span></td>
+            <td><span style="font-size: 13px;">{{ topic.retryMaxCount ?? 3 }}</span></td>
+            <td><span style="font-size: 13px;">{{ topic.usedByProcessCount || 0 }} process</span></td>
+            <td class="text-right">
+              <button class="btn btn-secondary" style="padding: 4px 12px; font-size: 12px;"
+                [disabled]="getRowStatus(topic.id!) === 'loading'" (click)="openConfigModal(topic)">
+                Cấu hình
+              </button>
+            </td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (pagination(); as p) {
+    <div
+      style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-top: 1px solid #e5e7eb;">
+      <span style="font-size: 13px; color: #6b7280;">
+        Trang {{ p.page }} / {{ p.totalPages }} · Tổng {{ p.totalItems }} topic
+      </span>
+      <div style="display: flex; gap: 8px;">
+        <button class="btn btn-secondary" [disabled]="p.page! <= 1" (click)="onPageChange(p.page! - 1)"
+          style="padding: 6px 14px; font-size: 13px;">← Trước</button>
+        <button class="btn btn-secondary" [disabled]="p.page! >= p.totalPages!" (click)="onPageChange(p.page! + 1)"
+          style="padding: 6px 14px; font-size: 13px;">Sau →</button>
+      </div>
+    </div>
+    }
+  </div>
+  }
 </div>
+
+<!-- Config Modal -->
+@if (showConfigModal() && editingTopic(); as topic) {
+<div class="modal-overlay" (click)="closeConfigModal()">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2>Cấu hình topic: {{ topic.name }}</h2>
+      <button (click)="closeConfigModal()" class="modal-close">×</button>
+    </div>
+    <form [formGroup]="configForm" (ngSubmit)="onSubmitConfig()" class="modal-body">
+      <p style="font-size: 13px; color: #6b7280; margin: 0 0 16px;">
+        Chính sách chỉ áp dụng cho job phát sinh sau thời điểm lưu. Job đang pending/locked giữ nguyên policy cũ.
+      </p>
+
+      <div class="form-grid-2">
+        <div class="form-field">
+          <label class="field-label">Lock timeout (ms) <span class="required">*</span></label>
+          <input type="number" formControlName="lockTimeoutMs" class="field-input" />
+        </div>
+        <div class="form-field">
+          <label class="field-label">Số lần retry tối đa <span class="required">*</span></label>
+          <input type="number" formControlName="retryMaxCount" class="field-input" />
+        </div>
+      </div>
+
+      <div class="form-field" style="margin-top: 12px;">
+        <label class="field-label">Chiến lược backoff <span class="required">*</span></label>
+        <select formControlName="retryBackoffStrategy" class="field-select">
+          <option value="fixed">Fixed (thời gian cố định)</option>
+          <option value="exponential">Exponential (tăng dần)</option>
+        </select>
+      </div>
+
+      <div class="form-grid-2" style="margin-top: 12px;">
+        <div class="form-field">
+          <label class="field-label">Retry initial interval (ms) <span class="required">*</span></label>
+          <input type="number" formControlName="retryInitialIntervalMs" class="field-input" />
+        </div>
+        <div class="form-field">
+          <label class="field-label">Retry max interval (ms)</label>
+          <input type="number" formControlName="retryMaxIntervalMs" class="field-input" />
+        </div>
+      </div>
+
+      @if (configForm.value.retryBackoffStrategy === 'exponential') {
+      <div class="form-field" style="margin-top: 12px;">
+        <label class="field-label">Hệ số nhân <span class="required">*</span></label>
+        <input type="number" formControlName="retryBackoffMultiplier" class="field-input" step="0.1" />
+      </div>
+      }
+
+      <div class="modal-actions">
+        <button type="button" (click)="closeConfigModal()" class="btn btn-secondary">Hủy</button>
+        <button type="submit" [disabled]="configForm.invalid" class="btn btn-primary">Lưu cấu hình</button>
+      </div>
+    </form>
+  </div>
+</div>
+}

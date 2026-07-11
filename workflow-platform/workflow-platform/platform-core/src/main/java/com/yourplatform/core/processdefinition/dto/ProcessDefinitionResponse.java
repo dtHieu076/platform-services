@@ -1,7 +1,7 @@
 package com.yourplatform.core.processdefinition.dto;
 
 import lombok.*;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -24,6 +24,6 @@ public class ProcessDefinitionResponse {
     private String ownerTeamName;
     private List<String> tags;
     private UUID deployedBy;
-    private OffsetDateTime deployedAt;
+    private Instant deployedAt;
     private Integer suspendedInstanceCount; // Added to resolve compiling issue
 }

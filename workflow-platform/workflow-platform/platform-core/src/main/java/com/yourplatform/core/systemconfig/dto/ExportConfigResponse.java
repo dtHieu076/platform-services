@@ -1,7 +1,7 @@
 package com.yourplatform.core.systemconfig.dto;
 
 import lombok.*;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.Map;
 
 /**
@@ -13,5 +13,5 @@ import java.util.Map;
 @AllArgsConstructor
 public class ExportConfigResponse {
     private Map<String, Object> config;
-    private OffsetDateTime exportedAt;
+    private Instant exportedAt;
 }

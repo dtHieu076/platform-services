@@ -10,7 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 
 @Slf4j
 @Component
@@ -33,8 +33,8 @@ public class IncidentRecordHandler {
             incident.setElementInstanceKey(value.path("elementInstanceKey").asLong());
             incident.setStatus("open");
 
-            // createdAt thuộc BaseEntity nên sử dụng OffsetDateTime
-            incident.setCreatedAt(OffsetDateTime.now());
+            // createdAt thuộc BaseEntity nên sử dụng Instant
+            incident.setCreatedAt(Instant.now());
 
             long processInstanceKey = value.path("processInstanceKey").asLong();
             processInstanceRepository.findByZeebeProcessInstanceKey(processInstanceKey)

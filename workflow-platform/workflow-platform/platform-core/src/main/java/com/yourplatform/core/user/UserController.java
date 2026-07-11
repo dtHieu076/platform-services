@@ -27,7 +27,8 @@ import java.util.UUID;
 
 /**
  * REST controller for User account, role and scope management.
- * Covers UC-48 (CRUD), UC-49 (RBAC) and UC-50 (team scope). Fully engine-independent.
+ * Covers UC-48 (CRUD), UC-49 (RBAC) and UC-50 (team scope). Fully
+ * engine-independent.
  */
 @RestController
 @RequestMapping("/api/v1/users")
@@ -47,17 +48,17 @@ public class UserController {
     @Operation(summary = "List users", description = "UC-48: list AdminUI user accounts")
     @GetMapping
     public ResponseEntity<PageResponse<UserResponse>> list(
-            @RequestParam(defaultValue = "1") Integer page,
-            @RequestParam(defaultValue = "20") Integer pageSize,
-            @RequestParam(required = false) String search,
-            @RequestParam(required = false) UUID teamId) {
+            @RequestParam(value = "page", defaultValue = "1") Integer page,
+            @RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize,
+            @RequestParam(value = "search", required = false) String search,
+            @RequestParam(value = "teamId", required = false) UUID teamId) {
         PageResponse<UserResponse> response = userService.list(page, pageSize, search, teamId);
         return ResponseEntity.ok(response);
     }
 
     @Operation(summary = "Get user detail", description = "UC-48: get a single user account by id")
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<UserResponse>> getById(@PathVariable UUID id) {
+    public ResponseEntity<ApiResponse<UserResponse>> getById(@PathVariable("id") UUID id) {
         UserResponse response = userService.getById(id);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
@@ -65,7 +66,7 @@ public class UserController {
     @Operation(summary = "Update a user", description = "UC-48: update user profile information")
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<UserResponse>> update(
-            @PathVariable UUID id,
+            @PathVariable("id") UUID id,
             @Valid @RequestBody UpdateUserRequest request) {
         UserResponse response = userService.update(id, request);
         return ResponseEntity.ok(ApiResponse.success(response));
@@ -73,7 +74,7 @@ public class UserController {
 
     @Operation(summary = "Delete (disable) a user", description = "UC-48: soft-delete/disable a user account")
     @DeleteMapping("/{id}")
-    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable UUID id) {
+    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable("id") UUID id) {
         userService.delete(id);
         return ResponseEntity.ok(ApiResponse.success(null));
     }
@@ -81,7 +82,7 @@ public class UserController {
     @Operation(summary = "Update user roles", description = "UC-49: assign RBAC roles to a user")
     @PutMapping("/{id}/roles")
     public ResponseEntity<ApiResponse<UserResponse>> updateRoles(
-            @PathVariable UUID id,
+            @PathVariable("id") UUID id,
             @Valid @RequestBody UpdateRolesRequest request) {
         UserResponse response = userService.updateRoles(id, request);
         return ResponseEntity.ok(ApiResponse.success(response));
@@ -90,7 +91,7 @@ public class UserController {
     @Operation(summary = "Update user team scopes", description = "UC-50: restrict a user's visibility/actions to specific team(s)")
     @PutMapping("/{id}/team-scopes")
     public ResponseEntity<ApiResponse<UserResponse>> updateTeamScopes(
-            @PathVariable UUID id,
+            @PathVariable("id") UUID id,
             @Valid @RequestBody UpdateTeamScopesRequest request) {
         UserResponse response = userService.updateTeamScopes(id, request);
         return ResponseEntity.ok(ApiResponse.success(response));

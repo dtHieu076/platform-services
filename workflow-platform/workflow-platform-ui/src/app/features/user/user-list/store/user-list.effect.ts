@@ -10,7 +10,7 @@ export class UserListEffects {
   constructor(
     private actions$: Actions,
     private userService: UserService,
-  ) {}
+  ) { }
 
   loadList$ = createEffect(() =>
     this.actions$.pipe(
@@ -41,11 +41,12 @@ export class UserListEffects {
     ),
   );
 
+  // Sửa đổi dòng 46 - 87
   updateUser$ = createEffect(() =>
     this.actions$.pipe(
       ofType(UserListActions.updateUser),
       switchMap(({ id, request }) =>
-        this.userService.update(request).pipe(
+        this.userService.update(id, request).pipe(
           map((response) => UserListActions.updateUserSuccess({ response: response.data! })),
           catchError((error) => of(UserListActions.updateUserFailure({ error }))),
         ),
@@ -57,7 +58,7 @@ export class UserListEffects {
     this.actions$.pipe(
       ofType(UserListActions.deleteUser),
       switchMap(({ id }) =>
-        this.userService.delete1().pipe(
+        this.userService.delete1(id).pipe(
           map(() => UserListActions.deleteUserSuccess({ id })),
           catchError((error) => of(UserListActions.deleteUserFailure({ error }))),
         ),
@@ -69,7 +70,7 @@ export class UserListEffects {
     this.actions$.pipe(
       ofType(UserListActions.updateRoles),
       switchMap(({ id, roles }) =>
-        this.userService.updateRoles({ roles }).pipe(
+        this.userService.updateRoles(id, { roles }).pipe(
           map((response) => UserListActions.updateRolesSuccess({ response: response.data! })),
           catchError((error) => of(UserListActions.updateRolesFailure({ error }))),
         ),
@@ -81,7 +82,7 @@ export class UserListEffects {
     this.actions$.pipe(
       ofType(UserListActions.updateTeamScopes),
       switchMap(({ id, teamIds }) =>
-        this.userService.updateTeamScopes({ teamIds }).pipe(
+        this.userService.updateTeamScopes(id, { teamIds }).pipe(
           map((response) => UserListActions.updateTeamScopesSuccess({ response: response.data! })),
           catchError((error) => of(UserListActions.updateTeamScopesFailure({ error }))),
         ),

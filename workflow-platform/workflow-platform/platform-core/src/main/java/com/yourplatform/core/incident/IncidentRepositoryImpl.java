@@ -15,7 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.*;
 
@@ -66,9 +66,9 @@ public class IncidentRepositoryImpl implements IncidentRepositoryCustom {
         dto.setStatus(entity.getStatus());
         dto.setRetryAttempts(entity.getRetryAttempts());
 
-        // Step 3: Convert Instant timestamp fields safely to OffsetDateTime
-        dto.setLastRetryAt(entity.getLastRetryAt() != null ? entity.getLastRetryAt().atOffset(ZoneOffset.UTC) : null);
-        dto.setResolvedAt(entity.getResolvedAt() != null ? entity.getResolvedAt().atOffset(ZoneOffset.UTC) : null);
+        // Step 3: Convert Instant timestamp fields safely to Instant
+        dto.setLastRetryAt(entity.getLastRetryAt() != null ? entity.getLastRetryAt() : null);
+        dto.setResolvedAt(entity.getResolvedAt() != null ? entity.getResolvedAt() : null);
 
         dto.setResolvedByName(resolver == null ? null : resolver.getDisplayName());
         dto.setResolutionNote(entity.getResolutionNote());
@@ -100,9 +100,9 @@ public class IncidentRepositoryImpl implements IncidentRepositoryCustom {
         dto.setStatus(entity.getStatus());
         dto.setRetryAttempts(entity.getRetryAttempts());
 
-        // Step 3: Map Instant timestamps to OffsetDateTime payload fields
-        dto.setLastRetryAt(entity.getLastRetryAt() != null ? entity.getLastRetryAt().atOffset(ZoneOffset.UTC) : null);
-        dto.setResolvedAt(entity.getResolvedAt() != null ? entity.getResolvedAt().atOffset(ZoneOffset.UTC) : null);
+        // Step 3: Map Instant timestamps to Instant payload fields
+        dto.setLastRetryAt(entity.getLastRetryAt() != null ? entity.getLastRetryAt() : null);
+        dto.setResolvedAt(entity.getResolvedAt() != null ? entity.getResolvedAt() : null);
 
         dto.setResolvedByName(resolver == null ? null : resolver.getDisplayName());
         dto.setResolutionNote(entity.getResolutionNote());
@@ -203,7 +203,7 @@ public class IncidentRepositoryImpl implements IncidentRepositoryCustom {
     }
 
     @Override
-    public long countForExport(UUID environmentId, UUID processDefinitionId, OffsetDateTime from, OffsetDateTime to) {
+    public long countForExport(UUID environmentId, UUID processDefinitionId, Instant from, Instant to) {
         // Step 6: Count total incidents matching query parameters for export scope
         // evaluation
         StringBuilder jpql = new StringBuilder(
@@ -228,7 +228,7 @@ public class IncidentRepositoryImpl implements IncidentRepositoryCustom {
 
     @Override
     public List<Map<String, Object>> fetchRowsForExport(UUID environmentId, UUID processDefinitionId,
-            OffsetDateTime from, OffsetDateTime to) {
+            Instant from, Instant to) {
         // Step 7: Retrieve structured incident logs directly formatted for tabular data
         // serialization
         StringBuilder jpql = new StringBuilder(

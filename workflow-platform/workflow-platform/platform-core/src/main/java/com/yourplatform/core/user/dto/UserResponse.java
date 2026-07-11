@@ -1,7 +1,7 @@
 package com.yourplatform.core.user.dto;
 
 import lombok.*;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -16,6 +16,6 @@ public class UserResponse {
     private List<String> roles;
     private List<UUID> teamScopeIds;
     private Boolean disabled;
-    private OffsetDateTime createdAt;
-    private OffsetDateTime updatedAt;
+    private Instant createdAt;
+    private Instant updatedAt;
 }

@@ -10,13 +10,14 @@ export class BackgroundJobEffects {
   constructor(
     private actions$: Actions,
     private backgroundJobService: BackgroundJobService,
-  ) {}
+  ) { }
 
+  // Sửa đổi dòng 18 - 20
   loadJob$ = createEffect(() =>
     this.actions$.pipe(
       ofType(BackgroundJobActions.loadJob),
       switchMap(({ id }) =>
-        this.backgroundJobService.getById6().pipe(
+        this.backgroundJobService.getById7(id).pipe(
           map((response) => BackgroundJobActions.loadJobSuccess({ response: response.data! })),
           catchError((error) => of(BackgroundJobActions.loadJobFailure({ error }))),
         ),

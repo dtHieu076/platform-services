@@ -3,7 +3,7 @@ package com.yourplatform.core.infrastructure.sync;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 
 @Service
 @RequiredArgsConstructor
@@ -22,7 +22,7 @@ public class SyncCheckpointService {
                 });
 
         checkpoint.setLastRecordPosition(position);
-        checkpoint.setLastProcessedAt(OffsetDateTime.now());
+        checkpoint.setLastProcessedAt(Instant.now());
         checkpointRepository.save(checkpoint);
     }
 }

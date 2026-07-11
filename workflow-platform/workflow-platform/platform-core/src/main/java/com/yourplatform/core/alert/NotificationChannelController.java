@@ -46,9 +46,10 @@ public class NotificationChannelController {
     @GetMapping
     public ResponseEntity<PageResponse<NotificationChannelResponse>> list(
             @RequestHeader("X-Environment") String environment,
-            @RequestParam(defaultValue = "1") Integer page,
-            @RequestParam(defaultValue = "20") Integer pageSize) {
-        PageResponse<NotificationChannelResponse> response = notificationChannelService.list(environment, page, pageSize);
+            @RequestParam(value = "page", defaultValue = "1") Integer page,
+            @RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize) {
+        PageResponse<NotificationChannelResponse> response = notificationChannelService.list(environment, page,
+                pageSize);
         return ResponseEntity.ok(response);
     }
 
@@ -56,7 +57,7 @@ public class NotificationChannelController {
     @PostMapping("/{id}/test")
     public ResponseEntity<ApiResponse<Map<String, Object>>> test(
             @RequestHeader("X-Environment") String environment,
-            @PathVariable UUID id) {
+            @PathVariable("id") UUID id) {
         Map<String, Object> response = notificationChannelService.test(environment, id);
         return ResponseEntity.ok(ApiResponse.success(response));
     }

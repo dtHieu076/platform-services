@@ -1,7 +1,7 @@
 package com.yourplatform.core.user.dto;
 
 import lombok.*;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 @Data
@@ -13,5 +13,5 @@ public class TeamResponse {
     private String name;
     private String displayName;
     private String description;
-    private OffsetDateTime createdAt;
+    private Instant createdAt;
 }

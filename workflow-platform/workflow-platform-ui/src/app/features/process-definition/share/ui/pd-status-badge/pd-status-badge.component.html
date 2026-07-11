@@ -1,0 +1,8 @@
+<span class="pd-status-badge" [attr.data-status]="status()"
+    [attr.aria-label]="'processDefinition.status.' + status() | translate">
+    @if (showLabel()) {
+    {{ 'processDefinition.status.' + status() | translate }}
+    } @else {
+    <span class="pd-status-badge__dot" aria-hidden="true"></span>
+    }
+</span>

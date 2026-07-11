@@ -9,7 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -90,7 +90,7 @@ public class ProcessInstanceRepositoryImpl implements ProcessInstanceRepositoryC
     @Override
     @SuppressWarnings("unchecked")
     public List<ProcessPerformanceResponse> computeProcessPerformance(UUID environmentId, UUID processDefinitionId,
-            OffsetDateTime from, OffsetDateTime to) {
+            Instant from, Instant to) {
         // Step 1: build the aggregation JPQL, optionally scoped to a single process
         // definition
         StringBuilder jpql = new StringBuilder(
@@ -141,7 +141,7 @@ public class ProcessInstanceRepositoryImpl implements ProcessInstanceRepositoryC
     }
 
     @Override
-    public long countForExport(UUID environmentId, UUID processDefinitionId, OffsetDateTime from, OffsetDateTime to) {
+    public long countForExport(UUID environmentId, UUID processDefinitionId, Instant from, Instant to) {
         StringBuilder jpql = new StringBuilder(
                 "SELECT COUNT(pi) FROM ProcessInstanceEntity pi WHERE pi.environmentId = :environmentId");
         if (processDefinitionId != null)
@@ -163,7 +163,7 @@ public class ProcessInstanceRepositoryImpl implements ProcessInstanceRepositoryC
 
     @Override
     public List<Map<String, Object>> fetchRowsForExport(UUID environmentId, UUID processDefinitionId,
-            OffsetDateTime from, OffsetDateTime to) {
+            Instant from, Instant to) {
         StringBuilder jpql = new StringBuilder(
                 "SELECT pi.id, pi.zeebeProcessInstanceKey, pi.processDefinitionId, pi.businessKey, pi.status, pi.startTime, pi.endTime "
                         +
@@ -199,5 +199,153 @@ public class ProcessInstanceRepositoryImpl implements ProcessInstanceRepositoryC
             rows.add(map);
         }
         return rows;
+    }
+
+    @Override
+    public List<UUID> findInstanceIdsForBulkTerminate(UUID environmentId, List<UUID> scopedProcessDefinitionIds,
+            List<String> statuses, UUID processDefinitionId, String processKey, String businessKey,
+            UUID startedByServiceId, Instant startedAfter, Instant startedBefore, Boolean hasIncident,
+            int limit) {
+
+        // Step 1: build the JPQL — only rows still terminatable (excludes
+        // completed/terminated)
+        StringBuilder jpql = new StringBuilder("SELECT pi.id FROM ProcessInstanceEntity pi ");
+        if (processKey != null) {
+            jpql.append("JOIN ProcessDefinitionEntity pd ON pd.id = pi.processDefinitionId ");
+        }
+        jpql.append("WHERE pi.environmentId = :envId ")
+                .append("  AND pi.status NOT IN ('completed', 'terminated') ");
+
+        if (scopedProcessDefinitionIds != null) {
+            jpql.append("  AND pi.processDefinitionId IN :scopedIds ");
+        }
+        if (statuses != null && !statuses.isEmpty()) {
+            jpql.append("  AND pi.status IN :statuses ");
+        }
+        if (processDefinitionId != null) {
+            jpql.append("  AND pi.processDefinitionId = :processDefinitionId ");
+        }
+        if (processKey != null) {
+            jpql.append("  AND pd.bpmnProcessId = :processKey ");
+        }
+        if (businessKey != null) {
+            jpql.append("  AND pi.businessKey = :businessKey ");
+        }
+        if (startedByServiceId != null) {
+            jpql.append("  AND pi.startedByServiceId = :startedByServiceId ");
+        }
+        if (startedAfter != null) {
+            jpql.append("  AND pi.startTime >= :startedAfter ");
+        }
+        if (startedBefore != null) {
+            jpql.append("  AND pi.startTime <= :startedBefore ");
+        }
+        if (Boolean.TRUE.equals(hasIncident)) {
+            jpql.append("  AND EXISTS (SELECT 1 FROM IncidentEntity i ")
+                    .append("             WHERE i.processInstanceId = pi.id AND i.status = 'open') ");
+        }
+
+        // Step 2: bind params
+        var query = entityManager.createQuery(jpql.toString(), UUID.class)
+                .setParameter("envId", environmentId);
+        if (scopedProcessDefinitionIds != null) {
+            // Empty scope list must yield zero rows without throwing on empty IN clause
+            query.setParameter("scopedIds",
+                    scopedProcessDefinitionIds.isEmpty() ? List.of(UUID.randomUUID()) : scopedProcessDefinitionIds);
+        }
+        if (statuses != null && !statuses.isEmpty())
+            query.setParameter("statuses", statuses);
+        if (processDefinitionId != null)
+            query.setParameter("processDefinitionId", processDefinitionId);
+        if (processKey != null)
+            query.setParameter("processKey", processKey);
+        if (businessKey != null)
+            query.setParameter("businessKey", businessKey);
+        if (startedByServiceId != null)
+            query.setParameter("startedByServiceId", startedByServiceId);
+        if (startedAfter != null)
+            query.setParameter("startedAfter", startedAfter);
+        if (startedBefore != null)
+            query.setParameter("startedBefore", startedBefore);
+
+        // Step 3: enforce safety cap
+        query.setMaxResults(limit);
+        return query.getResultList();
+    }
+
+    @Override
+    public long countForBulkTerminatePreview(UUID environmentId, List<UUID> scopedProcessDefinitionIds,
+            List<String> statuses, UUID processDefinitionId, String processKey,
+            String businessKey, UUID startedByServiceId, Instant startedAfter,
+            Instant startedBefore, Boolean hasIncident, int limit) {
+
+        StringBuilder jpql = new StringBuilder("SELECT COUNT(pi.id) FROM ProcessInstanceEntity pi ");
+        if (processKey != null) {
+            jpql.append("JOIN ProcessDefinitionEntity pd ON pd.id = pi.processDefinitionId ");
+        }
+        jpql.append("WHERE pi.environmentId = :envId ")
+                .append("  AND pi.status NOT IN ('completed', 'terminated') ");
+
+        if (scopedProcessDefinitionIds != null) {
+            jpql.append("  AND pi.processDefinitionId IN :scopedIds ");
+        }
+        if (statuses != null && !statuses.isEmpty()) {
+            jpql.append("  AND pi.status IN :statuses ");
+        }
+        if (processDefinitionId != null) {
+            jpql.append("  AND pi.processDefinitionId = :processDefinitionId ");
+        }
+        if (processKey != null) {
+            jpql.append("  AND pd.bpmnProcessId = :processKey ");
+        }
+        if (businessKey != null) {
+            jpql.append("  AND pi.businessKey = :businessKey ");
+        }
+        if (startedByServiceId != null) {
+            jpql.append("  AND pi.startedByServiceId = :startedByServiceId ");
+        }
+        if (startedAfter != null) {
+            jpql.append("  AND pi.startTime >= :startedAfter ");
+        }
+        if (startedBefore != null) {
+            jpql.append("  AND pi.startTime <= :startedBefore ");
+        }
+        if (Boolean.TRUE.equals(hasIncident)) {
+            jpql.append(
+                    "  AND EXISTS (SELECT 1 FROM IncidentEntity i WHERE i.processInstanceId = pi.id AND i.status = 'open') ");
+        }
+
+        var query = entityManager.createQuery(jpql.toString(), Long.class)
+                .setParameter("envId", environmentId);
+
+        if (scopedProcessDefinitionIds != null) {
+            query.setParameter("scopedIds", scopedProcessDefinitionIds.isEmpty()
+                    ? List.of(UUID.randomUUID())
+                    : scopedProcessDefinitionIds);
+        }
+        if (statuses != null && !statuses.isEmpty()) {
+            query.setParameter("statuses", statuses);
+        }
+        if (processDefinitionId != null) {
+            query.setParameter("processDefinitionId", processDefinitionId);
+        }
+        if (processKey != null) {
+            query.setParameter("processKey", processKey);
+        }
+        if (businessKey != null) {
+            query.setParameter("businessKey", businessKey);
+        }
+        if (startedByServiceId != null) {
+            query.setParameter("startedByServiceId", startedByServiceId);
+        }
+        if (startedAfter != null) {
+            query.setParameter("startedAfter", startedAfter);
+        }
+        if (startedBefore != null) {
+            query.setParameter("startedBefore", startedBefore);
+        }
+
+        Long total = query.getSingleResult();
+        return total != null ? Math.min(total, limit) : 0L;
     }
 }

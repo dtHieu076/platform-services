@@ -5,7 +5,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.Data;
 
-import java.time.OffsetDateTime;
+import java.time.Instant;
 
 /** JPA entity mirroring the sync_checkpoints table (DB spec section 3.12). */
 @Data
@@ -17,6 +17,6 @@ public class SyncCheckpointEntity {
     private Integer partitionId;
 
     private Long lastRecordPosition;
-    private OffsetDateTime lastProcessedAt;
+    private Instant lastProcessedAt;
     private String consumerInstance;
 }

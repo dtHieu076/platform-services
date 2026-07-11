@@ -1,7 +1,7 @@
 package com.yourplatform.core.dashboard.dto;
 
 import lombok.*;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -13,8 +13,8 @@ import java.util.UUID;
 @AllArgsConstructor
 public class ExportReportRequest {
     private String scope; // instances | incidents | jobs
-    private OffsetDateTime from;
-    private OffsetDateTime to;
+    private Instant from;
+    private Instant to;
     private String format; // csv | excel
     private UUID processDefinitionId; // Added to resolve compiling issue
 }

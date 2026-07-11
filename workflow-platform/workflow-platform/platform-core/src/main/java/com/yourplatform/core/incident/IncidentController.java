@@ -1,5 +1,7 @@
 package com.yourplatform.core.incident;
 
+import com.yourplatform.core.common.exception.BusinessException;
+import com.yourplatform.core.common.exception.ErrorCode;
 import com.yourplatform.core.common.response.ApiResponse;
 import com.yourplatform.core.common.response.PageResponse;
 import com.yourplatform.core.incident.dto.BulkRetryIncidentRequest;
@@ -21,14 +23,15 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.time.OffsetDateTime;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 
 /**
  * REST controller for Incident management.
- * Covers UC-25 -> UC-29 (list, detail, single retry, bulk retry, manual resolve).
+ * Covers UC-25 -> UC-29 (list, detail, single retry, bulk retry, manual
+ * resolve).
  */
 @RestController
 @RequestMapping("/api/v1/incidents")
@@ -42,16 +45,16 @@ public class IncidentController {
     @GetMapping
     public ResponseEntity<PageResponse<IncidentListItemResponse>> list(
             @RequestHeader("X-Environment") String environment,
-            @RequestParam(defaultValue = "1") Integer page,
-            @RequestParam(defaultValue = "20") Integer pageSize,
-            @RequestParam(defaultValue = "open") String status,
-            @RequestParam(required = false) UUID processDefinitionId,
-            @RequestParam(required = false) UUID topicId,
-            @RequestParam(required = false) String incidentType,
-            @RequestParam(required = false) OffsetDateTime createdAfter,
-            @RequestParam(required = false) OffsetDateTime createdBefore,
-            @RequestParam(defaultValue = "created_at") String sortBy,
-            @RequestParam(defaultValue = "desc") String sortDir) {
+            @RequestParam(value = "page", defaultValue = "1") Integer page,
+            @RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize,
+            @RequestParam(value = "status", defaultValue = "open") String status,
+            @RequestParam(value = "processDefinitionId", required = false) UUID processDefinitionId,
+            @RequestParam(value = "topicId", required = false) UUID topicId,
+            @RequestParam(value = "incidentType", required = false) String incidentType,
+            @RequestParam(value = "createdAfter", required = false) Instant createdAfter,
+            @RequestParam(value = "createdBefore", required = false) Instant createdBefore,
+            @RequestParam(value = "sortBy", defaultValue = "createdAt") String sortBy,
+            @RequestParam(value = "sortDir", defaultValue = "desc") String sortDir) {
         PageResponse<IncidentListItemResponse> response = incidentService.list(environment, page, pageSize, status,
                 processDefinitionId, topicId, incidentType, createdAfter, createdBefore, sortBy, sortDir);
         return ResponseEntity.ok(response);
@@ -61,7 +64,7 @@ public class IncidentController {
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<IncidentDetailResponse>> getById(
             @RequestHeader("X-Environment") String environment,
-            @PathVariable UUID id) {
+            @PathVariable("id") UUID id) {
         IncidentDetailResponse response = incidentService.getById(environment, id);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
@@ -70,7 +73,7 @@ public class IncidentController {
     @PostMapping("/{id}/retry")
     public ResponseEntity<ApiResponse<Map<String, Object>>> retry(
             @RequestHeader("X-Environment") String environment,
-            @PathVariable UUID id,
+            @PathVariable("id") UUID id,
             @Valid @RequestBody(required = false) RetryIncidentRequest request) {
         Map<String, Object> response = incidentService.retry(environment, id, request);
         return ResponseEntity.ok(ApiResponse.success(response));
@@ -89,9 +92,33 @@ public class IncidentController {
     @PostMapping("/{id}/resolve")
     public ResponseEntity<ApiResponse<IncidentDetailResponse>> resolve(
             @RequestHeader("X-Environment") String environment,
-            @PathVariable UUID id,
+            @PathVariable("id") UUID id,
             @Valid @RequestBody ResolveIncidentRequest request) {
         IncidentDetailResponse response = incidentService.resolve(environment, id, request);
         return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Add comment to incident", description = "UC-21: Thêm bình luận/ghi chú nghiệp vụ thủ công vào incident")
+    @PostMapping("/{id}/comments")
+    public ResponseEntity<ApiResponse<IncidentDetailResponse>> addComment(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable("id") UUID id,
+            @RequestBody Map<String, String> body) {
+        String content = body.get("content");
+        if (content == null || content.isBlank()) {
+            throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "Nội dung bình luận không được để trống");
+        }
+        IncidentDetailResponse response = incidentService.addComment(environment, id, content);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Delete comment from incident", description = "UC-21: Xóa bình luận nghiệp vụ thủ công")
+    @DeleteMapping("/{id}/comments/{commentId}")
+    public ResponseEntity<ApiResponse<Void>> deleteComment(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable("id") UUID id,
+            @PathVariable("commentId") UUID commentId) {
+        incidentService.deleteComment(environment, id, commentId);
+        return ResponseEntity.ok(ApiResponse.success(null));
     }
 }

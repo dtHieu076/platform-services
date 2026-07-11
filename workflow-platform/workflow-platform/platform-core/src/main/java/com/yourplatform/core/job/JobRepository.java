@@ -16,5 +16,9 @@ public interface JobRepository extends JpaRepository<JobEntity, UUID>,
 
     Optional<JobEntity> findByZeebeJobKey(long zeebeJobKey);
 
-    java.util.List<JobEntity> findByProcessInstanceIdAndStatusIn(UUID processInstanceId, java.util.List<String> statuses);
+    java.util.List<JobEntity> findByProcessInstanceIdAndStatusIn(UUID processInstanceId,
+            java.util.List<String> statuses);
+
+    // Chốt chặn bảo vệ (Safety Guard) đếm số Job đang lock của một service
+    long countByLockedByServiceIdAndStatus(UUID lockedByServiceId, String status);
 }

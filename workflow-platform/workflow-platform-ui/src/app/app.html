@@ -1,12 +1,13 @@
-<div class="layout-container">
-  <!-- Thêm Sidebar dùng chung toàn app -->
-  <app-sidebar [title]="title()" (collapsedChange)="onSidebarCollapseChange($event)">
-  </app-sidebar>
-
-  <!-- Vùng nội dung chính hiển thị các Route -->
-  <main class="layout-content" [class.expanded]="sidebarCollapsed()">
-    <div class="content-wrapper">
-      <router-outlet></router-outlet>
-    </div>
-  </main>
-</div>
+@if (isLoggedIn()) {
+  <div class="layout-container">
+    <app-sidebar [title]="title()" (collapsedChange)="onSidebarCollapseChange($event)"></app-sidebar>
+    <main class="layout-content" [class.expanded]="sidebarCollapsed()">
+      <app-topbar></app-topbar>
+      <div class="content-wrapper">
+        <router-outlet></router-outlet>
+      </div>
+    </main>
+  </div>
+} @else {
+  <router-outlet></router-outlet>
+}

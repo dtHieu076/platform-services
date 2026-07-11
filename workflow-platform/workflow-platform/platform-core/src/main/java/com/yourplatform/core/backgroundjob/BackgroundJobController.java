@@ -6,30 +6,44 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import java.util.UUID;
 
-/**
- * REST controller for polling generic background jobs.
- * Used by every API that returns 202 Accepted with a job_id: UC-10 (migrate),
- * UC-28 (bulk retry), UC-46 (config restore) and UC-58 (report export).
- */
 @RestController
 @RequestMapping("/api/v1/background-jobs")
 @RequiredArgsConstructor
-@Tag(name = "Background Job", description = "APIs for polling the status of asynchronous background jobs")
+@Tag(name = "Background Job", description = "APIs for polling and controlling asynchronous background jobs")
 public class BackgroundJobController {
 
     private final BackgroundJobService backgroundJobService;
 
-    @Operation(summary = "Get background job status", description = "Poll the status/result of an async job (queued/running/completed/failed)")
+    @Operation(summary = "Get background job status", description = "Poll the status/result of an async job")
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<BackgroundJobResponse>> getById(@PathVariable UUID id) {
+    public ResponseEntity<ApiResponse<BackgroundJobResponse>> getById(@PathVariable("id") UUID id) {
         BackgroundJobResponse response = backgroundJobService.getById(id);
         return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Cancel a background job", description = "US-E1-011 Scenario 2: Hủy bỏ một tác vụ nền đang xếp hàng (queued)")
+    @PostMapping("/{id}/cancel")
+    @PreAuthorize("hasAnyRole('ROLE_PLATFORM_ADMIN', 'ROLE_PROCESS_OWNER')")
+    public ResponseEntity<ApiResponse<Void>> cancel(@PathVariable("id") UUID id) {
+        backgroundJobService.cancel(id);
+        return ResponseEntity.ok(ApiResponse.success(null));
+    }
+
+    @Operation(summary = "Tải file log xử lý chi tiết của Bulk Job", description = "API 7: Stream file CSV danh sách kết quả thực thi chi tiết của từng thực thể")
+    @GetMapping("/{id}/log.csv")
+    public ResponseEntity<StreamingResponseBody> downloadJobLog(@PathVariable("id") UUID id) {
+        StreamingResponseBody responseBody = backgroundJobService.getJobLogCsvStream(id);
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"bulk-job-log-" + id + ".csv\"")
+                .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
+                .body(responseBody);
     }
 }

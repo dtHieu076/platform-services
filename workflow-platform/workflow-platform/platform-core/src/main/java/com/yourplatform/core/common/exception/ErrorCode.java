@@ -2,12 +2,6 @@ package com.yourplatform.core.common.exception;
 
 import org.springframework.http.HttpStatus;
 
-/**
- * Central registry of every business error code used across the platform.
- * Each code carries the HTTP status it must be translated to by
- * {@link GlobalExceptionHandler}. Keep this enum as the single source of
- * truth â€” do not hardcode HTTP status codes anywhere else in the codebase.
- */
 public enum ErrorCode {
 
     // ---------- Process Definition ----------
@@ -23,6 +17,7 @@ public enum ErrorCode {
     MIGRATION_MAPPING_INCOMPLETE(HttpStatus.UNPROCESSABLE_ENTITY),
     VERSION_NOT_FOUND(HttpStatus.NOT_FOUND),
     TEAM_NOT_FOUND(HttpStatus.NOT_FOUND),
+    UNARCHIVE_GRACE_PERIOD_EXCEEDED(HttpStatus.UNPROCESSABLE_ENTITY),
 
     // ---------- Process Instance ----------
     INSTANCE_NOT_FOUND(HttpStatus.NOT_FOUND),

@@ -3,37 +3,57 @@ package com.yourplatform.core.processdefinition;
 import com.yourplatform.core.backgroundjob.BackgroundJobEntity;
 import com.yourplatform.core.backgroundjob.BackgroundJobRepository;
 import com.yourplatform.core.backgroundjob.dto.BackgroundJobResponse;
+import com.yourplatform.core.common.audit.AuditLogWriter;
+import com.yourplatform.core.common.environment.EnvironmentResolver;
 import com.yourplatform.core.common.exception.BusinessException;
 import com.yourplatform.core.common.exception.ErrorCode;
 import com.yourplatform.core.common.response.PageResponse;
 import com.yourplatform.core.common.scope.ScopeGuard;
+import com.yourplatform.core.infrastructure.security.AuthContextService;
 import com.yourplatform.core.infrastructure.security.CurrentUser;
 import com.yourplatform.core.infrastructure.zeebe.ZeebeCommandService;
 import com.yourplatform.core.infrastructure.zeebe.dto.DeployResult;
+import com.yourplatform.core.integration.ServiceEntity;
+import com.yourplatform.core.integration.ServiceRepository;
+import com.yourplatform.core.integration.ServiceTopicPermissionRepository;
 import com.yourplatform.core.processdefinition.dto.*;
 import com.yourplatform.core.processinstance.ProcessInstanceElementRepository;
+import com.yourplatform.core.topic.TopicEntity;
+import com.yourplatform.core.topic.TopicRepository;
 import com.yourplatform.core.user.TeamEntity;
 import com.yourplatform.core.user.TeamRepository;
 import com.yourplatform.core.user.UserEntity;
 import com.yourplatform.core.user.UserRepository;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.yourplatform.core.common.environment.EnvironmentResolver;
-import java.time.ZoneOffset;
+import org.springframework.web.multipart.MultipartFile;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
+
+import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.transform.OutputKeys;
+import javax.xml.transform.Transformer;
+import javax.xml.transform.TransformerFactory;
+import javax.xml.transform.dom.DOMSource;
+import javax.xml.transform.stream.StreamResult;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.security.MessageDigest;
+import java.time.Duration;
 import java.time.Instant;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.*;
 import java.util.stream.Collectors;
-import org.springframework.web.multipart.MultipartFile;
+import com.yourplatform.core.infrastructure.redis.CacheService;
 
-/**
- * Service implementation for managing process definitions.
- */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ProcessDefinitionServiceImpl implements ProcessDefinitionService {
@@ -41,50 +61,47 @@ public class ProcessDefinitionServiceImpl implements ProcessDefinitionService {
     private final ProcessDefinitionRepository processDefinitionRepository;
     private final ProcessDefinitionVersionRepository versionRepository;
     private final ProcessTagRepository tagRepository;
+    private final TagMasterRepository tagMasterRepository;
     private final ProcessInstanceElementRepository elementRepository;
     private final TeamRepository teamRepository;
     private final UserRepository userRepository;
     private final BackgroundJobRepository backgroundJobRepository;
-
+    private final TopicRepository topicRepository;
+    private final ServiceTopicPermissionRepository serviceTopicPermissionRepository;
     private final ZeebeCommandService zeebeCommandService;
     private final EnvironmentResolver environmentResolver;
     private final ScopeGuard scopeGuard;
-    private final com.yourplatform.core.infrastructure.security.AuthContextService authContextService;
-    private final com.yourplatform.core.common.audit.AuditLogWriter auditLogWriter;
+    private final AuthContextService authContextService;
+    private final AuditLogWriter auditLogWriter;
     private final EntityManager entityManager;
+    private final CacheService cacheService;
 
     @Override
     @Transactional
     public ProcessDefinitionResponse deploy(String environment, MultipartFile file,
             DeployProcessDefinitionRequest request) {
         UUID environmentId = resolveEnvironmentId(environment);
-
-        // Step 1: Validate file extension
-        String filename = file.getOriginalFilename();
-        if (filename == null || !filename.toLowerCase().endsWith(".bpmn")) {
-            throw BusinessException.of(ErrorCode.BPMN_INVALID_SYNTAX, "File must have a .bpmn extension");
+        validateBpmnFileExtension(file);
+        if (request == null || request.getOwnerTeamId() == null) {
+            throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "Owner team ID is required");
         }
-
-        // Step 2: Parse XML bytes
         byte[] fileBytes = readAllBytes(file);
-        org.w3c.dom.Document document = parseXml(fileBytes);
+        Document document = parseXml(fileBytes);
         String bpmnProcessId = extractBpmnProcessId(document);
         List<String> jobTypes = extractServiceTaskJobTypes(document);
 
-        // Step 3: Enforce ownership team consistency checks
+        // Kiểm tra độc quyền quy trình xuyên team
         Optional<ProcessDefinitionEntity> existing = processDefinitionRepository
                 .findByEnvironmentIdAndBpmnProcessIdAndArchivedAtIsNull(environmentId, bpmnProcessId);
         if (existing.isPresent() && !existing.get().getOwnerTeamId().equals(request.getOwnerTeamId())) {
             throw BusinessException.of(ErrorCode.PROCESS_KEY_OWNER_CONFLICT,
                     "bpmn_process_id already belongs to a different team");
         }
-        TeamEntity ownerTeam = teamRepository.findById(request.getOwnerTeamId())
+        teamRepository.findById(request.getOwnerTeamId())
                 .orElseThrow(() -> BusinessException.of(ErrorCode.TEAM_NOT_FOUND));
 
-        // Step 4: Dispatch DeployResourceCommand
-        DeployResult deployResult = zeebeCommandService.deployResource(fileBytes, filename);
+        DeployResult deployResult = zeebeCommandService.deployResource(fileBytes, file.getOriginalFilename());
 
-        // Step 5: Upsert the parent process definition entity
         ProcessDefinitionEntity processDefinition = existing.orElseGet(ProcessDefinitionEntity::new);
         boolean isNewProcess = existing.isEmpty();
         if (isNewProcess) {
@@ -101,22 +118,21 @@ public class ProcessDefinitionServiceImpl implements ProcessDefinitionService {
         processDefinition.setOwnerTeamId(request.getOwnerTeamId());
         processDefinition = processDefinitionRepository.save(processDefinition);
 
-        // Step 6: Extract matching target key from deploy results nested processes list
         long deployedKey = deployResult.processes().stream()
                 .filter(p -> p.bpmnProcessId().equals(bpmnProcessId))
                 .mapToLong(p -> p.processDefinitionKey())
-                .findFirst()
-                .orElse(0L);
+                .findFirst().orElse(0L);
 
-        // Step 7: Detect if Zeebe kept the same internal version
+        // XML Canonicalization & bhash
+        byte[] canonicalXml = canonicalizeXml(fileBytes);
+        String bpmnHash = sha256(canonicalXml);
+
         boolean zeebeVersionSame = versionRepository
                 .findByProcessDefinitionIdAndVersionNumber(processDefinition.getId(),
                         processDefinition.getLatestVersion() - 1)
-                .map(v -> v.getZeebeProcessDefinitionKey().equals(deployResult.processes().stream()
-                        .filter(p -> p.bpmnProcessId().equals(bpmnProcessId))
-                        .map(p -> p.processDefinitionKey())
-                        .findFirst().orElse(0L)))
+                .map(v -> v.getZeebeProcessDefinitionKey().equals(deployedKey))
                 .orElse(false);
+
         String changeSummary = request.getChangeSummary();
         if (zeebeVersionSame) {
             changeSummary = (changeSummary == null ? "" : changeSummary + " ") + "[zeebe_version_same=true]";
@@ -128,52 +144,44 @@ public class ProcessDefinitionServiceImpl implements ProcessDefinitionService {
         version.setZeebeDeploymentKey(deployResult.deploymentKey());
         version.setZeebeProcessDefinitionKey(deployedKey);
         version.setBpmnContent(new String(fileBytes, java.nio.charset.StandardCharsets.UTF_8));
-        version.setBpmnHash(sha256(fileBytes));
-        version.setDeploySource(request.getDeploySource());
+        version.setBpmnHash(bpmnHash);
+        version.setDeploySource(request.getDeploySource() != null ? request.getDeploySource() : "manual");
         version.setMigrationPolicy(request.getMigrationPolicy() == null ? "keep_old" : request.getMigrationPolicy());
         version.setDeployedBy(currentUser().getId());
         version.setDeployedAt(Instant.now());
         version.setChangeSummary(changeSummary);
         versionRepository.save(version);
 
-        // Step 8: Rebuild tags association lists
-        if (request.getTags() != null) {
-            tagRepository.deleteByProcessDefinitionId(processDefinition.getId());
-            for (String tag : request.getTags()) {
-                ProcessTagEntity tagEntity = new ProcessTagEntity();
-                tagEntity.setProcessDefinitionId(processDefinition.getId());
-                tagEntity.setTag(tag);
-                tagEntity.setCreatedBy(currentUser().getId());
-                tagEntity.setCreatedAt(Instant.now());
-                tagRepository.save(tagEntity);
-            }
-        }
+        // Đồng bộ hóa nhãn thông qua tags_master
+        syncProcessTags(processDefinition.getId(), request.getTags());
 
-        // Step 9: Auto-register newly discovered task definition topics
+        // Đăng ký Topics tự động
         for (String jobType : jobTypes) {
             entityManager.createNativeQuery(
                     "INSERT INTO topics (id, environment_id, name, created_at, updated_at) " +
-                            "VALUES (gen_random_uuid(), :envId, :name, now(), now()) ON CONFLICT DO NOTHING")
+                            "VALUES (gen_random_uuid(), :envId, :name, now(), now()) " +
+                            "ON CONFLICT (environment_id, name) DO NOTHING")
                     .setParameter("envId", environmentId)
                     .setParameter("name", jobType)
                     .executeUpdate();
         }
 
-        // Step 10: Queue background migration if policy dictates
+        // Tạo tác vụ di trú chạy nền tự động nếu cấu hình migrate
         if ("migrate".equals(request.getMigrationPolicy()) && !isNewProcess) {
             BackgroundJobEntity job = new BackgroundJobEntity();
             job.setJobType("instance_migrate");
             job.setStatus("queued");
-            job.setPayload(Map.of("processDefinitionId", processDefinition.getId().toString(),
+            job.setPayload(Map.of(
+                    "processDefinitionId", processDefinition.getId().toString(),
                     "targetVersion", processDefinition.getLatestVersion()));
             job.setCreatedBy(currentUser().getId());
             job.setCreatedAt(Instant.now());
             backgroundJobRepository.save(job);
         }
 
-        // Step 11: Write event into the system audit trail
-        writeAuditLog("process.deploy", "process_definition", processDefinition.getId().toString(),
-                null, Map.of("version", version.getVersionNumber(), "zeebeProcessDefinitionKey", deployedKey), null);
+        auditLogWriter.write(environmentId, "process.deploy", "process_definition",
+                processDefinition.getId().toString(),
+                processDefinition.getName(), null, Map.of("version", version.getVersionNumber()), null);
 
         return toResponse(processDefinition, version);
     }
@@ -181,14 +189,12 @@ public class ProcessDefinitionServiceImpl implements ProcessDefinitionService {
     @Override
     public PageResponse<ProcessDefinitionListItemResponse> list(String environment, Integer page, Integer pageSize,
             String status, UUID teamId, String search, List<String> tags, String sortBy, String sortDir) {
-        // Step 1: Resolve the environment context and fetch current user details
         UUID environmentId = environmentResolver.resolve(environment);
         CurrentUser currentUser = currentUser();
         Set<UUID> scopeTeamIds = scopeGuard.resolveTeamFilter(currentUser);
 
-        // Step 2: Build the dynamic specification for loading process definitions
-        org.springframework.data.jpa.domain.Specification<ProcessDefinitionEntity> spec = (root, query, cb) -> cb
-                .equal(root.get("environmentId"), environmentId);
+        Specification<ProcessDefinitionEntity> spec = (root, query, cb) -> cb.equal(root.get("environmentId"),
+                environmentId);
         if (scopeTeamIds != null) {
             spec = spec.and((root, query, cb) -> root.get("ownerTeamId").in(scopeTeamIds));
         }
@@ -205,14 +211,22 @@ public class ProcessDefinitionServiceImpl implements ProcessDefinitionService {
                     cb.like(cb.lower(root.get("bpmnProcessId")), pattern)));
         }
 
-        // Step 3: Run the database query with sorting parameters
+        String sortField = (sortBy == null || sortBy.isBlank()) ? "createdAt" : sortBy;
         Sort.Direction direction = "asc".equalsIgnoreCase(sortDir) ? Sort.Direction.ASC : Sort.Direction.DESC;
-        var pageResult = processDefinitionRepository.findAll(spec,
-                PageRequest.of(page - 1, pageSize, Sort.by(direction, sortBy)));
+        Page<ProcessDefinitionEntity> pageResult = processDefinitionRepository.findAll(spec,
+                PageRequest.of(page - 1, pageSize, Sort.by(direction, sortField)));
 
-        // Step 4: Map each entity and construct paged list item Response
         return PageResponse.fromPage(pageResult, entity -> {
             TeamEntity team = teamRepository.findById(entity.getOwnerTeamId()).orElse(null);
+
+            // Đếm số instances chạy và incident shadow
+            long runningCount = ((Number) entityManager.createNativeQuery(
+                    "SELECT COUNT(*) FROM process_instances WHERE process_definition_id = :id AND status = 'running'")
+                    .setParameter("id", entity.getId()).getSingleResult()).longValue();
+            long incidentCount = ((Number) entityManager.createNativeQuery(
+                    "SELECT COUNT(*) FROM incidents WHERE process_instance_id IN (SELECT id FROM process_instances WHERE process_definition_id = :id) AND status = 'open'")
+                    .setParameter("id", entity.getId()).getSingleResult()).longValue();
+
             ProcessDefinitionListItemResponse dto = new ProcessDefinitionListItemResponse();
             dto.setId(entity.getId());
             dto.setBpmnProcessId(entity.getBpmnProcessId());
@@ -222,8 +236,9 @@ public class ProcessDefinitionServiceImpl implements ProcessDefinitionService {
             dto.setLatestVersion(entity.getLatestVersion());
             dto.setOwnerTeamId(entity.getOwnerTeamId());
             dto.setOwnerTeamName(team == null ? null : team.getDisplayName());
-            dto.setTags(tagRepository.findAllByProcessDefinitionIdIn(List.of(entity.getId())).stream()
-                    .map(ProcessTagEntity::getTag).collect(Collectors.toList()));
+            dto.setTags(tagRepository.findTagNamesByProcessDefinitionId(entity.getId()));
+            dto.setRunningInstanceCount((int) runningCount);
+            dto.setOpenIncidentCount((int) incidentCount);
             dto.setCreatedAt(entity.getCreatedAt());
             dto.setUpdatedAt(entity.getUpdatedAt());
             return dto;
@@ -233,13 +248,11 @@ public class ProcessDefinitionServiceImpl implements ProcessDefinitionService {
     @Override
     public ProcessDefinitionDetailResponse getById(String environment, UUID id, Boolean includeBpmn,
             Boolean includeVersions) {
-        // Step 1: Load targeted entity and verify permissions
         UUID environmentId = environmentResolver.resolve(environment);
         ProcessDefinitionEntity entity = processDefinitionRepository.findByIdAndEnvironmentId(id, environmentId)
                 .orElseThrow(() -> BusinessException.of(ErrorCode.PROCESS_NOT_FOUND));
         scopeGuard.assertInScope(currentUser(), entity.getOwnerTeamId());
 
-        // Step 2: Load status counts using native SQL aggregation query
         List<?> statusCounts = entityManager.createNativeQuery(
                 "SELECT status, COUNT(*) FROM process_instances WHERE process_definition_id = :id GROUP BY status")
                 .setParameter("id", id).getResultList();
@@ -252,7 +265,6 @@ public class ProcessDefinitionServiceImpl implements ProcessDefinitionService {
             instanceStats.put((String) r[0], ((Number) r[1]).intValue());
         }
 
-        // Step 3: Populate version lists with proper UTC offset timestamps
         List<ProcessDefinitionVersionResponse> versions = new ArrayList<>();
         if (Boolean.TRUE.equals(includeVersions)) {
             List<ProcessDefinitionVersionEntity> versionEntities = versionRepository
@@ -267,20 +279,13 @@ public class ProcessDefinitionServiceImpl implements ProcessDefinitionService {
                 vr.setDeploySource(v.getDeploySource());
                 vr.setDeployedBy(v.getDeployedBy());
                 vr.setDeployedByName(deployer == null ? null : deployer.getDisplayName());
-
-                if (v.getDeployedAt() != null) {
-                    vr.setDeployedAt(v.getDeployedAt().atOffset(ZoneOffset.UTC));
-                }
-
+                vr.setDeployedAt(v.getDeployedAt());
                 vr.setChangeSummary(v.getChangeSummary());
-                vr.setBpmnContent(Boolean.TRUE.equals(includeBpmn) || v.getVersionNumber() == entity.getLatestVersion()
-                        ? v.getBpmnContent()
-                        : null);
+                vr.setBpmnContent(Boolean.TRUE.equals(includeBpmn) ? v.getBpmnContent() : null);
                 versions.add(vr);
             }
         }
 
-        // Step 4: Map properties and construct response payload
         TeamEntity team = teamRepository.findById(entity.getOwnerTeamId()).orElse(null);
         ProcessDefinitionDetailResponse dto = new ProcessDefinitionDetailResponse();
         dto.setId(entity.getId());
@@ -291,38 +296,52 @@ public class ProcessDefinitionServiceImpl implements ProcessDefinitionService {
         dto.setLatestVersion(entity.getLatestVersion());
         dto.setOwnerTeamId(entity.getOwnerTeamId());
         dto.setOwnerTeamName(team == null ? null : team.getDisplayName());
-        dto.setTags(tagRepository.findAllByProcessDefinitionIdIn(List.of(id)).stream()
-                .map(ProcessTagEntity::getTag).collect(Collectors.toList()));
+        dto.setTags(tagRepository.findTagNamesByProcessDefinitionId(id));
         dto.setInstanceStats(instanceStats);
         dto.setVersions(versions);
         dto.setCreatedAt(entity.getCreatedAt());
         dto.setUpdatedAt(entity.getUpdatedAt());
+        return dto;
+    }
 
-        if (entity.getArchivedAt() != null) {
-            dto.setArchivedAt(entity.getArchivedAt().atOffset(ZoneOffset.UTC));
-        }
-        dto.setArchivedReason(entity.getArchivedReason());
+    @Override
+    public ProcessDefinitionVersionResponse getVersion(String environment, UUID id, Integer versionNumber) {
+        UUID environmentId = resolveEnvironmentId(environment);
+        ProcessDefinitionEntity entity = processDefinitionRepository.findByIdAndEnvironmentId(id, environmentId)
+                .orElseThrow(() -> BusinessException.of(ErrorCode.PROCESS_NOT_FOUND));
+        scopeGuard.assertInScope(currentUser(), entity.getOwnerTeamId());
+
+        ProcessDefinitionVersionEntity version = versionRepository
+                .findByProcessDefinitionIdAndVersionNumber(id, versionNumber)
+                .orElseThrow(() -> BusinessException.of(ErrorCode.VERSION_NOT_FOUND));
+
+        UserEntity deployer = version.getDeployedBy() == null ? null
+                : userRepository.findById(version.getDeployedBy()).orElse(null);
+
+        ProcessDefinitionVersionResponse dto = new ProcessDefinitionVersionResponse();
+        dto.setVersionNumber(version.getVersionNumber());
+        dto.setZeebeDeploymentKey(version.getZeebeDeploymentKey());
+        dto.setZeebeProcessDefinitionKey(version.getZeebeProcessDefinitionKey());
+        dto.setDeploySource(version.getDeploySource());
+        dto.setDeployedBy(version.getDeployedBy());
+        dto.setDeployedByName(deployer == null ? null : deployer.getDisplayName());
+        dto.setDeployedAt(version.getDeployedAt());
+        dto.setChangeSummary(version.getChangeSummary());
+        dto.setBpmnContent(version.getBpmnContent());
         return dto;
     }
 
     @Override
     @Transactional
     public ProcessDefinitionResponse suspend(String environment, UUID id, SuspendProcessDefinitionRequest request) {
-        // Step 1: Load and verify definition is active
         UUID environmentId = resolveEnvironmentId(environment);
         ProcessDefinitionEntity entity = processDefinitionRepository.findByIdAndEnvironmentId(id, environmentId)
                 .orElseThrow(() -> BusinessException.of(ErrorCode.PROCESS_NOT_FOUND));
         scopeGuard.assertInScope(currentUser(), entity.getOwnerTeamId());
-        if (!"active".equals(entity.getStatus())) {
-            throw BusinessException.of(ErrorCode.PROCESS_ALREADY_SUSPENDED);
-        }
 
-        // Step 2: Apply soft suspend in database (bypasses Zeebe)
         entity.setStatus("suspended");
         processDefinitionRepository.save(entity);
 
-        // Step 3: Cascading-suspend active process instances of this definition in
-        // database
         int suspendedCount = 0;
         if (request != null && Boolean.TRUE.equals(request.getSuspendRunningInstances())) {
             suspendedCount = entityManager.createNativeQuery(
@@ -330,11 +349,10 @@ public class ProcessDefinitionServiceImpl implements ProcessDefinitionService {
                     .setParameter("id", id).executeUpdate();
         }
 
-        // Step 4: Write audit log
-        writeAuditLog("process.suspend", "process_definition", id.toString(), null, null,
+        auditLogWriter.write(environmentId, "process.suspend", "process_definition", id.toString(), entity.getName(),
+                Map.of("status", "active"), Map.of("status", "suspended", "suspendedInstancesCount", suspendedCount),
                 request != null ? request.getReason() : null);
 
-        // Step 5: Construct response payload with suspendedInstanceCount
         ProcessDefinitionResponse response = toBasicResponse(entity);
         response.setSuspendedInstanceCount(suspendedCount);
         return response;
@@ -343,75 +361,128 @@ public class ProcessDefinitionServiceImpl implements ProcessDefinitionService {
     @Override
     @Transactional
     public ProcessDefinitionResponse activate(String environment, UUID id) {
-        // Step 1: Load and verify definition is suspended
         UUID environmentId = resolveEnvironmentId(environment);
         ProcessDefinitionEntity entity = processDefinitionRepository.findByIdAndEnvironmentId(id, environmentId)
                 .orElseThrow(() -> BusinessException.of(ErrorCode.PROCESS_NOT_FOUND));
         scopeGuard.assertInScope(currentUser(), entity.getOwnerTeamId());
-        if (!"suspended".equals(entity.getStatus())) {
-            throw BusinessException.of(ErrorCode.PROCESS_ALREADY_SUSPENDED, "Process is not suspended");
-        }
 
-        // Step 2: Apply active status in database (bypasses Zeebe)
         entity.setStatus("active");
         processDefinitionRepository.save(entity);
 
-        // Step 3: Write event into audit trail
-        writeAuditLog("process.activate", "process_definition", id.toString(), null, null, null);
+        auditLogWriter.write(environmentId, "process.activate", "process_definition", id.toString(), entity.getName(),
+                Map.of("status", "suspended"), Map.of("status", "active"), null);
+
         return toBasicResponse(entity);
     }
 
     @Override
     @Transactional
     public ProcessDefinitionResponse archive(String environment, UUID id, ArchiveProcessDefinitionRequest request) {
-        // Step 1: Resolve the target environment context and verify user permissions
+        // 1. Resolve environment and fetch process definition entity
         UUID environmentId = resolveEnvironmentId(environment);
         ProcessDefinitionEntity entity = processDefinitionRepository.findByIdAndEnvironmentId(id, environmentId)
                 .orElseThrow(() -> BusinessException.of(ErrorCode.PROCESS_NOT_FOUND));
+
+        // 2. Validate user scope/permission
         scopeGuard.assertInScope(currentUser(), entity.getOwnerTeamId());
 
-        // Step 2: Guard against orphaning active instances unless forced by request
+        // 3. BR-004: Validate mandatory archive reason (minimum 10 characters)
+        if (request.getReason() == null || request.getReason().trim().length() < 10) {
+            throw BusinessException.of(ErrorCode.VALIDATION_ERROR,
+                    "Lý do lưu trữ quy trình phải đạt tối thiểu 10 ký tự");
+        }
+
+        // 4. Count active running instances
         long runningCount = ((Number) entityManager.createNativeQuery(
                 "SELECT COUNT(*) FROM process_instances WHERE process_definition_id = :id AND status = 'running'")
                 .setParameter("id", id).getSingleResult()).longValue();
+
+        // 5. BR-003: Check running instances block if force override is not enabled
         if (runningCount > 0 && !Boolean.TRUE.equals(request.getForce())) {
-            throw new BusinessException(ErrorCode.INSTANCE_STILL_RUNNING,
-                    "Process still has " + runningCount + " running instance(s)", List.of(runningCount));
+            throw BusinessException.of(ErrorCode.INSTANCE_STILL_RUNNING,
+                    "Không thể lưu trữ khi còn " + runningCount + " instance đang chạy");
         }
 
-        // Step 3: Archive the process definition state in database (soft-delete)
+        // 6. Update entity status and metadata to archived
         entity.setStatus("archived");
         entity.setArchivedAt(Instant.now());
         entity.setArchivedBy(currentUser().getId());
         entity.setArchivedReason(request.getReason());
         processDefinitionRepository.save(entity);
 
-        // Step 4: Write the archiving event into the system audit trail
-        writeAuditLog("process.archive", "process_definition", id.toString(), null, null, request.getReason());
+        // 7. Force archive: Terminate all active running instances if requested
+        if (runningCount > 0 && Boolean.TRUE.equals(request.getForce())) {
+            entityManager.createNativeQuery(
+                    "UPDATE process_instances SET status='terminated', end_time=now(), terminate_reason=:reason WHERE process_definition_id = :id AND status = 'running'")
+                    .setParameter("id", id)
+                    .setParameter("reason", "Canceled due to process definition archive force override")
+                    .executeUpdate();
+        }
 
-        // Step 5: Convert and return the updated basic response payload
+        // 8. Write system audit log
+        auditLogWriter.write(environmentId, "process.archive", "process_definition", id.toString(), entity.getName(),
+                null, Map.of("status", "archived", "instancesTerminatedCount", runningCount), request.getReason());
+
+        // 9. Return the updated process definition response
+        return toBasicResponse(entity);
+    }
+
+    @Override
+    @Transactional
+    public ProcessDefinitionResponse unarchive(String environment, UUID id, UnarchiveProcessDefinitionRequest request) {
+        UUID environmentId = resolveEnvironmentId(environment);
+
+        CurrentUser currentUser = currentUser();
+        if (!currentUser.isPlatformAdmin()) {
+            throw BusinessException.of(ErrorCode.ACCESS_DENIED, "Chỉ Platform Admin mới có quyền khôi phục quy trình");
+        }
+
+        ProcessDefinitionEntity entity = processDefinitionRepository.findByIdAndEnvironmentId(id, environmentId)
+                .orElseThrow(() -> BusinessException.of(ErrorCode.PROCESS_NOT_FOUND));
+
+        if (!"archived".equals(entity.getStatus())) {
+            throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "Quy trình không ở trạng thái lưu trữ");
+        }
+
+        if (!entity.getBpmnProcessId().equals(request.getBpmnProcessId())) {
+            throw BusinessException.of(ErrorCode.CONFIRMATION_REQUIRED, "Mã bpmn_process_id nhập vào không khớp");
+        }
+
+        // Kiểm tra thời gian ân hạn 30 ngày
+        long daysInGrace = Duration.between(entity.getArchivedAt(), Instant.now()).toDays();
+        if (daysInGrace > 30) {
+            throw BusinessException.of(ErrorCode.UNARCHIVE_GRACE_PERIOD_EXCEEDED,
+                    "Đã vượt quá thời hạn khôi phục 30 ngày");
+        }
+
+        entity.setStatus("active");
+        entity.setArchivedAt(null);
+        entity.setArchivedBy(null);
+        entity.setArchivedReason(null);
+        processDefinitionRepository.save(entity);
+
+        auditLogWriter.write(environmentId, "process.unarchive", "process_definition", id.toString(), entity.getName(),
+                Map.of("status", "archived"), Map.of("status", "active"), request.getReason());
+
         return toBasicResponse(entity);
     }
 
     @Override
     @Transactional
     public ProcessDefinitionResponse changeOwner(String environment, UUID id, ChangeOwnerRequest request) {
-        // Step 1: Load and verify definition
         UUID environmentId = resolveEnvironmentId(environment);
         ProcessDefinitionEntity entity = processDefinitionRepository.findByIdAndEnvironmentId(id, environmentId)
                 .orElseThrow(() -> BusinessException.of(ErrorCode.PROCESS_NOT_FOUND));
 
-        // Step 2: Load target team
         TeamEntity targetTeam = teamRepository.findById(request.getOwnerTeamId())
                 .orElseThrow(() -> BusinessException.of(ErrorCode.TEAM_NOT_FOUND));
 
-        // Step 3: Apply ownership change in database
         UUID oldOwnerTeamId = entity.getOwnerTeamId();
         entity.setOwnerTeamId(request.getOwnerTeamId());
         processDefinitionRepository.save(entity);
 
-        // Step 4: Log ownership changes to the audit trail
-        writeAuditLog("process.owner_change", "process_definition", id.toString(),
+        auditLogWriter.write(environmentId, "process.owner_change", "process_definition", id.toString(),
+                entity.getName(),
                 Map.of("owner_team_id", oldOwnerTeamId), Map.of("owner_team_id", request.getOwnerTeamId()), null);
 
         ProcessDefinitionResponse response = toBasicResponse(entity);
@@ -421,7 +492,6 @@ public class ProcessDefinitionServiceImpl implements ProcessDefinitionService {
 
     @Override
     public VersionDiffResponse diffVersions(String environment, UUID id, Integer fromVersion, Integer toVersion) {
-        // Step 1: Load BPMN content of target versions
         ProcessDefinitionVersionEntity fromEntity = versionRepository
                 .findByProcessDefinitionIdAndVersionNumber(id, fromVersion)
                 .orElseThrow(() -> BusinessException.of(ErrorCode.VERSION_NOT_FOUND));
@@ -429,14 +499,9 @@ public class ProcessDefinitionServiceImpl implements ProcessDefinitionService {
                 .findByProcessDefinitionIdAndVersionNumber(id, toVersion)
                 .orElseThrow(() -> BusinessException.of(ErrorCode.VERSION_NOT_FOUND));
 
-        // Step 2: Extract BPMN element tags into Map structures
-        Map<String, String[]> elementsFrom = extractElementMap(
-                parseXml(fromEntity.getBpmnContent().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-        Map<String, String[]> elementsTo = extractElementMap(
-                parseXml(toEntity.getBpmnContent().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        Map<String, String[]> elementsFrom = extractElementMap(parseXml(fromEntity.getBpmnContent().getBytes()));
+        Map<String, String[]> elementsTo = extractElementMap(parseXml(toEntity.getBpmnContent().getBytes()));
 
-        // Step 3: Evaluate added, removed, and modified element sets using ElementInfo
-        // DTO
         List<VersionDiffResponse.ElementInfo> added = new ArrayList<>();
         List<VersionDiffResponse.ElementInfo> removed = new ArrayList<>();
         List<VersionDiffResponse.ModifiedElement> modified = new ArrayList<>();
@@ -466,7 +531,6 @@ public class ProcessDefinitionServiceImpl implements ProcessDefinitionService {
             }
         }
 
-        // Step 4: Map and construct the final version diff response payload
         VersionDiffResponse response = new VersionDiffResponse();
         response.setFromVersion(fromVersion);
         response.setToVersion(toVersion);
@@ -480,146 +544,122 @@ public class ProcessDefinitionServiceImpl implements ProcessDefinitionService {
     @Override
     @Transactional
     public BackgroundJobResponse migrate(String environment, UUID id, MigrateProcessDefinitionRequest request) {
-        // Step 1: Load and verify definition and target version
         UUID environmentId = resolveEnvironmentId(environment);
         ProcessDefinitionEntity entity = processDefinitionRepository.findByIdAndEnvironmentId(id, environmentId)
                 .orElseThrow(() -> BusinessException.of(ErrorCode.PROCESS_NOT_FOUND));
-        ProcessDefinitionVersionEntity targetVersion = versionRepository
-                .findByProcessDefinitionIdAndVersionNumber(id, request.getTargetVersion())
-                .orElseThrow(() -> BusinessException.of(ErrorCode.VERSION_NOT_FOUND));
 
-        // Step 2: Establish element migration plan details
-        Map<String, String> mapping = new HashMap<>();
-        if (request.getElementMapping() != null && !request.getElementMapping().isEmpty()) {
-            request.getElementMapping().forEach(m -> mapping.put(m.getFromElementId(), m.getToElementId()));
-        } else {
-            ProcessDefinitionVersionEntity sourceVersion = versionRepository
-                    .findByProcessDefinitionIdAndVersionNumber(id, entity.getLatestVersion())
-                    .orElseThrow(() -> BusinessException.of(ErrorCode.VERSION_NOT_FOUND));
-            Set<String> sourceIds = extractElementMap(
-                    parseXml(sourceVersion.getBpmnContent().getBytes(java.nio.charset.StandardCharsets.UTF_8)))
-                    .keySet();
-            Set<String> targetIds = extractElementMap(
-                    parseXml(targetVersion.getBpmnContent().getBytes(java.nio.charset.StandardCharsets.UTF_8)))
-                    .keySet();
-            for (String elementId : sourceIds) {
-                if (targetIds.contains(elementId)) {
-                    mapping.put(elementId, elementId);
-                }
-            }
+        MigratePreflightRequest preflightReq = new MigratePreflightRequest(request.getTargetVersion(),
+                request.getElementMapping());
+        MigratePreflightResponse preflightRes = migratePreflight(environment, id, null, preflightReq);
+        if (!preflightRes.isCompatible()) {
+            throw BusinessException.of(ErrorCode.MIGRATION_MAPPING_INCOMPLETE,
+                    "Cấu trúc không tương thích, thiếu ánh xạ phần tử: " + preflightRes.getUnmappedElements());
         }
 
-        // Step 3: Validate element consistency across scopes
-        List<String> activeElementIds = elementRepository.findByProcessInstanceIdOrderByEnteredAtAsc(id).stream()
-                .map(com.yourplatform.core.processinstance.ProcessInstanceElementEntity::getElementId)
-                .distinct().toList();
-        for (String activeId : activeElementIds) {
-            if (!mapping.containsKey(activeId)) {
-                throw BusinessException.of(ErrorCode.MIGRATION_MAPPING_INCOMPLETE,
-                        "No mapping found for active element: " + activeId);
-            }
-        }
+        long estimatedCount = ((Number) entityManager.createNativeQuery(
+                "SELECT COUNT(*) FROM process_instances WHERE process_definition_id = :id AND status = 'running'")
+                .setParameter("id", id).getSingleResult()).longValue();
 
-        // Step 4: Evaluate the estimated active instance count in target scope
-        long estimatedCount;
-        if (request.getInstanceFilter() != null && request.getInstanceFilter().getInstanceIds() != null) {
-            estimatedCount = request.getInstanceFilter().getInstanceIds().size();
-        } else {
-            estimatedCount = ((Number) entityManager.createNativeQuery(
-                    "SELECT COUNT(*) FROM process_instances WHERE process_definition_id = :id AND status = 'running'")
-                    .setParameter("id", id).getSingleResult()).longValue();
-        }
-
-        // Step 5: Enqueue a background migration job
         BackgroundJobEntity job = new BackgroundJobEntity();
         job.setJobType("instance_migrate");
         job.setStatus("queued");
         job.setPayload(Map.of(
                 "processDefinitionId", id.toString(),
-                "fromVersion", entity.getLatestVersion(),
-                "toVersion", request.getTargetVersion(),
-                "elementMapping", mapping,
-                "instanceFilter", request.getInstanceFilter() == null ? Map.of() : request.getInstanceFilter()));
+                "targetVersion", request.getTargetVersion(),
+                "elementMapping", request.getElementMapping() != null ? request.getElementMapping() : List.of()));
         job.setCreatedBy(currentUser().getId());
         job.setCreatedAt(Instant.now());
         job = backgroundJobRepository.save(job);
 
-        // Step 6: Map to standard BackgroundJobResponse using builder to pass estimated
-        // count via result map
+        auditLogWriter.write(environmentId, "process.migrate", "process_definition", id.toString(), entity.getName(),
+                null, Map.of("jobId", job.getId(), "estimatedCount", estimatedCount), null);
+
         return BackgroundJobResponse.builder()
                 .id(job.getId())
                 .jobType("instance_migrate")
                 .status("queued")
-                .result(Map.of("estimatedInstanceCount", (int) estimatedCount))
-                .createdAt(job.getCreatedAt() != null ? job.getCreatedAt().atOffset(ZoneOffset.UTC) : null)
+                .createdAt(job.getCreatedAt())
+                .build();
+    }
+
+    @Override
+    public MigratePreflightResponse migratePreflight(String environment, UUID id, MultipartFile bpmnFile,
+            MigratePreflightRequest request) {
+        UUID environmentId = resolveEnvironmentId(environment);
+        ProcessDefinitionEntity entity = processDefinitionRepository.findByIdAndEnvironmentId(id, environmentId)
+                .orElseThrow(() -> BusinessException.of(ErrorCode.PROCESS_NOT_FOUND));
+
+        byte[] targetXmlBytes;
+        if (bpmnFile != null) {
+            targetXmlBytes = readAllBytes(bpmnFile);
+        } else {
+            ProcessDefinitionVersionEntity version = versionRepository
+                    .findByProcessDefinitionIdAndVersionNumber(id, request.getTargetVersion())
+                    .orElseThrow(() -> BusinessException.of(ErrorCode.VERSION_NOT_FOUND));
+            targetXmlBytes = version.getBpmnContent().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        }
+
+        Map<String, String[]> targetElements = extractElementMap(parseXml(targetXmlBytes));
+
+        List<String> activeElementIds = elementRepository.findByProcessInstanceIdAndState(id, "active").stream()
+                .map(com.yourplatform.core.processinstance.ProcessInstanceElementEntity::getElementId)
+                .distinct().toList();
+
+        Map<String, String> currentMapping = new HashMap<>();
+        if (request.getElementMapping() != null) {
+            request.getElementMapping().forEach(m -> currentMapping.put(m.getFromElementId(), m.getToElementId()));
+        }
+
+        List<String> unmapped = new ArrayList<>();
+        for (String activeId : activeElementIds) {
+            if (targetElements.containsKey(activeId)) {
+                continue;
+            }
+            if (currentMapping.containsKey(activeId) && targetElements.containsKey(currentMapping.get(activeId))) {
+                continue;
+            }
+            unmapped.add(activeId);
+        }
+
+        return MigratePreflightResponse.builder()
+                .compatible(unmapped.isEmpty())
+                .unmappedElements(unmapped)
                 .build();
     }
 
     @Override
     public ValidateBpmnResponse validate(String environment, MultipartFile file) {
-        // Step 1: Initialize response validation logs list
         ValidateBpmnResponse response = new ValidateBpmnResponse();
         List<ValidateBpmnResponse.ValidationIssue> errors = new ArrayList<>();
         List<ValidateBpmnResponse.ValidationIssue> warnings = new ArrayList<>();
 
-        // Step 2: Validate file extension
-        String filename = file.getOriginalFilename();
-        if (filename == null || !filename.toLowerCase().endsWith(".bpmn")) {
-            errors.add(ValidateBpmnResponse.ValidationIssue.builder()
-                    .code("BPMN_INVALID_SYNTAX")
-                    .message("File must have a .bpmn extension")
-                    .build());
-            response.setValid(false);
-            response.setErrors(errors);
-            response.setWarnings(warnings);
-            return response;
-        }
-
-        // Step 3: Parse BPMN XML bytes
+        validateBpmnFileExtension(file);
         byte[] bytes = readAllBytes(file);
-        org.w3c.dom.Document document;
+        Document document;
         try {
             document = parseXml(bytes);
         } catch (Exception e) {
-            errors.add(ValidateBpmnResponse.ValidationIssue.builder()
-                    .code("BPMN_INVALID_SYNTAX")
-                    .message(e.getMessage() == null ? "Malformed XML" : e.getMessage())
-                    .build());
+            errors.add(new ValidateBpmnResponse.ValidationIssue("BPMN_INVALID_SYNTAX", "Malformed XML Structure", 0,
+                    null));
             response.setValid(false);
             response.setErrors(errors);
             response.setWarnings(warnings);
             return response;
         }
 
-        // Step 4: Validate service task definitions
-        org.w3c.dom.NodeList serviceTasks = document.getElementsByTagNameNS("*", "serviceTask");
+        NodeList serviceTasks = document.getElementsByTagNameNS("*", "serviceTask");
         for (int i = 0; i < serviceTasks.getLength(); i++) {
-            org.w3c.dom.Element task = (org.w3c.dom.Element) serviceTasks.item(i);
-            org.w3c.dom.NodeList taskDefs = task.getElementsByTagNameNS("*", "taskDefinition");
+            Element task = (Element) serviceTasks.item(i);
+            NodeList taskDefs = task.getElementsByTagNameNS("*", "taskDefinition");
             if (taskDefs.getLength() == 0) {
-                errors.add(ValidateBpmnResponse.ValidationIssue.builder()
-                        .code("BPMN_MISSING_JOB_TYPE")
-                        .message("Service task is missing zeebe:taskDefinition type")
-                        .elementId(task.getAttribute("id"))
-                        .build());
+                errors.add(new ValidateBpmnResponse.ValidationIssue("BPMN_MISSING_JOB_TYPE",
+                        "Service task '" + task.getAttribute("name") + "' là thiếu zeebe:taskDefinition type", 0,
+                        task.getAttribute("id")));
             }
         }
 
-        // Step 5: Check exclusive gateway warning triggers
-        org.w3c.dom.NodeList gateways = document.getElementsByTagNameNS("*", "exclusiveGateway");
-        for (int i = 0; i < gateways.getLength(); i++) {
-            org.w3c.dom.Element gateway = (org.w3c.dom.Element) gateways.item(i);
-            warnings.add(ValidateBpmnResponse.ValidationIssue.builder()
-                    .code("GATEWAY_NO_CONDITION_CHECK")
-                    .message("Verify all outgoing sequence flows have conditions")
-                    .elementId(gateway.getAttribute("id"))
-                    .build());
-        }
-
-        // Step 6: Construct and return the validation report DTO
-        String bpmnProcessId = extractBpmnProcessId(document);
         response.setValid(errors.isEmpty());
-        response.setBpmnProcessId(bpmnProcessId);
+        response.setBpmnProcessId(extractBpmnProcessId(document));
         response.setErrors(errors);
         response.setWarnings(warnings);
         return response;
@@ -628,35 +668,128 @@ public class ProcessDefinitionServiceImpl implements ProcessDefinitionService {
     @Override
     @Transactional
     public ProcessDefinitionResponse updateMetadata(String environment, UUID id, UpdateMetadataRequest request) {
-        // Step 1: Load and verify definition
         UUID environmentId = resolveEnvironmentId(environment);
         ProcessDefinitionEntity entity = processDefinitionRepository.findByIdAndEnvironmentId(id, environmentId)
                 .orElseThrow(() -> BusinessException.of(ErrorCode.PROCESS_NOT_FOUND));
         scopeGuard.assertInScope(currentUser(), entity.getOwnerTeamId());
 
-        // Step 2: Apply description updates in database
         if (request.getDescription() != null) {
             entity.setDescription(request.getDescription());
         }
         processDefinitionRepository.save(entity);
 
-        // Step 3: Rebuild associated tags list
-        if (request.getTags() != null) {
-            tagRepository.deleteByProcessDefinitionId(id);
-            for (String tag : request.getTags()) {
-                ProcessTagEntity tagEntity = new ProcessTagEntity();
-                tagEntity.setProcessDefinitionId(id);
-                tagEntity.setTag(tag);
-                tagEntity.setCreatedBy(currentUser().getId());
-                tagEntity.setCreatedAt(Instant.now());
-                tagRepository.save(tagEntity);
+        syncProcessTags(id, request.getTags());
+
+        auditLogWriter.write(environmentId, "process.tag_update", "process_definition", id.toString(), entity.getName(),
+                null, null, null);
+
+        return toBasicResponse(entity);
+    }
+
+    @Override
+    public List<ReferencedTopicResponse> listReferencedTopics(String environment, UUID id) {
+        UUID environmentId = resolveEnvironmentId(environment);
+        ProcessDefinitionEntity entity = processDefinitionRepository.findByIdAndEnvironmentId(id, environmentId)
+                .orElseThrow(() -> BusinessException.of(ErrorCode.PROCESS_NOT_FOUND));
+        scopeGuard.assertInScope(currentUser(), entity.getOwnerTeamId());
+
+        ProcessDefinitionVersionEntity latest = versionRepository
+                .findByProcessDefinitionIdAndVersionNumber(id, entity.getLatestVersion())
+                .orElseThrow(() -> BusinessException.of(ErrorCode.VERSION_NOT_FOUND));
+
+        List<String> jobTypes = extractServiceTaskJobTypes(parseXml(latest.getBpmnContent().getBytes()));
+        if (jobTypes.isEmpty())
+            return List.of();
+
+        List<TopicEntity> topics = topicRepository.findByEnvironmentIdAndNameIn(environmentId, jobTypes);
+        Map<String, TopicEntity> topicByName = topics.stream().collect(Collectors.toMap(TopicEntity::getName, t -> t));
+
+        List<UUID> topicIds = topics.stream().map(TopicEntity::getId).toList();
+        Map<UUID, Integer> serviceCountByTopic = new HashMap<>();
+        Map<UUID, Integer> onlineCountByTopic = new HashMap<>();
+        if (!topicIds.isEmpty()) {
+            for (Object[] row : serviceTopicPermissionRepository.countActiveServicesByTopicIds(topicIds)) {
+                serviceCountByTopic.put((UUID) row[0], ((Number) row[1]).intValue());
+            }
+            for (Object[] row : serviceTopicPermissionRepository.countOnlineServicesByTopicIds(topicIds)) {
+                onlineCountByTopic.put((UUID) row[0], ((Number) row[1]).intValue());
             }
         }
 
-        // Step 4: Write metadata update to system audit trail
-        writeAuditLog("process.tag_update", "process_definition", id.toString(), null, null, null);
+        List<ReferencedTopicResponse> result = new ArrayList<>();
+        for (String jobType : jobTypes) {
+            TopicEntity topic = topicByName.get(jobType);
+            if (topic != null) {
+                result.add(ReferencedTopicResponse.builder()
+                        .topicId(topic.getId())
+                        .topicName(topic.getName())
+                        .firstSeenAt(topic.getCreatedAt())
+                        .serviceCount(serviceCountByTopic.getOrDefault(topic.getId(), 0))
+                        .onlineServiceCount(onlineCountByTopic.getOrDefault(topic.getId(), 0))
+                        .build());
+            } else {
+                result.add(ReferencedTopicResponse.builder()
+                        .topicName(jobType)
+                        .serviceCount(0)
+                        .onlineServiceCount(0)
+                        .build());
+            }
+        }
+        return result;
+    }
 
-        return toBasicResponse(entity);
+    @Override
+    @Transactional(readOnly = true)
+    public ProcessDefinitionExistsResponse checkExists(String environment, String processKey) {
+        UUID environmentId = environmentResolver.resolve(environment);
+
+        // 1. Tìm định nghĩa quy trình chưa bị lưu trữ
+        Optional<ProcessDefinitionEntity> processOpt = processDefinitionRepository
+                .findByEnvironmentIdAndBpmnProcessIdAndArchivedAtIsNull(environmentId, processKey);
+
+        if (processOpt.isEmpty()) {
+            return new ProcessDefinitionExistsResponse(processKey, false);
+        }
+
+        ProcessDefinitionEntity entity = processOpt.get();
+        CurrentUser currentUser = currentUser();
+        Set<UUID> scopeTeamIds = scopeGuard.resolveTeamFilter(currentUser);
+
+        // 2. Chốt chặn bảo mật chống rò rỉ thông tin chéo team (Cross-team information
+        // leak)
+        // Nếu quy trình tồn tại nhưng người dùng không có quyền quản lý team sở hữu quy
+        // trình đó,
+        // hệ thống sẽ trả về false thay vì ném lỗi 403 Forbidden để ngăn chặn việc rà
+        // quét mã quy trình từ bên ngoài.
+        boolean isAuthorized = (scopeTeamIds == null)
+                || (entity.getOwnerTeamId() != null && scopeTeamIds.contains(entity.getOwnerTeamId()));
+
+        return new ProcessDefinitionExistsResponse(processKey, isAuthorized);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    @SuppressWarnings("unchecked")
+    public List<ProcessDefinitionLookupResponse> lookupActiveDefinitions(String environment) {
+        UUID environmentId = environmentResolver.resolve(environment);
+        CurrentUser currentUser = currentUser();
+        Set<UUID> scopeTeamIds = scopeGuard.resolveTeamFilter(currentUser);
+
+        // 1. Kiểm tra từ Redis Cache trước
+        String principalId = currentUser.getId().toString();
+        String cacheKey = "lookup:pd:" + environmentId + ":" + principalId;
+        List<ProcessDefinitionLookupResponse> cachedList = cacheService.get(cacheKey, List.class);
+        if (cachedList != null) {
+            return cachedList;
+        }
+
+        // 2. Gọi qua Repository (Không gọi trực tiếp entityManager)
+        List<ProcessDefinitionLookupResponse> result = processDefinitionRepository
+                .lookupActiveDefinitions(environmentId, scopeTeamIds, 500);
+
+        // 3. Ghi đệm vào Redis
+        cacheService.set(cacheKey, result, Duration.ofSeconds(60));
+        return result;
     }
 
     // -------------------------------------------------------------------------------
@@ -664,63 +797,64 @@ public class ProcessDefinitionServiceImpl implements ProcessDefinitionService {
     // -------------------------------------------------------------------------------
 
     private UUID resolveEnvironmentId(String environmentName) {
-        // Step 1: Resolve targeted environment ID using SQL query
-        return (UUID) entityManager.createNativeQuery("SELECT id FROM environments WHERE name = :name")
-                .setParameter("name", environmentName).getSingleResult();
+        return environmentResolver.resolve(environmentName);
+    }
+
+    private void validateBpmnFileExtension(MultipartFile file) {
+        String filename = file.getOriginalFilename();
+        if (filename == null || !filename.toLowerCase().endsWith(".bpmn")) {
+            throw BusinessException.of(ErrorCode.BPMN_INVALID_SYNTAX, "Tệp bắt buộc phải có đuôi .bpmn");
+        }
     }
 
     private byte[] readAllBytes(MultipartFile file) {
-        // Step 1: Extract binary data streams from multipart file upload
         try {
             return file.getBytes();
         } catch (Exception e) {
-            throw BusinessException.of(ErrorCode.BPMN_INVALID_SYNTAX, "Unable to read uploaded file");
+            throw BusinessException.of(ErrorCode.BPMN_INVALID_SYNTAX, "Không thể đọc nội dung tệp tin");
         }
     }
 
-    private org.w3c.dom.Document parseXml(byte[] bytes) {
-        // Step 1: Configure safe XML builder factory and parse document nodes
+    private Document parseXml(byte[] bytes) {
         try {
-            javax.xml.parsers.DocumentBuilderFactory factory = javax.xml.parsers.DocumentBuilderFactory.newInstance();
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
             factory.setNamespaceAware(true);
             factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-            return factory.newDocumentBuilder().parse(new java.io.ByteArrayInputStream(bytes));
+            return factory.newDocumentBuilder().parse(new ByteArrayInputStream(bytes));
         } catch (Exception e) {
-            throw BusinessException.of(ErrorCode.BPMN_INVALID_SYNTAX, "Failed to parse BPMN XML: " + e.getMessage());
+            throw BusinessException.of(ErrorCode.BPMN_INVALID_SYNTAX,
+                    "Không thể biên dịch cấu trúc XML: " + e.getMessage());
         }
     }
 
-    private String extractBpmnProcessId(org.w3c.dom.Document document) {
-        // Step 1: Extract BPMN process ID from parsed XML tree
-        org.w3c.dom.NodeList processes = document.getElementsByTagNameNS("*", "process");
+    private String extractBpmnProcessId(Document document) {
+        NodeList processes = document.getElementsByTagNameNS("*", "process");
         if (processes.getLength() == 0) {
-            throw BusinessException.of(ErrorCode.BPMN_INVALID_SYNTAX, "No <bpmn:process> element found");
+            throw BusinessException.of(ErrorCode.BPMN_INVALID_SYNTAX, "Không tìm thấy thẻ <bpmn:process> hợp lệ");
         }
-        return ((org.w3c.dom.Element) processes.item(0)).getAttribute("id");
+        return ((Element) processes.item(0)).getAttribute("id");
     }
 
-    private List<String> extractServiceTaskJobTypes(org.w3c.dom.Document document) {
-        // Step 1: Search and parse task definitions types within XML elements
+    private List<String> extractServiceTaskJobTypes(Document document) {
         List<String> jobTypes = new ArrayList<>();
-        org.w3c.dom.NodeList serviceTasks = document.getElementsByTagNameNS("*", "serviceTask");
+        NodeList serviceTasks = document.getElementsByTagNameNS("*", "serviceTask");
         for (int i = 0; i < serviceTasks.getLength(); i++) {
-            org.w3c.dom.Element task = (org.w3c.dom.Element) serviceTasks.item(i);
-            org.w3c.dom.NodeList taskDefs = task.getElementsByTagNameNS("*", "taskDefinition");
+            Element task = (Element) serviceTasks.item(i);
+            NodeList taskDefs = task.getElementsByTagNameNS("*", "taskDefinition");
             if (taskDefs.getLength() == 0) {
                 throw BusinessException.of(ErrorCode.BPMN_MISSING_JOB_TYPE,
-                        "Service task '" + task.getAttribute("id") + "' is missing zeebe:taskDefinition type");
+                        "Service task '" + task.getAttribute("id") + "' thiếu zeebe:taskDefinition type");
             }
-            jobTypes.add(((org.w3c.dom.Element) taskDefs.item(0)).getAttribute("type"));
+            jobTypes.add(((Element) taskDefs.item(0)).getAttribute("type"));
         }
         return jobTypes;
     }
 
-    private Map<String, String[]> extractElementMap(org.w3c.dom.Document document) {
-        // Step 1: Compile all ID-based element definitions to Map structure
+    private Map<String, String[]> extractElementMap(Document document) {
         Map<String, String[]> map = new LinkedHashMap<>();
-        org.w3c.dom.NodeList allNodes = document.getElementsByTagName("*");
+        NodeList allNodes = document.getElementsByTagName("*");
         for (int i = 0; i < allNodes.getLength(); i++) {
-            org.w3c.dom.Element el = (org.w3c.dom.Element) allNodes.item(i);
+            Element el = (Element) allNodes.item(i);
             String id = el.getAttribute("id");
             if (id != null && !id.isBlank()) {
                 map.put(id, new String[] { el.getAttribute("name"), el.getLocalName() });
@@ -729,10 +863,26 @@ public class ProcessDefinitionServiceImpl implements ProcessDefinitionService {
         return map;
     }
 
-    private String sha256(byte[] content) {
-        // Step 1: Generate SHA-256 binary hash digest
+    private byte[] canonicalizeXml(byte[] xmlBytes) {
         try {
-            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+            Document document = parseXml(xmlBytes);
+            TransformerFactory transformerFactory = TransformerFactory.newInstance();
+            Transformer transformer = transformerFactory.newTransformer();
+            transformer.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "yes");
+            transformer.setOutputProperty(OutputKeys.INDENT, "no");
+
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            transformer.transform(new DOMSource(document), new StreamResult(out));
+            return out.toByteArray();
+        } catch (Exception e) {
+            log.warn("XML Canonicalization failed, fallback to raw bytes hash", e);
+            return xmlBytes;
+        }
+    }
+
+    private String sha256(byte[] content) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
             byte[] hash = digest.digest(content);
             StringBuilder sb = new StringBuilder();
             for (byte b : hash) {
@@ -744,47 +894,32 @@ public class ProcessDefinitionServiceImpl implements ProcessDefinitionService {
         }
     }
 
-    private String toCamelCase(String snake) {
-        // Step 1: Map snake_case to camelCase
-        String[] parts = snake.split("_");
-        StringBuilder sb = new StringBuilder(parts[0]);
-        for (int i = 1; i < parts.length; i++) {
-            sb.append(Character.toUpperCase(parts[i].charAt(0))).append(parts[i].substring(1));
-        }
-        return sb.toString();
-    }
+    private void syncProcessTags(UUID definitionId, List<String> tags) {
+        tagRepository.deleteByProcessDefinitionId(definitionId);
+        if (tags == null || tags.isEmpty())
+            return;
 
-    private void writeAuditLog(String action, String resourceType, String resourceId,
-            Map<String, Object> before, Map<String, Object> after, String reason) {
-        // Step 1: Execute insert query to persist audit log record
-        entityManager.createNativeQuery(
-                "INSERT INTO audit_logs (id, actor_type, actor_user_id, action, resource_type, resource_id, " +
-                        "before_state, after_state, reason, created_at) VALUES " +
-                        "(gen_random_uuid(), 'user', :userId, :action, :resourceType, :resourceId, " +
-                        "CAST(:before AS jsonb), CAST(:after AS jsonb), :reason, now())")
-                .setParameter("userId", currentUser().getId())
-                .setParameter("action", action)
-                .setParameter("resourceType", resourceType)
-                .setParameter("resourceId", resourceId)
-                .setParameter("before", toJson(before))
-                .setParameter("after", toJson(after))
-                .setParameter("reason", reason)
-                .executeUpdate();
-    }
+        for (String tagName : tags) {
+            String cleanName = tagName.trim().toLowerCase();
+            if (cleanName.isEmpty())
+                continue;
 
-    private String toJson(Map<String, Object> map) {
-        // Step 1: Serialize Map payload to JSON string representation
-        if (map == null)
-            return null;
-        try {
-            return new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(map);
-        } catch (Exception e) {
-            return "{}";
+            TagMasterEntity masterTag = tagMasterRepository.findByName(cleanName)
+                    .orElseGet(() -> {
+                        TagMasterEntity m = new TagMasterEntity();
+                        m.setName(cleanName);
+                        return tagMasterRepository.save(m);
+                    });
+
+            ProcessTagEntity link = new ProcessTagEntity();
+            link.setProcessDefinitionId(definitionId);
+            link.setTagMasterId(masterTag.getId());
+            link.setCreatedBy(currentUser().getId());
+            tagRepository.save(link);
         }
     }
 
     private ProcessDefinitionResponse toBasicResponse(ProcessDefinitionEntity entity) {
-        // Step 1: Map plain fields to ProcessDefinitionResponse DTO
         TeamEntity team = teamRepository.findById(entity.getOwnerTeamId()).orElse(null);
         ProcessDefinitionResponse dto = new ProcessDefinitionResponse();
         dto.setProcessDefinitionId(entity.getId());
@@ -799,8 +934,6 @@ public class ProcessDefinitionServiceImpl implements ProcessDefinitionService {
 
     private ProcessDefinitionResponse toResponse(ProcessDefinitionEntity entity,
             ProcessDefinitionVersionEntity version) {
-        // Step 1: Map fields to detailed ProcessDefinitionResponse DTO converting
-        // timestamps
         TeamEntity team = teamRepository.findById(entity.getOwnerTeamId()).orElse(null);
         ProcessDefinitionResponse dto = new ProcessDefinitionResponse();
         dto.setProcessDefinitionId(entity.getId());
@@ -812,18 +945,17 @@ public class ProcessDefinitionServiceImpl implements ProcessDefinitionService {
         dto.setStatus(entity.getStatus());
         dto.setOwnerTeamId(entity.getOwnerTeamId());
         dto.setOwnerTeamName(team == null ? null : team.getDisplayName());
-        dto.setTags(tagRepository.findAllByProcessDefinitionIdIn(List.of(entity.getId())).stream()
-                .map(ProcessTagEntity::getTag).collect(Collectors.toList()));
         dto.setDeployedBy(version.getDeployedBy());
-
-        if (version.getDeployedAt() != null) {
-            dto.setDeployedAt(version.getDeployedAt().atOffset(ZoneOffset.UTC));
-        }
+        dto.setDeployedAt(version.getDeployedAt());
         return dto;
     }
 
     private CurrentUser currentUser() {
-        // Step 1: Retrieve current authenticated user context
         return authContextService.requireCurrentUser();
+    }
+
+    private void writeAuditLog(String action, String resourceType, String resourceId,
+            Map<String, Object> before, Map<String, Object> after, String reason) {
+        auditLogWriter.write(null, action, resourceType, resourceId, null, before, after, reason);
     }
 }

@@ -1,7 +1,7 @@
 package com.yourplatform.core.processdefinition.dto;
 
 import lombok.*;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -21,6 +21,6 @@ public class ProcessDefinitionListItemResponse {
     private List<String> tags;
     private Integer runningInstanceCount;
     private Integer openIncidentCount;
-    private OffsetDateTime createdAt;
-    private OffsetDateTime updatedAt;
+    private Instant createdAt;
+    private Instant updatedAt;
 }
