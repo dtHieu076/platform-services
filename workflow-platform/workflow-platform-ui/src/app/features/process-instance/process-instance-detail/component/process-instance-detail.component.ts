@@ -6,9 +6,7 @@
   computed,
   inject,
   effect,
-  ViewChild,
-  ElementRef,
-  AfterViewInit,
+  Injector,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
@@ -22,12 +20,13 @@ import {
 } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Store } from '@ngrx/store';
-import { Subject, takeUntil } from 'rxjs';
+import { Subject } from 'rxjs';
 
 import { ProcessInstanceDetailActions } from '../store/process-instance-detail.action';
 import { ProcessInstanceDetailState } from '../types/process-instance-detail.state';
 import { ProcessInstanceDetailTab } from '../store/process-instance-detail.action';
 import { DateRelativePipe } from '../../../../share/pipes/date-relative.pipe';
+import { BpmnViewerComponent } from '../../../../share/ui/bpmn-viewer/bpmn-viewer.component';
 
 @Component({
   selector: 'app-process-instance-detail',
@@ -38,25 +37,24 @@ import { DateRelativePipe } from '../../../../share/pipes/date-relative.pipe';
     ReactiveFormsModule,
     RouterLink,
     DateRelativePipe,
+    BpmnViewerComponent,
   ],
   templateUrl: './process-instance-detail.component.html',
   styleUrl: './process-instance-detail.component.scss',
 })
-export class ProcessInstanceDetailComponent
-  implements OnInit, OnDestroy, AfterViewInit {
+export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly store = inject(
     Store<{ processInstanceDetail: ProcessInstanceDetailState }>
   );
   private readonly fb = inject(FormBuilder);
+  private readonly injector = inject(Injector);
   private readonly destroy$ = new Subject<void>();
 
   private readonly detailState = this.store.selectSignal(
     (s) => s.processInstanceDetail
   );
-
-  @ViewChild('bpmnContainer') bpmnContainer?: ElementRef<HTMLDivElement>;
 
   // ==========================================================================
   // View selectors
@@ -132,6 +130,24 @@ export class ProcessInstanceDetailComponent
   );
   protected readonly bpmnXml = computed(() => this.bpmnUi()?.xml);
   protected readonly bpmnError = computed(() => this.bpmnUi()?.error);
+
+  protected readonly bpmnXmlAsString = computed<string>(() => {
+    const raw = this.bpmnXml();
+    if (!raw) return '';
+    if (typeof raw === 'string') return raw;
+    return '[Không thể hiển thị: định dạng không phải string]';
+  });
+
+  // Danh sách ID các phần tử đang active để truyền vào <app-bpmn-viewer [activeElementIds]="...">
+  protected readonly activeElementIds = computed<string[]>(() => {
+    const d = this.detail();
+    if (!d) return [];
+    const list =
+      (d as any).activeElements ?? (d as any).active_elements ?? [];
+    return list
+      .map((el: any) => el?.elementId ?? el?.element_id)
+      .filter((id: any): id is string => !!id);
+  });
 
   // Summary polling
   protected readonly pollingUi = computed(
@@ -258,23 +274,9 @@ export class ProcessInstanceDetailComponent
       })
     );
 
-    // Page Visibility API — dispatch cho effect start/stop polling
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', this.onVisibilityChange);
     }
-  }
-
-  ngAfterViewInit(): void {
-    // Placeholder: khi bpmnXml có, sẽ render vào #bpmnContainer.
-    // Tích hợp bpmn-js sẽ được inject qua ViewChild ở đây.
-    // Effect dưới cập nhật container khi xml đổi hoặc tab đổi.
-    effect(() => {
-      const xml = this.bpmnXml();
-      const tab = this.activeTab();
-      if (xml && tab === 'diagram' && this.bpmnContainer) {
-        this.renderBpmnPlaceholder(xml);
-      }
-    });
   }
 
   ngOnDestroy(): void {
@@ -459,14 +461,6 @@ export class ProcessInstanceDetailComponent
     );
   }
 
-  private renderBpmnPlaceholder(xml: string): void {
-    // Placeholder rendering — trong production sẽ dùng bpmn-js.
-    // Component chỉ lưu XML để component-tự-viết hoặc lib khác render.
-    // Ở đây hiển thị textarea readonly + list active elements để user click.
-    if (!this.bpmnContainer) return;
-    // Không thao tác DOM trực tiếp — render thông qua template bên dưới.
-  }
-
   // ==========================================================================
   // Guards for action bar visibility (BR-013)
   // ==========================================================================
@@ -485,8 +479,6 @@ export class ProcessInstanceDetailComponent
 
   protected canOverride(): boolean {
     const s = this.detail()?.status;
-    // US-017 MỚI: cho phép ở incident nếu là business error (FE hiển thị nút,
-    // BE là nơi enforce business/technical error nếu cần).
     return s === 'running' || s === 'suspended' || s === 'incident';
   }
 
@@ -538,9 +530,12 @@ export class ProcessInstanceDetailComponent
     return String(value);
   }
 
+  // Tương thích với định dạng snake_case lẫn camelCase
   protected isElementActive(elementId: string): boolean {
-    return !!this.detail()?.activeElements?.some(
-      (el: any) => el.elementId === elementId
+    const d: any = this.detail();
+    const activeElements = d?.active_elements || d?.activeElements;
+    return !!activeElements?.some(
+      (el: any) => (el.element_id || el.elementId) === elementId
     );
   }
 

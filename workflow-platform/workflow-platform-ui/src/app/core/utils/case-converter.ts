@@ -1,6 +1,6 @@
 /**
- * Chuyá»ƒn snake_case sang camelCase vÃ  ngÆ°á»£c láº¡i.
- * DÃ¹ng á»Ÿ Mapper layer Ä‘á»ƒ convert giá»¯a API response (snake) vÃ  Domain model (camel).
+ * Chuyển snake_case sang camelCase và ngược lại.
+ * DÃ¹ng á»Ÿ Mapper layer để convert giữa API response (snake) vÃ  Domain model (camel).
  */
 export function snakeToCamel(str: string): string {
   return str.replace(/_([a-z0-9])/g, (_m, c: string) => c.toUpperCase());

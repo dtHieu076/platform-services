@@ -55,12 +55,12 @@ export class SystemConfigService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public _export(xEnvironment: string, exportConfigRequest?: ExportConfigRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseExportConfigResponse>;
-    public _export(xEnvironment: string, exportConfigRequest?: ExportConfigRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseExportConfigResponse>>;
-    public _export(xEnvironment: string, exportConfigRequest?: ExportConfigRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseExportConfigResponse>>;
-    public _export(xEnvironment: string, exportConfigRequest?: ExportConfigRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public systemConfigExport(xEnvironment: string, exportConfigRequest?: ExportConfigRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseExportConfigResponse>;
+    public systemConfigExport(xEnvironment: string, exportConfigRequest?: ExportConfigRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseExportConfigResponse>>;
+    public systemConfigExport(xEnvironment: string, exportConfigRequest?: ExportConfigRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseExportConfigResponse>>;
+    public systemConfigExport(xEnvironment: string, exportConfigRequest?: ExportConfigRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling _export.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling systemConfigExport.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -126,15 +126,15 @@ export class SystemConfigService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public restore(xEnvironment: string, restoreConfigRequest: RestoreConfigRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseMapStringObject>;
-    public restore(xEnvironment: string, restoreConfigRequest: RestoreConfigRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseMapStringObject>>;
-    public restore(xEnvironment: string, restoreConfigRequest: RestoreConfigRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseMapStringObject>>;
-    public restore(xEnvironment: string, restoreConfigRequest: RestoreConfigRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public systemConfigRestore(xEnvironment: string, restoreConfigRequest: RestoreConfigRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseMapStringObject>;
+    public systemConfigRestore(xEnvironment: string, restoreConfigRequest: RestoreConfigRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseMapStringObject>>;
+    public systemConfigRestore(xEnvironment: string, restoreConfigRequest: RestoreConfigRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseMapStringObject>>;
+    public systemConfigRestore(xEnvironment: string, restoreConfigRequest: RestoreConfigRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling restore.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling systemConfigRestore.');
         }
         if (restoreConfigRequest === null || restoreConfigRequest === undefined) {
-            throw new Error('Required parameter restoreConfigRequest was null or undefined when calling restore.');
+            throw new Error('Required parameter restoreConfigRequest was null or undefined when calling systemConfigRestore.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -200,15 +200,15 @@ export class SystemConfigService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public update2(xEnvironment: string, updateSystemConfigRequest: UpdateSystemConfigRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseSystemConfigResponse>;
-    public update2(xEnvironment: string, updateSystemConfigRequest: UpdateSystemConfigRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseSystemConfigResponse>>;
-    public update2(xEnvironment: string, updateSystemConfigRequest: UpdateSystemConfigRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseSystemConfigResponse>>;
-    public update2(xEnvironment: string, updateSystemConfigRequest: UpdateSystemConfigRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public systemConfigUpdate(xEnvironment: string, updateSystemConfigRequest: UpdateSystemConfigRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseSystemConfigResponse>;
+    public systemConfigUpdate(xEnvironment: string, updateSystemConfigRequest: UpdateSystemConfigRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseSystemConfigResponse>>;
+    public systemConfigUpdate(xEnvironment: string, updateSystemConfigRequest: UpdateSystemConfigRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseSystemConfigResponse>>;
+    public systemConfigUpdate(xEnvironment: string, updateSystemConfigRequest: UpdateSystemConfigRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling update2.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling systemConfigUpdate.');
         }
         if (updateSystemConfigRequest === null || updateSystemConfigRequest === undefined) {
-            throw new Error('Required parameter updateSystemConfigRequest was null or undefined when calling update2.');
+            throw new Error('Required parameter updateSystemConfigRequest was null or undefined when calling systemConfigUpdate.');
         }
 
         let localVarHeaders = this.defaultHeaders;

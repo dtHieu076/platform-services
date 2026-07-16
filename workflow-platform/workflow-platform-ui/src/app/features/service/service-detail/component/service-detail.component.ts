@@ -5,17 +5,25 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { Subject } from 'rxjs';
 import { finalize, takeUntil } from 'rxjs/operators';
+
 import { ServiceDetailActions } from '../store/service-detail.action';
 import { TopicService, ProcessDefinitionService } from '../../../../core/api';
 import { EnvContextService } from '../../../../core/context/env-context.service';
 import { DateRelativePipe } from '../../../../share/pipes/date-relative.pipe';
+import { WorkerTableComponent } from '../../share/ui/worker-table/worker-table.component';
 
 type ActiveTab = 'topics' | 'processes' | 'workers' | 'jobs' | 'health-checks';
 
 @Component({
   selector: 'app-service-detail',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, DateRelativePipe],
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    RouterLink,
+    DateRelativePipe,
+    WorkerTableComponent   // ← THÊM MỚI
+  ],
   templateUrl: './service-detail.component.html',
   styleUrl: './service-detail.component.scss'
 })
@@ -26,10 +34,9 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
   private readonly fb = inject(FormBuilder);
   private readonly topicService = inject(TopicService);
   private readonly processService = inject(ProcessDefinitionService);
-  // P0 – Inject EnvContextService (thiếu ở code gốc)
   protected readonly env = inject(EnvContextService);
-
   private readonly destroy$ = new Subject<void>();
+
   protected serviceId!: string;
 
   protected readonly activeTab = signal<ActiveTab>('topics');
@@ -39,8 +46,6 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
   protected readonly showSuspendModal = signal(false);
   protected readonly showUnregisterModal = signal(false);
   protected readonly isSecretCopied = signal(false);
-
-  // P1 – Custom Revoke Credential modal
   protected readonly showRevokeCredModal = signal(false);
   protected readonly revokingCredId = signal<string | null>(null);
 
@@ -58,6 +63,7 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
   protected readonly processesLoading = signal(false);
 
   private readonly state = this.store.selectSignal((s: any) => s.serviceDetail);
+
   protected readonly detail = computed(() => this.state()?.detail || null);
   protected readonly status = computed(() => this.state()?.status || 'idle');
   protected readonly actionStatus = computed(() => this.state()?.actionStatus || 'idle');
@@ -65,17 +71,21 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
   protected readonly credential = computed(() => this.state()?.credential || null);
   protected readonly healthCheckResult = computed(() => this.state()?.healthCheckResult || null);
 
-  // P1 – Operational data từ state
   protected readonly activeWorkers = computed(() => this.state()?.activeWorkers || []);
   protected readonly lockedJobs = computed(() => this.state()?.lockedJobs || []);
   protected readonly healthCheckHistory = computed(() => this.state()?.healthCheckHistory || []);
 
-  // P1 – Cảnh báo credential cuối cùng
+  protected readonly workersLoading = computed(() =>
+    this.state()?.workersStatus === 'loading'
+  );
+  protected readonly workersError = computed(() =>
+    this.state()?.workersError || null
+  );
+
   protected readonly isLastCredential = computed(() =>
     ((this.detail() as any)?.credentials?.length ?? 0) === 1
   );
 
-  // P1 – Cảnh báo Job locked cho Unregister
   protected readonly hasLockedJobs = computed(() =>
     (this.lockedJobs()?.length ?? 0) > 0
   );
@@ -156,6 +166,18 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
         this.showRevokeCredModal.set(false);
       }
     }, { allowSignalWrites: true });
+
+    // ============================================================
+    // Effect 4: Auto-load workers khi user click vào tab Workers (Lượt 3)
+    // ============================================================
+    effect(() => {
+      const tab = this.activeTab();
+      if (tab === 'workers' && this.serviceId) {
+        this.store.dispatch(
+          ServiceDetailActions.loadWorkersForService({ serviceId: this.serviceId })
+        );
+      }
+    });
   }
 
   ngOnInit(): void {
@@ -175,14 +197,14 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
 
   private loadAllTopics(): void {
     this.topicsLoading.set(true);
-    this.topicService.list2(this.env.current(), 1, 1000)
+    this.topicService.topicList(this.env.current(), 1, 1000)
       .pipe(finalize(() => this.topicsLoading.set(false)), takeUntil(this.destroy$))
       .subscribe(res => this.allTopics.set(res.data || []));
   }
 
   private loadAllProcesses(): void {
     this.processesLoading.set(true);
-    this.processService.list7(this.env.current(), 1, 1000)
+    this.processService.processDefinitionList(this.env.current(), 1, 1000)
       .pipe(finalize(() => this.processesLoading.set(false)), takeUntil(this.destroy$))
       .subscribe(res => this.allProcesses.set(res.data || []));
   }
@@ -223,7 +245,27 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
     this.store.dispatch(ServiceDetailActions.healthCheck({ id: this.serviceId }));
   }
 
-  // P1 – Issue credential modal (giữ nguyên từ code gốc)
+  // ============================================================
+  // Handler cho <app-worker-table> events (Lượt 3)
+  // ============================================================
+  protected onRefreshWorkers(): void {
+    this.store.dispatch(
+      ServiceDetailActions.loadWorkersForService({ serviceId: this.serviceId })
+    );
+  }
+
+  /**
+   * Navigate sang trang Jobs với filter theo workerInstanceId.
+   * Route /jobs có thể chưa handle query param này ở thời điểm hiện tại
+   * (US-076 Scenario 7 — trace ngược từ Job); sẽ được hỗ trợ ở task sau.
+   */
+  protected onViewJobsForWorker(workerId: string): void {
+    this.router.navigate(['/jobs'], {
+      queryParams: { workerInstanceId: workerId }
+    });
+  }
+
+  // === Credential handlers ===
   protected openIssueCredModal(): void {
     this.issueCredForm.reset({ credentialType: 'api_key', expiresInDays: 90, revokeExisting: true });
     this.showIssueCredModal.set(true);
@@ -237,7 +279,6 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
     }));
   }
 
-  // P1 – Revoke credential modal (thay confirm() browser)
   protected openRevokeCredModal(credId: string): void {
     this.revokingCredId.set(credId);
     this.revokeCredForm.reset({ reason: '', confirm: false });
@@ -248,6 +289,7 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
     if (this.revokeCredForm.invalid) return;
     const credId = this.revokingCredId();
     if (!credId) return;
+
     this.store.dispatch(ServiceDetailActions.revokeCredential({
       id: this.serviceId,
       credId,
@@ -255,7 +297,6 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
     }));
   }
 
-  // Suspend modal
   protected openSuspendModal(): void {
     this.suspendForm.reset({ reason: '', confirm: false });
     this.showSuspendModal.set(true);
@@ -273,7 +314,6 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
     this.store.dispatch(ServiceDetailActions.activateService({ id: this.serviceId }));
   }
 
-  // Config modal
   protected onConfigSubmit(): void {
     if (this.configForm.invalid) return;
     this.store.dispatch(ServiceDetailActions.updateService({
@@ -282,16 +322,15 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
     }));
   }
 
-  // Unregister modal
   protected openUnregisterModal(): void {
     this.unregisterForm.reset({ confirmId: '', reason: '', confirm: false });
     this.showUnregisterModal.set(true);
   }
 
-  // P0 – Dispatch action đúng, có safety guard
   protected onUnregisterSubmit(): void {
     if (this.unregisterForm.invalid) return;
     const inputId = this.unregisterForm.value.confirmId;
+
     if (inputId !== (this.detail() as any)?.name) {
       alert('Service ID mismatch');
       return;
@@ -300,12 +339,13 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
       alert('Còn jobs đang locked. Không thể unregister.');
       return;
     }
+
     this.store.dispatch(ServiceDetailActions.unregisterService({
       id: this.serviceId,
       reason: this.unregisterForm.value.reason,
       confirmId: inputId
     }));
-    // Navigate về list sau khi effect success
+
     setTimeout(() => this.router.navigate(['/services']), 500);
   }
 
@@ -313,7 +353,6 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
     if (text) navigator.clipboard.writeText(text);
   }
 
-  // P0 – Unified progress class name
   protected getProgressClass(current: number, max: number): string {
     const ratio = current / (max || 1);
     if (ratio < 0.7) return 'progress-success';

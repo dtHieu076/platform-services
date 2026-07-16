@@ -58,18 +58,18 @@ export class IncidentService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public addComment(xEnvironment: string, id: string, requestBody: { [key: string]: string; }, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseIncidentDetailResponse>;
-    public addComment(xEnvironment: string, id: string, requestBody: { [key: string]: string; }, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseIncidentDetailResponse>>;
-    public addComment(xEnvironment: string, id: string, requestBody: { [key: string]: string; }, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseIncidentDetailResponse>>;
-    public addComment(xEnvironment: string, id: string, requestBody: { [key: string]: string; }, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public incidentAddComment(xEnvironment: string, id: string, requestBody: { [key: string]: string; }, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseIncidentDetailResponse>;
+    public incidentAddComment(xEnvironment: string, id: string, requestBody: { [key: string]: string; }, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseIncidentDetailResponse>>;
+    public incidentAddComment(xEnvironment: string, id: string, requestBody: { [key: string]: string; }, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseIncidentDetailResponse>>;
+    public incidentAddComment(xEnvironment: string, id: string, requestBody: { [key: string]: string; }, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling addComment.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling incidentAddComment.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling addComment.');
+            throw new Error('Required parameter id was null or undefined when calling incidentAddComment.');
         }
         if (requestBody === null || requestBody === undefined) {
-            throw new Error('Required parameter requestBody was null or undefined when calling addComment.');
+            throw new Error('Required parameter requestBody was null or undefined when calling incidentAddComment.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -135,15 +135,15 @@ export class IncidentService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public bulkRetry(xEnvironment: string, bulkRetryIncidentRequest: BulkRetryIncidentRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseMapStringObject>;
-    public bulkRetry(xEnvironment: string, bulkRetryIncidentRequest: BulkRetryIncidentRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseMapStringObject>>;
-    public bulkRetry(xEnvironment: string, bulkRetryIncidentRequest: BulkRetryIncidentRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseMapStringObject>>;
-    public bulkRetry(xEnvironment: string, bulkRetryIncidentRequest: BulkRetryIncidentRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public incidentBulkRetry(xEnvironment: string, bulkRetryIncidentRequest: BulkRetryIncidentRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseMapStringObject>;
+    public incidentBulkRetry(xEnvironment: string, bulkRetryIncidentRequest: BulkRetryIncidentRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseMapStringObject>>;
+    public incidentBulkRetry(xEnvironment: string, bulkRetryIncidentRequest: BulkRetryIncidentRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseMapStringObject>>;
+    public incidentBulkRetry(xEnvironment: string, bulkRetryIncidentRequest: BulkRetryIncidentRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling bulkRetry.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling incidentBulkRetry.');
         }
         if (bulkRetryIncidentRequest === null || bulkRetryIncidentRequest === undefined) {
-            throw new Error('Required parameter bulkRetryIncidentRequest was null or undefined when calling bulkRetry.');
+            throw new Error('Required parameter bulkRetryIncidentRequest was null or undefined when calling incidentBulkRetry.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -210,18 +210,18 @@ export class IncidentService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public deleteComment(xEnvironment: string, id: string, commentId: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseVoid>;
-    public deleteComment(xEnvironment: string, id: string, commentId: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseVoid>>;
-    public deleteComment(xEnvironment: string, id: string, commentId: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseVoid>>;
-    public deleteComment(xEnvironment: string, id: string, commentId: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public incidentDeleteComment(xEnvironment: string, id: string, commentId: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseVoid>;
+    public incidentDeleteComment(xEnvironment: string, id: string, commentId: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseVoid>>;
+    public incidentDeleteComment(xEnvironment: string, id: string, commentId: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseVoid>>;
+    public incidentDeleteComment(xEnvironment: string, id: string, commentId: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling deleteComment.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling incidentDeleteComment.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling deleteComment.');
+            throw new Error('Required parameter id was null or undefined when calling incidentDeleteComment.');
         }
         if (commentId === null || commentId === undefined) {
-            throw new Error('Required parameter commentId was null or undefined when calling deleteComment.');
+            throw new Error('Required parameter commentId was null or undefined when calling incidentDeleteComment.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -277,15 +277,15 @@ export class IncidentService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getById6(xEnvironment: string, id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseIncidentDetailResponse>;
-    public getById6(xEnvironment: string, id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseIncidentDetailResponse>>;
-    public getById6(xEnvironment: string, id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseIncidentDetailResponse>>;
-    public getById6(xEnvironment: string, id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public incidentGetById(xEnvironment: string, id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseIncidentDetailResponse>;
+    public incidentGetById(xEnvironment: string, id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseIncidentDetailResponse>>;
+    public incidentGetById(xEnvironment: string, id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseIncidentDetailResponse>>;
+    public incidentGetById(xEnvironment: string, id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling getById6.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling incidentGetById.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling getById6.');
+            throw new Error('Required parameter id was null or undefined when calling incidentGetById.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -350,12 +350,12 @@ export class IncidentService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public list10(xEnvironment: string, page?: number, pageSize?: number, status?: string, processDefinitionId?: string, topicId?: string, incidentType?: string, createdAfter?: string, createdBefore?: string, sortBy?: string, sortDir?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PageResponseIncidentListItemResponse>;
-    public list10(xEnvironment: string, page?: number, pageSize?: number, status?: string, processDefinitionId?: string, topicId?: string, incidentType?: string, createdAfter?: string, createdBefore?: string, sortBy?: string, sortDir?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PageResponseIncidentListItemResponse>>;
-    public list10(xEnvironment: string, page?: number, pageSize?: number, status?: string, processDefinitionId?: string, topicId?: string, incidentType?: string, createdAfter?: string, createdBefore?: string, sortBy?: string, sortDir?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PageResponseIncidentListItemResponse>>;
-    public list10(xEnvironment: string, page?: number, pageSize?: number, status?: string, processDefinitionId?: string, topicId?: string, incidentType?: string, createdAfter?: string, createdBefore?: string, sortBy?: string, sortDir?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public incidentList(xEnvironment: string, page?: number, pageSize?: number, status?: string, processDefinitionId?: string, topicId?: string, incidentType?: string, createdAfter?: string, createdBefore?: string, sortBy?: string, sortDir?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PageResponseIncidentListItemResponse>;
+    public incidentList(xEnvironment: string, page?: number, pageSize?: number, status?: string, processDefinitionId?: string, topicId?: string, incidentType?: string, createdAfter?: string, createdBefore?: string, sortBy?: string, sortDir?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PageResponseIncidentListItemResponse>>;
+    public incidentList(xEnvironment: string, page?: number, pageSize?: number, status?: string, processDefinitionId?: string, topicId?: string, incidentType?: string, createdAfter?: string, createdBefore?: string, sortBy?: string, sortDir?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PageResponseIncidentListItemResponse>>;
+    public incidentList(xEnvironment: string, page?: number, pageSize?: number, status?: string, processDefinitionId?: string, topicId?: string, incidentType?: string, createdAfter?: string, createdBefore?: string, sortBy?: string, sortDir?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling list10.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling incidentList.');
         }
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
@@ -505,18 +505,18 @@ export class IncidentService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public resolve(xEnvironment: string, id: string, resolveIncidentRequest: ResolveIncidentRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseIncidentDetailResponse>;
-    public resolve(xEnvironment: string, id: string, resolveIncidentRequest: ResolveIncidentRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseIncidentDetailResponse>>;
-    public resolve(xEnvironment: string, id: string, resolveIncidentRequest: ResolveIncidentRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseIncidentDetailResponse>>;
-    public resolve(xEnvironment: string, id: string, resolveIncidentRequest: ResolveIncidentRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public incidentResolve(xEnvironment: string, id: string, resolveIncidentRequest: ResolveIncidentRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseIncidentDetailResponse>;
+    public incidentResolve(xEnvironment: string, id: string, resolveIncidentRequest: ResolveIncidentRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseIncidentDetailResponse>>;
+    public incidentResolve(xEnvironment: string, id: string, resolveIncidentRequest: ResolveIncidentRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseIncidentDetailResponse>>;
+    public incidentResolve(xEnvironment: string, id: string, resolveIncidentRequest: ResolveIncidentRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling resolve.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling incidentResolve.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling resolve.');
+            throw new Error('Required parameter id was null or undefined when calling incidentResolve.');
         }
         if (resolveIncidentRequest === null || resolveIncidentRequest === undefined) {
-            throw new Error('Required parameter resolveIncidentRequest was null or undefined when calling resolve.');
+            throw new Error('Required parameter resolveIncidentRequest was null or undefined when calling incidentResolve.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -583,15 +583,15 @@ export class IncidentService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public retry(xEnvironment: string, id: string, retryIncidentRequest?: RetryIncidentRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseMapStringObject>;
-    public retry(xEnvironment: string, id: string, retryIncidentRequest?: RetryIncidentRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseMapStringObject>>;
-    public retry(xEnvironment: string, id: string, retryIncidentRequest?: RetryIncidentRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseMapStringObject>>;
-    public retry(xEnvironment: string, id: string, retryIncidentRequest?: RetryIncidentRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public incidentRetry(xEnvironment: string, id: string, retryIncidentRequest?: RetryIncidentRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseMapStringObject>;
+    public incidentRetry(xEnvironment: string, id: string, retryIncidentRequest?: RetryIncidentRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseMapStringObject>>;
+    public incidentRetry(xEnvironment: string, id: string, retryIncidentRequest?: RetryIncidentRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseMapStringObject>>;
+    public incidentRetry(xEnvironment: string, id: string, retryIncidentRequest?: RetryIncidentRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling retry.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling incidentRetry.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling retry.');
+            throw new Error('Required parameter id was null or undefined when calling incidentRetry.');
         }
 
         let localVarHeaders = this.defaultHeaders;

@@ -16,7 +16,7 @@ export class WebhookListEffects {
     this.actions$.pipe(
       ofType(WebhookListActions.loadList),
       switchMap(({ filter }) =>
-        this.webhookService.list("dev", filter.page || 1, filter.pageSize || 20).pipe(
+        this.webhookService.webhookList("dev", filter.page || 1, filter.pageSize || 20).pipe(
           map((response) => WebhookListActions.loadListSuccess({ response })),
           catchError((error) => of(WebhookListActions.loadListFailure({ error }))),
         ),
@@ -28,7 +28,7 @@ export class WebhookListEffects {
     this.actions$.pipe(
       ofType(WebhookListActions.create),
       switchMap(({ request }) =>
-        this.webhookService.create("dev", request).pipe(
+        this.webhookService.webhookCreate("dev", request).pipe(
           map((response) => WebhookListActions.createSuccess({ response: response.data! })),
           catchError((error) => of(WebhookListActions.createFailure({ error }))),
         ),
@@ -40,7 +40,7 @@ export class WebhookListEffects {
     this.actions$.pipe(
       ofType(WebhookListActions.delete),
       switchMap(({ id }) =>
-        this.webhookService._delete("dev", id).pipe(
+        this.webhookService.webhookDelete("dev", id).pipe(
           map(() => WebhookListActions.deleteSuccess({ id })),
           catchError((error) => of(WebhookListActions.deleteFailure({ error }))),
         ),

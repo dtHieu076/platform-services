@@ -18,7 +18,7 @@ export class TaskListEffects {
     this.actions$.pipe(
       ofType(TaskListActions.loadList),
       switchMap(({ filter }) =>
-        this.api.list9(
+        this.api.jobList(
           'dev',
           filter.page ?? 1,
           filter.pageSize ?? 20,
@@ -45,7 +45,7 @@ export class TaskListEffects {
       ofType(TaskListActions.refresh),
       withLatestFrom(this.store.select((s: any) => s.taskList as TaskListState)),
       switchMap(([_, state]) =>
-        this.api.list9(
+        this.api.jobList(
           'dev',
           state.filter.page ?? 1,
           state.filter.pageSize ?? 20,

@@ -360,7 +360,7 @@ public class ProcessInstanceServiceImpl implements ProcessInstanceService {
                 // Step 5: Populate active incidents
                 @SuppressWarnings("unchecked")
                 List<Object[]> rawIncidents = (List<Object[]>) entityManager.createNativeQuery(
-                                "SELECT id, incident_type, incident_message, createdAt FROM incidents " +
+                                "SELECT id, incident_type, incident_message, created_at FROM incidents " +
                                                 "WHERE process_instance_id = :id AND status = 'open'")
                                 .setParameter("id", id).getResultList();
                 List<ProcessInstanceDetailResponse.OpenIncidentItem> openIncidents = rawIncidents.stream()

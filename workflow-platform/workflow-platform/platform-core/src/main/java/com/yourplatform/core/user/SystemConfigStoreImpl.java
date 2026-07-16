@@ -6,7 +6,7 @@ import com.yourplatform.core.systemconfig.SystemConfigRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-
+import java.util.Optional;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Set;
@@ -48,5 +48,12 @@ public class SystemConfigStoreImpl implements SystemConfigStore {
             entity.setUpdatedAt(Instant.now());
             systemConfigRepository.save(entity);
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<String> getValue(String configKey) {
+        return systemConfigRepository.findByConfigKey(configKey)
+                .map(SystemConfigEntity::getConfigValue);
     }
 }

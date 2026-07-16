@@ -17,7 +17,7 @@ export class JobFacade {
 
   // US-024, US-032: list jobs
   list(f: JobFilter = {}) {
-    return this.api.list9(this.e(), f.page ?? 1, f.pageSize ?? 20,
+    return this.api.jobList(this.e(), f.page ?? 1, f.pageSize ?? 20,
       f.status, f.topicId, f.topicName, f.processDefinitionId, f.processInstanceId,
       f.lockedByServiceId, f.createdAfter, f.createdBefore, f.sortBy, f.sortDir);
   }

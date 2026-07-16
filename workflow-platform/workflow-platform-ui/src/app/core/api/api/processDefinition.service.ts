@@ -83,15 +83,15 @@ export class ProcessDefinitionService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public activate(xEnvironment: string, id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessDefinitionResponse>;
-    public activate(xEnvironment: string, id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessDefinitionResponse>>;
-    public activate(xEnvironment: string, id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessDefinitionResponse>>;
-    public activate(xEnvironment: string, id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public processDefinitionActivate(xEnvironment: string, id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessDefinitionResponse>;
+    public processDefinitionActivate(xEnvironment: string, id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessDefinitionResponse>>;
+    public processDefinitionActivate(xEnvironment: string, id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessDefinitionResponse>>;
+    public processDefinitionActivate(xEnvironment: string, id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling activate.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling processDefinitionActivate.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling activate.');
+            throw new Error('Required parameter id was null or undefined when calling processDefinitionActivate.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -148,18 +148,18 @@ export class ProcessDefinitionService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public archive(xEnvironment: string, id: string, archiveProcessDefinitionRequest: ArchiveProcessDefinitionRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessDefinitionResponse>;
-    public archive(xEnvironment: string, id: string, archiveProcessDefinitionRequest: ArchiveProcessDefinitionRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessDefinitionResponse>>;
-    public archive(xEnvironment: string, id: string, archiveProcessDefinitionRequest: ArchiveProcessDefinitionRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessDefinitionResponse>>;
-    public archive(xEnvironment: string, id: string, archiveProcessDefinitionRequest: ArchiveProcessDefinitionRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public processDefinitionArchive(xEnvironment: string, id: string, archiveProcessDefinitionRequest: ArchiveProcessDefinitionRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessDefinitionResponse>;
+    public processDefinitionArchive(xEnvironment: string, id: string, archiveProcessDefinitionRequest: ArchiveProcessDefinitionRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessDefinitionResponse>>;
+    public processDefinitionArchive(xEnvironment: string, id: string, archiveProcessDefinitionRequest: ArchiveProcessDefinitionRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessDefinitionResponse>>;
+    public processDefinitionArchive(xEnvironment: string, id: string, archiveProcessDefinitionRequest: ArchiveProcessDefinitionRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling archive.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling processDefinitionArchive.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling archive.');
+            throw new Error('Required parameter id was null or undefined when calling processDefinitionArchive.');
         }
         if (archiveProcessDefinitionRequest === null || archiveProcessDefinitionRequest === undefined) {
-            throw new Error('Required parameter archiveProcessDefinitionRequest was null or undefined when calling archive.');
+            throw new Error('Required parameter archiveProcessDefinitionRequest was null or undefined when calling processDefinitionArchive.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -226,18 +226,18 @@ export class ProcessDefinitionService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public changeOwner(xEnvironment: string, id: string, changeOwnerRequest: ChangeOwnerRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessDefinitionResponse>;
-    public changeOwner(xEnvironment: string, id: string, changeOwnerRequest: ChangeOwnerRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessDefinitionResponse>>;
-    public changeOwner(xEnvironment: string, id: string, changeOwnerRequest: ChangeOwnerRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessDefinitionResponse>>;
-    public changeOwner(xEnvironment: string, id: string, changeOwnerRequest: ChangeOwnerRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public processDefinitionChangeOwner(xEnvironment: string, id: string, changeOwnerRequest: ChangeOwnerRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessDefinitionResponse>;
+    public processDefinitionChangeOwner(xEnvironment: string, id: string, changeOwnerRequest: ChangeOwnerRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessDefinitionResponse>>;
+    public processDefinitionChangeOwner(xEnvironment: string, id: string, changeOwnerRequest: ChangeOwnerRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessDefinitionResponse>>;
+    public processDefinitionChangeOwner(xEnvironment: string, id: string, changeOwnerRequest: ChangeOwnerRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling changeOwner.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling processDefinitionChangeOwner.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling changeOwner.');
+            throw new Error('Required parameter id was null or undefined when calling processDefinitionChangeOwner.');
         }
         if (changeOwnerRequest === null || changeOwnerRequest === undefined) {
-            throw new Error('Required parameter changeOwnerRequest was null or undefined when calling changeOwner.');
+            throw new Error('Required parameter changeOwnerRequest was null or undefined when calling processDefinitionChangeOwner.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -303,15 +303,15 @@ export class ProcessDefinitionService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public checkProcessKeyExists(xEnvironment: string, processKey: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessDefinitionExistsResponse>;
-    public checkProcessKeyExists(xEnvironment: string, processKey: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessDefinitionExistsResponse>>;
-    public checkProcessKeyExists(xEnvironment: string, processKey: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessDefinitionExistsResponse>>;
-    public checkProcessKeyExists(xEnvironment: string, processKey: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public processDefinitionCheckProcessKeyExists(xEnvironment: string, processKey: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessDefinitionExistsResponse>;
+    public processDefinitionCheckProcessKeyExists(xEnvironment: string, processKey: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessDefinitionExistsResponse>>;
+    public processDefinitionCheckProcessKeyExists(xEnvironment: string, processKey: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessDefinitionExistsResponse>>;
+    public processDefinitionCheckProcessKeyExists(xEnvironment: string, processKey: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling checkProcessKeyExists.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling processDefinitionCheckProcessKeyExists.');
         }
         if (processKey === null || processKey === undefined) {
-            throw new Error('Required parameter processKey was null or undefined when calling checkProcessKeyExists.');
+            throw new Error('Required parameter processKey was null or undefined when calling processDefinitionCheckProcessKeyExists.');
         }
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
@@ -376,20 +376,22 @@ export class ProcessDefinitionService extends BaseService {
      * @param xEnvironment 
      * @param file 
      * @param request 
-     * @param requestForm 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public deploy(xEnvironment: string, file: Blob, request?: DeployProcessDefinitionRequest, requestForm?: DeployProcessDefinitionRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessDefinitionResponse>;
-    public deploy(xEnvironment: string, file: Blob, request?: DeployProcessDefinitionRequest, requestForm?: DeployProcessDefinitionRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessDefinitionResponse>>;
-    public deploy(xEnvironment: string, file: Blob, request?: DeployProcessDefinitionRequest, requestForm?: DeployProcessDefinitionRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessDefinitionResponse>>;
-    public deploy(xEnvironment: string, file: Blob, request?: DeployProcessDefinitionRequest, requestForm?: DeployProcessDefinitionRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public processDefinitionDeploy(xEnvironment: string, file: Blob, request: DeployProcessDefinitionRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessDefinitionResponse>;
+    public processDefinitionDeploy(xEnvironment: string, file: Blob, request: DeployProcessDefinitionRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessDefinitionResponse>>;
+    public processDefinitionDeploy(xEnvironment: string, file: Blob, request: DeployProcessDefinitionRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessDefinitionResponse>>;
+    public processDefinitionDeploy(xEnvironment: string, file: Blob, request: DeployProcessDefinitionRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling deploy.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling processDefinitionDeploy.');
         }
         if (file === null || file === undefined) {
-            throw new Error('Required parameter file was null or undefined when calling deploy.');
+            throw new Error('Required parameter file was null or undefined when calling processDefinitionDeploy.');
+        }
+        if (request === null || request === undefined) {
+            throw new Error('Required parameter request was null or undefined when calling processDefinitionDeploy.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -433,9 +435,6 @@ export class ProcessDefinitionService extends BaseService {
         if (request !== undefined) {
             localVarFormParams = localVarFormParams.append('request', localVarUseForm ? new Blob([JSON.stringify(request)], {type: 'application/json'}) : <any>request) as any || localVarFormParams;
         }
-        if (requestForm !== undefined) {
-            localVarFormParams = localVarFormParams.append('requestForm', localVarUseForm ? new Blob([JSON.stringify(requestForm)], {type: 'application/json'}) : <any>requestForm) as any || localVarFormParams;
-        }
 
         let responseType_: 'text' | 'json' | 'blob' = 'json';
         if (localVarHttpHeaderAcceptSelected) {
@@ -476,21 +475,21 @@ export class ProcessDefinitionService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public diffVersions(xEnvironment: string, id: string, fromVersion: number, toVersion: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseVersionDiffResponse>;
-    public diffVersions(xEnvironment: string, id: string, fromVersion: number, toVersion: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseVersionDiffResponse>>;
-    public diffVersions(xEnvironment: string, id: string, fromVersion: number, toVersion: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseVersionDiffResponse>>;
-    public diffVersions(xEnvironment: string, id: string, fromVersion: number, toVersion: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public processDefinitionDiffVersions(xEnvironment: string, id: string, fromVersion: number, toVersion: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseVersionDiffResponse>;
+    public processDefinitionDiffVersions(xEnvironment: string, id: string, fromVersion: number, toVersion: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseVersionDiffResponse>>;
+    public processDefinitionDiffVersions(xEnvironment: string, id: string, fromVersion: number, toVersion: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseVersionDiffResponse>>;
+    public processDefinitionDiffVersions(xEnvironment: string, id: string, fromVersion: number, toVersion: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling diffVersions.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling processDefinitionDiffVersions.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling diffVersions.');
+            throw new Error('Required parameter id was null or undefined when calling processDefinitionDiffVersions.');
         }
         if (fromVersion === null || fromVersion === undefined) {
-            throw new Error('Required parameter fromVersion was null or undefined when calling diffVersions.');
+            throw new Error('Required parameter fromVersion was null or undefined when calling processDefinitionDiffVersions.');
         }
         if (toVersion === null || toVersion === undefined) {
-            throw new Error('Required parameter toVersion was null or undefined when calling diffVersions.');
+            throw new Error('Required parameter toVersion was null or undefined when calling processDefinitionDiffVersions.');
         }
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
@@ -569,15 +568,15 @@ export class ProcessDefinitionService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getById4(xEnvironment: string, id: string, includeBpmn?: boolean, includeVersions?: boolean, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessDefinitionDetailResponse>;
-    public getById4(xEnvironment: string, id: string, includeBpmn?: boolean, includeVersions?: boolean, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessDefinitionDetailResponse>>;
-    public getById4(xEnvironment: string, id: string, includeBpmn?: boolean, includeVersions?: boolean, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessDefinitionDetailResponse>>;
-    public getById4(xEnvironment: string, id: string, includeBpmn?: boolean, includeVersions?: boolean, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public processDefinitionGetById(xEnvironment: string, id: string, includeBpmn?: boolean, includeVersions?: boolean, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessDefinitionDetailResponse>;
+    public processDefinitionGetById(xEnvironment: string, id: string, includeBpmn?: boolean, includeVersions?: boolean, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessDefinitionDetailResponse>>;
+    public processDefinitionGetById(xEnvironment: string, id: string, includeBpmn?: boolean, includeVersions?: boolean, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessDefinitionDetailResponse>>;
+    public processDefinitionGetById(xEnvironment: string, id: string, includeBpmn?: boolean, includeVersions?: boolean, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling getById4.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling processDefinitionGetById.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling getById4.');
+            throw new Error('Required parameter id was null or undefined when calling processDefinitionGetById.');
         }
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
@@ -655,18 +654,18 @@ export class ProcessDefinitionService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getVersion(xEnvironment: string, id: string, versionNumber: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessDefinitionVersionResponse>;
-    public getVersion(xEnvironment: string, id: string, versionNumber: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessDefinitionVersionResponse>>;
-    public getVersion(xEnvironment: string, id: string, versionNumber: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessDefinitionVersionResponse>>;
-    public getVersion(xEnvironment: string, id: string, versionNumber: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public processDefinitionGetVersion(xEnvironment: string, id: string, versionNumber: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessDefinitionVersionResponse>;
+    public processDefinitionGetVersion(xEnvironment: string, id: string, versionNumber: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessDefinitionVersionResponse>>;
+    public processDefinitionGetVersion(xEnvironment: string, id: string, versionNumber: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessDefinitionVersionResponse>>;
+    public processDefinitionGetVersion(xEnvironment: string, id: string, versionNumber: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling getVersion.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling processDefinitionGetVersion.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling getVersion.');
+            throw new Error('Required parameter id was null or undefined when calling processDefinitionGetVersion.');
         }
         if (versionNumber === null || versionNumber === undefined) {
-            throw new Error('Required parameter versionNumber was null or undefined when calling getVersion.');
+            throw new Error('Required parameter versionNumber was null or undefined when calling processDefinitionGetVersion.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -729,12 +728,12 @@ export class ProcessDefinitionService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public list7(xEnvironment: string, page?: number, pageSize?: number, status?: string, teamId?: string, search?: string, tags?: Array<string>, sortBy?: string, sortDir?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PageResponseProcessDefinitionListItemResponse>;
-    public list7(xEnvironment: string, page?: number, pageSize?: number, status?: string, teamId?: string, search?: string, tags?: Array<string>, sortBy?: string, sortDir?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PageResponseProcessDefinitionListItemResponse>>;
-    public list7(xEnvironment: string, page?: number, pageSize?: number, status?: string, teamId?: string, search?: string, tags?: Array<string>, sortBy?: string, sortDir?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PageResponseProcessDefinitionListItemResponse>>;
-    public list7(xEnvironment: string, page?: number, pageSize?: number, status?: string, teamId?: string, search?: string, tags?: Array<string>, sortBy?: string, sortDir?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public processDefinitionList(xEnvironment: string, page?: number, pageSize?: number, status?: string, teamId?: string, search?: string, tags?: Array<string>, sortBy?: string, sortDir?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PageResponseProcessDefinitionListItemResponse>;
+    public processDefinitionList(xEnvironment: string, page?: number, pageSize?: number, status?: string, teamId?: string, search?: string, tags?: Array<string>, sortBy?: string, sortDir?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PageResponseProcessDefinitionListItemResponse>>;
+    public processDefinitionList(xEnvironment: string, page?: number, pageSize?: number, status?: string, teamId?: string, search?: string, tags?: Array<string>, sortBy?: string, sortDir?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PageResponseProcessDefinitionListItemResponse>>;
+    public processDefinitionList(xEnvironment: string, page?: number, pageSize?: number, status?: string, teamId?: string, search?: string, tags?: Array<string>, sortBy?: string, sortDir?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling list7.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling processDefinitionList.');
         }
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
@@ -866,10 +865,10 @@ export class ProcessDefinitionService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public listMasterTags(page?: number, pageSize?: number, search?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PageResponseTagsMasterResponse>;
-    public listMasterTags(page?: number, pageSize?: number, search?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PageResponseTagsMasterResponse>>;
-    public listMasterTags(page?: number, pageSize?: number, search?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PageResponseTagsMasterResponse>>;
-    public listMasterTags(page?: number, pageSize?: number, search?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public processDefinitionListMasterTags(page?: number, pageSize?: number, search?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PageResponseTagsMasterResponse>;
+    public processDefinitionListMasterTags(page?: number, pageSize?: number, search?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PageResponseTagsMasterResponse>>;
+    public processDefinitionListMasterTags(page?: number, pageSize?: number, search?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PageResponseTagsMasterResponse>>;
+    public processDefinitionListMasterTags(page?: number, pageSize?: number, search?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -951,15 +950,15 @@ export class ProcessDefinitionService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public listReferencedTopics(xEnvironment: string, id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseListReferencedTopicResponse>;
-    public listReferencedTopics(xEnvironment: string, id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseListReferencedTopicResponse>>;
-    public listReferencedTopics(xEnvironment: string, id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseListReferencedTopicResponse>>;
-    public listReferencedTopics(xEnvironment: string, id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public processDefinitionListReferencedTopics(xEnvironment: string, id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseListReferencedTopicResponse>;
+    public processDefinitionListReferencedTopics(xEnvironment: string, id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseListReferencedTopicResponse>>;
+    public processDefinitionListReferencedTopics(xEnvironment: string, id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseListReferencedTopicResponse>>;
+    public processDefinitionListReferencedTopics(xEnvironment: string, id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling listReferencedTopics.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling processDefinitionListReferencedTopics.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling listReferencedTopics.');
+            throw new Error('Required parameter id was null or undefined when calling processDefinitionListReferencedTopics.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -1014,12 +1013,12 @@ export class ProcessDefinitionService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public lookupActiveDefinitions(xEnvironment: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseListProcessDefinitionLookupResponse>;
-    public lookupActiveDefinitions(xEnvironment: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseListProcessDefinitionLookupResponse>>;
-    public lookupActiveDefinitions(xEnvironment: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseListProcessDefinitionLookupResponse>>;
-    public lookupActiveDefinitions(xEnvironment: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public processDefinitionLookupActiveDefinitions(xEnvironment: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseListProcessDefinitionLookupResponse>;
+    public processDefinitionLookupActiveDefinitions(xEnvironment: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseListProcessDefinitionLookupResponse>>;
+    public processDefinitionLookupActiveDefinitions(xEnvironment: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseListProcessDefinitionLookupResponse>>;
+    public processDefinitionLookupActiveDefinitions(xEnvironment: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling lookupActiveDefinitions.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling processDefinitionLookupActiveDefinitions.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -1076,18 +1075,18 @@ export class ProcessDefinitionService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public migrate(xEnvironment: string, id: string, migrateProcessDefinitionRequest: MigrateProcessDefinitionRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseBackgroundJobResponse>;
-    public migrate(xEnvironment: string, id: string, migrateProcessDefinitionRequest: MigrateProcessDefinitionRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseBackgroundJobResponse>>;
-    public migrate(xEnvironment: string, id: string, migrateProcessDefinitionRequest: MigrateProcessDefinitionRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseBackgroundJobResponse>>;
-    public migrate(xEnvironment: string, id: string, migrateProcessDefinitionRequest: MigrateProcessDefinitionRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public processDefinitionMigrate(xEnvironment: string, id: string, migrateProcessDefinitionRequest: MigrateProcessDefinitionRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseBackgroundJobResponse>;
+    public processDefinitionMigrate(xEnvironment: string, id: string, migrateProcessDefinitionRequest: MigrateProcessDefinitionRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseBackgroundJobResponse>>;
+    public processDefinitionMigrate(xEnvironment: string, id: string, migrateProcessDefinitionRequest: MigrateProcessDefinitionRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseBackgroundJobResponse>>;
+    public processDefinitionMigrate(xEnvironment: string, id: string, migrateProcessDefinitionRequest: MigrateProcessDefinitionRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling migrate.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling processDefinitionMigrate.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling migrate.');
+            throw new Error('Required parameter id was null or undefined when calling processDefinitionMigrate.');
         }
         if (migrateProcessDefinitionRequest === null || migrateProcessDefinitionRequest === undefined) {
-            throw new Error('Required parameter migrateProcessDefinitionRequest was null or undefined when calling migrate.');
+            throw new Error('Required parameter migrateProcessDefinitionRequest was null or undefined when calling processDefinitionMigrate.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -1155,15 +1154,15 @@ export class ProcessDefinitionService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public migratePreflight(xEnvironment: string, id: string, bpmnFile?: Blob, request?: MigratePreflightRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseMigratePreflightResponse>;
-    public migratePreflight(xEnvironment: string, id: string, bpmnFile?: Blob, request?: MigratePreflightRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseMigratePreflightResponse>>;
-    public migratePreflight(xEnvironment: string, id: string, bpmnFile?: Blob, request?: MigratePreflightRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseMigratePreflightResponse>>;
-    public migratePreflight(xEnvironment: string, id: string, bpmnFile?: Blob, request?: MigratePreflightRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public processDefinitionMigratePreflight(xEnvironment: string, id: string, bpmnFile?: Blob, request?: MigratePreflightRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseMigratePreflightResponse>;
+    public processDefinitionMigratePreflight(xEnvironment: string, id: string, bpmnFile?: Blob, request?: MigratePreflightRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseMigratePreflightResponse>>;
+    public processDefinitionMigratePreflight(xEnvironment: string, id: string, bpmnFile?: Blob, request?: MigratePreflightRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseMigratePreflightResponse>>;
+    public processDefinitionMigratePreflight(xEnvironment: string, id: string, bpmnFile?: Blob, request?: MigratePreflightRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling migratePreflight.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling processDefinitionMigratePreflight.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling migratePreflight.');
+            throw new Error('Required parameter id was null or undefined when calling processDefinitionMigratePreflight.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -1246,15 +1245,15 @@ export class ProcessDefinitionService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public suspend1(xEnvironment: string, id: string, suspendProcessDefinitionRequest?: SuspendProcessDefinitionRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessDefinitionResponse>;
-    public suspend1(xEnvironment: string, id: string, suspendProcessDefinitionRequest?: SuspendProcessDefinitionRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessDefinitionResponse>>;
-    public suspend1(xEnvironment: string, id: string, suspendProcessDefinitionRequest?: SuspendProcessDefinitionRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessDefinitionResponse>>;
-    public suspend1(xEnvironment: string, id: string, suspendProcessDefinitionRequest?: SuspendProcessDefinitionRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public processDefinitionSuspend(xEnvironment: string, id: string, suspendProcessDefinitionRequest?: SuspendProcessDefinitionRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessDefinitionResponse>;
+    public processDefinitionSuspend(xEnvironment: string, id: string, suspendProcessDefinitionRequest?: SuspendProcessDefinitionRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessDefinitionResponse>>;
+    public processDefinitionSuspend(xEnvironment: string, id: string, suspendProcessDefinitionRequest?: SuspendProcessDefinitionRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessDefinitionResponse>>;
+    public processDefinitionSuspend(xEnvironment: string, id: string, suspendProcessDefinitionRequest?: SuspendProcessDefinitionRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling suspend1.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling processDefinitionSuspend.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling suspend1.');
+            throw new Error('Required parameter id was null or undefined when calling processDefinitionSuspend.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -1321,18 +1320,18 @@ export class ProcessDefinitionService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public unarchive(xEnvironment: string, id: string, unarchiveProcessDefinitionRequest: UnarchiveProcessDefinitionRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessDefinitionResponse>;
-    public unarchive(xEnvironment: string, id: string, unarchiveProcessDefinitionRequest: UnarchiveProcessDefinitionRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessDefinitionResponse>>;
-    public unarchive(xEnvironment: string, id: string, unarchiveProcessDefinitionRequest: UnarchiveProcessDefinitionRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessDefinitionResponse>>;
-    public unarchive(xEnvironment: string, id: string, unarchiveProcessDefinitionRequest: UnarchiveProcessDefinitionRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public processDefinitionUnarchive(xEnvironment: string, id: string, unarchiveProcessDefinitionRequest: UnarchiveProcessDefinitionRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessDefinitionResponse>;
+    public processDefinitionUnarchive(xEnvironment: string, id: string, unarchiveProcessDefinitionRequest: UnarchiveProcessDefinitionRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessDefinitionResponse>>;
+    public processDefinitionUnarchive(xEnvironment: string, id: string, unarchiveProcessDefinitionRequest: UnarchiveProcessDefinitionRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessDefinitionResponse>>;
+    public processDefinitionUnarchive(xEnvironment: string, id: string, unarchiveProcessDefinitionRequest: UnarchiveProcessDefinitionRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling unarchive.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling processDefinitionUnarchive.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling unarchive.');
+            throw new Error('Required parameter id was null or undefined when calling processDefinitionUnarchive.');
         }
         if (unarchiveProcessDefinitionRequest === null || unarchiveProcessDefinitionRequest === undefined) {
-            throw new Error('Required parameter unarchiveProcessDefinitionRequest was null or undefined when calling unarchive.');
+            throw new Error('Required parameter unarchiveProcessDefinitionRequest was null or undefined when calling processDefinitionUnarchive.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -1399,18 +1398,18 @@ export class ProcessDefinitionService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public updateMetadata(xEnvironment: string, id: string, updateMetadataRequest: UpdateMetadataRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessDefinitionResponse>;
-    public updateMetadata(xEnvironment: string, id: string, updateMetadataRequest: UpdateMetadataRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessDefinitionResponse>>;
-    public updateMetadata(xEnvironment: string, id: string, updateMetadataRequest: UpdateMetadataRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessDefinitionResponse>>;
-    public updateMetadata(xEnvironment: string, id: string, updateMetadataRequest: UpdateMetadataRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public processDefinitionUpdateMetadata(xEnvironment: string, id: string, updateMetadataRequest: UpdateMetadataRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseProcessDefinitionResponse>;
+    public processDefinitionUpdateMetadata(xEnvironment: string, id: string, updateMetadataRequest: UpdateMetadataRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseProcessDefinitionResponse>>;
+    public processDefinitionUpdateMetadata(xEnvironment: string, id: string, updateMetadataRequest: UpdateMetadataRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseProcessDefinitionResponse>>;
+    public processDefinitionUpdateMetadata(xEnvironment: string, id: string, updateMetadataRequest: UpdateMetadataRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling updateMetadata.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling processDefinitionUpdateMetadata.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling updateMetadata.');
+            throw new Error('Required parameter id was null or undefined when calling processDefinitionUpdateMetadata.');
         }
         if (updateMetadataRequest === null || updateMetadataRequest === undefined) {
-            throw new Error('Required parameter updateMetadataRequest was null or undefined when calling updateMetadata.');
+            throw new Error('Required parameter updateMetadataRequest was null or undefined when calling processDefinitionUpdateMetadata.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -1476,15 +1475,15 @@ export class ProcessDefinitionService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public validate(xEnvironment: string, file: Blob, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseValidateBpmnResponse>;
-    public validate(xEnvironment: string, file: Blob, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseValidateBpmnResponse>>;
-    public validate(xEnvironment: string, file: Blob, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseValidateBpmnResponse>>;
-    public validate(xEnvironment: string, file: Blob, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public processDefinitionValidate(xEnvironment: string, file: Blob, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseValidateBpmnResponse>;
+    public processDefinitionValidate(xEnvironment: string, file: Blob, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseValidateBpmnResponse>>;
+    public processDefinitionValidate(xEnvironment: string, file: Blob, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseValidateBpmnResponse>>;
+    public processDefinitionValidate(xEnvironment: string, file: Blob, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling validate.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling processDefinitionValidate.');
         }
         if (file === null || file === undefined) {
-            throw new Error('Required parameter file was null or undefined when calling validate.');
+            throw new Error('Required parameter file was null or undefined when calling processDefinitionValidate.');
         }
 
         let localVarHeaders = this.defaultHeaders;

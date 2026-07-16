@@ -11,11 +11,6 @@ import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
 
-/**
- * NEW TABLE (replaces GET /activity-instance of Camunda 7). Every element instance
- * ever activated, synced from Zeebe PROCESS_INSTANCE records. state='active' rows =
- * current state; all rows ordered by entered_at = full history (UC-16, UC-20, UC-22).
- */
 @Getter
 @Setter
 @Entity
@@ -30,7 +25,7 @@ public class ProcessInstanceElementEntity {
     private UUID processInstanceId;
 
     @Column(name = "element_instance_key", nullable = false, unique = true)
-    private Long elementInstanceKey; // required for Modify Process Instance (UC-22)
+    private Long elementInstanceKey;
 
     @Column(name = "element_id", nullable = false)
     private String elementId;
@@ -39,10 +34,10 @@ public class ProcessInstanceElementEntity {
     private String elementName;
 
     @Column(name = "element_type", nullable = false, length = 100)
-    private String elementType; // BpmnElementType: SERVICE_TASK, EXCLUSIVE_GATEWAY, ...
+    private String elementType;
 
     @Column(name = "state", nullable = false, length = 50)
-    private String state; // active/completed/terminated
+    private String state;
 
     @Column(name = "entered_at", nullable = false)
     private Instant enteredAt;
@@ -51,5 +46,8 @@ public class ProcessInstanceElementEntity {
     private Instant exitedAt;
 
     @Column(name = "assignee_service_id")
-    private UUID assigneeServiceId; // enrich: which service processed the linked job
+    private UUID assigneeServiceId;
+
+    @Column(name = "position", nullable = false)
+    private Long position = 0L;
 }

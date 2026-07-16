@@ -16,7 +16,7 @@ export class SystemLogsEffects {
     this.actions$.pipe(
       ofType(SystemLogsActions.loadList),
       switchMap(({ filter }) =>
-        this.systemLogService.list4(
+        this.systemLogService.systemLogList(
           "dev",
           filter.page || 1,
           filter.pageSize || 20,

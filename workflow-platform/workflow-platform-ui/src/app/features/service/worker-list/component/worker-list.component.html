@@ -1,0 +1,155 @@
+<div class="worker-list-container">
+
+    <!-- ============================================================
+       Page header
+       ============================================================ -->
+    <header class="page-header">
+        <div class="header-text">
+            <h1 class="page-title">Worker Instances</h1>
+            <p class="page-subtitle">
+                Cross-service observability — monitor tất cả worker instances đang
+                running trên toàn platform
+            </p>
+        </div>
+
+        @if (lastLoadedAt(); as ts) {
+        <div class="last-updated-badge" [title]="'Cập nhật lúc: ' + ts">
+            <span class="dot"></span>
+            Last updated: {{ ts | dateRelative }}
+        </div>
+        }
+    </header>
+
+    <!-- ============================================================
+       Toolbar — search + filters + toggles
+       ============================================================ -->
+    <div class="toolbar-card">
+
+        <!-- Row 1: Search box (client-side) -->
+        <div class="toolbar-row">
+            <div class="search-field">
+                <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="M21 21l-4.35-4.35" />
+                </svg>
+                <input type="text" class="search-input"
+                    placeholder="Tìm theo Worker ID hoặc Pod Name (có thể paste để trace từ Job)..."
+                    [ngModel]="filterSearch()" (input)="onSearchInput($event)" />
+                @if (filterSearch()) {
+                <button class="search-clear" (click)="filterSearch.set(''); onClientFilterChange()"
+                    title="Xóa tìm kiếm">×</button>
+                }
+            </div>
+        </div>
+
+        <!-- Row 2: Server-side + client-side dropdowns -->
+        <div class="toolbar-row">
+            <div class="filter-group">
+                <label class="filter-label">Service</label>
+                <select class="filter-select" [ngModel]="filterServiceId()"
+                    (ngModelChange)="filterServiceId.set($event); onServerFilterChange()">
+                    <option value="">Tất cả services</option>
+                    @for (svc of servicesList(); track svc.id) {
+                    <option [value]="svc.id">
+                        {{ svc.displayName || svc.name }}
+                    </option>
+                    }
+                </select>
+            </div>
+
+            <div class="filter-group">
+                <label class="filter-label">Topic</label>
+                <select class="filter-select" [ngModel]="filterTopic()"
+                    (ngModelChange)="filterTopic.set($event); onServerFilterChange()">
+                    <option value="">Tất cả topics</option>
+                    @for (tp of topicsList(); track tp.id) {
+                    <option [value]="tp.name">{{ tp.name }}</option>
+                    }
+                </select>
+            </div>
+
+            <div class="filter-group">
+                <label class="filter-label">Version</label>
+                <select class="filter-select" [ngModel]="filterVersion()"
+                    (ngModelChange)="filterVersion.set($event); onClientFilterChange()">
+                    <option value="">Tất cả versions</option>
+                    @for (v of distinctVersions(); track v) {
+                    <option [value]="v">{{ v }}</option>
+                    }
+                </select>
+            </div>
+
+            <div class="filter-group">
+                <label class="filter-label">Zone</label>
+                <select class="filter-select" [ngModel]="filterZone()"
+                    (ngModelChange)="filterZone.set($event); onClientFilterChange()">
+                    <option value="">Tất cả zones</option>
+                    @for (z of distinctZones(); track z) {
+                    <option [value]="z">{{ z }}</option>
+                    }
+                </select>
+            </div>
+
+            <div class="filter-group filter-actions">
+                <button class="btn btn-secondary btn-sm" (click)="onResetFilters()">
+                    Reset filters
+                </button>
+            </div>
+        </div>
+
+        <!-- Row 3: Toggles + manual refresh -->
+        <div class="toolbar-row toolbar-toggles">
+            <label class="toggle-item">
+                <input type="checkbox" [checked]="groupByVersion()" (change)="toggleGroupByVersion()" />
+                <span>Group by Version</span>
+                <small class="toggle-hint">Blue-Green / Canary monitoring</small>
+            </label>
+
+            <label class="toggle-item">
+                <input type="checkbox" [checked]="autoRefreshEnabled()" (change)="toggleAutoRefresh()" />
+                <span>Auto-refresh 30s</span>
+                @if (autoRefreshEnabled()) {
+                <small class="toggle-hint pulse">🟢 Đang chạy</small>
+                } @else {
+                <small class="toggle-hint">Tắt</small>
+                }
+            </label>
+
+            <div class="toolbar-spacer"></div>
+
+            <button class="btn btn-primary btn-sm" (click)="onManualRefresh()">
+                🔄 Refresh Now
+            </button>
+        </div>
+
+        <!-- Summary line (khi đang filter) -->
+        @if (isFiltering()) {
+        <div class="filter-summary">
+            Hiển thị <strong>{{ filteredCount() }}</strong> / {{ totalCount() }} workers
+            sau khi lọc
+        </div>
+        }
+    </div>
+
+    <!-- ============================================================
+       Error banner (nếu load fail)
+       ============================================================ -->
+    @if (error(); as err) {
+    <div class="error-banner">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <span>
+            Không tải được danh sách workers:
+            {{ err?.error?.message || err?.message || 'Lỗi không xác định' }}
+        </span>
+    </div>
+    }
+
+    <!-- ============================================================
+       Worker table
+       ============================================================ -->
+    <app-worker-table [workers]="filteredWorkers()" [showServiceColumn]="true" [loading]="status() === 'loading'"
+        [staleThresholdSec]="60" [groupByVersion]="groupByVersion()" (refresh)="onManualRefresh()"
+        (viewJobs)="onViewJobsForWorker($event)" />
+</div>

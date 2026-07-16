@@ -1,9 +1,9 @@
 /**
- * Chuyá»ƒn display name sang slug thÃ¢n thiá»‡n URL/DNS.
+ * Chuyển display name sang slug thân thiện URL/DNS.
  * - Bá» dáº¥u tiáº¿ng Viá»‡t
  * - Lowercase
- * - Thay kÃ½ tá»± khÃ´ng pháº£i a-z0-9 báº±ng hyphen
- * - Trim hyphen 2 Ä‘áº§u
+ * - Thay ký tự không phải a-z0-9 bằng hyphen
+ * - Trim hyphen 2 đầu
  */
 export function slugify(input: string): string {
   if (!input) return "";

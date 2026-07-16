@@ -51,15 +51,15 @@ export class AlertRuleService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public create5(xEnvironment: string, createAlertRuleRequest: CreateAlertRuleRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseAlertRuleResponse>;
-    public create5(xEnvironment: string, createAlertRuleRequest: CreateAlertRuleRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseAlertRuleResponse>>;
-    public create5(xEnvironment: string, createAlertRuleRequest: CreateAlertRuleRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseAlertRuleResponse>>;
-    public create5(xEnvironment: string, createAlertRuleRequest: CreateAlertRuleRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public alertRuleCreate(xEnvironment: string, createAlertRuleRequest: CreateAlertRuleRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseAlertRuleResponse>;
+    public alertRuleCreate(xEnvironment: string, createAlertRuleRequest: CreateAlertRuleRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseAlertRuleResponse>>;
+    public alertRuleCreate(xEnvironment: string, createAlertRuleRequest: CreateAlertRuleRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseAlertRuleResponse>>;
+    public alertRuleCreate(xEnvironment: string, createAlertRuleRequest: CreateAlertRuleRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling create5.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling alertRuleCreate.');
         }
         if (createAlertRuleRequest === null || createAlertRuleRequest === undefined) {
-            throw new Error('Required parameter createAlertRuleRequest was null or undefined when calling create5.');
+            throw new Error('Required parameter createAlertRuleRequest was null or undefined when calling alertRuleCreate.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -125,15 +125,15 @@ export class AlertRuleService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public delete3(xEnvironment: string, id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseVoid>;
-    public delete3(xEnvironment: string, id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseVoid>>;
-    public delete3(xEnvironment: string, id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseVoid>>;
-    public delete3(xEnvironment: string, id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public alertRuleDelete(xEnvironment: string, id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseVoid>;
+    public alertRuleDelete(xEnvironment: string, id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseVoid>>;
+    public alertRuleDelete(xEnvironment: string, id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseVoid>>;
+    public alertRuleDelete(xEnvironment: string, id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling delete3.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling alertRuleDelete.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling delete3.');
+            throw new Error('Required parameter id was null or undefined when calling alertRuleDelete.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -190,12 +190,12 @@ export class AlertRuleService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public list13(xEnvironment: string, page?: number, pageSize?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PageResponseAlertRuleResponse>;
-    public list13(xEnvironment: string, page?: number, pageSize?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PageResponseAlertRuleResponse>>;
-    public list13(xEnvironment: string, page?: number, pageSize?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PageResponseAlertRuleResponse>>;
-    public list13(xEnvironment: string, page?: number, pageSize?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public alertRuleList(xEnvironment: string, page?: number, pageSize?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PageResponseAlertRuleResponse>;
+    public alertRuleList(xEnvironment: string, page?: number, pageSize?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PageResponseAlertRuleResponse>>;
+    public alertRuleList(xEnvironment: string, page?: number, pageSize?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PageResponseAlertRuleResponse>>;
+    public alertRuleList(xEnvironment: string, page?: number, pageSize?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling list13.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling alertRuleList.');
         }
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
@@ -273,18 +273,18 @@ export class AlertRuleService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public update4(xEnvironment: string, id: string, createAlertRuleRequest: CreateAlertRuleRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseAlertRuleResponse>;
-    public update4(xEnvironment: string, id: string, createAlertRuleRequest: CreateAlertRuleRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseAlertRuleResponse>>;
-    public update4(xEnvironment: string, id: string, createAlertRuleRequest: CreateAlertRuleRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseAlertRuleResponse>>;
-    public update4(xEnvironment: string, id: string, createAlertRuleRequest: CreateAlertRuleRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public alertRuleUpdate(xEnvironment: string, id: string, createAlertRuleRequest: CreateAlertRuleRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseAlertRuleResponse>;
+    public alertRuleUpdate(xEnvironment: string, id: string, createAlertRuleRequest: CreateAlertRuleRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseAlertRuleResponse>>;
+    public alertRuleUpdate(xEnvironment: string, id: string, createAlertRuleRequest: CreateAlertRuleRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseAlertRuleResponse>>;
+    public alertRuleUpdate(xEnvironment: string, id: string, createAlertRuleRequest: CreateAlertRuleRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling update4.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling alertRuleUpdate.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling update4.');
+            throw new Error('Required parameter id was null or undefined when calling alertRuleUpdate.');
         }
         if (createAlertRuleRequest === null || createAlertRuleRequest === undefined) {
-            throw new Error('Required parameter createAlertRuleRequest was null or undefined when calling update4.');
+            throw new Error('Required parameter createAlertRuleRequest was null or undefined when calling alertRuleUpdate.');
         }
 
         let localVarHeaders = this.defaultHeaders;

@@ -26,7 +26,7 @@ export class UserSessionService {
     readonly isLoggedIn = computed(() => this.token() !== null);
 
     login(credentials: LoginRequest): Observable<ApiResponseLoginResponse> {
-        return this.apiAuthService.login(credentials).pipe(
+        return this.apiAuthService.authLogin(credentials).pipe(
             tap((response: ApiResponseLoginResponse) => {
                 if (response.success && response.data) {
                     const loginData: LoginResponse = response.data;

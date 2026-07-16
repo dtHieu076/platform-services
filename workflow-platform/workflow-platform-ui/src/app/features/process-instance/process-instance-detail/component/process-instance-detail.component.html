@@ -371,37 +371,33 @@
           <p class="error-text">{{ bpmnError()?.message || 'BPMN content quá lớn hoặc không tồn tại' }}</p>
         </div>
       </div>
-      } @else if (bpmnStatus() === 'succeeded') {
-      <div #bpmnContainer class="bpmn-container">
-        <!-- Container cho bpmn-js render (integrate riêng). -->
-        <!-- Fallback: hiển thị danh sách active elements + XML preview. -->
-        <div class="bpmn-fallback">
-          <div class="bpmn-note">
-            ℹ️ Component đã nhận BPMN XML. Tích hợp <code>bpmn-js</code> vào
-            <code>#bpmnContainer</code> để render diagram trực quan.
-          </div>
-
-          @if (d.activeElements && d.activeElements.length > 0) {
-          <div class="active-element-list">
-            <div class="active-element-list-header">Active Elements (click để di chuyển token):</div>
-            @for (el of d.activeElements; track el.elementInstanceKey) {
-            <button class="active-element-chip"
-              (click)="canMoveToken() && onSelectBpmnElement(el.elementId!, el.elementName)"
-              [disabled]="!canMoveToken()">
-              <span class="chip-dot"></span>
-              <span class="chip-label">{{ el.elementName || el.elementId }}</span>
-              <span class="chip-type">{{ el.elementType }}</span>
-            </button>
-            }
-          </div>
-          }
-
-          <details class="bpmn-raw">
-            <summary>Xem BPMN XML gốc</summary>
-            <pre class="bpmn-xml">{{ bpmnXml() }}</pre>
-          </details>
-        </div>
+      } @else if (bpmnStatus() === 'succeeded' && bpmnXml()) {
+      
+      <div class="bpmn-container">
+        <app-bpmn-viewer [xml]="bpmnXml()!" [activeElementIds]="activeElementIds()" />
       </div>
+
+      @if (d.activeElements && d.activeElements.length > 0) {
+      <div class="active-element-list">
+        <div class="active-element-list-header">
+          Active Elements (click để di chuyển token):
+        </div>
+        @for (el of d.activeElements; track el.elementInstanceKey) {
+        <button class="active-element-chip"
+          (click)="canMoveToken() && onSelectBpmnElement(el.elementId!, el.elementName)" [disabled]="!canMoveToken()">
+          <span class="chip-dot"></span>
+          <span class="chip-label">{{ el.elementName || el.elementId }}</span>
+          <span class="chip-type">{{ el.elementType }}</span>
+        </button>
+        }
+      </div>
+      }
+
+      <!-- Raw XML preview cho debug — chỉ hiện khi xml là string -->
+      <details class="bpmn-raw">
+        <summary>Xem BPMN XML gốc</summary>
+        <pre class="bpmn-xml">{{ bpmnXmlAsString() }}</pre>
+        </details>
       }
     </div>
     }

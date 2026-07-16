@@ -6,6 +6,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.Getter;
@@ -13,16 +14,12 @@ import lombok.Setter;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-/**
- * NEW TABLE (replaces GET /process-instance/:id/variables of Camunda 7). Current-value
- * snapshot synced from Zeebe VARIABLE/VARIABLE_DOCUMENT records. Known limitation (DB
- * spec Â§3.3): no scope-merge logic yet â€” API returns all rows keyed by scope_element_instance_key.
- */
 @Getter
 @Setter
 @Entity
-@Table(name = "process_instance_variables", uniqueConstraints = @jakarta.persistence.UniqueConstraint(
-        columnNames = {"process_instance_id", "variable_name", "scope_element_instance_key"}))
+@Table(name = "process_instance_variables",
+        uniqueConstraints = @UniqueConstraint(
+                columnNames = {"process_instance_id", "variable_name", "scope_element_instance_key"}))
 public class ProcessInstanceVariableEntity {
 
     @Id
@@ -37,11 +34,14 @@ public class ProcessInstanceVariableEntity {
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "current_value", nullable = false, columnDefinition = "jsonb")
-    private Object currentValue; // plain JSON value
+    private Object currentValue;
 
     @Column(name = "scope_element_instance_key", nullable = false)
     private Long scopeElementInstanceKey;
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    @Column(name = "position", nullable = false)
+    private Long position = 0L;
 }

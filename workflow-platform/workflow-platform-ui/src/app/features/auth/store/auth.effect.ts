@@ -20,7 +20,7 @@ export class AuthEffects {
             switchMap(({ request }) => {
                 console.log('Login request:', request);
 
-                return this.apiAuthService.login(
+                return this.apiAuthService.authLogin(
                     request,
                     'body',
                     false,

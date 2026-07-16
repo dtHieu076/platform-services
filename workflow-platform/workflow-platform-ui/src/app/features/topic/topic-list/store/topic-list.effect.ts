@@ -17,7 +17,7 @@ export class TopicListEffects {
     this.actions$.pipe(
       ofType(TopicListActions.loadList),
       switchMap(({ filter }) =>
-        this.api.list2(
+        this.api.topicList(
           'dev',
           filter.page ?? 1,
           filter.pageSize ?? 20,
@@ -36,7 +36,7 @@ export class TopicListEffects {
       ofType(TopicListActions.refresh),
       withLatestFrom(this.store.select((s: any) => s.topicList as TopicListState)),
       switchMap(([_, state]) =>
-        this.api.list2(
+        this.api.topicList(
           'dev',
           state.filter.page ?? 1,
           state.filter.pageSize ?? 20,
@@ -54,7 +54,7 @@ export class TopicListEffects {
     this.actions$.pipe(
       ofType(TopicListActions.updateConfig),
       mergeMap(({ id, config }) =>
-        this.api.updateConfig('dev', id, config).pipe(
+        this.api.topicUpdateConfig('dev', id, config).pipe(
           map((r) => TopicListActions.updateConfigSuccess({ id, response: r.data! })),
           catchError((error) => of(TopicListActions.updateConfigFailure({ id, error }))),
         ),

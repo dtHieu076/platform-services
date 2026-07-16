@@ -38,6 +38,8 @@ import { processInstanceHistoryReducer } from "./features/process-instance/proce
 import { ProcessInstanceHistoryEffects } from "./features/process-instance/process-instance-history/store/process-instance-history.effect";
 import { backgroundJobProgressReducer } from "./features/background-job/background-job-progress-modal/store/background-job-progress.reducer";
 import { BackgroundJobProgressEffects } from "./features/background-job/background-job-progress-modal/store/background-job-progress.effect";
+import { workerListReducer } from "./features/service/worker-list/store/worker-list.reducer";
+import { WorkerListEffects } from "./features/service/worker-list/store/worker-list.effect";
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -69,6 +71,7 @@ export const appConfig: ApplicationConfig = {
       auth: authReducer,
       serviceList: serviceListReducer,
       serviceDetail: serviceDetailReducer,
+      workerList: workerListReducer,
       processDefinitionList: processDefinitionListReducer,
       processDefinitionDetail: processDefinitionDetailReducer,
       processDefinitionDeployForm: processDefinitionDeployFormReducer,
@@ -81,6 +84,7 @@ export const appConfig: ApplicationConfig = {
       AuthEffects,
       ServiceListEffects,
       ServiceDetailEffects,
+      WorkerListEffects,
       ProcessDefinitionListEffects,
       ProcessDefinitionDetailEffects,
       ProcessDefinitionDeployFormEffects,

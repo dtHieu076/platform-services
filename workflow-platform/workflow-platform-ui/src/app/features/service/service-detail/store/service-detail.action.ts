@@ -7,7 +7,8 @@ import {
   UpdateTopicPermissionsRequest,
   UpdateProcessPermissionsRequest,
   UpdateServiceRequest,
-  HealthCheckResponse
+  HealthCheckResponse,
+  WorkerResponse
 } from '../../../../core/api';
 
 export const ServiceDetailActions = createActionGroup({
@@ -17,6 +18,11 @@ export const ServiceDetailActions = createActionGroup({
     'Load Detail': props<{ id: string; statsFrom?: string; statsTo?: string }>(),
     'Load Detail Success': props<{ serviceId: string; response: ServiceDetailResponse }>(),
     'Load Detail Failure': props<{ error: any }>(),
+
+    // Load workers
+    'Load Workers For Service': props<{ serviceId: string }>(),
+    'Load Workers For Service Success': props<{ workers: WorkerResponse[] }>(),
+    'Load Workers For Service Failure': props<{ error: any }>(),
 
     // Issue credential
     'Issue Credential': props<{ id: string; request: IssueCredentialRequest }>(),

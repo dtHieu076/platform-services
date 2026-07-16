@@ -1,53 +1,94 @@
 package com.yourplatform.core.infrastructure.sync.handler;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.yourplatform.core.processinstance.ProcessInstanceElementEntity;
-import com.yourplatform.core.processinstance.ProcessInstanceElementRepository;
-import com.yourplatform.core.processinstance.ProcessInstanceRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
+import java.util.UUID;
 
+/**
+ * Xử lý record PROCESS_INSTANCE với bpmnElementType KHÁC PROCESS (elements
+ * con).
+ *
+ * KHÔNG đăng ký trực tiếp làm RecordHandler.
+ * Được gọi qua ProcessInstanceValueTypeDispatcher.
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
+@Transactional
 public class ElementRecordHandler {
 
-    private final ProcessInstanceElementRepository elementRepository;
-    private final ProcessInstanceRepository processInstanceRepository;
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    private final ProcessInstanceLookup lookup;
 
     public void handle(JsonNode record, String intent) {
         long elementInstanceKey = record.path("key").asLong();
+        long position = record.path("position").asLong();
+        long recordTimestamp = record.path("timestamp").asLong();
         JsonNode value = record.path("value");
+
         long processInstanceKey = value.path("processInstanceKey").asLong();
 
-        if ("ELEMENT_ACTIVATING".equals(intent) || "ELEMENT_ACTIVATED".equals(intent)) {
-            elementRepository.findByProcessInstanceIdAndElementInstanceKeyAndState(
-                    null, elementInstanceKey, "active" // Tìm by key là đủ do key là UNIQUE
-            ).orElseGet(() -> {
-                ProcessInstanceElementEntity entity = new ProcessInstanceElementEntity();
-                entity.setElementInstanceKey(elementInstanceKey);
-                entity.setElementId(value.path("elementId").asText());
-                entity.setElementType(value.path("bpmnElementType").asText());
-                entity.setState("active");
-                entity.setEnteredAt(Instant.now());
+        String state = mapIntentToState(intent);
+        Instant enteredAt = Instant.ofEpochMilli(recordTimestamp);
+        Instant exitedAt = isTerminalIntent(intent) ? enteredAt : null;
 
-                processInstanceRepository.findByZeebeProcessInstanceKey(processInstanceKey)
-                        .ifPresent(pi -> entity.setProcessInstanceId(pi.getId()));
+        UUID processInstanceId = lookup
+                .findProcessInstanceIdByZeebeKey(processInstanceKey)
+                .orElse(null);
 
-                if (entity.getProcessInstanceId() != null) {
-                    return elementRepository.save(entity);
-                }
-                return null;
-            });
-        } else if ("ELEMENT_COMPLETED".equals(intent) || "ELEMENT_TERMINATED".equals(intent)) {
-            elementRepository.findByProcessInstanceIdAndElementInstanceKeyAndState(null, elementInstanceKey, "active")
-                    .ifPresent(e -> {
-                        e.setState("ELEMENT_COMPLETED".equals(intent) ? "completed" : "terminated");
-                        e.setExitedAt(Instant.now());
-                        elementRepository.save(e);
-                    });
+        if (processInstanceId == null) {
+            log.debug("ProcessInstance chưa sync xong (key={}), skip element {}",
+                    processInstanceKey, elementInstanceKey);
+            return;
         }
+
+        String elementId = value.path("elementId").asText();
+
+        entityManager.createNativeQuery("""
+                INSERT INTO process_instance_elements (
+                    id, process_instance_id, element_instance_key,
+                    element_id, element_name, element_type, state,
+                    entered_at, exited_at, position
+                ) VALUES (
+                    gen_random_uuid(), :processInstanceId, :elementInstanceKey,
+                    :elementId, :elementName, :elementType, :state,
+                    :enteredAt, :exitedAt, :position
+                )
+                ON CONFLICT (element_instance_key) DO UPDATE
+                SET state = EXCLUDED.state,
+                    exited_at = COALESCE(EXCLUDED.exited_at, process_instance_elements.exited_at),
+                    position = EXCLUDED.position
+                WHERE process_instance_elements.position < EXCLUDED.position
+                """)
+                .setParameter("processInstanceId", processInstanceId)
+                .setParameter("elementInstanceKey", elementInstanceKey)
+                .setParameter("elementId", elementId)
+                .setParameter("elementName", elementId) // Zeebe record không có tên riêng
+                .setParameter("elementType", value.path("bpmnElementType").asText())
+                .setParameter("state", state)
+                .setParameter("enteredAt", enteredAt)
+                .setParameter("exitedAt", exitedAt)
+                .setParameter("position", position)
+                .executeUpdate();
+    }
+
+    private String mapIntentToState(String intent) {
+        if ("ELEMENT_COMPLETED".equals(intent))
+            return "completed";
+        if ("ELEMENT_TERMINATED".equals(intent))
+            return "terminated";
+        return "active";
+    }
+
+    private boolean isTerminalIntent(String intent) {
+        return "ELEMENT_COMPLETED".equals(intent) || "ELEMENT_TERMINATED".equals(intent);
     }
 }

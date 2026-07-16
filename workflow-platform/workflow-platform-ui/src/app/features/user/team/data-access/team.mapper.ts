@@ -2,8 +2,8 @@ import { TeamResponse, CreateTeamRequest, UpdateTeamRequest } from "../../../../
 import { Team, CreateTeamDto, UpdateTeamDto } from "./team.model";
 
 /**
- * Chuyá»ƒn Ä‘á»•i giá»¯a Team domain vÃ  API DTO.
- * API dÃ¹ng camelCase tá»« generated client (backend Java snake_case Ä‘Ã£ Ä‘Æ°á»£c serializer convert).
+ * Chuyển đổi giữa Team domain và API DTO.
+ * API dùng camelCase từ generated client (backend Java snake_case đã được serializer convert).
  */
 export const TeamMapper = {
   toDomain(res: TeamResponse | undefined | null): Team | null {

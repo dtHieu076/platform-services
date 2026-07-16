@@ -16,7 +16,7 @@ export class ReportsEffects {
     this.actions$.pipe(
       ofType(ReportsActions.loadProcessPerformance),
       switchMap(({ filter }) =>
-        this.reportService.processPerformance(
+        this.reportService.reportProcessPerformance(
           "dev",
           filter.processDefinitionId,
           filter.from,
@@ -33,7 +33,7 @@ export class ReportsEffects {
     this.actions$.pipe(
       ofType(ReportsActions.loadServicePerformance),
       switchMap(({ filter }) =>
-        this.reportService.servicePerformance(
+        this.reportService.reportServicePerformance(
           "dev",
           filter.from,
           filter.to
@@ -49,7 +49,7 @@ export class ReportsEffects {
     this.actions$.pipe(
       ofType(ReportsActions.export),
       switchMap(({ request }) =>
-        this.reportService.export1("dev", request).pipe(
+        this.reportService.reportExport("dev", request).pipe(
           map((response) => ReportsActions.exportSuccess({ response: response.data! })),
           catchError((error) => of(ReportsActions.exportFailure({ error }))),
         ),

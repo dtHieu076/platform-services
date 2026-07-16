@@ -6,9 +6,9 @@ import { TeamMapper } from "./team.mapper";
 import { SharedCacheService } from "../../../../core/cache/shared-cache.service";
 
 /**
- * Facade duy nháº¥t Ä‘á»ƒ component tÆ°Æ¡ng tÃ¡c vá»›i Team API.
- * - TÃªn method cÃ³ Ã½ nghÄ©a (khÃ´ng pháº£i list3, create2...)
- * - State báº±ng signal (khÃ´ng NgRx)
+ * Facade duy nhất để component tương tác với Team API.
+ * - Tên method có ý nghĩa (không phải list3, create2...)
+ * - State bằng signal (không NgRx)
  * - Auto invalidate shared cache khi CUD
  */
 @Injectable({ providedIn: "root" })
@@ -32,7 +32,7 @@ export class TeamFacade {
   loadTeams(filter: TeamFilter = {}): Observable<Team[]> {
     this._loading.set(true);
     this._error.set(null);
-    return this.api.list3(filter.page ?? 1, filter.pageSize ?? 100, filter.search).pipe(
+    return this.api.teamList(filter.page ?? 1, filter.pageSize ?? 100, filter.search).pipe(
       map(res => TeamMapper.toDomainList(res.data)),
       tap(list => this._teams.set(list)),
       catchError(err => {
@@ -46,7 +46,7 @@ export class TeamFacade {
   loadTeamById(id: string): Observable<Team | null> {
     this._loading.set(true);
     this._error.set(null);
-    return this.api.getById1(id).pipe(
+    return this.api.teamGetById(id).pipe(
       map(res => TeamMapper.toDomain(res.data)),
       tap(team => this._currentTeam.set(team)),
       catchError(err => {
@@ -59,7 +59,7 @@ export class TeamFacade {
 
   createTeam(dto: CreateTeamDto): Observable<Team | null> {
     this._saving.set(true);
-    return this.api.create2(TeamMapper.toCreateRequest(dto)).pipe(
+    return this.api.teamCreate(TeamMapper.toCreateRequest(dto)).pipe(
       map(res => TeamMapper.toDomain(res.data)),
       tap(team => {
         if (team) this._teams.update(list => [team, ...list]);
@@ -71,7 +71,7 @@ export class TeamFacade {
 
   updateTeam(id: string, dto: UpdateTeamDto): Observable<Team | null> {
     this._saving.set(true);
-    return this.api.update1(id, TeamMapper.toUpdateRequest(dto)).pipe(
+    return this.api.teamUpdate(id, TeamMapper.toUpdateRequest(dto)).pipe(
       map(res => TeamMapper.toDomain(res.data)),
       tap(team => {
         if (team) {
@@ -86,7 +86,7 @@ export class TeamFacade {
 
   deleteTeam(id: string): Observable<void> {
     this._saving.set(true);
-    return this.api.delete2(id).pipe(
+    return this.api.teamDelete(id).pipe(
       map(() => void 0),
       tap(() => {
         this._teams.update(list => list.filter(t => t.id !== id));

@@ -24,7 +24,7 @@ interface RowVM {
 @Component({
   selector: "app-team-owned-resources-tab",
   standalone: true,
-  imports: [CommonModule, RouterLink, TranslatePipe, EmptyStateComponent, SkeletonComponent, StatusBadgeComponent],
+  imports: [CommonModule, RouterLink, EmptyStateComponent, SkeletonComponent, StatusBadgeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (loading()) {
@@ -123,7 +123,7 @@ export class TeamOwnedResourcesTabComponent implements OnInit {
     const id = this.teamId();
     switch (this.type()) {
       case "processes":
-        this.processApi.list7("dev", 1, 100, undefined, id).subscribe({
+        this.processApi.processDefinitionList("dev", 1, 100, undefined, id).subscribe({
           next: res => {
             this.rows.set((res.data ?? []).map((p: ProcessDefinitionListItemResponse) => ({
               id: p.id ?? "",
@@ -139,7 +139,7 @@ export class TeamOwnedResourcesTabComponent implements OnInit {
         });
         break;
       case "services":
-        this.serviceApi.list5("dev", 1, 100, undefined, id).subscribe({
+        this.serviceApi.integrationList("dev", 1, 100, undefined, id).subscribe({
           next: res => {
             this.rows.set((res.data ?? []).map((s: ServiceResponse) => ({
               id: s.id ?? "",
@@ -155,7 +155,7 @@ export class TeamOwnedResourcesTabComponent implements OnInit {
         });
         break;
       case "topics":
-        this.topicApi.list2("dev", 1, 100, undefined, id).subscribe({
+        this.topicApi.topicList("dev", 1, 100, undefined, id).subscribe({
           next: res => {
             this.rows.set((res.data ?? []).map((t: TopicResponse) => ({
               id: t.id ?? "",

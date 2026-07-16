@@ -2,8 +2,8 @@ import { Pipe, PipeTransform, inject } from "@angular/core";
 import { LanguageService } from "../../core/i18n/language.service";
 
 const VI = {
-  justNow: "vá»«a xong", inMoment: "trong chá»‘c lÃ¡t", ago: "trÆ°á»›c", in: "trong",
-  min: "phÃºt", hr: "giá»", day: "ngÃ y", mo: "thÃ¡ng", yr: "nÄƒm"
+  justNow: "vừa xong", inMoment: "trong chốc lát", ago: "trước", in: "trong",
+  min: "phút", hr: "giá»", day: "ngày", mo: "tháng", yr: "năm"
 };
 const EN = {
   justNow: "just now", inMoment: "in a moment", ago: "ago", in: "in",

@@ -19,7 +19,7 @@ export class BackgroundJobProgressEffects {
             concatMap(({ jobId }) =>
                 timer(0, 3000).pipe(
                     concatMap(() =>
-                        this.api.getById7(jobId).pipe(
+                        this.api.backgroundJobGetById(jobId).pipe(
                             map(r => BackgroundJobProgressActions.pollTickSuccess({ response: r.data! })),
                             catchError(error => of(BackgroundJobProgressActions.pollTickFailure({ error })))
                         )
@@ -50,7 +50,7 @@ export class BackgroundJobProgressEffects {
         this.actions$.pipe(
             ofType(BackgroundJobProgressActions.cancelJob),
             concatMap(({ jobId }) =>
-                this.api.cancel(jobId).pipe(
+                this.api.backgroundJobCancel(jobId).pipe(
                     map(() => BackgroundJobProgressActions.cancelJobSuccess()),
                     catchError(error => of(BackgroundJobProgressActions.cancelJobFailure({ error })))
                 )

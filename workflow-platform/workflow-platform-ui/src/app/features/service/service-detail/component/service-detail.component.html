@@ -185,37 +185,26 @@
     @if (activeTab() === 'workers') {
     <div class="panel">
       <div class="panel-body">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Worker Instance ID</th>
-              <th>Chủ đề lắng nghe (Topics)</th>
-              <th>Heartbeat cuối</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (w of activeWorkers(); track w.workerId) {
-            <tr>
-              <td><code class="mono">{{ w.workerId }}</code></td>
-              <td>
-                @for (tp of w.topics; track tp) {
-                <span class="version-badge" style="margin-right:4px;">{{ tp }}</span>
-                }
-              </td>
-              <td>{{ w.lastHeartbeatAt | dateRelative }}</td>
-            </tr>
-            } @empty {
-            <tr>
-              <td colspan="3" class="text-center" style="color:var(--color-gray-400); padding:24px;">
-                Không có worker nào kết nối
-              </td>
-            </tr>
-            }
-          </tbody>
-        </table>
+
+        @if (workersError(); as err) {
+        <div class="error-banner" style="margin-bottom: 12px;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>
+            Không tải được danh sách workers:
+            {{ err?.error?.message || err?.message || 'Lỗi không xác định' }}
+          </span>
+        </div>
+        }
+
+        <app-worker-table [workers]="activeWorkers()" [showServiceColumn]="false" [loading]="workersLoading()"
+          [staleThresholdSec]="60" [groupByVersion]="false" (refresh)="onRefreshWorkers()"
+          (viewJobs)="onViewJobsForWorker($event)" />
       </div>
     </div>
     }
+
 
     <!-- Tab Locked Jobs -->
     @if (activeTab() === 'jobs') {

@@ -15,7 +15,7 @@ export class AuditLogFacade {
 
   // US-051: query audit logs
   list(f: AuditLogFilter = {}) {
-    return this.api.list12(this.env.current(), f.page ?? 1, f.pageSize ?? 20,
+    return this.api.auditLogList(this.env.current(), f.page ?? 1, f.pageSize ?? 20,
       f.actorUserId, f.action, f.resourceType, f.createdAfter, f.createdBefore);
   }
 

@@ -51,7 +51,8 @@
                 <ul class="submenu-list">
                     @for (subItem of item.children; track subItem.label) {
                     <li class="submenu-item">
-                        <a class="submenu-link" [routerLink]="subItem.route" routerLinkActive="active">
+                        <a class="submenu-link" [routerLink]="subItem.route" routerLinkActive="active"
+                            [routerLinkActiveOptions]="{ exact: true }">
                             @if (subItem.icon) {
                             <svg class="submenu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                 stroke-width="1.5">

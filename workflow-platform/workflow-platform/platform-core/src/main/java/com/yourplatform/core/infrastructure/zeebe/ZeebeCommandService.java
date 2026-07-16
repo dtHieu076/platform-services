@@ -24,7 +24,8 @@ public interface ZeebeCommandService {
     // Cancel (terminate) a process instance — UC-19
     void cancelProcessInstance(long processInstanceKey);
 
-    // Activate jobs for a single job type — UC-60 (called once per topic, Zeebe has no multi-type fetch)
+    // Activate jobs for a single job type — UC-60 (called once per topic, Zeebe has
+    // no multi-type fetch)
     List<ActivatedJobResult> activateJobs(String jobType, int maxJobsToActivate, String workerName, Duration timeout);
 
     // Complete a job with output variables — UC-61
@@ -39,21 +40,32 @@ public interface ZeebeCommandService {
     // Extend a job's lock deadline — UC-64
     void updateJobTimeout(long jobKey, Duration timeout);
 
-    // Reset a job's retry counter, used to auto-resolve job-linked incidents — UC-27 branch A
+    // Reset a job's retry counter, used to auto-resolve job-linked incidents —
+    // UC-27 branch A
     void updateJobRetries(long jobKey, int retries);
 
-    // Resolve a non-job-linked incident after its root cause has been fixed — UC-27 branch B
+    // Resolve a non-job-linked incident after its root cause has been fixed — UC-27
+    // branch B
     void resolveIncident(long incidentKey);
 
     // Manually move the execution token to another element — UC-22
     void modifyProcessInstance(long processInstanceKey, String targetElementId, Long terminateElementInstanceKey);
 
     // Migrate a single instance to a target process definition version — UC-10
-    void migrateProcessInstance(long processInstanceKey, long targetProcessDefinitionKey, Map<String, String> mappingInstructions);
+    void migrateProcessInstance(long processInstanceKey, long targetProcessDefinitionKey,
+            Map<String, String> mappingInstructions);
 
     // Set (override) variables at a given scope — UC-21
     void setVariables(long scopeKey, Map<String, Object> variables, boolean local);
 
     // Check Zeebe Gateway connectivity — UC-39/UC-41
     TopologyResult checkTopology();
+
+    long publishMessage(String name,
+            String correlationKey,
+            Map<String, Object> variables,
+            Duration timeToLive,
+            String messageId);
+
+    long broadcastSignal(String name, Map<String, Object> variables);
 }

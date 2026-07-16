@@ -12,17 +12,17 @@ export class SystemConfigFacade {
 
   // US-041/42/43: update config (test connection then save)
   update(request: UpdateSystemConfigRequest) {
-    return this.api.update2(this.e(), request);
+    return this.api.systemConfigUpdate(this.e(), request);
   }
 
   // US-045: export backup (with/without secrets)
   export(request?: ExportConfigRequest) {
-    return this.api._export(this.e(), request);
+    return this.api.systemConfigExport(this.e(), request);
   }
 
   // US-046: restore from backup (dry-run supported)
   restore(request: RestoreConfigRequest) {
-    return this.api.restore(this.e(), request);
+    return this.api.systemConfigRestore(this.e(), request);
   }
 
   // TODO backend: GET /system/configs?group=X - read current config (masked secrets)

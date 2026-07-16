@@ -51,17 +51,29 @@ import BpmnNavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
       color: #dc2626; font-size: 13px; max-width: 80%;
       text-align: center;
     }
+
+    ::ng-deep .highlight-active .djs-visual > rect,
+    ::ng-deep .highlight-active .djs-visual > circle,
+    ::ng-deep .highlight-active .djs-visual > polygon {
+      stroke: var(--color-success, #059669) !important;
+      stroke-width: 3px !important;
+      fill: #ecfdf5 !important;
+    }
   `]
 })
 export class BpmnViewerComponent implements OnDestroy {
     readonly xml = input<string>('');
+    // 1. Nhận thêm danh sách các Element ID đang chạy từ Component cha
+    readonly activeElementIds = input<string[]>([]);
     readonly canvasRef = viewChild.required<ElementRef<HTMLDivElement>>('canvas');
 
     private viewer: any = null;
+    private appliedMarkerIds: string[] = [];
+    private isImported = false;
     protected errorMessage = '';
 
     constructor() {
-        // Lazy-init viewer khi có canvas + import XML mỗi khi input đổi
+        // Effect 1: Khởi tạo viewer và import XML mỗi khi xml đổi
         effect(async () => {
             const el = this.canvasRef().nativeElement;
             const xml = this.xml();
@@ -73,10 +85,59 @@ export class BpmnViewerComponent implements OnDestroy {
 
             try {
                 this.errorMessage = '';
+                this.isImported = false;
+                this.appliedMarkerIds = [];
                 await this.viewer.importXML(xml);
+                this.isImported = true;
                 this.fitViewport();
+
+                // 2. Vẽ các điểm highlight sau khi import XML thành công
+                this.highlightActiveNodes();
             } catch (err: any) {
                 this.errorMessage = 'Không thể render BPMN diagram: ' + (err?.message || String(err));
+            }
+        });
+
+        // 3. Theo dõi sự thay đổi của activeElementIds để cập nhật lại các điểm highlight
+        effect(() => {
+            // Đăng ký dependency vào signal
+            this.activeElementIds();
+            if (this.isImported) {
+                this.highlightActiveNodes();
+            }
+        });
+    }
+
+    private highlightActiveNodes(): void {
+        if (!this.viewer) return;
+
+        let canvas: any;
+        try {
+            canvas = this.viewer.get('canvas');
+        } catch {
+            return;
+        }
+
+        const activeIds = this.activeElementIds() || [];
+
+        // Xóa các marker đã áp dụng trước đó
+        this.appliedMarkerIds.forEach(id => {
+            try {
+                canvas.removeMarker(id, 'highlight-active');
+            } catch {
+                // bỏ qua nếu element không tồn tại
+            }
+        });
+        this.appliedMarkerIds = [];
+
+        // Thêm marker mới
+        activeIds.forEach(id => {
+            if (!id) return;
+            try {
+                canvas.addMarker(id, 'highlight-active');
+                this.appliedMarkerIds.push(id);
+            } catch (e) {
+                console.warn(`Không thể highlight element "${id}" trên sơ đồ`, e);
             }
         });
     }

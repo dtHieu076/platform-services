@@ -1,5 +1,5 @@
 /**
- * Domain model cá»§a Team â€” camelCase, Ä‘á»™c láº­p vá»›i API response.
+ * Domain model của Team — camelCase, độc lập với API response.
  */
 export interface Team {
   id: string;

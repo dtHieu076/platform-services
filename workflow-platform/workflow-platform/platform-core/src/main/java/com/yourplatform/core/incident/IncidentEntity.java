@@ -9,11 +9,6 @@ import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
 
-/**
- * UC-25..UC-29. incident_type stores Zeebe's native errorType (JOB_NO_RETRIES,
- * IO_MAPPING_ERROR, UNHANDLED_ERROR_EVENT, CONDITION_ERROR, EXTRACT_VALUE_ERROR,
- * EXECUTION_LISTENER_NO_RETRIES, FORM_NOT_FOUND, ...) â€” replaces Camunda 7's free-form values.
- */
 @Getter
 @Setter
 @Entity
@@ -27,7 +22,7 @@ public class IncidentEntity extends BaseEntity {
     private UUID processInstanceId;
 
     @Column(name = "job_id")
-    private UUID jobId; // NULL if incident isn't job-linked (e.g. IO_MAPPING_ERROR)
+    private UUID jobId;
 
     @Column(name = "topic_id")
     private UUID topicId;
@@ -42,7 +37,7 @@ public class IncidentEntity extends BaseEntity {
     private String incidentMessage;
 
     @Column(name = "status", nullable = false, length = 50)
-    private String status; // open/resolved
+    private String status;
 
     @Column(name = "retry_attempts", nullable = false)
     private int retryAttempts = 0;
@@ -58,4 +53,7 @@ public class IncidentEntity extends BaseEntity {
 
     @Column(name = "resolution_note", columnDefinition = "TEXT")
     private String resolutionNote;
+
+    @Column(name = "position", nullable = false)
+    private Long position = 0L;
 }

@@ -69,15 +69,15 @@ export class IntegrationService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public activateService(xEnvironment: string, id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseServiceResponse>;
-    public activateService(xEnvironment: string, id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseServiceResponse>>;
-    public activateService(xEnvironment: string, id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseServiceResponse>>;
-    public activateService(xEnvironment: string, id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public integrationActivateService(xEnvironment: string, id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseServiceResponse>;
+    public integrationActivateService(xEnvironment: string, id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseServiceResponse>>;
+    public integrationActivateService(xEnvironment: string, id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseServiceResponse>>;
+    public integrationActivateService(xEnvironment: string, id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling activateService.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling integrationActivateService.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling activateService.');
+            throw new Error('Required parameter id was null or undefined when calling integrationActivateService.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -135,15 +135,15 @@ export class IntegrationService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getById2(xEnvironment: string, id: string, statsFrom?: string, statsTo?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseServiceDetailResponse>;
-    public getById2(xEnvironment: string, id: string, statsFrom?: string, statsTo?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseServiceDetailResponse>>;
-    public getById2(xEnvironment: string, id: string, statsFrom?: string, statsTo?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseServiceDetailResponse>>;
-    public getById2(xEnvironment: string, id: string, statsFrom?: string, statsTo?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public integrationGetById(xEnvironment: string, id: string, statsFrom?: string, statsTo?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseServiceDetailResponse>;
+    public integrationGetById(xEnvironment: string, id: string, statsFrom?: string, statsTo?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseServiceDetailResponse>>;
+    public integrationGetById(xEnvironment: string, id: string, statsFrom?: string, statsTo?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseServiceDetailResponse>>;
+    public integrationGetById(xEnvironment: string, id: string, statsFrom?: string, statsTo?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling getById2.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling integrationGetById.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling getById2.');
+            throw new Error('Required parameter id was null or undefined when calling integrationGetById.');
         }
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
@@ -220,15 +220,15 @@ export class IntegrationService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public healthCheck(xEnvironment: string, id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseHealthCheckResponse>;
-    public healthCheck(xEnvironment: string, id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseHealthCheckResponse>>;
-    public healthCheck(xEnvironment: string, id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseHealthCheckResponse>>;
-    public healthCheck(xEnvironment: string, id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public integrationHealthCheck(xEnvironment: string, id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseHealthCheckResponse>;
+    public integrationHealthCheck(xEnvironment: string, id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseHealthCheckResponse>>;
+    public integrationHealthCheck(xEnvironment: string, id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseHealthCheckResponse>>;
+    public integrationHealthCheck(xEnvironment: string, id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling healthCheck.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling integrationHealthCheck.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling healthCheck.');
+            throw new Error('Required parameter id was null or undefined when calling integrationHealthCheck.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -285,18 +285,18 @@ export class IntegrationService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public issueCredential(xEnvironment: string, id: string, issueCredentialRequest: IssueCredentialRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseCredentialResponse>;
-    public issueCredential(xEnvironment: string, id: string, issueCredentialRequest: IssueCredentialRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseCredentialResponse>>;
-    public issueCredential(xEnvironment: string, id: string, issueCredentialRequest: IssueCredentialRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseCredentialResponse>>;
-    public issueCredential(xEnvironment: string, id: string, issueCredentialRequest: IssueCredentialRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public integrationIssueCredential(xEnvironment: string, id: string, issueCredentialRequest: IssueCredentialRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseCredentialResponse>;
+    public integrationIssueCredential(xEnvironment: string, id: string, issueCredentialRequest: IssueCredentialRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseCredentialResponse>>;
+    public integrationIssueCredential(xEnvironment: string, id: string, issueCredentialRequest: IssueCredentialRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseCredentialResponse>>;
+    public integrationIssueCredential(xEnvironment: string, id: string, issueCredentialRequest: IssueCredentialRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling issueCredential.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling integrationIssueCredential.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling issueCredential.');
+            throw new Error('Required parameter id was null or undefined when calling integrationIssueCredential.');
         }
         if (issueCredentialRequest === null || issueCredentialRequest === undefined) {
-            throw new Error('Required parameter issueCredentialRequest was null or undefined when calling issueCredential.');
+            throw new Error('Required parameter issueCredentialRequest was null or undefined when calling integrationIssueCredential.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -365,12 +365,12 @@ export class IntegrationService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public list5(xEnvironment: string, page?: number, pageSize?: number, status?: string, ownerTeamId?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PageResponseServiceResponse>;
-    public list5(xEnvironment: string, page?: number, pageSize?: number, status?: string, ownerTeamId?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PageResponseServiceResponse>>;
-    public list5(xEnvironment: string, page?: number, pageSize?: number, status?: string, ownerTeamId?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PageResponseServiceResponse>>;
-    public list5(xEnvironment: string, page?: number, pageSize?: number, status?: string, ownerTeamId?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public integrationList(xEnvironment: string, page?: number, pageSize?: number, status?: string, ownerTeamId?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PageResponseServiceResponse>;
+    public integrationList(xEnvironment: string, page?: number, pageSize?: number, status?: string, ownerTeamId?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PageResponseServiceResponse>>;
+    public integrationList(xEnvironment: string, page?: number, pageSize?: number, status?: string, ownerTeamId?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PageResponseServiceResponse>>;
+    public integrationList(xEnvironment: string, page?: number, pageSize?: number, status?: string, ownerTeamId?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling list5.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling integrationList.');
         }
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
@@ -464,12 +464,12 @@ export class IntegrationService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public lookupActiveServices(xEnvironment: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseListServiceLookupResponse>;
-    public lookupActiveServices(xEnvironment: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseListServiceLookupResponse>>;
-    public lookupActiveServices(xEnvironment: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseListServiceLookupResponse>>;
-    public lookupActiveServices(xEnvironment: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public integrationLookupActiveServices(xEnvironment: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseListServiceLookupResponse>;
+    public integrationLookupActiveServices(xEnvironment: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseListServiceLookupResponse>>;
+    public integrationLookupActiveServices(xEnvironment: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseListServiceLookupResponse>>;
+    public integrationLookupActiveServices(xEnvironment: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling lookupActiveServices.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling integrationLookupActiveServices.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -525,15 +525,15 @@ export class IntegrationService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public register(xEnvironment: string, registerServiceRequest: RegisterServiceRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseServiceResponse>;
-    public register(xEnvironment: string, registerServiceRequest: RegisterServiceRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseServiceResponse>>;
-    public register(xEnvironment: string, registerServiceRequest: RegisterServiceRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseServiceResponse>>;
-    public register(xEnvironment: string, registerServiceRequest: RegisterServiceRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public integrationRegister(xEnvironment: string, registerServiceRequest: RegisterServiceRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseServiceResponse>;
+    public integrationRegister(xEnvironment: string, registerServiceRequest: RegisterServiceRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseServiceResponse>>;
+    public integrationRegister(xEnvironment: string, registerServiceRequest: RegisterServiceRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseServiceResponse>>;
+    public integrationRegister(xEnvironment: string, registerServiceRequest: RegisterServiceRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling register.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling integrationRegister.');
         }
         if (registerServiceRequest === null || registerServiceRequest === undefined) {
-            throw new Error('Required parameter registerServiceRequest was null or undefined when calling register.');
+            throw new Error('Required parameter registerServiceRequest was null or undefined when calling integrationRegister.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -600,18 +600,18 @@ export class IntegrationService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public revokeCredential(xEnvironment: string, id: string, credId: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseVoid>;
-    public revokeCredential(xEnvironment: string, id: string, credId: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseVoid>>;
-    public revokeCredential(xEnvironment: string, id: string, credId: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseVoid>>;
-    public revokeCredential(xEnvironment: string, id: string, credId: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public integrationRevokeCredential(xEnvironment: string, id: string, credId: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseVoid>;
+    public integrationRevokeCredential(xEnvironment: string, id: string, credId: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseVoid>>;
+    public integrationRevokeCredential(xEnvironment: string, id: string, credId: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseVoid>>;
+    public integrationRevokeCredential(xEnvironment: string, id: string, credId: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling revokeCredential.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling integrationRevokeCredential.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling revokeCredential.');
+            throw new Error('Required parameter id was null or undefined when calling integrationRevokeCredential.');
         }
         if (credId === null || credId === undefined) {
-            throw new Error('Required parameter credId was null or undefined when calling revokeCredential.');
+            throw new Error('Required parameter credId was null or undefined when calling integrationRevokeCredential.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -668,18 +668,18 @@ export class IntegrationService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public suspendService(xEnvironment: string, id: string, requestBody: { [key: string]: string; }, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseServiceResponse>;
-    public suspendService(xEnvironment: string, id: string, requestBody: { [key: string]: string; }, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseServiceResponse>>;
-    public suspendService(xEnvironment: string, id: string, requestBody: { [key: string]: string; }, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseServiceResponse>>;
-    public suspendService(xEnvironment: string, id: string, requestBody: { [key: string]: string; }, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public integrationSuspendService(xEnvironment: string, id: string, requestBody: { [key: string]: string; }, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseServiceResponse>;
+    public integrationSuspendService(xEnvironment: string, id: string, requestBody: { [key: string]: string; }, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseServiceResponse>>;
+    public integrationSuspendService(xEnvironment: string, id: string, requestBody: { [key: string]: string; }, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseServiceResponse>>;
+    public integrationSuspendService(xEnvironment: string, id: string, requestBody: { [key: string]: string; }, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling suspendService.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling integrationSuspendService.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling suspendService.');
+            throw new Error('Required parameter id was null or undefined when calling integrationSuspendService.');
         }
         if (requestBody === null || requestBody === undefined) {
-            throw new Error('Required parameter requestBody was null or undefined when calling suspendService.');
+            throw new Error('Required parameter requestBody was null or undefined when calling integrationSuspendService.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -745,15 +745,15 @@ export class IntegrationService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public unregisterService(xEnvironment: string, id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseVoid>;
-    public unregisterService(xEnvironment: string, id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseVoid>>;
-    public unregisterService(xEnvironment: string, id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseVoid>>;
-    public unregisterService(xEnvironment: string, id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public integrationUnregisterService(xEnvironment: string, id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseVoid>;
+    public integrationUnregisterService(xEnvironment: string, id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseVoid>>;
+    public integrationUnregisterService(xEnvironment: string, id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseVoid>>;
+    public integrationUnregisterService(xEnvironment: string, id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling unregisterService.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling integrationUnregisterService.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling unregisterService.');
+            throw new Error('Required parameter id was null or undefined when calling integrationUnregisterService.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -810,18 +810,18 @@ export class IntegrationService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public update3(xEnvironment: string, id: string, updateServiceRequest: UpdateServiceRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseServiceResponse>;
-    public update3(xEnvironment: string, id: string, updateServiceRequest: UpdateServiceRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseServiceResponse>>;
-    public update3(xEnvironment: string, id: string, updateServiceRequest: UpdateServiceRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseServiceResponse>>;
-    public update3(xEnvironment: string, id: string, updateServiceRequest: UpdateServiceRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public integrationUpdate(xEnvironment: string, id: string, updateServiceRequest: UpdateServiceRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseServiceResponse>;
+    public integrationUpdate(xEnvironment: string, id: string, updateServiceRequest: UpdateServiceRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseServiceResponse>>;
+    public integrationUpdate(xEnvironment: string, id: string, updateServiceRequest: UpdateServiceRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseServiceResponse>>;
+    public integrationUpdate(xEnvironment: string, id: string, updateServiceRequest: UpdateServiceRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling update3.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling integrationUpdate.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling update3.');
+            throw new Error('Required parameter id was null or undefined when calling integrationUpdate.');
         }
         if (updateServiceRequest === null || updateServiceRequest === undefined) {
-            throw new Error('Required parameter updateServiceRequest was null or undefined when calling update3.');
+            throw new Error('Required parameter updateServiceRequest was null or undefined when calling integrationUpdate.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -888,18 +888,18 @@ export class IntegrationService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public updateProcessPermissions(xEnvironment: string, id: string, updateProcessPermissionsRequest: UpdateProcessPermissionsRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseMapStringObject>;
-    public updateProcessPermissions(xEnvironment: string, id: string, updateProcessPermissionsRequest: UpdateProcessPermissionsRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseMapStringObject>>;
-    public updateProcessPermissions(xEnvironment: string, id: string, updateProcessPermissionsRequest: UpdateProcessPermissionsRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseMapStringObject>>;
-    public updateProcessPermissions(xEnvironment: string, id: string, updateProcessPermissionsRequest: UpdateProcessPermissionsRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public integrationUpdateProcessPermissions(xEnvironment: string, id: string, updateProcessPermissionsRequest: UpdateProcessPermissionsRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseMapStringObject>;
+    public integrationUpdateProcessPermissions(xEnvironment: string, id: string, updateProcessPermissionsRequest: UpdateProcessPermissionsRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseMapStringObject>>;
+    public integrationUpdateProcessPermissions(xEnvironment: string, id: string, updateProcessPermissionsRequest: UpdateProcessPermissionsRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseMapStringObject>>;
+    public integrationUpdateProcessPermissions(xEnvironment: string, id: string, updateProcessPermissionsRequest: UpdateProcessPermissionsRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling updateProcessPermissions.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling integrationUpdateProcessPermissions.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling updateProcessPermissions.');
+            throw new Error('Required parameter id was null or undefined when calling integrationUpdateProcessPermissions.');
         }
         if (updateProcessPermissionsRequest === null || updateProcessPermissionsRequest === undefined) {
-            throw new Error('Required parameter updateProcessPermissionsRequest was null or undefined when calling updateProcessPermissions.');
+            throw new Error('Required parameter updateProcessPermissionsRequest was null or undefined when calling integrationUpdateProcessPermissions.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -966,18 +966,18 @@ export class IntegrationService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public updateTopicPermissions(xEnvironment: string, id: string, updateTopicPermissionsRequest: UpdateTopicPermissionsRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseMapStringObject>;
-    public updateTopicPermissions(xEnvironment: string, id: string, updateTopicPermissionsRequest: UpdateTopicPermissionsRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseMapStringObject>>;
-    public updateTopicPermissions(xEnvironment: string, id: string, updateTopicPermissionsRequest: UpdateTopicPermissionsRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseMapStringObject>>;
-    public updateTopicPermissions(xEnvironment: string, id: string, updateTopicPermissionsRequest: UpdateTopicPermissionsRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public integrationUpdateTopicPermissions(xEnvironment: string, id: string, updateTopicPermissionsRequest: UpdateTopicPermissionsRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseMapStringObject>;
+    public integrationUpdateTopicPermissions(xEnvironment: string, id: string, updateTopicPermissionsRequest: UpdateTopicPermissionsRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseMapStringObject>>;
+    public integrationUpdateTopicPermissions(xEnvironment: string, id: string, updateTopicPermissionsRequest: UpdateTopicPermissionsRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseMapStringObject>>;
+    public integrationUpdateTopicPermissions(xEnvironment: string, id: string, updateTopicPermissionsRequest: UpdateTopicPermissionsRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling updateTopicPermissions.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling integrationUpdateTopicPermissions.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling updateTopicPermissions.');
+            throw new Error('Required parameter id was null or undefined when calling integrationUpdateTopicPermissions.');
         }
         if (updateTopicPermissionsRequest === null || updateTopicPermissionsRequest === undefined) {
-            throw new Error('Required parameter updateTopicPermissionsRequest was null or undefined when calling updateTopicPermissions.');
+            throw new Error('Required parameter updateTopicPermissionsRequest was null or undefined when calling integrationUpdateTopicPermissions.');
         }
 
         let localVarHeaders = this.defaultHeaders;

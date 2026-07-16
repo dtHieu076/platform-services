@@ -17,7 +17,7 @@ export class IncidentDetailEffects {
     this.actions$.pipe(
       ofType(IncidentDetailActions.loadDetail),
       switchMap(({ id }) =>
-        this.api.getById6('dev', id).pipe(
+        this.api.incidentGetById('dev', id).pipe(
           map((r) => IncidentDetailActions.loadDetailSuccess({ response: r.data! })),
           catchError((error) => of(IncidentDetailActions.loadDetailFailure({ error }))),
         ),
@@ -31,7 +31,7 @@ export class IncidentDetailEffects {
       withLatestFrom(this.store.select((s: any) => s.incidentDetail as IncidentDetailState)),
       filter(([_, state]) => !!state.lastLoadId),
       switchMap(([_, state]) =>
-        this.api.getById6('dev', state.lastLoadId!).pipe(
+        this.api.incidentGetById('dev', state.lastLoadId!).pipe(
           map((r) => IncidentDetailActions.loadDetailSuccess({ response: r.data! })),
           catchError((error) => of(IncidentDetailActions.loadDetailFailure({ error }))),
         ),
@@ -43,7 +43,7 @@ export class IncidentDetailEffects {
     this.actions$.pipe(
       ofType(IncidentDetailActions.retry),
       switchMap(({ id, note }) =>
-        this.api.retry('dev', id, { note }).pipe(
+        this.api.incidentRetry('dev', id, { note }).pipe(
           map((r) => IncidentDetailActions.retrySuccess({ response: r.data })),
           catchError((error) => of(IncidentDetailActions.retryFailure({ error }))),
         ),
@@ -55,7 +55,7 @@ export class IncidentDetailEffects {
     this.actions$.pipe(
       ofType(IncidentDetailActions.resolve),
       switchMap(({ id, resolutionNote }) =>
-        this.api.resolve('dev', id, { resolutionNote }).pipe(
+        this.api.incidentResolve('dev', id, { resolutionNote }).pipe(
           map((r) => IncidentDetailActions.resolveSuccess({ response: r.data! })),
           catchError((error) => of(IncidentDetailActions.resolveFailure({ error }))),
         ),
@@ -68,7 +68,7 @@ export class IncidentDetailEffects {
     this.actions$.pipe(
       ofType(IncidentDetailActions.addComment),
       switchMap(({ id, content }) =>
-        ((this.api as any).addComment('dev', id, { content }) as Observable<any>).pipe(
+        ((this.api as any).incidentAddComment('dev', id, { content }) as Observable<any>).pipe(
           map((r: any) => IncidentDetailActions.addCommentSuccess({ response: r.data! })),
           catchError((error) => of(IncidentDetailActions.addCommentFailure({ error }))),
         ) as Observable<Action>
@@ -81,7 +81,7 @@ export class IncidentDetailEffects {
     this.actions$.pipe(
       ofType(IncidentDetailActions.deleteComment),
       switchMap(({ incidentId, commentId }) =>
-        ((this.api as any).deleteComment('dev', incidentId, commentId) as Observable<any>).pipe(
+        ((this.api as any).incidentDeleteComment('dev', incidentId, commentId) as Observable<any>).pipe(
           map(() => IncidentDetailActions.deleteCommentSuccess({ commentId })),
           catchError((error) => of(IncidentDetailActions.deleteCommentFailure({ error }))),
         ) as Observable<Action>

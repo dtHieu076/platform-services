@@ -14,7 +14,7 @@ export class SystemLogFacade {
 
   // US-047: query platform logs
   list(f: SystemLogFilter = {}) {
-    return this.api.list4(this.env.current(), f.page ?? 1, f.pageSize ?? 50,
+    return this.api.systemLogList(this.env.current(), f.page ?? 1, f.pageSize ?? 50,
       f.level, f.module, f.search, f.from, f.to);
   }
 

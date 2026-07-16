@@ -34,6 +34,7 @@ public class SecurityConfig {
                 http.authorizeHttpRequests(auth -> auth
                                 .requestMatchers("/actuator/health/**").permitAll()
                                 .requestMatchers("/api/v1/auth/login").permitAll()
+                                .requestMatchers("/api/v1/ingest").permitAll()
                                 .requestMatchers(
                                                 "/v3/api-docs/**",
                                                 "/swagger-ui/**",
@@ -69,8 +70,7 @@ public class SecurityConfig {
                                 "X-Environment",
                                 "X-Api-Key",
                                 "X-Request-Id",
-                                "X-Correlation-ID"
-                ));
+                                "X-Correlation-ID"));
 
                 // Cho phép Frontend đọc được Header này từ Response để đối chiếu
                 configuration.setExposedHeaders(List.of("X-Correlation-ID"));

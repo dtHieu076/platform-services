@@ -60,62 +60,77 @@ export class SidebarComponent {
     // 3. Thay đổi các nhãn cứng (Label) thành mã khóa dịch dạng "sidebar.*"
     private getDefaultMenuItems(): SidebarMenuItem[] {
         return [
+            // === Dashboard - Entry point ===
             {
                 label: 'sidebar.dashboard',
                 route: '/dashboard',
                 icon: 'dashboard'
             },
+
+            // ============================================
+            // ① SETUP - Thiết lập ban đầu (làm trước tiên)
+            // ============================================
             {
-                label: 'sidebar.userManagement',
+                label: 'sidebar.section.setup',
                 icon: 'users',
                 children: [
-                    { label: 'sidebar.users', route: '/users', icon: 'users' },
                     { label: 'sidebar.teams', route: '/users/teams', icon: 'users' },
-                ]
-            },
-            {
-                label: 'sidebar.integration',
-                icon: 'services',
-                children: [
-                    { label: 'sidebar.topics', route: '/topics', icon: 'topics' },
+                    { label: 'sidebar.users', route: '/users', icon: 'users' },
                     { label: 'sidebar.services', route: '/services', icon: 'services' },
                 ]
             },
+
+            // ============================================
+            // ② MODELING - Định nghĩa quy trình
+            // ============================================
             {
-                label: 'sidebar.processes',
+                label: 'sidebar.section.modeling',
                 icon: 'processDefinitions',
                 children: [
                     { label: 'sidebar.definitions', route: '/process-definitions', icon: 'processDefinitions' },
-                    { label: 'sidebar.deployBpmn', route: '/process-definitions/deploy', icon: 'processDefinitions' },
-                    { label: 'sidebar.instances', route: '/process-instances', icon: 'processInstances' },
+                    { label: 'sidebar.topics', route: '/topics', icon: 'topics' },
                 ]
             },
+
+            // ============================================
+            // ③ RUNTIME - Giám sát vận hành (dùng hàng ngày)
+            // ============================================
             {
-                label: 'sidebar.operations',
-                icon: 'tasks',
+                label: 'sidebar.section.runtime',
+                icon: 'processInstances',
                 children: [
-                    { label: 'sidebar.tasks', route: '/tasks', icon: 'tasks' },
+                    { label: 'sidebar.instances', route: '/process-instances', icon: 'processInstances' },
                     { label: 'sidebar.incidents', route: '/incidents', icon: 'incidents' },
+                    { label: 'sidebar.jobs', route: '/tasks', icon: 'tasks' },
+                    { label: 'sidebar.workers', route: '/services/workers', icon: 'workers' },
                 ]
             },
+
+            // ============================================
+            // ④ ANALYSIS - Phân tích & Kiểm toán
+            // ============================================
             {
-                label: 'sidebar.reportsAndLogs',
+                label: 'sidebar.section.analysis',
                 icon: 'reports',
                 children: [
                     { label: 'sidebar.reports', route: '/reports', icon: 'reports' },
                     { label: 'sidebar.auditLogs', route: '/audit-logs', icon: 'auditLogs' },
                 ]
             },
+
+            // ============================================
+            // ⑤ SYSTEM - Cấu hình hạ tầng (chỉ Admin)
+            // ============================================
             {
-                label: 'sidebar.settings',
+                label: 'sidebar.section.system',
                 icon: 'settings',
                 children: [
                     { label: 'sidebar.systemSettings', route: '/settings/system-settings', icon: 'settings' },
-                    { label: 'sidebar.systemLogs', route: '/settings/system-logs', icon: 'settings' },
+                    { label: 'sidebar.environments', route: '/settings/environments', icon: 'settings' },
                     { label: 'sidebar.authSettings', route: '/settings/auth-settings', icon: 'settings' },
                     { label: 'sidebar.alertingSettings', route: '/settings/alerting-settings', icon: 'settings' },
                     { label: 'sidebar.webhooks', route: '/settings/webhooks', icon: 'settings' },
-                    { label: 'sidebar.environments', route: '/settings/environments', icon: 'settings' },
+                    { label: 'sidebar.systemLogs', route: '/settings/system-logs', icon: 'settings' },
                 ]
             }
         ];

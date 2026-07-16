@@ -18,51 +18,51 @@ export class ServiceFacade {
   // === Existing methods (giữ nguyên) ===
 
   list(page = 1, pageSize = 20, status?: string, ownerTeamId?: string, search?: string, connectionStatus?: string) {
-    return this.api.list5(this.e(), page, pageSize, status, ownerTeamId);
+    return this.api.integrationList(this.e(), page, pageSize, status, ownerTeamId);
   }
 
   getById(id: string, statsFrom?: string, statsTo?: string) {
-    return this.api.getById2(this.e(), id, statsFrom, statsTo);
+    return this.api.integrationGetById(this.e(), id, statsFrom, statsTo);
   }
 
   register(request: RegisterServiceRequest) {
-    return this.api.register(this.e(), request);
+    return this.api.integrationRegister(this.e(), request);
   }
 
   update(id: string, request: UpdateServiceRequest) {
-    return this.api.update3(this.e(), id, request);
+    return this.api.integrationUpdate(this.e(), id, request);
   }
 
   issueCredential(id: string, request: IssueCredentialRequest) {
-    return this.api.issueCredential(this.e(), id, request);
+    return this.api.integrationIssueCredential(this.e(), id, request);
   }
 
   updateTopicPermissions(id: string, request: UpdateTopicPermissionsRequest) {
-    return this.api.updateTopicPermissions(this.e(), id, request);
+    return this.api.integrationUpdateTopicPermissions(this.e(), id, request);
   }
 
   healthCheck(id: string) {
-    return this.api.healthCheck(this.e(), id);
+    return this.api.integrationHealthCheck(this.e(), id);
   }
 
   revokeCredential(id: string, credId: string, reason: string) {
-    return this.api.revokeCredential(this.e(), id, credId);
+    return this.api.integrationRevokeCredential(this.e(), id, credId);
   }
 
   unregisterService(id: string, reason: string, confirmId: string) {
-    return this.api.unregisterService(this.e(), id);
+    return this.api.integrationUnregisterService(this.e(), id);
   }
 
   suspend(id: string, reason: string) {
-    return this.api.suspendService(this.e(), id, { reason });
+    return this.api.integrationSuspendService(this.e(), id, { reason });
   }
 
   activate(id: string) {
-    return this.api.activateService(this.e(), id);
+    return this.api.integrationActivateService(this.e(), id);
   }
 
   updateProcessPermissions(id: string, req: any) {
-    return this.api.updateProcessPermissions(this.e(), id, req);
+    return this.api.integrationUpdateProcessPermissions(this.e(), id, req);
   }
 
   existsByName(name: string) {

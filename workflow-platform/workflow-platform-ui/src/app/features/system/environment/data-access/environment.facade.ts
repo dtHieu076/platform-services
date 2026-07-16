@@ -8,10 +8,10 @@ export class EnvironmentFacade {
   private readonly ctx = inject(EnvContextService);
 
   // BR-030: list environments
-  list() { return this.api.list11(); }
+  list() { return this.api.environmentList(); }
 
   // BR-030: create new env
-  create(request: CreateEnvironmentRequest) { return this.api.create4(request); }
+  create(request: CreateEnvironmentRequest) { return this.api.environmentCreate(request); }
 
   // client-side: switch active env (persist to localStorage)
   switchEnvironment(env: string) { this.ctx.set(env); }

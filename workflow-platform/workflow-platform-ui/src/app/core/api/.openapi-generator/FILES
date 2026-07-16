@@ -13,16 +13,19 @@ api/environment.service.ts
 api/incident.service.ts
 api/integration.service.ts
 api/job.service.ts
+api/message.service.ts
 api/notificationChannel.service.ts
 api/processDefinition.service.ts
 api/processInstance.service.ts
 api/report.service.ts
+api/signal.service.ts
 api/systemConfig.service.ts
 api/systemLog.service.ts
 api/team.service.ts
 api/topic.service.ts
 api/user.service.ts
 api/webhook.service.ts
+api/worker.service.ts
 configuration.ts
 encoder.ts
 git_push.sh
@@ -34,6 +37,7 @@ model/adminActionItem.ts
 model/alertRuleResponse.ts
 model/apiResponseAlertRuleResponse.ts
 model/apiResponseBackgroundJobResponse.ts
+model/apiResponseBroadcastSignalResponse.ts
 model/apiResponseBulkTerminatePreviewResponse.ts
 model/apiResponseBulkTerminateResponse.ts
 model/apiResponseCompleteJobResponse.ts
@@ -54,6 +58,7 @@ model/apiResponseListProcessPerformanceResponse.ts
 model/apiResponseListReferencedTopicResponse.ts
 model/apiResponseListServiceLookupResponse.ts
 model/apiResponseListServicePerformanceResponse.ts
+model/apiResponseListWorkerResponse.ts
 model/apiResponseLoginResponse.ts
 model/apiResponseMapStringObject.ts
 model/apiResponseMigratePreflightResponse.ts
@@ -66,6 +71,7 @@ model/apiResponseProcessInstanceDetailResponse.ts
 model/apiResponseProcessInstanceHistoryResponse.ts
 model/apiResponseProcessInstanceResponse.ts
 model/apiResponseProcessInstanceSummaryResponse.ts
+model/apiResponsePublishMessageResponse.ts
 model/apiResponseRegisterWorkerResponse.ts
 model/apiResponseServiceDetailResponse.ts
 model/apiResponseServiceResponse.ts
@@ -83,6 +89,8 @@ model/archiveProcessDefinitionRequest.ts
 model/auditLogResponse.ts
 model/backgroundJobResponse.ts
 model/bpmnTargetElementResponse.ts
+model/broadcastSignalRequest.ts
+model/broadcastSignalResponse.ts
 model/bulkRetryIncidentRequest.ts
 model/bulkTerminatePreviewRequest.ts
 model/bulkTerminatePreviewResponse.ts
@@ -164,6 +172,10 @@ model/processInstanceListItemResponse.ts
 model/processInstanceResponse.ts
 model/processInstanceSummaryResponse.ts
 model/processPerformanceResponse.ts
+model/publishMessageRequest.ts
+model/publishMessageRequestTimeToLive.ts
+model/publishMessageRequestTimeToLiveUnitsInner.ts
+model/publishMessageResponse.ts
 model/referencedTopicResponse.ts
 model/registerServiceRequest.ts
 model/registerWorkerRequest.ts
@@ -212,6 +224,7 @@ model/variableHistoryItem.ts
 model/variableItem.ts
 model/versionDiffResponse.ts
 model/webhookResponse.ts
+model/workerResponse.ts
 param.ts
 provide-api.ts
 query.params.ts

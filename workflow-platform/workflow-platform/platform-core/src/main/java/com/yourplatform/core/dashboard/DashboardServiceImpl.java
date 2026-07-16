@@ -29,7 +29,6 @@ public class DashboardServiceImpl implements DashboardService {
     private final IncidentRepository incidentRepository;
     private final JobRepository jobRepository;
     private final ServiceRepository serviceRepository;
-    private final com.yourplatform.core.infrastructure.sync.SyncCheckpointRepository syncCheckpointRepository;
 
     private final EnvironmentResolver environmentResolver;
     private final CacheService cacheService;
@@ -52,7 +51,6 @@ public class DashboardServiceImpl implements DashboardService {
         List<Object[]> topFailing = incidentRepository.findTopFailingProcesses(environmentId, 5);
         long onlineServices = serviceRepository.countByEnvironmentIdAndConnectionStatus(environmentId, "online");
         long offlineServices = serviceRepository.countByEnvironmentIdAndConnectionStatus(environmentId, "offline");
-        Long syncLagSeconds = syncCheckpointRepository.computeMaxLagSeconds();
 
         // Step 3: Map aggregated data and compile the response DTO
         DashboardOverviewResponse response = new DashboardOverviewResponse();
@@ -75,7 +73,6 @@ public class DashboardServiceImpl implements DashboardService {
 
         response.setServiceOnlineCount((int) onlineServices);
         response.setServiceOfflineCount((int) offlineServices);
-        response.setSyncConsumerLagSeconds(syncLagSeconds == null ? null : syncLagSeconds.intValue());
 
         // Step 4: Populate the cache to prevent redundant database lookups
         cacheService.set(cacheKey, response, CACHE_TTL);

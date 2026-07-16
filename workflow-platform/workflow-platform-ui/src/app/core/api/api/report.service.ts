@@ -51,15 +51,15 @@ export class ReportService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public export1(xEnvironment: string, exportReportRequest: ExportReportRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseMapStringObject>;
-    public export1(xEnvironment: string, exportReportRequest: ExportReportRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseMapStringObject>>;
-    public export1(xEnvironment: string, exportReportRequest: ExportReportRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseMapStringObject>>;
-    public export1(xEnvironment: string, exportReportRequest: ExportReportRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public reportExport(xEnvironment: string, exportReportRequest: ExportReportRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseMapStringObject>;
+    public reportExport(xEnvironment: string, exportReportRequest: ExportReportRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseMapStringObject>>;
+    public reportExport(xEnvironment: string, exportReportRequest: ExportReportRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseMapStringObject>>;
+    public reportExport(xEnvironment: string, exportReportRequest: ExportReportRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling export1.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling reportExport.');
         }
         if (exportReportRequest === null || exportReportRequest === undefined) {
-            throw new Error('Required parameter exportReportRequest was null or undefined when calling export1.');
+            throw new Error('Required parameter exportReportRequest was null or undefined when calling reportExport.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -127,12 +127,12 @@ export class ReportService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public processPerformance(xEnvironment: string, processDefinitionId?: string, from?: string, to?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseListProcessPerformanceResponse>;
-    public processPerformance(xEnvironment: string, processDefinitionId?: string, from?: string, to?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseListProcessPerformanceResponse>>;
-    public processPerformance(xEnvironment: string, processDefinitionId?: string, from?: string, to?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseListProcessPerformanceResponse>>;
-    public processPerformance(xEnvironment: string, processDefinitionId?: string, from?: string, to?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public reportProcessPerformance(xEnvironment: string, processDefinitionId?: string, from?: string, to?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseListProcessPerformanceResponse>;
+    public reportProcessPerformance(xEnvironment: string, processDefinitionId?: string, from?: string, to?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseListProcessPerformanceResponse>>;
+    public reportProcessPerformance(xEnvironment: string, processDefinitionId?: string, from?: string, to?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseListProcessPerformanceResponse>>;
+    public reportProcessPerformance(xEnvironment: string, processDefinitionId?: string, from?: string, to?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling processPerformance.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling reportProcessPerformance.');
         }
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
@@ -219,12 +219,12 @@ export class ReportService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public servicePerformance(xEnvironment: string, from?: string, to?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseListServicePerformanceResponse>;
-    public servicePerformance(xEnvironment: string, from?: string, to?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseListServicePerformanceResponse>>;
-    public servicePerformance(xEnvironment: string, from?: string, to?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseListServicePerformanceResponse>>;
-    public servicePerformance(xEnvironment: string, from?: string, to?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public reportServicePerformance(xEnvironment: string, from?: string, to?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseListServicePerformanceResponse>;
+    public reportServicePerformance(xEnvironment: string, from?: string, to?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseListServicePerformanceResponse>>;
+    public reportServicePerformance(xEnvironment: string, from?: string, to?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseListServicePerformanceResponse>>;
+    public reportServicePerformance(xEnvironment: string, from?: string, to?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling servicePerformance.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling reportServicePerformance.');
         }
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);

@@ -8,5 +8,5 @@ export class DashboardFacade {
   private readonly env = inject(EnvContextService);
 
   // US-053, BR-025: overview (running, incidents, throughput, top failing, sync lag)
-  overview() { return this.api.overview(this.env.current()); }
+  overview() { return this.api.dashboardOverview(this.env.current()); }
 }

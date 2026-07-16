@@ -183,19 +183,19 @@ public class ProcessInstanceController {
     }
 
     @Operation(summary = "Lấy sơ đồ BPMN XML thô của thực thể", description = "US-019 MR: Stream trực tiếp cấu trúc XML không bọc JSON, hỗ trợ ETag và Browser Cache")
-    @GetMapping(value = "/{id}/bpmn", produces = "application/xml")
+    @GetMapping(value = "/{id}/bpmn", produces = { MediaType.APPLICATION_XML_VALUE, MediaType.TEXT_XML_VALUE,
+            MediaType.ALL_VALUE })
     public ResponseEntity<String> getBpmnXml(
             @RequestHeader("X-Environment") String environment,
             @PathVariable("id") UUID id) {
-        String bpmnContent = processInstanceService.getBpmnXml(environment, id);
 
-        // Tính toán mã băm ETag thô từ độ dài và giá trị băm để tăng tốc Browser
-        // Rendering 304 Not Modified
+        String bpmnContent = processInstanceService.getBpmnXml(environment, id);
         String etag = "\"" + Integer.toHexString(bpmnContent.hashCode()) + "\"";
 
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.maxAge(1, TimeUnit.DAYS).cachePublic())
                 .eTag(etag)
+                .contentType(MediaType.APPLICATION_XML)
                 .body(bpmnContent);
     }
 

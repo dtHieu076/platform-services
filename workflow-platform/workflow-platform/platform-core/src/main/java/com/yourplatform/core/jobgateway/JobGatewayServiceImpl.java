@@ -79,24 +79,32 @@ public class JobGatewayServiceImpl implements JobGatewayService {
             }
         }
 
-        // Step 4: Register the worker in the Redis registry with a fixed 60s TTL
-        WorkerRegistryEntry entry = new WorkerRegistryEntry(request.getWorkerId(), principal.getId(), granted,
+        // Step 4: Build registry entry — now includes serviceName + metadata (Vòng 8
+        // Lượt 1)
+        Instant now = Instant.now();
+        WorkerRegistryEntry entry = new WorkerRegistryEntry(
+                request.getWorkerId(),
+                principal.getId(),
+                principal.getServiceName(),
+                granted,
                 request.getMaxJobs() == null ? DEFAULT_MAX_JOBS : request.getMaxJobs(),
-                request.getJobTimeoutMs() == null ? DEFAULT_JOB_TIMEOUT_MS : request.getJobTimeoutMs(), Instant.now());
+                request.getJobTimeoutMs() == null ? DEFAULT_JOB_TIMEOUT_MS : request.getJobTimeoutMs(),
+                now,
+                request.getMetadata() // may be null for older SDKs
+        );
         workerRegistryService.register(entry);
 
         // Step 5: Refresh the service heartbeat and state on successful registration
         updateHeartbeat(principal.getId());
 
-        // Step 6: Construct and return the worker registration response payload using
-        // raw UUID
+        // Step 6: Construct and return the worker registration response payload
         return RegisterWorkerResponse.builder()
                 .workerId(request.getWorkerId())
                 .serviceId(principal.getId())
                 .serviceName(principal.getServiceName())
                 .grantedTopics(granted)
                 .rejectedTopics(rejectedTopics)
-                .registeredAt(Instant.now())
+                .registeredAt(now)
                 .build();
     }
 

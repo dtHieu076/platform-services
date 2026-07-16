@@ -67,21 +67,21 @@ export class ClientSDKService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public completeJob(xApiKey: string, xEnvironment: string, jobKey: number, completeJobRequest: CompleteJobRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseCompleteJobResponse>;
-    public completeJob(xApiKey: string, xEnvironment: string, jobKey: number, completeJobRequest: CompleteJobRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseCompleteJobResponse>>;
-    public completeJob(xApiKey: string, xEnvironment: string, jobKey: number, completeJobRequest: CompleteJobRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseCompleteJobResponse>>;
-    public completeJob(xApiKey: string, xEnvironment: string, jobKey: number, completeJobRequest: CompleteJobRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public jobGatewayCompleteJob(xApiKey: string, xEnvironment: string, jobKey: number, completeJobRequest: CompleteJobRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseCompleteJobResponse>;
+    public jobGatewayCompleteJob(xApiKey: string, xEnvironment: string, jobKey: number, completeJobRequest: CompleteJobRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseCompleteJobResponse>>;
+    public jobGatewayCompleteJob(xApiKey: string, xEnvironment: string, jobKey: number, completeJobRequest: CompleteJobRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseCompleteJobResponse>>;
+    public jobGatewayCompleteJob(xApiKey: string, xEnvironment: string, jobKey: number, completeJobRequest: CompleteJobRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xApiKey === null || xApiKey === undefined) {
-            throw new Error('Required parameter xApiKey was null or undefined when calling completeJob.');
+            throw new Error('Required parameter xApiKey was null or undefined when calling jobGatewayCompleteJob.');
         }
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling completeJob.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling jobGatewayCompleteJob.');
         }
         if (jobKey === null || jobKey === undefined) {
-            throw new Error('Required parameter jobKey was null or undefined when calling completeJob.');
+            throw new Error('Required parameter jobKey was null or undefined when calling jobGatewayCompleteJob.');
         }
         if (completeJobRequest === null || completeJobRequest === undefined) {
-            throw new Error('Required parameter completeJobRequest was null or undefined when calling completeJob.');
+            throw new Error('Required parameter completeJobRequest was null or undefined when calling jobGatewayCompleteJob.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -152,21 +152,21 @@ export class ClientSDKService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public failJob(xApiKey: string, xEnvironment: string, jobKey: number, failJobRequest: FailJobRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseFailJobResponse>;
-    public failJob(xApiKey: string, xEnvironment: string, jobKey: number, failJobRequest: FailJobRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseFailJobResponse>>;
-    public failJob(xApiKey: string, xEnvironment: string, jobKey: number, failJobRequest: FailJobRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseFailJobResponse>>;
-    public failJob(xApiKey: string, xEnvironment: string, jobKey: number, failJobRequest: FailJobRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public jobGatewayFailJob(xApiKey: string, xEnvironment: string, jobKey: number, failJobRequest: FailJobRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseFailJobResponse>;
+    public jobGatewayFailJob(xApiKey: string, xEnvironment: string, jobKey: number, failJobRequest: FailJobRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseFailJobResponse>>;
+    public jobGatewayFailJob(xApiKey: string, xEnvironment: string, jobKey: number, failJobRequest: FailJobRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseFailJobResponse>>;
+    public jobGatewayFailJob(xApiKey: string, xEnvironment: string, jobKey: number, failJobRequest: FailJobRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xApiKey === null || xApiKey === undefined) {
-            throw new Error('Required parameter xApiKey was null or undefined when calling failJob.');
+            throw new Error('Required parameter xApiKey was null or undefined when calling jobGatewayFailJob.');
         }
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling failJob.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling jobGatewayFailJob.');
         }
         if (jobKey === null || jobKey === undefined) {
-            throw new Error('Required parameter jobKey was null or undefined when calling failJob.');
+            throw new Error('Required parameter jobKey was null or undefined when calling jobGatewayFailJob.');
         }
         if (failJobRequest === null || failJobRequest === undefined) {
-            throw new Error('Required parameter failJobRequest was null or undefined when calling failJob.');
+            throw new Error('Required parameter failJobRequest was null or undefined when calling jobGatewayFailJob.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -240,21 +240,21 @@ export class ClientSDKService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public fetchJobs(xApiKey: string, xEnvironment: string, workerId: string, topicNames: Array<string>, maxJobs?: number, jobTimeoutMs?: number, longPollMs?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseFetchJobsResponse>;
-    public fetchJobs(xApiKey: string, xEnvironment: string, workerId: string, topicNames: Array<string>, maxJobs?: number, jobTimeoutMs?: number, longPollMs?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseFetchJobsResponse>>;
-    public fetchJobs(xApiKey: string, xEnvironment: string, workerId: string, topicNames: Array<string>, maxJobs?: number, jobTimeoutMs?: number, longPollMs?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseFetchJobsResponse>>;
-    public fetchJobs(xApiKey: string, xEnvironment: string, workerId: string, topicNames: Array<string>, maxJobs?: number, jobTimeoutMs?: number, longPollMs?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public jobGatewayFetchJobs(xApiKey: string, xEnvironment: string, workerId: string, topicNames: Array<string>, maxJobs?: number, jobTimeoutMs?: number, longPollMs?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseFetchJobsResponse>;
+    public jobGatewayFetchJobs(xApiKey: string, xEnvironment: string, workerId: string, topicNames: Array<string>, maxJobs?: number, jobTimeoutMs?: number, longPollMs?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseFetchJobsResponse>>;
+    public jobGatewayFetchJobs(xApiKey: string, xEnvironment: string, workerId: string, topicNames: Array<string>, maxJobs?: number, jobTimeoutMs?: number, longPollMs?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseFetchJobsResponse>>;
+    public jobGatewayFetchJobs(xApiKey: string, xEnvironment: string, workerId: string, topicNames: Array<string>, maxJobs?: number, jobTimeoutMs?: number, longPollMs?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xApiKey === null || xApiKey === undefined) {
-            throw new Error('Required parameter xApiKey was null or undefined when calling fetchJobs.');
+            throw new Error('Required parameter xApiKey was null or undefined when calling jobGatewayFetchJobs.');
         }
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling fetchJobs.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling jobGatewayFetchJobs.');
         }
         if (workerId === null || workerId === undefined) {
-            throw new Error('Required parameter workerId was null or undefined when calling fetchJobs.');
+            throw new Error('Required parameter workerId was null or undefined when calling jobGatewayFetchJobs.');
         }
         if (topicNames === null || topicNames === undefined) {
-            throw new Error('Required parameter topicNames was null or undefined when calling fetchJobs.');
+            throw new Error('Required parameter topicNames was null or undefined when calling jobGatewayFetchJobs.');
         }
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
@@ -362,18 +362,18 @@ export class ClientSDKService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public heartbeat(xApiKey: string, xEnvironment: string, heartbeatRequest: HeartbeatRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseHeartbeatResponse>;
-    public heartbeat(xApiKey: string, xEnvironment: string, heartbeatRequest: HeartbeatRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseHeartbeatResponse>>;
-    public heartbeat(xApiKey: string, xEnvironment: string, heartbeatRequest: HeartbeatRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseHeartbeatResponse>>;
-    public heartbeat(xApiKey: string, xEnvironment: string, heartbeatRequest: HeartbeatRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public jobGatewayHeartbeat(xApiKey: string, xEnvironment: string, heartbeatRequest: HeartbeatRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseHeartbeatResponse>;
+    public jobGatewayHeartbeat(xApiKey: string, xEnvironment: string, heartbeatRequest: HeartbeatRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseHeartbeatResponse>>;
+    public jobGatewayHeartbeat(xApiKey: string, xEnvironment: string, heartbeatRequest: HeartbeatRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseHeartbeatResponse>>;
+    public jobGatewayHeartbeat(xApiKey: string, xEnvironment: string, heartbeatRequest: HeartbeatRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xApiKey === null || xApiKey === undefined) {
-            throw new Error('Required parameter xApiKey was null or undefined when calling heartbeat.');
+            throw new Error('Required parameter xApiKey was null or undefined when calling jobGatewayHeartbeat.');
         }
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling heartbeat.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling jobGatewayHeartbeat.');
         }
         if (heartbeatRequest === null || heartbeatRequest === undefined) {
-            throw new Error('Required parameter heartbeatRequest was null or undefined when calling heartbeat.');
+            throw new Error('Required parameter heartbeatRequest was null or undefined when calling jobGatewayHeartbeat.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -443,18 +443,18 @@ export class ClientSDKService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public registerWorker(xApiKey: string, xEnvironment: string, registerWorkerRequest: RegisterWorkerRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseRegisterWorkerResponse>;
-    public registerWorker(xApiKey: string, xEnvironment: string, registerWorkerRequest: RegisterWorkerRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseRegisterWorkerResponse>>;
-    public registerWorker(xApiKey: string, xEnvironment: string, registerWorkerRequest: RegisterWorkerRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseRegisterWorkerResponse>>;
-    public registerWorker(xApiKey: string, xEnvironment: string, registerWorkerRequest: RegisterWorkerRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public jobGatewayRegisterWorker(xApiKey: string, xEnvironment: string, registerWorkerRequest: RegisterWorkerRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseRegisterWorkerResponse>;
+    public jobGatewayRegisterWorker(xApiKey: string, xEnvironment: string, registerWorkerRequest: RegisterWorkerRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseRegisterWorkerResponse>>;
+    public jobGatewayRegisterWorker(xApiKey: string, xEnvironment: string, registerWorkerRequest: RegisterWorkerRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseRegisterWorkerResponse>>;
+    public jobGatewayRegisterWorker(xApiKey: string, xEnvironment: string, registerWorkerRequest: RegisterWorkerRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xApiKey === null || xApiKey === undefined) {
-            throw new Error('Required parameter xApiKey was null or undefined when calling registerWorker.');
+            throw new Error('Required parameter xApiKey was null or undefined when calling jobGatewayRegisterWorker.');
         }
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling registerWorker.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling jobGatewayRegisterWorker.');
         }
         if (registerWorkerRequest === null || registerWorkerRequest === undefined) {
-            throw new Error('Required parameter registerWorkerRequest was null or undefined when calling registerWorker.');
+            throw new Error('Required parameter registerWorkerRequest was null or undefined when calling jobGatewayRegisterWorker.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -525,21 +525,21 @@ export class ClientSDKService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public throwBpmnError(xApiKey: string, xEnvironment: string, jobKey: number, throwBpmnErrorRequest: ThrowBpmnErrorRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseThrowBpmnErrorResponse>;
-    public throwBpmnError(xApiKey: string, xEnvironment: string, jobKey: number, throwBpmnErrorRequest: ThrowBpmnErrorRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseThrowBpmnErrorResponse>>;
-    public throwBpmnError(xApiKey: string, xEnvironment: string, jobKey: number, throwBpmnErrorRequest: ThrowBpmnErrorRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseThrowBpmnErrorResponse>>;
-    public throwBpmnError(xApiKey: string, xEnvironment: string, jobKey: number, throwBpmnErrorRequest: ThrowBpmnErrorRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public jobGatewayThrowBpmnError(xApiKey: string, xEnvironment: string, jobKey: number, throwBpmnErrorRequest: ThrowBpmnErrorRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseThrowBpmnErrorResponse>;
+    public jobGatewayThrowBpmnError(xApiKey: string, xEnvironment: string, jobKey: number, throwBpmnErrorRequest: ThrowBpmnErrorRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseThrowBpmnErrorResponse>>;
+    public jobGatewayThrowBpmnError(xApiKey: string, xEnvironment: string, jobKey: number, throwBpmnErrorRequest: ThrowBpmnErrorRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseThrowBpmnErrorResponse>>;
+    public jobGatewayThrowBpmnError(xApiKey: string, xEnvironment: string, jobKey: number, throwBpmnErrorRequest: ThrowBpmnErrorRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xApiKey === null || xApiKey === undefined) {
-            throw new Error('Required parameter xApiKey was null or undefined when calling throwBpmnError.');
+            throw new Error('Required parameter xApiKey was null or undefined when calling jobGatewayThrowBpmnError.');
         }
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling throwBpmnError.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling jobGatewayThrowBpmnError.');
         }
         if (jobKey === null || jobKey === undefined) {
-            throw new Error('Required parameter jobKey was null or undefined when calling throwBpmnError.');
+            throw new Error('Required parameter jobKey was null or undefined when calling jobGatewayThrowBpmnError.');
         }
         if (throwBpmnErrorRequest === null || throwBpmnErrorRequest === undefined) {
-            throw new Error('Required parameter throwBpmnErrorRequest was null or undefined when calling throwBpmnError.');
+            throw new Error('Required parameter throwBpmnErrorRequest was null or undefined when calling jobGatewayThrowBpmnError.');
         }
 
         let localVarHeaders = this.defaultHeaders;

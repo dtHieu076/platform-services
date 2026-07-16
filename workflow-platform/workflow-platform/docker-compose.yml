@@ -66,8 +66,13 @@ services:
     container_name: workflow-zeebe
     ports:
       - "26500:26500"
+    volumes:
+      - ./zeebe-webhook-exporter/target/zeebe-webhook-exporter.jar:/usr/local/zeebe/exporters/zeebe-webhook-exporter.jar
+      - ./zeebe-application.yaml:/usr/local/zeebe/config/application.yaml
     environment:
       - ZEEBE_LOG_LEVEL=info
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     healthcheck:
       test: ["CMD-SHELL", "timeout 5s nc -z localhost 26500 || exit 1"]
       interval: 10s

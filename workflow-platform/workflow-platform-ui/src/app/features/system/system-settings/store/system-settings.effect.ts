@@ -16,7 +16,7 @@ export class SystemSettingsEffects {
     this.actions$.pipe(
       ofType(SystemSettingsActions.updateConfig),
       switchMap(({ request }) =>
-        this.systemConfigService.update2("dev", request).pipe(
+        this.systemConfigService.systemConfigUpdate("dev", request).pipe(
           map((response) => SystemSettingsActions.updateConfigSuccess({ response: response.data! })),
           catchError((error) => of(SystemSettingsActions.updateConfigFailure({ error }))),
         ),

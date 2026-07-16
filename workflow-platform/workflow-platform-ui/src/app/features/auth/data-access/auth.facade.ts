@@ -6,13 +6,13 @@ export class AuthFacade {
   private readonly api = inject(AuthService);
 
   // Auth
-  login(request: LoginRequest) { return this.api.login(request); }
+  login(request: LoginRequest) { return this.api.authLogin(request); }
 
   // US-052: configure SSO provider
-  configureSso(request: SsoConfigRequest) { return this.api.configureSso(request); }
+  configureSso(request: SsoConfigRequest) { return this.api.authConfigureSso(request); }
 
   // US-052: test SSO connectivity before activating
-  testSsoConnection(request: SsoConfigRequest) { return this.api.testSsoConnection(request); }
+  testSsoConnection(request: SsoConfigRequest) { return this.api.authTestSsoConnection(request); }
 
   // TODO backend: GET /users/me - profile (currently decoding JWT locally - not optimal)
   // TODO backend: POST /auth/refresh - refresh JWT token

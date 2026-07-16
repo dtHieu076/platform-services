@@ -30,7 +30,7 @@ export class ProcessDefinitionDetailEffects {
     this.actions$.pipe(
       ofType(ProcessDefinitionDetailActions.loadDetail),
       switchMap(({ id, includeBpmn, includeVersions }) =>
-        this.api.getById4(
+        this.api.processDefinitionGetById(
           this.env.current(),
           id,
           includeBpmn ?? false,
@@ -59,7 +59,7 @@ export class ProcessDefinitionDetailEffects {
     this.actions$.pipe(
       ofType(ProcessDefinitionDetailActions.loadVersionXml),
       switchMap(({ id, versionNumber }) =>
-        this.api.getVersion(
+        this.api.processDefinitionGetVersion(
           this.env.current(),
           id,
           versionNumber,
@@ -97,7 +97,7 @@ export class ProcessDefinitionDetailEffects {
     this.actions$.pipe(
       ofType(ProcessDefinitionDetailActions.loadReferencedTopics),
       switchMap(({ id }) =>
-        this.api.listReferencedTopics(
+        this.api.processDefinitionListReferencedTopics(
           this.env.current(),
           id,
           'body',
@@ -115,7 +115,7 @@ export class ProcessDefinitionDetailEffects {
     this.actions$.pipe(
       ofType(ProcessDefinitionDetailActions.suspend),
       switchMap(({ id, request }) =>
-        this.api.suspend1(
+        this.api.processDefinitionSuspend(
           this.env.current(),
           id,
           request,
@@ -134,7 +134,7 @@ export class ProcessDefinitionDetailEffects {
     this.actions$.pipe(
       ofType(ProcessDefinitionDetailActions.activate),
       switchMap(({ id }) =>
-        this.api.activate(
+        this.api.processDefinitionActivate(
           this.env.current(),
           id,
           'body',
@@ -152,7 +152,7 @@ export class ProcessDefinitionDetailEffects {
     this.actions$.pipe(
       ofType(ProcessDefinitionDetailActions.archive),
       switchMap(({ id, request }) =>
-        this.api.archive(
+        this.api.processDefinitionArchive(
           this.env.current(),
           id,
           request,
@@ -171,7 +171,7 @@ export class ProcessDefinitionDetailEffects {
     this.actions$.pipe(
       ofType(ProcessDefinitionDetailActions.unarchive),
       switchMap(({ id, request }) =>
-        this.api.unarchive(
+        this.api.processDefinitionUnarchive(
           this.env.current(),
           id,
           request,
@@ -190,7 +190,7 @@ export class ProcessDefinitionDetailEffects {
     this.actions$.pipe(
       ofType(ProcessDefinitionDetailActions.changeOwner),
       switchMap(({ id, request }) =>
-        this.api.changeOwner(
+        this.api.processDefinitionChangeOwner(
           this.env.current(),
           id,
           request,
@@ -209,7 +209,7 @@ export class ProcessDefinitionDetailEffects {
     this.actions$.pipe(
       ofType(ProcessDefinitionDetailActions.loadDiff),
       switchMap(({ id, fromVersion, toVersion }) =>
-        this.api.diffVersions(
+        this.api.processDefinitionDiffVersions(
           this.env.current(),
           id,
           fromVersion,
@@ -229,7 +229,7 @@ export class ProcessDefinitionDetailEffects {
     this.actions$.pipe(
       ofType(ProcessDefinitionDetailActions.migrateInstances),
       switchMap(({ id, request }) =>
-        this.api.migrate(
+        this.api.processDefinitionMigrate(
           this.env.current(),
           id,
           request,
@@ -248,7 +248,7 @@ export class ProcessDefinitionDetailEffects {
     this.actions$.pipe(
       ofType(ProcessDefinitionDetailActions.updateMetadata),
       switchMap(({ id, request }) =>
-        this.api.updateMetadata(
+        this.api.processDefinitionUpdateMetadata(
           this.env.current(),
           id,
           request,

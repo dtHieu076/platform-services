@@ -18,7 +18,7 @@ export class IncidentListEffects {
     this.actions$.pipe(
       ofType(IncidentListActions.loadList),
       switchMap(({ filter }) =>
-        this.api.list10(
+        this.api.incidentList(
           'dev',
           filter.page ?? 1,
           filter.pageSize ?? 20,
@@ -43,7 +43,7 @@ export class IncidentListEffects {
       ofType(IncidentListActions.refresh),
       withLatestFrom(this.store.select((s: any) => s.incidentList as IncidentListState)),
       switchMap(([_, state]) =>
-        this.api.list10(
+        this.api.incidentList(
           'dev',
           state.filter.page ?? 1,
           state.filter.pageSize ?? 20,
@@ -67,7 +67,7 @@ export class IncidentListEffects {
     this.actions$.pipe(
       ofType(IncidentListActions.quickRetry),
       mergeMap(({ id, note }) =>
-        this.api.retry('dev', id, { note }).pipe(
+        this.api.incidentRetry('dev', id, { note }).pipe(
           map(() => IncidentListActions.quickRetrySuccess({ id })),
           catchError((error) => of(IncidentListActions.quickRetryFailure({ id, error }))),
         ),
@@ -79,7 +79,7 @@ export class IncidentListEffects {
     this.actions$.pipe(
       ofType(IncidentListActions.quickResolve),
       mergeMap(({ id, resolutionNote }) =>
-        this.api.resolve('dev', id, { resolutionNote }).pipe(
+        this.api.incidentResolve('dev', id, { resolutionNote }).pipe(
           map((r) => IncidentListActions.quickResolveSuccess({ id, response: r.data! })),
           catchError((error) => of(IncidentListActions.quickResolveFailure({ id, error }))),
         ),
@@ -91,7 +91,7 @@ export class IncidentListEffects {
     this.actions$.pipe(
       ofType(IncidentListActions.bulkRetry),
       switchMap(({ filter, note }) =>
-        this.api.bulkRetry('dev', { filters: filter as any, note }).pipe(
+        this.api.incidentBulkRetry('dev', { filters: filter as any, note }).pipe(
           map((r) => IncidentListActions.bulkRetrySuccess({ result: r.data })),
           catchError((error) => of(IncidentListActions.bulkRetryFailure({ error }))),
         ),
@@ -104,7 +104,7 @@ export class IncidentListEffects {
     this.actions$.pipe(
       ofType(IncidentListActions.pollBackgroundJob),
       switchMap(({ jobId }) =>
-        this.bgJobApi.getById7(jobId).pipe(
+        this.bgJobApi.backgroundJobGetById(jobId).pipe(
           map((r) => IncidentListActions.pollBackgroundJobSuccess({ response: r.data! })),
           catchError((error) => of(IncidentListActions.pollBackgroundJobFailure({ error }))),
         ),

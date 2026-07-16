@@ -51,15 +51,15 @@ export class NotificationChannelService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public create3(xEnvironment: string, createNotificationChannelRequest: CreateNotificationChannelRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseNotificationChannelResponse>;
-    public create3(xEnvironment: string, createNotificationChannelRequest: CreateNotificationChannelRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseNotificationChannelResponse>>;
-    public create3(xEnvironment: string, createNotificationChannelRequest: CreateNotificationChannelRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseNotificationChannelResponse>>;
-    public create3(xEnvironment: string, createNotificationChannelRequest: CreateNotificationChannelRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public notificationChannelCreate(xEnvironment: string, createNotificationChannelRequest: CreateNotificationChannelRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseNotificationChannelResponse>;
+    public notificationChannelCreate(xEnvironment: string, createNotificationChannelRequest: CreateNotificationChannelRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseNotificationChannelResponse>>;
+    public notificationChannelCreate(xEnvironment: string, createNotificationChannelRequest: CreateNotificationChannelRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseNotificationChannelResponse>>;
+    public notificationChannelCreate(xEnvironment: string, createNotificationChannelRequest: CreateNotificationChannelRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling create3.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling notificationChannelCreate.');
         }
         if (createNotificationChannelRequest === null || createNotificationChannelRequest === undefined) {
-            throw new Error('Required parameter createNotificationChannelRequest was null or undefined when calling create3.');
+            throw new Error('Required parameter createNotificationChannelRequest was null or undefined when calling notificationChannelCreate.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -126,12 +126,12 @@ export class NotificationChannelService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public list8(xEnvironment: string, page?: number, pageSize?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PageResponseNotificationChannelResponse>;
-    public list8(xEnvironment: string, page?: number, pageSize?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PageResponseNotificationChannelResponse>>;
-    public list8(xEnvironment: string, page?: number, pageSize?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PageResponseNotificationChannelResponse>>;
-    public list8(xEnvironment: string, page?: number, pageSize?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public notificationChannelList(xEnvironment: string, page?: number, pageSize?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PageResponseNotificationChannelResponse>;
+    public notificationChannelList(xEnvironment: string, page?: number, pageSize?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PageResponseNotificationChannelResponse>>;
+    public notificationChannelList(xEnvironment: string, page?: number, pageSize?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PageResponseNotificationChannelResponse>>;
+    public notificationChannelList(xEnvironment: string, page?: number, pageSize?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling list8.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling notificationChannelList.');
         }
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
@@ -208,15 +208,15 @@ export class NotificationChannelService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public test(xEnvironment: string, id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseMapStringObject>;
-    public test(xEnvironment: string, id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseMapStringObject>>;
-    public test(xEnvironment: string, id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseMapStringObject>>;
-    public test(xEnvironment: string, id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public notificationChannelTest(xEnvironment: string, id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseMapStringObject>;
+    public notificationChannelTest(xEnvironment: string, id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseMapStringObject>>;
+    public notificationChannelTest(xEnvironment: string, id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseMapStringObject>>;
+    public notificationChannelTest(xEnvironment: string, id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling test.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling notificationChannelTest.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling test.');
+            throw new Error('Required parameter id was null or undefined when calling notificationChannelTest.');
         }
 
         let localVarHeaders = this.defaultHeaders;

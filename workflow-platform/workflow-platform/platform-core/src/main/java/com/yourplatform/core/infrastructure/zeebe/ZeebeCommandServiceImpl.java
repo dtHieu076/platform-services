@@ -25,6 +25,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 
+import io.camunda.zeebe.client.api.response.PublishMessageResponse;
+import io.camunda.zeebe.client.api.response.BroadcastSignalResponse;
+
 /**
  * Default implementation of {@link ZeebeCommandService}.
  */
@@ -294,5 +297,60 @@ public class ZeebeCommandServiceImpl implements ZeebeCommandService {
         }
         return BusinessException.of(ErrorCode.ENGINE_UNAVAILABLE,
                 "Unexpected Zeebe engine error: " + cause.getMessage());
+    }
+
+    @Override
+    public long publishMessage(String name,
+            String correlationKey,
+            Map<String, Object> variables,
+            Duration timeToLive,
+            String messageId) {
+        try {
+            // Step 1: Build the PublishMessageCommand with required fields
+            var command = zeebeClient.newPublishMessageCommand()
+                    .messageName(name)
+                    .correlationKey(correlationKey == null ? "" : correlationKey);
+
+            // Step 2: Apply optional fields when provided
+            if (variables != null && !variables.isEmpty()) {
+                command = command.variables(variables);
+            }
+            if (timeToLive != null) {
+                command = command.timeToLive(timeToLive);
+            }
+            if (messageId != null && !messageId.isBlank()) {
+                command = command.messageId(messageId);
+            }
+
+            // Step 3: Send synchronously and return the message key
+            PublishMessageResponse response = command.send()
+                    .get(COMMAND_TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+            return response.getMessageKey();
+
+        } catch (Exception ex) {
+            throw translate(ex);
+        }
+    }
+
+    @Override
+    public long broadcastSignal(String name, Map<String, Object> variables) {
+        try {
+            // Step 1: Build the BroadcastSignalCommand with required fields
+            var command = zeebeClient.newBroadcastSignalCommand()
+                    .signalName(name);
+
+            // Step 2: Apply variables when provided
+            if (variables != null && !variables.isEmpty()) {
+                command = command.variables(variables);
+            }
+
+            // Step 3: Dispatch synchronously and return the signal key
+            BroadcastSignalResponse response = command.send()
+                    .get(COMMAND_TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+            return response.getKey();
+
+        } catch (Exception ex) {
+            throw translate(ex);
+        }
     }
 }

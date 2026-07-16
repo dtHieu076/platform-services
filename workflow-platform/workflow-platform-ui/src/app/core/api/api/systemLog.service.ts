@@ -51,12 +51,12 @@ export class SystemLogService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public list4(xEnvironment: string, page?: number, pageSize?: number, level?: string, module?: string, search?: string, from?: string, to?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PageResponseMapStringObject>;
-    public list4(xEnvironment: string, page?: number, pageSize?: number, level?: string, module?: string, search?: string, from?: string, to?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PageResponseMapStringObject>>;
-    public list4(xEnvironment: string, page?: number, pageSize?: number, level?: string, module?: string, search?: string, from?: string, to?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PageResponseMapStringObject>>;
-    public list4(xEnvironment: string, page?: number, pageSize?: number, level?: string, module?: string, search?: string, from?: string, to?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public systemLogList(xEnvironment: string, page?: number, pageSize?: number, level?: string, module?: string, search?: string, from?: string, to?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PageResponseMapStringObject>;
+    public systemLogList(xEnvironment: string, page?: number, pageSize?: number, level?: string, module?: string, search?: string, from?: string, to?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PageResponseMapStringObject>>;
+    public systemLogList(xEnvironment: string, page?: number, pageSize?: number, level?: string, module?: string, search?: string, from?: string, to?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PageResponseMapStringObject>>;
+    public systemLogList(xEnvironment: string, page?: number, pageSize?: number, level?: string, module?: string, search?: string, from?: string, to?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling list4.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling systemLogList.');
         }
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);

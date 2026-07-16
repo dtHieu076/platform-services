@@ -54,8 +54,6 @@ type TabKey = 'versions' | 'topics';
     PdStatusBadgeComponent,
     PdVersionBadgeComponent,
     PdTagBadgeComponent,
-    PdFormFieldComponent,
-    PdTeamSelectComponent,
     PdBpmnViewerPanelComponent,
     PdMetadataModalComponent,
     PdOwnerModalComponent,

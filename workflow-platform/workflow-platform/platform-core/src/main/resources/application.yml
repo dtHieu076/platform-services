@@ -75,6 +75,7 @@ platform:
   zeebe:
     grpc-address: ${ZEEBE_GRPC_ADDRESS:localhost:26500}
     plaintext: ${ZEEBE_PLAINTEXT:true}
+    webhook-secret: ${ZEEBE_WEBHOOK_SECRET:changeme_webhook_secret_default}
   kafka:
     domain-events-topic: ${DOMAIN_EVENTS_TOPIC:platform.domain-events}
     probe-reply-topic: ${KAFKA_PROBE_REPLY_TOPIC:platform.probe.replies}

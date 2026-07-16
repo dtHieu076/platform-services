@@ -17,7 +17,7 @@ export class BackgroundJobEffects {
     this.actions$.pipe(
       ofType(BackgroundJobActions.loadJob),
       switchMap(({ id }) =>
-        this.backgroundJobService.getById7(id).pipe(
+        this.backgroundJobService.backgroundJobGetById(id).pipe(
           map((response) => BackgroundJobActions.loadJobSuccess({ response: response.data! })),
           catchError((error) => of(BackgroundJobActions.loadJobFailure({ error }))),
         ),

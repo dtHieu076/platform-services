@@ -16,7 +16,7 @@ export class AuditLogListEffects {
     this.actions$.pipe(
       ofType(AuditLogListActions.loadList),
       switchMap(({ filter }) =>
-        this.auditLogService.list12(
+        this.auditLogService.auditLogList(
           "dev",
           filter.page || 1,
           filter.pageSize || 20,

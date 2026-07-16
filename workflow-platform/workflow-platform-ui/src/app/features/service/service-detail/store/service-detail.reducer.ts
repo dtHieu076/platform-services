@@ -14,7 +14,6 @@ export const serviceDetailReducer = createReducer(
     ...state,
     status: 'succeeded',
     detail: response,
-    activeWorkers: (response as any).activeWorkers || [],
     lockedJobs: (response as any).lockedJobs || [],
     healthCheckHistory: (response as any).healthCheckHistory || []
   })),
@@ -22,6 +21,22 @@ export const serviceDetailReducer = createReducer(
     ...state,
     status: 'failed',
     error
+  })),
+  on(ServiceDetailActions.loadWorkersForService, (state) => ({
+    ...state,
+    workersStatus: 'loading',
+    workersError: null
+  })),
+  on(ServiceDetailActions.loadWorkersForServiceSuccess, (state, { workers }) => ({
+    ...state,
+    workersStatus: 'succeeded',
+    activeWorkers: workers,
+    workersError: null
+  })),
+  on(ServiceDetailActions.loadWorkersForServiceFailure, (state, { error }) => ({
+    ...state,
+    workersStatus: 'failed',
+    workersError: error
   })),
 
   on(ServiceDetailActions.issueCredential, (state) => ({
@@ -46,7 +61,6 @@ export const serviceDetailReducer = createReducer(
     actionStatus: 'loading',
     actionError: null
   })),
-  // P0 – Filter credential bị revoked khỏi state
   on(ServiceDetailActions.revokeCredentialSuccess, (state, { credId }) => ({
     ...state,
     actionStatus: 'succeeded',
@@ -153,7 +167,6 @@ export const serviceDetailReducer = createReducer(
     actionError: error
   })),
 
-  // P1 – Unregister
   on(ServiceDetailActions.unregisterService, (state) => ({
     ...state,
     actionStatus: 'loading',

@@ -12,12 +12,12 @@ export class TopicFacade {
 
   // Auto-discovered topics list. Model A: badge "Unclaimed" if ownerTeamName is null.
   list(page = 1, pageSize = 20, search?: string, ownerTeamId?: string) {
-    return this.api.list2(this.e(), page, pageSize, search, ownerTeamId);
+    return this.api.topicList(this.e(), page, pageSize, search, ownerTeamId);
   }
 
   // US-030: config retry + timeout (only owner team + platform admin)
   updateConfig(id: string, request: UpdateTopicConfigRequest) {
-    return this.api.updateConfig(this.e(), id, request);
+    return this.api.topicUpdateConfig(this.e(), id, request);
   }
 
   invalidateCache() { this.cache.invalidateTopics(); }

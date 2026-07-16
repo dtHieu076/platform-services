@@ -16,7 +16,7 @@ export class AuthSettingsEffects {
     this.actions$.pipe(
       ofType(AuthSettingsActions.configureSSO),
       switchMap(({ request }) =>
-        this.authService.configureSso(request).pipe(
+        this.authService.authConfigureSso(request).pipe(
           map((response) => AuthSettingsActions.configureSSOSuccess({ response: response.data! })),
           catchError((error) => of(AuthSettingsActions.configureSSOFailure({ error }))),
         ),
@@ -28,7 +28,7 @@ export class AuthSettingsEffects {
     this.actions$.pipe(
       ofType(AuthSettingsActions.testConnection),
       switchMap(({ request }) =>
-        this.authService.testSsoConnection(request).pipe(
+        this.authService.authTestSsoConnection(request).pipe(
           map((response) => AuthSettingsActions.testConnectionSuccess({ response: response.data! })),
           catchError((error) => of(AuthSettingsActions.testConnectionFailure({ error }))),
         ),

@@ -16,7 +16,6 @@ public class DashboardOverviewResponse {
     private List<TopFailingProcess> topFailingProcesses;
     private Integer serviceOnlineCount;
     private Integer serviceOfflineCount;
-    private Integer syncConsumerLagSeconds;
 
     @Data
     @Builder

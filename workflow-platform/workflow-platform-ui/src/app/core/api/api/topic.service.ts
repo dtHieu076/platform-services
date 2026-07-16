@@ -52,12 +52,12 @@ export class TopicService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public list2(xEnvironment: string, page?: number, pageSize?: number, search?: string, ownerTeamId?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PageResponseTopicResponse>;
-    public list2(xEnvironment: string, page?: number, pageSize?: number, search?: string, ownerTeamId?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PageResponseTopicResponse>>;
-    public list2(xEnvironment: string, page?: number, pageSize?: number, search?: string, ownerTeamId?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PageResponseTopicResponse>>;
-    public list2(xEnvironment: string, page?: number, pageSize?: number, search?: string, ownerTeamId?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public topicList(xEnvironment: string, page?: number, pageSize?: number, search?: string, ownerTeamId?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PageResponseTopicResponse>;
+    public topicList(xEnvironment: string, page?: number, pageSize?: number, search?: string, ownerTeamId?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PageResponseTopicResponse>>;
+    public topicList(xEnvironment: string, page?: number, pageSize?: number, search?: string, ownerTeamId?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PageResponseTopicResponse>>;
+    public topicList(xEnvironment: string, page?: number, pageSize?: number, search?: string, ownerTeamId?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling list2.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling topicList.');
         }
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
@@ -153,18 +153,18 @@ export class TopicService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public updateConfig(xEnvironment: string, id: string, updateTopicConfigRequest: UpdateTopicConfigRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseTopicResponse>;
-    public updateConfig(xEnvironment: string, id: string, updateTopicConfigRequest: UpdateTopicConfigRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseTopicResponse>>;
-    public updateConfig(xEnvironment: string, id: string, updateTopicConfigRequest: UpdateTopicConfigRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseTopicResponse>>;
-    public updateConfig(xEnvironment: string, id: string, updateTopicConfigRequest: UpdateTopicConfigRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public topicUpdateConfig(xEnvironment: string, id: string, updateTopicConfigRequest: UpdateTopicConfigRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseTopicResponse>;
+    public topicUpdateConfig(xEnvironment: string, id: string, updateTopicConfigRequest: UpdateTopicConfigRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseTopicResponse>>;
+    public topicUpdateConfig(xEnvironment: string, id: string, updateTopicConfigRequest: UpdateTopicConfigRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseTopicResponse>>;
+    public topicUpdateConfig(xEnvironment: string, id: string, updateTopicConfigRequest: UpdateTopicConfigRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling updateConfig.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling topicUpdateConfig.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling updateConfig.');
+            throw new Error('Required parameter id was null or undefined when calling topicUpdateConfig.');
         }
         if (updateTopicConfigRequest === null || updateTopicConfigRequest === undefined) {
-            throw new Error('Required parameter updateTopicConfigRequest was null or undefined when calling updateConfig.');
+            throw new Error('Required parameter updateTopicConfigRequest was null or undefined when calling topicUpdateConfig.');
         }
 
         let localVarHeaders = this.defaultHeaders;

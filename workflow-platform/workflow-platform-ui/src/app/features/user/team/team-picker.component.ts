@@ -13,7 +13,7 @@ import { TeamResponse } from "../../../core/api";
 @Component({
   selector: "app-team-picker",
   standalone: true,
-  imports: [CommonModule, TranslatePipe, EntityPickerComponent],
+  imports: [CommonModule, EntityPickerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-entity-picker

@@ -19,7 +19,7 @@ export class ProcessDefinitionListEffects {
     this.actions$.pipe(
       ofType(ProcessDefinitionListActions.loadList),
       switchMap(({ filter }) =>
-        this.api.list7(
+        this.api.processDefinitionList(
           this.env.current(),
           filter.page ?? 1,
           filter.pageSize ?? 20,

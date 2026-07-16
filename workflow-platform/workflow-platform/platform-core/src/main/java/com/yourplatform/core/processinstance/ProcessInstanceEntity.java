@@ -12,14 +12,6 @@ import lombok.Setter;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-/**
- * UC-13..UC-23. Shadow record synced from Zeebe via Sync Consumer (Exporter ->
- * Kafka).
- * status='suspended' is a platform-only "soft suspend" â€” Zeebe itself keeps
- * running
- * the instance; only Service Task dispatch is paused at the Job Gateway (DB
- * spec Â§3.3 note).
- */
 @Getter
 @Setter
 @Entity
@@ -39,10 +31,10 @@ public class ProcessInstanceEntity extends BaseEntity {
     private int processVersion;
 
     @Column(name = "status", nullable = false, length = 50)
-    private String status; // running/suspended/completed/terminated/incident
+    private String status;
 
     @Column(name = "started_by_type", nullable = false, length = 50)
-    private String startedByType; // user/service/external_system
+    private String startedByType;
 
     @Column(name = "started_by_user_id")
     private UUID startedByUserId;
@@ -58,7 +50,7 @@ public class ProcessInstanceEntity extends BaseEntity {
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "initial_variables", columnDefinition = "jsonb")
-    private Map<String, Object> initialVariables; // plain JSON, no {value,type} wrapper
+    private Map<String, Object> initialVariables;
 
     @Column(name = "start_time", nullable = false)
     private Instant startTime;
@@ -71,4 +63,7 @@ public class ProcessInstanceEntity extends BaseEntity {
 
     @Column(name = "terminated_by")
     private UUID terminatedBy;
+
+    @Column(name = "position", nullable = false)
+    private Long position = 0L;
 }

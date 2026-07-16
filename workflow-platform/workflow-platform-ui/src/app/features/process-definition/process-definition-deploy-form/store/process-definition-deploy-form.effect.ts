@@ -18,7 +18,7 @@ export class ProcessDefinitionDeployFormEffects {
     this.actions$.pipe(
       ofType(ProcessDefinitionDeployFormActions.validate),
       switchMap(({ file }) =>
-        this.api.validate(
+        this.api.processDefinitionValidate(
           this.env.current(),
           file,
           'body',
@@ -36,12 +36,10 @@ export class ProcessDefinitionDeployFormEffects {
     this.actions$.pipe(
       ofType(ProcessDefinitionDeployFormActions.deploy),
       switchMap(({ file, request }) =>
-        this.api.deploy(
+        this.api.processDefinitionDeploy(
           this.env.current(),
           file,
-          request,
-          undefined,
-          'body',
+          request, 'body',
           false,
           { httpHeaderAccept: 'application/json' as any }
         ).pipe(
@@ -57,12 +55,10 @@ export class ProcessDefinitionDeployFormEffects {
       ofType(ProcessDefinitionDeployFormActions.deployNewVersion),
       switchMap(({ file, request, migrationPolicy }) => {
         const mergedRequest = { ...request, migrationPolicy };
-        return this.api.deploy(
+        return this.api.processDefinitionDeploy(
           this.env.current(),
           file,
-          mergedRequest,
-          undefined,
-          'body',
+          mergedRequest, 'body',
           false,
           { httpHeaderAccept: 'application/json' as any }
         ).pipe(
@@ -82,7 +78,7 @@ export class ProcessDefinitionDeployFormEffects {
     this.actions$.pipe(
       ofType(ProcessDefinitionDeployFormActions.loadPreflightCheck),
       switchMap(({ id, file, targetVersion }) =>
-        this.api.migratePreflight(
+        this.api.processDefinitionMigratePreflight(
           this.env.current(),
           id,
           file,
@@ -102,7 +98,7 @@ export class ProcessDefinitionDeployFormEffects {
     this.actions$.pipe(
       ofType(ProcessDefinitionDeployFormActions.loadParentProcess),
       switchMap(({ id }) =>
-        this.api.getById4(
+        this.api.processDefinitionGetById(
           this.env.current(),
           id,
           false,

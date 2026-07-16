@@ -17,7 +17,7 @@ export class ProcessInstanceHistoryEffects {
     this.actions$.pipe(
       ofType(ProcessInstanceHistoryActions.loadHistory),
       switchMap(({ id }) =>
-        this.processInstanceService.getHistory(this.env.current(), id).pipe(
+        this.processInstanceService.processInstanceGetHistory(this.env.current(), id).pipe(
           map((response) => ProcessInstanceHistoryActions.loadHistorySuccess({ response: response.data! })),
           catchError((error) => of(ProcessInstanceHistoryActions.loadHistoryFailure({ error }))),
         ),

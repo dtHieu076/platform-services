@@ -19,7 +19,7 @@ export class ServiceListEffects {
     this.actions$.pipe(
       ofType(ServiceListActions.loadList),
       switchMap(({ filter }) =>
-        this.integrationService.list5(
+        this.integrationService.integrationList(
           this.env.current(),
           filter.page || 1,
           filter.pageSize || 20,
@@ -40,7 +40,7 @@ export class ServiceListEffects {
     this.actions$.pipe(
       ofType(ServiceListActions.registerService),
       switchMap(({ request }) =>
-        this.integrationService.register(
+        this.integrationService.integrationRegister(
           this.env.current(),
           request,
           'body',
@@ -59,7 +59,7 @@ export class ServiceListEffects {
     this.actions$.pipe(
       ofType(ServiceListActions.deleteService),
       switchMap(({ id, reason, confirmId }) =>
-        this.integrationService.unregisterService(
+        this.integrationService.integrationUnregisterService(
           this.env.current(),
           id
         ).pipe(

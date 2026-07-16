@@ -16,7 +16,7 @@ export class EnvironmentEffects {
     this.actions$.pipe(
       ofType(EnvironmentActions.loadList),
       switchMap(() =>
-        this.environmentService.list11().pipe(
+        this.environmentService.environmentList().pipe(
           map((response) => EnvironmentActions.loadListSuccess({ response: response.data || [] })),
           catchError((error) => of(EnvironmentActions.loadListFailure({ error }))),
         ),
@@ -28,7 +28,7 @@ export class EnvironmentEffects {
     this.actions$.pipe(
       ofType(EnvironmentActions.createEnvironment),
       switchMap(({ request }) =>
-        this.environmentService.create4(request).pipe(
+        this.environmentService.environmentCreate(request).pipe(
           map((response) => EnvironmentActions.createEnvironmentSuccess({ response: response.data! })),
           catchError((error) => of(EnvironmentActions.createEnvironmentFailure({ error }))),
         ),

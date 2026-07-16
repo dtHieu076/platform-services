@@ -35,7 +35,7 @@ export class ProcessInstanceListEffects {
       ofType(ProcessInstanceListActions.loadList),
       switchMap(({ filter: f }) =>
         this.processInstanceService
-          .list6(
+          .processInstanceList(
             this.env.current(),
             f.page ?? 1,
             f.pageSize ?? 20,
@@ -149,7 +149,7 @@ export class ProcessInstanceListEffects {
     this.actions$.pipe(
       ofType(ProcessInstanceListActions.loadActiveProcessDefinitions),
       switchMap(() => {
-        const call$ = (this.processInstanceService as any).listActiveProcessDefinitions(
+        const call$ = (this.processInstanceService as any).processDefinitionLookupActiveDefinitions(
           this.env.current()
         ) as Observable<{ data?: any[] }>;
 
@@ -184,7 +184,7 @@ export class ProcessInstanceListEffects {
     this.actions$.pipe(
       ofType(ProcessInstanceListActions.loadActiveServices),
       switchMap(() => {
-        const call$ = (this.processInstanceService as any).listActiveServices(
+        const call$ = (this.processInstanceService as any).integrationLookupActiveServices(
           this.env.current()
         ) as Observable<{ data?: any[] }>;
 
@@ -246,8 +246,7 @@ export class ProcessInstanceListEffects {
     this.actions$.pipe(
       ofType(ProcessInstanceListActions.startInstance),
       switchMap(({ request }) =>
-        this.processInstanceService.start(this.env.current(), request).pipe(
-          map((response) =>
+        this.processInstanceService.processInstanceStart(this.env.current(), request).pipe(map((response: any) =>
             ProcessInstanceListActions.startInstanceSuccess({
               response: response.data!,
             })

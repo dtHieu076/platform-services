@@ -16,6 +16,8 @@ import { ProcessInstanceDetailActions } from './process-instance-detail.action';
 import { ProcessInstanceService } from '../../../../core/api';
 import { EnvContextService } from '../../../../core/context/env-context.service';
 import { ProcessInstanceDetailState } from '../types/process-instance-detail.state';
+import { ProcessInstanceDetailService } from '../service/process-instance-detail.service';
+import { normalizeApiError } from '../../../../core/http/http-error.util';
 
 @Injectable()
 export class ProcessInstanceDetailEffects {
@@ -24,6 +26,7 @@ export class ProcessInstanceDetailEffects {
     Store<{ processInstanceDetail: ProcessInstanceDetailState }>
   );
   private processInstanceService = inject(ProcessInstanceService);
+  private readonly detailService = inject(ProcessInstanceDetailService);
   private env = inject(EnvContextService);
 
   // ==========================================================================
@@ -34,7 +37,7 @@ export class ProcessInstanceDetailEffects {
       ofType(ProcessInstanceDetailActions.loadDetail),
       switchMap(({ id, includeVariables, includeActiveElements }) =>
         this.processInstanceService
-          .getById3(
+          .processInstanceGetById(
             this.env.current(),
             id,
             includeVariables ?? true,
@@ -102,6 +105,7 @@ export class ProcessInstanceDetailEffects {
 
   // ==========================================================================
   // US-013 MỚI: Khi chuyển sang tab 'diagram' lần đầu → load BPMN
+  //   Giữ nguyên logic bạn đã có, không thay đổi.
   // ==========================================================================
   autoLoadBpmnOnDiagramTab$ = createEffect(() =>
     this.actions$.pipe(
@@ -120,22 +124,7 @@ export class ProcessInstanceDetailEffects {
     )
   );
 
-  // ==========================================================================
-  // US-020 MR: Auto-refresh Summary Polling
-  // ==========================================================================
-  // ASSUMED-CONTRACT
-  //   API cần bổ sung: GET /api/v1/process-instances/{id}/summary
-  //   Chức năng      : Trả lightweight summary phục vụ polling auto-refresh
-  //                    (chỉ ~500 bytes).
-  //   Response DTO   : ProcessInstanceSummary {
-  //                       id: string;
-  //                       status: string;
-  //                       activeElementsCount: number;
-  //                       openIncidentsCount: number;
-  //                       endTime?: string;
-  //                    }
-  //   Service method : processInstanceService.getSummary(xEnvironment, id)
-  //                     => Observable<ApiResponse<ProcessInstanceSummary>>
+
   startSummaryPolling$ = createEffect(() =>
     this.actions$.pipe(
       ofType(ProcessInstanceDetailActions.startSummaryPolling),
@@ -162,7 +151,7 @@ export class ProcessInstanceDetailEffects {
       // US-020/S2: skip khi tab bị ẩn
       filter(([_, s]) => !s?.summaryPolling?.tabHidden),
       switchMap(([{ id }]) => {
-        const call$ = (this.processInstanceService as any).getSummary(
+        const call$ = (this.processInstanceService as any).processInstanceGetSummary(
           this.env.current(),
           id
         ) as Observable<{
@@ -292,32 +281,18 @@ export class ProcessInstanceDetailEffects {
     )
   );
 
-  // ==========================================================================
-  // US-019 MR: BPMN Diagram
-  // ==========================================================================
-  // ASSUMED-CONTRACT
-  //   API cần bổ sung: GET /api/v1/process-instances/{id}/bpmn
-  //   Chức năng      : Trả về BPMN XML của version tương ứng với instance
-  //                    (US-019/S3: BE cần check size > 10MB → 500).
-  //   Response       : text/xml (string)
-  //   Service method : processInstanceService.getBpmnXml(xEnvironment, id)
-  //                     => Observable<string>
-  loadBPMN$ = createEffect(() =>
+
+  loadBpmn$ = createEffect(() =>
     this.actions$.pipe(
       ofType(ProcessInstanceDetailActions.loadBPMN),
       switchMap(({ id }) => {
-        const call$ = (this.processInstanceService as any).getBpmnXml(
-          this.env.current(),
-          id
-        ) as Observable<string>;
-
-        return call$.pipe(
-          map((xml): Action =>
-            ProcessInstanceDetailActions.loadBPMNSuccess({ xml: xml ?? '' })
-          ),
-          catchError(
-            (error): Observable<Action> =>
-              of(ProcessInstanceDetailActions.loadBPMNFailure({ error }))
+        const environment = localStorage.getItem('active_env') || 'dev';
+        return this.detailService.getBpmnXml(id, environment).pipe(
+          map((xml) => ProcessInstanceDetailActions.loadBPMNSuccess({ xml })),
+          catchError((error) =>
+            of(ProcessInstanceDetailActions.loadBPMNFailure({
+              error: normalizeApiError(error),
+            }))
           )
         );
       })
@@ -362,7 +337,7 @@ export class ProcessInstanceDetailEffects {
     this.actions$.pipe(
       ofType(ProcessInstanceDetailActions.suspend),
       switchMap(({ id }) =>
-        this.processInstanceService.suspend(this.env.current(), id).pipe(
+        this.processInstanceService.processInstanceSuspend(this.env.current(), id).pipe(
           map((response) =>
             ProcessInstanceDetailActions.suspendSuccess({
               response: response.data!,
@@ -380,7 +355,7 @@ export class ProcessInstanceDetailEffects {
     this.actions$.pipe(
       ofType(ProcessInstanceDetailActions.resume),
       switchMap(({ id }) =>
-        this.processInstanceService.resume(this.env.current(), id).pipe(
+        this.processInstanceService.processInstanceResume(this.env.current(), id).pipe(
           map((response) =>
             ProcessInstanceDetailActions.resumeSuccess({
               response: response.data!,
@@ -440,10 +415,7 @@ export class ProcessInstanceDetailEffects {
           // confirmedInstanceId chỉ dùng để validate ở FE trước khi dispatch;
           // BE hiện tại (spec) chưa cần field này trong body.
         }) =>
-          this.processInstanceService
-            .terminate(this.env.current(), id, { reason, notifyActiveWorkers })
-            .pipe(
-              map((response) =>
+          this.processInstanceService.processInstanceTerminate(this.env.current(), id, { reason, notifyActiveWorkers }).pipe(map((response: any) =>
                 ProcessInstanceDetailActions.terminateSuccess({
                   response: response.data!,
                 })
@@ -481,16 +453,13 @@ export class ProcessInstanceDetailEffects {
           // confirmedInstanceId, variableType: FE validate; BE hiện tại không cần
           // (variableType chỉ dùng cho US-017/S6 khi BE nâng cấp).
         }) =>
-          this.processInstanceService
-            .updateVariable(this.env.current(), id, {
+          this.processInstanceService.processInstanceUpdateVariable(this.env.current(), id, {
               variableName,
               newValue,
               scopeElementInstanceKey,
               reason,
               confirm,
-            })
-            .pipe(
-              map((response) =>
+            }).pipe(map((response: any) =>
                 ProcessInstanceDetailActions.updateVariableSuccess({
                   response: response.data!,
                 })
@@ -503,24 +472,12 @@ export class ProcessInstanceDetailEffects {
     )
   );
 
-  // ==========================================================================
-  // US-018: Move Token
-  // ==========================================================================
-  // ASSUMED-CONTRACT (cho load target elements)
-  //   API cần bổ sung: GET /api/v1/process-instances/{id}/bpmn/target-elements
-  //   Chức năng      : Parse BPMN XML và trả về danh sách element có thể "toElementId"
-  //                    (chỉ task/gateway/event, loại sequence flow).
-  //                    Cho phép BE re-use logic BPMN parser, tránh FE parse.
-  //   Response DTO   : BpmnElementOption[] { elementId, elementName?, elementType }
-  //   Service method : processInstanceService.getMovableTargetElements(xEnvironment, id)
-  //                     => Observable<ApiResponse<BpmnElementOption[]>>
-  //   Fallback       : Nếu API chưa có, FE có thể parse từ state.bpmn.xml đã load
-  //                    trước đó — tuy nhiên tại effect vẫn code call như một API.
+
   loadMovableTargetElements$ = createEffect(() =>
     this.actions$.pipe(
       ofType(ProcessInstanceDetailActions.loadMovableTargetElements),
       switchMap(({ id }) => {
-        const call$ = (this.processInstanceService as any).getMovableTargetElements(
+        const call$ = (this.processInstanceService as any).processInstanceGetMovableTargetElements(
           this.env.current(),
           id
         ) as Observable<{ data?: any[] }>;
@@ -572,17 +529,14 @@ export class ProcessInstanceDetailEffects {
           confirm,
           // confirmedInstanceId: FE validate, BE không cần
         }) =>
-          this.processInstanceService
-            .moveToken(this.env.current(), id, {
+          this.processInstanceService.processInstanceMoveToken(this.env.current(), id, {
               fromElementInstanceKey,
               fromElementId,
               toElementId,
               cancelCurrentToken,
               reason,
               confirm,
-            })
-            .pipe(
-              map((response) =>
+            }).pipe(map((response: any) =>
                 ProcessInstanceDetailActions.moveTokenSuccess({
                   response: response.data!,
                 })

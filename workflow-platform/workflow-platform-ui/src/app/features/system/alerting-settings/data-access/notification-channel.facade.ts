@@ -9,15 +9,15 @@ export class NotificationChannelFacade {
   private e() { return this.env.current(); }
 
   // US-057: list channels (email, slack, webhook)
-  list(page = 1, pageSize = 20) { return this.api.list8(this.e(), page, pageSize); }
+  list(page = 1, pageSize = 20) { return this.api.notificationChannelList(this.e(), page, pageSize); }
 
   // US-057: create channel
   create(request: CreateNotificationChannelRequest) {
-    return this.api.create3(this.e(), request);
+    return this.api.notificationChannelCreate(this.e(), request);
   }
 
   // US-057: send test notification
-  test(id: string) { return this.api.test(this.e(), id); }
+  test(id: string) { return this.api.notificationChannelTest(this.e(), id); }
 
   // TODO backend: PUT /notification-channels/{id} - update
   // TODO backend: DELETE /notification-channels/{id} - remove

@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project 
+  
+  
   xmlns="http://maven.apache.org/POM/4.0.0"
          
+  
+  
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+                             http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
   <parent>
     <groupId>com.yourplatform</groupId>
@@ -13,32 +18,50 @@
   <artifactId>platform-sdk-spring</artifactId>
   <packaging>jar</packaging>
   <name>platform-sdk-spring</name>
-  <description>Spring Boot auto-configuration for platform-sdk — lets any Spring Boot satellite service inject a ready-made WorkflowPlatformClient bean via application.yml</description>
+  <description>
+        Spring Boot auto-configuration for platform-sdk — lets any Spring
+        Boot satellite service inject a ready-made WorkflowPlatformClient
+        bean and auto-register @JobWorker methods via application.yml.
+    </description>
   <dependencies>
+    <!-- Core SDK — provides api/, dto/, transport/, client/, worker/ -->
     <dependency>
       <groupId>com.yourplatform</groupId>
       <artifactId>platform-sdk</artifactId>
     </dependency>
-    <!-- Spring Boot Autoconfigure - changed to default compile scope to ensure proper local compilation -->
+    <!-- Spring Boot autoconfigure -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-autoconfigure</artifactId>
     </dependency>
+    <!-- Configuration processor for IDE hints on platform.* properties -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-configuration-processor</artifactId>
-      <scope>provided</scope>
+      <optional>true</optional>
     </dependency>
-    <dependency>
-      <groupId>org.projectlombok</groupId>
-      <artifactId>lombok</artifactId>
-      <scope>provided</scope>
-    </dependency>
-    <!-- Test dependencies -->
+    <!-- Test -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>
       <scope>test</scope>
+    </dependency>
+    <!-- Optional: Bean Validation support -->
+    <dependency>
+      <groupId>jakarta.validation</groupId>
+      <artifactId>jakarta.validation-api</artifactId>
+      <optional>true</optional>
+    </dependency>
+    <dependency>
+      <groupId>org.hibernate.validator</groupId>
+      <artifactId>hibernate-validator</artifactId>
+      <optional>true</optional>
+    </dependency>
+    <!-- Optional: OpenTelemetry support -->
+    <dependency>
+      <groupId>io.opentelemetry</groupId>
+      <artifactId>opentelemetry-api</artifactId>
+      <optional>true</optional>
     </dependency>
   </dependencies>
 </project>

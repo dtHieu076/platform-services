@@ -16,7 +16,7 @@ export class DashboardEffects {
     this.actions$.pipe(
       ofType(DashboardActions.loadOverview),
       switchMap(() =>
-        this.dashboardService.overview('dev').pipe(
+        this.dashboardService.dashboardOverview('dev').pipe(
           map((response) => DashboardActions.loadOverviewSuccess({ response: response.data! })),
           catchError((error) => of(DashboardActions.loadOverviewFailure({ error }))),
         ),

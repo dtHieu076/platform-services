@@ -1,69 +1,86 @@
 package com.yourplatform.core.infrastructure.sync.handler;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.yourplatform.core.incident.IncidentEntity;
-import com.yourplatform.core.incident.IncidentRepository;
-import com.yourplatform.core.processinstance.ProcessInstanceRepository;
-import com.yourplatform.core.job.JobRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-
+import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
-import java.time.Instant;
+import java.util.UUID;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class IncidentRecordHandler {
+@Transactional
+public class IncidentRecordHandler implements RecordHandler {
 
-    private final IncidentRepository incidentRepository;
-    private final ProcessInstanceRepository processInstanceRepository;
-    private final JobRepository jobRepository;
+    @PersistenceContext
+    private EntityManager entityManager;
 
+    private final ProcessInstanceLookup lookup;
+
+    @Override
+    public String getValueType() {
+        return "INCIDENT";
+    }
+
+    @Override
     public void handle(JsonNode record, String intent) {
         long incidentKey = record.path("key").asLong();
+        long position = record.path("position").asLong();
+        long recordTimestamp = record.path("timestamp").asLong();
         JsonNode value = record.path("value");
 
-        if ("CREATED".equals(intent)) {
-            IncidentEntity incident = new IncidentEntity();
-            incident.setZeebeIncidentKey(incidentKey);
-            incident.setIncidentType(value.path("errorType").asText());
-            incident.setIncidentMessage(value.path("errorMessage").asText());
-            incident.setElementInstanceKey(value.path("elementInstanceKey").asLong());
-            incident.setStatus("open");
+        String status = "RESOLVED".equals(intent) ? "resolved" : "open";
+        Instant resolvedAt = "RESOLVED".equals(intent)
+                ? Instant.ofEpochMilli(recordTimestamp)
+                : null;
 
-            // createdAt thuộc BaseEntity nên sử dụng Instant
-            incident.setCreatedAt(Instant.now());
+        long processInstanceKey = value.path("processInstanceKey").asLong();
+        UUID processInstanceId = lookup
+                .findProcessInstanceIdByZeebeKey(processInstanceKey)
+                .orElse(null);
 
-            long processInstanceKey = value.path("processInstanceKey").asLong();
-            processInstanceRepository.findByZeebeProcessInstanceKey(processInstanceKey)
-                    .ifPresent(pi -> incident.setProcessInstanceId(pi.getId()));
-
-            long jobKey = value.path("jobKey").asLong();
-            if (jobKey > 0) {
-                jobRepository.findByZeebeJobKey(jobKey).ifPresent(job -> {
-                    incident.setJobId(job.getId());
-                    incident.setTopicId(job.getTopicId());
-                });
+        // Job info (nếu incident gắn với job)
+        UUID jobId = null;
+        UUID topicId = null;
+        if (value.hasNonNull("jobKey") && value.path("jobKey").asLong() > 0) {
+            Object[] jobInfo = lookup.findJobInfoByZeebeKey(value.path("jobKey").asLong());
+            if (jobInfo != null) {
+                jobId = (UUID) jobInfo[0];
+                topicId = (UUID) jobInfo[1];
             }
-
-            incidentRepository.save(incident);
-            log.info("Synced New Incident {}", incidentKey);
-
-        } else if ("RESOLVED".equals(intent)) {
-            // Update DB cho incident đã được giải quyết
-            incidentRepository.findAll().stream()
-                    .filter(i -> Long.valueOf(incidentKey).equals(i.getZeebeIncidentKey()))
-                    .findFirst()
-                    .ifPresent(incident -> {
-                        incident.setStatus("resolved");
-
-                        // resolvedAt thuộc IncidentEntity được định nghĩa dạng Instant
-                        incident.setResolvedAt(Instant.now());
-                        incidentRepository.save(incident);
-                        log.info("Synced Resolved Incident {}", incidentKey);
-                    });
         }
+
+        entityManager.createNativeQuery("""
+                INSERT INTO incidents (
+                    id, zeebe_incident_key, process_instance_id, job_id, topic_id,
+                    element_instance_key, incident_type, incident_message, status,
+                    retry_attempts, created_at, updated_at, resolved_at, position
+                ) VALUES (
+                    gen_random_uuid(), :zeebeKey, :processInstanceId, :jobId, :topicId,
+                    :elementKey, :type, :message, :status,
+                    0, now(), now(), :resolvedAt, :position
+                )
+                ON CONFLICT (zeebe_incident_key) DO UPDATE
+                SET status = EXCLUDED.status,
+                    resolved_at = COALESCE(EXCLUDED.resolved_at, incidents.resolved_at),
+                    updated_at = now(),
+                    position = EXCLUDED.position
+                WHERE incidents.position < EXCLUDED.position
+                """)
+                .setParameter("zeebeKey", incidentKey)
+                .setParameter("processInstanceId", processInstanceId)
+                .setParameter("jobId", jobId)
+                .setParameter("topicId", topicId)
+                .setParameter("elementKey", value.path("elementInstanceKey").asLong())
+                .setParameter("type", value.path("errorType").asText("UNKNOWN"))
+                .setParameter("message", value.path("errorMessage").asText(""))
+                .setParameter("status", status)
+                .setParameter("resolvedAt", resolvedAt)
+                .setParameter("position", position)
+                .executeUpdate();
     }
 }

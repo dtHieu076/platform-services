@@ -1,4 +1,4 @@
-﻿import { ServiceDetailResponse, CredentialResponse, HealthCheckResponse } from '../../../../core/api';
+﻿import { ServiceDetailResponse, CredentialResponse, HealthCheckResponse, WorkerResponse } from '../../../../core/api';
 
 export interface ServiceDetailState {
   status: 'idle' | 'loading' | 'succeeded' | 'failed';
@@ -9,8 +9,11 @@ export interface ServiceDetailState {
   credential: CredentialResponse | null;
   healthCheckResult: HealthCheckResponse | null;
 
-  // P1 – Operational lists trong state (Gap D.2)
-  activeWorkers: any[];
+  // Operational lists trong state
+  activeWorkers: WorkerResponse[];
+  workersStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
+  workersError: any | null;
+
   lockedJobs: any[];
   healthCheckHistory: any[];
 }
@@ -24,6 +27,8 @@ export const initialServiceDetailState: ServiceDetailState = {
   credential: null,
   healthCheckResult: null,
   activeWorkers: [],
+  workersStatus: 'idle',
+  workersError: null,
   lockedJobs: [],
   healthCheckHistory: []
 };

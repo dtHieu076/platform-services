@@ -42,7 +42,7 @@ export class SharedCacheService {
 
   ensureTagsMaster(force = false): Observable<TagsMasterResponse[]> {
     return this.ensure(this._tagsMaster, force, () =>
-      this.processDefApi.listMasterTags(1, 1000, undefined).pipe(map(r => r.data ?? []))
+      this.processDefApi.processDefinitionListMasterTags(1, 1000, undefined).pipe(map((r: any) => r.data ?? []))
     );
   }
 
@@ -52,15 +52,15 @@ export class SharedCacheService {
 
   ensureTeams(force = false): Observable<TeamResponse[]> {
     return this.ensure(this._teams, force, () =>
-      this.teamApi.list3(1, 1000).pipe(map(r => r.data || [])));
+      this.teamApi.teamList(1, 1000).pipe(map(r => r.data || [])));
   }
   ensureUsers(force = false): Observable<UserResponse[]> {
     return this.ensure(this._users, force, () =>
-      this.userApi.list1(1, 1000).pipe(map(r => r.data || [])));
+      this.userApi.userList(1, 1000).pipe(map(r => r.data || [])));
   }
   ensureTopics(force = false): Observable<TopicResponse[]> {
     return this.ensure(this._topics, force, () =>
-      this.topicApi.list2(this.env.current(), 1, 1000).pipe(map(r => r.data || [])));
+      this.topicApi.topicList(this.env.current(), 1, 1000).pipe(map(r => r.data || [])));
   }
 
   invalidateTeams(): void { this._teams.set(empty()); }

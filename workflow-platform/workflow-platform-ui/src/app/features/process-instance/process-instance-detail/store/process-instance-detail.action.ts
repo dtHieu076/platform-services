@@ -3,6 +3,7 @@ import {
   ProcessInstanceDetailResponse,
   ProcessInstanceResponse,
 } from '../../../../core/api';
+import { NormalizedApiError } from '../../../../core/http/http-error.util';
 
 // ============================================================================
 // PAYLOAD TYPES
@@ -82,7 +83,7 @@ export const ProcessInstanceDetailActions = createActionGroup({
     // ------------------------------------------------------------------------
     'Load BPMN': props<{ id: string }>(),
     'Load BPMN Success': props<{ xml: string }>(),
-    'Load BPMN Failure': props<{ error: any }>(),
+    'Load BPMN Failure': props<{ error: NormalizedApiError }>(),
 
     // US-019/S4: click element trên diagram → mở Move Token Modal
     'Select BPMN Element': props<{ elementId: string; elementName?: string }>(),

@@ -2,6 +2,7 @@ package com.yourplatform.core.jobgateway.dto;
 
 import lombok.*;
 import java.util.List;
+import java.util.Map;
 
 @Data
 @Builder
@@ -12,4 +13,5 @@ public class RegisterWorkerRequest {
     private List<String> topicNames;
     private Integer maxJobs;
     private Integer jobTimeoutMs;
+    private Map<String, Object> metadata;
 }

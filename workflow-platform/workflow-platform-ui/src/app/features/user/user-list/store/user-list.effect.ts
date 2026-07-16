@@ -16,7 +16,7 @@ export class UserListEffects {
     this.actions$.pipe(
       ofType(UserListActions.loadList),
       switchMap(({ filter }) =>
-        this.userService.list1(
+        this.userService.userList(
           filter.page || 1,
           filter.pageSize || 20,
           filter.search,
@@ -33,7 +33,7 @@ export class UserListEffects {
     this.actions$.pipe(
       ofType(UserListActions.createUser),
       switchMap(({ request }) =>
-        this.userService.create1(request).pipe(
+        this.userService.userCreate(request).pipe(
           map((response) => UserListActions.createUserSuccess({ response: response.data! })),
           catchError((error) => of(UserListActions.createUserFailure({ error }))),
         ),
@@ -46,7 +46,7 @@ export class UserListEffects {
     this.actions$.pipe(
       ofType(UserListActions.updateUser),
       switchMap(({ id, request }) =>
-        this.userService.update(id, request).pipe(
+        this.userService.userUpdate(id, request).pipe(
           map((response) => UserListActions.updateUserSuccess({ response: response.data! })),
           catchError((error) => of(UserListActions.updateUserFailure({ error }))),
         ),
@@ -58,7 +58,7 @@ export class UserListEffects {
     this.actions$.pipe(
       ofType(UserListActions.deleteUser),
       switchMap(({ id }) =>
-        this.userService.delete1(id).pipe(
+        this.userService.userDelete(id).pipe(
           map(() => UserListActions.deleteUserSuccess({ id })),
           catchError((error) => of(UserListActions.deleteUserFailure({ error }))),
         ),
@@ -70,7 +70,7 @@ export class UserListEffects {
     this.actions$.pipe(
       ofType(UserListActions.updateRoles),
       switchMap(({ id, roles }) =>
-        this.userService.updateRoles(id, { roles }).pipe(
+        this.userService.userUpdateRoles(id, { roles }).pipe(
           map((response) => UserListActions.updateRolesSuccess({ response: response.data! })),
           catchError((error) => of(UserListActions.updateRolesFailure({ error }))),
         ),
@@ -82,7 +82,7 @@ export class UserListEffects {
     this.actions$.pipe(
       ofType(UserListActions.updateTeamScopes),
       switchMap(({ id, teamIds }) =>
-        this.userService.updateTeamScopes(id, { teamIds }).pipe(
+        this.userService.userUpdateTeamScopes(id, { teamIds }).pipe(
           map((response) => UserListActions.updateTeamScopesSuccess({ response: response.data! })),
           catchError((error) => of(UserListActions.updateTeamScopesFailure({ error }))),
         ),

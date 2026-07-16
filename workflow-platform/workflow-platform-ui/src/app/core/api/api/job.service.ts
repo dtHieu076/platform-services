@@ -47,15 +47,15 @@ export class JobService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getById5(xEnvironment: string, id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseJobResponse>;
-    public getById5(xEnvironment: string, id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseJobResponse>>;
-    public getById5(xEnvironment: string, id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseJobResponse>>;
-    public getById5(xEnvironment: string, id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public jobGetById(xEnvironment: string, id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ApiResponseJobResponse>;
+    public jobGetById(xEnvironment: string, id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ApiResponseJobResponse>>;
+    public jobGetById(xEnvironment: string, id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ApiResponseJobResponse>>;
+    public jobGetById(xEnvironment: string, id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling getById5.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling jobGetById.');
         }
         if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling getById5.');
+            throw new Error('Required parameter id was null or undefined when calling jobGetById.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -122,12 +122,12 @@ export class JobService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public list9(xEnvironment: string, page?: number, pageSize?: number, status?: Array<string>, topicId?: string, topicName?: string, processDefinitionId?: string, processInstanceId?: string, lockedByServiceId?: string, createdAfter?: string, createdBefore?: string, sortBy?: string, sortDir?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PageResponseJobResponse>;
-    public list9(xEnvironment: string, page?: number, pageSize?: number, status?: Array<string>, topicId?: string, topicName?: string, processDefinitionId?: string, processInstanceId?: string, lockedByServiceId?: string, createdAfter?: string, createdBefore?: string, sortBy?: string, sortDir?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PageResponseJobResponse>>;
-    public list9(xEnvironment: string, page?: number, pageSize?: number, status?: Array<string>, topicId?: string, topicName?: string, processDefinitionId?: string, processInstanceId?: string, lockedByServiceId?: string, createdAfter?: string, createdBefore?: string, sortBy?: string, sortDir?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PageResponseJobResponse>>;
-    public list9(xEnvironment: string, page?: number, pageSize?: number, status?: Array<string>, topicId?: string, topicName?: string, processDefinitionId?: string, processInstanceId?: string, lockedByServiceId?: string, createdAfter?: string, createdBefore?: string, sortBy?: string, sortDir?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public jobList(xEnvironment: string, page?: number, pageSize?: number, status?: Array<string>, topicId?: string, topicName?: string, processDefinitionId?: string, processInstanceId?: string, lockedByServiceId?: string, createdAfter?: string, createdBefore?: string, sortBy?: string, sortDir?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PageResponseJobResponse>;
+    public jobList(xEnvironment: string, page?: number, pageSize?: number, status?: Array<string>, topicId?: string, topicName?: string, processDefinitionId?: string, processInstanceId?: string, lockedByServiceId?: string, createdAfter?: string, createdBefore?: string, sortBy?: string, sortDir?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PageResponseJobResponse>>;
+    public jobList(xEnvironment: string, page?: number, pageSize?: number, status?: Array<string>, topicId?: string, topicName?: string, processDefinitionId?: string, processInstanceId?: string, lockedByServiceId?: string, createdAfter?: string, createdBefore?: string, sortBy?: string, sortDir?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PageResponseJobResponse>>;
+    public jobList(xEnvironment: string, page?: number, pageSize?: number, status?: Array<string>, topicId?: string, topicName?: string, processDefinitionId?: string, processInstanceId?: string, lockedByServiceId?: string, createdAfter?: string, createdBefore?: string, sortBy?: string, sortDir?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (xEnvironment === null || xEnvironment === undefined) {
-            throw new Error('Required parameter xEnvironment was null or undefined when calling list9.');
+            throw new Error('Required parameter xEnvironment was null or undefined when calling jobList.');
         }
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);

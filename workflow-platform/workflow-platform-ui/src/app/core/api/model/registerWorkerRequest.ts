@@ -14,5 +14,6 @@ export interface RegisterWorkerRequest {
     topicNames?: Array<string>;
     maxJobs?: number;
     jobTimeoutMs?: number;
+    metadata?: { [key: string]: object; };
 }
 

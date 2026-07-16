@@ -22,4 +22,6 @@ public interface SystemConfigRepository extends JpaRepository<SystemConfigEntity
             @Param("environmentId") UUID environmentId, @Param("configGroup") String configGroup, @Param("configKey") String configKey);
 
     List<SystemConfigEntity> findByEnvironmentId(UUID environmentId);
+
+    Optional<SystemConfigEntity> findByConfigKey(String configKey);
 }
