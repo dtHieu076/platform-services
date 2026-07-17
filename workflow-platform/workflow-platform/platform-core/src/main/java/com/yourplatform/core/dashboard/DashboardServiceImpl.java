@@ -3,7 +3,7 @@ package com.yourplatform.core.dashboard;
 import com.yourplatform.core.common.environment.EnvironmentResolver;
 import com.yourplatform.core.dashboard.dto.DashboardOverviewResponse;
 import com.yourplatform.core.incident.IncidentRepository;
-import com.yourplatform.core.infrastructure.redis.CacheService;
+import com.yourplatform.core.infrastructure.redis.cache.CacheService;
 import com.yourplatform.core.integration.ServiceRepository;
 import com.yourplatform.core.job.JobRepository;
 import com.yourplatform.core.processinstance.ProcessInstanceRepository;

@@ -8,8 +8,8 @@ import com.yourplatform.core.common.exception.BusinessException;
 import com.yourplatform.core.common.exception.ErrorCode;
 import com.yourplatform.core.common.response.PageResponse;
 import com.yourplatform.core.common.scope.ScopeGuard;
-import com.yourplatform.core.infrastructure.kafka.KafkaProducerService;
-import com.yourplatform.core.infrastructure.kafka.events.IncidentResolvedEvent;
+import com.yourplatform.core.common.event.EventPublisher;
+import com.yourplatform.core.common.event.incident.IncidentResolvedEvent;
 import com.yourplatform.core.infrastructure.security.AuthContextService;
 import com.yourplatform.core.infrastructure.security.CurrentUser;
 import com.yourplatform.core.infrastructure.zeebe.ZeebeCommandService;
@@ -21,6 +21,7 @@ import com.yourplatform.core.user.UserEntity;
 import com.yourplatform.core.user.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -29,8 +30,6 @@ import org.springframework.transaction.annotation.Transactional;
 import com.yourplatform.core.incident.IncidentCommentEntity;
 import com.yourplatform.core.incident.IncidentCommentRepository;
 import java.time.Instant;
-import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -40,6 +39,7 @@ import java.util.UUID;
 /**
  * Service implementation for Zeebe incidents.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class IncidentServiceImpl implements IncidentService {
@@ -58,7 +58,7 @@ public class IncidentServiceImpl implements IncidentService {
     private final ScopeGuard scopeGuard;
     private final AuthContextService authContextService;
     private final AuditLogWriter auditLogWriter;
-    private final KafkaProducerService kafkaProducerService;
+    private final EventPublisher eventPublisher;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -67,12 +67,10 @@ public class IncidentServiceImpl implements IncidentService {
             UUID processDefinitionId, UUID topicId, String incidentType,
             Instant createdAfter, Instant createdBefore,
             String sortBy, String sortDir) {
-        // Step 1: Resolve environment context and user scope bounds
         UUID environmentId = environmentResolver.resolve(environment);
         CurrentUser currentUser = authContextService.requireCurrentUser();
         Set<UUID> scopeTeamIds = scopeGuard.resolveTeamFilter(currentUser);
 
-        // Step 2: Build specification for dynamic query
         Specification<IncidentEntity> spec = (root, query, cb) -> cb.equal(root.get("status"),
                 status == null ? "open" : status);
         if (scopeTeamIds != null) {
@@ -99,7 +97,6 @@ public class IncidentServiceImpl implements IncidentService {
             spec = spec.and((root, query, cb) -> cb.lessThanOrEqualTo(root.get("createdAt"), createdBefore));
         }
 
-        // Step 3: Run database query with dynamic sorting and pagination
         String sortField = (sortBy == null || sortBy.isBlank()) ? "createdAt" : toCamelCase(sortBy);
         Sort.Direction direction = "asc".equalsIgnoreCase(sortDir) ? Sort.Direction.ASC : Sort.Direction.DESC;
         var pageResult = incidentRepository.findAll(spec,
@@ -109,15 +106,12 @@ public class IncidentServiceImpl implements IncidentService {
 
     @Override
     public IncidentDetailResponse getById(String environment, UUID id) {
-        // Step 1: Resolve environment and check user permission scopes
         UUID environmentId = environmentResolver.resolve(environment);
         IncidentEntity incident = loadOrThrow(environmentId, id);
         assertScope(incident);
 
-        // Step 2: Construct initial response mapping
         IncidentDetailResponse response = incidentRepository.toDetailResponse(incident);
 
-        // Step 3: Map and append detailed comments
         List<IncidentDetailResponse.CommentItem> comments = incidentCommentRepository
                 .findByIncidentIdOrderByCreatedAtAsc(id).stream()
                 .map(c -> {
@@ -132,7 +126,6 @@ public class IncidentServiceImpl implements IncidentService {
                 .toList();
         response.setComments(comments);
 
-        // Step 4: Map and append related job details if present
         if (incident.getJobId() != null) {
             jobRepository.findById(incident.getJobId()).ifPresent(job -> {
                 IncidentDetailResponse.RelatedJob relatedJob = IncidentDetailResponse.RelatedJob.builder()
@@ -152,7 +145,6 @@ public class IncidentServiceImpl implements IncidentService {
     @Override
     @Transactional
     public Map<String, Object> retry(String environment, UUID id, RetryIncidentRequest request) {
-        // Step 1: Retrieve context entity and assert state and permissions
         UUID environmentId = environmentResolver.resolve(environment);
         IncidentEntity incident = loadOrThrow(environmentId, id);
         assertScope(incident);
@@ -160,15 +152,12 @@ public class IncidentServiceImpl implements IncidentService {
             throw BusinessException.of(ErrorCode.INCIDENT_ALREADY_RESOLVED, "Incident already resolved");
         }
 
-        // Step 2: Request execution retry from Zeebe broker
         performRetry(incident);
 
-        // Step 3: Update local entity metadata metrics
         incident.setRetryAttempts(incident.getRetryAttempts() + 1);
         incident.setLastRetryAt(Instant.now());
         incidentRepository.save(incident);
 
-        // Step 4: Persist operation comments if provided
         if (request != null && request.getNote() != null) {
             IncidentCommentEntity comment = new IncidentCommentEntity();
             comment.setIncidentId(id);
@@ -178,7 +167,6 @@ public class IncidentServiceImpl implements IncidentService {
             incidentCommentRepository.save(comment);
         }
 
-        // Step 5: Save audit log entries for tracking
         CurrentUser currentUser = authContextService.requireCurrentUser();
         auditLogWriter.write(environmentId, "incident.retry", "incident", id.toString(), incident.getIncidentType(),
                 null, Map.of("retryAttempts", incident.getRetryAttempts()), request == null ? null : request.getNote());
@@ -190,29 +178,23 @@ public class IncidentServiceImpl implements IncidentService {
     @Override
     @Transactional
     public Map<String, Object> bulkRetry(String environment, BulkRetryIncidentRequest request) {
-        // Step 1: Check environment contexts and build target criteria
         UUID environmentId = environmentResolver.resolve(environment);
         CurrentUser currentUser = authContextService.requireCurrentUser();
         Set<UUID> scopeTeamIds = scopeGuard.resolveTeamFilter(currentUser);
 
         Specification<IncidentEntity> spec = buildBulkRetrySpec(request, scopeTeamIds);
 
-        // Step 2: Count target elements to decide execution strategy
         long estimatedCount = incidentRepository.count(spec);
 
         if (estimatedCount > BULK_RETRY_ASYNC_THRESHOLD) {
-            // Step 3a: Async branch - Initialize and persist background bulk processing job
             BackgroundJobEntity job = new BackgroundJobEntity();
             job.setJobType("bulk_retry");
             job.setStatus("queued");
 
-            // Step 3.1: Serialize request filter metadata to a raw map format
             Map<String, Object> filterMap = request.getFilters() != null
                     ? objectMapper.convertValue(request.getFilters(), Map.class)
                     : Map.of();
 
-            // Step 3.2: Write job payload structure details for JSONB execution
-            // compatibility
             job.setPayload(Map.of(
                     "environmentId", environmentId.toString(),
                     "filters", filterMap,
@@ -228,7 +210,6 @@ public class IncidentServiceImpl implements IncidentService {
                     "message", "Bulk retry job has been queued. Results will be recorded in the audit log.");
         }
 
-        // Step 3b: Sync branch - Run retries sequentially in the current thread context
         List<IncidentEntity> incidents = incidentRepository.findAll(spec);
         int successCount = 0;
         int failCount = 0;
@@ -244,7 +225,6 @@ public class IncidentServiceImpl implements IncidentService {
             }
         }
 
-        // Step 4: Write metrics outcomes to audit tracking
         auditLogWriter.write(environmentId, "incident.bulk_retry", "incident", "bulk", null,
                 null, Map.of("total", incidents.size(), "successCount", successCount, "failCount", failCount),
                 request.getNote());
@@ -255,7 +235,6 @@ public class IncidentServiceImpl implements IncidentService {
     @Override
     @Transactional
     public IncidentDetailResponse resolve(String environment, UUID id, ResolveIncidentRequest request) {
-        // Step 1: Validate targeting entity and scope preconditions
         UUID environmentId = environmentResolver.resolve(environment);
         IncidentEntity incident = loadOrThrow(environmentId, id);
         assertScope(incident);
@@ -263,7 +242,6 @@ public class IncidentServiceImpl implements IncidentService {
             throw BusinessException.of(ErrorCode.INCIDENT_ALREADY_RESOLVED, "Incident already resolved");
         }
 
-        // Step 2: Persist state changes locally, skipping direct Zeebe interaction
         CurrentUser currentUser = authContextService.requireCurrentUser();
         incident.setStatus("resolved");
         incident.setResolvedAt(Instant.now());
@@ -271,10 +249,9 @@ public class IncidentServiceImpl implements IncidentService {
         incident.setResolutionNote(request.getResolutionNote());
         incidentRepository.save(incident);
 
-        // Step 3: Publish notification details to audit and messaging bus
         auditLogWriter.write(environmentId, "incident.resolve", "incident", id.toString(), incident.getIncidentType(),
                 Map.of("status", "open"), Map.of("status", "resolved"), request.getResolutionNote());
-        kafkaProducerService.publish(new IncidentResolvedEvent(environmentId, id, incident.getProcessInstanceId()));
+        eventPublisher.publish(new IncidentResolvedEvent(environmentId, id, incident.getProcessInstanceId()));
 
         return incidentRepository.toDetailResponse(incident);
     }
@@ -282,12 +259,10 @@ public class IncidentServiceImpl implements IncidentService {
     @Override
     @Transactional
     public IncidentDetailResponse addComment(String environment, UUID id, String content) {
-        // Step 1: Validate targeted context parameters
         UUID environmentId = environmentResolver.resolve(environment);
         IncidentEntity incident = loadOrThrow(environmentId, id);
         assertScope(incident);
 
-        // Step 2: Build and store new incident comment
         CurrentUser currentUser = authContextService.requireCurrentUser();
         IncidentCommentEntity comment = new IncidentCommentEntity();
         comment.setIncidentId(id);
@@ -296,7 +271,6 @@ public class IncidentServiceImpl implements IncidentService {
         comment.setCreatedAt(Instant.now());
         incidentCommentRepository.save(comment);
 
-        // Step 3: Write comment record log to audit trail
         auditLogWriter.write(environmentId, "incident.comment_add", "incident", id.toString(),
                 incident.getIncidentType(), null, Map.of("comment", content), null);
 
@@ -306,12 +280,10 @@ public class IncidentServiceImpl implements IncidentService {
     @Override
     @Transactional
     public void deleteComment(String environment, UUID id, UUID commentId) {
-        // Step 1: Load related context details and enforce user scope rules
         UUID environmentId = environmentResolver.resolve(environment);
         IncidentEntity incident = loadOrThrow(environmentId, id);
         assertScope(incident);
 
-        // Step 2: Retrieve target element and verify dependency checks
         IncidentCommentEntity comment = incidentCommentRepository.findById(commentId)
                 .orElseThrow(() -> BusinessException.of(ErrorCode.VALIDATION_ERROR, "Không tìm thấy bình luận"));
 
@@ -319,13 +291,11 @@ public class IncidentServiceImpl implements IncidentService {
             throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "Bình luận không thuộc sự cố này");
         }
 
-        // Step 3: Enforce permissions (comment author or Platform Admin only)
         CurrentUser currentUser = authContextService.requireCurrentUser();
         if (!comment.getCommentedBy().equals(currentUser.getId()) && !currentUser.isPlatformAdmin()) {
             throw BusinessException.of(ErrorCode.ACCESS_DENIED, "Bạn không có quyền xóa bình luận này");
         }
 
-        // Step 4: Perform database deletion and record transaction logs
         incidentCommentRepository.delete(comment);
 
         auditLogWriter.write(environmentId, "incident.comment_delete", "incident", id.toString(),
@@ -336,7 +306,6 @@ public class IncidentServiceImpl implements IncidentService {
     @Transactional
     public void executeBackgroundBulkRetry(UUID environmentId, Map<String, Object> filtersMap,
             List<UUID> scopeTeamIdsList, String note) {
-        // Step 1: Map inputs and prepare criteria specs
         Set<UUID> scopeTeamIds = scopeTeamIdsList == null || scopeTeamIdsList.isEmpty() ? null
                 : new HashSet<>(scopeTeamIdsList);
 
@@ -350,7 +319,6 @@ public class IncidentServiceImpl implements IncidentService {
         Specification<IncidentEntity> spec = buildBulkRetrySpec(request, scopeTeamIds);
         List<IncidentEntity> incidents = incidentRepository.findAll(spec);
 
-        // Step 2: Process retries sequentially in background context
         int successCount = 0;
         int failCount = 0;
         for (IncidentEntity incident : incidents) {
@@ -365,26 +333,22 @@ public class IncidentServiceImpl implements IncidentService {
             }
         }
 
-        // Step 3: Write finalized operation statistics into system audit log
         auditLogWriter.write(environmentId, "incident.bulk_retry_background_completed", "incident", "bulk_async",
                 null, null, Map.of("total", incidents.size(), "successCount", successCount, "failCount", failCount),
                 note);
     }
 
     private void performRetry(IncidentEntity incident) {
-        // Step 1: Handle job-linked incident logic by increasing Zeebe retries
         if (incident.getJobId() != null) {
             JobEntity job = jobRepository.findById(incident.getJobId())
                     .orElseThrow(() -> BusinessException.of(ErrorCode.JOB_NOT_FOUND, "Related job not found"));
             zeebeCommandService.updateJobRetries(job.getZeebeJobKey(), 1);
             return;
         }
-        // Step 2: Handle non-job direct incident resolution on Zeebe broker
         zeebeCommandService.resolveIncident(incident.getZeebeIncidentKey());
     }
 
     private Specification<IncidentEntity> buildBulkRetrySpec(BulkRetryIncidentRequest request, Set<UUID> scopeTeamIds) {
-        // Step 1: Set core base criteria representing unresolved incidents
         Specification<IncidentEntity> spec = (root, query, cb) -> cb.equal(root.get("status"), "open");
         if (scopeTeamIds != null) {
             List<UUID> allowedProcessIds = processDefinitionRepository.findIdsByOwnerTeamIdIn(scopeTeamIds);
@@ -393,7 +357,6 @@ public class IncidentServiceImpl implements IncidentService {
             spec = spec.and((root, query, cb) -> root.get("processInstanceId").in(allowedInstanceIds));
         }
 
-        // Step 2: Apply optional dynamic input filter arguments
         var filters = request.getFilters();
         if (filters != null) {
             if (filters.getProcessDefinitionId() != null) {
@@ -420,13 +383,11 @@ public class IncidentServiceImpl implements IncidentService {
     }
 
     private IncidentEntity loadOrThrow(UUID environmentId, UUID id) {
-        // Step 1: Load incident entity or throw descriptive missing exception
         return incidentRepository.findByIdAndEnvironmentId(id, environmentId)
                 .orElseThrow(() -> BusinessException.of(ErrorCode.INCIDENT_NOT_FOUND, "Incident not found"));
     }
 
     private void assertScope(IncidentEntity incident) {
-        // Step 1: Verify user team ownership matches target resource
         UUID processDefinitionId = incidentRepository.resolveProcessDefinitionId(incident.getProcessInstanceId());
         var pd = processDefinitionRepository.findById(processDefinitionId).orElseThrow();
         CurrentUser currentUser = authContextService.requireCurrentUser();

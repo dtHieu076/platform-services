@@ -1,11 +1,11 @@
-package com.yourplatform.core.infrastructure.kafka.events;
+package com.yourplatform.core.common.event;
 
 import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Base type for every internal domain event published for webhook/alert
- * fan-out.
+ * Lớp trừu tượng cơ sở đại diện cho tất cả các sự kiện nghiệp vụ (Domain Event)
+ * phát sinh trong hệ thống.
  */
 public abstract class DomainEvent {
 

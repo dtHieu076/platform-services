@@ -2,10 +2,11 @@ package com.yourplatform.core.backgroundjob.worker;
 
 import com.yourplatform.core.backgroundjob.BackgroundJobEntity;
 import com.yourplatform.core.backgroundjob.BackgroundJobRepository;
+import com.yourplatform.core.infrastructure.redis.cache.CacheService;
 import com.yourplatform.core.backgroundjob.BackgroundJobItemEntity;
 import com.yourplatform.core.backgroundjob.BackgroundJobItemRepository;
 import com.yourplatform.core.processinstance.ProcessInstanceService;
-import com.yourplatform.core.infrastructure.redis.CacheService;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;

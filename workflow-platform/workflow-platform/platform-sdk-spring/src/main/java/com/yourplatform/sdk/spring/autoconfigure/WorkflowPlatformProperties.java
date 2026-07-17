@@ -10,36 +10,11 @@ import java.time.Duration;
  * (US-060).
  *
  * <p>
- * Example:
- * 
- * <pre>
- * workflow-platform:
- *   url: https://api.company.com
- *   api-version: v1
- *   api-key: svc_payment.raw-secret
- *   environment: production
- *   default-timeout: 10s
- *   long-poll-timeout: 30s
- *   worker:
- *     service-name: payment-service
- *     pod-name: ${HOSTNAME:}
- *     version: ${APP_VERSION:1.0.0}
- *     zone: ${DEPLOY_ZONE:}
- *   retry:
- *     max-attempts: 3
- *     initial-backoff: 500ms
- *     multiplier: 2.0
- *     max-backoff: 30s
- *     jitter: 0.2
- * </pre>
- *
- * <p>
  * The {@code workflow-platform} prefix is chosen (over generic
  * {@code platform}) so a single service consuming multiple platforms —
  * Workflow, Report, Notification, AI — can bind each SDK's config
  * without namespace collision.
  *
- * <p>
  * All fields have sensible defaults except {@link #getUrl()} and
  * {@link #getApiKey()}, which the deploying operator MUST provide.
  */
@@ -98,8 +73,7 @@ public class WorkflowPlatformProperties {
 
     /**
      * Transport mode used to receive Jobs from the Platform (Vòng 8 Lượt 2).
-     * Accepted values: {@code http-long-poll} (default), {@code kafka} (V2 — not
-     * yet implemented).
+     * Accepted values: {@code http-long-poll} (default).
      */
     private String mode = "http-long-poll";
 

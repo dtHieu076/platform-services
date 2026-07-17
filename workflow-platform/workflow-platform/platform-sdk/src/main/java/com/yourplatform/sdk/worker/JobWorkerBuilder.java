@@ -33,53 +33,14 @@ import java.util.UUID;
 /**
  * Fluent builder that constructs, wires and starts a {@link JobWorker}
  * (US-053).
- *
- * <p>
- * This is the Tier-2 entry point of the SDK — the imperative
- * counterpart of the Tier-3 {@code @JobWorker} annotation processed by
- * {@code platform-sdk-spring} in Vòng 7. Both tiers end up producing
- * the same {@link DefaultJobWorker} internally.
- *
- * <p>
- * Typical usage:
- * 
- * <pre>
- * JobWorker worker = client.newJobWorker()
- *         .topic("payment-process")
- *         .maxJobsActive(20)
- *         .jobTimeoutMs(600_000)
- *         .handler((Job job) -&gt; JobResult.complete())
- *         .open();
- * </pre>
- *
- * <p>
- * <b>Observability metadata (Vòng 8 Lượt 1).</b> The builder also
- * accepts identity hints — {@link #serviceName(String)},
- * {@link #podName(String)}, {@link #version(String)},
- * {@link #zone(String)} — that flow into the {@code metadata} block on
- * the register request so operators can identify the running instance
- * via {@code GET /api/v1/workers}. When left unset, the SDK auto-detects
- * sensible defaults ({@code hostname} for {@code podName}, generated
- * UUID suffix for {@code workerId}).
- *
- * <p>
- * Not thread-safe; use a fresh builder per worker.
  */
 public final class JobWorkerBuilder {
-
-    // -----------------------------------------------------------------
-    // Collaborators — injected once at builder creation
-    // -----------------------------------------------------------------
 
     private final JobOperations jobOps;
     private final HeartbeatOperations heartbeatOps;
     private final VariableConverter variableConverter;
     private final ArgumentResolverRegistry resolverRegistry;
     private final JobSourceMode mode;
-
-    // -----------------------------------------------------------------
-    // Fluent-configurable fields
-    // -----------------------------------------------------------------
 
     private final List<String> topics = new ArrayList<>();
     private String workerId;
@@ -98,10 +59,6 @@ public final class JobWorkerBuilder {
     private BackoffPolicy backoffPolicy;
     private CircuitBreaker.Builder circuitBuilder;
 
-    // -----------------------------------------------------------------
-    // Construction — called by WorkflowPlatformClient
-    // -----------------------------------------------------------------
-
     public JobWorkerBuilder(JobOperations jobOps,
             HeartbeatOperations heartbeatOps,
             VariableConverter variableConverter,
@@ -113,69 +70,42 @@ public final class JobWorkerBuilder {
         this.resolverRegistry = ArgumentResolverRegistry.defaultRegistry(variableConverter);
     }
 
-    // -----------------------------------------------------------------
-    // Fluent setters — topics
-    // -----------------------------------------------------------------
-
-    /** Adds a topic to fetch jobs for. May be called multiple times. */
     public JobWorkerBuilder topic(String topic) {
         Objects.requireNonNull(topic, "topic must not be null");
         this.topics.add(topic);
         return this;
     }
 
-    /** Replaces the current topic list with the given list. */
     public JobWorkerBuilder topics(List<String> topics) {
         this.topics.clear();
         this.topics.addAll(Objects.requireNonNull(topics, "topics must not be null"));
         return this;
     }
 
-    // -----------------------------------------------------------------
-    // Fluent setters — identity
-    // -----------------------------------------------------------------
-
-    /** Overrides the SDK-generated worker id. Optional. */
     public JobWorkerBuilder workerId(String workerId) {
         this.workerId = workerId;
         return this;
     }
 
-    /**
-     * Sets the logical service name (Vòng 8 Lượt 1). Also used as the
-     * prefix of the auto-generated {@code workerId} when
-     * {@link #workerId(String)} is not called explicitly.
-     */
     public JobWorkerBuilder serviceName(String serviceName) {
         this.serviceName = serviceName;
         return this;
     }
 
-    /**
-     * Sets the pod name / hostname (Vòng 8 Lượt 1). When left unset the
-     * SDK auto-detects the local hostname via
-     * {@link InetAddress#getLocalHost()}.
-     */
     public JobWorkerBuilder podName(String podName) {
         this.podName = podName;
         return this;
     }
 
-    /** Sets the service version tag (Vòng 8 Lượt 1). Optional. */
     public JobWorkerBuilder version(String version) {
         this.version = version;
         return this;
     }
 
-    /** Sets the deployment zone / region (Vòng 8 Lượt 1). Optional. */
     public JobWorkerBuilder zone(String zone) {
         this.zone = zone;
         return this;
     }
-
-    // -----------------------------------------------------------------
-    // Fluent setters — sizing
-    // -----------------------------------------------------------------
 
     public JobWorkerBuilder maxJobsActive(int maxJobsActive) {
         this.maxJobsActive = maxJobsActive;
@@ -197,29 +127,15 @@ public final class JobWorkerBuilder {
         return this;
     }
 
-    // -----------------------------------------------------------------
-    // Fluent setters — handler
-    // -----------------------------------------------------------------
-
-    /** Sets the handler as a lambda (Tier-2 imperative usage). */
     public JobWorkerBuilder handler(JobHandler handler) {
         this.handler = Objects.requireNonNull(handler, "handler must not be null");
         return this;
     }
 
-    /**
-     * Sets the handler as a reflection method (Tier-3 annotation usage).
-     * The method must return {@code JobResult}; parameters are resolved
-     * by the default argument-resolver chain.
-     */
     public JobWorkerBuilder handlerMethod(Object bean, Method method) {
         this.handler = new HandlerMethodInvoker(bean, method, resolverRegistry);
         return this;
     }
-
-    // -----------------------------------------------------------------
-    // Fluent setters — advanced
-    // -----------------------------------------------------------------
 
     public JobWorkerBuilder shutdownConfig(ShutdownConfig shutdownConfig) {
         this.shutdownConfig = shutdownConfig;
@@ -236,17 +152,6 @@ public final class JobWorkerBuilder {
         return this;
     }
 
-    // -----------------------------------------------------------------
-    // Terminal — build + start
-    // -----------------------------------------------------------------
-
-    /**
-     * Builds the worker, wires its collaborators, and starts the fetch
-     * and heartbeat loops. Returns immediately after starting; the loops
-     * run on their own threads.
-     *
-     * @throws IllegalStateException if required fields are missing
-     */
     public JobWorker open() {
         validate();
 
@@ -283,13 +188,11 @@ public final class JobWorkerBuilder {
                 .workerId(effectiveWorkerId)
                 .build();
 
-        // Wire up the collaborator graph.
         ThreadPoolManager pool = new ThreadPoolManager(effectiveWorkerId, maxJobsActive);
         ReconnectStrategy reconnect = new ReconnectStrategy(effectiveBackoff, effectiveWorkerId);
         JobDispatcher dispatcher = new JobDispatcher(effectiveWorkerId, handler, jobOps, pool);
         HeartbeatLoop heartbeatLoop = new HeartbeatLoop(config, heartbeatOps, dispatcher, circuit);
 
-        // Vòng 8 Lượt 2: Choose JobSource based on mode.
         JobSource jobSource = createJobSource(config, pool, reconnect, circuit);
 
         GracefulShutdown shutdown = new GracefulShutdown(
@@ -300,10 +203,6 @@ public final class JobWorkerBuilder {
         worker.start();
         return worker;
     }
-
-    // -----------------------------------------------------------------
-    // Helpers
-    // -----------------------------------------------------------------
 
     private void validate() {
         if (topics.isEmpty()) {
@@ -316,11 +215,6 @@ public final class JobWorkerBuilder {
         }
     }
 
-    /**
-     * Detects the local hostname. Falls back to {@code "unknown-host"}
-     * when DNS resolution fails (rare — typically only in restricted
-     * container environments).
-     */
     private static String detectHostname() {
         try {
             return InetAddress.getLocalHost().getHostName();
@@ -329,13 +223,6 @@ public final class JobWorkerBuilder {
         }
     }
 
-    /**
-     * Builds the auto-generated workerId in the
-     * {@code {serviceName}-{shortHostname}-{uuid8}} format (Vòng 8 Lượt 1,
-     * Option A). The hostname is truncated at any dot boundary so a
-     * FQDN like {@code payment-service-7fd8c.example.com} becomes
-     * {@code payment-service-7fd8c}.
-     */
     private static String generateWorkerId(String serviceName, String podName) {
         String shortHost = podName != null ? podName.split("\\.")[0] : "unknown";
         String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
@@ -346,16 +233,6 @@ public final class JobWorkerBuilder {
             ThreadPoolManager pool,
             ReconnectStrategy reconnect,
             CircuitBreaker circuit) {
-        switch (mode) {
-            case HTTP_LONG_POLL:
-                return new HttpLongPollJobSource(config, jobOps, pool, reconnect, circuit, variableConverter);
-            case KAFKA:
-                throw new UnsupportedOperationException(
-                        "JobSourceMode.KAFKA is reserved for V2 — Zeebe Kafka Exporter "
-                                + "and backend JobPublisher are not in place yet. "
-                                + "Use JobSourceMode.HTTP_LONG_POLL for now.");
-            default:
-                throw new IllegalStateException("Unknown JobSourceMode: " + mode);
-        }
+        return new HttpLongPollJobSource(config, jobOps, pool, reconnect, circuit, variableConverter);
     }
 }

@@ -2,7 +2,7 @@ package com.yourplatform.core.common.environment;
 
 import com.yourplatform.core.common.exception.BusinessException;
 import com.yourplatform.core.common.exception.ErrorCode;
-import com.yourplatform.core.infrastructure.redis.CacheService;
+import com.yourplatform.core.infrastructure.redis.cache.CacheService;
 import com.yourplatform.core.systemconfig.EnvironmentEntity;
 import com.yourplatform.core.systemconfig.EnvironmentRepository;
 import lombok.RequiredArgsConstructor;

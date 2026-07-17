@@ -37,7 +37,7 @@
     </div>
   </header>
 
-  <!-- P1 – Health Check result banner -->
+  <!-- Health Check result banner -->
   @if (healthCheckResult(); as hr) {
   <div class="state-card" [class.state-success]="hr.connectionStatus === 'online'"
     [class.state-error]="hr.connectionStatus === 'offline'"
@@ -86,7 +86,6 @@
     <div class="stat-card">
       <span class="stat-label">Throughput limit</span>
       <span class="stat-value">{{ d.maxTasksPerSecond || 'Unlimited' }} / s</span>
-      <!-- P2 – Sparkline placeholder (chưa có endpoint throughput-history) -->
       <span class="stat-value-sub" style="opacity:0.5; font-size:11px; margin-top:4px;">
         Sparkline coming soon
       </span>
@@ -115,7 +114,7 @@
   </div>
   }
 
-  <!-- P1 – Tab navigation -->
+  <!-- Tab navigation -->
   <div class="tabs-nav"
     style="border-bottom:1px solid var(--color-gray-200); margin:24px 0 16px; display:flex; gap:12px;">
     <button class="tab-btn" [class.active]="activeTab() === 'topics'" (click)="activeTab.set('topics')">Topics</button>
@@ -240,7 +239,7 @@
     </div>
     }
 
-    <!-- Tab Health Check History (tiếp) -->
+    <!-- Tab Health Check History -->
     @if (activeTab() === 'health-checks') {
     <div class="panel">
       <div class="panel-body">
@@ -281,7 +280,7 @@
     }
   </div>
 
-  <!-- Credentials panel (nằm TRONG scope 'd' để tránh reference lỗi) -->
+  <!-- Credentials panel -->
   <div class="panel" style="margin-top:24px;">
     <div class="panel-header">
       <h3>Credentials</h3>
@@ -307,7 +306,6 @@
             <td><code class="mono">{{ cred.clientId }}</code></td>
             <td>{{ cred.expiresAt ? (cred.expiresAt | date:'dd/MM/yyyy') : 'Never' }}</td>
             <td class="text-right">
-              <!-- P1 – Dùng modal thay confirm() browser -->
               <button (click)="openRevokeCredModal(cred.id)" class="btn btn-danger btn-sm">Revoke</button>
             </td>
           </tr>
@@ -321,10 +319,10 @@
 </div>
 
 <!-- ================================================== -->
-<!-- MODALS (đặt ở cuối file, ngoài scope 'd')          -->
+<!-- MODALS                                             -->
 <!-- ================================================== -->
 
-<!-- Modal 1: Show-Once Secret (khi có credential mới) -->
+<!-- Modal 1: Show-Once Secret -->
 @if (showSecretModal()) {
 <div class="modal-overlay">
   <div class="modal modal-danger" (click)="$event.stopPropagation()">
@@ -354,7 +352,7 @@
 </div>
 }
 
-<!-- Modal 2: Update Configuration (US-031) -->
+<!-- Modal 2: Update Configuration (Chỉ hỗ trợ REST Polling) -->
 @if (showConfigModal()) {
 <div class="modal-overlay" (click)="showConfigModal.set(false)">
   <div class="modal modal-lg" (click)="$event.stopPropagation()">
@@ -372,23 +370,12 @@
           <label class="field-label">Giao thức kết nối <span class="required">*</span></label>
           <select formControlName="communicationMode" class="field-select">
             <option value="rest_polling">REST Polling</option>
-            <option value="kafka">Kafka Topic</option>
           </select>
         </div>
         <div class="form-field full-width">
           <label class="field-label">Mô tả chi tiết</label>
           <textarea formControlName="description" class="field-textarea" rows="2"></textarea>
         </div>
-        @if (configForm.get('communicationMode')?.value === 'kafka') {
-        <div class="form-field">
-          <label class="field-label">Kafka Command Topic <span class="required">*</span></label>
-          <input type="text" formControlName="kafkaCommandTopic" class="field-input" />
-        </div>
-        <div class="form-field">
-          <label class="field-label">Kafka Result Topic <span class="required">*</span></label>
-          <input type="text" formControlName="kafkaResultTopic" class="field-input" />
-        </div>
-        }
         <div class="form-field">
           <label class="field-label">Số task xử lý đồng thời tối đa <span class="required">*</span></label>
           <input type="number" formControlName="maxConcurrentTasks" class="field-input" />
@@ -407,7 +394,7 @@
 </div>
 }
 
-<!-- Modal 3: Issue Credential (US-027) -->
+<!-- Modal 3: Issue Credential -->
 @if (showIssueCredModal()) {
 <div class="modal-overlay" (click)="showIssueCredModal.set(false)">
   <div class="modal" (click)="$event.stopPropagation()">
@@ -442,7 +429,7 @@
 </div>
 }
 
-<!-- Modal 4: Suspend Service (US-050) -->
+<!-- Modal 4: Suspend Service -->
 @if (showSuspendModal()) {
 <div class="modal-overlay" (click)="showSuspendModal.set(false)">
   <div class="modal" (click)="$event.stopPropagation()">
@@ -475,7 +462,7 @@
 </div>
 }
 
-<!-- Modal 5: Unregister Service (US-051) - có cảnh báo Locked Jobs -->
+<!-- Modal 5: Unregister Service -->
 @if (showUnregisterModal()) {
 <div class="modal-overlay" (click)="showUnregisterModal.set(false)">
   <div class="modal" (click)="$event.stopPropagation()">
@@ -485,7 +472,6 @@
     </div>
     <form [formGroup]="unregisterForm" (ngSubmit)="onUnregisterSubmit()" class="modal-body">
 
-      <!-- P1 – Cảnh báo Job locked (safety guard US-051) -->
       @if (hasLockedJobs()) {
       <div class="state-card state-error"
         style="margin-bottom:12px; display:flex; gap:8px; padding:12px; border-radius:8px;">
@@ -500,7 +486,7 @@
       }
 
       <p style="font-size:13px; color:var(--color-error); font-weight:600;">
-        Cảnh báo: Hành động xóa sẽ thu hồi toàn bộ API Keys và hủy kết nối Webhook/Kafka ngay lập tức.
+        Cảnh báo: Hành động xóa sẽ thu hồi toàn bộ API Keys và hủy kết nối Webhook ngay lập tức.
       </p>
 
       <div class="form-field" style="margin-top:12px;">
@@ -531,7 +517,7 @@
 </div>
 }
 
-<!-- Modal 6: Revoke Credential (US-027) - NEW, thay confirm() -->
+<!-- Modal 6: Revoke Credential -->
 @if (showRevokeCredModal()) {
 <div class="modal-overlay" (click)="showRevokeCredModal.set(false)">
   <div class="modal" (click)="$event.stopPropagation()">
@@ -541,7 +527,6 @@
     </div>
     <form [formGroup]="revokeCredForm" (ngSubmit)="onRevokeCredSubmit()" class="modal-body">
 
-      <!-- P1 – Cảnh báo credential cuối cùng -->
       @if (isLastCredential()) {
       <div class="state-card state-error" style="margin-bottom:12px; padding:12px; border-radius:8px;">
         ⚠️ Chú ý: Đây là API Key hoạt động cuối cùng của dịch vụ này.

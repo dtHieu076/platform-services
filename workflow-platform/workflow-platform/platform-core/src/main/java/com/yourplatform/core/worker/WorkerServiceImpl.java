@@ -36,7 +36,7 @@ public class WorkerServiceImpl implements WorkerService {
 
     /**
      * Redis key prefix used by
-     * {@link com.yourplatform.core.infrastructure.redis.WorkerRegistryServiceImpl}.
+     * {@link com.yourplatform.core.infrastructure.redis.workerregistry.WorkerRegistryServiceImpl}.
      * Kept in sync manually — if the prefix changes there, update this
      * constant too.
      */

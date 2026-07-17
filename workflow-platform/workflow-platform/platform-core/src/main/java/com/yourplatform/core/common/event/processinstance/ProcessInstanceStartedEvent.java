@@ -1,8 +1,10 @@
-package com.yourplatform.core.infrastructure.kafka.events;
+package com.yourplatform.core.common.event.processinstance;
 
+import com.yourplatform.core.common.event.DomainEvent;
 import java.util.UUID;
 
 public class ProcessInstanceStartedEvent extends DomainEvent {
+
     private final UUID processInstanceId;
     private final String processKey;
     private final String businessKey;
@@ -14,7 +16,15 @@ public class ProcessInstanceStartedEvent extends DomainEvent {
         this.businessKey = businessKey;
     }
 
-    public UUID getProcessInstanceId() { return processInstanceId; }
-    public String getProcessKey() { return processKey; }
-    public String getBusinessKey() { return businessKey; }
+    public UUID getProcessInstanceId() {
+        return processInstanceId;
+    }
+
+    public String getProcessKey() {
+        return processKey;
+    }
+
+    public String getBusinessKey() {
+        return businessKey;
+    }
 }

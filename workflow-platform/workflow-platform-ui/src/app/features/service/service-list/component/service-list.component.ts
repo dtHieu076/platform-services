@@ -60,8 +60,6 @@ export class ServiceListComponent implements OnInit, OnDestroy {
       description: ['', Validators.maxLength(500)],
       ownerTeamId: ['', Validators.required],
       communicationMode: ['rest_polling', Validators.required],
-      kafkaCommandTopic: [''],
-      kafkaResultTopic: [''],
       maxConcurrentTasks: [10, [Validators.required, Validators.min(1)]],
       maxTasksPerSecond: [5.0, [Validators.required, Validators.min(0.1)]]
     });
@@ -74,10 +72,6 @@ export class ServiceListComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.cache.ensureTeams().pipe(takeUntil(this.destroy$)).subscribe();
-
-    this.serviceForm.get('communicationMode')?.valueChanges
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(mode => this.toggleKafkaValidators(mode));
 
     // P0 – Real-time unique check qua /exists
     this.searchId$.pipe(
@@ -98,7 +92,6 @@ export class ServiceListComponent implements OnInit, OnDestroy {
       next: (res: any) => {
         this.isCheckingId.set(false);
         if (res !== null) {
-          // Backend schema: { data: { exists: boolean } }
           this.isIdUnique.set(!res.data?.exists);
         }
       },
@@ -140,20 +133,6 @@ export class ServiceListComponent implements OnInit, OnDestroy {
     this.store.dispatch(ServiceListActions.loadList({ filter }));
   }
 
-  private toggleKafkaValidators(mode: string): void {
-    const cmdCtrl = this.serviceForm.get('kafkaCommandTopic');
-    const resCtrl = this.serviceForm.get('kafkaResultTopic');
-    if (mode === 'kafka') {
-      cmdCtrl?.setValidators([Validators.required, Validators.maxLength(255)]);
-      resCtrl?.setValidators([Validators.required, Validators.maxLength(255)]);
-    } else {
-      cmdCtrl?.clearValidators();
-      resCtrl?.clearValidators();
-    }
-    cmdCtrl?.updateValueAndValidity();
-    resCtrl?.updateValueAndValidity();
-  }
-
   protected onIdInput(event: Event): void {
     const input = event.target as HTMLInputElement;
     this.searchId$.next(input.value.trim());
@@ -183,7 +162,6 @@ export class ServiceListComponent implements OnInit, OnDestroy {
     this.closeRegisterModal();
   }
 
-  // P1 – Unified filter change handler
   protected onFilterChange(): void {
     this.filterDebounce$.next();
   }
@@ -249,13 +227,11 @@ export class ServiceListComponent implements OnInit, OnDestroy {
     });
   }
 
-  // P0 – Bulk suspend: reset form với confirm: false
   protected openBulkSuspendModal(): void {
     this.bulkSuspendForm.reset({ reason: '', confirm: false });
     this.showBulkSuspendModal.set(true);
   }
 
-  // P0 – Dispatch action thật, dùng .set() không dùng .clear()
   protected onBulkSuspendSubmit(): void {
     if (this.bulkSuspendForm.invalid) {
       this.bulkSuspendForm.markAllAsTouched();

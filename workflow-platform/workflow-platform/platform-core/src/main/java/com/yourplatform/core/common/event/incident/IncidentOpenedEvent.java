@@ -1,8 +1,10 @@
-package com.yourplatform.core.infrastructure.kafka.events;
+package com.yourplatform.core.common.event.incident;
 
+import com.yourplatform.core.common.event.DomainEvent;
 import java.util.UUID;
 
 public class IncidentOpenedEvent extends DomainEvent {
+
     private final UUID incidentId;
     private final UUID processInstanceId;
     private final String incidentType;
@@ -14,7 +16,15 @@ public class IncidentOpenedEvent extends DomainEvent {
         this.incidentType = incidentType;
     }
 
-    public UUID getIncidentId() { return incidentId; }
-    public UUID getProcessInstanceId() { return processInstanceId; }
-    public String getIncidentType() { return incidentType; }
+    public UUID getIncidentId() {
+        return incidentId;
+    }
+
+    public UUID getProcessInstanceId() {
+        return processInstanceId;
+    }
+
+    public String getIncidentType() {
+        return incidentType;
+    }
 }

@@ -2,8 +2,8 @@ package com.yourplatform.core.jobgateway;
 
 import com.yourplatform.core.common.exception.BusinessException;
 import com.yourplatform.core.common.exception.ErrorCode;
-import com.yourplatform.core.infrastructure.redis.RateLimitService;
-import com.yourplatform.core.infrastructure.redis.WorkerRegistryService;
+import com.yourplatform.core.infrastructure.redis.ratelimit.RateLimitService;
+import com.yourplatform.core.infrastructure.redis.workerregistry.WorkerRegistryService;
 import com.yourplatform.core.infrastructure.security.ApiKeyPrincipalResolver;
 import com.yourplatform.core.infrastructure.security.CurrentServicePrincipal;
 import com.yourplatform.core.infrastructure.zeebe.ZeebeCommandService;

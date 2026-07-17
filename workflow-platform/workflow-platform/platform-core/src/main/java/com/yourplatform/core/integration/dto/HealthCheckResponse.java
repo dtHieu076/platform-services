@@ -20,7 +20,7 @@ public class HealthCheckResponse {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class ProbeResult {
-        private String method; // heartbeat_check | kafka_probe
+        private String method; // heartbeat_check
         private Boolean success;
         private Integer latencyMs;
         private String detail;

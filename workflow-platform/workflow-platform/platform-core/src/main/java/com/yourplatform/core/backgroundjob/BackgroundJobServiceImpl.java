@@ -4,7 +4,7 @@ import com.yourplatform.core.backgroundjob.dto.BackgroundJobResponse;
 import com.yourplatform.core.common.exception.BusinessException;
 import com.yourplatform.core.common.exception.ErrorCode;
 import com.yourplatform.core.common.audit.AuditLogWriter;
-import com.yourplatform.core.infrastructure.redis.CacheService;
+import com.yourplatform.core.infrastructure.redis.cache.CacheService;
 import com.yourplatform.core.infrastructure.security.AuthContextService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

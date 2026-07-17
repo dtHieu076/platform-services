@@ -1,7 +1,6 @@
 package com.yourplatform.core.integration.dto;
 
 import lombok.*;
-import java.math.BigDecimal;
 import java.util.UUID;
 
 @Data
@@ -14,8 +13,6 @@ public class RegisterServiceRequest {
     private String description;
     private UUID ownerTeamId;
     private String communicationMode;
-    private String kafkaCommandTopic;
-    private String kafkaResultTopic;
     private Integer maxConcurrentTasks;
-    private BigDecimal maxTasksPerSecond;
+    private java.math.BigDecimal maxTasksPerSecond;
 }

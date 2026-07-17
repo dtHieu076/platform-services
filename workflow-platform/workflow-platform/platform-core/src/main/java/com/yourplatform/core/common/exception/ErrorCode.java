@@ -37,8 +37,7 @@ public enum ErrorCode {
 
     // ---------- Integration / Service ----------
     SERVICE_NAME_EXISTS(HttpStatus.CONFLICT),
-    INVALID_SERVICE_NAME(HttpStatus.BAD_REQUEST),
-    KAFKA_TOPIC_REQUIRED(HttpStatus.BAD_REQUEST),
+    INVALID_SERVICE_NAME(HttpStatus.BAD_REQUEST),
     SERVICE_NOT_AUTHORIZED(HttpStatus.FORBIDDEN),
     SERVICE_NOT_FOUND(HttpStatus.NOT_FOUND),
     INVALID_API_KEY(HttpStatus.UNAUTHORIZED),

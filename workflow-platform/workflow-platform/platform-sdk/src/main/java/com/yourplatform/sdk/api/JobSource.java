@@ -15,14 +15,7 @@ import java.util.function.Consumer;
  * </ul>
  *
  * <p>
- * A second implementation, {@code KafkaJobSource}, is reserved for V2
- * once the backend Zeebe Kafka Exporter and per-service publisher are
- * in place. This interface exists now so the wire-up in
- * {@code JobWorkerBuilder} does not need to change again when Kafka
- * mode ships.
- *
- * <p>
- * <b>Lifecycle contract:</b>
+ * Lifecycle contract:
  * <ol>
  * <li>Call {@link #start(Consumer)} once, supplying a callback that
  * is invoked exactly once per Job received.</li>

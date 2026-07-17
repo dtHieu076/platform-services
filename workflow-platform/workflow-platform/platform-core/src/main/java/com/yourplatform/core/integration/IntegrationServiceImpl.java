@@ -7,7 +7,6 @@ import com.yourplatform.core.common.exception.ErrorCode;
 import com.yourplatform.core.common.response.PageResponse;
 import com.yourplatform.core.common.scope.ScopeGuard;
 import com.yourplatform.core.common.scope.ScopedPrincipal;
-import com.yourplatform.core.infrastructure.kafka.KafkaProbeService;
 import com.yourplatform.core.infrastructure.security.AuthContextService;
 import com.yourplatform.core.infrastructure.security.CurrentServicePrincipal;
 import com.yourplatform.core.infrastructure.security.CurrentUser;
@@ -33,7 +32,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
-import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -43,7 +41,6 @@ public class IntegrationServiceImpl implements IntegrationService {
     private static final int CLIENT_ID_LENGTH = 16;
     private static final int SECRET_LENGTH = 40;
     private static final int HEARTBEAT_ONLINE_THRESHOLD_SECONDS = 60;
-    private static final Duration KAFKA_PROBE_TIMEOUT = Duration.ofSeconds(5);
 
     private final ServiceRepository serviceRepository;
     private final ServiceCredentialRepository serviceCredentialRepository;
@@ -61,32 +58,25 @@ public class IntegrationServiceImpl implements IntegrationService {
     private final AuditLogWriter auditLogWriter;
     private final SecureTokenGenerator secureTokenGenerator;
     private final PasswordEncoder passwordEncoder;
-    private final KafkaProbeService kafkaProbeService;
     private final ObjectMapper objectMapper;
 
     @Override
     @Transactional
     public ServiceResponse register(String environment, RegisterServiceRequest request) {
-        // Step 1: Resolve the target environment ID and validate service name format
         UUID environmentId = environmentResolver.resolve(environment);
         if (!request.getName().matches("^[a-z0-9_-]+$")) {
             throw BusinessException.of(ErrorCode.INVALID_SERVICE_NAME, "Service name must only contain a-z, 0-9, -, _");
         }
 
-        // Step 2: Validate Kafka topics are supplied when the channel mode is Kafka
-        if ("kafka".equals(request.getCommunicationMode())
-                && (request.getKafkaCommandTopic() == null || request.getKafkaResultTopic() == null)) {
-            throw BusinessException.of(ErrorCode.KAFKA_TOPIC_REQUIRED,
-                    "Kafka mode requires both command and result topics");
+        // Từ chối bất kỳ chế độ giao tiếp nào khác ngoài rest_polling
+        if (!"rest_polling".equals(request.getCommunicationMode())) {
+            throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "Chế độ giao tiếp này hiện không còn được hỗ trợ.");
         }
 
-        // Step 3: Check for duplicate names within the environment scope
-        if (serviceRepository.findByEnvironmentIdAndNameAndDeletedAtIsNull(environmentId, request.getName())
-                .isPresent()) {
+        if (serviceRepository.findByEnvironmentIdAndNameAndDeletedAtIsNull(environmentId, request.getName()).isPresent()) {
             throw BusinessException.of(ErrorCode.SERVICE_NAME_EXISTS, "Service ID already exists");
         }
 
-        // Step 4: Persist, starting in 'inactive' status until a credential is issued
         CurrentUser currentUser = authContextService.requireCurrentUser();
         ServiceEntity entity = new ServiceEntity();
         entity.setEnvironmentId(environmentId);
@@ -96,18 +86,14 @@ public class IntegrationServiceImpl implements IntegrationService {
         entity.setOwnerTeamId(request.getOwnerTeamId());
         entity.setStatus("inactive");
         entity.setCommunicationMode(request.getCommunicationMode());
-        entity.setKafkaCommandTopic(request.getKafkaCommandTopic());
-        entity.setKafkaResultTopic(request.getKafkaResultTopic());
         entity.setMaxConcurrentTasks(request.getMaxConcurrentTasks());
         entity.setMaxTasksPerSecond(request.getMaxTasksPerSecond());
         entity.setConnectionStatus("offline");
         entity.setCreatedBy(currentUser.getId());
         entity = serviceRepository.save(entity);
 
-        // Step 5: Write creation events to the system audit trail
         auditLogWriter.write(environmentId, "service.register", "service", entity.getId().toString(),
-                entity.getDisplayName(),
-                null, Map.of("communicationMode", request.getCommunicationMode()), null);
+                entity.getDisplayName(), null, Map.of("communicationMode", request.getCommunicationMode()), null);
 
         return toServiceResponse(entity);
     }
@@ -115,26 +101,21 @@ public class IntegrationServiceImpl implements IntegrationService {
     @Override
     @Transactional
     public CredentialResponse issueCredential(String environment, UUID serviceId, IssueCredentialRequest request) {
-        // Step 1: Load target service entity from the database
         UUID environmentId = environmentResolver.resolve(environment);
         ServiceEntity service = serviceRepository.findByIdAndEnvironmentId(serviceId, environmentId)
                 .orElseThrow(() -> BusinessException.of(ErrorCode.SERVICE_NOT_FOUND, "Service not found"));
 
-        // Step 2: Enforce scope-based access protection
         CurrentUser currentUser = authContextService.requireCurrentUser();
         scopeGuard.assertInScope(currentUser, service.getOwnerTeamId());
 
-        // Step 3: Revoke the existing credential first, if requested
         if (Boolean.TRUE.equals(request.getRevokeExisting())) {
             serviceCredentialRepository.revokeAllActiveByServiceId(serviceId, currentUser.getId(), Instant.now());
         }
 
-        // Step 4: Generate a new client ID and raw secret pair
         String clientId = "svc_" + secureTokenGenerator.generateRandomToken(CLIENT_ID_LENGTH);
         String rawSecret = secureTokenGenerator.generateRandomToken(SECRET_LENGTH);
         String secretHash = passwordEncoder.encode(rawSecret);
 
-        // Step 5: Populate and save the credential using Instant timestamps
         ServiceCredentialEntity credential = new ServiceCredentialEntity();
         credential.setServiceId(serviceId);
         credential.setCredentialType(request.getCredentialType() != null ? request.getCredentialType() : "api_key");
@@ -146,18 +127,14 @@ public class IntegrationServiceImpl implements IntegrationService {
         credential.setExpiresAt(Instant.now().plus(Duration.ofDays(days)));
         serviceCredentialRepository.save(credential);
 
-        // Step 6: Activate the service status if it was inactive
         if ("inactive".equals(service.getStatus())) {
             service.setStatus("active");
             serviceRepository.save(service);
         }
 
-        // Step 7: Log the creation event to the system audit trail
         auditLogWriter.write(environmentId, "service.credential_issue", "service", serviceId.toString(),
-                service.getDisplayName(),
-                null, Map.of("clientId", clientId, "expiresInDays", days), null);
+                service.getDisplayName(), null, Map.of("clientId", clientId, "expiresInDays", days), null);
 
-        // Step 8: Return the credential details to the caller
         CredentialResponse response = new CredentialResponse();
         response.setCredentialId(credential.getId());
         response.setCredentialType(credential.getCredentialType());
@@ -171,28 +148,23 @@ public class IntegrationServiceImpl implements IntegrationService {
 
     @Override
     @Transactional
-    public Map<String, Object> updateTopicPermissions(String environment, UUID serviceId,
-            UpdateTopicPermissionsRequest request) {
-        // Step 1: Load service and validate scope permissions
+    public Map<String, Object> updateTopicPermissions(String environment, UUID serviceId, UpdateTopicPermissionsRequest request) {
         UUID environmentId = environmentResolver.resolve(environment);
         ServiceEntity service = serviceRepository.findByIdAndEnvironmentId(serviceId, environmentId)
                 .orElseThrow(() -> BusinessException.of(ErrorCode.SERVICE_NOT_FOUND, "Service not found"));
         CurrentUser currentUser = authContextService.requireCurrentUser();
         scopeGuard.assertInScope(currentUser, service.getOwnerTeamId());
 
-        // Step 2: Validate every requested topic ID exists in this environment
         List<UUID> validTopicIds = topicRepository.findExistingIdsIn(environmentId, request.getTopicIds());
         List<UUID> invalid = request.getTopicIds().stream().filter(t -> !validTopicIds.contains(t)).toList();
         if (!invalid.isEmpty()) {
             throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "Unknown topic id(s): " + invalid);
         }
 
-        // Step 3: Diff current active permissions vs the requested set
         List<UUID> currentTopicIds = serviceTopicPermissionRepository.findActiveTopicIdsByServiceId(serviceId);
         List<UUID> toRevoke = currentTopicIds.stream().filter(t -> !request.getTopicIds().contains(t)).toList();
         List<UUID> toGrant = request.getTopicIds().stream().filter(t -> !currentTopicIds.contains(t)).toList();
 
-        // Step 4: Apply revoked topics and save new topic permissions
         Instant now = Instant.now();
         serviceTopicPermissionRepository.revokeByServiceIdAndTopicIdIn(serviceId, toRevoke, now);
         for (UUID topicId : toGrant) {
@@ -204,45 +176,35 @@ public class IntegrationServiceImpl implements IntegrationService {
             serviceTopicPermissionRepository.save(permission);
         }
 
-        // Step 5: Log the update event into the system audit trail
         auditLogWriter.write(environmentId, "service.topic_permissions_update", "service", serviceId.toString(),
-                service.getDisplayName(),
-                Map.of("revokedCount", toRevoke.size()),
+                service.getDisplayName(), Map.of("revokedCount", toRevoke.size()),
                 Map.of("grantedCount", toGrant.size(), "activeTopicIds", request.getTopicIds()), null);
 
-        return Map.of("serviceId", serviceId, "activeTopicCount", request.getTopicIds().size(), "revokedCount",
-                toRevoke.size());
+        return Map.of("serviceId", serviceId, "activeTopicCount", request.getTopicIds().size(), "revokedCount", toRevoke.size());
     }
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<ServiceResponse> list(String environment, Integer page, Integer pageSize, String status,
-            UUID ownerTeamId) {
-        // Step 1: Resolve the environment and team scopes
+    public PageResponse<ServiceResponse> list(String environment, Integer page, Integer pageSize, String status, UUID ownerTeamId) {
         UUID environmentId = environmentResolver.resolve(environment);
         CurrentUser currentUser = authContextService.requireCurrentUser();
         Set<UUID> scopeTeamIds = scopeGuard.resolveTeamFilter(currentUser);
 
-        // Step 2: Fetch and map the paginated list items
-        var pageResult = serviceRepository.searchServices(environmentId, status, ownerTeamId, scopeTeamIds,
-                PageRequest.of(page - 1, pageSize));
+        var pageResult = serviceRepository.searchServices(environmentId, status, ownerTeamId, scopeTeamIds, PageRequest.of(page - 1, pageSize));
         return PageResponse.fromPage(pageResult, this::toServiceResponseWithConnectionRefresh);
     }
 
     @Override
     @Transactional(readOnly = true)
     public ServiceDetailResponse getById(String environment, UUID id, Instant statsFrom, Instant statsTo) {
-        // Step 1: Load and verify definition permissions
         UUID environmentId = environmentResolver.resolve(environment);
         ServiceEntity service = serviceRepository.findByIdAndEnvironmentId(id, environmentId)
                 .orElseThrow(() -> BusinessException.of(ErrorCode.SERVICE_NOT_FOUND, "Service not found"));
         scopeGuard.assertInScope(currentUser(), service.getOwnerTeamId());
 
-        // Step 2: Default stats range boundary
         Instant from = statsFrom == null ? Instant.now().minus(7, java.time.temporal.ChronoUnit.DAYS) : statsFrom;
         Instant to = statsTo == null ? Instant.now() : statsTo;
 
-        // Step 3: Compute aggregate statistics and pull permitted topics
         var statsProjection = jobRepository.computeServiceStats(id, from, to);
         long openIncidentCount = incidentRepository.countOpenByServicePermittedTopics(id);
 
@@ -254,7 +216,6 @@ public class IntegrationServiceImpl implements IntegrationService {
                         .build())
                 .toList();
 
-        // Step 4: Map properties and return detail response
         ServiceDetailResponse response = new ServiceDetailResponse();
         response.setId(service.getId());
         response.setName(service.getName());
@@ -280,34 +241,29 @@ public class IntegrationServiceImpl implements IntegrationService {
     @Override
     @Transactional
     public ServiceResponse update(String environment, UUID id, UpdateServiceRequest request) {
-        // Step 1: Load and verify target service entity
         UUID environmentId = environmentResolver.resolve(environment);
         ServiceEntity service = serviceRepository.findByIdAndEnvironmentId(id, environmentId)
                 .orElseThrow(() -> BusinessException.of(ErrorCode.SERVICE_NOT_FOUND, "Service not found"));
         scopeGuard.assertInScope(currentUser(), service.getOwnerTeamId());
 
-        // Step 2: Apply config changes
         if (request.getDisplayName() != null)
             service.setDisplayName(request.getDisplayName());
         if (request.getDescription() != null)
             service.setDescription(request.getDescription());
-        if (request.getCommunicationMode() != null)
+        if (request.getCommunicationMode() != null) {
+            if (!"rest_polling".equals(request.getCommunicationMode())) {
+                throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "Chế độ giao tiếp này hiện không hỗ trợ.");
+            }
             service.setCommunicationMode(request.getCommunicationMode());
-        if (request.getKafkaCommandTopic() != null)
-            service.setKafkaCommandTopic(request.getKafkaCommandTopic());
-        if (request.getKafkaResultTopic() != null)
-            service.setKafkaResultTopic(request.getKafkaResultTopic());
+        }
         if (request.getMaxConcurrentTasks() != null)
             service.setMaxConcurrentTasks(request.getMaxConcurrentTasks());
         if (request.getMaxTasksPerSecond() != null)
             service.setMaxTasksPerSecond(request.getMaxTasksPerSecond());
         serviceRepository.save(service);
 
-        // Step 3: Write update logs
         auditLogWriter.write(environmentId, "service.update", "service", id.toString(), service.getDisplayName(), null,
-                Map.of("communicationMode", service.getCommunicationMode(), "maxConcurrent",
-                        service.getMaxConcurrentTasks()),
-                null);
+                Map.of("communicationMode", service.getCommunicationMode(), "maxConcurrent", service.getMaxConcurrentTasks()), null);
 
         return toServiceResponse(service);
     }
@@ -315,11 +271,14 @@ public class IntegrationServiceImpl implements IntegrationService {
     @Override
     @Transactional
     public HealthCheckResponse healthCheck(String environment, UUID id) {
-        // Step 1: Resolve context and load service
         UUID environmentId = environmentResolver.resolve(environment);
         ServiceEntity service = serviceRepository.findByIdAndEnvironmentId(id, environmentId)
                 .orElseThrow(() -> BusinessException.of(ErrorCode.SERVICE_NOT_FOUND, "Service not found"));
         scopeGuard.assertInScope(currentUser(), service.getOwnerTeamId());
+
+        if (!"rest_polling".equals(service.getCommunicationMode())) {
+            throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "Dịch vụ đang cấu hình chế độ không còn được hỗ trợ để chạy Health Check.");
+        }
 
         HealthCheckResponse response = new HealthCheckResponse();
         response.setServiceId(id);
@@ -329,50 +288,28 @@ public class IntegrationServiceImpl implements IntegrationService {
                 .serviceId(id)
                 .checkedAt(Instant.now());
 
-        // Step 2: Trigger health checks based on the communication channel
-        if ("kafka".equals(service.getCommunicationMode())) {
-            long start = System.currentTimeMillis();
-            boolean success = kafkaProbeService.probe(service.getKafkaCommandTopic(), KAFKA_PROBE_TIMEOUT);
-            long latency = System.currentTimeMillis() - start;
+        long secondsAgo = service.getLastHeartbeatAt() == null ? Long.MAX_VALUE
+                : Duration.between(service.getLastHeartbeatAt(), Instant.now()).toSeconds();
+        boolean online = secondsAgo < HEARTBEAT_ONLINE_THRESHOLD_SECONDS;
 
-            response.setConnectionStatus(success ? "online" : "offline");
-            response.setProbeResult(HealthCheckResponse.ProbeResult.builder()
-                    .method("kafka_probe")
-                    .success(success)
-                    .latencyMs((int) latency)
-                    .detail(success ? "Pong reply matched correlationId" : "Kafka response timeout")
-                    .build());
+        response.setConnectionStatus(online ? "online" : "offline");
+        response.setLastHeartbeatSecondsAgo((int) Math.min(secondsAgo, Integer.MAX_VALUE));
+        response.setProbeResult(HealthCheckResponse.ProbeResult.builder()
+                .method("heartbeat_check")
+                .success(online)
+                .latencyMs(0)
+                .detail(online ? "Active heartbeat fresh" : "Heartbeat missing or timed out")
+                .build());
 
-            logBuilder.method("kafka_probe")
-                    .success(success)
-                    .latencyMs((int) latency)
-                    .errorDetail(success ? null : "Kafka response timeout");
-        } else {
-            long secondsAgo = service.getLastHeartbeatAt() == null ? Long.MAX_VALUE
-                    : Duration.between(service.getLastHeartbeatAt(), Instant.now()).toSeconds();
-            boolean online = secondsAgo < HEARTBEAT_ONLINE_THRESHOLD_SECONDS;
+        logBuilder.method("rest_heartbeat")
+                .success(online)
+                .latencyMs(0)
+                .errorDetail(online ? null : "Heartbeat timeout (last active: " + secondsAgo + "s ago)");
 
-            response.setConnectionStatus(online ? "online" : "offline");
-            response.setLastHeartbeatSecondsAgo((int) Math.min(secondsAgo, Integer.MAX_VALUE));
-            response.setProbeResult(HealthCheckResponse.ProbeResult.builder()
-                    .method("heartbeat_check")
-                    .success(online)
-                    .latencyMs(0)
-                    .detail(online ? "Active heartbeat fresh" : "Heartbeat missing or timed out")
-                    .build());
-
-            logBuilder.method("rest_heartbeat")
-                    .success(online)
-                    .latencyMs(0)
-                    .errorDetail(online ? null : "Heartbeat timeout (last active: " + secondsAgo + "s ago)");
-        }
-
-        // Step 3: Save results and update live status attributes
         serviceHealthCheckRepository.save(logBuilder.build());
         service.setConnectionStatus(response.getConnectionStatus());
         serviceRepository.save(service);
 
-        // Step 4: Write diagnostic tracking details to audit log
         auditLogWriter.write(environmentId, "service.health_check", "service", id.toString(), service.getDisplayName(),
                 null, Map.of("connectionStatus", response.getConnectionStatus()), null);
 
@@ -381,16 +318,13 @@ public class IntegrationServiceImpl implements IntegrationService {
 
     @Override
     @Transactional
-    public Map<String, Object> updateProcessPermissions(String environment, UUID serviceId,
-            UpdateProcessPermissionsRequest request) {
-        // Step 1: Resolve context and verify permissions
+    public Map<String, Object> updateProcessPermissions(String environment, UUID serviceId, UpdateProcessPermissionsRequest request) {
         UUID environmentId = environmentResolver.resolve(environment);
         ServiceEntity service = serviceRepository.findByIdAndEnvironmentId(serviceId, environmentId)
                 .orElseThrow(() -> BusinessException.of(ErrorCode.SERVICE_NOT_FOUND, "Service not found"));
         CurrentUser currentUser = authContextService.requireCurrentUser();
         scopeGuard.assertInScope(currentUser, service.getOwnerTeamId());
 
-        // Step 2: Revoke active process permissions not present in the update payload
         List<ServiceProcessPermissionEntity> activePermissions = serviceProcessPermissionRepository
                 .findByServiceIdAndRevokedAtIsNull(serviceId);
 
@@ -402,7 +336,6 @@ public class IntegrationServiceImpl implements IntegrationService {
             }
         }
 
-        // Step 3: Grant newly requested process permissions
         List<UUID> existingActiveIds = activePermissions.stream()
                 .map(ServiceProcessPermissionEntity::getProcessDefinitionId)
                 .toList();
@@ -424,7 +357,6 @@ public class IntegrationServiceImpl implements IntegrationService {
     @Override
     @Transactional
     public void unregisterService(String environment, UUID id) {
-        // Step 1: Resolve context and verify admin permissions
         UUID environmentId = environmentResolver.resolve(environment);
         ServiceEntity service = serviceRepository.findByIdAndEnvironmentId(id, environmentId)
                 .orElseThrow(() -> BusinessException.of(ErrorCode.SERVICE_NOT_FOUND, "Service not found"));
@@ -434,7 +366,6 @@ public class IntegrationServiceImpl implements IntegrationService {
             throw BusinessException.of(ErrorCode.ACCESS_DENIED, "Only Platform Admin can unregister services");
         }
 
-        // Step 2: Validate safety checks (refuse unregistration if jobs are locked)
         long activeJobsCount = jobRepository.countByLockedByServiceIdAndStatus(id, "locked");
         if (activeJobsCount > 0) {
             throw BusinessException.of(ErrorCode.INSTANCE_STILL_RUNNING,
@@ -442,16 +373,13 @@ public class IntegrationServiceImpl implements IntegrationService {
         }
 
         Instant now = Instant.now();
-        // Step 3: Revoke all credentials linked to the service
         serviceCredentialRepository.revokeAllActiveByServiceId(id, currentUser.getId(), now);
 
-        // Step 4: Perform soft-delete updates
         service.setDeletedAt(now);
         service.setStatus("inactive");
         service.setConnectionStatus("offline");
         serviceRepository.save(service);
 
-        // Step 5: Write unregistration event to audit logs
         auditLogWriter.write(environmentId, "service.unregister", "service", id.toString(), service.getDisplayName(),
                 Map.of("status", "active"), Map.of("status", "deleted"), "Manual unregistration completed");
     }
@@ -459,16 +387,13 @@ public class IntegrationServiceImpl implements IntegrationService {
     @Override
     @Transactional
     public void revokeCredential(String environment, UUID id, UUID credId) {
-        // Step 1: Resolve context and load target service
         UUID environmentId = environmentResolver.resolve(environment);
         ServiceEntity service = serviceRepository.findByIdAndEnvironmentId(id, environmentId)
                 .orElseThrow(() -> BusinessException.of(ErrorCode.SERVICE_NOT_FOUND, "Service not found"));
 
-        // Step 2: Assert permissions scope
         CurrentUser currentUser = authContextService.requireCurrentUser();
         scopeGuard.assertInScope(currentUser, service.getOwnerTeamId());
 
-        // Step 3: Load target credential and verify it belongs to the service
         ServiceCredentialEntity credential = serviceCredentialRepository.findById(credId)
                 .orElseThrow(() -> BusinessException.of(ErrorCode.VALIDATION_ERROR, "Credential details not found"));
 
@@ -476,29 +401,24 @@ public class IntegrationServiceImpl implements IntegrationService {
             throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "Credential does not match the target service ID");
         }
 
-        // Step 4: Perform revocation update
         credential.setStatus("revoked");
         credential.setRevokedAt(Instant.now());
         credential.setRevokedBy(currentUser.getId());
         serviceCredentialRepository.save(credential);
 
-        // Step 5: Flip service back to Inactive if no active credentials remain
         long activeCount = serviceCredentialRepository.countByServiceIdAndStatus(id, "active");
         if (activeCount == 0) {
             service.setStatus("inactive");
             serviceRepository.save(service);
         }
 
-        // Step 6: Log credential revocation event
         auditLogWriter.write(environmentId, "service.credential_revoke", "service", id.toString(),
-                service.getDisplayName(),
-                Map.of("clientId", credential.getClientId()), Map.of("status", "revoked"), null);
+                service.getDisplayName(), Map.of("clientId", credential.getClientId()), Map.of("status", "revoked"), null);
     }
 
     @Override
     @Transactional
     public ServiceResponse suspendService(String environment, UUID id, String reason) {
-        // Step 1: Resolve context, load service and assert scope permissions
         UUID environmentId = environmentResolver.resolve(environment);
         ServiceEntity service = serviceRepository.findByIdAndEnvironmentId(id, environmentId)
                 .orElseThrow(() -> BusinessException.of(ErrorCode.SERVICE_NOT_FOUND, "Service not found"));
@@ -506,11 +426,9 @@ public class IntegrationServiceImpl implements IntegrationService {
         CurrentUser currentUser = authContextService.requireCurrentUser();
         scopeGuard.assertInScope(currentUser, service.getOwnerTeamId());
 
-        // Step 2: Transition status to suspended
         service.setStatus("suspended");
         serviceRepository.save(service);
 
-        // Step 3: Record event in audit trail
         auditLogWriter.write(environmentId, "service.suspend", "service", id.toString(), service.getDisplayName(),
                 Map.of("status", "active"), Map.of("status", "suspended"), reason);
 
@@ -520,40 +438,34 @@ public class IntegrationServiceImpl implements IntegrationService {
     @Override
     @Transactional
     public ServiceResponse activateService(String environment, UUID id) {
-        // Step 1: Resolve environment and check target service exists
         UUID environmentId = environmentResolver.resolve(environment);
         ServiceEntity service = serviceRepository.findByIdAndEnvironmentId(id, environmentId)
                 .orElseThrow(() -> BusinessException.of(ErrorCode.SERVICE_NOT_FOUND, "Service not found"));
 
-        // Step 2: Verify user permissions
         CurrentUser currentUser = authContextService.requireCurrentUser();
         scopeGuard.assertInScope(currentUser, service.getOwnerTeamId());
 
-        // Step 3: Enforce activation constraint (must have at least one active API Key)
         long activeKeys = serviceCredentialRepository.countByServiceIdAndStatus(id, "active");
         if (activeKeys == 0) {
             throw BusinessException.of(ErrorCode.VALIDATION_ERROR,
                     "Cannot activate: Service must have at least one active API Key");
         }
 
-        // Step 4: Perform activation update
         service.setStatus("active");
         serviceRepository.save(service);
 
-        // Step 5: Log activation event to audit trail
         auditLogWriter.write(environmentId, "service.activate", "service", id.toString(), service.getDisplayName(),
                 Map.of("status", "suspended"), Map.of("status", "active"), null);
 
         return toServiceResponse(service);
     }
 
-    @Scheduled(cron = "0 0 0 * * *") // Daily midnight cleanups
+    @Scheduled(cron = "0 0 0 * * *")
     @Transactional
     public void executeMidnightMaintenance() {
         log.info("Starting integration systems cleanup and maintenance task...");
         Instant now = Instant.now();
 
-        // Step 1: Find and expire all active expired credentials
         List<ServiceCredentialEntity> expiredKeys = serviceCredentialRepository.findAllActiveExpired(now);
         for (ServiceCredentialEntity key : expiredKeys) {
             key.setStatus("expired");
@@ -566,7 +478,6 @@ public class IntegrationServiceImpl implements IntegrationService {
                     "Automatic expiration system cleanup");
         }
 
-        // Step 2: Prune records older than 90 days from the health checks history table
         Instant retentionThreshold = now.minus(Duration.ofDays(90));
         int deletedChecks = serviceHealthCheckRepository.deleteExpiredHealthChecks(retentionThreshold);
         log.info("Maintenance cleanup complete. Pruned {} old health check records.", deletedChecks);
@@ -579,13 +490,10 @@ public class IntegrationServiceImpl implements IntegrationService {
         CurrentUser currentUser = authContextService.requireCurrentUser();
         Set<UUID> scopeTeamIds = scopeGuard.resolveTeamFilter(currentUser);
 
-        // Gọi trực tiếp qua ServiceRepository đã đóng gói JPQL (Không gọi trực tiếp
-        // entityManager)
         return serviceRepository.lookupActiveServices(environmentId, scopeTeamIds, 200);
     }
 
     private void reEvaluateServiceStatus(UUID serviceId) {
-        // Step 1: Auto-inactive service if no active credentials remain
         serviceRepository.findById(serviceId).ifPresent(service -> {
             long activeCount = serviceCredentialRepository.countByServiceIdAndStatus(serviceId, "active");
             if (activeCount == 0) {
@@ -596,7 +504,6 @@ public class IntegrationServiceImpl implements IntegrationService {
     }
 
     private String refreshConnectionStatus(ServiceEntity service) {
-        // Step 1: Evaluate REST heartbeat connection status
         if (service.getLastHeartbeatAt() == null)
             return "offline";
         long secondsAgo = Duration.between(service.getLastHeartbeatAt(), Instant.now()).toSeconds();
@@ -609,7 +516,6 @@ public class IntegrationServiceImpl implements IntegrationService {
     }
 
     private ServiceResponse toServiceResponse(ServiceEntity entity) {
-        // Step 1: Build basic service response payload
         ServiceResponse dto = new ServiceResponse();
         dto.setId(entity.getId());
         dto.setName(entity.getName());
@@ -628,14 +534,5 @@ public class IntegrationServiceImpl implements IntegrationService {
 
     private CurrentUser currentUser() {
         return authContextService.requireCurrentUser();
-    }
-
-    private ScopedPrincipal currentPrincipal() {
-        // Step 1: Simple type-safe return to prevent type inference failures on map()
-        Optional<CurrentUser> userOpt = authContextService.getCurrentUser();
-        if (userOpt.isPresent()) {
-            return userOpt.get();
-        }
-        return authContextService.requireCurrentServicePrincipal();
     }
 }

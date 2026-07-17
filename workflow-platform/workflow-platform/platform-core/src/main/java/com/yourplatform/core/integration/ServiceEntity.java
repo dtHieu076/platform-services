@@ -11,8 +11,8 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * UC-33..UC-40. communication_mode is the channel between Platform Job Gateway and the
- * satellite service â€” unrelated to how Platform talks to Zeebe (always internal gRPC).
+ * communication_mode is the channel between Platform Job Gateway and the
+ * satellite service.
  */
 @Getter
 @Setter
@@ -40,13 +40,7 @@ public class ServiceEntity extends BaseEntity {
     private String status = "inactive"; // inactive/active/suspended
 
     @Column(name = "communication_mode", nullable = false, length = 50)
-    private String communicationMode = "rest_polling"; // rest_polling/kafka
-
-    @Column(name = "kafka_command_topic")
-    private String kafkaCommandTopic;
-
-    @Column(name = "kafka_result_topic")
-    private String kafkaResultTopic;
+    private String communicationMode = "rest_polling"; // rest_polling
 
     @Column(name = "max_concurrent_tasks")
     private Integer maxConcurrentTasks;

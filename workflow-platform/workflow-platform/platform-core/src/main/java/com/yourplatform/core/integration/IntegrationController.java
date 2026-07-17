@@ -96,7 +96,7 @@ public class IntegrationController {
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
-    @Operation(summary = "Kiểm tra kết nối chủ động", description = "US-030: Gửi liveness probe (REST Heartbeat check hoặc Kafka Ping Pong)")
+    @Operation(summary = "Kiểm tra kết nối chủ động", description = "US-030: Gửi liveness probe (REST Heartbeat check)")
     @PostMapping("/{id}/health-check")
     @PreAuthorize("hasAnyRole('ROLE_PLATFORM_ADMIN', 'ROLE_PROCESS_OWNER', 'ROLE_OPERATOR')")
     public ResponseEntity<ApiResponse<HealthCheckResponse>> healthCheck(

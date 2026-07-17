@@ -22,7 +22,7 @@ type ActiveTab = 'topics' | 'processes' | 'workers' | 'jobs' | 'health-checks';
     ReactiveFormsModule,
     RouterLink,
     DateRelativePipe,
-    WorkerTableComponent   // ← THÊM MỚI
+    WorkerTableComponent
   ],
   templateUrl: './service-detail.component.html',
   styleUrl: './service-detail.component.scss'
@@ -95,8 +95,6 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
       displayName: ['', Validators.required],
       description: [''],
       communicationMode: ['', Validators.required],
-      kafkaCommandTopic: [''],
-      kafkaResultTopic: [''],
       maxConcurrentTasks: [10, Validators.required],
       maxTasksPerSecond: [5.0, Validators.required]
     });
@@ -131,8 +129,6 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
           displayName: (d as any).displayName,
           description: (d as any).description,
           communicationMode: (d as any).communicationMode,
-          kafkaCommandTopic: (d as any).kafkaCommandTopic,
-          kafkaResultTopic: (d as any).kafkaResultTopic,
           maxConcurrentTasks: (d as any).maxConcurrentTasks,
           maxTasksPerSecond: (d as any).maxTasksPerSecond
         }, { emitEvent: false });
@@ -167,9 +163,7 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
       }
     }, { allowSignalWrites: true });
 
-    // ============================================================
-    // Effect 4: Auto-load workers khi user click vào tab Workers (Lượt 3)
-    // ============================================================
+    // Effect 4: Auto-load workers khi user click vào tab Workers
     effect(() => {
       const tab = this.activeTab();
       if (tab === 'workers' && this.serviceId) {
@@ -245,27 +239,18 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
     this.store.dispatch(ServiceDetailActions.healthCheck({ id: this.serviceId }));
   }
 
-  // ============================================================
-  // Handler cho <app-worker-table> events (Lượt 3)
-  // ============================================================
   protected onRefreshWorkers(): void {
     this.store.dispatch(
       ServiceDetailActions.loadWorkersForService({ serviceId: this.serviceId })
     );
   }
 
-  /**
-   * Navigate sang trang Jobs với filter theo workerInstanceId.
-   * Route /jobs có thể chưa handle query param này ở thời điểm hiện tại
-   * (US-076 Scenario 7 — trace ngược từ Job); sẽ được hỗ trợ ở task sau.
-   */
   protected onViewJobsForWorker(workerId: string): void {
     this.router.navigate(['/jobs'], {
       queryParams: { workerInstanceId: workerId }
     });
   }
 
-  // === Credential handlers ===
   protected openIssueCredModal(): void {
     this.issueCredForm.reset({ credentialType: 'api_key', expiresInDays: 90, revokeExisting: true });
     this.showIssueCredModal.set(true);

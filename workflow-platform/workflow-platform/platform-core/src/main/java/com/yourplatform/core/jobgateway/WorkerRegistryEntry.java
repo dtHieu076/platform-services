@@ -12,7 +12,7 @@ import java.util.UUID;
 /**
  * In-memory-via-Redis representation of a registered worker (UC-59).
  * Stored as JSON under a TTL-bound key by
- * {@link com.yourplatform.core.infrastructure.redis.WorkerRegistryService}.
+ * {@link com.yourplatform.core.infrastructure.redis.workerregistry.WorkerRegistryService}.
  *
  * <p>
  * <b>Metadata + registeredAt (Vòng 8 Lượt 1):</b> the entry now

@@ -9,6 +9,7 @@ import com.yourplatform.core.common.exception.BusinessException;
 import com.yourplatform.core.common.exception.ErrorCode;
 import com.yourplatform.core.common.response.PageResponse;
 import com.yourplatform.core.common.scope.ScopeGuard;
+import com.yourplatform.core.infrastructure.redis.cache.CacheService;
 import com.yourplatform.core.infrastructure.security.AuthContextService;
 import com.yourplatform.core.infrastructure.security.CurrentUser;
 import com.yourplatform.core.infrastructure.zeebe.ZeebeCommandService;
@@ -51,7 +52,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
-import com.yourplatform.core.infrastructure.redis.CacheService;
 
 @Slf4j
 @Service

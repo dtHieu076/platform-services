@@ -1,8 +1,10 @@
-package com.yourplatform.core.infrastructure.kafka.events;
+package com.yourplatform.core.common.event.processinstance;
 
+import com.yourplatform.core.common.event.DomainEvent;
 import java.util.UUID;
 
 public class ProcessInstanceTerminatedEvent extends DomainEvent {
+
     private final UUID processInstanceId;
     private final String reason;
 
@@ -12,6 +14,11 @@ public class ProcessInstanceTerminatedEvent extends DomainEvent {
         this.reason = reason;
     }
 
-    public UUID getProcessInstanceId() { return processInstanceId; }
-    public String getReason() { return reason; }
+    public UUID getProcessInstanceId() {
+        return processInstanceId;
+    }
+
+    public String getReason() {
+        return reason;
+    }
 }

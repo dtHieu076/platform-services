@@ -1,4 +1,4 @@
-﻿# Base configuration shared by every profile.
+# Base configuration shared by every profile.
 # Profile-specific files (application-dev.yml, application-staging.yml,
 # application-production.yml) override values here via Spring profile activation.
 
@@ -46,13 +46,6 @@ spring:
       password: ${REDIS_PASSWORD:}
       timeout: 3000ms
 
-  kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
-    consumer:
-      group-id: platform-core-sync-consumer
-      auto-offset-reset: earliest
-      enable-auto-commit: false
-
 server:
   port: ${SERVER_PORT:8080}
   shutdown: graceful
@@ -76,9 +69,6 @@ platform:
     grpc-address: ${ZEEBE_GRPC_ADDRESS:localhost:26500}
     plaintext: ${ZEEBE_PLAINTEXT:true}
     webhook-secret: ${ZEEBE_WEBHOOK_SECRET:changeme_webhook_secret_default}
-  kafka:
-    domain-events-topic: ${DOMAIN_EVENTS_TOPIC:platform.domain-events}
-    probe-reply-topic: ${KAFKA_PROBE_REPLY_TOPIC:platform.probe.replies}
   reports:
     output-dir: ${REPORTS_OUTPUT_DIR:/tmp/platform-reports}
   logging:

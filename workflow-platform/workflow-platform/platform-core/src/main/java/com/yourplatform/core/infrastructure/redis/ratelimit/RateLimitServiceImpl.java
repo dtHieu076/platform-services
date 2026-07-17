@@ -1,4 +1,4 @@
-package com.yourplatform.core.infrastructure.redis;
+package com.yourplatform.core.infrastructure.redis.ratelimit;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.RedisTemplate;

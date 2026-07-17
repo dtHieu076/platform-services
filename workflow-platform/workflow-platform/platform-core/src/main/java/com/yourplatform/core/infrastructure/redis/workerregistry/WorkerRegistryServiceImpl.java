@@ -1,4 +1,4 @@
-package com.yourplatform.core.infrastructure.redis;
+package com.yourplatform.core.infrastructure.redis.workerregistry;
 
 import com.yourplatform.core.jobgateway.WorkerRegistryEntry;
 import lombok.RequiredArgsConstructor;

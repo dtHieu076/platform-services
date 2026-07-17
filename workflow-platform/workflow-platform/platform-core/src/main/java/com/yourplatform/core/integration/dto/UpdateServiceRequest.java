@@ -1,7 +1,6 @@
 package com.yourplatform.core.integration.dto;
 
 import lombok.*;
-import java.math.BigDecimal;
 
 @Data
 @Builder
@@ -11,8 +10,6 @@ public class UpdateServiceRequest {
     private String displayName;
     private String description;
     private String communicationMode;
-    private String kafkaCommandTopic;
-    private String kafkaResultTopic;
     private Integer maxConcurrentTasks;
-    private BigDecimal maxTasksPerSecond;
+    private java.math.BigDecimal maxTasksPerSecond;
 }
