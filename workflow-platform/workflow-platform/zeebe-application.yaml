@@ -2,13 +2,13 @@ logging:
   level:
     root: INFO
     io.camunda.zeebe: INFO
-    com.yourplatform.exporter.webhook: DEBUG
+    com.workflowplatform.exporter.webhook: DEBUG
 
 zeebe:
   broker:
     exporters:
       webhook:
-        className: com.yourplatform.exporter.webhook.WebhookExporter
+        className: com.workflowplatform.exporter.webhook.WebhookExporter
         jarPath: /usr/local/zeebe/exporters/zeebe-webhook-exporter.jar
         args:
           url: "http://host.docker.internal:8080/api/v1/ingest"
