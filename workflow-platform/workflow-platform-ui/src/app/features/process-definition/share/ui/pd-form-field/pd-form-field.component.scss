@@ -1,0 +1,108 @@
+@use "../../styles" as pd;
+
+:host {
+    display: block;
+    margin-bottom: var(--pd-space-md);
+
+    &:last-child {
+        margin-bottom: 0;
+    }
+}
+
+.pd-form-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pd-space-xs);
+
+    &--full {
+        grid-column: 1 / -1;
+    }
+
+    &[data-layout="horizontal"] {
+        display: grid;
+        grid-template-columns: 200px 1fr;
+        align-items: start;
+        gap: var(--pd-space-md);
+
+        .pd-form-field__label {
+            padding-top: var(--pd-space-xs);
+        }
+    }
+
+    &__label {
+        font-size: var(--pd-font-size-md);
+        font-weight: var(--pd-font-weight-medium);
+        color: var(--color-gray-700, #374151);
+        line-height: 1.4;
+    }
+
+    &__required {
+        color: var(--pd-color-error-fg);
+        margin-left: 2px;
+    }
+
+    &__control {
+        display: flex;
+        flex-direction: column;
+        gap: var(--pd-space-xs);
+
+        /* Style default cho control con — không dùng ::ng-deep */
+        ::ng-deep {
+
+            input,
+            select,
+            textarea {
+                width: 100%;
+                padding: var(--pd-space-sm) var(--pd-space-md);
+                border: 1px solid var(--pd-border-color);
+                border-radius: var(--pd-radius-md);
+                font-size: var(--pd-font-size-md);
+                background: #ffffff;
+                transition: border-color var(--pd-motion-fast) var(--pd-easing-standard);
+
+                &:focus {
+                    outline: none;
+                    border-color: var(--color-primary, #2563eb);
+                    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+                }
+
+                &:disabled {
+                    background: var(--color-gray-50, #f9fafb);
+                    cursor: not-allowed;
+                }
+            }
+
+            textarea {
+                resize: vertical;
+                min-height: 60px;
+            }
+        }
+    }
+
+    &--error &__control ::ng-deep {
+
+        input,
+        select,
+        textarea {
+            border-color: var(--pd-color-error-fg);
+
+            &:focus {
+                box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.1);
+            }
+        }
+    }
+
+    &__hint {
+        margin: 0;
+        font-size: var(--pd-font-size-xs);
+        color: var(--color-gray-500, #6b7280);
+        line-height: 1.4;
+    }
+
+    &__error {
+        margin: 0;
+        font-size: var(--pd-font-size-xs);
+        color: var(--pd-color-error-fg);
+        line-height: 1.4;
+    }
+}

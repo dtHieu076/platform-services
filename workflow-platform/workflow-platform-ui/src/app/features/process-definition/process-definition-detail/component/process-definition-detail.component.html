@@ -1,0 +1,319 @@
+﻿<div class="detail-container" *ngIf="detail() as d">
+  <!-- Back Link & Title -->
+  <pd-back-link to="/process-definitions" />
+  <pd-page-header [title]="d.name" [translateKeys]="false">
+    <div pdPageHeaderActions>
+      <pd-status-badge [status]="d.status!" />
+    </div>
+  </pd-page-header>
+
+  <!-- Subtitle riêng vì có <code> inline, không phù hợp cho i18n key thuần -->
+  <p class="pd-detail__subtitle">
+    {{ 'processDefinition.detail.info.bpmnProcessIdPrefix' | translate }} <code>{{ d.bpmnProcessId }}</code>
+  </p>
+  <!-- Loading State -->
+  @if (status() === 'loading' && !d) {
+  <pd-loading-state messageKey="processDefinition.detail.loading" />
+  }
+
+  <!-- Action Error Banner -->
+  @if (actionError()) {
+  <pd-error-banner [error]="actionError()" fallbackKey="common.status.error" />
+  }
+
+
+  <!-- Operations Bar -->
+  <div class="action-bar">
+    <div class="action-group primary-actions">
+      <!-- Primary: Deploy new version luôn hiển thị đầu tiên -->
+      <button [routerLink]="['/process-definitions/deploy']" [queryParams]="{ forProcessId: d.id }"
+        class="btn btn-primary">
+        {{ 'processDefinition.detail.actions.deployNewVersion' | translate }}
+      </button>
+
+      <!-- Primary: State lifecycle actions -->
+      @if (d.status === 'active') {
+      <button (click)="showSuspendModal.set(true)" class="btn btn-secondary">
+        {{ 'processDefinition.detail.actions.suspend' | translate }}
+      </button>
+      }
+      @if (d.status === 'suspended') {
+      <button (click)="onActivate()" class="btn btn-secondary">
+        {{ 'processDefinition.detail.actions.activate' | translate }}
+      </button>
+      }
+      @if (d.status === 'archived' && isGracePeriodAvailable()) {
+      <button (click)="showUnarchiveModal.set(true)" class="btn btn-secondary">
+        {{ 'processDefinition.detail.actions.unarchive' | translate }}
+      </button>
+      }
+      @else if (d.status !== 'archived') {
+      <button (click)="onArchiveClick()" class="btn btn-danger">
+        {{ 'processDefinition.detail.actions.archive' | translate }}
+      </button>
+      }
+
+      <!-- Secondary: Dropdown "Thêm hành động" -->
+      <div class="dropdown-wrapper" (appClickOutside)="dropdownOpen.set(false)">
+        <button type="button" class="btn btn-secondary" (click)="dropdownOpen.update(v => !v)">
+          {{ 'processDefinition.detail.actions.more' | translate }}
+        </button>
+        @if (dropdownOpen()) {
+        <div class="dropdown-menu">
+          <button class="dropdown-item" (click)="showMetadataModal.set(true); dropdownOpen.set(false)">
+            {{ 'processDefinition.detail.actions.editMetadata' | translate }}
+          </button>
+          <button class="dropdown-item" (click)="showOwnerModal.set(true); dropdownOpen.set(false)">
+            {{ 'processDefinition.detail.actions.changeOwner' | translate }}
+          </button>
+          <button class="dropdown-item" (click)="showDiffModal.set(true); dropdownOpen.set(false)">
+            {{ 'processDefinition.detail.actions.diff' | translate }}
+          </button>
+          <button class="dropdown-item" (click)="showMigrateModal.set(true); dropdownOpen.set(false)">
+            {{ 'processDefinition.detail.actions.migrate' | translate }}
+          </button>
+        </div>
+        }
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats Grid -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <span class="stat-label">{{ 'processDefinition.detail.stats.running' | translate }}</span>
+      <span class="stat-value text-success">{{ d.instanceStats?.running || 0 }}</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">{{ 'processDefinition.detail.stats.suspended' | translate }}</span>
+      <span class="stat-value text-warning">{{ d.instanceStats?.suspended || 0 }}</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">{{ 'processDefinition.detail.stats.incident' | translate }}</span>
+      <span class="stat-value text-danger">{{ d.instanceStats?.incident || 0 }}</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">{{ 'processDefinition.detail.stats.completed' | translate }}</span>
+      <span class="stat-value">{{ d.instanceStats?.completed || 0 }}</span>
+    </div>
+  </div>
+
+  <!-- Main Grid Content -->
+  <div class="detail-grid">
+    <!-- Left Column: Details -->
+    <div class="detail-grid-left">
+      <div class="panel">
+        <div class="panel-header">
+          <h3>{{ 'processDefinition.detail.info.title' | translate }}</h3>
+        </div>
+        <div class="panel-body">
+          <dl class="info-list">
+            <div class="info-row">
+              <span class="info-label">{{ 'processDefinition.detail.info.processId' | translate }}</span>
+              <span class="info-value mono">{{ d.id }}</span>
+            </div>
+            <div class="info-row">
+              <span class="info-label">{{ 'processDefinition.detail.info.bpmnProcessId' | translate }}</span>
+              <span class="info-value mono">{{ d.bpmnProcessId }}</span>
+            </div>
+            <div class="info-row">
+              <span class="info-label">{{ 'processDefinition.detail.info.latestVersion' | translate }}</span>
+              <span class="info-value">v{{ d.latestVersion }}</span>
+            </div>
+            <div class="info-row">
+              <span class="info-label">{{ 'processDefinition.detail.info.ownerTeam' | translate }}</span>
+              <span class="info-value">{{ d.ownerTeamName || ('processDefinition.detail.info.noTeam' | translate)
+                }}</span>
+            </div>
+            <div class="info-row">
+              <span class="info-label">{{ 'processDefinition.detail.info.createdAt' | translate }}</span>
+              <span class="info-value">{{ d.createdAt | date:'dd/MM/yyyy HH:mm' }}</span>
+            </div>
+          </dl>
+        </div>
+      </div>
+
+      <!-- Description & Tags -->
+      <div class="panel">
+        <div class="panel-header">
+          <h3>{{ 'processDefinition.detail.metadataPanel.title' | translate }}</h3>
+        </div>
+        <div class="panel-body">
+          <p class="description-text">{{ d.description || ('processDefinition.detail.metadataPanel.noDescription' |
+            translate) }}</p>
+
+          <div class="pd-detail__tag-container">
+            @for (tag of d.tags; track tag) {
+            <pd-tag-badge [label]="tag" />
+            }
+            @empty {
+            <pd-empty-state icon="list" [compact]="true" titleKey="processDefinition.detail.versions.empty"
+              messageKey="processDefinition.detail.versions.empty" />
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Inline BPMN Diagram + Tabs (70%) -->
+    <div class="detail-grid-right">
+
+      <!-- Inline BPMN Canvas cho phiên bản đang chọn/mới nhất - US-003 Scenario 1 -->
+      @let currentTargetVersion = viewingVersion() || d.latestVersion;
+      @let currentXml = currentTargetVersion ? versionXmlMap()[currentTargetVersion] : null;
+      @let isCanvasLoading = versionXmlStatus() === 'loading' && !currentXml;
+
+      <div class="pd-detail__canvas-panel">
+        <div class="pd-detail__canvas-header">
+          <h3 class="pd-detail__canvas-title">
+            {{ 'processDefinition.detail.canvas.title' | translate:{ version: currentTargetVersion } }}
+          </h3>
+          @if (viewingVersion() && viewingVersion() !== d.latestVersion) {
+          <button class="btn btn-secondary btn-sm"
+            (click)="viewingVersion.set(null); viewVersionXml({ versionNumber: d.latestVersion })">
+            {{ 'processDefinition.detail.canvas.backToLatest' | translate:{ version: d.latestVersion } }}
+          </button>
+          }
+        </div>
+
+        <pd-bpmn-viewer-panel [xml]="currentXml" [loading]="isCanvasLoading" height="md"
+          emptyMessageKey="processDefinition.detail.versions.empty" />
+      </div>
+
+      <!-- Tabs navigation -->
+      <div class="tabs-nav"
+        style="border-bottom: 1px solid var(--color-gray-200); margin-bottom: 16px; display: flex; gap: 12px;">
+        <button class="tab-btn" [class.active]="activeTab() === 'versions'" (click)="activeTab.set('versions')">
+          {{ 'processDefinition.detail.versions.title' | translate:{ count: d.versions?.length || 0 } }}
+        </button>
+        <button class="tab-btn" [class.active]="activeTab() === 'topics'" (click)="activeTab.set('topics')">
+          {{ 'processDefinition.detail.topics.title' | translate }}
+        </button>
+      </div>
+
+      <!-- Versions tab: click "Xem trên canvas" nạp XML lên vùng render phía trên -->
+      @if (activeTab() === 'versions') {
+      <div class="panel">
+        <div class="panel-body">
+          @for (v of d.versions; track v.versionNumber) {
+          @let isSelected = (viewingVersion() || d.latestVersion) === v.versionNumber;
+          @let isLatest = v.versionNumber === d.latestVersion;
+
+          <div class="pd-detail__version-row">
+            <div class="pd-detail__version-info">
+              <pd-version-badge [version]="v.versionNumber!"
+                [variant]="isSelected ? 'primary' : (isLatest ? 'latest' : 'default')" />
+              <span class="pd-detail__version-meta">
+                {{ 'processDefinition.detail.versions.deployedBy' | translate:{ name: v.deployedByName || 'N/A' } }}
+              </span>
+              @if (v.changeSummary) {
+              <p class="pd-detail__version-summary">
+                "{{ v.changeSummary }}"
+              </p>
+              }
+            </div>
+            <button (click)="viewVersionXml(v)" class="btn btn-secondary btn-sm" [class.btn-primary]="isSelected">
+              {{ 'processDefinition.detail.versions.viewOnCanvas' | translate }}
+            </button>
+          </div>
+          } @empty {
+          <pd-empty-state icon="list" [compact]="true" titleKey="processDefinition.detail.versions.empty"
+            messageKey="processDefinition.detail.versions.empty" />
+          }
+        </div>
+      </div>
+      }
+
+      <!-- Impact Analysis Topics Tab -->
+      @if (activeTab() === 'topics') {
+      <div class="panel">
+        <div class="panel-body">
+          <p class="permission-hint" style="font-size: 12px; color: var(--color-gray-500); margin-bottom: 12px;">
+            {{ 'processDefinition.detail.topics.hint' | translate }}
+          </p>
+          @for (topic of referencedTopics(); track topic.topicId) {
+          <div
+            style="display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--color-gray-100);">
+            <span style="font-weight: 600; font-size: 13px;">{{ topic.topicName }}</span>
+            <div style="display: flex; gap: 6px;">
+              <span class="badge badge-info"
+                style="font-size: 11px; padding: 3px 8px; border-radius: 4px; background: var(--color-primary-light); color: var(--color-primary);">
+                {{ 'processDefinition.detail.topics.serviceCount' | translate:{ count: topic.serviceCount || 0 } }}
+              </span>
+              @if ((topic.onlineServiceCount || 0) > 0) {
+              <span class="badge"
+                style="font-size: 11px; padding: 3px 8px; border-radius: 4px; background: var(--color-success-light); color: var(--color-success);">
+                {{ 'processDefinition.detail.topics.onlineCount' | translate:{ count: topic.onlineServiceCount } }}
+              </span>
+              } @else if (topic.serviceCount! > 0) {
+              <span class="badge"
+                style="font-size: 11px; padding: 3px 8px; border-radius: 4px; background: var(--color-warning-light); color: var(--color-warning);">
+                {{ 'processDefinition.detail.topics.warningNoOnline' | translate }}
+              </span>
+              } @else {
+              <span class="badge"
+                style="font-size: 11px; padding: 3px 8px; border-radius: 4px; background: var(--color-error-light); color: var(--color-error);">
+                {{ 'processDefinition.detail.topics.errorNoPermission' | translate }}
+              </span>
+              }
+            </div>
+          </div>
+          }
+          @empty {
+          <pd-empty-state icon="document" [compact]="true" titleKey="processDefinition.detail.topics.noServiceTask"
+            messageKey="processDefinition.detail.topics.noServiceTask" />
+          }
+        </div>
+      </div>
+      }
+    </div>
+  </div>
+</div>
+
+@if (showMetadataModal()) {
+<pd-metadata-modal [initial]="{ description: detail()?.description, tags: detail()?.tags ?? [] }"
+  (save)="onSaveMetadata($event)" (close)="showMetadataModal.set(false)" />
+}
+
+@if (showOwnerModal()) {
+<pd-owner-modal [currentOwnerId]="detail()?.ownerTeamId" (save)="onSaveOwner($event)"
+  (close)="showOwnerModal.set(false)" />
+}
+
+@if (showSuspendModal()) {
+<pd-suspend-modal (submit)="onSuspendSubmit($event)" (close)="showSuspendModal.set(false)" />
+}
+
+@if (showArchiveModal()) {
+<pd-archive-modal [loading]="actionStatus() === 'loading'" (submit)="onArchiveSubmit($event)"
+  (close)="showArchiveModal.set(false)" />
+}
+@if (showForceArchiveModal()) {
+<pd-force-archive-modal [bpmnProcessId]="detail()?.bpmnProcessId ?? ''" (submit)="onForceArchiveSubmit($event)"
+  (close)="showForceArchiveModal.set(false)" />
+}
+
+@if (showUnarchiveModal()) {
+<pd-unarchive-modal [bpmnProcessId]="detail()?.bpmnProcessId ?? ''" (submit)="onUnarchiveSubmit($event)"
+  (close)="showUnarchiveModal.set(false)" />
+}
+
+@if (showDiffModal()) {
+<pd-diff-modal [versions]="detail()?.versions ?? []" [result]="diffResult()" [status]="diffStatus()"
+  (compare)="onDiffSubmit($event)" (close)="showDiffModal.set(false)" />
+}
+
+@if (showMigrateModal()) {
+<pd-migrate-modal [versions]="detail()?.versions ?? []" [defaultTargetVersion]="detail()?.latestVersion"
+  [status]="migrationStatus()" (submit)="onMigrateSubmit($event)" (close)="showMigrateModal.set(false)" />
+}
+
+@if (viewingVersion(); as v) {
+<pd-version-viewer-modal [version]="v" [xml]="getViewingXml()" [loading]="versionXmlStatus() === 'loading'"
+  (close)="viewingVersion.set(null)" />
+}
+
+@if (showJobProgressModal() && activeJobId(); as jid) {
+<app-background-job-progress-modal [jobId]="jid" (close)="onCloseJobProgress()">
+</app-background-job-progress-modal>
+}

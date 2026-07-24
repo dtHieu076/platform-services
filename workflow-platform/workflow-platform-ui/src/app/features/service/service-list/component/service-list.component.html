@@ -1,0 +1,329 @@
+﻿<div class="services-container">
+  <header class="page-header">
+    <div class="header-text">
+      <h1 class="page-title">Microservices Integration</h1>
+      <p class="page-subtitle">Centralized catalog for connected satellite services, rate-limiting, and credentials</p>
+    </div>
+    <button (click)="openRegisterModal()" class="btn btn-primary">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <path d="M12 4v16m8-8H4" />
+      </svg>
+      Register Service
+    </button>
+  </header>
+
+  <!-- Filter card -->
+  <div class="table-card filter-card">
+    <div class="filter-grid">
+      <div class="form-field">
+        <label class="field-label">Search</label>
+        <input type="text" class="field-input" placeholder="Search by name, ID..." [ngModel]="searchTerm()"
+          (ngModelChange)="searchTerm.set($event); onFilterChange()" />
+      </div>
+      <div class="form-field">
+        <label class="field-label">Owner Team</label>
+        <select class="field-select" [ngModel]="teamFilter()"
+          (ngModelChange)="teamFilter.set($event); onFilterChange()">
+          <option value="">All Teams</option>
+          @for (team of cache.teams(); track team.id) {
+          <option [value]="team.id">{{ team.displayName || team.name }}</option>
+          }
+        </select>
+      </div>
+      <div class="form-field">
+        <label class="field-label">Status</label>
+        <select class="field-select" [ngModel]="statusFilter()"
+          (ngModelChange)="statusFilter.set($event); onFilterChange()">
+          <option value="">All Statuses</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+          <option value="suspended">Suspended</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label class="field-label">Connectivity</label>
+        <select class="field-select" [ngModel]="connectionFilter()"
+          (ngModelChange)="connectionFilter.set($event); onFilterChange()">
+          <option value="">All Connections</option>
+          <option value="online">Online</option>
+          <option value="offline">Offline</option>
+        </select>
+      </div>
+    </div>
+    <div class="filter-actions">
+      <button (click)="onResetFilters()" class="btn btn-secondary">Reset</button>
+      <button (click)="onSearch()" class="btn btn-primary">Apply Filters</button>
+    </div>
+  </div>
+
+  <!-- Loading skeleton -->
+  @if (status() === 'loading') {
+  <div class="table-card">
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th style="width: 40px;"></th>
+            <th>Service</th>
+            <th>Owner Team</th>
+            <th>Comm Mode</th>
+            <th>Last Heartbeat</th>
+            <th>Active Workers</th>
+            <th>Status</th>
+            <th>Connectivity</th>
+            <th class="text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of [1, 2, 3, 4, 5]; track row) {
+          <tr class="skeleton-row">
+            <td>
+              <div class="skeleton-block" style="width: 20px; height: 20px;"></div>
+            </td>
+            <td>
+              <div class="skeleton-block" style="width: 150px; height: 16px; margin-bottom: 6px;"></div>
+              <div class="skeleton-block" style="width: 80px; height: 12px;"></div>
+            </td>
+            <td>
+              <div class="skeleton-block" style="width: 100px; height: 16px;"></div>
+            </td>
+            <td>
+              <div class="skeleton-block" style="width: 80px; height: 16px;"></div>
+            </td>
+            <td>
+              <div class="skeleton-block" style="width: 110px; height: 16px;"></div>
+            </td>
+            <td>
+              <div class="skeleton-block" style="width: 40px; height: 16px;"></div>
+            </td>
+            <td>
+              <div class="skeleton-block" style="width: 60px; height: 20px; border-radius: 12px;"></div>
+            </td>
+            <td>
+              <div class="skeleton-block" style="width: 60px; height: 20px; border-radius: 12px;"></div>
+            </td>
+            <td>
+              <div class="skeleton-block float-right" style="width: 60px; height: 16px;"></div>
+            </td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+  }
+
+  <!-- Empty state -->
+  @if (status() === 'succeeded' && services().length === 0) {
+  <div class="empty-state">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path
+        d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01" />
+    </svg>
+    <h3>No Services Registered</h3>
+    <p>Configure and connect your first satellite service instance to process BPMN tasks</p>
+    <button (click)="openRegisterModal()" class="btn btn-primary">Register Service Now</button>
+  </div>
+  }
+
+  <!-- Data table -->
+  @if (status() === 'succeeded' && services().length > 0) {
+  <div class="table-card">
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th style="width: 40px;">
+              <input type="checkbox" (change)="toggleSelectAll($event)"
+                [checked]="selectedServiceIds().size === services().length" />
+            </th>
+            <th>Service</th>
+            <th>Owner Team</th>
+            <th>Comm Mode</th>
+            <th>Last Heartbeat</th>
+            <th>Active Workers</th>
+            <th>Status</th>
+            <th>Connectivity</th>
+            <th class="text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (srv of services(); track srv.id) {
+          <tr>
+            <td>
+              <input type="checkbox" (change)="toggleSelectService(srv.id!)"
+                [checked]="selectedServiceIds().has(srv.id!)" />
+            </td>
+            <td>
+              <div class="service-identity">
+                <span class="service-name">{{ srv.displayName }}</span>
+                <span class="service-id">{{ srv.name }}</span>
+              </div>
+            </td>
+            <td>{{ getTeamName(srv.ownerTeamId!) }}</td>
+            <td><span class="badge-comm-mode">{{ srv.communicationMode }}</span></td>
+            <td>{{ srv.lastHeartbeatAt ? (srv.lastHeartbeatAt | dateRelative) : '—' }}</td>
+            <td>{{ srv.activeWorkersCount || 0 }}</td>
+            <td>
+              <span class="status-badge" [class]="'status-badge-' + srv.status">
+                {{ srv.status }}
+              </span>
+            </td>
+            <td>
+              <span class="conn-badge" [class]="srv.connectionStatus">
+                {{ srv.connectionStatus === 'online' ? '● Online' : '○ Offline' }}
+              </span>
+            </td>
+            <td class="text-right">
+              <a [routerLink]="['/services', srv.id]" class="link-action">Manage →</a>
+            </td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (pagination(); as p) {
+    <div class="pagination-footer">
+      <span class="pagination-info">
+        Showing page {{ p.page }} of {{ p.totalPages }} · {{ p.totalItems }} elements total
+      </span>
+      <div class="pagination-buttons">
+        <button class="btn btn-secondary btn-sm" [disabled]="p.page! <= 1"
+          (click)="onPageChange(p.page! - 1)">Previous</button>
+        <button class="btn btn-secondary" [disabled]="p.page! >= p.totalPages!"
+          (click)="onPageChange(p.page! + 1)">Next</button>
+      </div>
+    </div>
+    }
+  </div>
+  }
+
+  <!-- Bulk action bar -->
+  @if (selectedServiceIds().size > 0) {
+  <div class="bulk-action-bar">
+    <span>{{ selectedServiceIds().size }} services selected</span>
+    <div class="bulk-buttons">
+      <button (click)="openBulkSuspendModal()" class="btn btn-secondary" style="color: var(--color-warning);">
+        Suspend Selected
+      </button>
+    </div>
+  </div>
+  }
+</div>
+
+<!-- Register Modal -->
+@if (showRegisterModal()) {
+<div class="modal-overlay" (click)="closeRegisterModal()">
+  <div class="modal modal-lg" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2>Register Microservice</h2>
+      <button (click)="closeRegisterModal()" class="modal-close">×</button>
+    </div>
+    <form [formGroup]="serviceForm" (ngSubmit)="onRegisterSubmit()" class="modal-body">
+      <div class="form-grid">
+        <div class="form-field">
+          <label class="field-label">Service ID <span class="required">*</span></label>
+          <input type="text" formControlName="name" class="field-input" placeholder="e.g. payment-service"
+            (input)="onIdInput($event)" />
+          @if (isCheckingId()) {
+          <span class="form-indicator text-gray-500">Checking availability...</span>
+          }
+          @if (isIdUnique() === true) {
+          <span class="form-indicator text-success">✅ ID Available</span>
+          }
+          @if (isIdUnique() === false) {
+          <span class="form-indicator text-error">❌ Service ID already exists</span>
+          }
+          @if (serviceForm.get('name')?.touched && serviceForm.get('name')?.errors?.['pattern']) {
+          <span class="form-indicator text-error">Only lowercase alphanumeric, hyphens, and underscores allowed</span>
+          }
+        </div>
+        <div class="form-field">
+          <label class="field-label">Display Name <span class="required">*</span></label>
+          <input type="text" formControlName="displayName" class="field-input" placeholder="e.g. Payment Processor" />
+        </div>
+        <div class="form-field full-width">
+          <label class="field-label">Description</label>
+          <textarea formControlName="description" class="field-textarea"
+            placeholder="Describe the purpose of this service..."></textarea>
+        </div>
+        <div class="form-field">
+          <label class="field-label">Owner Team <span class="required">*</span></label>
+          <select formControlName="ownerTeamId" class="field-select">
+            <option value="">Select owner team...</option>
+            @for (team of cache.teams(); track team.id) {
+            <option [value]="team.id">{{ team.displayName || team.name }}</option>
+            }
+          </select>
+        </div>
+        <div class="form-field">
+          <label class="field-label">Communication Mode <span class="required">*</span></label>
+          <select formControlName="communicationMode" class="field-select">
+            <option value="rest_polling">REST Polling (Pull)</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label class="field-label">Concurrency Limit <span class="required">*</span></label>
+          <input type="number" formControlName="maxConcurrentTasks" class="field-input" />
+        </div>
+        <div class="form-field">
+          <label class="field-label">Max Tasks/Second <span class="required">*</span></label>
+          <input type="number" formControlName="maxTasksPerSecond" class="field-input" step="0.1" />
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" (click)="closeRegisterModal()" class="btn btn-secondary">Cancel</button>
+        <button type="submit" class="btn btn-primary"
+          [disabled]="serviceForm.invalid || isIdUnique() === false">Register</button>
+      </div>
+    </form>
+  </div>
+</div>
+}
+
+<!-- Bulk Suspend Modal -->
+@if (showBulkSuspendModal()) {
+<div class="modal-overlay" (click)="showBulkSuspendModal.set(false)">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2 style="color: var(--color-warning);">⚠️ Suspend Services</h2>
+      <button (click)="showBulkSuspendModal.set(false)" class="modal-close">×</button>
+    </div>
+    <form [formGroup]="bulkSuspendForm" (ngSubmit)="onBulkSuspendSubmit()" class="modal-body">
+      <p class="modal-alert-text">
+        Bạn đang tạm ngưng {{ selectedServiceIds().size }} dịch vụ sau. New job dispatches sẽ dừng ngay lập tức:
+      </p>
+
+      <ul style="max-height:120px; overflow-y:auto; background:var(--color-gray-50);
+                   border:1px solid var(--color-gray-200); border-radius:8px;
+                   padding:10px 16px; margin:0 0 16px 0; list-style-type: disc;">
+        @for (s of services(); track s.id) {
+        @if (selectedServiceIds().has(s.id!)) {
+        <li style="font-size:13px; font-weight:600; color: var(--color-gray-800);">
+          {{ s.displayName }} (<code>{{ s.name }}</code>)
+        </li>
+        }
+        }
+      </ul>
+
+      <div class="form-field">
+        <label class="field-label">Lý do tạm ngưng <span class="required">*</span></label>
+        <textarea formControlName="reason" class="field-textarea" placeholder="Tối thiểu 10 ký tự..."></textarea>
+      </div>
+      <div class="form-field" style="margin-top: 12px;">
+        <label class="checkbox-label">
+          <input type="checkbox" formControlName="confirm" />
+          <span>Tôi hiểu hậu quả của thao tác ngưng điều phối này</span>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button type="button" (click)="showBulkSuspendModal.set(false)" class="btn btn-secondary">Cancel</button>
+        <button type="submit" [disabled]="bulkSuspendForm.invalid" class="btn btn-primary"
+          style="background: var(--color-warning); border-color: var(--color-warning);">
+          Confirm Suspension
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+}

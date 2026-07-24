@@ -8,7 +8,8 @@ import { TemplateActions } from '../store/templates.actions';
 import { templatesFeature } from '../store/templates.reducer';
 import { TenantActions } from '../../tenants/store/tenants.actions';
 import { tenantsFeature } from '../../tenants/store/tenants.reducer';
-import { OutputFormat } from '../../shared/types/template.model';
+import { OutputFormat, ReportTemplate } from '../../shared/types/template.model';
+import { TemplatesService } from '../services/templates.service';
 
 @Component({
   selector: 'app-templates',
@@ -19,6 +20,7 @@ import { OutputFormat } from '../../shared/types/template.model';
 export class TemplatesComponent implements OnInit {
   private store = inject(Store);
   private sanitizer = inject(DomSanitizer);
+  private templatesService = inject(TemplatesService);
 
   templates$ = this.store.select(templatesFeature.selectTemplates);
   status$ = this.store.select(templatesFeature.selectStatus);
@@ -27,6 +29,8 @@ export class TemplatesComponent implements OnInit {
 
   isUploadModalOpen = signal(false);
   isTestRenderModalOpen = signal(false);
+
+  currentTemplate = signal<ReportTemplate | null>(null);
 
   tenantId = '';
   selectedFile: File | null = null;
@@ -52,6 +56,20 @@ export class TemplatesComponent implements OnInit {
 
   closeUploadModal(): void { this.isUploadModalOpen.set(false); }
 
+  openTestRender(template: ReportTemplate): void {
+    this.currentTemplate.set(template);
+    this.testTemplateId = template.id;
+    this.previewUrl.set(null);
+    this.isTestRenderModalOpen.set(true);
+
+    if (template.outputFormatsSupported && template.outputFormatsSupported.length > 0) {
+      this.testFormat = template.outputFormatsSupported[0];
+    } else {
+      this.testFormat = 'PDF';
+    }
+  }
+
+  closeTestRender(): void { this.isTestRenderModalOpen.set(false); }
   onFileSelected(event: any): void {
     const file = event.target.files[0];
     if (file) this.selectedFile = file;
@@ -76,28 +94,44 @@ export class TemplatesComponent implements OnInit {
     }
   }
 
-  openTestRender(templateId: string): void {
-    this.testTemplateId = templateId;
-    this.previewUrl.set(null);
-    this.isTestRenderModalOpen.set(true);
+  // BỔ SUNG: Hàm xử lý kích hoạt xóa mẫu JRXML trực tiếp từ bảng giao diện
+  onDeleteTemplate(id: string): void {
+    if (confirm('Bạn chắc chắn muốn xóa vĩnh viễn mẫu thiết kế báo cáo (JRXML) này chứ? Mọi định nghĩa báo cáo tham chiếu tới mẫu này có thể gặp lỗi.')) {
+      this.store.dispatch(TemplateActions.deleteTemplate({ id }));
+    }
   }
 
-  closeTestRender(): void { this.isTestRenderModalOpen.set(false); }
-
-  submitTestRender(): void {
+  submitTestRender(triggerDownload: boolean = false): void {
     try {
       const parsedData = JSON.parse(this.sampleDataJson);
-      this.store.dispatch(TemplateActions.testRender({
-        id: this.testTemplateId,
-        sampleData: parsedData,
-        outputFormat: this.testFormat
-      }));
-      setTimeout(() => {
-        const safeUrl = this.sanitizer.bypassSecurityTrustResourceUrl('https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf');
-        this.previewUrl.set(safeUrl);
-      }, 500);
+
+      console.log(`[DIAGNOSTIC] submitTestRender gọi với triggerDownload = ${triggerDownload}`);
+
+      this.templatesService.testRender(this.testTemplateId, parsedData, this.testFormat).subscribe({
+        next: (res) => {
+          const safeUrl = this.sanitizer.bypassSecurityTrustResourceUrl(res.previewUrl);
+          this.previewUrl.set(safeUrl);
+
+          console.log(`[DIAGNOSTIC] Đã nhận phản hồi API. Trạng thái triggerDownload hiện tại = ${triggerDownload}`);
+
+          if (triggerDownload) {
+            console.log(`[DIAGNOSTIC] Kích hoạt tải tệp tin xuống máy qua giả lập thẻ <a>`);
+
+            const link = document.createElement('a');
+            link.href = res.previewUrl;
+            link.target = '_blank';
+            link.setAttribute('download', `preview-${this.testTemplateId}.${this.testFormat.toLowerCase()}`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+          }
+        },
+        error: (err) => {
+          alert('Lỗi biên dịch hoặc kết xuất từ Backend: ' + (err.message || 'Engine Error'));
+        }
+      });
     } catch (e) {
-      alert('Dá»¯ liá»‡u máº«u JSON khÃ´ng Ä‘Ãºng Ä‘á»‹nh dáº¡ng!');
+      alert('Dữ liệu mẫu JSON không đúng định dạng!');
     }
   }
 }

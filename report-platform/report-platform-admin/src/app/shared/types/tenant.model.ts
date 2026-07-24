@@ -1,4 +1,6 @@
-﻿export type TenantStatus = 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED';
+﻿// Path: report-platform-admin/src/app/shared/types/tenant.model.ts
+
+export type TenantStatus = 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED';
 
 export interface Tenant {
   id: string;
@@ -6,6 +8,12 @@ export interface Tenant {
   name: string;
   description?: string;
   status: TenantStatus;
+
+  requestRateLimitPerMin?: number;
+  maxConcurrentJobs?: number;
+  maxJobsPerDay?: number;
+  s3Bucket?: string;
+
   createdAt: string;
   updatedAt: string;
 }

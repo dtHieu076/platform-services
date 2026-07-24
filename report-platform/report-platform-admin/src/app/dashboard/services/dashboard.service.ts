@@ -1,4 +1,5 @@
-﻿// dashboard.service.ts
+import { environment } from '../../../environments/environment';
+// dashboard.service.ts
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
@@ -16,10 +17,12 @@ interface DashboardSummaryPayload {
 })
 export class DashboardService {
     private http = inject(HttpClient);
+    private apiUrl = environment.apiUrl;
 
     getDashboardData(): Observable<DashboardSummaryPayload> {
-        return this.http.get<ApiResponse<DashboardSummaryPayload>>('/api/v1/admin/dashboard-summary').pipe(
+        return this.http.get<ApiResponse<DashboardSummaryPayload>>(`${this.apiUrl}/api/v1/admin/dashboard-summary`).pipe(
             map(res => res.data)
         );
     }
 }
+

@@ -1,0 +1,419 @@
+﻿<div class="history-container">
+  <!-- ============ Loading metadata ============ -->
+  @if (metaStatus() === 'loading' && !instanceMeta()) {
+  <div class="loading-state">
+    <div class="spinner"></div>
+    <p>Đang tải lịch sử thực thi...</p>
+  </div>
+  }
+
+  <!-- ============ Error metadata ============ -->
+  @if (metaStatus() === 'failed' && !instanceMeta()) {
+  <div class="error-banner">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M12 9v2m0 4h.01" />
+    </svg>
+    <div>
+      <strong>Không tải được lịch sử</strong>
+      <p class="error-text">{{ metaError()?.message || 'Vui lòng thử lại' }}</p>
+    </div>
+  </div>
+  }
+
+  <!-- ============ Content ============ -->
+  @if (instanceMeta(); as h) {
+  <!-- Breadcrumb -->
+  <div class="breadcrumb">
+    <a [routerLink]="['/process-instances', instanceId()]" class="link-action">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M15 19l-7-7 7-7" />
+      </svg>
+      Quay lại chi tiết instance
+    </a>
+  </div>
+
+  <!-- Header -->
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Lịch sử thực thi</h1>
+      <p class="page-subtitle">
+        <code>{{ h.processKey }}</code>
+        @if (h.businessKey) {
+        <span class="separator">·</span>
+        <span>Business Key: <strong>{{ h.businessKey }}</strong></span>
+        }
+        <span class="separator">·</span>
+        <span class="status-badge" [class]="'status-badge-' + statusVariant(h.status || '')">
+          {{ instanceStatusLabel(h.status || '') }}
+        </span>
+      </p>
+    </div>
+  </div>
+
+  <!-- Filter chip -->
+  <div class="filter-tabs">
+    <button class="filter-btn" [class.active]="activeFilter() === 'all'" (click)="setFilter('all')">
+      Tất cả
+    </button>
+    <button class="filter-btn" [class.active]="activeFilter() === 'elements'" (click)="setFilter('elements')">
+      Elements ({{ counts().elements }})
+    </button>
+    <button class="filter-btn" [class.active]="activeFilter() === 'variables'" (click)="setFilter('variables')">
+      Variables ({{ counts().variables }})
+    </button>
+    <button class="filter-btn" [class.active]="activeFilter() === 'incidents'" (click)="setFilter('incidents')">
+      Incidents ({{ counts().incidents }})
+    </button>
+    <button class="filter-btn" [class.active]="activeFilter() === 'admin'" (click)="setFilter('admin')">
+      Admin Actions ({{ counts().admin }})
+    </button>
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- Timeline container -->
+  <!-- ============================================================ -->
+  <div class="timeline-container">
+    <!-- ========== Element History ========== -->
+    @if (showSection('elements')) {
+    <div class="timeline-section">
+      <div class="section-heading">
+        <div class="section-icon el-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2" />
+          </svg>
+        </div>
+        <div>
+          <h3>Lịch sử Element</h3>
+          <span class="section-count">{{ counts().elements }} bước đã thực thi</span>
+        </div>
+      </div>
+
+      @if (sectionStatus('elements') === 'loading') {
+      <div class="section-loading">
+        <div class="spinner-sm"></div>
+        <span>Đang tải...</span>
+      </div>
+      } @else if (sectionStatus('elements') === 'failed') {
+      <div class="section-error">
+        <p class="error-text">
+          {{ sectionError('elements')?.message || 'Không tải được dữ liệu' }}
+        </p>
+        <button (click)="retrySection('elements')" class="btn btn-secondary btn-sm">
+          Thử lại
+        </button>
+      </div>
+      } @else if (!elementsSection()?.items?.length) {
+      <div class="empty-mini">Không có dữ liệu</div>
+      } @else {
+      <div class="timeline-list">
+        @for (el of elementsSection()?.items; track el.elementInstanceKey) {
+        <div class="timeline-item">
+          <div class="timeline-dot" [class]="'dot-' + statusVariant(el.state || '')"></div>
+          <div class="timeline-content">
+            <div class="timeline-header">
+              <span class="badge badge-info">{{ el.elementType }}</span>
+              <span class="status-badge" [class]="'status-badge-' + statusVariant(el.state || '')">
+                {{ el.state }}
+              </span>
+              <span class="timeline-time">{{ el.enteredAt | dateRelative }}</span>
+            </div>
+            <div class="timeline-title">
+              {{ el.elementName || el.elementId }}
+            </div>
+            <div class="timeline-meta">
+              <code class="mono">{{ el.elementId }}</code>
+              @if (el.assigneeServiceName) {
+              · Xử lý bởi: <strong>{{ el.assigneeServiceName }}</strong>
+              } @if (el.exitedAt) {
+              · Kết thúc: {{ el.exitedAt | dateRelative }}
+              }
+            </div>
+          </div>
+        </div>
+        }
+      </div>
+
+      <!-- Pagination cho Element History -->
+      @if (sectionPageInfo('elements'); as p) {
+      <div class="section-pagination">
+        <div class="pagination-info">
+          Hiển thị {{ ((p.page ?? 1) - 1) * (p.pageSize ?? 20) + 1 }}-{{
+          Math.min((p.page ?? 1) * (p.pageSize ?? 20), p.totalItems ?? 0)
+          }}
+          / {{ p.totalItems ?? 0 }} element
+        </div>
+        <div class="pagination-controls">
+          <button class="btn btn-secondary btn-sm" [disabled]="(p.page ?? 1) <= 1"
+            (click)="onChangeSectionPage('elements', (p.page ?? 1) - 1)">
+            ← Trước
+          </button>
+          <button class="btn btn-secondary btn-sm" [disabled]="(p.page ?? 1) >= (p.totalPages ?? 1)"
+            (click)="onChangeSectionPage('elements', (p.page ?? 1) + 1)">
+            Sau →
+          </button>
+        </div>
+      </div>
+      } }
+    </div>
+    }
+
+    <!-- ========== Variable History ========== -->
+    @if (showSection('variables')) {
+    <div class="timeline-section">
+      <div class="section-heading">
+        <div class="section-icon var-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path
+              d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+        </div>
+        <div>
+          <h3>Lịch sử Biến</h3>
+          <span class="section-count">{{ counts().variables }} thay đổi</span>
+        </div>
+      </div>
+
+      @if (sectionStatus('variables') === 'loading') {
+      <div class="section-loading">
+        <div class="spinner-sm"></div>
+        <span>Đang tải...</span>
+      </div>
+      } @else if (sectionStatus('variables') === 'failed') {
+      <div class="section-error">
+        <p class="error-text">
+          {{ sectionError('variables')?.message || 'Không tải được dữ liệu' }}
+        </p>
+        <button (click)="retrySection('variables')" class="btn btn-secondary btn-sm">
+          Thử lại
+        </button>
+      </div>
+      } @else if (!variablesSection()?.items?.length) {
+      <div class="empty-mini">Không có thay đổi biến nào được ghi nhận</div>
+      } @else {
+      <div class="timeline-list">
+        @for (v of variablesSection()?.items; track $index) {
+        <div class="timeline-item">
+          <div class="timeline-dot dot-info"></div>
+          <div class="timeline-content">
+            <div class="timeline-header">
+              <code class="mono">{{ v.variableName }}</code>
+              <span class="timeline-time">{{ v.changedAt | dateRelative }}</span>
+            </div>
+            <div class="var-diff">
+              <span class="var-old">{{ formatValue(v.oldValue) }}</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="arrow-icon">
+                <path d="M5 12h14M12 5l7 7-7 7" />
+              </svg>
+              <span class="var-new">{{ formatValue(v.newValue) }}</span>
+            </div>
+            <div class="timeline-meta">
+              Bởi <strong>{{ v.changedBy || 'System' }}</strong>
+              @if (v.changeReason) {
+              · Lý do: <em>{{ v.changeReason }}</em>
+              }
+            </div>
+          </div>
+        </div>
+        }
+      </div>
+
+      @if (sectionPageInfo('variables'); as p) {
+      <div class="section-pagination">
+        <div class="pagination-info">
+          Hiển thị {{ ((p.page ?? 1) - 1) * (p.pageSize ?? 20) + 1 }}-{{
+          Math.min((p.page ?? 1) * (p.pageSize ?? 20), p.totalItems ?? 0)
+          }}
+          / {{ p.totalItems ?? 0 }} thay đổi
+        </div>
+        <div class="pagination-controls">
+          <button class="btn btn-secondary btn-sm" [disabled]="(p.page ?? 1) <= 1"
+            (click)="onChangeSectionPage('variables', (p.page ?? 1) - 1)">
+            ← Trước
+          </button>
+          <button class="btn btn-secondary btn-sm" [disabled]="(p.page ?? 1) >= (p.totalPages ?? 1)"
+            (click)="onChangeSectionPage('variables', (p.page ?? 1) + 1)">
+            Sau →
+          </button>
+        </div>
+      </div>
+      } }
+    </div>
+    }
+
+    <!-- ========== Incident History ========== -->
+    @if (showSection('incidents')) {
+    <div class="timeline-section">
+      <div class="section-heading">
+        <div class="section-icon inc-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 9v2m0 4h.01M12 3a9 9 0 100 18 9 9 0 000-18z" />
+          </svg>
+        </div>
+        <div>
+          <h3>Lịch sử Sự cố</h3>
+          <span class="section-count">{{ counts().incidents }} sự cố đã ghi nhận</span>
+        </div>
+      </div>
+
+      @if (sectionStatus('incidents') === 'loading') {
+      <div class="section-loading">
+        <div class="spinner-sm"></div>
+        <span>Đang tải...</span>
+      </div>
+      } @else if (sectionStatus('incidents') === 'failed') {
+      <div class="section-error">
+        <p class="error-text">
+          {{ sectionError('incidents')?.message || 'Không tải được dữ liệu' }}
+        </p>
+        <button (click)="retrySection('incidents')" class="btn btn-secondary btn-sm">
+          Thử lại
+        </button>
+      </div>
+      } @else if (!incidentsSection()?.items?.length) {
+      <div class="empty-mini">Không có sự cố nào</div>
+      } @else {
+      <div class="timeline-list">
+        @for (inc of incidentsSection()?.items; track inc.incidentId) {
+        <div class="timeline-item">
+          <div class="timeline-dot" [class]="'dot-' + statusVariant(inc.status || '')"></div>
+          <div class="timeline-content">
+            <div class="timeline-header">
+              <span class="badge badge-danger">{{ inc.incidentType }}</span>
+              <span class="status-badge" [class]="'status-badge-' + statusVariant(inc.status || '')">
+                {{ inc.status }}
+              </span>
+              @if (inc.retryAttempts && inc.retryAttempts > 0) {
+              <span class="badge badge-info">Retry: {{ inc.retryAttempts }}</span>
+              }
+            </div>
+            <div class="incident-msg-history">{{ inc.incidentMessage }}</div>
+            @if (inc.resolvedAt) {
+            <div class="timeline-meta">
+              Resolved {{ inc.resolvedAt | dateRelative }}
+              @if (inc.resolutionNote) {
+              · <em>{{ inc.resolutionNote }}</em>
+              }
+            </div>
+            }
+            <a [routerLink]="['/incidents', inc.incidentId]" class="link-action sm-link">
+              Xem chi tiết →
+            </a>
+          </div>
+        </div>
+        }
+      </div>
+
+      @if (sectionPageInfo('incidents'); as p) {
+      <div class="section-pagination">
+        <div class="pagination-info">
+          Hiển thị {{ ((p.page ?? 1) - 1) * (p.pageSize ?? 20) + 1 }}-{{
+          Math.min((p.page ?? 1) * (p.pageSize ?? 20), p.totalItems ?? 0)
+          }}
+          / {{ p.totalItems ?? 0 }} sự cố
+        </div>
+        <div class="pagination-controls">
+          <button class="btn btn-secondary btn-sm" [disabled]="(p.page ?? 1) <= 1"
+            (click)="onChangeSectionPage('incidents', (p.page ?? 1) - 1)">
+            ← Trước
+          </button>
+          <button class="btn btn-secondary btn-sm" [disabled]="(p.page ?? 1) >= (p.totalPages ?? 1)"
+            (click)="onChangeSectionPage('incidents', (p.page ?? 1) + 1)">
+            Sau →
+          </button>
+        </div>
+      </div>
+      } }
+    </div>
+    }
+
+    <!-- ========== Admin Actions (audit_logs + token_moves) ========== -->
+    @if (showSection('admin')) {
+    <div class="timeline-section">
+      <div class="section-heading">
+        <div class="section-icon admin-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 12l2 2 4-4M12 3a9 9 0 100 18 9 9 0 000-18z" />
+          </svg>
+        </div>
+        <div>
+          <h3>Hành động can thiệp của Admin</h3>
+          <span class="section-count">
+            {{ counts().admin }} hành động (bao gồm cả di chuyển token)
+          </span>
+        </div>
+      </div>
+
+      @if (sectionStatus('admin') === 'loading') {
+      <div class="section-loading">
+        <div class="spinner-sm"></div>
+        <span>Đang tải...</span>
+      </div>
+      } @else if (sectionStatus('admin') === 'failed') {
+      <div class="section-error">
+        <p class="error-text">
+          {{ sectionError('admin')?.message || 'Không tải được dữ liệu' }}
+        </p>
+        <button (click)="retrySection('admin')" class="btn btn-secondary btn-sm">
+          Thử lại
+        </button>
+      </div>
+      } @else if (!mergedAdminActions()?.length) {
+      <div class="empty-mini">Không có hành động can thiệp nào</div>
+      } @else {
+      <div class="timeline-list">
+        @for (action of mergedAdminActions(); track $index) {
+        <div class="timeline-item">
+          <div class="timeline-dot dot-warning"></div>
+          <div class="timeline-content">
+            <div class="timeline-header">
+              <span class="badge badge-warning">{{ action.action }}</span>
+              <span class="timeline-time">{{ action.performedAt | dateRelative }}</span>
+            </div>
+            <div class="timeline-title">
+              {{ action.description || action.action }}
+            </div>
+            <div class="timeline-meta">
+              Bởi <strong>{{ action.performedBy || 'System' }}</strong>
+              @if (action.reason) {
+              · Lý do: <em>{{ action.reason }}</em>
+              }
+            </div>
+          </div>
+        </div>
+        }
+      </div>
+
+      <!-- Pagination chỉ áp dụng cho phần audit_logs. Token moves không phân trang. -->
+      @if (sectionPageInfo('admin'); as p) {
+      <div class="section-pagination">
+        <div class="pagination-info">
+          <span>
+            Admin logs: hiển thị {{
+            ((p.page ?? 1) - 1) * (p.pageSize ?? 20) + 1
+            }}-{{ Math.min((p.page ?? 1) * (p.pageSize ?? 20), p.totalItems ?? 0) }}
+            / {{ p.totalItems ?? 0 }}
+          </span>
+          @if ((tokenMovesSection()?.items?.length ?? 0) > 0) {
+          <span class="separator">·</span>
+          <span>
+            Token moves: {{ tokenMovesSection()?.items?.length }} (không phân trang)
+          </span>
+          }
+        </div>
+        <div class="pagination-controls">
+          <button class="btn btn-secondary btn-sm" [disabled]="(p.page ?? 1) <= 1"
+            (click)="onChangeSectionPage('admin', (p.page ?? 1) - 1)">
+            ← Trước
+          </button>
+          <button class="btn btn-secondary btn-sm" [disabled]="(p.page ?? 1) >= (p.totalPages ?? 1)"
+            (click)="onChangeSectionPage('admin', (p.page ?? 1) + 1)">
+            Sau →
+          </button>
+        </div>
+      </div>
+      } }
+    </div>
+    }
+  </div>
+  }
+</div>

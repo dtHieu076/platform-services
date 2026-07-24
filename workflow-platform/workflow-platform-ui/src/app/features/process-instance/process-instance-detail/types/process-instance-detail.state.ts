@@ -1,0 +1,169 @@
+﻿import {
+  ProcessInstanceDetailResponse,
+} from '../../../../core/api';
+import {
+  ProcessInstanceDetailTab,
+  ProcessInstanceSummary,
+  BpmnElementOption,
+} from '../store/process-instance-detail.action';
+
+// ============================================================================
+// Sub-state slices — tách rời theo từng loại action ghi
+// ============================================================================
+
+/** US-013: Load & Refresh Detail */
+export interface DetailLoadState {
+  status: 'idle' | 'loading' | 'succeeded' | 'failed';
+  detail: ProcessInstanceDetailResponse | null;
+  error: any | null;
+  currentId: string | null;
+  // Ghi nhớ lựa chọn include cho Refresh Detail dùng lại
+  includeVariables: boolean;
+  includeActiveElements: boolean;
+}
+
+/** US-020 MR: Auto-refresh Summary Polling */
+export interface SummaryPollingState {
+  polling: boolean;
+  intervalMs: number;
+  lastSummary: ProcessInstanceSummary | null;
+  lastError: any | null;
+  tabHidden: boolean;
+}
+
+/** US-019 MR: BPMN Diagram */
+export interface BpmnDiagramState {
+  status: 'idle' | 'loading' | 'succeeded' | 'failed';
+  xml: string | null;
+  error: any | null;
+  // US-019/S4: element được chọn/hover trên diagram
+  selectedElementId: string | null;
+  selectedElementName: string | null;
+}
+
+/** US-014: Suspend / Resume — chia sẻ chung 1 slot action */
+export interface SuspendResumeUiState {
+  actionStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
+  actionError: any | null;
+  lastAction: 'suspend' | 'resume' | null;
+}
+
+/** US-015: Terminate */
+export interface TerminateUiState {
+  modalOpen: boolean;
+  actionStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
+  actionError: any | null;
+}
+
+/** US-017: Update Variable */
+export interface UpdateVariableUiState {
+  modalOpen: boolean;
+  // Prefill khi mở từ link "Sửa" ở tab Biến
+  prefillVariableName: string | null;
+  prefillScopeElementInstanceKey: number | null;
+  prefillVariableType: string | null;
+
+  actionStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
+  actionError: any | null;
+}
+
+/** US-018: Move Token */
+export interface MoveTokenUiState {
+  modalOpen: boolean;
+  // Prefill từ trigger (bảng active elements hoặc BPMN diagram)
+  prefillFromElementInstanceKey: number | null;
+  prefillFromElementId: string | null;
+  prefillToElementId: string | null;
+
+  // US-018/S2 MỚI: dropdown target elements
+  targetElements: BpmnElementOption[];
+  targetElementsStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
+  targetElementsError: any | null;
+
+  actionStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
+  actionError: any | null;
+}
+
+// ============================================================================
+// ROOT STATE
+// ============================================================================
+
+export interface ProcessInstanceDetailState {
+  // US-013 MỚI: 5 tab (thêm 'diagram')
+  activeTab: ProcessInstanceDetailTab;
+
+  load: DetailLoadState;
+  summaryPolling: SummaryPollingState;
+  bpmn: BpmnDiagramState;
+
+  suspendResume: SuspendResumeUiState;
+  terminate: TerminateUiState;
+  updateVariable: UpdateVariableUiState;
+  moveToken: MoveTokenUiState;
+}
+
+// ============================================================================
+// INITIAL STATE
+// ============================================================================
+
+export const initialProcessInstanceDetailState: ProcessInstanceDetailState = {
+  activeTab: 'overview',
+
+  load: {
+    status: 'idle',
+    detail: null,
+    error: null,
+    currentId: null,
+    includeVariables: true,
+    includeActiveElements: true,
+  },
+
+  summaryPolling: {
+    polling: false,
+    intervalMs: 10_000,
+    lastSummary: null,
+    lastError: null,
+    tabHidden: false,
+  },
+
+  bpmn: {
+    status: 'idle',
+    xml: null,
+    error: null,
+    selectedElementId: null,
+    selectedElementName: null,
+  },
+
+  suspendResume: {
+    actionStatus: 'idle',
+    actionError: null,
+    lastAction: null,
+  },
+
+  terminate: {
+    modalOpen: false,
+    actionStatus: 'idle',
+    actionError: null,
+  },
+
+  updateVariable: {
+    modalOpen: false,
+    prefillVariableName: null,
+    prefillScopeElementInstanceKey: null,
+    prefillVariableType: null,
+    actionStatus: 'idle',
+    actionError: null,
+  },
+
+  moveToken: {
+    modalOpen: false,
+    prefillFromElementInstanceKey: null,
+    prefillFromElementId: null,
+    prefillToElementId: null,
+    targetElements: [],
+    targetElementsStatus: 'idle',
+    targetElementsError: null,
+    actionStatus: 'idle',
+    actionError: null,
+  },
+};

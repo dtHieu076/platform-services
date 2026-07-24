@@ -1,0 +1,13 @@
+@if (isLoggedIn()) {
+  <div class="layout-container">
+    <app-sidebar [title]="title()" (collapsedChange)="onSidebarCollapseChange($event)"></app-sidebar>
+    <main class="layout-content" [class.expanded]="sidebarCollapsed()">
+      <app-topbar></app-topbar>
+      <div class="content-wrapper">
+        <router-outlet></router-outlet>
+      </div>
+    </main>
+  </div>
+} @else {
+  <router-outlet></router-outlet>
+}

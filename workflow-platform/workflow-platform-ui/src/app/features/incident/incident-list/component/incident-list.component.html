@@ -1,0 +1,217 @@
+﻿<div class="incident-container">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Sự cố (Incident)</h1>
+      <p class="page-subtitle">Danh sách các lỗi phát sinh trong quá trình thực thi quy trình</p>
+    </div>
+    <div style="display: flex; gap: 8px;">
+      <button (click)="onRefresh()" class="btn btn-secondary">Làm mới</button>
+      <button (click)="openBulkRetryModal()" class="btn btn-primary">Retry hàng loạt</button>
+    </div>
+  </div>
+
+  <!-- Filter -->
+  <div class="table-card" style="padding: 16px; margin-bottom: 16px; display: flex; gap: 12px; flex-wrap: wrap;">
+    <div style="flex: 1; min-width: 240px;">
+      <input type="text" class="field-input" placeholder="Tìm theo process, topic, message..." [ngModel]="searchTerm()"
+        (ngModelChange)="searchTerm.set($event)" (keyup.enter)="onSearch()" />
+    </div>
+    <div style="min-width: 160px;">
+      <select class="field-select" [ngModel]="statusFilter()" (ngModelChange)="onStatusChange($event)">
+        <option value="open">🔴 Đang mở</option>
+        <option value="resolved">✅ Đã giải quyết</option>
+        <option value="">Tất cả</option>
+      </select>
+    </div>
+    <div style="min-width: 200px;">
+      <select class="field-select" [ngModel]="typeFilter()" (ngModelChange)="onTypeChange($event)">
+        <option value="">Tất cả loại lỗi</option>
+        <option value="JOB_NO_RETRIES">Hết retry</option>
+        <option value="IO_MAPPING_ERROR">Lỗi mapping</option>
+        <option value="UNHANDLED_ERROR_EVENT">Lỗi chưa xử lý</option>
+        <option value="CONDITION_ERROR">Lỗi điều kiện</option>
+      </select>
+    </div>
+    <button (click)="onSearch()" class="btn btn-primary">Tìm kiếm</button>
+  </div>
+
+  <!-- Bulk action async toast -->
+  @if (bulkActionJobId(); as jobId) {
+  <div class="state-card state-loading" style="margin-bottom: 16px;">
+    <div style="flex: 1;">
+      <p class="state-title">Đang xử lý retry hàng loạt (async)</p>
+      <p class="state-desc">
+        Background job: <code>{{ jobId }}</code>
+        @if (bulkActionJob(); as job) { · Trạng thái: {{ job.status }} }
+      </p>
+    </div>
+  </div>
+  }
+
+  @if (status() === 'loading') {
+  <div class="loading-state">
+    <div class="spinner"></div>
+    <p>Đang tải danh sách incident...</p>
+  </div>
+  }
+
+  @if (status() === 'succeeded' && items().length === 0) {
+  <div class="empty-state">
+    <h3>Không có incident nào</h3>
+    <p>Hệ thống đang chạy ổn định — không có sự cố phù hợp bộ lọc hiện tại</p>
+  </div>
+  }
+
+  @if (status() === 'succeeded' && items().length > 0) {
+  <div class="table-card">
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th style="width: 40px;">
+              <input type="checkbox" [checked]="selectedIds().length === items().length && items().length > 0"
+                (change)="selectedIds().length === items().length ? onClearSelection() : onSelectAll()" />
+            </th>
+            <th>Process</th>
+            <th>Topic / Element</th>
+            <th>Loại lỗi</th>
+            <th>Message</th>
+            <th>Retry</th>
+            <th>Trạng thái</th>
+            <th>Tạo lúc</th>
+            <th class="text-right">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of items(); track item.id) {
+          <tr>
+            <td>
+              <input type="checkbox" [checked]="isSelected(item.id!)" (change)="onToggleRow(item.id!)" />
+            </td>
+            <td>
+              <div style="font-size: 14px; font-weight: 600; color: #111827;">{{ item.processName }}</div>
+              <div style="font-size: 12px; color: #6b7280;">{{ item.processKey }}</div>
+            </td>
+            <td>
+              <div style="font-size: 14px;">{{ item.topicName || '—' }}</div>
+              <div style="font-size: 12px; color: #6b7280;">{{ item.elementName }}</div>
+            </td>
+            <td>
+              <span class="version-badge">{{ getIncidentTypeLabel(item.incidentType) }}</span>
+            </td>
+            <td>
+              <span style="font-size: 13px; color: #4b5563;">{{ item.incidentMessage }}</span>
+            </td>
+            <td>
+              <span style="font-size: 14px; font-weight: 600;">{{ item.retryAttempts || 0 }}</span>
+            </td>
+            <td>
+              @if (item.status === 'open') {
+              <span class="status-badge" style="background: #fee2e2; color: #991b1b;">🔴 Mở</span>
+              } @else {
+              <span class="status-badge" style="background: #d1fae5; color: #065f46;">✅ Đã xử lý</span>
+              }
+            </td>
+            <td>
+              <span style="font-size: 12px; color: #6b7280;">{{ item.createdAt | date:'dd/MM HH:mm' }}</span>
+            </td>
+            <td class="text-right">
+              <div style="display: inline-flex; gap: 4px;">
+                @if (item.status === 'open') {
+                <button class="btn btn-secondary" style="padding: 4px 10px; font-size: 12px;"
+                  [disabled]="getRowStatus(item.id!) === 'loading'" (click)="onQuickRetry(item.id!)">
+                  Retry
+                </button>
+                <button class="btn btn-secondary" style="padding: 4px 10px; font-size: 12px;"
+                  [disabled]="getRowStatus(item.id!) === 'loading'" (click)="openResolveModal(item.id!)">
+                  Resolve
+                </button>
+                }
+                <a [routerLink]="'/incidents/' + item.id" class="link-action">Chi tiết →</a>
+              </div>
+            </td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (pagination(); as p) {
+    <div
+      style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-top: 1px solid #e5e7eb;">
+      <span style="font-size: 13px; color: #6b7280;">
+        Trang {{ p.page }} / {{ p.totalPages }} · Tổng {{ p.totalItems }} incident
+      </span>
+      <div style="display: flex; gap: 8px;">
+        <button class="btn btn-secondary" [disabled]="p.page! <= 1" (click)="onPageChange(p.page! - 1)"
+          style="padding: 6px 14px; font-size: 13px;">← Trước</button>
+        <button class="btn btn-secondary" [disabled]="p.page! >= p.totalPages!" (click)="onPageChange(p.page! + 1)"
+          style="padding: 6px 14px; font-size: 13px;">Sau →</button>
+      </div>
+    </div>
+    }
+  </div>
+  }
+</div>
+
+<!-- Resolve Modal -->
+@if (showResolveModal()) {
+<div class="modal-overlay" (click)="closeResolveModal()">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2>Đánh dấu đã xử lý</h2>
+      <button (click)="closeResolveModal()" class="modal-close">×</button>
+    </div>
+    <form [formGroup]="resolveForm" (ngSubmit)="onSubmitResolve()" class="modal-body">
+      <div class="form-field">
+        <label class="field-label">Ghi chú lý do <span class="required">*</span></label>
+        <textarea formControlName="resolutionNote" rows="4" class="field-textarea"
+          placeholder="Mô tả cách bạn đã xử lý sự cố này..."></textarea>
+      </div>
+      <div class="modal-actions">
+        <button type="button" (click)="closeResolveModal()" class="btn btn-secondary">Hủy</button>
+        <button type="submit" [disabled]="resolveForm.invalid" class="btn btn-primary">Xác nhận</button>
+      </div>
+    </form>
+  </div>
+</div>
+}
+
+<!-- Bulk Retry Modal -->
+@if (showBulkRetryModal()) {
+<div class="modal-overlay" (click)="closeBulkRetryModal()">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2>Retry hàng loạt incident</h2>
+      <button (click)="closeBulkRetryModal()" class="modal-close">×</button>
+    </div>
+    <form [formGroup]="bulkForm" (ngSubmit)="onSubmitBulkRetry()" class="modal-body">
+      <p style="font-size: 13px; color: #6b7280; margin: 0 0 16px;">
+        Hệ thống sẽ retry tất cả incident đang khớp bộ lọc hiện tại.
+        Nếu số lượng &gt; 100, tác vụ sẽ chạy background async.
+      </p>
+      <div class="form-field">
+        <label class="field-label">Ghi chú (tùy chọn)</label>
+        <textarea formControlName="note" rows="3" class="field-textarea"
+          placeholder="Lý do retry hàng loạt..."></textarea>
+      </div>
+
+      @if (bulkActionStatus() === 'succeeded' && bulkActionResult()) {
+      <div class="state-card state-success" style="margin-top: 16px;">
+        <div style="flex: 1;">
+          <p class="state-title">Đã bắt đầu xử lý</p>
+          <p class="state-desc">Kết quả: {{ bulkActionResult() | json }}</p>
+        </div>
+      </div>
+      }
+
+      <div class="modal-actions">
+        <button type="button" (click)="closeBulkRetryModal()" class="btn btn-secondary">Đóng</button>
+        <button type="submit" [disabled]="bulkActionStatus() === 'loading'" class="btn btn-primary">
+          {{ bulkActionStatus() === 'loading' ? 'Đang xử lý...' : 'Bắt đầu retry' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+}

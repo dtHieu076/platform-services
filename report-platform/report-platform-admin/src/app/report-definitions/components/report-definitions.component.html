@@ -1,10 +1,19 @@
-﻿<div class="p-6 max-w-7xl mx-auto space-y-6" *transloco="let t">
+<div class="p-6 max-w-7xl mx-auto space-y-6" *transloco="let t">
   <header class="flex justify-between items-start border-b border-slate-100 pb-5">
-    <div>
-      <h1 class="text-2xl font-bold text-slate-800">{{ t('DEFINITIONS.TITLE') }}</h1>
-      <p class="text-sm text-slate-500 mt-1">{{ t('DEFINITIONS.SUBTITLE') }}</p>
+    <div class="flex items-center space-x-2">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-800 flex items-center gap-2">
+          {{ t('DEFINITIONS.TITLE') }}
+          <button (click)="openHelpDialog()" class="text-slate-400 hover:text-sky-500 transition-colors cursor-pointer"
+            [title]="t('DEFINITIONS.HELP_TITLE')">
+            <ng-icon name="heroQuestionMarkCircle" class="text-xl"></ng-icon>
+          </button>
+        </h1>
+        <p class="text-sm text-slate-500 mt-1">{{ t('DEFINITIONS.SUBTITLE') }}</p>
+      </div>
     </div>
-    <button (click)="openCreateModal()" class="px-4 py-2 bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold rounded-lg shadow cursor-pointer transition-colors">
+    <button (click)="openCreateModal()"
+      class="px-4 py-2 bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold rounded-lg shadow cursor-pointer transition-colors">
       {{ t('DEFINITIONS.CREATE_BTN') }}
     </button>
   </header>
@@ -17,7 +26,8 @@
     {{ error }}
   </div>
 
-  <div class="bg-white rounded-card shadow-sm border border-slate-100 overflow-hidden" *ngIf="(status$ | async) === 'success'">
+  <div class="bg-white rounded-card shadow-sm border border-slate-100 overflow-hidden"
+    *ngIf="(status$ | async) === 'success'">
     <table class="min-w-full divide-y divide-slate-200">
       <thead class="bg-slate-50">
         <tr class="text-left text-xs font-semibold uppercase text-slate-500">
@@ -31,112 +41,530 @@
         </tr>
       </thead>
       <tbody class="divide-y divide-slate-100 text-sm text-slate-700">
-        <tr *ngFor="let def of definitions$ | async">
-          <td class="py-3 px-4 font-semibold">{{ def.tenantCode }}</td>
-          <td class="py-3 px-4 font-mono font-bold text-brand-secondary">{{ def.reportCode }}</td>
-          <td class="py-3 px-4 font-mono">
-            v{{ def.currentActiveVersion?.versionNumber || 'N/A' }}
-          </td>
-          <td class="py-3 px-4">
-            <span class="px-2 py-0.5 text-xs font-medium rounded-full bg-slate-100 text-slate-700">
-              {{ def.currentActiveVersion?.templateComplexity || 'MEDIUM' }}
-            </span>
-          </td>
-          <td class="py-3 px-4 font-bold text-xs">{{ def.currentActiveVersion?.defaultOutputFormat || 'PDF' }}</td>
-          <td class="py-3 px-4">
-            <span class="px-2 py-1 text-xs rounded-full font-semibold"
-              [class.bg-green-100]="def.status === 'ACTIVE'" [class.text-status-success]="def.status === 'ACTIVE'"
-              [class.bg-slate-100]="def.status === 'INACTIVE'" [class.text-status-neutral]="def.status === 'INACTIVE'">
-              {{ def.status }}
-            </span>
-          </td>
-          <td class="py-3 px-4 text-right">
-            <button *ngIf="!def.currentActiveVersionId" (click)="onPublish(def.id, 'v-1')" class="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-700 text-xs font-semibold rounded cursor-pointer">
-              {{ t('DEFINITIONS.PUBLISH_DRAFT') }}
-            </button>
-          </td>
-        </tr>
+        <ng-container *ngFor="let def of definitions$ | async">
+          <!-- Parent Row: Displays main Report Definition -->
+          <tr class="hover:bg-slate-50/30 transition-colors">
+            <td class="py-3 px-4 font-semibold flex items-center">
+              <!-- Accordion Toggle Button (Expand/Collapse) -->
+              <button (click)="toggleRow(def.id)"
+                class="text-slate-400 hover:text-sky-500 font-bold transition-all cursor-pointer mr-2 select-none focus:outline-none">
+                {{ expandedRows()[def.id] ? '▼' : '►' }}
+              </button>
+              {{ def.tenantCode }}
+            </td>
+            <td class="py-3 px-4 font-mono font-bold text-brand-secondary">{{ def.reportCode }}</td>
+            <td class="py-3 px-4 font-mono">
+              v{{ def.currentActiveVersion?.versionNumber || 'N/A' }}
+            </td>
+            <td class="py-3 px-4">
+              <span class="px-2 py-0.5 text-xs font-medium rounded-full bg-slate-100 text-slate-700">
+                {{ def.currentActiveVersion?.templateComplexity || 'MEDIUM' }}
+              </span>
+            </td>
+            <td class="py-3 px-4 font-bold text-xs">{{ def.currentActiveVersion?.defaultOutputFormat || 'PDF' }}</td>
+            <td class="py-3 px-4">
+              <span class="px-2 py-1 text-xs rounded-full font-semibold" [class.bg-green-100]="def.status === 'ACTIVE'"
+                [class.text-status-success]="def.status === 'ACTIVE'" [class.bg-slate-100]="def.status === 'INACTIVE'"
+                [class.text-status-neutral]="def.status === 'INACTIVE'">
+                {{ def.status }}
+              </span>
+            </td>
+            <td class="py-3 px-4 text-right">
+              <!-- Displays Publish Draft button for the first version if no active version is available -->
+              <button *ngIf="!def.currentActiveVersionId && def.firstVersion"
+                (click)="onPublish(def.id, def.firstVersion.id)"
+                class="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-700 text-xs font-semibold rounded cursor-pointer transition-colors">
+                {{ t('DEFINITIONS.PUBLISH_DRAFT') }}
+              </button>
+            </td>
+          </tr>
+
+          <!-- Child Row: Sliding vertical accordion containing detailed Version History -->
+          <tr *ngIf="expandedRows()[def.id]" class="bg-slate-50/50 animate-in fade-in slide-in-from-top-1 duration-150">
+            <td colspan="7" class="py-3 px-6 border-l-2 border-sky-400">
+              <div class="space-y-3 p-4 bg-white rounded-lg border border-slate-100 shadow-sm">
+                <div class="flex justify-between items-center pb-1 border-b border-slate-100">
+                  <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                    {{ t('DEFINITIONS.VERSION_HISTORY') }}
+                  </h4>
+                  <!-- Nút bấm tạo phiên bản mới theo ngữ cảnh báo cáo cha -->
+                  <button (click)="openCreateVersionModal(def)"
+                    class="px-2.5 py-1 bg-sky-50 text-sky-600 hover:bg-sky-100 rounded text-xs font-bold transition-all cursor-pointer border border-sky-100">
+                    + {{ t('DEFINITIONS.ADD_VERSION_BTN') }}
+                  </button>
+                </div>
+
+                <!-- Loading Spinner for asynchronous version list retrieval -->
+                <div *ngIf="!versionsMap()[def.id]" class="text-center py-4">
+                  <div class="animate-spin rounded-full h-5 w-5 border-b-2 border-sky-500 inline-block"></div>
+                </div>
+
+                <!-- Nested sub-table detailing versions -->
+                <table *ngIf="versionsMap()[def.id]"
+                  class="min-w-full divide-y divide-slate-100 text-xs text-slate-600">
+                  <thead class="bg-slate-50">
+                    <tr class="text-left font-bold uppercase text-[10px] text-slate-400">
+                      <th class="py-2 px-3">{{ t('DEFINITIONS.VERSION') }}</th>
+                      <th class="py-2 px-3">{{ t('DEFINITIONS.COMPLEXITY') }}</th>
+                      <th class="py-2 px-3">{{ t('DEFINITIONS.DEFAULT_FORMAT') }}</th>
+                      <th class="py-2 px-3">{{ t('COMMON.STATUS') }}</th>
+                      <th class="py-2 px-3">{{ t('COMMON.CREATED_AT') }}</th>
+                      <th class="py-2 px-3 text-right">{{ t('COMMON.ACTIONS') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    <tr *ngFor="let ver of versionsMap()[def.id]" class="hover:bg-slate-50/50 transition-colors">
+                      <td class="py-2 px-3 font-mono font-bold text-sky-600">v{{ ver.versionNumber }}</td>
+                      <td class="py-2 px-3">
+                        <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold">
+                          {{ ver.templateComplexity }}
+                        </span>
+                      </td>
+                      <td class="py-2 px-3 font-semibold">{{ ver.defaultOutputFormat }}</td>
+                      <td class="py-2 px-3">
+                        <span class="px-2 py-0.5 rounded-full font-semibold border text-[10px]"
+                          [class.bg-green-50]="ver.status === 'ACTIVE'"
+                          [class.text-emerald-700]="ver.status === 'ACTIVE'"
+                          [class.border-emerald-100]="ver.status === 'ACTIVE'"
+                          [class.bg-slate-50]="ver.status === 'DEPRECATED'"
+                          [class.text-slate-500]="ver.status === 'DEPRECATED'"
+                          [class.border-slate-100]="ver.status === 'DEPRECATED'"
+                          [class.bg-amber-50]="ver.status === 'DRAFT'" [class.text-amber-700]="ver.status === 'DRAFT'"
+                          [class.border-amber-100]="ver.status === 'DRAFT'">
+                          {{ ver.status }}
+                        </span>
+                      </td>
+                      <td class="py-2 px-3 text-slate-400">
+                        {{ ver.publishedAt ? (ver.publishedAt | date:'medium') : t('DEFINITIONS.NOT_PUBLISHED') }}
+                      </td>
+                      <td class="py-2 px-3 text-right">
+                        <!-- Allow operators to promote any draft version to active state here -->
+                        <button *ngIf="ver.status === 'DRAFT'" (click)="onPublish(def.id, ver.id)"
+                          class="px-2 py-0.5 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-700 font-bold rounded cursor-pointer transition-colors text-[10px]">
+                          {{ t('DEFINITIONS.PUBLISH_DRAFT') }}
+                        </button>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </td>
+          </tr>
+        </ng-container>
       </tbody>
     </table>
   </div>
 
   <!-- Create Definition Modal -->
   <div *ngIf="isCreateModalOpen()" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-xl shadow-xl border border-slate-100 w-full max-w-2xl overflow-hidden">
+    <div
+      class="bg-white rounded-xl shadow-xl border border-slate-100 w-full max-w-3xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
       <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
         <h3 class="text-base font-bold text-slate-900">{{ t('DEFINITIONS.MODAL_CREATE_TITLE') }}</h3>
       </div>
-      <div class="p-6 space-y-4 max-h-[65vh] overflow-y-auto">
+      <div class="p-6 space-y-5 max-h-[70vh] overflow-y-auto">
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('TEMPLATES.OWNER_TENANT') }} *</label>
-            <select [(ngModel)]="tenantId" class="w-full px-3 py-2 border border-slate-200 bg-white rounded-lg text-sm">
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('TEMPLATES.OWNER_TENANT') }}
+              *</label>
+            <select [(ngModel)]="tenantId"
+              class="w-full px-3 py-2 border border-slate-200 bg-white rounded-lg text-sm focus:outline-none">
               <option value="" disabled selected>Select owner tenant</option>
               <option *ngFor="let t of tenants$ | async" [value]="t.id">{{ t.name }} ({{ t.tenantCode }})</option>
             </select>
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('DEFINITIONS.REPORT_CODE') }} *</label>
-            <input type="text" [(ngModel)]="reportCode" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" placeholder="e.g. YEARLY_TAX_SUMMARY" />
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('DEFINITIONS.REPORT_CODE') }}
+              *</label>
+            <input type="text" [(ngModel)]="reportCode"
+              class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-sky-500"
+              placeholder="e.g. YEARLY_TAX_SUMMARY" />
           </div>
         </div>
 
         <div class="grid grid-cols-2 gap-4">
           <div>
             <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('TEMPLATES.TITLE') }} *</label>
-            <select [(ngModel)]="templateId" class="w-full px-3 py-2 border border-slate-200 bg-white rounded-lg text-sm">
+            <select [(ngModel)]="templateId" (change)="onTemplateChange()"
+              class="w-full px-3 py-2 border border-slate-200 bg-white rounded-lg text-sm focus:outline-none">
               <option value="" disabled selected>Select JRXML Template</option>
-              <option *ngFor="let temp of templates$ | async" [value]="temp.id">{{ temp.fileStorageKey }}</option>
+              <option *ngFor="let temp of templates$ | async" [value]="temp.id">
+                {{ temp.fileStorageKey.substring(temp.fileStorageKey.lastIndexOf('/') + 1) }} (Tenant: {{
+                temp.tenantCode }})
+              </option>
             </select>
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('DEFINITIONS.DEFAULT_FORMAT') }}</label>
-            <select [(ngModel)]="defaultFormat" class="w-full px-3 py-2 border border-slate-200 bg-white rounded-lg text-sm">
-              <option value="PDF">PDF Document</option>
-              <option value="XLSX">Excel Spreadsheet</option>
-              <option value="HTML">HTML Static Page</option>
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('DEFINITIONS.DEFAULT_FORMAT')
+              }}</label>
+            <select [(ngModel)]="defaultFormat"
+              class="w-full px-3 py-2 border border-slate-200 bg-white rounded-lg text-sm focus:outline-none">
+              <option *ngFor="let format of availableFormats" [value]="format">{{ format }} Document</option>
             </select>
           </div>
         </div>
 
-        <!-- Dynamic Schema Builder -->
+        <div class="grid grid-cols-3 gap-4 border-t border-slate-100 pt-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('DEFINITIONS.COMPLEXITY')
+              }}</label>
+            <select [(ngModel)]="complexity"
+              class="w-full px-3 py-2 border border-slate-200 bg-white rounded-lg text-sm focus:outline-none">
+              <option value="LOW">LOW Complexity (SYNC)</option>
+              <option value="MEDIUM">MEDIUM Complexity (SYNC/ASYNC)</option>
+              <option value="HIGH">HIGH Complexity (ASYNC)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('DEFINITIONS.SUB_REPORTS_COUNT')
+              }}</label>
+            <input type="number" [(ngModel)]="subReportCount" min="0"
+              class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('DEFINITIONS.RESULT_TTL')
+              }}</label>
+            <input type="number" [(ngModel)]="resultTtlSeconds" min="0"
+              class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="border-t border-slate-100 pt-4 space-y-4">
+          <h4 class="text-xs font-bold text-slate-600 uppercase tracking-wider">{{
+            t('DEFINITIONS.DEFAULT_DELIVERY_TITLE') }}</h4>
+          <div class="grid grid-cols-1 gap-4">
+            <div>
+              <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Default Webhook URL</label>
+              <input type="text" [(ngModel)]="defaultWebhookUrl"
+                class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none"
+                placeholder="https://api.sales.com/webhooks/invoice-done" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-4 items-start">
+              <div class="flex items-center space-x-6 h-10">
+                <div class="flex items-center">
+                  <input type="checkbox" [(ngModel)]="useKafkaTopic" id="useKafkaTopic"
+                    class="mr-2 cursor-pointer h-4 w-4" />
+                  <label for="useKafkaTopic" class="text-xs font-bold text-slate-500 uppercase cursor-pointer">Use Kafka
+                    Topic</label>
+                </div>
+                <div class="flex items-center">
+                  <input type="checkbox" [(ngModel)]="allowPolling" id="allowPolling"
+                    class="mr-2 cursor-pointer h-4 w-4" />
+                  <label for="allowPolling" class="text-xs font-bold text-slate-500 uppercase cursor-pointer">Allow
+                    Polling</label>
+                </div>
+              </div>
+
+              <div *ngIf="useKafkaTopic" class="animate-in fade-in zoom-in-95 duration-200">
+                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Target Kafka Topic Name
+                  *</label>
+                <input type="text" [(ngModel)]="defaultKafkaTopic"
+                  class="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-sky-500"
+                  placeholder="e.g. sales.invoice.completed" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-100 pt-4 space-y-3">
+          <div class="flex justify-between items-center">
+            <h4 class="text-xs font-bold text-slate-600 uppercase tracking-wider">{{
+              t('DEFINITIONS.PIPELINE_BUILDER_TITLE') }}</h4>
+            <button (click)="addPipelineStep()"
+              class="px-2 py-1 bg-sky-50 text-sky-600 hover:bg-sky-100 rounded text-xs font-bold transition-all">
+              {{ t('DEFINITIONS.ADD_PIPELINE_STEP_BTN') }}
+            </button>
+          </div>
+          <div class="space-y-2">
+            <div *ngFor="let p of pipelineSteps; let idx = index"
+              class="grid grid-cols-12 gap-2 items-center bg-slate-50 p-2 rounded-lg border border-slate-100 animate-in slide-in-from-top-1">
+              <div class="col-span-3">
+                <select [(ngModel)]="p.processor" (change)="onProcessorChange(p)"
+                  class="w-full px-2 py-1 border border-slate-200 rounded bg-white text-xs focus:outline-none">
+                  <option value="S3_UPLOAD">{{ t('DEFINITIONS.PROCESSOR_S3_UPLOAD') }}</option>
+                  <option value="EMAIL">{{ t('DEFINITIONS.PROCESSOR_EMAIL') }}</option>
+                  <option value="WEBHOOK">{{ t('DEFINITIONS.PROCESSOR_WEBHOOK') }}</option>
+                </select>
+              </div>
+              <div class="col-span-8">
+                <div *ngIf="p.processor === 'S3_UPLOAD'" class="flex items-center space-x-2">
+                  <input type="text" [(ngModel)]="p.config.bucket" placeholder="Target S3 Bucket Name"
+                    class="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none bg-white" />
+                </div>
+                <div *ngIf="p.processor === 'EMAIL'" class="flex items-center space-x-2">
+                  <input type="text" [(ngModel)]="p.config.to_param"
+                    [placeholder]="t('DEFINITIONS.EMAIL_VAR_PLACEHOLDER')"
+                    class="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none bg-white" />
+                </div>
+                <div *ngIf="p.processor === 'WEBHOOK'" class="flex items-center space-x-2">
+                  <input type="text" [(ngModel)]="p.config.url" placeholder="Webhook Callback URL"
+                    class="w-full px-2.5 py-1 border border-slate-200 rounded text-xs focus:outline-none bg-white" />
+                </div>
+              </div>
+              <div class="col-span-1 text-center">
+                <button (click)="removePipelineStep(idx)"
+                  class="text-rose-500 hover:text-rose-600 text-xs font-bold">X</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div class="border-t border-slate-100 pt-4">
           <div class="flex justify-between items-center mb-2">
             <h4 class="text-xs font-bold text-slate-500 uppercase">{{ t('DEFINITIONS.SCHEMA_BUILDER_TITLE') }}</h4>
-            <button (click)="addSchemaField()" class="px-2 py-1 bg-sky-50 text-sky-600 hover:bg-sky-100 rounded text-xs font-bold">
+            <button (click)="addSchemaField()"
+              class="px-2 py-1 bg-sky-50 text-sky-600 hover:bg-sky-100 rounded text-xs font-bold">
               {{ t('DEFINITIONS.ADD_FIELD_BTN') }}
             </button>
           </div>
           <div class="space-y-2">
             <div *ngFor="let f of schemaFields; let i = index" class="grid grid-cols-12 gap-2 items-center">
-              <div class="col-span-4">
-                <input type="text" [(ngModel)]="f.name" placeholder="Field Name" class="w-full px-2 py-1 border border-slate-200 rounded text-xs" />
+              <div class="col-span-2">
+                <input type="text" [(ngModel)]="f.name" placeholder="Field Name" [disabled]="f.fromTemplate"
+                  class="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed" />
               </div>
-              <div class="col-span-3">
-                <select [(ngModel)]="f.type" class="w-full px-2 py-1 border border-slate-200 rounded bg-white text-xs">
+              <div class="col-span-2">
+                <select [(ngModel)]="f.type" [disabled]="f.fromTemplate"
+                  class="w-full px-2 py-1 border border-slate-200 rounded bg-white text-xs focus:outline-none disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed">
                   <option value="string">string</option>
                   <option value="number">number</option>
                   <option value="boolean">boolean</option>
                   <option value="date">date</option>
                 </select>
               </div>
-              <div class="col-span-2 flex items-center">
-                <input type="checkbox" [(ngModel)]="f.required" class="mr-1" />
-                <span class="text-[10px] font-bold text-slate-500">Req?</span>
+              <div class="col-span-2">
+                <select [(ngModel)]="f.source"
+                  class="w-full px-1.5 py-1 border border-slate-200 rounded bg-white text-xs focus:outline-none">
+                  <option value="USER_INPUT">{{ t('DEFINITIONS.SOURCE_USER_INPUT') }}</option>
+                  <option value="SYSTEM_INJECTED">{{ t('DEFINITIONS.SOURCE_SYSTEM_INJECTED') }}</option>
+                </select>
               </div>
               <div class="col-span-2">
-                <input type="text" [(ngModel)]="f.description" placeholder="Desc" class="w-full px-2 py-1 border border-slate-200 rounded text-xs" />
+                <input *ngIf="f.source === 'USER_INPUT'" type="text" [(ngModel)]="f.pattern"
+                  placeholder="Regex / Pattern"
+                  class="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none animate-in fade-in duration-200" />
+                <select *ngIf="f.source === 'SYSTEM_INJECTED'" [(ngModel)]="f.injectedKey"
+                  class="w-full px-1.5 py-1 border border-slate-200 rounded bg-emerald-50 border-emerald-100 text-emerald-800 text-xs focus:outline-none animate-in fade-in duration-200">
+                  <option value="" disabled selected>{{ t('DEFINITIONS.SELECT_SOURCE_PLACEHOLDER') }}</option>
+                  <option *ngFor="let key of supportedInjectedKeys" [value]="key">{{ key }}</option>
+                </select>
               </div>
-              <div class="col-span-1 text-right">
-                <button (click)="removeSchemaField(i)" class="text-rose-500 hover:text-rose-600 text-xs font-bold">âœ•</button>
+              <div class="col-span-1 flex items-center justify-center">
+                <input type="checkbox" [(ngModel)]="f.required" [disabled]="f.source === 'SYSTEM_INJECTED'"
+                  class="mr-1 h-3.5 w-3.5 cursor-pointer disabled:cursor-not-allowed" />
+                <span class="text-[9px] font-bold text-slate-400">Req?</span>
+              </div>
+              <div class="col-span-2">
+                <input type="text" [(ngModel)]="f.description" placeholder="Description"
+                  class="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none" />
+              </div>
+              <div class="col-span-1 text-center">
+                <button (click)="removeSchemaField(i)" [disabled]="f.fromTemplate"
+                  class="text-rose-500 hover:text-rose-600 disabled:text-slate-200 disabled:cursor-not-allowed text-xs font-bold">X</button>
               </div>
             </div>
           </div>
         </div>
       </div>
       <div class="px-6 py-4 bg-slate-50/50 border-t border-slate-100 flex justify-end space-x-3">
-        <button (click)="closeCreateModal()" class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-55 text-slate-700 text-sm font-semibold rounded-lg cursor-pointer">{{ t('COMMON.CANCEL') }}</button>
-        <button (click)="submitCreate()" [disabled]="!tenantId || !reportCode || !templateId || schemaFields.length === 0" class="px-4 py-2 bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white text-sm font-semibold rounded-lg cursor-pointer">{{ t('COMMON.SAVE') }}</button>
+        <button (click)="closeCreateModal()"
+          class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-55 text-slate-700 text-sm font-semibold rounded-lg cursor-pointer">
+          {{ t('COMMON.CANCEL') }}
+        </button>
+        <button (click)="submitCreate()"
+          [disabled]="!tenantId || !reportCode || !templateId || schemaFields.length === 0"
+          class="px-4 py-2 bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold rounded-lg cursor-pointer">
+          {{ t('COMMON.SAVE') }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Help Dialog -->
+  <div *ngIf="isHelpDialogOpen()" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div
+      class="bg-white rounded-xl shadow-xl border border-slate-100 w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <ng-icon name="heroQuestionMarkCircle" class="text-sky-500 text-lg"></ng-icon>
+          {{ t('DEFINITIONS.HELP_TITLE') }}
+        </h3>
+      </div>
+      <div class="p-6 space-y-4 text-sm text-slate-600 max-h-[60vh] overflow-y-auto">
+        <p class="font-medium text-slate-700 bg-slate-50 p-3 rounded-lg border border-slate-100">
+          {{ t('DEFINITIONS.SUBTITLE') }}
+        </p>
+        <div class="space-y-3.5">
+          <div>
+            <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wider mb-0.5">{{ t('DEFINITIONS.HELP_FEAT_1')
+              }}</h4>
+            <p class="text-xs text-slate-500">{{ t('DEFINITIONS.HELP_FEAT_1_DESC') }}</p>
+          </div>
+          <div class="border-t border-slate-100 pt-2.5">
+            <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wider mb-0.5">{{ t('DEFINITIONS.HELP_FEAT_2')
+              }}</h4>
+            <p class="text-xs text-slate-500">{{ t('DEFINITIONS.HELP_FEAT_2_DESC') }}</p>
+          </div>
+          <div class="border-t border-slate-100 pt-2.5">
+            <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wider mb-0.5">{{ t('DEFINITIONS.HELP_FEAT_3')
+              }}</h4>
+            <p class="text-xs text-slate-500">{{ t('DEFINITIONS.HELP_FEAT_3_DESC') }}</p>
+          </div>
+          <div class="border-t border-slate-100 pt-2.5">
+            <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wider mb-0.5">{{ t('DEFINITIONS.HELP_FEAT_4')
+              }}</h4>
+            <p class="text-xs text-slate-500">{{ t('DEFINITIONS.HELP_FEAT_4_DESC') }}</p>
+          </div>
+        </div>
+      </div>
+      <div class="px-6 py-4 bg-slate-50/50 border-t border-slate-100 flex justify-end">
+        <button (click)="closeHelpDialog()"
+          class="px-4 py-2 bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold rounded-lg cursor-pointer transition-colors">
+          {{ t('DEFINITIONS.HELP_CLOSE') }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create Version Modal Component -->
+  <div *ngIf="isCreateVersionModalOpen() && targetDefinitionForUpgrade()"
+    class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div
+      class="bg-white rounded-xl shadow-xl border border-slate-100 w-full max-w-3xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
+        <h3 class="text-base font-bold text-slate-900">
+          {{ t('DEFINITIONS.UPGRADE_VERSION_TITLE') }}: {{ targetDefinitionForUpgrade()?.reportCode }}
+        </h3>
+        <button (click)="closeCreateVersionModal()" class="text-slate-400 hover:text-slate-600 font-bold">✕</button>
+      </div>
+
+      <div class="p-6 space-y-5 max-h-[70vh] overflow-y-auto">
+        <!-- Clean flattened 2-column grid layout for version metadata -->
+        <div class="grid grid-cols-2 gap-4">
+          <!-- Column 1: New Version Number Input -->
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">
+              {{ t('DEFINITIONS.NEW_VERSION_LABEL') }}
+            </label>
+            <input type="text" [(ngModel)]="newVersionNumber" placeholder="e.g. 1.1 or 2.0"
+              class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none" />
+          </div>
+
+          <!-- Column 2: Original bound S3 Template reference (Read-only) -->
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">
+              {{ t('TEMPLATES.TITLE') }}
+            </label>
+            <div
+              class="w-full px-3 py-2 border border-slate-200 bg-slate-100 rounded-lg text-sm text-slate-500 font-mono truncate select-all">
+              {{
+              targetDefinitionForUpgrade()?.currentActiveVersion?.template?.fileStorageKey?.substring(targetDefinitionForUpgrade()?.currentActiveVersion?.template?.fileStorageKey?.lastIndexOf('/')
+              + 1) ||
+              targetDefinitionForUpgrade()?.firstVersion?.template?.fileStorageKey?.substring(targetDefinitionForUpgrade()?.firstVersion?.template?.fileStorageKey?.lastIndexOf('/')
+              + 1) || 'N/A' }}
+            </div>
+          </div>
+        </div>
+
+        <!-- Metric settings: Complexity, Sub-Reports and TTL limits -->
+        <div class="grid grid-cols-3 gap-4 border-t border-slate-100 pt-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">
+              {{ t('DEFINITIONS.COMPLEXITY') }}
+            </label>
+            <select [(ngModel)]="complexity"
+              class="w-full px-3 py-2 border border-slate-200 bg-white rounded-lg text-sm focus:outline-none">
+              <option value="LOW">{{ t('DEFINITIONS.COMPLEXITY_LOW') }}</option>
+              <option value="MEDIUM">{{ t('DEFINITIONS.COMPLEXITY_MEDIUM') }}</option>
+              <option value="HIGH">{{ t('DEFINITIONS.COMPLEXITY_HIGH') }}</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">
+              {{ t('DEFINITIONS.SUB_REPORTS_COUNT') }}
+            </label>
+            <input type="number" [(ngModel)]="subReportCount" min="0"
+              class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">
+              {{ t('DEFINITIONS.RESULT_TTL') }}
+            </label>
+            <input type="number" [(ngModel)]="resultTtlSeconds" min="0"
+              class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none" />
+          </div>
+        </div>
+
+        <!-- Schema Field Builder -->
+        <div class="border-t border-slate-100 pt-4">
+          <div class="flex justify-between items-center mb-2">
+            <h4 class="text-xs font-bold text-slate-500 uppercase">{{ t('DEFINITIONS.SCHEMA_BUILDER_TITLE') }}</h4>
+            <button (click)="addSchemaField()"
+              class="px-2 py-1 bg-sky-50 text-sky-600 hover:bg-sky-100 rounded text-xs font-bold">
+              {{ t('DEFINITIONS.ADD_FIELD_BTN') }}
+            </button>
+          </div>
+          <div class="space-y-2">
+            <div *ngFor="let f of schemaFields; let i = index" class="grid grid-cols-12 gap-2 items-center">
+              <div class="col-span-2">
+                <input type="text" [(ngModel)]="f.name" placeholder="Field Name" [disabled]="f.fromTemplate"
+                  class="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed" />
+              </div>
+              <div class="col-span-2">
+                <select [(ngModel)]="f.type" [disabled]="f.fromTemplate"
+                  class="w-full px-2 py-1 border border-slate-200 rounded bg-white text-xs focus:outline-none disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed">
+                  <option value="string">string</option>
+                  <option value="number">number</option>
+                  <option value="boolean">boolean</option>
+                  <option value="date">date</option>
+                </select>
+              </div>
+              <div class="col-span-2">
+                <select [(ngModel)]="f.source"
+                  class="w-full px-1.5 py-1 border border-slate-200 rounded bg-white text-xs focus:outline-none">
+                  <option value="USER_INPUT">{{ t('DEFINITIONS.SOURCE_USER_INPUT') }}</option>
+                  <option value="SYSTEM_INJECTED">{{ t('DEFINITIONS.SOURCE_SYSTEM_INJECTED') }}</option>
+                </select>
+              </div>
+              <div class="col-span-2">
+                <input *ngIf="f.source === 'USER_INPUT'" type="text" [(ngModel)]="f.pattern"
+                  placeholder="Regex / Pattern"
+                  class="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none animate-in fade-in duration-200" />
+                <select *ngIf="f.source === 'SYSTEM_INJECTED'" [(ngModel)]="f.injectedKey"
+                  class="w-full px-1.5 py-1 border border-slate-200 rounded bg-emerald-50 border-emerald-100 text-emerald-800 text-xs focus:outline-none animate-in fade-in duration-200">
+                  <option value="" disabled selected>{{ t('DEFINITIONS.SELECT_SOURCE_PLACEHOLDER') }}</option>
+                  <option *ngFor="let key of supportedInjectedKeys" [value]="key">{{ key }}</option>
+                </select>
+              </div>
+              <div class="col-span-1 flex items-center justify-center">
+                <input type="checkbox" [(ngModel)]="f.required" [disabled]="f.source === 'SYSTEM_INJECTED'"
+                  class="mr-1 h-3.5 w-3.5 cursor-pointer disabled:cursor-not-allowed" />
+                <span class="text-[9px] font-bold text-slate-400">Req?</span>
+              </div>
+              <div class="col-span-2">
+                <input type="text" [(ngModel)]="f.description" placeholder="Description"
+                  class="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none" />
+              </div>
+              <div class="col-span-1 text-center">
+                <button (click)="removeSchemaField(i)" [disabled]="f.fromTemplate"
+                  class="text-rose-500 hover:text-rose-600 disabled:text-slate-200 disabled:cursor-not-allowed text-xs font-bold">X</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-4 bg-slate-50/50 border-t border-slate-100 flex justify-end space-x-3">
+        <button (click)="closeCreateVersionModal()"
+          class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-55 text-slate-700 text-sm font-semibold rounded-lg cursor-pointer">
+          {{ t('COMMON.CANCEL') }}
+        </button>
+        <button (click)="submitCreateVersion()"
+          [disabled]="!newVersionNumber.trim() || !templateId || schemaFields.length === 0"
+          class="px-4 py-2 bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white text-sm font-semibold rounded-lg cursor-pointer">
+          {{ t('COMMON.SAVE') }}
+        </button>
       </div>
     </div>
   </div>

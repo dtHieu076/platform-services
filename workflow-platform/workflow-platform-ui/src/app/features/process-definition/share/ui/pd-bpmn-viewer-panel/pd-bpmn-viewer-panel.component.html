@@ -1,0 +1,33 @@
+@if (title(); as t) {
+<div class="pd-bpmn-viewer-panel__header">
+    <h3 class="pd-bpmn-viewer-panel__title">
+        @if (translateTitle()) {
+        {{ t | translate }}
+        } @else {
+        {{ t }}
+        }
+    </h3>
+    <ng-content select="[pdBpmnViewerHeaderActions]" />
+</div>
+}
+
+<div class="pd-bpmn-viewer-panel__canvas" [attr.data-height]="height()"
+    [class.pd-bpmn-viewer-panel__canvas--bordered]="bordered()">
+    @if (loading()) {
+    <div class="pd-bpmn-viewer-panel__overlay">
+        <pd-loading-state [messageKey]="loadingMessageKey()" size="sm" [block]="false" />
+    </div>
+    }
+
+    @if (xml()) {
+    @defer (on viewport; prefetch on idle) {
+    <app-bpmn-viewer [xml]="xml()!" class="pd-bpmn-viewer-panel__viewer" />
+    } @placeholder {
+    <div class="pd-bpmn-viewer-panel__placeholder"></div>
+    } @loading (minimum 100ms) {
+    <pd-loading-state [messageKey]="loadingMessageKey()" size="md" />
+    }
+    } @else if (!loading()) {
+    <pd-empty-state icon="document" [compact]="true" [titleKey]="emptyMessageKey()" [messageKey]="emptyMessageKey()" />
+    }
+</div>

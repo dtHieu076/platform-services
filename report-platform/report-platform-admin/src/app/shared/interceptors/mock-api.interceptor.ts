@@ -1,4 +1,4 @@
-﻿// mock-api.interceptor.ts
+// mock-api.interceptor.ts
 // Intercepts administrative API requests in mock environment to simulate server-side mutations in memory.
 
 import { HttpInterceptorFn, HttpResponse } from '@angular/common/http';
@@ -108,9 +108,25 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
   }
 
   // Intercept Tenants GET (List)
-  if (url.endsWith('/api/v1/admin/tenants') && method === 'GET') {
-    const responseData = { success: true, data: MockDatabase.tenants };
-    return of(new HttpResponse({ status: 200, body: responseData })).pipe(delay(300));
+  // Path: report-platform-admin/src/app/shared/interceptors/mock-api.interceptor.ts
+
+  // Sửa lại khối Intercept Tenants POST (Create) trong file Interceptor:
+  if (url.endsWith('/api/v1/admin/tenants') && method === 'POST') {
+    const body = req.body as any;
+    const newTenant = {
+      id: 't-' + Math.random().toString(36).substr(2, 9),
+      tenantCode: body.tenantCode,
+      name: body.name,
+      description: body.description,
+      requestRateLimitPerMin: body.requestRateLimitPerMin || 120,
+      maxConcurrentJobs: body.maxConcurrentJobs || 20,
+      maxJobsPerDay: body.maxJobsPerDay || 5000,
+      status: 'ACTIVE' as const,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+    MockDatabase.tenants.push(newTenant);
+    return of(new HttpResponse({ status: 201, body: { success: true, data: newTenant } })).pipe(delay(300));
   }
 
   // Intercept Tenants POST (Create)
@@ -154,6 +170,35 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
   // Intercept Templates GET
   if (url.endsWith('/api/v1/admin/templates') && method === 'GET') {
     return of(new HttpResponse({ status: 200, body: { success: true, data: MockDatabase.templates } })).pipe(delay(300));
+  }
+
+    // Intercept Report Definition Versions GET (List)
+  if (url.match(/\/api\/v1\/admin\/report-definitions\/[^/]+\/versions/) && method === 'GET') {
+    const mockVersions = [
+      {
+        id: 'v-1',
+        versionNumber: '1.0',
+        schemaJson: [],
+        templateId: 'temp-1',
+        templateComplexity: 'MEDIUM',
+        subReportCount: 0,
+        defaultOutputFormat: 'PDF',
+        status: 'ACTIVE',
+        publishedAt: new Date(Date.now() - 86400000).toISOString()
+      },
+      {
+        id: 'v-2',
+        versionNumber: '1.1',
+        schemaJson: [],
+        templateId: 'temp-1',
+        templateComplexity: 'MEDIUM',
+        subReportCount: 1,
+        defaultOutputFormat: 'PDF',
+        status: 'DRAFT',
+        publishedAt: null
+      }
+    ];
+    return of(new HttpResponse({ status: 200, body: { success: true, data: mockVersions } })).pipe(delay(200));
   }
 
   // Intercept Definitions GET
@@ -216,7 +261,7 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
   }
 
   // Intercept Share Permissions GET
-    // Intercept Share Permissions POST
+  // Intercept Share Permissions POST
   if (url.endsWith('/api/v1/admin/share-permissions') && method === 'POST') {
     const body = req.body as any;
     const owner = MockDatabase.tenants.find(t => t.id === body.ownerTenantId);

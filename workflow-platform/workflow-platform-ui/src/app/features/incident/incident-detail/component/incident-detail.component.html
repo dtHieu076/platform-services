@@ -1,0 +1,239 @@
+﻿<div class="incident-detail-container">
+  <div class="detail-header">
+    <div class="header-left">
+      <a class="back-link" routerLink="/incidents">← Quay lại danh sách</a>
+      <h1 class="service-title">Chi tiết incident</h1>
+      <p class="service-subtitle">
+        <span class="id-badge">{{ detail()?.id }}</span>
+        @if (detail()?.zeebeIncidentKey) {
+        · Zeebe key: {{ detail()?.zeebeIncidentKey }}
+        }
+      </p>
+    </div>
+    <div class="header-right">
+      @switch (detail()?.status) {
+      @case ('open') { <span class="status-badge" style="background: #fee2e2; color: #991b1b;">🔴 Đang mở</span> }
+      @case ('resolved') { <span class="status-badge active">✅ Đã giải quyết</span> }
+      }
+    </div>
+  </div>
+
+  @if (status() === 'loading' && !detail()) {
+  <div class="loading-state">
+    <div class="spinner"></div>
+    <p>Đang tải chi tiết incident...</p>
+  </div>
+  }
+
+  @if (actionError()) {
+  <div class="error-banner">
+    <span>{{ actionError()?.error?.message || actionError()?.message || 'Lỗi khi thao tác' }}</span>
+  </div>
+  }
+
+  @if (detail(); as d) {
+  <div class="action-bar">
+    <div class="action-group">
+      @if (canRetry()) {
+      <button class="btn-action primary" (click)="onRetry()" [disabled]="actionStatus() === 'loading'">
+        Thử lại
+      </button>
+      }
+      @if (canResolve()) {
+      <button class="btn-action" (click)="openResolveModal()">
+        Đánh dấu đã xử lý
+      </button>
+      }
+    </div>
+  </div>
+
+  <div class="detail-grid">
+    <!-- Left: Info -->
+    <div class="detail-grid-left">
+      <div class="panel">
+        <div class="panel-header">
+          <h3>Thông tin lỗi</h3>
+        </div>
+        <div class="panel-body">
+          <div class="info-row">
+            <span class="info-label">Loại lỗi</span>
+            <span class="info-value">
+              <span class="version-badge">{{ getIncidentTypeLabel(d.incidentType) }}</span>
+            </span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Message</span>
+            <span class="info-value" style="text-align: right; word-break: break-word;">
+              {{ d.incidentMessage }}
+            </span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Tạo lúc</span>
+            <span class="info-value">{{ d.createdAt | date:'dd/MM/yyyy HH:mm:ss' }}</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Số lần retry</span>
+            <span class="info-value">{{ d.retryAttempts || 0 }}</span>
+          </div>
+          @if (d.lastRetryAt) {
+          <div class="info-row">
+            <span class="info-label">Retry cuối</span>
+            <span class="info-value">{{ d.lastRetryAt | date:'dd/MM/yyyy HH:mm:ss' }}</span>
+          </div>
+          }
+          @if (d.resolvedAt) {
+          <div class="info-row">
+            <span class="info-label">Đã giải quyết</span>
+            <span class="info-value">{{ d.resolvedAt | date:'dd/MM/yyyy HH:mm:ss' }}</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Người xử lý</span>
+            <span class="info-value">{{ d.resolvedByName || '—' }}</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Ghi chú xử lý</span>
+            <span class="info-value" style="text-align: right; word-break: break-word;">
+              {{ d.resolutionNote || '—' }}
+            </span>
+          </div>
+          }
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h3>Ngữ cảnh thực thi</h3>
+        </div>
+        <div class="panel-body">
+          <div class="info-row">
+            <span class="info-label">Process</span>
+            <span class="info-value mono">{{ d.processKey }}</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Instance</span>
+            <a [routerLink]="'/process-instances/' + d.processInstanceId" class="link-action">
+              {{ d.processInstanceId }} →
+            </a>
+          </div>
+          @if (d.topicName) {
+          <div class="info-row">
+            <span class="info-label">Topic</span>
+            <span class="info-value">{{ d.topicName }}</span>
+          </div>
+          }
+          <div class="info-row">
+            <span class="info-label">Element</span>
+            <span class="info-value">{{ d.elementName }} ({{ d.elementId }})</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Related Job + Comments -->
+    <div class="detail-grid-right">
+      @if (d.relatedJob) {
+      <div class="panel">
+        <div class="panel-header">
+          <h3>Job liên quan</h3>
+        </div>
+        <div class="panel-body">
+          <div class="info-row">
+            <span class="info-label">Job ID</span>
+            <span class="info-value mono">{{ d.relatedJob.jobId }}</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Zeebe key</span>
+            <span class="info-value mono">{{ d.relatedJob.zeebeJobKey }}</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Trạng thái</span>
+            <span class="info-value">{{ d.relatedJob.status }}</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Retry còn lại</span>
+            <span class="info-value">{{ d.relatedJob.retryRemaining ?? 0 }}</span>
+          </div>
+          @if (d.relatedJob.errorDetails) {
+          <div
+            style="margin-top: 12px; padding: 12px; background: #fef2f2; border-radius: 8px; border: 1px solid #fecaca;">
+            <h5 style="margin: 0 0 8px; font-size: 12px; font-weight: 600; color: #991b1b;">Stack trace / Error details
+            </h5>
+            <pre
+              style="margin: 0; font-size: 11px; overflow-x: auto; white-space: pre-wrap; color: #4b5563;">{{ d.relatedJob.errorDetails }}</pre>
+          </div>
+          }
+        </div>
+      </div>
+      }
+
+      <div class="panel">
+        <div class="panel-header">
+          <h3>Ghi chú xử lý</h3>
+          <span class="badge">{{ d.comments?.length || 0 }}</span>
+        </div>
+        <div class="panel-body">
+          @if (commentError()) {
+          <div class="error-banner" style="margin-bottom: 12px; padding: 10px;">
+            <span style="font-size: 12px;">{{ commentError()?.message || 'Lỗi khi thao tác comment' }}</span>
+          </div>
+          }
+
+          @if (d.comments && d.comments.length > 0) {
+          <ul style="list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 8px;">
+            @for (c of d.comments; track c.id) {
+            <li style="padding: 10px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                <span style="font-size: 12px; font-weight: 600; color: #111827;">{{ c.authorName || 'N/A' }}</span>
+                <span style="font-size: 11px; color: #9ca3af;">{{ c.createdAt | date:'dd/MM HH:mm' }}</span>
+              </div>
+              <p style="margin: 0; font-size: 13px; color: #374151;">{{ c.content }}</p>
+            </li>
+            }
+          </ul>
+          } @else {
+          <p style="font-size: 13px; color: #9ca3af; text-align: center; margin: 0 0 12px;">Chưa có ghi chú nào</p>
+          }
+
+          <form [formGroup]="commentForm" (ngSubmit)="onSubmitComment()">
+            <textarea formControlName="content" rows="2" class="field-textarea"
+              placeholder="Thêm ghi chú xử lý..."></textarea>
+            <div style="display: flex; justify-content: flex-end; margin-top: 8px;">
+              <button type="submit" [disabled]="commentForm.invalid || commentStatus() === 'loading'"
+                class="btn btn-primary" style="padding: 6px 14px; font-size: 13px;">
+                {{ commentStatus() === 'loading' ? 'Đang gửi...' : 'Thêm ghi chú' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+  }
+</div>
+
+<!-- Resolve Modal -->
+@if (showResolveModal()) {
+<div class="modal-overlay" (click)="closeResolveModal()">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2>Đánh dấu incident đã xử lý</h2>
+      <button (click)="closeResolveModal()" class="modal-close">×</button>
+    </div>
+    <form [formGroup]="resolveForm" (ngSubmit)="onSubmitResolve()" class="modal-body">
+      <p style="font-size: 13px; color: #6b7280; margin: 0 0 12px;">
+        Thao tác này chỉ đánh dấu trong platform, không gọi Zeebe. Dùng khi bạn đã xử lý nguyên nhân gốc rễ ngoài hệ
+        thống.
+      </p>
+      <div class="form-field">
+        <label class="field-label">Ghi chú <span class="required">*</span></label>
+        <textarea formControlName="resolutionNote" rows="4" class="field-textarea"
+          placeholder="Mô tả cách bạn đã xử lý..."></textarea>
+      </div>
+      <div class="modal-actions">
+        <button type="button" (click)="closeResolveModal()" class="btn btn-secondary">Hủy</button>
+        <button type="submit" [disabled]="resolveForm.invalid" class="btn btn-primary">Xác nhận</button>
+      </div>
+    </form>
+  </div>
+</div>
+}

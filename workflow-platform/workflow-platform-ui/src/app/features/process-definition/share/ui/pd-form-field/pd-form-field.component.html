@@ -1,0 +1,27 @@
+<div class="pd-form-field" [attr.data-layout]="layout()" [class.pd-form-field--full]="fullWidth()"
+    [class.pd-form-field--error]="showError()">
+    <label class="pd-form-field__label">
+        @if (translateLabel()) {
+        {{ labelKey() | translate }}
+        } @else {
+        {{ labelKey() }}
+        }
+        @if (required()) {
+        <span class="pd-form-field__required" aria-label="bắt buộc">*</span>
+        }
+    </label>
+
+    <div class="pd-form-field__control">
+        <ng-content />
+    </div>
+
+    @if (hintKey(); as hint) {
+    <p class="pd-form-field__hint">{{ hint | translate }}</p>
+    }
+
+    @if (showError() && firstErrorKey(); as errKey) {
+    <p class="pd-form-field__error" role="alert">
+        {{ 'common.validation.' + errKey | translate:errorParams() }}
+    </p>
+    }
+</div>

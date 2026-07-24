@@ -1,0 +1,43 @@
+@use "../../styles" as pd;
+
+:host {
+    display: block;
+    width: 100%;
+}
+
+.pd-page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--pd-space-lg);
+    margin-bottom: var(--pd-space-2xl);
+
+    &__text {
+        flex: 1;
+        min-width: 0;
+    }
+
+    &__title {
+        margin: 0 0 var(--pd-space-xs);
+        font-size: var(--pd-font-size-xl);
+        font-weight: var(--pd-font-weight-bold);
+        line-height: 1.3;
+        color: var(--color-gray-900, #111827);
+    }
+
+    &__subtitle {
+        margin: 0;
+        font-size: var(--pd-font-size-md);
+        color: var(--color-gray-500, #6b7280);
+        line-height: 1.5;
+    }
+
+    &__actions {
+        @include pd.cluster(var(--pd-space-sm));
+        flex-shrink: 0;
+
+        &:empty {
+            display: none;
+        }
+    }
+}

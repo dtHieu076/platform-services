@@ -1,0 +1,22 @@
+<pd-modal-shell title="processDefinition.modal.editMetadata.title" size="md" (close)="close.emit()">
+    <form [formGroup]="form" (ngSubmit)="onSubmit()">
+        <pd-form-field labelKey="processDefinition.modal.editMetadata.description">
+            <textarea formControlName="description" rows="4"
+                [placeholder]="'processDefinition.modal.editMetadata.descriptionPlaceholder' | translate"></textarea>
+        </pd-form-field>
+
+        <pd-form-field labelKey="processDefinition.modal.editMetadata.tags">
+            <input type="text" formControlName="tags"
+                [placeholder]="'processDefinition.modal.editMetadata.tagsPlaceholder' | translate" />
+        </pd-form-field>
+
+        <div class="modal-actions">
+            <button type="button" (click)="close.emit()" class="btn btn-secondary">
+                {{ 'common.actions.cancel' | translate }}
+            </button>
+            <button type="submit" class="btn btn-primary">
+                {{ 'common.actions.save' | translate }}
+            </button>
+        </div>
+    </form>
+</pd-modal-shell>

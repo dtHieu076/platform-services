@@ -1,0 +1,21 @@
+<div class="pd-modal-shell__overlay" (click)="onOverlayClick()" cdkTrapFocus cdkTrapFocusAutoCapture>
+    <div class="pd-modal-shell__container" [attr.data-size]="size()" role="dialog" aria-modal="true"
+        [attr.aria-labelledby]="'pd-modal-title'" (click)="onContentClick($event)">
+        <header class="pd-modal-shell__header" [class.pd-modal-shell__header--danger]="danger()">
+            <h2 id="pd-modal-title" class="pd-modal-shell__title">
+                @if (translateTitle()) {
+                {{ title() | translate }}
+                } @else {
+                {{ title() }}
+                }
+            </h2>
+            <button type="button" class="pd-modal-shell__close" (click)="close.emit()" aria-label="Đóng">
+                ×
+            </button>
+        </header>
+
+        <div class="pd-modal-shell__body">
+            <ng-content />
+        </div>
+    </div>
+</div>

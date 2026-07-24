@@ -1,0 +1,23 @@
+﻿{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Process definition create/detail response",
+  "type": "object",
+  "required": ["success", "data", "meta"],
+  "properties": {
+    "success": { "type": "boolean", "enum": [true] },
+    "data": {
+      "type": "object",
+      "required": ["process_definition_id", "bpmn_process_id", "name", "status", "owner_team_id"],
+      "properties": {
+        "process_definition_id": { "type": "string" },
+        "bpmn_process_id": { "type": "string" },
+        "name": { "type": "string" },
+        "version_number": { "type": "integer" },
+        "status": { "type": "string", "enum": ["active", "suspended", "archived"] },
+        "owner_team_id": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "meta": { "type": "object" }
+  }
+}

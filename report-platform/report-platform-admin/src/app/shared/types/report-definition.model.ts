@@ -41,6 +41,7 @@ export interface ReportDefinition {
   status: ReportDefinitionStatus;
   currentActiveVersionId?: string;
   currentActiveVersion?: ReportDefinitionVersion;
+  firstVersion?: ReportDefinitionVersion;
   createdAt: string;
   updatedAt: string;
 }

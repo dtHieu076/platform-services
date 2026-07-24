@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project 
+  
+  
+  xmlns="http://maven.apache.org/POM/4.0.0"
+         
+  
+  
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+                             http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    
+<groupId>com.workflowplatform</groupId>
+    <artifactId>workflow-platform</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+  </parent>
+  <artifactId>platform-sdk-spring</artifactId>
+  <packaging>jar</packaging>
+  <name>platform-sdk-spring</name>
+  <description>
+        Spring Boot auto-configuration for platform-sdk — lets any Spring
+        Boot satellite service inject a ready-made WorkflowPlatformClient
+        bean and auto-register @JobWorker methods via application.yml.
+    </description>
+  <dependencies>
+    <!-- Core SDK — provides api/, dto/, transport/, client/, worker/ -->
+    <dependency>
+      
+<groupId>com.workflowplatform</groupId>
+      <artifactId>platform-sdk</artifactId>
+    </dependency>
+    <!-- Spring Boot autoconfigure -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-autoconfigure</artifactId>
+    </dependency>
+    <!-- Configuration processor for IDE hints on platform.* properties -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-configuration-processor</artifactId>
+      <optional>true</optional>
+    </dependency>
+    <!-- Test -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- Optional: Bean Validation support -->
+    <dependency>
+      <groupId>jakarta.validation</groupId>
+      <artifactId>jakarta.validation-api</artifactId>
+      <optional>true</optional>
+    </dependency>
+    <dependency>
+      <groupId>org.hibernate.validator</groupId>
+      <artifactId>hibernate-validator</artifactId>
+      <optional>true</optional>
+    </dependency>
+    <!-- Optional: OpenTelemetry support -->
+    <dependency>
+      <groupId>io.opentelemetry</groupId>
+      <artifactId>opentelemetry-api</artifactId>
+      <optional>true</optional>
+    </dependency>
+  </dependencies>
+</project>

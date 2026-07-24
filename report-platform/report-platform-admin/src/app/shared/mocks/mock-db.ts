@@ -1,4 +1,4 @@
-﻿// mock-db.ts
+﻿// Path: report-platform-admin/src/app/shared/mocks/mock-db.ts
 // Central stateful mock database representing state in memory for the Admin Console.
 
 export interface Tenant {
@@ -7,8 +7,12 @@ export interface Tenant {
   name: string;
   description?: string;
   status: 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED';
+  requestRateLimitPerMin?: number; // Tích hợp Đề xuất 1
+  maxConcurrentJobs?: number;      // Tích hợp Đề xuất 1
+  maxJobsPerDay?: number;          // Tích hợp Đề xuất 1
   createdAt: string;
   updatedAt: string;
+  s3Bucket?: string;
 }
 
 export interface ProviderRegistration {
@@ -120,10 +124,46 @@ export interface AuditLog {
 }
 
 export class MockDatabase {
+  // Path: report-platform-admin/src/app/shared/mocks/mock-db.ts
+
   public static tenants: Tenant[] = [
-    { id: 't1', tenantCode: 'sales-service', name: 'Sales Service', description: 'Internal Sales', status: 'ACTIVE', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
-    { id: 't2', tenantCode: 'hr-service', name: 'HR Service', description: 'Internal HR Payroll', status: 'ACTIVE', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
-    { id: 't3', tenantCode: 'crm-service', name: 'CRM Service', status: 'SUSPENDED', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }
+    {
+      id: 't1',
+      tenantCode: 'sales-service',
+      name: 'Sales Service',
+      description: 'Internal Sales',
+      requestRateLimitPerMin: 120,
+      maxConcurrentJobs: 20,
+      maxJobsPerDay: 5000,
+      s3Bucket: 'report-platform-sales-bucket', // Mock bucket độc lập
+      status: 'ACTIVE',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    },
+    {
+      id: 't2',
+      tenantCode: 'hr-service',
+      name: 'HR Service',
+      description: 'Internal HR Payroll',
+      requestRateLimitPerMin: 60,
+      maxConcurrentJobs: 10,
+      maxJobsPerDay: 2000,
+      s3Bucket: 'report-platform-hr-bucket', // Mock bucket độc lập
+      status: 'ACTIVE',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    },
+    {
+      id: 't3',
+      tenantCode: 'crm-service',
+      name: 'CRM Service',
+      requestRateLimitPerMin: 100,
+      maxConcurrentJobs: 15,
+      maxJobsPerDay: 3000,
+      status: 'SUSPENDED',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    }
   ];
 
   public static providers: ProviderRegistration[] = [

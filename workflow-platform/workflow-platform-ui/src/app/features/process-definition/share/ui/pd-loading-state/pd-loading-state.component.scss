@@ -1,0 +1,35 @@
+@use "../../styles" as pd;
+
+.pd-loading-state {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--pd-space-md);
+
+    &--block {
+        display: flex;
+        width: 100%;
+        padding: var(--pd-space-2xl) var(--pd-space-lg);
+    }
+
+    &__spinner {
+        @include pd.spinner(36px);
+    }
+
+    &[data-size="sm"] &__spinner {
+        @include pd.spinner(24px);
+        border-width: 2px;
+    }
+
+    &[data-size="lg"] &__spinner {
+        @include pd.spinner(48px);
+        border-width: 4px;
+    }
+
+    &__text {
+        margin: 0;
+        font-size: var(--pd-font-size-md);
+        color: var(--color-gray-500, #6b7280);
+    }
+}

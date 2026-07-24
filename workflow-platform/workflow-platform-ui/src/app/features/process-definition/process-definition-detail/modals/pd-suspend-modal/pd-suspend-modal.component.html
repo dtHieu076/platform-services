@@ -1,0 +1,30 @@
+<pd-modal-shell title="processDefinition.modal.suspend.title" [translateTitle]="true" size="md" (close)="close.emit()">
+    <form [formGroup]="form" (ngSubmit)="onSubmit()">
+        <pd-form-field labelKey="processDefinition.modal.suspend.reasonLabel" [translateLabel]="true" [required]="true">
+            <textarea formControlName="reason" rows="3"
+                [placeholder]="'processDefinition.modal.suspend.reasonPlaceholder' | translate"></textarea>
+        </pd-form-field>
+
+        <div class="pd-suspend-modal__warning-box">
+            <label class="pd-suspend-modal__checkbox-label">
+                <input type="checkbox" formControlName="suspendRunningInstances" />
+                <span>{{ 'processDefinition.modal.suspend.suspendRunningInstances' | translate }}</span>
+            </label>
+
+            @if (suspendRunning()) {
+            <p class="pd-suspend-modal__warning-text">
+                {{ 'processDefinition.modal.suspend.warningText' | translate }}
+            </p>
+            }
+        </div>
+
+        <div class="modal-actions">
+            <button type="button" (click)="close.emit()" class="btn btn-secondary">
+                {{ 'common.actions.cancel' | translate }}
+            </button>
+            <button type="submit" [disabled]="form.invalid" class="btn btn-primary">
+                {{ 'processDefinition.modal.suspend.confirmButton' | translate }}
+            </button>
+        </div>
+    </form>
+</pd-modal-shell>

@@ -1,0 +1,20 @@
+@use "../../../share/styles" as pd;
+
+.pd-unarchive__checkbox {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--pd-space-sm);
+    margin-top: var(--pd-space-md);
+    cursor: pointer;
+
+    input[type="checkbox"] {
+        margin-top: 3px;
+        flex-shrink: 0;
+    }
+
+    span {
+        font-size: var(--pd-font-size-md);
+        color: var(--color-gray-700, #374151);
+        line-height: 1.5;
+    }
+}

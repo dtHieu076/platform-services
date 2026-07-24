@@ -1,0 +1,5 @@
+<div class="pd-loading-state" [class.pd-loading-state--block]="block()" [attr.data-size]="size()" role="status"
+    aria-live="polite">
+    <div class="pd-loading-state__spinner" aria-hidden="true"></div>
+    <p class="pd-loading-state__text">{{ messageKey() | translate }}</p>
+</div>

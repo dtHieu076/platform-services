@@ -1,0 +1,177 @@
+<div class="deploy-container">
+    <!-- Page Header -->
+    <pd-back-link to="/process-definitions" />
+    <pd-page-header
+        [title]="isNewVersionMode() ? 'processDefinition.deploy.titleNewVersion' : 'processDefinition.deploy.titleNew'"
+        subtitle="processDefinition.deploy.subtitleNew" />
+
+    <!-- Processing -->
+    @if (deployStatus() === 'loading' || validateStatus() === 'loading') {
+    <pd-state-card variant="loading" title="processDefinition.deploy.processing"
+        description="processDefinition.deploy.processingDesc" />
+    }
+
+    <!-- Failed -->
+    @if (deployStatus() === 'failed') {
+    <pd-state-card variant="failed" title="processDefinition.deploy.failed"
+        description="processDefinition.deploy.failedDesc" />
+    }
+
+    <!-- Success -->
+    @if (deployStatus() === 'succeeded' && deployResult(); as res) {
+    <pd-state-card variant="success" title="processDefinition.deploy.success">
+        <dl pdStateCardDetail class="pd-deploy__success-details">
+            <div>
+                <dt>{{ 'processDefinition.deploy.result.processId' | translate }}</dt>
+                <dd>{{ res.bpmnProcessId }}</dd>
+            </div>
+            <div>
+                <dt>{{ 'processDefinition.deploy.result.version' | translate }}</dt>
+                <dd>v{{ res.versionNumber }}</dd>
+            </div>
+            <div>
+                <dt>{{ 'processDefinition.deploy.result.zeebeKey' | translate }}</dt>
+                <dd class="mono">{{ res.zeebeProcessDefinitionKey }}</dd>
+            </div>
+        </dl>
+    </pd-state-card>
+    }
+
+    <!-- Dry-run Validation alert boxes (US-009) -->
+    @if (validateStatus() === 'succeeded' && validateResult(); as val) {
+    <div class="validate-card" [class.valid]="val.valid" [class.invalid]="!val.valid">
+        <div class="validate-header">
+            <span class="validate-title">
+                {{ (val.valid ? 'processDefinition.deploy.validate.valid' : 'processDefinition.deploy.validate.invalid')
+                | translate }}
+            </span>
+        </div>
+        @if (!val.valid && val.errors?.length) {
+        <ul class="error-list">
+            @for (err of val.errors; track err.elementId) {
+            <li>
+                <span class="error-code">[{{ err.code }}]</span>
+                <span class="error-message">{{ err.message }}</span>
+                @if (err.elementId) {
+                <span class="error-line">Element: <code>{{ err.elementId }}</code></span>
+                }
+            </li>
+            }
+        </ul>
+        }
+    </div>
+    }
+
+    <!-- Preflight Check Warnings for di trú instances (US-004 Scenario 4) -->
+    @if (migrationPolicy() === 'migrate' && preflightStatus() === 'succeeded' && preflightResult(); as check) {
+    @if (!check.compatible) {
+    <div class="validate-card invalid">
+        <div class="validate-header">
+            <span class="validate-title">{{ 'processDefinition.deploy.preflight.incompatibleTitle' | translate }}</span>
+        </div>
+        <p class="validate-message" style="margin-left: 0; color: var(--color-error)">
+            {{ 'processDefinition.deploy.preflight.incompatibleDesc' | translate }}
+        </p>
+        <ul class="error-list" style="margin-left: 10px;">
+            @for (unmapped of check.unmappedElements; track unmapped) {
+            <li>
+                {{ 'processDefinition.deploy.preflight.activeElementMissing' | translate }}
+                <code class="mono" style="color: var(--color-error)">{{ unmapped }}</code>
+            </li>
+            }
+        </ul>
+    </div>
+    } @else {
+    <div class="validate-card valid">
+        <div class="validate-header">
+            <span class="validate-title">{{ 'processDefinition.deploy.preflight.compatibleTitle' | translate }}</span>
+        </div>
+        <p class="validate-message" style="margin-left: 0; color: var(--color-success)">
+            {{ 'processDefinition.deploy.preflight.compatibleDesc' | translate }}
+        </p>
+    </div>
+    }
+    }
+
+    <!-- Deploy Form Grid -->
+    <div class="form-card">
+        <form [formGroup]="deployForm" (ngSubmit)="onSubmit()">
+            <div class="form-grid">
+                <pd-form-field labelKey="processDefinition.deploy.form.name" [required]="true">
+                    <input type="text" formControlName="name"
+                        [placeholder]="'processDefinition.deploy.form.namePlaceholder' | translate"
+                        [title]="isNewVersionMode() ? 'Không thể đổi tên khi triển khai phiên bản mới' : ''" />
+                </pd-form-field>
+
+                <pd-form-field labelKey="processDefinition.deploy.form.ownerTeam" [required]="true">
+                    <pd-team-select formControlName="ownerTeamId" />
+                </pd-form-field>
+
+
+                <pd-form-field labelKey="processDefinition.deploy.form.changeSummary" [fullWidth]="true">
+                    <textarea formControlName="changeSummary" rows="2"
+                        [placeholder]="'processDefinition.deploy.form.changeSummaryPlaceholder' | translate"></textarea>
+                </pd-form-field>
+
+                <!-- File Upload Area -->
+                <pd-form-field labelKey="processDefinition.deploy.form.bpmnFile" [required]="true" [fullWidth]="true">
+                    <div class="file-upload" (dragover)="onDragOver($event)" (dragleave)="onDragLeave($event)"
+                        (drop)="onDrop($event)" [class.drag-over]="isDragOver()">
+                        <input type="file" (change)="onFileSelected($event)" class="file-input" id="file"
+                            accept=".bpmn,.xml" />
+                        <label for="file" class="file-label-box" *ngIf="!selectedFile">
+                            <span class="upload-icon">☁️</span>
+                            <span class="upload-text">{{ 'processDefinition.deploy.form.selectFile' | translate
+                                }}</span>
+                            <span class="upload-subtext">{{ 'processDefinition.deploy.form.fileSizeHint' | translate
+                                }}</span>
+                        </label>
+                        <div class="file-loaded-banner" *ngIf="selectedFile">
+                            <span>📄 <strong>{{ selectedFile.name }}</strong> ({{ (selectedFile.size / 1024) |
+                                number:'1.0-1' }} KB)</span>
+                            <button type="button" (click)="onRemoveFile()" class="btn-remove-file">×</button>
+                        </div>
+                    </div>
+                </pd-form-field>
+
+                <!-- Migration Policy Panel (US-004) -->
+                @if (isNewVersionMode()) {
+                <div class="form-field full-width migration-policy-box">
+                    <label class="field-label">{{ 'processDefinition.deploy.migrationPolicy.title' | translate
+                        }}</label>
+                    <div class="radio-group" style="display: flex; flex-direction: column; gap: 8px; margin-top: 8px;">
+                        <label class="radio-label">
+                            <input type="radio" name="policy" [checked]="migrationPolicy() === 'keep_old'"
+                                (change)="onSetMigrationPolicy('keep_old')" />
+                            <span>{{ 'processDefinition.deploy.migrationPolicy.keepOld' | translate }}</span>
+                        </label>
+                        <label class="radio-label">
+                            <input type="radio" name="policy" [checked]="migrationPolicy() === 'migrate'"
+                                (change)="onSetMigrationPolicy('migrate')" />
+                            <span>{{ 'processDefinition.deploy.migrationPolicy.migrate' | translate }}</span>
+                        </label>
+                    </div>
+                </div>
+                }
+            </div>
+
+            <!-- Thumbnail Preview Canvas (UX-6) -->
+            @if (fileContentXml()) {
+            <div class="pd-deploy__preview-wrap">
+                <pd-bpmn-viewer-panel [xml]="fileContentXml()" height="sm" title="processDefinition.deploy.previewTitle"
+                    [translateTitle]="true" />
+            </div>
+            }
+
+            <div class="form-actions">
+                <button type="button" (click)="onValidate()" [disabled]="!selectedFile" class="btn btn-secondary">
+                    {{ 'processDefinition.deploy.form.validateButton' | translate }}
+                </button>
+                <button type="submit" [disabled]="isDeployDisabled()" class="btn btn-primary">
+                    {{ (isNewVersionMode() ? 'processDefinition.deploy.form.deployNewVersionButton' :
+                    'processDefinition.deploy.form.deployButton') | translate }}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

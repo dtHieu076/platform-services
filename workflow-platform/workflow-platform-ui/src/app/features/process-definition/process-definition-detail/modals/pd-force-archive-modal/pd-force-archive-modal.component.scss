@@ -1,0 +1,35 @@
+@use "../../../share/styles" as pd;
+
+.pd-force-archive {
+    &__warning {
+        padding: var(--pd-space-md);
+        background: var(--pd-color-error-bg);
+        border: 1px solid var(--pd-color-error-border);
+        border-radius: var(--pd-radius-lg);
+        color: var(--pd-color-error-fg);
+        font-size: var(--pd-font-size-md);
+        font-weight: var(--pd-font-weight-semibold);
+        line-height: 1.5;
+        margin-bottom: var(--pd-space-md);
+    }
+
+    &__checkbox {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--pd-space-sm);
+        margin-top: var(--pd-space-md);
+        padding: var(--pd-space-sm) 0;
+        cursor: pointer;
+
+        input[type="checkbox"] {
+            margin-top: 3px;
+            flex-shrink: 0;
+        }
+
+        span {
+            font-size: var(--pd-font-size-md);
+            color: var(--color-gray-700, #374151);
+            line-height: 1.5;
+        }
+    }
+}

@@ -1,0 +1,35 @@
+<pd-modal-shell title="processDefinition.modal.unarchive.title" [translateTitle]="true" size="md"
+    (close)="close.emit()">
+    <form [formGroup]="form" (ngSubmit)="onSubmit()">
+        <p class="pd-modal__hint">
+            {{ 'processDefinition.modal.unarchive.description' | translate }}
+        </p>
+
+        <pd-form-field labelKey="processDefinition.modal.unarchive.confirmIdLabel" [translateLabel]="true"
+            [required]="true">
+            <input type="text" formControlName="bpmnProcessId" class="mono" placeholder="BPMN Process ID" />
+        </pd-form-field>
+
+        <pd-form-field labelKey="processDefinition.modal.unarchive.reasonLabel" [translateLabel]="true"
+            [required]="true">
+            <textarea formControlName="reason" rows="2"
+                [placeholder]="'processDefinition.modal.unarchive.reasonPlaceholder' | translate"></textarea>
+        </pd-form-field>
+
+        <label class="pd-unarchive__checkbox">
+            <input type="checkbox" formControlName="confirm" />
+            <span>
+                {{ 'processDefinition.modal.unarchive.checkboxLabel' | translate }}
+            </span>
+        </label>
+
+        <div class="modal-actions">
+            <button type="button" (click)="close.emit()" class="btn btn-secondary">
+                {{ 'common.actions.cancel' | translate }}
+            </button>
+            <button type="submit" [disabled]="form.invalid || !isBpmnMatched()" class="btn btn-primary">
+                {{ 'processDefinition.modal.unarchive.confirmButton' | translate }}
+            </button>
+        </div>
+    </form>
+</pd-modal-shell>

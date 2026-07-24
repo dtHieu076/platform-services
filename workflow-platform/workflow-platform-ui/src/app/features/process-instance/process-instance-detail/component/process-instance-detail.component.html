@@ -1,0 +1,730 @@
+﻿<div class="detail-container">
+  <!-- ============ Loading ============ -->
+  @if (status() === 'loading' && !detail()) {
+  <div class="loading-state">
+    <div class="spinner"></div>
+    <p>Đang tải chi tiết instance...</p>
+  </div>
+  }
+
+  <!-- ============ Error ============ -->
+  @if (status() === 'failed' && !detail()) {
+  <div class="error-banner">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M12 9v2m0 4h.01M4.93 4.93l14.14 14.14" />
+    </svg>
+    <div>
+      <strong>Không tải được chi tiết instance</strong>
+      <p class="error-text">{{ loadError()?.message || 'Vui lòng thử lại' }}</p>
+    </div>
+    <button (click)="onRetry()" class="btn btn-secondary btn-sm">Thử lại</button>
+  </div>
+  }
+
+  <!-- ============ Content ============ -->
+  @if (detail(); as d) {
+  <!-- Breadcrumb -->
+  <div class="breadcrumb">
+    <a routerLink="/process-instances" class="link-action">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M15 19l-7-7 7-7" />
+      </svg>
+      Quay lại danh sách
+    </a>
+
+    @if (isPolling()) {
+    <span class="polling-indicator">
+      <span class="pulse-dot"></span>
+      Đang tự động cập nhật mỗi 10s
+    </span>
+    }
+  </div>
+
+  <!-- ============ Header card ============ -->
+  <div class="header-card">
+    <div class="header-top">
+      <div>
+        <div class="header-title-row">
+          <h1 class="header-title">{{ d.processName || d.processKey }}</h1>
+          <span class="status-badge" [class]="'status-badge-' + statusVariant(d.status || '')">
+            {{ statusLabel(d.status || '') }}
+          </span>
+        </div>
+        <p class="header-subtitle">
+          <code>{{ d.processKey }}</code>
+          <span class="version-badge">v{{ d.processVersion }}</span>
+          @if (d.businessKey) {
+          <span class="separator">·</span>
+          <span>Business Key: <strong>{{ d.businessKey }}</strong></span>
+          }
+        </p>
+      </div>
+
+      <div class="header-actions">
+        <button (click)="onRefresh()" class="btn btn-secondary btn-sm">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 4v6h6M20 20v-6h-6M4 20l16-16" />
+          </svg>
+          Làm mới
+        </button>
+        <a [routerLink]="['/process-instances', instanceId(), 'history']" class="btn btn-secondary btn-sm">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          Lịch sử đầy đủ
+        </a>
+      </div>
+    </div>
+
+    <!-- Meta grid -->
+    <div class="meta-grid">
+      <div class="meta-item">
+        <span class="meta-label">Instance ID</span>
+        <span class="meta-value mono" [title]="d.id">{{ d.id }}</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Zeebe Key</span>
+        <span class="meta-value mono">{{ d.zeebeProcessInstanceKey }}</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Khởi tạo bởi</span>
+        <span class="meta-value">{{ d.startedByName || d.startedByType || '—' }}</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Bắt đầu</span>
+        <span class="meta-value">{{ d.startTime | dateRelative }}</span>
+      </div>
+      @if (d.endTime) {
+      <div class="meta-item">
+        <span class="meta-label">Kết thúc</span>
+        <span class="meta-value">{{ d.endTime | dateRelative }}</span>
+      </div>
+      } @if (d.terminateReason) {
+      <div class="meta-item full-row">
+        <span class="meta-label">Lý do hủy</span>
+        <span class="meta-value">{{ d.terminateReason }}</span>
+      </div>
+      }
+    </div>
+
+    <!-- Suspend/Resume error banner -->
+    @if (suspendResumeStatus() === 'failed') {
+    <div class="inline-error">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 9v2m0 4h.01" />
+      </svg>
+      {{ suspendResumeError()?.message || 'Thao tác thất bại' }}
+    </div>
+    }
+
+    <!-- Action bar -->
+    <div class="action-bar">
+      @if (canSuspend()) {
+      <button (click)="onSuspend()" class="btn btn-secondary" [disabled]="suspendResumeStatus() === 'loading'">
+        @if (suspendResumeStatus() === 'loading') {
+        <div class="btn-spinner-dark"></div>
+        } @else {
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M10 9v6m4-6v6" />
+        </svg>
+        }
+        Tạm dừng
+      </button>
+      } @if (canResume()) {
+      <button (click)="onResume()" class="btn btn-primary" [disabled]="suspendResumeStatus() === 'loading'">
+        @if (suspendResumeStatus() === 'loading') {
+        <div class="btn-spinner"></div>
+        } @else {
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M13 10V3L4 14h7v7l9-11h-7z" />
+        </svg>
+        }
+        Tiếp tục
+      </button>
+      } @if (canOverride()) {
+      <button (click)="openUpdateVarModal()" class="btn btn-secondary">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path
+            d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+        </svg>
+        Sửa biến
+      </button>
+      } @if (canTerminate()) {
+      <button (click)="openTerminateModal()" class="btn btn-danger">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M6 18L18 6M6 6l12 12" />
+        </svg>
+        Hủy instance
+      </button>
+      }
+    </div>
+  </div>
+
+  <!-- ============ Tabs ============ -->
+  <div class="tabs-nav">
+    <button class="tab-btn" [class.active]="activeTab() === 'overview'" (click)="setActiveTab('overview')">
+      Tổng quan
+    </button>
+    <button class="tab-btn" [class.active]="activeTab() === 'variables'" (click)="setActiveTab('variables')">
+      Biến ({{ d.variables?.length || 0 }})
+    </button>
+    <button class="tab-btn" [class.active]="activeTab() === 'jobs'" (click)="setActiveTab('jobs')">
+      Jobs ({{ d.activeJobs?.length || 0 }})
+    </button>
+    <button class="tab-btn" [class.active]="activeTab() === 'incidents'" (click)="setActiveTab('incidents')">
+      Sự cố ({{ d.openIncidents?.length || 0 }})
+    </button>
+    <button class="tab-btn" [class.active]="activeTab() === 'diagram'" (click)="setActiveTab('diagram')">
+      Diagram BPMN
+    </button>
+  </div>
+
+  <!-- ============ Tab content ============ -->
+  <div class="tab-content">
+    <!-- ===== OVERVIEW ===== -->
+    @if (activeTab() === 'overview') {
+    <div class="section-card">
+      <div class="section-header">
+        <h3>Element đang hoạt động</h3>
+        <span class="badge badge-info">{{ d.activeElements?.length || 0 }} element</span>
+      </div>
+
+      @if (!d.activeElements || d.activeElements.length === 0) {
+      <div class="empty-mini">Không có element nào đang hoạt động</div>
+      } @else {
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Element ID</th>
+              <th>Tên</th>
+              <th>Loại</th>
+              <th>Vào lúc</th>
+              <th class="text-right">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (el of d.activeElements; track el.elementInstanceKey) {
+            <tr>
+              <td><code class="mono">{{ el.elementId }}</code></td>
+              <td>{{ el.elementName || '—' }}</td>
+              <td><span class="badge badge-info">{{ el.elementType }}</span></td>
+              <td>{{ el.enteredAt | dateRelative }}</td>
+              <td class="text-right">
+                @if (canMoveToken()) {
+                <button (click)="openMoveTokenModal(el.elementInstanceKey!, el.elementId!)"
+                  class="btn btn-secondary btn-tiny">
+                  Di chuyển token
+                </button>
+                }
+              </td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      }
+    </div>
+    }
+
+    <!-- ===== VARIABLES ===== -->
+    @if (activeTab() === 'variables') {
+    <div class="section-card">
+      <div class="section-header">
+        <h3>Biến của instance</h3>
+        @if (canOverride()) {
+        <button (click)="openUpdateVarModal()" class="btn btn-primary btn-tiny">
+          + Sửa biến
+        </button>
+        }
+      </div>
+
+      @if (!d.variables || d.variables.length === 0) {
+      <div class="empty-mini">Chưa có biến nào</div>
+      } @else {
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Tên biến</th>
+              <th>Giá trị hiện tại</th>
+              <th>Scope</th>
+              <th class="text-right">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (v of d.variables; track v.variableName) {
+            <tr>
+              <td><code class="mono">{{ v.variableName }}</code></td>
+              <td><span class="value-cell" [title]="formatValue(v.currentValue)">
+                  {{ formatValue(v.currentValue) }}
+                </span></td>
+              <td><code class="mono-sm">{{ v.scopeElementInstanceKey }}</code></td>
+              <td class="text-right">
+                @if (canOverride()) {
+                <button (click)="openUpdateVarModal(v.variableName!, v.scopeElementInstanceKey)" class="link-btn">
+                  Sửa
+                </button>
+                }
+              </td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      }
+    </div>
+    }
+
+    <!-- ===== JOBS ===== -->
+    @if (activeTab() === 'jobs') {
+    <div class="section-card">
+      <div class="section-header">
+        <h3>Jobs đang xử lý</h3>
+        <span class="badge badge-info">{{ d.activeJobs?.length || 0 }}</span>
+      </div>
+
+      @if (!d.activeJobs || d.activeJobs.length === 0) {
+      <div class="empty-mini">Không có job nào đang chờ</div>
+      } @else {
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Topic</th>
+              <th>Element</th>
+              <th>Trạng thái</th>
+              <th>Service đang giữ</th>
+              <th>Retry còn</th>
+              <th>Timeout</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (job of d.activeJobs; track job.jobId) {
+            <tr>
+              <td><code class="mono">{{ job.topicName || '—' }}</code></td>
+              <td>{{ job.elementName || job.elementId }}</td>
+              <td><span class="status-badge status-badge-info">{{ job.status }}</span></td>
+              <td>{{ job.lockedByService || '—' }}</td>
+              <td>{{ job.retryRemaining ?? '—' }}</td>
+              <td>{{ job.lockExpiryTime | dateRelative }}</td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      }
+    </div>
+    }
+
+    <!-- ===== INCIDENTS ===== -->
+    @if (activeTab() === 'incidents') {
+    <div class="section-card">
+      <div class="section-header">
+        <h3>Sự cố đang mở</h3>
+        <span class="badge" [class]="(d.openIncidents?.length || 0) > 0 ? 'badge-danger' : 'badge-info'">
+          {{ d.openIncidents?.length || 0 }}
+        </span>
+      </div>
+
+      @if (!d.openIncidents || d.openIncidents.length === 0) {
+      <div class="empty-mini">Không có sự cố nào đang mở</div>
+      } @else {
+      <div class="incident-list">
+        @for (inc of d.openIncidents; track inc.incidentId) {
+        <div class="incident-item">
+          <div class="incident-header">
+            <span class="badge badge-danger">{{ inc.incidentType }}</span>
+            <span class="incident-time">{{ inc.createdAt | dateRelative }}</span>
+          </div>
+          <p class="incident-msg">{{ inc.incidentMessage }}</p>
+          <a [routerLink]="['/incidents', inc.incidentId]" class="link-action">
+            Xem chi tiết sự cố →
+          </a>
+        </div>
+        }
+      </div>
+      }
+    </div>
+    }
+
+    <!-- ===== DIAGRAM BPMN (US-019 MR) ===== -->
+    @if (activeTab() === 'diagram') {
+    <div class="section-card">
+      <div class="section-header">
+        <h3>Diagram BPMN</h3>
+        <span class="hint-text">Click vào element để di chuyển token</span>
+      </div>
+
+      @if (bpmnStatus() === 'loading') {
+      <div class="loading-state">
+        <div class="spinner"></div>
+        <p>Đang tải BPMN diagram...</p>
+      </div>
+      } @else if (bpmnStatus() === 'failed') {
+      <div class="error-banner">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 9v2m0 4h.01" />
+        </svg>
+        <div>
+          <strong>Không tải được BPMN diagram</strong>
+          <p class="error-text">{{ bpmnError()?.message || 'BPMN content quá lớn hoặc không tồn tại' }}</p>
+        </div>
+      </div>
+      } @else if (bpmnStatus() === 'succeeded' && bpmnXml()) {
+      
+      <div class="bpmn-container">
+        <app-bpmn-viewer [xml]="bpmnXml()!" [activeElementIds]="activeElementIds()" />
+      </div>
+
+      @if (d.activeElements && d.activeElements.length > 0) {
+      <div class="active-element-list">
+        <div class="active-element-list-header">
+          Active Elements (click để di chuyển token):
+        </div>
+        @for (el of d.activeElements; track el.elementInstanceKey) {
+        <button class="active-element-chip"
+          (click)="canMoveToken() && onSelectBpmnElement(el.elementId!, el.elementName)" [disabled]="!canMoveToken()">
+          <span class="chip-dot"></span>
+          <span class="chip-label">{{ el.elementName || el.elementId }}</span>
+          <span class="chip-type">{{ el.elementType }}</span>
+        </button>
+        }
+      </div>
+      }
+
+      <!-- Raw XML preview cho debug — chỉ hiện khi xml là string -->
+      <details class="bpmn-raw">
+        <summary>Xem BPMN XML gốc</summary>
+        <pre class="bpmn-xml">{{ bpmnXmlAsString() }}</pre>
+        </details>
+      }
+    </div>
+    }
+  </div>
+  }
+</div>
+
+<!-- ============================================================ -->
+<!-- Modal: Terminate (US-015) -->
+<!-- ============================================================ -->
+@if (showTerminateModal()) {
+<div class="modal-overlay" (click)="closeTerminateModal()">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2 class="text-danger">⚠️ Hủy Instance</h2>
+      <button (click)="closeTerminateModal()" class="modal-close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <form [formGroup]="terminateForm" (ngSubmit)="onTerminateSubmit()" class="modal-body">
+      <div class="state-card state-error">
+        <div class="state-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 9v2m0 4h.01" />
+          </svg>
+        </div>
+        <div>
+          <p class="state-title">Thao tác không thể hoàn tác</p>
+          <p class="state-desc">
+            Instance sẽ bị hủy vĩnh viễn qua Zeebe CancelProcessInstanceCommand.
+          </p>
+        </div>
+      </div>
+
+      @if (terminateStatus() === 'failed') {
+      <div class="state-card state-error">
+        <div class="state-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 9v2m0 4h.01" />
+          </svg>
+        </div>
+        <div>
+          <p class="state-title">Hủy instance thất bại</p>
+          <p class="state-desc">{{ terminateError()?.message || 'Vui lòng thử lại' }}</p>
+        </div>
+      </div>
+      }
+
+      <div class="form-field">
+        <label class="field-label">Lý do hủy <span class="required">*</span></label>
+        <textarea formControlName="reason" rows="3" class="field-textarea"
+          placeholder="Nhập lý do (tối thiểu 10 ký tự)..."></textarea>
+      </div>
+
+      <div class="form-field">
+        <label class="check-label">
+          <input type="checkbox" formControlName="notifyActiveWorkers" />
+          Thông báo cho các worker đang xử lý job
+        </label>
+      </div>
+
+      <div class="form-field">
+        <label class="check-label">
+          <input type="checkbox" formControlName="confirmChecked" />
+          Tôi hiểu hậu quả của việc hủy instance này
+        </label>
+      </div>
+
+      <div class="form-field">
+        <label class="field-label">
+          Gõ lại Instance ID để xác nhận <span class="required">*</span>
+        </label>
+        <input type="text" formControlName="confirmedInstanceId" class="field-input mono-input"
+          [placeholder]="instanceId()" />
+        @if (terminateInstanceIdMismatch()) {
+        <p class="error-text">Instance ID không khớp</p>
+        }
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" (click)="closeTerminateModal()" class="btn btn-secondary">
+          Hủy bỏ
+        </button>
+        <button type="submit" [disabled]="
+            terminateForm.invalid ||
+            terminateInstanceIdMismatch() ||
+            terminateStatus() === 'loading'
+          " class="btn btn-danger">
+          @if (terminateStatus() === 'loading') {
+          <div class="btn-spinner"></div>
+          } Xác nhận hủy
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+}
+
+<!-- ============================================================ -->
+<!-- Modal: Update Variable (US-017) -->
+<!-- ============================================================ -->
+@if (showUpdateVarModal()) {
+<div class="modal-overlay" (click)="closeUpdateVarModal()">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2 class="text-warning">⚠️ Sửa biến Instance</h2>
+      <button (click)="closeUpdateVarModal()" class="modal-close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <form [formGroup]="updateVarForm" (ngSubmit)="onUpdateVarSubmit()" class="modal-body">
+      <div class="state-card state-warning">
+        <div class="state-icon warning-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 9v2m0 4h.01" />
+          </svg>
+        </div>
+        <div>
+          <p class="state-title">Operational override — Rủi ro cao</p>
+          <p class="state-desc">
+            Toàn bộ hành động sẽ được ghi lại đầy đủ trong audit log.
+          </p>
+        </div>
+      </div>
+
+      @if (updateVarStatus() === 'failed') {
+      <div class="state-card state-error">
+        <div class="state-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 9v2m0 4h.01" />
+          </svg>
+        </div>
+        <div>
+          <p class="state-title">Sửa biến thất bại</p>
+          <p class="state-desc">{{ updateVarError()?.message || 'Vui lòng thử lại' }}</p>
+        </div>
+      </div>
+      }
+
+      <div class="form-field">
+        <label class="field-label">Tên biến <span class="required">*</span></label>
+        <input type="text" formControlName="variableName" class="field-input" placeholder="ví dụ: orderTotal" />
+      </div>
+
+      <div class="form-field">
+        <label class="field-label">Giá trị mới (JSON) <span class="required">*</span></label>
+        <textarea formControlName="newValueJson" rows="3" class="field-textarea mono"
+          placeholder='ví dụ: 1500 hoặc "text" hoặc {"foo": "bar"}'></textarea>
+        @if (updateVarForm.get('newValueJson')?.errors?.['invalidJson']) {
+        <p class="error-text">Định dạng JSON không hợp lệ</p>
+        } @if (updateVarForm.get('variableType')?.value) {
+        <p class="hint-text">
+          Kiểu dữ liệu yêu cầu: <code>{{ updateVarForm.get('variableType')?.value }}</code>
+        </p>
+        }
+      </div>
+
+      <div class="form-field">
+        <label class="field-label">Scope Element Instance Key (tùy chọn)</label>
+        <input type="number" formControlName="scopeElementInstanceKey" class="field-input"
+          placeholder="Bỏ trống = process instance scope" />
+      </div>
+
+      <div class="form-field">
+        <label class="field-label">Lý do thay đổi <span class="required">*</span></label>
+        <textarea formControlName="reason" rows="2" class="field-textarea"
+          placeholder="Nhập lý do (tối thiểu 10 ký tự)..."></textarea>
+      </div>
+
+      <div class="form-field">
+        <label class="check-label">
+          <input type="checkbox" formControlName="confirmChecked" />
+          <span>Tôi xác nhận việc sửa biến này và hiểu rằng hành động sẽ được ghi lại đầy đủ trong audit log.</span>
+        </label>
+      </div>
+
+      <div class="form-field">
+        <label class="field-label">
+          Gõ lại Instance ID để xác nhận <span class="required">*</span>
+        </label>
+        <input type="text" formControlName="confirmedInstanceId" class="field-input mono-input"
+          [placeholder]="instanceId()" />
+        @if (updateVarInstanceIdMismatch()) {
+        <p class="error-text">Instance ID không khớp</p>
+        }
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" (click)="closeUpdateVarModal()" class="btn btn-secondary">
+          Hủy bỏ
+        </button>
+        <button type="submit" [disabled]="
+            updateVarForm.invalid ||
+            updateVarInstanceIdMismatch() ||
+            updateVarStatus() === 'loading'
+          " class="btn btn-warning">
+          @if (updateVarStatus() === 'loading') {
+          <div class="btn-spinner"></div>
+          } Xác nhận sửa biến
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+}
+
+<!-- ============================================================ -->
+<!-- Modal: Move Token (US-018) -->
+<!-- ============================================================ -->
+@if (showMoveTokenModal()) {
+<div class="modal-overlay" (click)="closeMoveTokenModal()">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2 class="text-danger">🚨 Di chuyển Token thủ công</h2>
+      <button (click)="closeMoveTokenModal()" class="modal-close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <form [formGroup]="moveTokenForm" (ngSubmit)="onMoveTokenSubmit()" class="modal-body">
+      <div class="state-card state-error">
+        <div class="state-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 9v2m0 4h.01" />
+          </svg>
+        </div>
+        <div>
+          <p class="state-title">Use case rủi ro CAO NHẤT</p>
+          <p class="state-desc">
+            Chỉ dùng khi instance bị kẹt do lỗi không thể tự phục hồi. Ghi đè trực tiếp state của Zeebe.
+          </p>
+        </div>
+      </div>
+
+      @if (moveTokenStatus() === 'failed') {
+      <div class="state-card state-error">
+        <div class="state-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 9v2m0 4h.01" />
+          </svg>
+        </div>
+        <div>
+          <p class="state-title">Di chuyển token thất bại</p>
+          <p class="state-desc">{{ moveTokenError()?.message || 'Vui lòng thử lại' }}</p>
+        </div>
+      </div>
+      }
+
+      <div class="form-field">
+        <label class="field-label">Từ Element (đang active)</label>
+        <input type="text" formControlName="fromElementId" class="field-input mono-input" readonly />
+      </div>
+
+      <div class="form-field">
+        <label class="field-label">Đến Element ID <span class="required">*</span></label>
+
+        @if (targetElementsStatus() === 'loading') {
+        <div class="dropdown-loading">
+          <div class="btn-spinner-dark"></div>
+          <span>Đang tải danh sách element hợp lệ...</span>
+        </div>
+        } @else {
+        <select formControlName="toElementId" class="field-select">
+          <option value="">Chọn element đích...</option>
+          @for (el of targetElements(); track el.elementId) {
+          <option [value]="el.elementId">
+            {{ el.elementName || el.elementId }} ({{ el.elementType }})
+          </option>
+          }
+        </select>
+        }
+      </div>
+
+      <div class="form-field">
+        <label class="check-label">
+          <input type="checkbox" formControlName="cancelCurrentToken" />
+          Hủy token hiện tại (recommended)
+        </label>
+      </div>
+
+      <div class="form-field">
+        <label class="field-label">Lý do di chuyển <span class="required">*</span></label>
+        <textarea formControlName="reason" rows="2" class="field-textarea"
+          placeholder="Nhập lý do (tối thiểu 10 ký tự)..."></textarea>
+      </div>
+
+      <div class="form-field">
+        <label class="check-label">
+          <input type="checkbox" formControlName="confirmChecked" />
+          <span>Tôi xác nhận và hiểu đây là thao tác rủi ro cao nhất của hệ thống.</span>
+        </label>
+      </div>
+
+      <div class="form-field">
+        <label class="field-label">
+          Gõ lại Instance ID để xác nhận <span class="required">*</span>
+        </label>
+        <input type="text" formControlName="confirmedInstanceId" class="field-input mono-input"
+          [placeholder]="instanceId()" />
+        @if (moveTokenInstanceIdMismatch()) {
+        <p class="error-text">Instance ID không khớp</p>
+        }
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" (click)="closeMoveTokenModal()" class="btn btn-secondary">
+          Hủy bỏ
+        </button>
+        <button type="submit" [disabled]="
+            moveTokenForm.invalid ||
+            moveTokenInstanceIdMismatch() ||
+            moveTokenStatus() === 'loading'
+          " class="btn btn-danger">
+          @if (moveTokenStatus() === 'loading') {
+          <div class="btn-spinner"></div>
+          } Xác nhận di chuyển
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+}

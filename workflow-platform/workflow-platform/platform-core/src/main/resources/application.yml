@@ -1,0 +1,91 @@
+# Base configuration shared by every profile.
+# Profile-specific files (application-dev.yml, application-staging.yml,
+# application-production.yml) override values here via Spring profile activation.
+
+spring:
+  application:
+    name: platform-core
+
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/workflow_platform}
+    username: ${DB_USERNAME:workflow_platform}
+    password: ${DB_PASSWORD:changeme}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:20}
+      minimum-idle: ${DB_POOL_MIN_IDLE:5}
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+  jackson:
+    property-naming-strategy: LOWER_CAMEL_CASE
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
+        format_sql: false
+
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 3000ms
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when-authorized
+      probes:
+        enabled: true
+springdoc:
+  default-produces-media-type: application/json
+  default-consumes-media-type: application/json
+
+platform:
+  zeebe:
+    grpc-address: ${ZEEBE_GRPC_ADDRESS:localhost:26500}
+    plaintext: ${ZEEBE_PLAINTEXT:true}
+    webhook-secret: ${ZEEBE_WEBHOOK_SECRET:changeme_webhook_secret_default}
+  reports:
+    output-dir: ${REPORTS_OUTPUT_DIR:/tmp/platform-reports}
+  logging:
+    query-endpoint: ${LOG_QUERY_ENDPOINT:http://localhost:9200/platform-logs/_search}
+  security:
+    jwt:
+      secret: ${JWT_SECRET:change-this-secret-in-every-environment}
+      ttl-minutes: ${JWT_TTL_MINUTES:480}
+    encryption:
+      key: ${ENCRYPTION_KEY_BASE64:MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=}
+    secret-config-keys: zeebe.oauth.client_secret,sso.client_secret
+    admin:
+      email: ${ADMIN_EMAIL:admin@workflowplatform.com}
+      password: ${ADMIN_PASSWORD:changeme}
+      display-name: ${ADMIN_DISPLAY_NAME:Platform Administrator}
+
+logging:
+  level:
+    root: INFO
+    com.workflowplatform.core: INFO

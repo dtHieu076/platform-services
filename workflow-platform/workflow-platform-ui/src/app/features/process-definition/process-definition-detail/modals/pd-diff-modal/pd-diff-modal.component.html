@@ -1,0 +1,92 @@
+<pd-modal-shell title="processDefinition.modal.diff.title" size="lg" (close)="close.emit()">
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="pd-diff__form">
+        <div class="pd-diff__field">
+            <label class="pd-diff__label">
+                {{ 'processDefinition.modal.diff.fromVersion' | translate }}
+            </label>
+            <select formControlName="fromVersion">
+                @for (v of versions(); track v.versionNumber) {
+                <option [value]="v.versionNumber">v{{ v.versionNumber }}</option>
+                }
+            </select>
+        </div>
+
+        <div class="pd-diff__field">
+            <label class="pd-diff__label">
+                {{ 'processDefinition.modal.diff.toVersion' | translate }}
+            </label>
+            <select formControlName="toVersion">
+                @for (v of versions(); track v.versionNumber) {
+                <option [value]="v.versionNumber">v{{ v.versionNumber }}</option>
+                }
+            </select>
+        </div>
+
+        <button type="submit" [disabled]="form.invalid || status() === 'loading'"
+            class="btn btn-primary pd-diff__submit">
+            {{ 'processDefinition.modal.diff.compareButton' | translate }}
+        </button>
+    </form>
+
+    @if (status() === 'loading') {
+    <pd-loading-state messageKey="processDefinition.modal.diff.calculating" size="sm" />
+    }
+
+    @if (result(); as diff) {
+    <div class="pd-diff__results">
+        @if (diff.addedElements?.length) {
+        <div class="pd-diff__section">
+            <h4 class="pd-diff__section-title pd-diff__section-title--added">
+                ➕ {{ 'processDefinition.modal.diff.added' | translate:{ count: diff.addedElements!.length } }}
+            </h4>
+            <ul>
+                @for (el of diff.addedElements; track el.elementId) {
+                <li>
+                    <code class="mono">{{ el.elementId }}</code>
+                    ({{ el.type }}) - {{ el.name || 'N/A' }}
+                </li>
+                }
+            </ul>
+        </div>
+        }
+
+        @if (diff.removedElements?.length) {
+        <div class="pd-diff__section">
+            <h4 class="pd-diff__section-title pd-diff__section-title--removed">
+                ➖ {{ 'processDefinition.modal.diff.removed' | translate:{ count: diff.removedElements!.length } }}
+            </h4>
+            <ul>
+                @for (el of diff.removedElements; track el.elementId) {
+                <li>
+                    <code class="mono">{{ el.elementId }}</code>
+                    ({{ el.type }}) - {{ el.name || 'N/A' }}
+                </li>
+                }
+            </ul>
+        </div>
+        }
+
+        @if (diff.modifiedElements?.length) {
+        <div class="pd-diff__section">
+            <h4 class="pd-diff__section-title pd-diff__section-title--modified">
+                ✏️ {{ 'processDefinition.modal.diff.modified' | translate:{ count: diff.modifiedElements!.length } }}
+            </h4>
+            <ul>
+                @for (el of diff.modifiedElements; track (el.elementId ?? '') + (el.field ?? '')) {
+                <li>
+                    <code class="mono">{{ el.elementId }}</code>:
+                    {{ el.field }} ({{ el.oldValue }} → {{ el.newValue }})
+                </li>
+                }
+            </ul>
+        </div>
+        }
+
+        @if (!hasAnyDiff(diff)) {
+        <p class="pd-diff__no-diff">
+            {{ 'processDefinition.modal.diff.noDiff' | translate }}
+        </p>
+        }
+    </div>
+    }
+</pd-modal-shell>

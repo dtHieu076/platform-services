@@ -4,7 +4,8 @@
       <h1 class="text-2xl font-bold text-slate-800">{{ t('CONSUMERS.TITLE') }}</h1>
       <p class="text-sm text-slate-500 mt-1">{{ t('CONSUMERS.SUBTITLE') }}</p>
     </div>
-    <button (click)="openRegister()" class="px-4 py-2 bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold rounded-lg shadow cursor-pointer transition-colors">
+    <button (click)="openRegister()"
+      class="px-4 py-2 bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold rounded-lg shadow cursor-pointer transition-colors">
       {{ t('CONSUMERS.REGISTER_BUTTON') }}
     </button>
   </header>
@@ -17,7 +18,8 @@
     {{ error }}
   </div>
 
-  <div class="bg-white rounded-card shadow-sm border border-slate-100 overflow-hidden" *ngIf="(status$ | async) === 'success'">
+  <div class="bg-white rounded-card shadow-sm border border-slate-100 overflow-hidden"
+    *ngIf="(status$ | async) === 'success'">
     <table class="min-w-full divide-y divide-slate-200">
       <thead class="bg-slate-55">
         <tr class="text-left text-xs font-semibold uppercase text-slate-500">
@@ -41,7 +43,8 @@
             </span>
           </td>
           <td class="py-3 px-4 text-right">
-            <button (click)="onRegenerateKey(c.id)" class="px-3 py-1 rounded bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer">
+            <button (click)="onRegenerateKey(c.id)"
+              class="px-3 py-1 rounded bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer">
               {{ t('PROVIDERS.REGENERATE_BTN') }}
             </button>
           </td>
@@ -52,37 +55,75 @@
 
   <!-- Register Consumer Modal -->
   <div *ngIf="isRegisterModalOpen()" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-xl shadow-xl border border-slate-100 w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div
+      class="bg-white rounded-xl shadow-xl border border-slate-100 w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-150">
       <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
         <h3 class="text-base font-bold text-slate-900">{{ t('CONSUMERS.REGISTER_BUTTON') }}</h3>
       </div>
       <div class="p-6 space-y-4">
         <div>
-          <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('CONSUMERS.SELECT_TENANT') }}</label>
+          <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('CONSUMERS.SELECT_TENANT')
+            }}</label>
           <select [(ngModel)]="tenantId" class="w-full px-3 py-2 border border-slate-200 bg-white rounded-lg text-sm">
             <option value="" disabled selected>Select owner tenant</option>
             <option *ngFor="let t of tenants$ | async" [value]="t.id">{{ t.name }} ({{ t.tenantCode }})</option>
           </select>
         </div>
         <div>
-          <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('CONSUMERS.RATE_LIMIT_LABEL') }}</label>
-          <input type="number" [(ngModel)]="requestRateLimit" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" />
+          <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('CONSUMERS.RATE_LIMIT_LABEL')
+            }}</label>
+          <input type="number" [(ngModel)]="requestRateLimit"
+            class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" />
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('CONSUMERS.MAX_CONCURRENT_LABEL') }}</label>
-            <input type="number" [(ngModel)]="maxConcurrent" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" />
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('CONSUMERS.MAX_CONCURRENT_LABEL')
+              }}</label>
+            <input type="number" [(ngModel)]="maxConcurrent"
+              class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('CONSUMERS.MAX_DAILY_LABEL') }}</label>
-            <input type="number" [(ngModel)]="maxDaily" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" />
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('CONSUMERS.MAX_DAILY_LABEL')
+              }}</label>
+            <input type="number" [(ngModel)]="maxDaily"
+              class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" />
           </div>
         </div>
       </div>
       <div class="px-6 py-4 bg-slate-50/50 border-t border-slate-100 flex justify-end space-x-3">
-        <button (click)="closeRegister()" class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-55 text-slate-700 text-sm font-semibold rounded-lg cursor-pointer">{{ t('COMMON.CANCEL') }}</button>
-        <button (click)="submitRegister()" [disabled]="!tenantId" class="px-4 py-2 bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white text-sm font-semibold rounded-lg cursor-pointer">{{ t('COMMON.SAVE') }}</button>
+        <button (click)="closeRegister()"
+          class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-55 text-slate-700 text-sm font-semibold rounded-lg cursor-pointer">{{
+          t('COMMON.CANCEL') }}</button>
+        <button (click)="submitRegister()" [disabled]="!tenantId"
+          class="px-4 py-2 bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white text-sm font-semibold rounded-lg cursor-pointer">{{
+          t('COMMON.SAVE') }}</button>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal hiển thị API Key Consumer (Chỉ hiện 1 lần duy nhất) -->
+<div *ngIf="generatedKeyModalOpen()" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+  <div
+    class="bg-white rounded-xl shadow-xl border border-slate-100 w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
+      <h3 class="text-base font-bold text-slate-900">API Key Đã Được Khởi Tạo</h3>
+    </div>
+    <div class="p-6 space-y-4">
+      <p class="text-xs text-rose-500 font-semibold">Cảnh báo bảo mật: Hãy sao chép và lưu khóa này ở nơi an toàn. Vì lý
+        do bảo mật, bạn sẽ không thể xem lại khóa này một lần nào nữa!</p>
+      <div class="flex items-center space-x-2 bg-slate-950 p-3 rounded-lg border border-slate-800">
+        <span class="font-mono text-xs text-emerald-400 select-all break-all flex-1">{{ shownApiKey() }}</span>
+        <button (click)="copyApiKey()"
+          class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded cursor-pointer transition-colors">
+          Copy
+        </button>
+      </div>
+    </div>
+    <div class="px-6 py-4 bg-slate-50/50 border-t border-slate-100 flex justify-end">
+      <button (click)="closeKeyModal()"
+        class="px-4 py-2 bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold rounded-lg cursor-pointer">Hoàn
+        tất</button>
     </div>
   </div>
 </div>

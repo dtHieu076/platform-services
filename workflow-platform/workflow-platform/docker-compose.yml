@@ -1,0 +1,59 @@
+version: '3.8'
+
+services:
+  # Step 1: Configure PostgreSQL 16 database instance matching Flyway migration constraints
+  postgres:
+    image: postgres:16-alpine
+    container_name: workflow-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: workflow_platform
+      POSTGRES_USER: workflow_platform
+      POSTGRES_PASSWORD: changeme
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U workflow_platform -d workflow_platform"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Step 2: Configure Redis 7 instance for rate limiting and worker registry tracking
+  redis:
+    image: redis:7-alpine
+    container_name: workflow-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Step 3: Configure Zeebe Engine version 8.5.4 (Exporter pushes directly via HTTP Webhook to Backend)
+  zeebe:
+    image: camunda/zeebe:8.5.4
+    container_name: workflow-zeebe
+    ports:
+      - "26500:26500"
+    volumes:
+      - ./zeebe-webhook-exporter/target/zeebe-webhook-exporter.jar:/usr/local/zeebe/exporters/zeebe-webhook-exporter.jar
+      - ./zeebe-application.yaml:/usr/local/zeebe/config/application.yaml
+    environment:
+      - ZEEBE_LOG_LEVEL=info
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 5s nc -z localhost 26500 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local

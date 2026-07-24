@@ -1,0 +1,140 @@
+﻿@use "../../share/styles" as pd;
+
+.process-container {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: var(--pd-space-xl) var(--pd-space-2xl);
+}
+
+/* GAP-07: Bộ lọc nhãn phân loại tags chuẩn hóa dạng pills */
+.tags-filter-card {
+  @include pd.card(var(--pd-space-lg));
+  @include pd.stack(var(--pd-space-sm));
+}
+
+.tags-filter-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.tags-pills-container {
+  @include pd.cluster(var(--pd-space-sm));
+}
+
+.btn-link {
+  background: transparent;
+  border: none;
+  color: var(--color-primary, #2563eb);
+  font-size: var(--pd-font-size-sm);
+  font-weight: var(--pd-font-weight-semibold);
+  cursor: pointer;
+  padding: 0;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+/* Card chứa bộ lọc tìm kiếm */
+.filter-card {
+  @include pd.card(var(--pd-space-lg));
+  display: flex;
+  flex-direction: column;
+  gap: var(--pd-space-lg);
+  margin-bottom: var(--pd-space-xl);
+}
+
+.filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--pd-space-lg);
+}
+
+.filter-actions {
+  display: flex;
+  justify-content: flex-end;
+  border-top: 1px solid var(--pd-border-subtle);
+  padding-top: var(--pd-space-md);
+}
+
+/* Bảng hiển thị thông tin */
+.table-wrapper {
+  overflow-x: auto;
+  border-radius: var(--pd-radius-lg);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--pd-font-size-md);
+
+  th,
+  td {
+    padding: var(--pd-space-md) var(--pd-space-lg);
+    text-align: left;
+    border-bottom: 1px solid var(--pd-border-subtle);
+  }
+
+  th {
+    background: var(--color-gray-50, #f9fafb);
+    font-weight: var(--pd-font-weight-semibold);
+    color: var(--color-gray-500, #6b7280);
+    font-size: var(--pd-font-size-sm);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  tr:hover td {
+    background: var(--color-gray-50, #f9fafb);
+  }
+
+  tr:last-child td {
+    border-bottom: none;
+  }
+
+  .process-name {
+    font-weight: var(--pd-font-weight-semibold);
+    color: var(--color-gray-900, #111827);
+    font-size: var(--pd-font-size-lg);
+  }
+
+  .running-count {
+    color: var(--color-success, #059669);
+    font-weight: var(--pd-font-weight-bold);
+  }
+
+  .incident-count-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--pd-color-error-bg);
+    color: var(--pd-color-error-fg);
+    font-weight: var(--pd-font-weight-bold);
+    padding: 2px 8px;
+    border-radius: var(--pd-radius-pill);
+    font-size: var(--pd-font-size-sm);
+  }
+
+  .zero-count {
+    color: var(--color-gray-400, #9ca3af);
+  }
+}
+
+.pagination-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--pd-space-md) var(--pd-space-lg);
+  background: var(--color-gray-50, #f9fafb);
+  border-top: 1px solid var(--pd-border-subtle);
+}
+
+.pagination-info {
+  font-size: var(--pd-font-size-sm);
+  color: var(--color-gray-500, #6b7280);
+}
+
+.pagination-buttons {
+  @include pd.cluster(var(--pd-space-xs));
+}

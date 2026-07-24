@@ -1,0 +1,452 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+cache/
+  redis/
+    RedisTemplateWrapper.java
+http/
+  HttpClientConfig.java
+jasper/
+  JasperCompileService.java
+  JasperExportService.java
+  JasperFillService.java
+messaging/
+  kafka/
+    KafkaTemplateWrapper.java
+persistence/
+  BaseJpaEntity.java
+security/
+  crypto/
+    ApiKeyGenerator.java
+    HashService.java
+    JwtTokenProvider.java
+storage/
+  S3StorageClient.java
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="cache/redis/RedisTemplateWrapper.java">
+package com.reportplatform.core.platform.cache.redis;
+
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.stereotype.Component;
+
+import java.time.Duration;
+import java.util.Objects;
+
+/** Wrapper counter Redis ở tầng platform (dùng cho quota/rate-limit). */
+@Component
+public class RedisTemplateWrapper {
+    private final StringRedisTemplate redis;
+    public RedisTemplateWrapper(StringRedisTemplate redis) { this.redis = Objects.requireNonNull(redis); }
+    public long increment(String key) { Long v = redis.opsForValue().increment(key); return v == null ? 0L : v; }
+    public void decrement(String key) { redis.opsForValue().decrement(key); }
+    public void expire(String key, Duration ttl) { redis.expire(key, ttl); }
+}
+</file>
+
+<file path="http/HttpClientConfig.java">
+package com.reportplatform.core.platform.http;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+import java.net.http.HttpClient;
+import java.time.Duration;
+
+@Configuration
+public class HttpClientConfig {
+
+    @Value("${infra.http.connect-timeout-ms:2000}")
+    private long connectTimeoutMs;
+
+    @Value("${infra.http.read-timeout-ms:10000}")
+    private long readTimeoutMs;
+
+    @Bean
+    public HttpClient platformHttpClient() {
+        return HttpClient.newBuilder()
+                .connectTimeout(Duration.ofMillis(connectTimeoutMs))
+                .build();
+    }
+}
+</file>
+
+<file path="jasper/JasperCompileService.java">
+package com.reportplatform.core.platform.jasper;
+
+import com.reportplatform.core.infrastructure.storage.StorageService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import net.sf.jasperreports.engine.JasperCompileManager;
+import net.sf.jasperreports.engine.JasperReport;
+import org.springframework.stereotype.Component;
+
+import java.io.ByteArrayInputStream;
+
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class JasperCompileService {
+
+    private final StorageService storageService;
+
+    /**
+     * Tải tệp thiết kế JRXML từ MinIO/S3 về bộ nhớ và thực hiện biên dịch thành
+     * JasperReport
+     */
+    public JasperReport compile(String fileStorageKey) {
+        try {
+            log.info("[JASPER] Tiến hành tải tệp thiết kế mẫu JRXML từ key: {}", fileStorageKey);
+            // Tải mảng byte của tệp tin thiết kế từ kho lưu trữ S3
+            byte[] jrxmlBytes = storageService.download(fileStorageKey);
+
+            // Biên dịch thực tế sử dụng bộ sinh của thư viện JasperReports
+            return JasperCompileManager.compileReport(new ByteArrayInputStream(jrxmlBytes));
+        } catch (Exception e) {
+            log.error("[JASPER] Biên dịch mẫu báo cáo thất bại cho key: {}", fileStorageKey, e);
+            throw new RuntimeException("Biên dịch tệp tin JRXML thất bại: " + e.getMessage(), e);
+        }
+    }
+}
+</file>
+
+<file path="jasper/JasperExportService.java">
+package com.reportplatform.core.platform.jasper;
+
+import net.sf.jasperreports.engine.JasperExportManager;
+import net.sf.jasperreports.engine.JasperPrint;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+
+import java.io.File;
+import java.nio.file.Files;
+
+@Slf4j
+@Component
+public class JasperExportService {
+
+    /**
+     * Xuất tệp tin báo cáo hoàn chỉnh ra định dạng byte[] đích
+     */
+    public byte[] export(Object filledReport, String format) {
+        try {
+            log.info("[JASPER] Xuất bản báo cáo ra định dạng đích: {}", format);
+            JasperPrint jasperPrint = (JasperPrint) filledReport;
+
+            if ("PDF".equalsIgnoreCase(format)) {
+                return JasperExportManager.exportReportToPdf(jasperPrint);
+            } else {
+                // KỸ THUẬT SENIOR: Sử dụng tệp tạm để sinh byte xuất bản HTML ổn định ở mọi
+                // phiên bản Jasper
+                File tempFile = File.createTempFile("jasper_html_", ".html");
+
+                // Xuất bản ra tệp tạm vật lý
+                JasperExportManager.exportReportToHtmlFile(jasperPrint, tempFile.getAbsolutePath());
+
+                // Đọc toàn bộ byte dữ liệu từ tệp tạm
+                byte[] bytes = Files.readAllBytes(tempFile.toPath());
+
+                // Chủ động xóa bỏ tệp tạm sau khi đã lấy xong dữ liệu
+                if (tempFile.exists()) {
+                    boolean deleted = tempFile.delete();
+                    log.debug("[JASPER] Đã dọn dẹp tệp tạm HTML: {}", deleted);
+                }
+                return bytes;
+            }
+        } catch (Exception e) {
+            log.error("[JASPER] Xuất bản báo cáo ra định dạng '{}' thất bại", format, e);
+            throw new RuntimeException("Xuất bản tệp tin báo cáo thất bại: " + e.getMessage(), e);
+        }
+    }
+}
+</file>
+
+<file path="jasper/JasperFillService.java">
+package com.reportplatform.core.platform.jasper;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import net.sf.jasperreports.engine.JREmptyDataSource;
+import net.sf.jasperreports.engine.JasperFillManager;
+import net.sf.jasperreports.engine.JasperPrint;
+import net.sf.jasperreports.engine.JasperReport;
+import net.sf.jasperreports.engine.data.JsonDataSource;
+import java.io.ByteArrayInputStream;
+import org.springframework.stereotype.Component;
+
+import java.util.HashMap;
+import java.util.Map;
+
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class JasperFillService {
+
+    private final ObjectMapper objectMapper;
+
+    /**
+     * Nạp các tham số lọc động dạng JSON vào tệp báo cáo đã biên dịch
+     */
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    public JasperPrint fill(Object compiledReport, Object sampleData) {
+        try {
+            log.info("[JASPER] Tiến hành nạp dữ liệu động vào bản vẽ đã biên dịch");
+            JasperReport jasperReport = (JasperReport) compiledReport;
+
+            Map<String, Object> parameters = new HashMap<>();
+
+            if (sampleData == null) {
+                return JasperFillManager.fillReport(jasperReport, parameters, new JREmptyDataSource());
+            }
+
+            String jsonString = sampleData.toString();
+
+            // Try parse JSON and if it's an array or contains nested arrays use
+            // JsonDataSource
+            try {
+                com.fasterxml.jackson.databind.JsonNode node = objectMapper.readTree(jsonString);
+                boolean useJsonDataSource = false;
+                if (node.isArray()) {
+                    useJsonDataSource = true;
+                } else if (node.isObject()) {
+                    // If any field is an array, it's likely the report expects collection data
+                    for (com.fasterxml.jackson.databind.JsonNode child : node) {
+                        if (child.isArray()) {
+                            useJsonDataSource = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (useJsonDataSource) {
+                    JsonDataSource ds = new JsonDataSource(new ByteArrayInputStream(jsonString.getBytes()));
+                    return JasperFillManager.fillReport(jasperReport, parameters, ds);
+                }
+
+                // Fallback: map values to parameters
+                parameters = objectMapper.readValue(jsonString, Map.class);
+                return JasperFillManager.fillReport(jasperReport, parameters, new JREmptyDataSource());
+            } catch (Exception ex) {
+                // If parsing fails, fallback to empty datasource
+                log.warn("[JASPER] Không thể phân tích JSON đầu vào, sử dụng JREmptyDataSource", ex);
+                return JasperFillManager.fillReport(jasperReport, parameters, new JREmptyDataSource());
+            }
+        } catch (Exception e) {
+            log.error("[JASPER] Nạp dữ liệu vào biểu mẫu thất bại", e);
+            throw new RuntimeException("Nạp dữ liệu biểu mẫu thất bại: " + e.getMessage(), e);
+        }
+    }
+}
+</file>
+
+<file path="messaging/kafka/KafkaTemplateWrapper.java">
+package com.reportplatform.core.platform.messaging.kafka;
+
+import com.reportplatform.core.infrastructure.kafka.KafkaProducerService;
+import org.springframework.stereotype.Component;
+
+import java.util.Objects;
+
+/** Wrapper gửi message Kafka ở tầng platform. */
+@Component
+public class KafkaTemplateWrapper {
+    private final KafkaProducerService producer;
+    public KafkaTemplateWrapper(KafkaProducerService producer) { this.producer = Objects.requireNonNull(producer); }
+    /** key dùng cho partitioning/log; producer mock bỏ qua nhưng giữ contract. */
+    public void send(String topic, String key, Object payload) { producer.send(topic, payload); }
+}
+</file>
+
+<file path="persistence/BaseJpaEntity.java">
+package com.reportplatform.core.platform.persistence;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Id;
+import jakarta.persistence.MappedSuperclass;
+import lombok.Getter;
+import lombok.Setter;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+
+import java.time.Instant;
+import java.util.UUID;
+
+/**
+ * Base class kỹ thuật cho mọi JpaEntity trong tầng infrastructure.
+ * KHÔNG dùng ở tầng domain — domain có Aggregate riêng.
+ *
+ * <p>Ràng buộc §6 R7: chỉ nằm trong ..infrastructure.persistence.entity..
+ * hoặc class base ở platform.persistence.
+ */
+@MappedSuperclass
+@Getter
+@Setter
+public abstract class BaseJpaEntity {
+
+    @Id
+    @Column(name = "id", nullable = false, updatable = false)
+    private UUID id;
+
+    @CreationTimestamp
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @UpdateTimestamp
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+}
+</file>
+
+<file path="security/crypto/ApiKeyGenerator.java">
+package com.reportplatform.core.platform.security.crypto;
+
+import java.security.SecureRandom;
+import java.util.Base64;
+import org.springframework.stereotype.Component;
+
+/** Sinh API key ngẫu nhiên an toàn. rawKey chỉ hiện 1 lần, prefix để nhận diện. */
+@Component
+public class ApiKeyGenerator {
+    public record GeneratedKey(String rawKey, String prefix) {}
+    private static final SecureRandom RNG = new SecureRandom();
+    private static final Base64.Encoder B64 = Base64.getUrlEncoder().withoutPadding();
+    public GeneratedKey generate() {
+        byte[] buf = new byte[32];
+        RNG.nextBytes(buf);
+        String secret = B64.encodeToString(buf);
+        String prefix = "rpk_" + secret.substring(0, 8);
+        return new GeneratedKey(prefix + "." + secret, prefix);
+    }
+}
+</file>
+
+<file path="security/crypto/HashService.java">
+package com.reportplatform.core.platform.security.crypto;
+
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.stereotype.Component;
+
+/** Băm & so khớp mật khẩu/API key bằng BCrypt. Không phụ thuộc domain. */
+@Component
+public class HashService {
+    private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+    public String hash(String raw) { return encoder.encode(raw); }
+    public boolean matches(String raw, String hash) {
+        if (raw == null || hash == null) return false;
+        return encoder.matches(raw, hash);
+    }
+}
+</file>
+
+<file path="security/crypto/JwtTokenProvider.java">
+package com.reportplatform.core.platform.security.crypto;
+
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Date;
+import java.util.UUID;
+
+/** Phát hành/giải mã JWT ở tầng platform (JJWT 0.12, không deprecated). */
+@Component
+public class JwtTokenProvider {
+    public record Token(String value, Instant expiresAt) {}
+    private final SecretKey key;
+    private final Duration ttl;
+    public JwtTokenProvider(
+            @Value("${app.security.jwt.secret}") String secret,
+            @Value("${app.security.jwt.ttl-minutes:60}") long ttlMinutes) {
+        this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+        this.ttl = Duration.ofMinutes(ttlMinutes);
+    }
+    public Token issueAdminToken(UUID adminId, String username, String role) {
+        Instant now = Instant.now(), exp = now.plus(ttl);
+        String jwt = Jwts.builder()
+                .subject(adminId.toString())
+                .claim("username", username).claim("role", role)
+                .issuedAt(Date.from(now)).expiration(Date.from(exp))
+                .signWith(key).compact();
+        return new Token(jwt, exp);
+    }
+    public Claims parse(String token) {
+        return Jwts.parser().verifyWith(key).build()
+                .parseSignedClaims(token).getPayload();
+    }
+}
+</file>
+
+<file path="storage/S3StorageClient.java">
+package com.reportplatform.core.platform.storage;
+
+import com.reportplatform.core.infrastructure.storage.StorageService;
+import org.springframework.stereotype.Component;
+
+import java.time.Duration;
+import java.util.Objects;
+
+/** Cổng lưu trữ S3 ở tầng platform. Bọc StorageService cũ, giữ nguyên hành vi. */
+@Component
+public class S3StorageClient {
+    private final StorageService storage;
+    public S3StorageClient(StorageService storage) { this.storage = Objects.requireNonNull(storage); }
+    public void putObject(String key, byte[] content) { storage.upload(content, key); }
+    public byte[] getObject(String key) { return storage.download(key); }
+    public void deleteObject(String key) { storage.delete(key); }
+    public String presignGetUrl(String key, Duration ttl) {
+        return storage.generatePresignedUrl(key, (int) Math.max(1, ttl.toMinutes()));
+    }
+}
+</file>
+
+</files>

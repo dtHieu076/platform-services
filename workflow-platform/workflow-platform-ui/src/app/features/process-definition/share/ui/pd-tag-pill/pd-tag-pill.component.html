@@ -1,0 +1,4 @@
+<button type="button" class="pd-tag-pill" [class.pd-tag-pill--active]="active()" [disabled]="disabled()"
+    [attr.aria-pressed]="active()" (click)="onToggle()">
+    {{ label() }}
+</button>

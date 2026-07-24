@@ -1,0 +1,21 @@
+﻿{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "User response",
+  "type": "object",
+  "required": ["success", "data", "meta"],
+  "properties": {
+    "success": { "type": "boolean", "enum": [true] },
+    "data": {
+      "type": "object",
+      "required": ["id", "email", "status"],
+      "properties": {
+        "id": { "type": "string" },
+        "email": { "type": "string" },
+        "display_name": { "type": ["string", "null"] },
+        "status": { "type": "string" },
+        "roles": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "meta": { "type": "object" }
+  }
+}

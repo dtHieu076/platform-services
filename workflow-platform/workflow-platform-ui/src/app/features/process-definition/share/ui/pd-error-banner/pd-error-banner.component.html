@@ -1,0 +1,18 @@
+<div class="pd-error-banner" role="alert">
+    <svg class="pd-error-banner__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        aria-hidden="true">
+        <path d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+    </svg>
+
+    <span class="pd-error-banner__message">
+        @if (displayMessage(); as msg) {
+        {{ msg }}
+        } @else {
+        {{ fallbackKey() | translate }}
+        }
+    </span>
+
+    <div class="pd-error-banner__actions">
+        <ng-content select="[pdErrorBannerActions]" />
+    </div>
+</div>

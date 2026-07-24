@@ -1,0 +1,35 @@
+<pd-modal-shell title="processDefinition.modal.forceArchive.title" [translateTitle]="true" size="md" [danger]="true"
+    (close)="close.emit()">
+    <form [formGroup]="form" (ngSubmit)="onSubmit()">
+        <div class="pd-force-archive__warning">
+            {{ 'processDefinition.modal.forceArchive.warning' | translate }}
+        </div>
+
+        <pd-form-field labelKey="processDefinition.modal.forceArchive.confirmIdLabel" [translateLabel]="true"
+            [required]="true">
+            <input type="text" formControlName="bpmnProcessId" class="mono" placeholder="BPMN Process ID" />
+        </pd-form-field>
+
+        <pd-form-field labelKey="processDefinition.modal.forceArchive.reasonLabel" [translateLabel]="true"
+            [required]="true">
+            <textarea formControlName="reason" rows="3"
+                [placeholder]="'processDefinition.modal.forceArchive.reasonPlaceholder' | translate"></textarea>
+        </pd-form-field>
+
+        <label class="pd-force-archive__checkbox">
+            <input type="checkbox" formControlName="confirm" />
+            <span>
+                {{ 'processDefinition.modal.forceArchive.checkboxLabel' | translate }}
+            </span>
+        </label>
+
+        <div class="modal-actions">
+            <button type="button" (click)="close.emit()" class="btn btn-secondary">
+                {{ 'common.actions.cancel' | translate }}
+            </button>
+            <button type="submit" [disabled]="form.invalid || !isBpmnMatched()" class="btn btn-danger">
+                {{ 'processDefinition.modal.forceArchive.confirmButton' | translate }}
+            </button>
+        </div>
+    </form>
+</pd-modal-shell>

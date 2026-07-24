@@ -1,0 +1,374 @@
+<div class="worker-table-wrapper">
+
+    <!-- ============================================================
+       Summary bar — tổng số workers, versions, zones + refresh button
+       ============================================================ -->
+    <div class="summary-bar">
+        <div class="summary-text">
+            Tổng: <strong>{{ totalWorkers() }}</strong> workers
+            · <strong>{{ distinctVersions() }}</strong> versions
+            · <strong>{{ distinctZones() }}</strong> zones
+        </div>
+        <button (click)="onRefresh()" class="btn btn-secondary btn-sm">
+            🔄 Làm mới
+        </button>
+    </div>
+
+    <!-- ============================================================
+       Loading skeleton
+       ============================================================ -->
+    @if (loading) {
+    <div class="loading-skeleton">
+        @for (row of [1, 2, 3, 4, 5]; track row) {
+        <div class="skeleton-row">
+            <div class="skeleton-block" style="width: 200px;"></div>
+            <div class="skeleton-block" style="width: 120px;"></div>
+            <div class="skeleton-block" style="width: 80px;"></div>
+            <div class="skeleton-block" style="width: 80px;"></div>
+            <div class="skeleton-block" style="width: 150px;"></div>
+            <div class="skeleton-block" style="width: 100px;"></div>
+        </div>
+        }
+    </div>
+    }
+
+    <!-- ============================================================
+       Empty state (US-076 Scenario 1)
+       ============================================================ -->
+    @if (!loading && totalWorkers() === 0) {
+    <div class="empty-state">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
+            <path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+        </svg>
+        <h3>Không có worker nào đang hoạt động</h3>
+        <p>Worker sẽ tự động xuất hiện khi các Service SDK kết nối và register</p>
+    </div>
+    }
+
+    <!-- ============================================================
+       Bảng chính — không nhóm (mặc định)
+       ============================================================ -->
+    @if (!loading && totalWorkers() > 0 && !groupByVersion) {
+    <div class="table-wrapper">
+        <table class="worker-table">
+            <thead>
+                <tr>
+                    <th>Worker ID</th>
+                    @if (showServiceColumn) { <th>Service</th> }
+                    <th>Pod Name</th>
+                    <th>Version</th>
+                    <th>Zone</th>
+                    <th>Topics</th>
+                    <th>Started At</th>
+                    <th>Heartbeat</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (w of workers; track trackByWorkerId($index, w)) {
+                <tr (click)="onRowClick(w)" [class.selected]="selectedWorker() === w">
+                    <td>
+                        <code class="mono truncate-id" [title]="getWorkerId(w)">
+                  {{ truncateWorkerId(getWorkerId(w)) }}
+                </code>
+                    </td>
+                    @if (showServiceColumn) {
+                    <td>
+                        <a [routerLink]="['/services', getServiceId(w)]" (click)="$event.stopPropagation()"
+                            class="service-link">
+                            {{ getServiceName(w) }}
+                        </a>
+                    </td>
+                    }
+                    <td><code class="mono">{{ getPodName(w) }}</code></td>
+                    <td>
+                        <span class="version-badge" [class]="getVersionBadgeClass(getVersion(w))">
+                            {{ getVersion(w) }}
+                        </span>
+                    </td>
+                    <td class="text-muted">{{ getZone(w) }}</td>
+                    <td>
+                        <div class="topic-chips">
+                            @for (topic of getGrantedTopics(w); track topic; let i = $index) {
+                            @if (i < 3) { <span class="chip chip-topic">{{ topic }}</span>
+                                }
+                                }
+                                @if (getGrantedTopics(w).length > 3) {
+                                <span class="chip chip-more" [title]="getGrantedTopics(w).slice(3).join(', ')">
+                                    +{{ getGrantedTopics(w).length - 3 }}
+                                </span>
+                                }
+                        </div>
+                    </td>
+                    <td>
+                        @if (getStartedAt(w); as st) {
+                        <span class="text-muted">{{ st | dateRelative }}</span>
+                        } @else {
+                        <span class="text-muted">—</span>
+                        }
+                    </td>
+                    <td>
+                        <div class="hb-cell">
+                            <span class="hb-badge" [class]="getHeartbeatClass(w)">
+                                @switch (getHeartbeatClass(w)) {
+                                @case ('hb-fresh') { <span class="hb-dot">🟢</span> }
+                                @case ('hb-warn') { <span class="hb-dot">🟡</span> }
+                                @case ('hb-stale') { <span class="hb-dot">🔴</span> }
+                                @default { <span class="hb-dot">⚪</span> }
+                                }
+                                @if (getLastHeartbeat(w); as hb) {
+                                {{ hb | dateRelative }}
+                                } @else {
+                                —
+                                }
+                            </span>
+                            @if (isStale(w)) {
+                            <span class="stale-badge" [title]="getStaleTooltip(w)">STALE</span>
+                            }
+                        </div>
+                    </td>
+                </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    }
+
+    <!-- ============================================================
+       Bảng grouped by version (US-076 Scenario 5)
+       ============================================================ -->
+    @if (!loading && totalWorkers() > 0 && groupByVersion) {
+    <div class="grouped-view">
+        @for (group of versionGroups(); track group.version) {
+        <div class="version-section">
+            <div class="version-header" (click)="toggleGroup(group.version)">
+                <span class="collapse-icon" [class.collapsed]="group.isCollapsed">▼</span>
+                <span class="version-badge" [class]="getVersionBadgeClass(group.version)">
+                    {{ group.version }}
+                </span>
+                <span class="group-count">({{ group.count }} pods)</span>
+            </div>
+            @if (!group.isCollapsed) {
+            <div class="table-wrapper">
+                <table class="worker-table">
+                    <thead>
+                        <tr>
+                            <th>Worker ID</th>
+                            @if (showServiceColumn) { <th>Service</th> }
+                            <th>Pod Name</th>
+                            <th>Zone</th>
+                            <th>Topics</th>
+                            <th>Started At</th>
+                            <th>Heartbeat</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (w of group.workers; track trackByWorkerId($index, w)) {
+                        <tr (click)="onRowClick(w)" [class.selected]="selectedWorker() === w">
+                            <td>
+                                <code class="mono truncate-id" [title]="getWorkerId(w)">
+                          {{ truncateWorkerId(getWorkerId(w)) }}
+                        </code>
+                            </td>
+                            @if (showServiceColumn) {
+                            <td>
+                                <a [routerLink]="['/services', getServiceId(w)]" (click)="$event.stopPropagation()"
+                                    class="service-link">
+                                    {{ getServiceName(w) }}
+                                </a>
+                            </td>
+                            }
+                            <td><code class="mono">{{ getPodName(w) }}</code></td>
+                            <td class="text-muted">{{ getZone(w) }}</td>
+                            <td>
+                                <div class="topic-chips">
+                                    @for (topic of getGrantedTopics(w); track topic; let i = $index) {
+                                    @if (i < 3) { <span class="chip chip-topic">{{ topic }}</span>
+                                        }
+                                        }
+                                        @if (getGrantedTopics(w).length > 3) {
+                                        <span class="chip chip-more" [title]="getGrantedTopics(w).slice(3).join(', ')">
+                                            +{{ getGrantedTopics(w).length - 3 }}
+                                        </span>
+                                        }
+                                </div>
+                            </td>
+                            <td>
+                                @if (getStartedAt(w); as st) {
+                                <span class="text-muted">{{ st | dateRelative }}</span>
+                                } @else {
+                                <span class="text-muted">—</span>
+                                }
+                            </td>
+                            <td>
+                                <div class="hb-cell">
+                                    <span class="hb-badge" [class]="getHeartbeatClass(w)">
+                                        @switch (getHeartbeatClass(w)) {
+                                        @case ('hb-fresh') { <span class="hb-dot">🟢</span> }
+                                        @case ('hb-warn') { <span class="hb-dot">🟡</span> }
+                                        @case ('hb-stale') { <span class="hb-dot">🔴</span> }
+                                        @default { <span class="hb-dot">⚪</span> }
+                                        }
+                                        @if (getLastHeartbeat(w); as hb) {
+                                        {{ hb | dateRelative }}
+                                        } @else {
+                                        —
+                                        }
+                                    </span>
+                                    @if (isStale(w)) {
+                                    <span class="stale-badge" [title]="getStaleTooltip(w)">STALE</span>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            }
+        </div>
+        }
+    </div>
+    }
+
+    <!-- ============================================================
+       Side drawer — backdrop + panel
+       (Trượt từ phải khi click row, đóng bằng nút X hoặc phím Esc)
+       ============================================================ -->
+    @if (drawerOpen()) {
+    <div class="drawer-backdrop" (click)="closeDrawer()"></div>
+    }
+
+    <aside class="drawer" [class.open]="drawerOpen()" role="dialog" aria-label="Chi tiết Worker">
+        @if (selectedWorker(); as w) {
+        <div class="drawer-header">
+            <h2>Chi tiết Worker</h2>
+            <button (click)="closeDrawer()" class="drawer-close" aria-label="Đóng">×</button>
+        </div>
+
+        <div class="drawer-body">
+
+            <!-- Section 1: Định danh -->
+            <section class="drawer-section">
+                <h3 class="drawer-section-title">Định danh</h3>
+                <div class="detail-grid">
+                    <div class="detail-item full-width">
+                        <label>Full Worker ID</label>
+                        <div class="detail-value-with-action">
+                            <code class="mono">{{ getWorkerId(w) }}</code>
+                            <button (click)="onCopyWorkerId(getWorkerId(w))" class="btn-icon"
+                                title="Copy Worker ID">📋</button>
+                        </div>
+                    </div>
+
+                    @if (showServiceColumn) {
+                    <div class="detail-item">
+                        <label>Service</label>
+                        <a [routerLink]="['/services', getServiceId(w)]" class="service-link">
+                            {{ getServiceName(w) }}
+                        </a>
+                    </div>
+                    }
+
+                    <div class="detail-item">
+                        <label>Pod Name</label>
+                        <code class="mono">{{ getPodName(w) }}</code>
+                    </div>
+
+                    <div class="detail-item">
+                        <label>Version</label>
+                        <span class="version-badge" [class]="getVersionBadgeClass(getVersion(w))">
+                            {{ getVersion(w) }}
+                        </span>
+                    </div>
+
+                    <div class="detail-item">
+                        <label>Zone</label>
+                        <span class="text-muted">{{ getZone(w) }}</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Section 2: Runtime -->
+            <section class="drawer-section">
+                <h3 class="drawer-section-title">Runtime</h3>
+                <div class="detail-grid">
+                    <div class="detail-item">
+                        <label>Registered At</label>
+                        @if (getRegisteredAt(w); as r) {
+                        <span>{{ r | date:'dd/MM/yyyy HH:mm:ss' }}</span>
+                        } @else {
+                        <span class="text-muted">—</span>
+                        }
+                    </div>
+
+                    <div class="detail-item">
+                        <label>Started At</label>
+                        @if (getStartedAt(w); as s) {
+                        <span>{{ s | date:'dd/MM/yyyy HH:mm:ss' }}</span>
+                        } @else {
+                        <span class="text-muted">—</span>
+                        }
+                    </div>
+
+                    <div class="detail-item full-width">
+                        <label>Last Heartbeat</label>
+                        @if (getLastHeartbeat(w); as hb) {
+                        <span>
+                            {{ hb | date:'dd/MM/yyyy HH:mm:ss' }}
+                            <small class="text-muted">({{ hb | dateRelative }})</small>
+                        </span>
+                        } @else {
+                        <span class="text-muted">—</span>
+                        }
+                    </div>
+
+                    <div class="detail-item">
+                        <label>SDK Version</label>
+                        <code class="mono">{{ getSdkVersion(w) }}</code>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Section 3: Cấu hình -->
+            <section class="drawer-section">
+                <h3 class="drawer-section-title">Cấu hình</h3>
+                <div class="detail-grid">
+                    <div class="detail-item">
+                        <label>Max Jobs Active</label>
+                        <span>{{ getMaxJobs(w) ?? '—' }}</span>
+                    </div>
+                    <div class="detail-item">
+                        <label>Job Timeout</label>
+                        @if (getJobTimeoutMs(w); as t) {
+                        <span>{{ t | number }} ms</span>
+                        } @else {
+                        <span class="text-muted">—</span>
+                        }
+                    </div>
+                </div>
+            </section>
+
+            <!-- Section 4: Topics -->
+            <section class="drawer-section">
+                <h3 class="drawer-section-title">Topics đang lắng nghe</h3>
+                <div class="topic-chips-large">
+                    @for (topic of getGrantedTopics(w); track topic) {
+                    <span class="chip chip-topic-large">{{ topic }}</span>
+                    } @empty {
+                    <span class="text-muted">Không có topic nào</span>
+                    }
+                </div>
+            </section>
+        </div>
+
+        <div class="drawer-footer">
+            <button (click)="onCopyWorkerId(getWorkerId(w))" class="btn btn-secondary">
+                📋 Copy Worker ID
+            </button>
+            <button (click)="onViewJobsClick(getWorkerId(w))" class="btn btn-primary">
+                🔗 View Related Jobs →
+            </button>
+        </div>
+        }
+    </aside>
+</div>

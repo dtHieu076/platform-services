@@ -1,0 +1,8 @@
+<select class="pd-team-select" [ngModel]="value()" [disabled]="disabled()" (ngModelChange)="onSelectChange($event)">
+    @if (allowEmpty()) {
+    <option value="">{{ placeholderKey() | translate }}</option>
+    }
+    @for (t of cache.teams(); track t.id) {
+    <option [value]="t.id">{{ t.displayName || t.name }}</option>
+    }
+</select>

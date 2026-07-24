@@ -1,0 +1,78 @@
+<div class="modal-overlay" (click)="onClose()">
+    <div class="modal" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+            <h2>Tiến trình di trú thực thể</h2>
+            <button (click)="onClose()" class="modal-close-btn">×</button>
+        </div>
+
+        <div class="modal-body">
+            @if (!job() && pollingStatus() === 'polling') {
+            <div class="loading-block">
+                <div class="spinner"></div>
+                <span>Đang tải thông tin tác vụ...</span>
+            </div>
+            }
+
+            @if (job(); as j) {
+            <div class="job-info">
+                <div class="info-row">
+                    <span class="info-label">Job ID</span>
+                    <span class="info-value mono">{{ j.id }}</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Trạng thái</span>
+                    <span class="status-badge" [class]="'status-' + j.status">{{ statusLabel() }}</span>
+                </div>
+            </div>
+
+            <div class="progress-wrapper">
+                <div class="progress-header">
+                    <span>Tiến độ</span>
+                    <strong>{{ progressPercent() }}%</strong>
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill" [class.completed]="j.status === 'completed'"
+                        [class.failed]="j.status === 'failed' || j.status === 'cancelled'"
+                        [style.width.%]="progressPercent()"></div>
+                </div>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat">
+                    <span class="stat-label">Tổng</span>
+                    <span class="stat-value">{{ j.matchedCount || 0 }}</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Đã xử lý</span>
+                    <span class="stat-value">{{ (j.affectedCount ?? 0) + (j.failedCount ?? 0) || 0 }}</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Thành công</span>
+                    <span class="stat-value text-success">{{ j.affectedCount || 0 }}</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Thất bại</span>
+                    <span class="stat-value text-error">{{ j.failedCount || 0 }}</span>
+                </div>
+            </div>
+
+            @if (j.status === 'failed' && j.errorMessage) {
+            <div class="error-message">{{ j.errorMessage }}</div>
+            }
+            }
+
+            @if (pollError()) {
+            <div class="error-message">Lỗi khi cập nhật tiến độ. Sẽ tự động thử lại...</div>
+            }
+        </div>
+
+        <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" (click)="onClose()">Đóng</button>
+            @if (canCancel()) {
+            <button type="button" class="btn btn-danger" [disabled]="cancelStatus() === 'loading'" (click)="onCancel()">
+                {{ cancelStatus() === 'loading' ? 'Đang hủy...' : 'Hủy tác vụ' }}
+            </button>
+            }
+        </div>
+    </div>
+</div>

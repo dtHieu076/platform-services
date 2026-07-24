@@ -1,9 +1,9 @@
 package com.reportplatform.sdk.internal;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.reportplatform.sdk.config.PlatformConfig;
-import com.reportplatform.sdk.exception.PlatformAuthException;
-import com.reportplatform.sdk.exception.PlatformException;
+import com.reportplatform.sdk.config.ReportPlatformConfig;
+import com.reportplatform.sdk.exception.ReportPlatformAuthException;
+import com.reportplatform.sdk.exception.ReportPlatformException;
 import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -11,9 +11,9 @@ import java.time.Duration;
 
 public class HttpClient {
     private final java.net.http.HttpClient client;
-    private final PlatformConfig config;
+    private final ReportPlatformConfig config;
 
-    public HttpClient(PlatformConfig config) {
+    public HttpClient(ReportPlatformConfig config) {
         this.config = config;
         this.client = java.net.http.HttpClient.newBuilder()
                 .connectTimeout(Duration.ofMillis(config.getTimeoutMs()))
@@ -55,14 +55,14 @@ public class HttpClient {
                 int status = response.statusCode();
 
                 if (status == 401 || status == 403) {
-                    throw new PlatformAuthException("Authentication failed with status " + status);
+                    throw new ReportPlatformAuthException("Authentication failed with status " + status);
                 }
 
                 if (status >= 400) {
                     JsonNode errorNode = JsonMapper.get().readTree(response.body());
                     String errorCode = errorNode.has("errorCode") ? errorNode.get("errorCode").asText() : "SERVER_ERROR";
                     String message = errorNode.has("message") ? errorNode.get("message").asText() : "Request failed";
-                    throw new PlatformException(errorCode, message);
+                    throw new ReportPlatformException(errorCode, message);
                 }
 
                 JsonNode rootNode = JsonMapper.get().readTree(response.body());
@@ -71,7 +71,7 @@ public class HttpClient {
                 }
 
                 return JsonMapper.get().readValue(response.body(), responseType);
-            } catch (PlatformException e) {
+            } catch (ReportPlatformException e) {
                 throw e; 
             } catch (Exception e) {
                 lastError = e;
@@ -80,12 +80,13 @@ public class HttpClient {
                         Thread.sleep(backoff);
                     } catch (InterruptedException ie) {
                         Thread.currentThread().interrupt();
-                        throw new PlatformException("CLIENT_ERROR", "Execution interrupted", ie);
+                        throw new ReportPlatformException("CLIENT_ERROR", "Execution interrupted", ie);
                     }
                     backoff *= multiplier;
                 }
             }
         }
-        throw new PlatformException("CLIENT_ERROR", "Execution failed after " + maxAttempts + " attempts", lastError);
+        throw new ReportPlatformException("CLIENT_ERROR", "Execution failed after " + maxAttempts + " attempts",
+                lastError);
     }
 }

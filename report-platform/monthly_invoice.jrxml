@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" 
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" 
+              xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" 
+              name="monthly_invoice" 
+              pageWidth="595" pageHeight="842" 
+              columnWidth="555" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20" 
+              uuid="00000000-0000-0000-0000-000000000000">
+    
+    <!-- Khai báo tham số nhận dữ liệu động từ Client truyền lên -->
+    <parameter name="month" class="java.lang.String"/>
+    
+    <title>
+        <band height="60">
+            <!-- Tiêu đề Báo cáo tĩnh -->
+            <staticText>
+                <reportElement x="0" y="10" width="555" height="30" uuid="e0b1c0d2-e0f3-4a12-8231-1e94119854bc"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font size="18" isBold="true"/>
+                </textElement>
+                <text><![CDATA[BAO CAO DOANH THU THANG]]></text>
+            </staticText>
+        </band>
+    </title>
+    
+    <detail>
+        <band height="40">
+            <!-- Hiển thị tham số động Month thu được -->
+            <textField>
+                <reportElement x="50" y="10" width="450" height="20" uuid="f0d2c3e4-f1e5-4d23-9231-2e94119854bd"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font size="12" isItalic="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA["Thoi gian trich xuat du lieu: " + $P{month}]]></textFieldExpression>
+            </textField>
+        </band>
+    </detail>
+</jasperReport>

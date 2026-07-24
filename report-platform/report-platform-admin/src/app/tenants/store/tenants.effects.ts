@@ -24,8 +24,8 @@ export class TenantsEffects {
   createTenant$ = createEffect(() =>
     this.actions$.pipe(
       ofType(TenantActions.createTenant),
-      mergeMap(({ tenantCode, name, description }) =>
-        this.tenantsService.create(tenantCode, name, description).pipe(
+      mergeMap(({ tenantCode, name, description, requestRateLimitPerMin, maxConcurrentJobs, maxJobsPerDay, s3Bucket }) =>
+        this.tenantsService.create(tenantCode, name, description, requestRateLimitPerMin, maxConcurrentJobs, maxJobsPerDay, s3Bucket).pipe(
           map(tenant => TenantActions.createTenantSuccess({ tenant })),
           catchError(err => of(TenantActions.createTenantFailure({ error: err.message || 'Create tenant failed' })))
         )

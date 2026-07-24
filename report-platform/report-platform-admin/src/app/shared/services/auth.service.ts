@@ -5,14 +5,41 @@ import { AdminUser } from '../types/auth.model';
   providedIn: 'root'
 })
 export class AuthService {
-  private readonly TOKEN_KEY = 'admin_jwt_token';
-  private readonly USER_KEY = 'admin_user';
+  private readonly APP_VERSION = 'v1';
+  private readonly TOKEN_KEY = `admin_jwt_token_${this.APP_VERSION}`;
+  private readonly USER_KEY = `admin_user_${this.APP_VERSION}`;
 
   currentUser = signal<AdminUser | null>(this.getStoredUser());
 
+
   // PURPOSE: Check if token exists
   isLoggedIn(): boolean {
-    return !!localStorage.getItem(this.TOKEN_KEY);
+    const token = this.getStoredToken();
+    if (!token) return false;
+
+    // Nguyên tắc 2: Kiểm tra cấu trúc định dạng của JWT (gồm 3 phần cách nhau bởi dấu chấm)
+    const parts = token.split('.');
+    if (parts.length !== 3) {
+      console.warn('Phát hiện cấu trúc Token không đúng định dạng JWT. Tiến hành dọn dẹp Session.');
+      this.clearSession();
+      return false;
+    }
+
+    // Nguyên tắc 2: Chủ động giải mã và kiểm tra thời hạn hết hạn (exp) của Token ngay tại Frontend
+    try {
+      const payload = JSON.parse(atob(parts[1])); // Giải mã Base64 phần Payload của JWT
+      if (payload.exp && Date.now() >= payload.exp * 1000) {
+        console.warn('Token đã hết hạn sử dụng. Tiến hành dọn dẹp Session.');
+        this.clearSession();
+        return false;
+      }
+    } catch (e) {
+      console.error('Lỗi giải mã thông tin Token, dọn dẹp rác dữ liệu:', e);
+      this.clearSession();
+      return false;
+    }
+
+    return true;
   }
 
   // PURPOSE: Resolve roles for guard checks
@@ -42,7 +69,14 @@ export class AuthService {
   }
 
   private getStoredUser(): AdminUser | null {
-    const data = localStorage.getItem(this.USER_KEY);
-    return data ? JSON.parse(data) : null;
+    // Nguyên tắc 1: Bao bọc bằng try-catch để tránh việc dữ liệu JSON rác làm sập ứng dụng lúc khởi động
+    try {
+      const data = localStorage.getItem(this.USER_KEY);
+      return data ? JSON.parse(data) : null;
+    } catch (e) {
+      console.error('Lỗi phân tích dữ liệu User trong Storage, thực hiện dọn dẹp bộ nhớ:', e);
+      this.clearSession();
+      return null;
+    }
   }
 }

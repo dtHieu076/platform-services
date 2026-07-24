@@ -1,0 +1,26 @@
+﻿{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Standard error envelope",
+  "type": "object",
+  "required": ["success", "error", "meta"],
+  "properties": {
+    "success": { "type": "boolean", "enum": [false] },
+    "error": {
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": {
+        "code": { "type": "string" },
+        "message": { "type": "string" },
+        "details": { "type": ["array", "null"] }
+      }
+    },
+    "meta": {
+      "type": "object",
+      "required": ["request_id", "timestamp"],
+      "properties": {
+        "request_id": { "type": "string" },
+        "timestamp": { "type": "string" }
+      }
+    }
+  }
+}
