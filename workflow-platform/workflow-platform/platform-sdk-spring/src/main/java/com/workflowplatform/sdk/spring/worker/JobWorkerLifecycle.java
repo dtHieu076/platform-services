@@ -13,36 +13,10 @@ import org.springframework.context.SmartLifecycle;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Spring {@link SmartLifecycle} that starts every registered
- * {@code @JobWorker} once the context is ready and shuts them all down
- * during context close (US-054, US-066).
- *
- * <p>
- * Phase choice: {@code Integer.MAX_VALUE - 100} — near the very end
- * of the startup order, so every dependency the handler methods rely
- * on (data sources, message brokers, custom beans) is fully initialized
- * before we start fetching jobs. Conversely, we stop very early in the
- * shutdown order (same phase in reverse) so in-flight jobs can finish
- * calling into those still-open dependencies during the drain phase.
- *
- * <p>
- * <b>Identity wiring (Vòng 8 Lượt 1).</b> This bean now also carries
- * a {@link WorkflowPlatformProperties} reference so the identity block
- * declared under {@code workflow-platform.worker.*} ({@code service-name},
- * {@code pod-name}, {@code version}, {@code zone}) flows into every
- * builder — and from there into the metadata sent to the Platform on
- * register. Application authors do not need to touch the SDK to make
- * their pods identifiable in {@code GET /api/v1/workers}.
- */
 public final class JobWorkerLifecycle implements SmartLifecycle {
 
     private static final Logger LOG = LoggerFactory.getLogger(JobWorkerLifecycle.class);
 
-    /**
-     * Late-start / early-stop phase. Value chosen well past the default
-     * DataSource phase (0) so DBs are up before we start pulling jobs.
-     */
     private static final int PHASE = Integer.MAX_VALUE - 100;
 
     private final JobWorkerRegistry registry;

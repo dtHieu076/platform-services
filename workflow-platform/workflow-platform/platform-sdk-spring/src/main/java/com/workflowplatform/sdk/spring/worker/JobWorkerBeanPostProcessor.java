@@ -47,8 +47,6 @@ public final class JobWorkerBeanPostProcessor implements BeanPostProcessor {
     public Object postProcessAfterInitialization(Object bean, String beanName)
             throws BeansException {
 
-        // Iterate declared+inherited methods once. ReflectionUtils
-        // handles CGLIB-proxied classes correctly.
         Class<?> targetClass = org.springframework.aop.support.AopUtils.getTargetClass(bean);
         ReflectionUtils.doWithMethods(targetClass, method -> {
             JobWorker annotation = AnnotationUtils.findAnnotation(method, JobWorker.class);

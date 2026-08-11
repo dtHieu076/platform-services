@@ -61,14 +61,12 @@ public class WorkflowPlatformAutoConfiguration {
     public WorkflowPlatformClient workflowPlatformClient(
             WorkflowPlatformConfig config,
             List<HttpInterceptor> interceptors) {
-        // Step 1: Instantiate the thread-safe core client.
         return new WorkflowPlatformClient(config, interceptors);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public JobWorkerRegistry jobWorkerRegistry() {
-        // Step 1: Register the in-memory metadata registry.
         return new JobWorkerRegistry();
     }
 
@@ -76,7 +74,6 @@ public class WorkflowPlatformAutoConfiguration {
     @ConditionalOnMissingBean
     public static JobWorkerBeanPostProcessor jobWorkerBeanPostProcessor(
             JobWorkerRegistry registry) {
-        // Step 1: Wire bean post processor to scan @JobWorker annotated methods.
         return new JobWorkerBeanPostProcessor(registry);
     }
 
@@ -85,14 +82,12 @@ public class WorkflowPlatformAutoConfiguration {
     public JobWorkerLifecycle jobWorkerLifecycle(JobWorkerRegistry registry,
             WorkflowPlatformClient client,
             WorkflowPlatformProperties properties) {
-        // Step 1: Wire active lifecycle manager to handle worker start/stop.
         return new JobWorkerLifecycle(registry, client, properties);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public MdcCorrelationInterceptor mdcCorrelationInterceptor() {
-        // Step 1: Expose the MDC correlation log bridge.
         return MdcCorrelationInterceptor.create();
     }
 
@@ -109,14 +104,12 @@ public class WorkflowPlatformAutoConfiguration {
         @ConditionalOnMissingBean
         public com.workflowplatform.sdk.spring.validation.JakartaValidatorAdapter jakartaValidatorAdapter(
                 jakarta.validation.Validator validator) {
-            // Step 1: Bind the optional Jakarta Validator adapter.
             return new com.workflowplatform.sdk.spring.validation.JakartaValidatorAdapter(validator);
         }
 
         @Bean
         @ConditionalOnMissingBean(POJOValidator.class)
         public POJOValidator pojoValidator(com.workflowplatform.sdk.spring.validation.JakartaValidatorAdapter adapter) {
-            // Step 1: Expose POJOValidator implementation.
             return adapter::validate;
         }
     }
@@ -129,14 +122,12 @@ public class WorkflowPlatformAutoConfiguration {
         @ConditionalOnMissingBean
         public com.workflowplatform.sdk.spring.tracing.OpenTelemetryIntegration openTelemetryIntegration(
                 io.opentelemetry.api.OpenTelemetry openTelemetry) {
-            // Step 1: Bind the optional OpenTelemetry context propagation adapter.
             return new com.workflowplatform.sdk.spring.tracing.OpenTelemetryIntegration(openTelemetry);
         }
 
         @Bean(name = "tracingHttpInterceptor")
         @ConditionalOnMissingBean(name = "tracingHttpInterceptor")
         public HttpInterceptor tracingHttpInterceptor(com.workflowplatform.sdk.spring.tracing.OpenTelemetryIntegration otel) {
-            // Step 1: Register the tracing interceptor to inject traceparent headers.
             return new com.workflowplatform.sdk.spring.tracing.TracingHttpInterceptor(otel);
         }
     }

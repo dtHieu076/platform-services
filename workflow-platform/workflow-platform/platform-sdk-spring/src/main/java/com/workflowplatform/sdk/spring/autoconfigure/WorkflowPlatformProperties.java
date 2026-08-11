@@ -4,77 +4,17 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.time.Duration;
 
-/**
- * Binds {@code workflow-platform.*} properties from {@code application.yml} /
- * {@code application.properties} into a typed configuration object
- * (US-060).
- *
- * <p>
- * The {@code workflow-platform} prefix is chosen (over generic
- * {@code platform}) so a single service consuming multiple platforms —
- * Workflow, Report, Notification, AI — can bind each SDK's config
- * without namespace collision.
- *
- * All fields have sensible defaults except {@link #getUrl()} and
- * {@link #getApiKey()}, which the deploying operator MUST provide.
- */
 @ConfigurationProperties(prefix = "workflow-platform")
 public class WorkflowPlatformProperties {
 
-    /**
-     * Base URL of the Workflow Platform (e.g. {@code https://api.company.com}).
-     * The API version segment is added automatically by the SDK — do
-     * NOT include {@code /api/v1} here.
-     */
     private String url;
-
-    /**
-     * API version segment appended to {@code url}. Defaults to
-     * {@code v1}. Bump only when migrating to a new backend contract.
-     */
     private String apiVersion = "v1";
-
-    /**
-     * Service credential in the form {@code clientId.rawSecret} issued
-     * by {@code POST /services/{id}/credentials} on the Platform.
-     * Anything else is rejected by the Platform's auth filter with a
-     * 401 response — the SDK surfaces that as
-     * {@code PlatformAuthException}.
-     */
     private String apiKey;
-
-    /**
-     * Environment tag sent as the {@code X-Environment} HTTP header on
-     * every request. Must match one of the environments registered on
-     * the Platform (typically {@code dev} / {@code staging} /
-     * {@code production}).
-     */
     private String environment = "dev";
-
-    /** Default per-request HTTP timeout. */
     private Duration defaultTimeout = Duration.ofSeconds(10);
-
-    /**
-     * Long-poll window requested by {@code fetch} calls. The SDK
-     * automatically extends its HTTP timeout beyond this value to
-     * accommodate network latency.
-     */
     private Duration longPollTimeout = Duration.ofSeconds(30);
-
-    /**
-     * Nested {@code workflow-platform.worker.*} block carrying identity
-     * hints that flow into the observability metadata on register
-     * (Vòng 8 Lượt 1).
-     */
     private final Worker worker = new Worker();
-
-    /** Nested {@code workflow-platform.retry.*} block. */
     private final Retry retry = new Retry();
-
-    /**
-     * Transport mode used to receive Jobs from the Platform (Vòng 8 Lượt 2).
-     * Accepted values: {@code http-long-poll} (default).
-     */
     private String mode = "http-long-poll";
 
     // -----------------------------------------------------------------
@@ -146,31 +86,13 @@ public class WorkflowPlatformProperties {
     }
 
     // -----------------------------------------------------------------
-    // Nested worker identity configuration (Vòng 8 Lượt 1)
+    // Nested worker identity configuration
     // -----------------------------------------------------------------
 
-    /**
-     * Identity hints that flow into the register metadata so operators
-     * can identify running pods via {@code GET /api/v1/workers}.
-     */
     public static class Worker {
-
-        /**
-         * Logical service name (e.g. "payment-service"). Also used as the
-         * prefix of the auto-generated {@code workerId}.
-         */
         private String serviceName;
-
-        /**
-         * Pod name / hostname. When left unset the SDK auto-detects the
-         * local hostname.
-         */
         private String podName;
-
-        /** Service version tag (e.g. "1.0.0"). Optional. */
         private String version;
-
-        /** Deployment zone / region. Optional. */
         private String zone;
 
         public String getServiceName() {
@@ -210,10 +132,6 @@ public class WorkflowPlatformProperties {
     // Nested retry configuration
     // -----------------------------------------------------------------
 
-    /**
-     * Retry policy applied to every outbound HTTP call. See
-     * {@code transport.retry.RetryPolicy} for behavior semantics.
-     */
     public static class Retry {
 
         private int maxAttempts = 3;

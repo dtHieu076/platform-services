@@ -5,15 +5,6 @@ import com.workflowplatform.sdk.annotation.JobWorker;
 import java.lang.reflect.Method;
 import java.util.Objects;
 
-/**
- * Immutable descriptor of one {@code @JobWorker}-annotated method
- * discovered by {@link JobWorkerBeanPostProcessor} during Spring
- * context initialization (US-054).
- *
- * <p>
- * Held by {@link JobWorkerRegistry} until {@link JobWorkerLifecycle}
- * starts the actual workers.
- */
 public final class JobWorkerMethodMetadata {
 
     private final Object bean;
