@@ -15,7 +15,8 @@ final class SharePermissionViewFactory {
                 p.permissionType(),
                 p.status(),
                 p.grantedAt(),
-                p.revokedAt()
+                p.revokedAt(),
+                p.expiresAt()
         );
     }
 }

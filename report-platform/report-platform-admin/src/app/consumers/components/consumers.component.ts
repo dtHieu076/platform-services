@@ -31,6 +31,10 @@ export class ConsumersComponent implements OnInit {
 
   // Form Model
   tenantId = '';
+  consumerCode = '';
+  name = '';
+  description = '';
+  webhookUrl = '';
   requestRateLimit = 120;
   maxConcurrent = 5;
   maxDaily = 5000;
@@ -55,6 +59,10 @@ export class ConsumersComponent implements OnInit {
 
   openRegister(): void {
     this.tenantId = '';
+    this.consumerCode = '';
+    this.name = '';
+    this.description = '';
+    this.webhookUrl = '';   
     this.isRegisterModalOpen.set(true);
   }
 
@@ -63,13 +71,14 @@ export class ConsumersComponent implements OnInit {
   }
 
   submitRegister(): void {
-    if (this.tenantId) {
+    if (this.tenantId && this.consumerCode.trim() && this.name.trim()) {
       this.store.dispatch(ConsumerActions.registerConsumer({
         payload: {
           tenantId: this.tenantId,
-          requestRateLimitPerMin: this.requestRateLimit,
-          maxConcurrentJobs: this.maxConcurrent,
-          maxJobsPerDay: this.maxDaily
+          consumerCode: this.consumerCode.trim().toLowerCase(),
+          name: this.name.trim(),
+          description: this.description.trim() || undefined,
+          webhookUrl: this.webhookUrl.trim() || undefined
         }
       }));
       this.closeRegister();

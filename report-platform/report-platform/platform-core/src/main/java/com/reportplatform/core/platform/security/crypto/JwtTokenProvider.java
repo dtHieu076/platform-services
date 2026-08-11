@@ -3,15 +3,14 @@ package com.reportplatform.core.platform.security.crypto;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
-
-import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
 import java.util.UUID;
+import javax.crypto.SecretKey;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
 
 /** Phát hành/giải mã JWT ở tầng platform (JJWT 0.12, không deprecated). */
 @Component
@@ -25,11 +24,12 @@ public class JwtTokenProvider {
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.ttl = Duration.ofMinutes(ttlMinutes);
     }
-    public Token issueAdminToken(UUID adminId, String username, String role) {
+    public Token issueAdminToken(UUID adminId, String username, String role, UUID tenantId) {
         Instant now = Instant.now(), exp = now.plus(ttl);
         String jwt = Jwts.builder()
                 .subject(adminId.toString())
                 .claim("username", username).claim("role", role)
+                .claim("tenantId", tenantId == null ? null : tenantId.toString())
                 .issuedAt(Date.from(now)).expiration(Date.from(exp))
                 .signWith(key).compact();
         return new Token(jwt, exp);

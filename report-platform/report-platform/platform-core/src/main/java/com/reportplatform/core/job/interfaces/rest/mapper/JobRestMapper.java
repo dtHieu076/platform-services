@@ -19,8 +19,13 @@ public final class JobRestMapper {
 
     public static SubmitReportCommand toCommand(SubmitReportRequest r) {
         return new SubmitReportCommand(
-                r.tenantId(), r.consumerId(), r.definitionId(),
-                r.correlationId(), r.outputFormat(), r.channelOverride());
+                r.tenantId(),
+                r.consumerId(),
+                r.definitionId(),
+                r.correlationId(),
+                r.outputFormat(),
+                r.channelOverride(),
+                r.version());
     }
 
     public static SubmitResultResponse toResponse(SubmitResultView v) {

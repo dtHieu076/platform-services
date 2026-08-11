@@ -1,3 +1,4 @@
+// platform-core/src/main/java/com/reportplatform/core/security/filter/ApiKeyAuthFilter.java
 package com.reportplatform.core.security.filter;
 
 import com.reportplatform.core.consumer.application.command.AuthenticateConsumerCommand;
@@ -7,6 +8,8 @@ import com.reportplatform.core.provider.application.command.AuthenticateProvider
 import com.reportplatform.core.provider.application.port.in.AuthenticateProviderUseCase;
 import com.reportplatform.core.provider.application.view.AuthenticatedProviderView;
 import com.reportplatform.core.security.model.AuthenticatedTenant;
+import com.reportplatform.core.shared.domain.exception.ForbiddenException;
+import com.reportplatform.core.shared.domain.exception.UnauthorizedException;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -14,6 +17,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
@@ -22,12 +27,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 
-/**
- * Xác thực API key qua use case của feature consumer/provider (driving
- * adapter).
- * Việc hash + verify + check ACTIVE nằm TRONG use case — filter chỉ set
- * SecurityContext.
- */
+/*
+US-03 — Xác thực request tại entrypoint
+*/
 @Component
 @RequiredArgsConstructor
 public class ApiKeyAuthFilter extends OncePerRequestFilter {
@@ -49,6 +51,7 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
             }
         }
 
+        // us03-ac5: Thiếu header Authorization
         if (apiKey == null || apiKey.isBlank()) {
             filterChain.doFilter(request, response);
             return;
@@ -65,7 +68,20 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
                 authenticate(new AuthenticatedTenant(v.tenantId(), v.providerCode(), "PROVIDER"), request);
             }
         } catch (RuntimeException ex) {
-            // API key sai / inactive → proceed stateless, security chain từ chối sau.
+            // Marker interface → phân loại bằng instanceof (không catch trực tiếp được).
+            if (ex instanceof ForbiddenException fe) {
+                // Đã xác thực danh tính nhưng bị chặn (tenant SUSPENDED) → 403 tường minh.
+                writeError(response, HttpStatus.FORBIDDEN, fe.errorCode(),
+                        "Tenant đang bị khóa hoặc không hoạt động");
+                return;
+            }
+            if (ex instanceof UnauthorizedException) {
+                // key sai/inactive → để chain trả 401 (không set context).
+                filterChain.doFilter(request, response);
+                return;
+            }
+            // Lỗi hệ thống (DB down, ...) → KHÔNG nuốt, ném tiếp → 500.
+            throw ex;
         }
 
         filterChain.doFilter(request, response);
@@ -76,5 +92,15 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
                 principal, null, principal.getAuthorities());
         auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
         SecurityContextHolder.getContext().setAuthentication(auth);
+    }
+
+    private void writeError(HttpServletResponse response, HttpStatus status, String code, String message)
+            throws IOException {
+        response.setStatus(status.value());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setCharacterEncoding("UTF-8");
+        String body = "{\"success\":false,\"error\":{\"code\":\"" + code
+                + "\",\"message\":\"" + message + "\"}}";
+        response.getWriter().write(body);
     }
 }

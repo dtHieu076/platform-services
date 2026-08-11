@@ -1,5 +1,6 @@
 package com.reportplatform.core.job.application.usecase;
 
+import com.reportplatform.core.job.application.port.out.FieldUsageRecorderPort;
 import com.reportplatform.core.job.application.port.out.IncomingDataClaimPort;
 import com.reportplatform.core.job.application.port.out.JobEventPublisher;
 import com.reportplatform.core.job.application.port.out.RenderEnginePort;
@@ -18,26 +19,13 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Helper package-private — orchestrate pipeline render 1 job đã ở trạng thái SUBMITTED
- * (hoặc RESOLVING_DATA sau retry). KHÔNG phải use case interface; được SubmitReportService
- * và ProcessJobService gọi lại để tránh trùng lặp logic.
+ * Helper package-private — orchestrate pipeline render 1 job. POJO thuần (§6 R2/R4).
  *
- * <p>Đây là POJO thuần (§6 R2/R4) — nhận port qua constructor.
- *
- * <p>Pipeline:
- * 1. job.startResolvingData()
- * 2. claim incoming data theo correlationId
- * 3. job.startRendering()
- * 4. render engine → bytes
- * 5. upload storage → key
- * 6. tạo ReportResult (1-1)
- * 7. markConsumed incoming data
- * 8. job.complete()
- *
- * Nếu bất kỳ bước nào throw → caller bắt và gọi job.fail(reason).
+ * <p>US-044 #2 (PA C + Z): sau khi render THÀNH CÔNG (job.complete), gọi
+ * {@link FieldUsageRecorderPort#record} 1 dòng. Recorder tự lo AFTER_COMMIT + REQUIRES_NEW
+ * (fail-safe) — pipeline không biết chi tiết đó. Chỉ ghi cho job commit thành công (Z).
  */
 final class JobRenderPipeline {
-
     private final ReportJobRepository jobRepository;
     private final ReportResultRepository resultRepository;
     private final IncomingDataClaimPort incomingDataClaimPort;
@@ -45,6 +33,7 @@ final class JobRenderPipeline {
     private final ReportStoragePort storagePort;
     private final RenderTimeoutProvider timeoutProvider;
     private final JobEventPublisher publisher;
+    private final FieldUsageRecorderPort fieldUsageRecorder;
 
     JobRenderPipeline(ReportJobRepository jobRepository,
                       ReportResultRepository resultRepository,
@@ -52,7 +41,8 @@ final class JobRenderPipeline {
                       RenderEnginePort renderEnginePort,
                       ReportStoragePort storagePort,
                       RenderTimeoutProvider timeoutProvider,
-                      JobEventPublisher publisher) {
+                      JobEventPublisher publisher,
+                      FieldUsageRecorderPort fieldUsageRecorder) {
         this.jobRepository = Objects.requireNonNull(jobRepository);
         this.resultRepository = Objects.requireNonNull(resultRepository);
         this.incomingDataClaimPort = Objects.requireNonNull(incomingDataClaimPort);
@@ -60,12 +50,9 @@ final class JobRenderPipeline {
         this.storagePort = Objects.requireNonNull(storagePort);
         this.timeoutProvider = Objects.requireNonNull(timeoutProvider);
         this.publisher = Objects.requireNonNull(publisher);
+        this.fieldUsageRecorder = Objects.requireNonNull(fieldUsageRecorder);
     }
 
-    /**
-     * Chạy full pipeline cho job. Trả về ReportResult nếu thành công.
-     * Nếu fail → job chuyển FAILED, ném lại RuntimeException để caller quyết định retry/deadletter.
-     */
     ReportResult run(ReportJob job) {
         ReportDefinitionVersionSnapshot snapshot = job.definitionSnapshot();
         try {
@@ -73,7 +60,6 @@ final class JobRenderPipeline {
             job.startResolvingData();
             jobRepository.save(job);
             publisher.publishAll(job.pullDomainEvents());
-
             Optional<IncomingDataClaimPort.ClaimedData> claimed = incomingDataClaimPort.claim(
                     job.tenantId().value(), job.correlationId().value(), job.id().value());
             if (claimed.isEmpty()) {
@@ -81,35 +67,32 @@ final class JobRenderPipeline {
                         + job.correlationId().value());
             }
             IncomingDataClaimPort.ClaimedData data = claimed.get();
-
             // 2. render
             job.startRendering();
             jobRepository.save(job);
             publisher.publishAll(job.pullDomainEvents());
-
             RenderEnginePort.RenderedReport rendered = renderEnginePort.render(
                     snapshot.templateId(), snapshot.templateChecksum(),
                     data.payloadJson(), job.outputFormat());
-
             // 3. upload
             String storageKey = storagePort.upload(job.id(), rendered.content(), rendered.contentType());
             String checksum = sha256(rendered.content());
             ResultStorageRef ref = new ResultStorageRef(
                     storageKey, rendered.content().length, rendered.contentType(), checksum);
-
             Instant expiresAt = Instant.now().plusSeconds(timeoutProvider.resultRetentionSeconds());
             ReportResult result = ReportResult.create(job.id(), ref, job.outputFormat(), expiresAt);
             resultRepository.save(result);
-
             // 4. consume + complete
             incomingDataClaimPort.markConsumed(data.incomingDataId());
             job.complete();
             jobRepository.save(job);
             publisher.publishAll(job.pullDomainEvents());
-
+            // 5. US-044 #2 — ghi field-usage (Z: recorder tự hoãn tới AFTER_COMMIT, fail-safe).
+            fieldUsageRecorder.record(
+                    job.id().value(), snapshot.definitionId(), snapshot.versionId(),
+                    data.payloadJson());
             return result;
         } catch (RuntimeException ex) {
-            // fail job + persist; ném lại để caller xử lý retry/deadletter
             job.fail(ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage());
             jobRepository.save(job);
             publisher.publishAll(job.pullDomainEvents());

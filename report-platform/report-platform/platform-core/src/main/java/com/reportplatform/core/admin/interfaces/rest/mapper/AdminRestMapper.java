@@ -14,14 +14,12 @@ import com.reportplatform.core.admin.interfaces.rest.dto.request.UpdateAdminStat
 import com.reportplatform.core.admin.interfaces.rest.dto.response.AdminResponse;
 import com.reportplatform.core.admin.interfaces.rest.dto.response.AdminSummaryResponse;
 import com.reportplatform.core.admin.interfaces.rest.dto.response.LoginResponse;
-
 import java.util.UUID;
 
 public final class AdminRestMapper {
     private AdminRestMapper() {}
-
     public static CreateAdminCommand toCommand(CreateAdminRequest r) {
-        return new CreateAdminCommand(r.username(), r.displayName(), r.rawPassword(), r.role());
+        return new CreateAdminCommand(r.username(), r.displayName(), r.rawPassword(), r.role(), r.tenantId());
     }
     public static LoginCommand toCommand(LoginRequest r) {
         return new LoginCommand(r.username(), r.rawPassword());
@@ -32,17 +30,16 @@ public final class AdminRestMapper {
     public static UpdateAdminStatusCommand toCommand(UUID adminId, UpdateAdminStatusRequest r) {
         return new UpdateAdminStatusCommand(adminId, r.newStatus());
     }
-
     public static AdminResponse toResponse(AdminView v) {
         return new AdminResponse(v.id(), v.username(), v.displayName(),
-                v.role(), v.status(), v.createdAt(), v.updatedAt());
+                v.role(), v.tenantId(), v.status(), v.createdAt(), v.updatedAt());
     }
     public static AdminSummaryResponse toResponse(AdminSummaryView v) {
         return new AdminSummaryResponse(v.id(), v.username(), v.displayName(),
-                v.role(), v.status(), v.createdAt());
+                v.role(), v.tenantId(), v.status(), v.createdAt());
     }
     public static LoginResponse toResponse(LoginResultView v) {
-        return new LoginResponse(v.adminId(), v.username(), v.role(),
+        return new LoginResponse(v.adminId(), v.username(), v.role(), v.tenantId(),
                 v.accessToken(), v.expiresAt());
     }
 }

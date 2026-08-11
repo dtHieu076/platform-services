@@ -12,7 +12,8 @@ public record SharePermissionView(
         UUID granteeTenantId,
         UUID definitionId,
         PermissionType permissionType,
-        PermissionStatus status,
+        PermissionStatus status,     // effective: read-side có thể trả EXPIRED (lazy)
         Instant grantedAt,
-        Instant revokedAt
+        Instant revokedAt,
+        Instant expiresAt            // nullable
 ) {}

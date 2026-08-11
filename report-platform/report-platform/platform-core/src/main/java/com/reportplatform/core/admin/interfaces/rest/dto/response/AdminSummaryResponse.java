@@ -2,11 +2,10 @@ package com.reportplatform.core.admin.interfaces.rest.dto.response;
 
 import com.reportplatform.core.admin.domain.model.AdminRole;
 import com.reportplatform.core.admin.domain.model.AdminStatus;
-
 import java.time.Instant;
 import java.util.UUID;
 
 public record AdminSummaryResponse(
         UUID id, String username, String displayName,
-        AdminRole role, AdminStatus status, Instant createdAt
+        AdminRole role, UUID tenantId, AdminStatus status, Instant createdAt
 ) {}

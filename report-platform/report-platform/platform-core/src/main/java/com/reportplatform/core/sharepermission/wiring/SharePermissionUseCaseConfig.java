@@ -8,14 +8,18 @@ import com.reportplatform.core.sharepermission.infrastructure.transaction.*;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.time.Clock;
+
 @Configuration
 class SharePermissionUseCaseConfig {
 
+    /** US-14: grant bean thêm TenantStatusLookupPort (S3) + Clock (BD-4). */
     @Bean
     GrantSharePermissionUseCase grantSharePermissionUseCase(
-            SharePermissionRepository r, DefinitionOwnershipPort o, SharePermissionEventPublisher p) {
+            SharePermissionRepository r, DefinitionOwnershipPort o, SharePermissionEventPublisher p,
+            TenantStatusLookupPort tenantStatusLookup, Clock systemClock) {
         return new TransactionalGrantSharePermissionUseCase(
-                new GrantSharePermissionUseCaseImpl(r, o, p));
+                new GrantSharePermissionUseCaseImpl(r, o, p, tenantStatusLookup, systemClock));
     }
 
     @Bean

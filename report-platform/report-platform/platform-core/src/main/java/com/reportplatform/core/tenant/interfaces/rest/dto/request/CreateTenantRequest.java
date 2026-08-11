@@ -5,10 +5,6 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
-/**
- * REST DTO in. Chỉ validation cấu trúc (@Valid).
- * Validation nghiệp vụ (unique code, ...) ở use case/domain.
- */
 public record CreateTenantRequest(
         @NotBlank
         @Pattern(regexp = "^[a-z][a-z0-9-]{2,31}$", message = "tenantCode must match [a-z][a-z0-9-]{2,31}")
@@ -21,14 +17,15 @@ public record CreateTenantRequest(
         String description,
 
         @Positive
-        int requestRateLimitPerMin,
-
+        Integer requestRateLimitPerMin,
+                
         @Positive
-        int maxConcurrentJobs,
-
+        Integer maxConcurrentJobs,
+                
         @Positive
-        int maxJobsPerDay,
-
+        Integer maxJobsPerDay,
+                
         @Size(max = 255)
         String s3Bucket
-) {}
+) {
+}

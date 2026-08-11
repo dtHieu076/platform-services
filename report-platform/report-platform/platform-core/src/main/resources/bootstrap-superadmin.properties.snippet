@@ -1,0 +1,7 @@
+# ==== US-02 seed super-admin (chép các dòng này vào application-local.properties) ====
+# BẬT ở dev; production nên set qua biến môi trường và giữ enabled=true có kiểm soát.
+security.bootstrap.super-admin.enabled=true
+security.bootstrap.super-admin.username=superadmin
+security.bootstrap.super-admin.display-name=Super Administrator
+# KHÔNG commit mật khẩu thật — lấy từ env. Ví dụ chạy:  SUPER_ADMIN_PASSWORD='ChangeMe@123' ./mvnw ...
+security.bootstrap.super-admin.password=${SUPER_ADMIN_PASSWORD:}

@@ -49,4 +49,7 @@ public class SharePermissionJpaEntity extends BaseJpaEntity {
 
     @Column(name = "revoked_at")
     private Instant revokedAt;
+
+    @Column(name = "expires_at")
+    private Instant expiresAt;   // US-14: nullable — null = vô thời hạn
 }

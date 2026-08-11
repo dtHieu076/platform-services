@@ -8,6 +8,7 @@ import com.reportplatform.core.tenant.application.port.out.TenantRepository;
 import com.reportplatform.core.tenant.application.view.TenantDetailView;
 import com.reportplatform.core.tenant.domain.exception.TenantNotFoundException;
 import com.reportplatform.core.tenant.domain.model.Tenant;
+import com.reportplatform.core.tenant.domain.model.TenantStatus;
 
 import java.util.Objects;
 
@@ -24,8 +25,15 @@ public final class UpdateTenantStatusUseCaseImpl implements UpdateTenantStatusUs
     @Override
     public TenantDetailView execute(UpdateTenantStatusCommand cmd) {
         Objects.requireNonNull(cmd, "command");
-        TenantId id = TenantId.of(cmd.tenantId());
 
+        // ARCHIVED PHẢI đi qua ArchiveTenantUseCase
+        // Endpoint này chỉ phục vụ ACTIVE <-> SUSPENDED
+        if (cmd.newStatus() == TenantStatus.ARCHIVED) {
+            throw new IllegalArgumentException(
+                    "Lưu trữ tenant phải dùng endpoint archive/force-archive (có kiểm tra phụ thuộc).");
+        }
+
+        TenantId id = TenantId.of(cmd.tenantId());
         Tenant tenant = repository.findById(id)
                 .orElseThrow(() -> new TenantNotFoundException(id));
 

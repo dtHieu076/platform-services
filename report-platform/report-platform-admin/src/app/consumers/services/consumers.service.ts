@@ -13,21 +13,31 @@ export class ConsumersService {
   private apiUrl = environment.apiUrl;
 
   getConsumers(): Observable<ConsumerRegistration[]> {
-    return this.http.get<ApiResponse<ConsumerRegistration[]>>(`${this.apiUrl}/api/v1/admin/consumers`).pipe(
-      map(res => res.data)
+    return this.http.get<ApiResponse<any>>(`${this.apiUrl}/api/v1/admin/consumers`).pipe(
+      map(res => res.data.items || [])
     );
   }
 
   register(payload: Partial<ConsumerRegistration>): Observable<ConsumerRegistration & { apiKey: string }> {
-    return this.http.post<ApiResponse<ConsumerRegistration & { apiKey: string }>>(`${this.apiUrl}/api/v1/admin/consumers`, payload).pipe(
-      map(res => res.data)
+    return this.http.post<ApiResponse<any>>(`${this.apiUrl}/api/v1/admin/consumers`, payload).pipe(
+      map(res => {
+        return {
+          ...res.data.consumer,
+          apiKey: res.data.rawApiKey,
+          rawWebhookSecret: res.data.rawWebhookSecret
+        };
+      })
     );
   }
 
   regenerateKey(id: string): Observable<{ apiKey: string; apiKeyPrefix: string }> {
-    return this.http.post<ApiResponse<{ apiKey: string; apiKeyPrefix: string }>>(`${this.apiUrl}/api/v1/admin/consumers/${id}/regenerate-key`, {}).pipe(
-      map(res => res.data)
+    return this.http.post<ApiResponse<any>>(`${this.apiUrl}/api/v1/admin/consumers/${id}/api-key/rotate`, {}).pipe(
+      map(res => {
+        return {
+          apiKey: res.data.rawApiKey,
+          apiKeyPrefix: res.data.consumer.apiKeyPrefix
+        };
+      })
     );
   }
 }
-

@@ -4,13 +4,21 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * §8.1 — Cross-feature port. Lấy PUBLISHED version của 1 definition để tạo job snapshot.
- * Adapter (lượt 9) gọi reportdefinition.application.port.out.ReportDefinitionReadModel.
+ * §8.1 — Cross-feature port. Lấy version của 1 definition để tạo job snapshot.
+ * Adapter gọi reportdefinition.application.port.out.ReportDefinitionReadModel.
  * Job KHÔNG import reportdefinition.*.
  */
 public interface ReportDefinitionLookupPort {
 
+    /** Lấy PUBLISHED version mới nhất (khi Consumer không pin). */
     Optional<PublishedVersion> findPublishedVersion(UUID definitionId);
+
+    /**
+     * US-012 S2: lấy version cụ thể theo versionNumber để pin.
+     * A1 — chỉ trả version PUBLISHED hoặc ARCHIVED; DRAFT hoặc không tồn tại -> Optional.empty().
+     * Use case dịch empty -> VersionNotPinnableException (B1).
+     */
+    Optional<PublishedVersion> findVersion(UUID definitionId, int versionNumber);
 
     /**
      * @param ownerTenantId tenant sở hữu definition (để check permission)

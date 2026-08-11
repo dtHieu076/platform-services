@@ -20,6 +20,7 @@ public final class SharePermissionJpaMapper {
         e.setStatus(p.status().name());
         e.setGrantedAt(p.grantedAt());
         e.setRevokedAt(p.revokedAt());
+        e.setExpiresAt(p.expiresAt());
         return e;
     }
 
@@ -32,7 +33,8 @@ public final class SharePermissionJpaMapper {
                 PermissionType.valueOf(e.getPermissionType()),
                 PermissionStatus.valueOf(e.getStatus()),
                 e.getGrantedAt(),
-                e.getRevokedAt()
+                e.getRevokedAt(),
+                e.getExpiresAt()
         );
     }
 }

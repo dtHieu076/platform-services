@@ -6,25 +6,33 @@ import com.reportplatform.core.sharepermission.application.port.in.GrantSharePer
 import com.reportplatform.core.sharepermission.application.port.out.DefinitionOwnershipPort;
 import com.reportplatform.core.sharepermission.application.port.out.SharePermissionEventPublisher;
 import com.reportplatform.core.sharepermission.application.port.out.SharePermissionRepository;
+import com.reportplatform.core.sharepermission.application.port.out.TenantStatusLookupPort;
 import com.reportplatform.core.sharepermission.application.view.SharePermissionView;
 import com.reportplatform.core.sharepermission.domain.exception.DefinitionNotOwnedException;
 import com.reportplatform.core.sharepermission.domain.exception.DuplicateSharePermissionException;
+import com.reportplatform.core.sharepermission.domain.exception.ExpiresAtInPastException;
+import com.reportplatform.core.sharepermission.domain.exception.TenantNotActiveForShareException;
 import com.reportplatform.core.sharepermission.domain.model.SharePermission;
 
+import java.time.Clock;
 import java.util.Objects;
-import java.util.UUID;
 
 public final class GrantSharePermissionUseCaseImpl implements GrantSharePermissionUseCase {
 
     private final SharePermissionRepository repository;
     private final DefinitionOwnershipPort ownershipPort;
     private final SharePermissionEventPublisher publisher;
+    private final TenantStatusLookupPort tenantStatusLookup;
+    private final Clock clock;
 
     public GrantSharePermissionUseCaseImpl(SharePermissionRepository r, DefinitionOwnershipPort o,
-                                           SharePermissionEventPublisher p) {
+                                           SharePermissionEventPublisher p,
+                                           TenantStatusLookupPort tenantStatusLookup, Clock clock) {
         this.repository = Objects.requireNonNull(r);
         this.ownershipPort = Objects.requireNonNull(o);
         this.publisher = Objects.requireNonNull(p);
+        this.tenantStatusLookup = Objects.requireNonNull(tenantStatusLookup, "tenantStatusLookup");
+        this.clock = Objects.requireNonNull(clock, "clock");
     }
 
     @Override
@@ -33,23 +41,33 @@ public final class GrantSharePermissionUseCaseImpl implements GrantSharePermissi
         TenantId owner = TenantId.of(cmd.ownerTenantId());
         TenantId grantee = TenantId.of(cmd.granteeTenantId());
 
-        // 1. Verify owner thật sự sở hữu definition — cross-feature qua port.
-        UUID actualOwner = ownershipPort.findOwnerTenantId(cmd.definitionId())
+        // [BD-4] chặn expiresAt quá khứ (null = vô hạn → bỏ qua).
+        if (cmd.expiresAt() != null && !cmd.expiresAt().isAfter(clock.instant())) {
+            throw new ExpiresAtInPastException();
+        }
+
+        // [S3] grantee phải ACTIVE.
+        if (!tenantStatusLookup.isActive(grantee.value())) {
+            throw new TenantNotActiveForShareException(grantee.value());
+        }
+
+        // [S5] owner phải thật sự sở hữu definition (cross-feature qua port).
+        var actualOwner = ownershipPort.findOwnerTenantId(cmd.definitionId())
                 .orElseThrow(() -> new DefinitionNotOwnedException(owner, cmd.definitionId()));
         if (!actualOwner.equals(owner.value())) {
             throw new DefinitionNotOwnedException(owner, cmd.definitionId());
         }
 
-        // 2. Duplicate check — không cho grant khi đã có 1 ACTIVE cho cùng grantee+definition.
+        // [S7] không cho grant khi đã có 1 ACTIVE cho cùng grantee+definition.
         if (repository.findActive(grantee, cmd.definitionId()).isPresent()) {
             throw new DuplicateSharePermissionException(grantee, cmd.definitionId());
         }
 
-        // 3. Tạo aggregate — self-share sẽ throw ngay trong constructor.
+        // [S4] self-share → throw trong constructor.
         SharePermission permission = SharePermission.grant(owner, grantee, cmd.definitionId(),
-                cmd.permissionType());
+                cmd.permissionType(), cmd.expiresAt());
         SharePermission saved = repository.save(permission);
-        publisher.publishAll(saved.pullDomainEvents());
+        publisher.publishAll(saved.pullDomainEvents());   // audit SHARE_PERMISSION_GRANTED
         return SharePermissionViewFactory.of(saved);
     }
 }

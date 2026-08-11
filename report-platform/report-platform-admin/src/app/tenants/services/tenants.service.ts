@@ -5,6 +5,10 @@ import { Observable, map } from 'rxjs';
 import { Tenant, TenantStatus } from '../../shared/types/tenant.model';
 import { ApiResponse } from '../../shared/types/common.model';
 
+interface S3BucketResponse {
+  name: string;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -13,11 +17,10 @@ export class TenantsService {
   private apiUrl = environment.apiUrl;
 
   getTenants(): Observable<Tenant[]> {
-    return this.http.get<ApiResponse<Tenant[]>>(`${this.apiUrl}/api/v1/admin/tenants`).pipe(
-      map(res => res.data)
+    return this.http.get<ApiResponse<any>>(`${this.apiUrl}/api/v1/admin/tenants`).pipe(
+      map(res => res.data.items || [])
     );
   }
-
   create(
     tenantCode: string,
     name: string,
@@ -47,20 +50,33 @@ export class TenantsService {
   }
 
   getAvailableBuckets(): Observable<string[]> {
-    return this.http.get<ApiResponse<string[]>>(`${this.apiUrl}/api/v1/admin/tenants/s3-buckets`).pipe(
+    return this.http
+      .get<ApiResponse<S3BucketResponse[]>>(
+        `${this.apiUrl}/api/v1/admin/storage/s3-buckets`
+      )
+      .pipe(
+        map(res => (res.data || []).map(bucket => bucket.name))
+    );
+  }
+
+  createBucket(bucketName: string): Observable<S3BucketResponse> {
+    return this.http
+      .post<ApiResponse<S3BucketResponse>>(
+        `${this.apiUrl}/api/v1/admin/storage/s3-buckets`,
+        { bucketName }
+      )
+      .pipe(
       map(res => res.data)
     );
   }
 
-  createBucket(bucketName: string): Observable<string> {
-    return this.http.post<ApiResponse<string>>(`${this.apiUrl}/api/v1/admin/storage/buckets?bucketName=${bucketName}`, {}).pipe(
-      map(res => res.data)
-    );
-  }
-
-  deleteBucket(bucketName: string): Observable<string> {
-    return this.http.delete<ApiResponse<string>>(`${this.apiUrl}/api/v1/admin/storage/buckets/${bucketName}`).pipe(
-      map(res => res.data)
+  deleteBucket(bucketName: string): Observable<void> {
+    return this.http
+      .delete<ApiResponse<void>>(
+        `${this.apiUrl}/api/v1/admin/storage/s3-buckets/${encodeURIComponent(bucketName)}`
+      )
+      .pipe(
+        map(() => void 0)
     );
   }
 }

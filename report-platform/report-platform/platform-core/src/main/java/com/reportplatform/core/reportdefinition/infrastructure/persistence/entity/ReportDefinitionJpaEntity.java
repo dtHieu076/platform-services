@@ -1,7 +1,6 @@
 package com.reportplatform.core.reportdefinition.infrastructure.persistence.entity;
 
 import com.reportplatform.core.platform.persistence.BaseJpaEntity;
-
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -24,10 +23,10 @@ import java.util.UUID;
         name = "report_definition",
         uniqueConstraints = @UniqueConstraint(
                 name = "uk_reportdef_tenant_code",
-                columnNames = {"tenant_id", "report_code"}
-        ),
+                columnNames = {"tenant_id", "report_code"}),
         indexes = {
-                @Index(name = "idx_reportdef_tenant", columnList = "tenant_id")
+                @Index(name = "idx_reportdef_tenant", columnList = "tenant_id"),
+                @Index(name = "idx_reportdef_status", columnList = "status")
         }
 )
 @Getter
@@ -46,6 +45,9 @@ public class ReportDefinitionJpaEntity extends BaseJpaEntity {
 
     @Column(name = "description", length = 1000)
     private String description;
+
+    @Column(name = "status", nullable = false, length = 16)
+    private String status;   // US-011b: ACTIVE / INACTIVE
 
     @OneToMany(mappedBy = "definition", cascade = CascadeType.ALL, orphanRemoval = true,
             fetch = FetchType.EAGER)

@@ -1,3 +1,4 @@
+// platform-core/src/main/java/com/reportplatform/core/job/wiring/JobAdapterConfig.java
 package com.reportplatform.core.job.wiring;
 
 import com.reportplatform.core.consumer.application.port.in.GetConsumerUseCase;
@@ -5,6 +6,7 @@ import com.reportplatform.core.incomingdata.application.port.in.ClaimIncomingDat
 import com.reportplatform.core.incomingdata.application.port.in.MarkConsumedUseCase;
 import com.reportplatform.core.job.application.port.out.*;
 import com.reportplatform.core.job.infrastructure.config.PlatformConfigTimeoutAdapter;
+import com.reportplatform.core.job.infrastructure.dependency.ReportJobTenantDependencyContributor;
 import com.reportplatform.core.job.infrastructure.incomingdata.IncomingDataClaimAdapter;
 import com.reportplatform.core.job.infrastructure.lookup.ReportDefinitionLookupAdapter;
 import com.reportplatform.core.job.infrastructure.messaging.JobEventPublisherAdapter;
@@ -26,6 +28,7 @@ import com.reportplatform.core.platform.storage.S3StorageClient;
 import com.reportplatform.core.platformconfig.application.port.in.GetConfigUseCase;
 import com.reportplatform.core.reportdefinition.application.port.out.ReportDefinitionReadModel;
 import com.reportplatform.core.sharepermission.application.port.in.CheckPermissionUseCase;
+import com.reportplatform.core.tenant.application.port.out.TenantDependencyContributor;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
@@ -122,5 +125,11 @@ class JobAdapterConfig {
     @Bean
     RenderTimeoutProvider renderTimeoutProvider(GetConfigUseCase getConfigUseCase) {
         return new PlatformConfigTimeoutAdapter(getConfigUseCase);
+    }
+
+    @Bean
+    TenantDependencyContributor reportJobTenantDependencyContributor(
+            ReportJobSpringDataRepository sd) {
+        return new ReportJobTenantDependencyContributor(sd);
     }
 }

@@ -13,8 +13,8 @@ export class ProvidersService {
   private apiUrl = environment.apiUrl;
 
   getProviders(): Observable<ProviderRegistration[]> {
-    return this.http.get<ApiResponse<ProviderRegistration[]>>(`${this.apiUrl}/api/v1/admin/providers`).pipe(
-      map(res => res.data)
+    return this.http.get<ApiResponse<any>>(`${this.apiUrl}/api/v1/admin/providers`).pipe(
+      map(res => res.data.items || [])
     );
   }
 
@@ -25,9 +25,8 @@ export class ProvidersService {
   }
 
   regenerateKey(id: string): Observable<{ apiKey: string; apiKeyPrefix: string }> {
-    return this.http.post<ApiResponse<{ apiKey: string; apiKeyPrefix: string }>>(`${this.apiUrl}/api/v1/admin/providers/${id}/regenerate-key`, {}).pipe(
+    return this.http.post<ApiResponse<{ apiKey: string; apiKeyPrefix: string }>>(`${this.apiUrl}/api/v1/admin/providers/${id}/api-key/rotate`, {}).pipe(
       map(res => res.data)
     );
   }
 }
-

@@ -9,4 +9,7 @@ import java.util.UUID;
 public interface AdminSpringDataRepository extends JpaRepository<AdminJpaEntity, UUID> {
     Optional<AdminJpaEntity> findByUsername(String username);
     boolean existsByUsername(String username);
+
+    // US-02 G4 — đếm theo role + status (String, khớp cột entity)
+    long countByRoleAndStatus(String role, String status);
 }

@@ -104,19 +104,20 @@ export class TemplatesComponent implements OnInit {
   submitTestRender(triggerDownload: boolean = false): void {
     try {
       const parsedData = JSON.parse(this.sampleDataJson);
+      const template = this.currentTemplate();
+      if (!template) return;
 
-      console.log(`[DIAGNOSTIC] submitTestRender gọi với triggerDownload = ${triggerDownload}`);
+      const versionId = template.versions?.[template.versions.length - 1]?.versionId
+        || (template as any).currentActiveVersionId
+        || 'default';
 
-      this.templatesService.testRender(this.testTemplateId, parsedData, this.testFormat).subscribe({
+      // SỬA ĐỔI: Truyền versionId vào vị trí tham số thứ 4
+      this.templatesService.testRender(this.testTemplateId, parsedData, this.testFormat, versionId).subscribe({
         next: (res) => {
           const safeUrl = this.sanitizer.bypassSecurityTrustResourceUrl(res.previewUrl);
           this.previewUrl.set(safeUrl);
 
-          console.log(`[DIAGNOSTIC] Đã nhận phản hồi API. Trạng thái triggerDownload hiện tại = ${triggerDownload}`);
-
           if (triggerDownload) {
-            console.log(`[DIAGNOSTIC] Kích hoạt tải tệp tin xuống máy qua giả lập thẻ <a>`);
-
             const link = document.createElement('a');
             link.href = res.previewUrl;
             link.target = '_blank';

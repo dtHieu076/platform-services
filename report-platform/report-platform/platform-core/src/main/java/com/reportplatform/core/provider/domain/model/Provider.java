@@ -2,6 +2,7 @@ package com.reportplatform.core.provider.domain.model;
 
 import com.reportplatform.core.provider.domain.event.ProviderApiKeyRotatedEvent;
 import com.reportplatform.core.provider.domain.event.ProviderDeactivatedEvent;
+import com.reportplatform.core.provider.domain.event.ProviderProfileUpdatedEvent;
 import com.reportplatform.core.provider.domain.event.ProviderRegisteredEvent;
 import com.reportplatform.core.provider.domain.exception.ProviderAlreadyInactiveException;
 import com.reportplatform.core.shared.domain.AggregateRoot;
@@ -20,6 +21,7 @@ import java.util.Optional;
  *   <li>Provider INACTIVE không thể authenticate.</li>
  *   <li>Rotate apiKey → replace hash + prefix, không cần transition status.</li>
  * </ul>
+ * US-11: updateProfile phát {@link ProviderProfileUpdatedEvent}.
  */
 public final class Provider extends AggregateRoot {
 
@@ -74,12 +76,14 @@ public final class Provider extends AggregateRoot {
         registerEvent(ProviderApiKeyRotatedEvent.of(this.id, this.tenantId));
     }
 
+    /** US-11 S1: emit {@link ProviderProfileUpdatedEvent}. */
     public void updateProfile(String newName, String newDescription, RetryPolicy newPolicy,
                               CallbackUrl newCallbackUrl) {
         this.name = requireNonBlank(newName, "name");
         this.description = newDescription;
         this.retryPolicy = Objects.requireNonNull(newPolicy, "retryPolicy");
         this.callbackUrl = newCallbackUrl;
+        registerEvent(ProviderProfileUpdatedEvent.of(this.id, this.tenantId));
     }
 
     public void deactivate() {

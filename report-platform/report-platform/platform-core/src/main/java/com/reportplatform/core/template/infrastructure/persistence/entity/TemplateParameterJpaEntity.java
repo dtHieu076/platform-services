@@ -1,7 +1,6 @@
 package com.reportplatform.core.template.infrastructure.persistence.entity;
 
 import com.reportplatform.core.platform.persistence.BaseJpaEntity;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -16,7 +15,7 @@ import lombok.Setter;
 @Entity
 @Table(
         name = "report_template_parameter",
-        indexes = @Index(name = "idx_template_param_template", columnList = "template_id")
+        indexes = @Index(name = "idx_tplparam_version", columnList = "template_version_id")
 )
 @Getter
 @Setter
@@ -24,8 +23,8 @@ import lombok.Setter;
 public class TemplateParameterJpaEntity extends BaseJpaEntity {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "template_id", nullable = false)
-    private TemplateJpaEntity template;
+    @JoinColumn(name = "template_version_id", nullable = false)
+    private TemplateVersionJpaEntity version;
 
     @Column(name = "order_index", nullable = false)
     private Integer orderIndex;

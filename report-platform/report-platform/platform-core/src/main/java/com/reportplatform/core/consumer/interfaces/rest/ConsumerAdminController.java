@@ -25,6 +25,8 @@ import com.reportplatform.core.consumer.interfaces.rest.dto.response.ConsumerRes
 import com.reportplatform.core.consumer.interfaces.rest.dto.response.ConsumerSummaryResponse;
 import com.reportplatform.core.consumer.interfaces.rest.dto.response.WebhookSecretRotatedResponse;
 import com.reportplatform.core.consumer.interfaces.rest.mapper.ConsumerRestMapper;
+import com.reportplatform.core.security.aspect.RequireRole;
+import com.reportplatform.core.security.model.SecurityRole;
 import com.reportplatform.core.shared.interfaces.rest.ApiResponse;
 import com.reportplatform.core.shared.interfaces.rest.PageResponse;
 
@@ -65,6 +67,7 @@ class ConsumerAdminController {
     }
 
     @PostMapping
+    @RequireRole(SecurityRole.OPERATOR)   // US-07
     ResponseEntity<ApiResponse<ConsumerRegisteredResponse>> register(
             @Valid @RequestBody RegisterConsumerRequest req) {
         ConsumerRegisteredView v = registerConsumerUseCase.execute(ConsumerRestMapper.toCommand(req));
@@ -73,12 +76,14 @@ class ConsumerAdminController {
     }
 
     @PostMapping("/{id}/api-key/rotate")
+    @RequireRole(SecurityRole.OPERATOR)   // US-08 G2
     ResponseEntity<ApiResponse<ConsumerRegisteredResponse>> rotateApiKey(@PathVariable UUID id) {
         ConsumerRegisteredView v = rotateApiKeyUseCase.execute(new RotateConsumerApiKeyCommand(id));
         return ResponseEntity.ok(ApiResponse.ok(ConsumerRestMapper.toResponse(v)));
     }
 
     @PostMapping("/{id}/webhook-secret/rotate")
+    @RequireRole(SecurityRole.OPERATOR)   // US-08 G2
     ResponseEntity<ApiResponse<WebhookSecretRotatedResponse>> rotateWebhookSecret(@PathVariable UUID id) {
         WebhookSecretRotatedView v = rotateWebhookSecretUseCase.execute(
                 new RotateConsumerWebhookSecretCommand(id));
@@ -86,6 +91,7 @@ class ConsumerAdminController {
     }
 
     @PutMapping("/{id}")
+    @RequireRole(SecurityRole.OPERATOR)   // US-08 G2
     ResponseEntity<ApiResponse<ConsumerResponse>> update(@PathVariable UUID id,
                                                          @Valid @RequestBody UpdateConsumerRequest req) {
         ConsumerView v = updateConsumerUseCase.execute(ConsumerRestMapper.toCommand(id, req));
@@ -93,6 +99,7 @@ class ConsumerAdminController {
     }
 
     @DeleteMapping("/{id}")
+    @RequireRole(SecurityRole.OPERATOR)   // US-08 G2
     ResponseEntity<ApiResponse<ConsumerResponse>> deactivate(@PathVariable UUID id) {
         ConsumerView v = deactivateConsumerUseCase.execute(new DeactivateConsumerCommand(id));
         return ResponseEntity.ok(ApiResponse.ok(ConsumerRestMapper.toResponse(v)));

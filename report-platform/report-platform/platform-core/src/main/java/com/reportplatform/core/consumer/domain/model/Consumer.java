@@ -2,6 +2,7 @@ package com.reportplatform.core.consumer.domain.model;
 
 import com.reportplatform.core.consumer.domain.event.ConsumerApiKeyRotatedEvent;
 import com.reportplatform.core.consumer.domain.event.ConsumerDeactivatedEvent;
+import com.reportplatform.core.consumer.domain.event.ConsumerProfileUpdatedEvent;
 import com.reportplatform.core.consumer.domain.event.ConsumerRegisteredEvent;
 import com.reportplatform.core.consumer.domain.event.ConsumerWebhookSecretRotatedEvent;
 import com.reportplatform.core.consumer.domain.exception.ConsumerAlreadyInactiveException;
@@ -13,7 +14,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Aggregate Root — Consumer (đơn vị tiêu thụ report của platform).
+ * Aggregate Root — Consumer.
  *
  * <p>Invariant:
  * <ul>
@@ -90,6 +91,7 @@ public final class Consumer extends AggregateRoot {
     /**
      * Update profile. Nếu {@code newWebhookUrl} != null → phải kèm secret hash.
      * Nếu {@code newWebhookUrl} == null → clear cả 2 (secret hash bị bỏ qua).
+     * US-08 S1: emit {@link ConsumerProfileUpdatedEvent}.
      */
     public void updateProfile(String newName, String newDescription,
                               WebhookUrl newWebhookUrl, WebhookSecretHash newWebhookSecretHash) {
@@ -103,6 +105,7 @@ public final class Consumer extends AggregateRoot {
             this.webhookUrl = newWebhookUrl;
             this.webhookSecretHash = newWebhookSecretHash;
         }
+        registerEvent(ConsumerProfileUpdatedEvent.of(this.id, this.tenantId));
     }
 
     public void deactivate() {

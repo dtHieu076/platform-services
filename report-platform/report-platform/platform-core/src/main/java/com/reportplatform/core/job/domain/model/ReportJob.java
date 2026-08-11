@@ -1,5 +1,8 @@
 package com.reportplatform.core.job.domain.model;
 
+import com.reportplatform.core.shared.domain.AggregateRoot;
+import com.reportplatform.core.shared.domain.vo.CorrelationId;
+import com.reportplatform.core.shared.domain.vo.TenantId;
 import com.reportplatform.core.job.domain.event.ReportJobCancelledEvent;
 import com.reportplatform.core.job.domain.event.ReportJobCompletedEvent;
 import com.reportplatform.core.job.domain.event.ReportJobCreatedEvent;
@@ -9,9 +12,6 @@ import com.reportplatform.core.job.domain.exception.InvalidJobStatusTransitionEx
 import com.reportplatform.core.job.domain.exception.JobNotCancellableException;
 import com.reportplatform.core.job.domain.exception.JobNotRetryableException;
 import com.reportplatform.core.job.domain.service.JobStateMachine;
-import com.reportplatform.core.shared.domain.AggregateRoot;
-import com.reportplatform.core.shared.domain.vo.CorrelationId;
-import com.reportplatform.core.shared.domain.vo.TenantId;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -21,34 +21,22 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Aggregate Root — ReportJob (lõi của platform).
- *
- * <p>Chứa:
- * <ul>
- *   <li>Thông tin submit: tenant, consumer, definition snapshot, correlationId, format.</li>
- *   <li>Kênh đã resolve ({@link ChannelResolved}).</li>
- *   <li>State machine ({@link JobStatus}) + lịch sử ({@link JobStatusHistory}).</li>
- *   <li>Retry attempts.</li>
- * </ul>
- *
- * <p>Cross-context safety:
- * <ul>
- *   <li>Dùng {@link ReportDefinitionVersionSnapshot} nội bộ — KHÔNG import reportdefinition.*.</li>
- *   <li>consumerId, providerId lưu dưới dạng UUID snapshot.</li>
- * </ul>
+ * Aggregate Root — ReportJob.
+ * US-012 S2 (Cách A): cờ {@code explicitVersionPin} — Consumer có CHỦ ĐỘNG pin version không.
+ * Cờ này phản ánh cách job được TẠO (hành vi submit), nên thuộc ReportJob, KHÔNG nhét vào
+ * {@link ReportDefinitionVersionSnapshot} (snapshot chỉ chứa nội dung version).
  */
 public final class ReportJob extends AggregateRoot {
-
     private final JobId id;
     private final TenantId tenantId;
     private final UUID consumerId;
     private final ReportDefinitionVersionSnapshot definitionSnapshot;
+    private final boolean explicitVersionPin;
     private final CorrelationId correlationId;
     private final OutputFormat outputFormat;
     private final int maxRetryAttempts;
-
     private JobStatus status;
-    private ChannelResolved channelResolved;   // set khi submit (sau ChannelDecisionPolicy)
+    private ChannelResolved channelResolved;
     private String lastFailureReason;
     private final List<JobStatusHistory> statusHistory;
     private final List<RetryAttempt> retryAttempts;
@@ -56,15 +44,16 @@ public final class ReportJob extends AggregateRoot {
     private Instant completedAt;
 
     private ReportJob(JobId id, TenantId tenantId, UUID consumerId,
-                      ReportDefinitionVersionSnapshot snapshot, CorrelationId correlationId,
-                      OutputFormat outputFormat, int maxRetryAttempts, JobStatus status,
-                      ChannelResolved channelResolved, String lastFailureReason,
+                      ReportDefinitionVersionSnapshot snapshot, boolean explicitVersionPin,
+                      CorrelationId correlationId, OutputFormat outputFormat, int maxRetryAttempts,
+                      JobStatus status, ChannelResolved channelResolved, String lastFailureReason,
                       List<JobStatusHistory> statusHistory, List<RetryAttempt> retryAttempts,
                       Instant submittedAt, Instant completedAt) {
         this.id = Objects.requireNonNull(id, "id");
         this.tenantId = Objects.requireNonNull(tenantId, "tenantId");
         this.consumerId = Objects.requireNonNull(consumerId, "consumerId");
         this.definitionSnapshot = Objects.requireNonNull(snapshot, "definitionSnapshot");
+        this.explicitVersionPin = explicitVersionPin;
         this.correlationId = Objects.requireNonNull(correlationId, "correlationId");
         this.outputFormat = Objects.requireNonNull(outputFormat, "outputFormat");
         if (maxRetryAttempts < 0) throw new IllegalArgumentException("maxRetryAttempts >= 0");
@@ -78,22 +67,18 @@ public final class ReportJob extends AggregateRoot {
         this.completedAt = completedAt;
     }
 
-    /**
-     * Tạo job mới (SUBMITTED). channelResolved được set ngay từ đầu (ChannelDecisionPolicy
-     * đã chạy ở application service trước khi gọi factory này).
-     */
+    /** Tạo job mới (SUBMITTED). explicitVersionPin = Consumer có pin version cụ thể không (US-012 S2). */
     public static ReportJob submit(TenantId tenantId, UUID consumerId,
-                                   ReportDefinitionVersionSnapshot snapshot,
+                                   ReportDefinitionVersionSnapshot snapshot, boolean explicitVersionPin,
                                    CorrelationId correlationId, OutputFormat outputFormat,
                                    ChannelResolved channelResolved, int maxRetryAttempts) {
         Instant now = Instant.now();
         List<JobStatusHistory> history = new ArrayList<>();
         history.add(JobStatusHistory.of(null, JobStatus.SUBMITTED, "job submitted"));
-
         ReportJob job = new ReportJob(
-                JobId.newId(), tenantId, consumerId, snapshot, correlationId, outputFormat,
-                maxRetryAttempts, JobStatus.SUBMITTED, channelResolved, null,
-                history, new ArrayList<>(), now, null);
+                JobId.newId(), tenantId, consumerId, snapshot, explicitVersionPin,
+                correlationId, outputFormat, maxRetryAttempts, JobStatus.SUBMITTED,
+                channelResolved, null, history, new ArrayList<>(), now, null);
         job.registerEvent(ReportJobCreatedEvent.of(
                 job.id, tenantId, consumerId, correlationId,
                 channelResolved.channel(), snapshot.definitionId()));
@@ -101,42 +86,32 @@ public final class ReportJob extends AggregateRoot {
     }
 
     public static ReportJob reconstitute(JobId id, TenantId tenantId, UUID consumerId,
-                                         ReportDefinitionVersionSnapshot snapshot,
+                                         ReportDefinitionVersionSnapshot snapshot, boolean explicitVersionPin,
                                          CorrelationId correlationId, OutputFormat outputFormat,
                                          int maxRetryAttempts, JobStatus status,
                                          ChannelResolved channelResolved, String lastFailureReason,
                                          List<JobStatusHistory> statusHistory,
                                          List<RetryAttempt> retryAttempts,
                                          Instant submittedAt, Instant completedAt) {
-        return new ReportJob(id, tenantId, consumerId, snapshot, correlationId, outputFormat,
-                maxRetryAttempts, status, channelResolved, lastFailureReason,
-                statusHistory, retryAttempts, submittedAt, completedAt);
+        return new ReportJob(id, tenantId, consumerId, snapshot, explicitVersionPin,
+                correlationId, outputFormat, maxRetryAttempts, status, channelResolved,
+                lastFailureReason, statusHistory, retryAttempts, submittedAt, completedAt);
     }
 
     // ---- State transitions -------------------------------------------------
-
-    public void startResolvingData() {
-        transitionTo(JobStatus.RESOLVING_DATA, "start resolving data");
-    }
-
-    public void startRendering() {
-        transitionTo(JobStatus.RENDERING, "start rendering");
-    }
-
+    public void startResolvingData() { transitionTo(JobStatus.RESOLVING_DATA, "start resolving data"); }
+    public void startRendering() { transitionTo(JobStatus.RENDERING, "start rendering"); }
     public void complete() {
         transitionTo(JobStatus.COMPLETED, "render completed");
         this.completedAt = Instant.now();
-        registerEvent(ReportJobCompletedEvent.of(this.id, this.tenantId, this.consumerId,
-                this.correlationId));
+        registerEvent(ReportJobCompletedEvent.of(this.id, this.tenantId, this.consumerId, this.correlationId));
     }
-
     public void fail(String reason) {
         transitionTo(JobStatus.FAILED, reason);
         this.lastFailureReason = reason;
         registerEvent(ReportJobFailedEvent.of(this.id, this.tenantId, this.consumerId,
                 this.correlationId, reason, retryAttempts.size(), canRetry()));
     }
-
     public void cancel(String reason) {
         if (!this.status.canCancel()) {
             throw new JobNotCancellableException(this.id, this.status);
@@ -144,11 +119,6 @@ public final class ReportJob extends AggregateRoot {
         transitionTo(JobStatus.CANCELLED, reason == null ? "cancelled" : reason);
         registerEvent(ReportJobCancelledEvent.of(this.id, this.tenantId, this.correlationId));
     }
-
-    /**
-     * Retry job đang FAILED. Ghi 1 RetryAttempt và chuyển về RESOLVING_DATA.
-     * Ném {@link JobNotRetryableException} nếu status != FAILED hoặc hết lượt.
-     */
     public void retry() {
         if (!this.status.canRetry()) {
             throw new JobNotRetryableException(this.id, this.status, "status not FAILED");
@@ -160,8 +130,6 @@ public final class ReportJob extends AggregateRoot {
         retryAttempts.add(RetryAttempt.of(nextAttempt, this.lastFailureReason));
         transitionTo(JobStatus.RESOLVING_DATA, "retry attempt #" + nextAttempt);
     }
-
-    /** Chuyển vào dead letter khi FAILED và hết lượt retry. */
     public void deadLetter() {
         if (this.status != JobStatus.FAILED) {
             throw new InvalidJobStatusTransitionException(this.id, this.status, JobStatus.DEAD_LETTER);
@@ -172,16 +140,10 @@ public final class ReportJob extends AggregateRoot {
     }
 
     // ---- Query helpers -----------------------------------------------------
-
-    /** Còn được retry không (số attempt đã dùng < max). */
-    public boolean canRetry() {
-        return retryAttempts.size() < maxRetryAttempts;
-    }
-
+    public boolean canRetry() { return retryAttempts.size() < maxRetryAttempts; }
     public int attemptsUsed() { return retryAttempts.size(); }
 
     // ---- Internal ----------------------------------------------------------
-
     private void transitionTo(JobStatus next, String note) {
         if (!JobStateMachine.isValidTransition(this.status, next)) {
             throw new InvalidJobStatusTransitionException(this.id, this.status, next);
@@ -192,11 +154,11 @@ public final class ReportJob extends AggregateRoot {
     }
 
     // ---- Getters -----------------------------------------------------------
-
     public JobId id() { return id; }
     public TenantId tenantId() { return tenantId; }
     public UUID consumerId() { return consumerId; }
     public ReportDefinitionVersionSnapshot definitionSnapshot() { return definitionSnapshot; }
+    public boolean explicitVersionPin() { return explicitVersionPin; }
     public CorrelationId correlationId() { return correlationId; }
     public OutputFormat outputFormat() { return outputFormat; }
     public int maxRetryAttempts() { return maxRetryAttempts; }

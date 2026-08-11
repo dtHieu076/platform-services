@@ -2,6 +2,7 @@ package com.reportplatform.core.admin.application.usecase;
 
 import com.reportplatform.core.admin.application.command.ChangePasswordCommand;
 import com.reportplatform.core.admin.application.port.in.ChangePasswordUseCase;
+import com.reportplatform.core.admin.application.port.out.AdminEventPublisher;
 import com.reportplatform.core.admin.application.port.out.AdminRepository;
 import com.reportplatform.core.admin.application.port.out.PasswordHasher;
 import com.reportplatform.core.admin.domain.exception.AdminNotFoundException;
@@ -16,10 +17,12 @@ public final class ChangePasswordUseCaseImpl implements ChangePasswordUseCase {
 
     private final AdminRepository repository;
     private final PasswordHasher hasher;
+    private final AdminEventPublisher publisher;
 
-    public ChangePasswordUseCaseImpl(AdminRepository r, PasswordHasher h) {
+    public ChangePasswordUseCaseImpl(AdminRepository r, PasswordHasher h, AdminEventPublisher p) {
         this.repository = Objects.requireNonNull(r);
         this.hasher = Objects.requireNonNull(h);
+        this.publisher = Objects.requireNonNull(p);
     }
 
     @Override
@@ -29,10 +32,12 @@ public final class ChangePasswordUseCaseImpl implements ChangePasswordUseCase {
         Admin admin = repository.findById(id).orElseThrow(() -> new AdminNotFoundException(id));
 
         if (!hasher.matches(cmd.currentRawPassword(), admin.passwordHash())) {
-            throw new InvalidAdminCredentialsException();
+            throw new InvalidAdminCredentialsException(); // sai pass cũ → không đổi, không audit
         }
         PasswordHash newHash = hasher.hash(cmd.newRawPassword());
         admin.changePassword(newHash);
-        repository.save(admin);
+        Admin saved = repository.save(admin);
+
+        publisher.publishAll(saved.pullDomainEvents());
     }
 }

@@ -2,14 +2,17 @@ package com.reportplatform.core.provider.interfaces.rest;
 
 import com.reportplatform.core.provider.application.command.DeactivateProviderCommand;
 import com.reportplatform.core.provider.application.command.RotateProviderApiKeyCommand;
+import com.reportplatform.core.provider.application.command.TestProviderCallbackCommand;
 import com.reportplatform.core.provider.application.port.in.DeactivateProviderUseCase;
 import com.reportplatform.core.provider.application.port.in.GetProviderUseCase;
 import com.reportplatform.core.provider.application.port.in.ListProvidersUseCase;
 import com.reportplatform.core.provider.application.port.in.RegisterProviderUseCase;
 import com.reportplatform.core.provider.application.port.in.RotateProviderApiKeyUseCase;
+import com.reportplatform.core.provider.application.port.in.TestProviderCallbackUseCase;
 import com.reportplatform.core.provider.application.port.in.UpdateProviderUseCase;
 import com.reportplatform.core.provider.application.query.GetProviderQuery;
 import com.reportplatform.core.provider.application.query.ListProvidersQuery;
+import com.reportplatform.core.provider.application.view.CallbackTestResultView;
 import com.reportplatform.core.provider.application.view.PageView;
 import com.reportplatform.core.provider.application.view.ProviderRegisteredView;
 import com.reportplatform.core.provider.application.view.ProviderSummaryView;
@@ -17,10 +20,13 @@ import com.reportplatform.core.provider.application.view.ProviderView;
 import com.reportplatform.core.provider.domain.model.ProviderStatus;
 import com.reportplatform.core.provider.interfaces.rest.dto.request.RegisterProviderRequest;
 import com.reportplatform.core.provider.interfaces.rest.dto.request.UpdateProviderRequest;
+import com.reportplatform.core.provider.interfaces.rest.dto.response.CallbackTestResponse;
 import com.reportplatform.core.provider.interfaces.rest.dto.response.ProviderRegisteredResponse;
 import com.reportplatform.core.provider.interfaces.rest.dto.response.ProviderResponse;
 import com.reportplatform.core.provider.interfaces.rest.dto.response.ProviderSummaryResponse;
 import com.reportplatform.core.provider.interfaces.rest.mapper.ProviderRestMapper;
+import com.reportplatform.core.security.aspect.RequireRole;
+import com.reportplatform.core.security.model.SecurityRole;
 import com.reportplatform.core.shared.interfaces.rest.ApiResponse;
 import com.reportplatform.core.shared.interfaces.rest.PageResponse;
 
@@ -32,10 +38,6 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * §6 R6 — PACKAGE-PRIVATE.
- * Endpoint admin: quản lý provider registration.
- */
 @RestController
 @RequestMapping("/api/v1/admin/providers")
 class ProviderAdminController {
@@ -44,6 +46,7 @@ class ProviderAdminController {
     private final RotateProviderApiKeyUseCase rotateProviderApiKeyUseCase;
     private final UpdateProviderUseCase updateProviderUseCase;
     private final DeactivateProviderUseCase deactivateProviderUseCase;
+    private final TestProviderCallbackUseCase testProviderCallbackUseCase;
     private final GetProviderUseCase getProviderUseCase;
     private final ListProvidersUseCase listProvidersUseCase;
 
@@ -51,17 +54,20 @@ class ProviderAdminController {
                             RotateProviderApiKeyUseCase rotateProviderApiKeyUseCase,
                             UpdateProviderUseCase updateProviderUseCase,
                             DeactivateProviderUseCase deactivateProviderUseCase,
+                            TestProviderCallbackUseCase testProviderCallbackUseCase,
                             GetProviderUseCase getProviderUseCase,
                             ListProvidersUseCase listProvidersUseCase) {
         this.registerProviderUseCase = registerProviderUseCase;
         this.rotateProviderApiKeyUseCase = rotateProviderApiKeyUseCase;
         this.updateProviderUseCase = updateProviderUseCase;
         this.deactivateProviderUseCase = deactivateProviderUseCase;
+        this.testProviderCallbackUseCase = testProviderCallbackUseCase;
         this.getProviderUseCase = getProviderUseCase;
         this.listProvidersUseCase = listProvidersUseCase;
     }
 
     @PostMapping
+    @RequireRole(SecurityRole.OPERATOR)   // US-10
     ResponseEntity<ApiResponse<ProviderRegisteredResponse>> register(
             @Valid @RequestBody RegisterProviderRequest req) {
         ProviderRegisteredView v = registerProviderUseCase.execute(ProviderRestMapper.toCommand(req));
@@ -69,12 +75,14 @@ class ProviderAdminController {
     }
 
     @PostMapping("/{id}/api-key/rotate")
+    @RequireRole(SecurityRole.OPERATOR)   // US-11 G2
     ResponseEntity<ApiResponse<ProviderRegisteredResponse>> rotate(@PathVariable UUID id) {
         ProviderRegisteredView v = rotateProviderApiKeyUseCase.execute(new RotateProviderApiKeyCommand(id));
         return ResponseEntity.ok(ApiResponse.ok(ProviderRestMapper.toResponse(v)));
     }
 
     @PutMapping("/{id}")
+    @RequireRole(SecurityRole.OPERATOR)   // US-11 G2
     ResponseEntity<ApiResponse<ProviderResponse>> update(@PathVariable UUID id,
                                                         @Valid @RequestBody UpdateProviderRequest req) {
         ProviderView v = updateProviderUseCase.execute(ProviderRestMapper.toCommand(id, req));
@@ -82,9 +90,22 @@ class ProviderAdminController {
     }
 
     @DeleteMapping("/{id}")
+    @RequireRole(SecurityRole.OPERATOR)   // US-11 G2
     ResponseEntity<ApiResponse<ProviderResponse>> deactivate(@PathVariable UUID id) {
         ProviderView v = deactivateProviderUseCase.execute(new DeactivateProviderCommand(id));
         return ResponseEntity.ok(ApiResponse.ok(ProviderRestMapper.toResponse(v)));
+    }
+
+    /** US-12: test callback URL của provider. */
+    @PostMapping("/{id}/callback/test")
+    @RequireRole(SecurityRole.OPERATOR)
+    ResponseEntity<ApiResponse<CallbackTestResponse>> testCallback(@PathVariable UUID id) {
+        CallbackTestResultView v = testProviderCallbackUseCase.execute(
+                new TestProviderCallbackCommand(id));
+        CallbackTestResponse resp = new CallbackTestResponse(
+                v.callbackUrl(), v.reachable(), v.statusCode(),
+                v.responseTimeMs(), v.httpsWarning(), v.message());
+        return ResponseEntity.ok(ApiResponse.ok(resp));
     }
 
     @GetMapping("/{id}")

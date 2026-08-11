@@ -3,7 +3,8 @@ package com.reportplatform.core.admin.domain.event;
 import com.reportplatform.core.admin.domain.model.AdminId;
 import com.reportplatform.core.admin.domain.model.AdminRole;
 import com.reportplatform.core.admin.domain.model.Username;
-import com.reportplatform.core.shared.domain.DomainEvent;
+import com.reportplatform.core.shared.domain.AuditActorHint;
+import com.reportplatform.core.shared.domain.AuditableEvent;
 
 import java.time.Instant;
 import java.util.Objects;
@@ -15,7 +16,7 @@ public record AdminLoggedInEvent(
         AdminId adminId,
         Username username,
         AdminRole role
-) implements DomainEvent {
+) implements AuditableEvent {
 
     public AdminLoggedInEvent {
         Objects.requireNonNull(eventId, "eventId");
@@ -27,5 +28,25 @@ public record AdminLoggedInEvent(
 
     public static AdminLoggedInEvent of(AdminId id, Username u, AdminRole r) {
         return new AdminLoggedInEvent(UUID.randomUUID(), Instant.now(), id, u, r);
+    }
+
+    @Override
+    public String auditAction() {
+        return "ADMIN_LOGIN";
+    }
+
+    @Override
+    public String targetType() {
+        return "ADMIN";
+    }
+
+    @Override
+    public UUID targetId() {
+        return adminId.value();
+    }
+
+    @Override
+    public AuditActorHint actorHint() {
+        return new AuditActorHint("ADMIN", adminId.value(), username.value());
     }
 }

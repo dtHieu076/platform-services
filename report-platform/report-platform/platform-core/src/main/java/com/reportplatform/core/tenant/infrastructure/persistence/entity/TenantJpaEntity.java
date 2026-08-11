@@ -5,6 +5,7 @@ import com.reportplatform.core.platform.persistence.BaseJpaEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -20,7 +21,7 @@ import lombok.Setter;
 @NoArgsConstructor
 public class TenantJpaEntity extends BaseJpaEntity {
 
-    @Column(name = "tenant_code", nullable = false, unique = true, length = 32)
+    @Column(name = "tenant_code", nullable = false, unique = true, length = 32, updatable = false)
     private String tenantCode;
 
     @Column(name = "name", nullable = false, length = 255)
@@ -43,4 +44,8 @@ public class TenantJpaEntity extends BaseJpaEntity {
 
     @Column(name = "s3_bucket", length = 255)
     private String s3Bucket;
+
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
 }

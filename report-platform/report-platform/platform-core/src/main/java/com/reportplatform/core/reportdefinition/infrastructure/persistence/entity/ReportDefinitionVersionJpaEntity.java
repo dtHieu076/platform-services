@@ -1,7 +1,6 @@
 package com.reportplatform.core.reportdefinition.infrastructure.persistence.entity;
 
 import com.reportplatform.core.platform.persistence.BaseJpaEntity;
-
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -26,8 +25,7 @@ import java.util.UUID;
         name = "report_definition_version",
         uniqueConstraints = @UniqueConstraint(
                 name = "uk_reportdefver_def_number",
-                columnNames = {"definition_id", "version_number"}
-        ),
+                columnNames = {"definition_id", "version_number"}),
         indexes = {
                 @Index(name = "idx_reportdefver_definition", columnList = "definition_id"),
                 @Index(name = "idx_reportdefver_status", columnList = "status")
@@ -59,6 +57,15 @@ public class ReportDefinitionVersionJpaEntity extends BaseJpaEntity {
 
     @Column(name = "template_complexity", nullable = false, length = 8)
     private String templateComplexity;
+
+    @Column(name = "provider_id")
+    private UUID providerId;   // nullable — US-011 S4
+
+    @Column(name = "supported_formats", nullable = false, length = 128)
+    private String supportedFormats;   // CSV, VD "PDF,XLSX"
+
+    @Column(name = "default_format", nullable = false, length = 16)
+    private String defaultFormat;
 
     @OneToMany(mappedBy = "version", cascade = CascadeType.ALL, orphanRemoval = true,
             fetch = FetchType.EAGER)

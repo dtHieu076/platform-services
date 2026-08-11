@@ -36,7 +36,8 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/v1/admin/auth/login").permitAll()
-                .requestMatchers("/api/v1/admin/**").hasAnyRole("SUPER_ADMIN", "OPERATOR")
+                // AUDITOR được vào nhóm admin ở tầng coarse; RoleCheckAspect siết mịn hơn.
+                .requestMatchers("/api/v1/admin/**").hasAnyRole("SUPER_ADMIN", "OPERATOR", "AUDITOR")
                 .requestMatchers("/api/v1/reports/**").hasRole("CONSUMER")
                 .requestMatchers("/api/v1/provider/**").hasRole("PROVIDER")
                 .anyRequest().authenticated()

@@ -9,21 +9,22 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
   const token = authService.getStoredToken();
 
-  // Đính kèm Token vào Header cho các request admin
+  // Đính kèm Token và X-Tenant-Id mặc định vào Header cho các request admin
   if (token && req.url.includes('/api/v1/admin')) {
     req = req.clone({
       setHeaders: {
-        Authorization: `Bearer ${token}`
+        Authorization: `Bearer ${token}`,
+        // Bổ sung X-Tenant-Id mặc định nếu request chưa tự đính kèm header này
+        ...(req.headers.has('X-Tenant-Id') ? {} : { 'X-Tenant-Id': '1dec3298-dcaf-4208-a4e6-6e3c73cac842' })
       }
     });
   }
 
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
-      // Nếu Backend trả về lỗi 401 Unauthorized (Token hết hạn hoặc không hợp lệ)
       if (error.status === 401) {
-        authService.clearSession(); // Xóa token cũ trong localStorage
-        router.navigate(['/login']); // Điều hướng bắt buộc về trang login
+        authService.clearSession();
+        router.navigate(['/login']);
       }
       return throwError(() => error);
     })

@@ -8,6 +8,8 @@ import com.reportplatform.core.admin.infrastructure.transaction.*;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.time.Clock;
+
 @Configuration
 class AdminUseCaseConfig {
 
@@ -16,19 +18,26 @@ class AdminUseCaseConfig {
         return new TransactionalCreateAdminUseCase(new CreateAdminUseCaseImpl(r, p, h));
     }
 
+    /** US-01: KHÔNG bọc Transactional (persist qua AdminSecurityStateRecorder REQUIRES_NEW). */
     @Bean
-    LoginUseCase loginUseCase(AdminRepository r, PasswordHasher h, JwtIssuer j, AdminEventPublisher p) {
-        return new TransactionalLoginUseCase(new LoginUseCaseImpl(r, h, j, p));
+    LoginUseCase loginUseCase(AdminRepository r, PasswordHasher h, JwtIssuer j,
+                              LockoutPolicyPort lockoutPolicyPort,
+                              AdminSecurityStateRecorder recorder, Clock systemClock) {
+        return new LoginUseCaseImpl(r, h, j, lockoutPolicyPort, recorder, systemClock);
     }
 
     @Bean
-    ChangePasswordUseCase changePasswordUseCase(AdminRepository r, PasswordHasher h) {
-        return new TransactionalChangePasswordUseCase(new ChangePasswordUseCaseImpl(r, h));
+    ChangePasswordUseCase changePasswordUseCase(AdminRepository r, PasswordHasher h,
+                                                AdminEventPublisher p) {
+        return new TransactionalChangePasswordUseCase(new ChangePasswordUseCaseImpl(r, h, p));
     }
 
+    /** US-02: guard self-disable + last-super-admin + audit. */
     @Bean
-    UpdateAdminStatusUseCase updateAdminStatusUseCase(AdminRepository r) {
-        return new TransactionalUpdateAdminStatusUseCase(new UpdateAdminStatusUseCaseImpl(r));
+    UpdateAdminStatusUseCase updateAdminStatusUseCase(AdminRepository r, AdminEventPublisher p,
+                                                      CurrentAdminProvider currentAdminProvider) {
+        return new TransactionalUpdateAdminStatusUseCase(
+                new UpdateAdminStatusUseCaseImpl(r, p, currentAdminProvider));
     }
 
     @Bean

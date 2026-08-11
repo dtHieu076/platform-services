@@ -9,17 +9,18 @@ import com.reportplatform.core.template.interfaces.rest.dto.request.UploadTempla
 import com.reportplatform.core.template.interfaces.rest.dto.response.TemplateParameterResponse;
 import com.reportplatform.core.template.interfaces.rest.dto.response.TemplateResponse;
 import com.reportplatform.core.template.interfaces.rest.dto.response.TemplateSummaryResponse;
+import com.reportplatform.core.template.interfaces.rest.dto.response.TemplateVersionResponse;
 
 import java.util.UUID;
 
 public final class TemplateRestMapper {
     private TemplateRestMapper() {}
 
-    public static UploadTemplateCommand toCommand(UploadTemplateMetadataRequest meta, byte[] content) {
+    public static UploadTemplateCommand toCommand(UploadTemplateMetadataRequest meta,
+                                                  byte[] content, boolean force) {
         return new UploadTemplateCommand(
                 meta.tenantId(), meta.templateCode(), meta.name(),
-                meta.description(), meta.outputFormats(), content
-        );
+                meta.description(), meta.outputFormats(), content, force);
     }
 
     public static UpdateTemplateMetadataCommand toCommand(UUID id, UpdateTemplateMetadataRequest r) {
@@ -29,17 +30,28 @@ public final class TemplateRestMapper {
     public static TemplateResponse toResponse(TemplateView v) {
         return new TemplateResponse(
                 v.id(), v.tenantId(), v.templateCode(), v.name(), v.description(),
-                v.outputFormats(), v.checksum(), v.storageKey(),
-                v.parameters().stream()
-                        .map(p -> new TemplateParameterResponse(p.name(), p.type(), p.description(),
-                                p.required(), p.defaultValueExpr()))
+                v.status(), v.outputFormats(),
+                v.versions().stream()
+                        .map(ver -> new TemplateVersionResponse(
+                                ver.versionId(),
+                                ver.versionNumber(),
+                                ver.status(),
+                                ver.checksum(),
+                                ver.storageKey(),
+                                ver.complexity(),
+                                ver.subReportCount(),
+                                ver.parameters().stream()
+                                        .map(p -> new TemplateParameterResponse(
+                                                p.name(), p.type(), p.description(),
+                                                p.required(), p.defaultValueExpr()))
+                                        .toList(),
+                                ver.createdAt()))
                         .toList(),
-                v.createdAt(), v.updatedAt()
-        );
+                v.createdAt(), v.updatedAt());
     }
 
     public static TemplateSummaryResponse toResponse(TemplateSummaryView v) {
         return new TemplateSummaryResponse(v.id(), v.tenantId(), v.templateCode(), v.name(),
-                v.outputFormats(), v.createdAt());
+                v.status(), v.outputFormats(), v.createdAt());
     }
 }

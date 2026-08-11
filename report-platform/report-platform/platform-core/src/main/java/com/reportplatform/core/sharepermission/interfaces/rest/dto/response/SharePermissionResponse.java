@@ -11,5 +11,5 @@ import java.util.UUID;
 public record SharePermissionResponse(
         UUID id, UUID ownerTenantId, UUID granteeTenantId, UUID definitionId,
         PermissionType permissionType, PermissionStatus status,
-        Instant grantedAt, Instant revokedAt
+        Instant grantedAt, Instant revokedAt, Instant expiresAt
 ) {}

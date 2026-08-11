@@ -13,10 +13,6 @@ import com.reportplatform.core.tenant.domain.model.TenantQuota;
 
 import java.util.Objects;
 
-/**
- * POJO thuần. §6 R4: KHÔNG @Service, KHÔNG @Transactional, KHÔNG @Autowired.
- * Transaction được bọc bởi TransactionalCreateTenantUseCase ở tầng infrastructure.
- */
 public final class CreateTenantUseCaseImpl implements CreateTenantUseCase {
 
     private final TenantRepository repository;
@@ -36,18 +32,27 @@ public final class CreateTenantUseCaseImpl implements CreateTenantUseCase {
             throw new DuplicateTenantCodeException(code);
         }
 
-        TenantQuota quota = new TenantQuota(
-                cmd.requestRateLimitPerMin(),
-                cmd.maxConcurrentJobs(),
-                cmd.maxJobsPerDay()
-        );
+        TenantQuota quota = resolveQuota(cmd);
         S3Bucket bucket = cmd.s3Bucket() == null ? null : S3Bucket.of(cmd.s3Bucket());
-
         Tenant tenant = Tenant.create(code, cmd.name(), cmd.description(), quota, bucket);
         Tenant saved = repository.save(tenant);
 
         publisher.publishAll(saved.pullDomainEvents());
 
         return TenantViewFactory.detailOf(saved);
+    }
+
+    private static TenantQuota resolveQuota(CreateTenantCommand c) {
+        boolean allNull = c.requestRateLimitPerMin() == null
+                && c.maxConcurrentJobs() == null
+                && c.maxJobsPerDay() == null;
+        if (allNull) {
+            return TenantQuota.defaults();
+        }
+        TenantQuota d = TenantQuota.defaults();
+        int rate = c.requestRateLimitPerMin() != null ? c.requestRateLimitPerMin() : d.requestRateLimitPerMin();
+        int concurrent = c.maxConcurrentJobs() != null ? c.maxConcurrentJobs() : d.maxConcurrentJobs();
+        int perDay = c.maxJobsPerDay() != null ? c.maxJobsPerDay() : d.maxJobsPerDay();
+        return new TenantQuota(rate, concurrent, perDay);
     }
 }

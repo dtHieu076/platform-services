@@ -14,7 +14,7 @@ public final class SharePermissionRestMapper {
 
     public static GrantSharePermissionCommand toCommand(GrantSharePermissionRequest r) {
         return new GrantSharePermissionCommand(r.ownerTenantId(), r.granteeTenantId(),
-                r.definitionId(), r.permissionType());
+                r.definitionId(), r.permissionType(), r.expiresAt());
     }
 
     public static UpdateSharePermissionCommand toCommand(UUID id, UpdateSharePermissionRequest r) {
@@ -24,7 +24,7 @@ public final class SharePermissionRestMapper {
     public static SharePermissionResponse toResponse(SharePermissionView v) {
         return new SharePermissionResponse(
                 v.id(), v.ownerTenantId(), v.granteeTenantId(), v.definitionId(),
-                v.permissionType(), v.status(), v.grantedAt(), v.revokedAt()
+                v.permissionType(), v.status(), v.grantedAt(), v.revokedAt(), v.expiresAt()
         );
     }
 }

@@ -17,6 +17,8 @@ import com.reportplatform.core.admin.interfaces.rest.dto.request.UpdateAdminStat
 import com.reportplatform.core.admin.interfaces.rest.dto.response.AdminResponse;
 import com.reportplatform.core.admin.interfaces.rest.dto.response.AdminSummaryResponse;
 import com.reportplatform.core.admin.interfaces.rest.mapper.AdminRestMapper;
+import com.reportplatform.core.security.aspect.RequireRole;
+import com.reportplatform.core.security.model.SecurityRole;
 import com.reportplatform.core.shared.interfaces.rest.ApiResponse;
 import com.reportplatform.core.shared.interfaces.rest.PageResponse;
 
@@ -59,6 +61,7 @@ class AdminController {
     }
 
     @PostMapping
+    @RequireRole(SecurityRole.SUPER_ADMIN)   // G1: chỉ super-admin tạo admin
     ResponseEntity<ApiResponse<AdminResponse>> create(@Valid @RequestBody CreateAdminRequest req) {
         AdminView v = createAdminUseCase.execute(AdminRestMapper.toCommand(req));
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(AdminRestMapper.toResponse(v)));
@@ -72,6 +75,7 @@ class AdminController {
     }
 
     @PatchMapping("/{id}/status")
+    @RequireRole(SecurityRole.SUPER_ADMIN)   // G1: chỉ super-admin đổi trạng thái admin
     ResponseEntity<ApiResponse<AdminResponse>> updateStatus(@PathVariable UUID id,
                                                             @Valid @RequestBody UpdateAdminStatusRequest req) {
         AdminView v = updateAdminStatusUseCase.execute(AdminRestMapper.toCommand(id, req));
@@ -101,7 +105,6 @@ class AdminController {
     @SuppressWarnings("unused")
     @DeleteMapping("/{id}")
     ResponseEntity<ApiResponse<Void>> reserved(@PathVariable UUID id) {
-        // Reserved: chưa hỗ trợ hard-delete admin. Dùng PATCH .../status với DISABLED.
         return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).build();
     }
 }

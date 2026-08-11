@@ -6,20 +6,20 @@ import com.reportplatform.core.template.domain.model.ReportTemplate;
 import com.reportplatform.core.template.domain.model.TemplateCode;
 import com.reportplatform.core.template.domain.model.TemplateId;
 import com.reportplatform.core.template.infrastructure.persistence.mapper.TemplateJpaMapper;
-
 import java.util.Objects;
 import java.util.Optional;
 
 public final class TemplateRepositoryAdapter implements TemplateRepository {
-
     private final TemplateSpringDataRepository springData;
-
     public TemplateRepositoryAdapter(TemplateSpringDataRepository sd) {
         this.springData = Objects.requireNonNull(sd);
     }
-
     @Override public Optional<ReportTemplate> findById(TemplateId id) {
         return springData.findById(id.value()).map(TemplateJpaMapper::toDomain);
+    }
+    @Override public Optional<ReportTemplate> findByTenantAndId(TenantId tid, TemplateId id) {
+        return springData.findByIdAndTenantId(id.value(), tid.value())
+                .map(TemplateJpaMapper::toDomain);
     }
     @Override public Optional<ReportTemplate> findByTenantAndCode(TenantId tid, TemplateCode c) {
         return springData.findByTenantIdAndTemplateCode(tid.value(), c.value())

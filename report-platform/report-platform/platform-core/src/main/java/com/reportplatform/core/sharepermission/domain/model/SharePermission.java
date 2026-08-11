@@ -15,15 +15,13 @@ import java.util.UUID;
 /**
  * Aggregate Root — SharePermission.
  *
- * <p>Đại diện cho việc {@code ownerTenantId} chia sẻ 1 report definition (thuộc mình)
- * cho {@code granteeTenantId} với 1 mức quyền.
- *
  * <p>Invariant:
  * <ul>
- *   <li>{@code ownerTenantId} ≠ {@code granteeTenantId} (không self-share).</li>
- *   <li>{@code definitionId} luôn thuộc {@code ownerTenantId} — enforce ở application service
- *       qua ReadModel/Repository của reportdefinition (KHÔNG import cross-domain trực tiếp).</li>
- *   <li>Revoke đã revoke → throw.</li>
+ *   <li>ownerTenantId ≠ granteeTenantId (không self-share).</li>
+ *   <li>definitionId thuộc owner — enforce ở application qua DefinitionOwnershipPort.</li>
+ *   <li>expiresAt (nullable): null = vô thời hạn (US-14 S2). Việc CHẶN expiresAt quá khứ
+ *       (BD-4) kiểm ở application (cần Clock) để giữ domain thuần.</li>
+ *   <li>EXPIRED tính LAZY ở read — aggregate chỉ giữ ACTIVE/REVOKED.</li>
  * </ul>
  */
 public final class SharePermission extends AggregateRoot {
@@ -31,15 +29,16 @@ public final class SharePermission extends AggregateRoot {
     private final SharePermissionId id;
     private final TenantId ownerTenantId;
     private final TenantId granteeTenantId;
-    private final UUID definitionId;         // snapshot — không dùng ReportDefinitionId (cross-context)
+    private final UUID definitionId;
     private PermissionType permissionType;
     private PermissionStatus status;
     private final Instant grantedAt;
     private Instant revokedAt;
+    private Instant expiresAt;   // nullable — null = vô thời hạn
 
     private SharePermission(SharePermissionId id, TenantId owner, TenantId grantee, UUID definitionId,
                             PermissionType type, PermissionStatus status,
-                            Instant grantedAt, Instant revokedAt) {
+                            Instant grantedAt, Instant revokedAt, Instant expiresAt) {
         this.id = Objects.requireNonNull(id, "id");
         this.ownerTenantId = Objects.requireNonNull(owner, "ownerTenantId");
         this.granteeTenantId = Objects.requireNonNull(grantee, "granteeTenantId");
@@ -51,14 +50,15 @@ public final class SharePermission extends AggregateRoot {
         this.status = Objects.requireNonNull(status, "status");
         this.grantedAt = Objects.requireNonNull(grantedAt, "grantedAt");
         this.revokedAt = revokedAt;
+        this.expiresAt = expiresAt;
     }
 
-    /** Grant quyền mới. Trạng thái khởi tạo ACTIVE. */
+    /** Grant quyền mới. Trạng thái khởi tạo ACTIVE. expiresAt nullable (null = vô hạn). */
     public static SharePermission grant(TenantId owner, TenantId grantee,
-                                        UUID definitionId, PermissionType type) {
+                                        UUID definitionId, PermissionType type, Instant expiresAt) {
         SharePermission p = new SharePermission(
                 SharePermissionId.newId(), owner, grantee, definitionId, type,
-                PermissionStatus.ACTIVE, Instant.now(), null);
+                PermissionStatus.ACTIVE, Instant.now(), null, expiresAt);
         p.registerEvent(SharePermissionGrantedEvent.of(p.id, owner, grantee, definitionId, type));
         return p;
     }
@@ -66,8 +66,9 @@ public final class SharePermission extends AggregateRoot {
     public static SharePermission reconstitute(SharePermissionId id, TenantId owner, TenantId grantee,
                                                UUID definitionId, PermissionType type,
                                                PermissionStatus status, Instant grantedAt,
-                                               Instant revokedAt) {
-        return new SharePermission(id, owner, grantee, definitionId, type, status, grantedAt, revokedAt);
+                                               Instant revokedAt, Instant expiresAt) {
+        return new SharePermission(id, owner, grantee, definitionId, type, status,
+                grantedAt, revokedAt, expiresAt);
     }
 
     // ---- Behavior ----------------------------------------------------------
@@ -103,4 +104,5 @@ public final class SharePermission extends AggregateRoot {
     public PermissionStatus status() { return status; }
     public Instant grantedAt() { return grantedAt; }
     public Instant revokedAt() { return revokedAt; }
+    public Instant expiresAt() { return expiresAt; }
 }

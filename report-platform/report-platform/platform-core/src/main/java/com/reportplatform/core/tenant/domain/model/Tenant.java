@@ -1,24 +1,15 @@
+// platform-core/src/main/java/com/reportplatform/core/tenant/domain/model/Tenant.java
 package com.reportplatform.core.tenant.domain.model;
 
 import com.reportplatform.core.shared.domain.AggregateRoot;
 import com.reportplatform.core.shared.domain.vo.TenantId;
+import com.reportplatform.core.tenant.domain.event.TenantCreatedEvent;
 import com.reportplatform.core.tenant.domain.event.TenantStatusChangedEvent;
 import com.reportplatform.core.tenant.domain.exception.InvalidTenantStatusTransitionException;
 
 import java.util.Objects;
 import java.util.Optional;
 
-/**
- * Aggregate Root — Tenant.
- *
- * <p>Ràng buộc §7.1:
- * <ul>
- *   <li>Constructor private; tạo qua static factory {@link #create} / {@link #reconstitute}.</li>
- *   <li>Không có setter public. Mutate qua method có ngữ nghĩa ({@link #suspend}, ...).</li>
- *   <li>Không phụ thuộc Spring/JPA/Jackson.</li>
- *   <li>Emit {@link TenantStatusChangedEvent} qua {@code registerEvent}.</li>
- * </ul>
- */
 public final class Tenant extends AggregateRoot {
 
     private final TenantId id;
@@ -27,7 +18,7 @@ public final class Tenant extends AggregateRoot {
     private String description;
     private TenantStatus status;
     private TenantQuota quota;
-    private S3Bucket s3Bucket;  // nullable
+    private S3Bucket s3Bucket; 
 
     private Tenant(TenantId id, TenantCode tenantCode, String name, String description,
                    TenantStatus status, TenantQuota quota, S3Bucket s3Bucket) {
@@ -40,11 +31,14 @@ public final class Tenant extends AggregateRoot {
         this.s3Bucket = s3Bucket;
     }
 
-    /** Tạo Tenant mới. Trạng thái khởi tạo = ACTIVE. */
+    /** Tạo Tenant mới. Trạng thái khởi tạo = ACTIVE. Emit TenantCreatedEvent. */
     public static Tenant create(TenantCode code, String name, String description,
                                 TenantQuota quota, S3Bucket s3Bucket) {
-        return new Tenant(TenantId.newId(), code, name, description,
+        TenantId id = TenantId.newId();
+                Tenant tenant = new Tenant(id, code, name, description,
                 TenantStatus.ACTIVE, quota, s3Bucket);
+        tenant.registerEvent(TenantCreatedEvent.of(id, code.value()));
+        return tenant;
     }
 
     /** Dựng lại từ persistence — KHÔNG emit event. Dùng bởi mapper. */

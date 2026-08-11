@@ -1,5 +1,4 @@
 import { environment } from '../../../environments/environment';
-// share-permissions.service.ts
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
@@ -14,8 +13,8 @@ export class SharePermissionsService {
   private apiUrl = environment.apiUrl;
 
   getPermissions(): Observable<SharePermission[]> {
-    return this.http.get<ApiResponse<SharePermission[]>>(`${this.apiUrl}/api/v1/admin/share-permissions`).pipe(
-      map(res => res.data)
+    return this.http.get<ApiResponse<any>>(`${this.apiUrl}/api/v1/admin/share-permissions`).pipe(
+      map(res => res.data.items || [])
     );
   }
 

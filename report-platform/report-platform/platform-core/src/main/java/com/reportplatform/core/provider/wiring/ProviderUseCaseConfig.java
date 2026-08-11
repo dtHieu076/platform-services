@@ -11,10 +11,13 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 class ProviderUseCaseConfig {
 
+    /** US-10 G1 — GIỮ NGUYÊN: register + tenant status check. */
     @Bean
     RegisterProviderUseCase registerProviderUseCase(ProviderRepository r, ProviderEventPublisher p,
-                                                    ApiKeyGenerator g, ApiKeyHasher h) {
-        return new TransactionalRegisterProviderUseCase(new RegisterProviderUseCaseImpl(r, p, g, h));
+                                                    ApiKeyGenerator g, ApiKeyHasher h,
+                                                    TenantStatusLookupPort tenantStatusLookup) {
+        return new TransactionalRegisterProviderUseCase(
+                new RegisterProviderUseCaseImpl(r, p, g, h, tenantStatusLookup));
     }
 
     @Bean
@@ -23,14 +26,22 @@ class ProviderUseCaseConfig {
         return new TransactionalRotateProviderApiKeyUseCase(new RotateProviderApiKeyUseCaseImpl(r, p, g, h));
     }
 
+    /** US-11 G1b — update bean thêm ProviderEventPublisher (phát ProviderProfileUpdatedEvent). */
     @Bean
-    UpdateProviderUseCase updateProviderUseCase(ProviderRepository r) {
-        return new TransactionalUpdateProviderUseCase(new UpdateProviderUseCaseImpl(r));
+    UpdateProviderUseCase updateProviderUseCase(ProviderRepository r, ProviderEventPublisher p) {
+        return new TransactionalUpdateProviderUseCase(new UpdateProviderUseCaseImpl(r, p));
     }
 
     @Bean
     DeactivateProviderUseCase deactivateProviderUseCase(ProviderRepository r, ProviderEventPublisher p) {
         return new TransactionalDeactivateProviderUseCase(new DeactivateProviderUseCaseImpl(r, p));
+    }
+
+    /** US-12 — test callback (read + network I/O, KHÔNG transactional). */
+    @Bean
+    TestProviderCallbackUseCase testProviderCallbackUseCase(ProviderReadModel readModel,
+                                                            CallbackProbePort callbackProbePort) {
+        return new TestProviderCallbackUseCaseImpl(readModel, callbackProbePort);
     }
 
     @Bean
@@ -43,9 +54,11 @@ class ProviderUseCaseConfig {
         return new ListProvidersUseCaseImpl(rm);
     }
 
+    /** US-03 GĐ1+GĐ2 — GIỮ NGUYÊN: tenant-status check + read-through cache. */
     @Bean
-    AuthenticateProviderUseCase authenticateProviderUseCase(ProviderRepository r, ApiKeyHasher h) {
-        // read-only — không cần transaction decorator
-        return new AuthenticateProviderUseCaseImpl(r, h);
+    AuthenticateProviderUseCase authenticateProviderUseCase(ProviderRepository r, ApiKeyHasher h,
+                                                            TenantStatusLookupPort tenantStatusLookup,
+                                                            ApiKeyAuthCachePort apiKeyAuthCache) {
+        return new AuthenticateProviderUseCaseImpl(r, h, tenantStatusLookup, apiKeyAuthCache);
     }
 }

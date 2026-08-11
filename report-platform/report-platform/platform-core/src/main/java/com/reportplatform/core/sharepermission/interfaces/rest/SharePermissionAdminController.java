@@ -1,5 +1,7 @@
 package com.reportplatform.core.sharepermission.interfaces.rest;
 
+import com.reportplatform.core.security.aspect.RequireRole;
+import com.reportplatform.core.security.model.SecurityRole;
 import com.reportplatform.core.shared.interfaces.rest.ApiResponse;
 import com.reportplatform.core.shared.interfaces.rest.PageResponse;
 import com.reportplatform.core.sharepermission.application.command.RevokeSharePermissionCommand;
@@ -50,6 +52,7 @@ class SharePermissionAdminController {
     }
 
     @PostMapping
+    @RequireRole(SecurityRole.SUPER_ADMIN)   // US-14: cross-tenant nhạy cảm
     ResponseEntity<ApiResponse<SharePermissionResponse>> grant(
             @Valid @RequestBody GrantSharePermissionRequest req) {
         SharePermissionView v = grantUseCase.execute(SharePermissionRestMapper.toCommand(req));
@@ -58,6 +61,7 @@ class SharePermissionAdminController {
     }
 
     @PatchMapping("/{id}")
+    @RequireRole(SecurityRole.SUPER_ADMIN)   // US-15
     ResponseEntity<ApiResponse<SharePermissionResponse>> update(
             @PathVariable UUID id, @Valid @RequestBody UpdateSharePermissionRequest req) {
         SharePermissionView v = updateUseCase.execute(SharePermissionRestMapper.toCommand(id, req));
@@ -65,6 +69,7 @@ class SharePermissionAdminController {
     }
 
     @DeleteMapping("/{id}")
+    @RequireRole(SecurityRole.SUPER_ADMIN)   // US-15
     ResponseEntity<ApiResponse<SharePermissionResponse>> revoke(@PathVariable UUID id) {
         SharePermissionView v = revokeUseCase.execute(new RevokeSharePermissionCommand(id));
         return ResponseEntity.ok(ApiResponse.ok(SharePermissionRestMapper.toResponse(v)));

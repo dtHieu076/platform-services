@@ -1,7 +1,6 @@
 package com.reportplatform.core.template.infrastructure.persistence.entity;
 
 import com.reportplatform.core.platform.persistence.BaseJpaEntity;
-
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -24,11 +23,10 @@ import java.util.UUID;
         name = "report_template",
         uniqueConstraints = @UniqueConstraint(
                 name = "uk_template_tenant_code",
-                columnNames = {"tenant_id", "template_code"}
-        ),
+                columnNames = {"tenant_id", "template_code"}),
         indexes = {
                 @Index(name = "idx_template_tenant", columnList = "tenant_id"),
-                @Index(name = "idx_template_checksum", columnList = "checksum")
+                @Index(name = "idx_template_status", columnList = "status")
         }
 )
 @Getter
@@ -48,21 +46,14 @@ public class TemplateJpaEntity extends BaseJpaEntity {
     @Column(name = "description", length = 1000)
     private String description;
 
-    /**
-     * Comma-separated list of format names, VD "PDF,XLSX".
-     * Đơn giản hơn tách bảng con — enum EnumSet nhỏ, không cần index.
-     */
+    @Column(name = "status", nullable = false, length = 16)
+    private String status;
+
     @Column(name = "output_formats", nullable = false, length = 128)
-    private String outputFormats;
-
-    @Column(name = "checksum", nullable = false, length = 64)
-    private String checksum;
-
-    @Column(name = "storage_key", nullable = false, length = 1024)
-    private String storageKey;
+    private String outputFormats;   // CSV, VD "PDF,XLSX"
 
     @OneToMany(mappedBy = "template", cascade = CascadeType.ALL, orphanRemoval = true,
             fetch = FetchType.EAGER)
-    @OrderBy("orderIndex ASC")
-    private List<TemplateParameterJpaEntity> parameters = new ArrayList<>();
+    @OrderBy("versionNumber ASC")
+    private List<TemplateVersionJpaEntity> versions = new ArrayList<>();
 }

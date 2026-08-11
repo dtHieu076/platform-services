@@ -9,4 +9,5 @@ export interface ReportTemplate {
   compiledCacheKey?: string;
   outputFormatsSupported: OutputFormat[];
   createdAt: string;
+  versions?: any[];
 }

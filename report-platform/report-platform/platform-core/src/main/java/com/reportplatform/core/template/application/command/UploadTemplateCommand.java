@@ -1,13 +1,13 @@
 package com.reportplatform.core.template.application.command;
 
 import com.reportplatform.core.template.domain.model.OutputFormat;
-
 import java.util.Set;
 import java.util.UUID;
 
 /**
- * Upload template mới. Content JRXML dưới dạng byte array.
- * Controller nhận MultipartFile → getBytes() → truyền vào đây.
+ * Upload template. Nếu (tenant, templateCode) chưa tồn tại -> tạo template + version 1 (DRAFT).
+ * Nếu đã tồn tại -> thêm version mới (US-007 S4).
+ * {@code forceOnDuplicateContent=true} bỏ qua cảnh báo trùng checksum (US-007 S8).
  */
 public record UploadTemplateCommand(
         UUID tenantId,
@@ -15,7 +15,8 @@ public record UploadTemplateCommand(
         String name,
         String description,
         Set<OutputFormat> outputFormats,
-        byte[] jrxmlContent
+        byte[] jrxmlContent,
+        boolean forceOnDuplicateContent
 ) {
     public UploadTemplateCommand {
         if (jrxmlContent == null || jrxmlContent.length == 0) {

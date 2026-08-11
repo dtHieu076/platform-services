@@ -14,15 +14,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * §8.1 — Cross-feature adapter. Impl {@link ReportDefinitionLookupPort} (job khai báo)
- * bằng cách gọi {@code reportdefinition.application.port.out.ReportDefinitionReadModel}.
- *
- * <p>Job KHÔNG import reportdefinition.* ở domain/application — chỉ adapter (infra) mới được.
- *
- * <p>Chuyển enum reportdefinition → int rank/ordinal cho port (tránh leak enum cross-context).
+ * §8.1 Cross-feature adapter. Impl {@link ReportDefinitionLookupPort} bằng cách gọi
+ * reportdefinition.ReportDefinitionReadModel. Job KHÔNG import reportdefinition.* ở
+ * domain/application — chỉ adapter (infra) mới được. Chuyển enum -> int rank/ordinal.
  */
 public final class ReportDefinitionLookupAdapter implements ReportDefinitionLookupPort {
-
     private final ReportDefinitionReadModel readModel;
 
     public ReportDefinitionLookupAdapter(ReportDefinitionReadModel readModel) {
@@ -34,14 +30,32 @@ public final class ReportDefinitionLookupAdapter implements ReportDefinitionLook
         Optional<ReportDefinitionView> found = readModel.findDetail(ReportDefinitionId.of(definitionId));
         if (found.isEmpty()) return Optional.empty();
         ReportDefinitionView def = found.get();
-
         Optional<VersionView> published = def.versions().stream()
                 .filter(v -> v.status() == VersionStatus.PUBLISHED)
                 .findFirst();
-        if (published.isEmpty()) return Optional.empty();
-        VersionView v = published.get();
+        return published.map(v -> toPublishedVersion(def, v));
+    }
 
-        return Optional.of(new PublishedVersion(
+    /**
+     * US-012 S2 / A1: pin version theo số. Chỉ chấp nhận PUBLISHED hoặc ARCHIVED.
+     * DRAFT hoặc không tồn tại -> empty (use case ném VersionNotPinnableException).
+     */
+    @Override
+    public Optional<PublishedVersion> findVersion(UUID definitionId, int versionNumber) {
+        Optional<ReportDefinitionView> found = readModel.findDetail(ReportDefinitionId.of(definitionId));
+        if (found.isEmpty()) return Optional.empty();
+        ReportDefinitionView def = found.get();
+        Optional<VersionView> match = def.versions().stream()
+                .filter(v -> v.versionNumber() == versionNumber)
+                .findFirst();
+        if (match.isEmpty()) return Optional.empty();                 // không tồn tại
+        VersionView v = match.get();
+        if (v.status() == VersionStatus.DRAFT) return Optional.empty(); // A1: DRAFT không pin được
+        return Optional.of(toPublishedVersion(def, v));                 // PUBLISHED hoặc ARCHIVED
+    }
+
+    private static PublishedVersion toPublishedVersion(ReportDefinitionView def, VersionView v) {
+        return new PublishedVersion(
                 def.id(),
                 v.id(),
                 v.versionNumber(),
@@ -49,8 +63,7 @@ public final class ReportDefinitionLookupAdapter implements ReportDefinitionLook
                 v.templateChecksum(),
                 def.tenantId(),
                 channelOrdinal(v.channelDefault()),
-                complexityRank(v.templateComplexity())
-        ));
+                complexityRank(v.templateComplexity()));
     }
 
     private static int channelOrdinal(ChannelDefault c) {
@@ -60,7 +73,6 @@ public final class ReportDefinitionLookupAdapter implements ReportDefinitionLook
             case AUTO -> 2;
         };
     }
-
     private static int complexityRank(TemplateComplexity tc) {
         return switch (tc) {
             case SIMPLE -> 0;

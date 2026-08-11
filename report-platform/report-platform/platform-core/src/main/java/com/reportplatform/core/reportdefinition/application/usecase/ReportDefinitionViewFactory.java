@@ -19,8 +19,12 @@ final class ReportDefinitionViewFactory {
                 v.channelDefault(),
                 v.templateComplexity(),
                 v.parameterBindings().stream()
-                        .map(b -> new ParameterBindingView(b.jrxmlParamName(), b.jsonPath(), b.required()))
+                        .map(b -> new ParameterBindingView(b.jrxmlParamName(), b.jsonPath(),
+                                b.required(), b.declaredType(), b.deprecatedSinceVersion()))
                         .toList(),
+                v.providerId(),
+                v.supportedFormats(),
+                v.defaultFormat(),
                 v.createdAt()
         );
     }
@@ -28,10 +32,8 @@ final class ReportDefinitionViewFactory {
     static ReportDefinitionView definitionView(ReportDefinition d) {
         return new ReportDefinitionView(
                 d.id().value(), d.tenantId().value(), d.reportCode().value(),
-                d.name(), d.description(),
-                d.versions().stream()
-                        .map(ReportDefinitionViewFactory::versionView)
-                        .toList(),
+                d.name(), d.description(), d.status(),
+                d.versions().stream().map(ReportDefinitionViewFactory::versionView).toList(),
                 null, null
         );
     }

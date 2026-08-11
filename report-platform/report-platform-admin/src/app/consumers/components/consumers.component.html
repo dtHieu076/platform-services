@@ -23,20 +23,20 @@
     <table class="min-w-full divide-y divide-slate-200">
       <thead class="bg-slate-55">
         <tr class="text-left text-xs font-semibold uppercase text-slate-500">
-          <th class="py-3 px-4">{{ t('CONSUMERS.CONSUMER_TENANT') }}</th>
-          <th class="py-3 px-4">{{ t('CONSUMERS.RATE_LIMIT') }}</th>
-          <th class="py-3 px-4">{{ t('CONSUMERS.MAX_CONCURRENT') }}</th>
-          <th class="py-3 px-4">{{ t('CONSUMERS.DAILY_QUOTA') }}</th>
+          <!-- Thay đổi tiêu đề cột cho khớp với thực tế dữ liệu -->
+          <th class="py-3 px-4">Consumer Code</th>
+          <th class="py-3 px-4">{{ t('COMMON.NAME') }}</th>
+          <th class="py-3 px-4">API Key Prefix</th>
           <th class="py-3 px-4">{{ t('COMMON.STATUS') }}</th>
           <th class="py-3 px-4 text-right">{{ t('COMMON.ACTIONS') }}</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-slate-100 text-sm text-slate-700">
         <tr *ngFor="let c of consumers$ | async">
-          <td class="py-3 px-4 font-semibold">{{ c.tenantCode }}</td>
-          <td class="py-3 px-4">{{ c.requestRateLimitPerMin }} req/m</td>
-          <td class="py-3 px-4">{{ c.maxConcurrentJobs }}</td>
-          <td class="py-3 px-4">{{ c.maxJobsPerDay }}</td>
+          <!-- Liên kết các cột dữ liệu thật nhận từ Backend Java -->
+          <td class="py-3 px-4 font-mono text-xs font-bold text-sky-600">{{ c.consumerCode }}</td>
+          <td class="py-3 px-4 font-semibold text-slate-900">{{ c.name }}</td>
+          <td class="py-3 px-4 font-mono text-slate-500">{{ c.apiKeyPrefix }}</td>
           <td class="py-3 px-4">
             <span class="px-2 py-1 text-xs rounded-full font-semibold bg-green-100 text-status-success">
               {{ c.status }}
@@ -54,49 +54,61 @@
   </div>
 
   <!-- Register Consumer Modal -->
-  <div *ngIf="isRegisterModalOpen()" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+  <div *ngIf="isRegisterModalOpen()"
+    class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 animate-fade-in">
     <div
       class="bg-white rounded-xl shadow-xl border border-slate-100 w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-150">
       <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
         <h3 class="text-base font-bold text-slate-900">{{ t('CONSUMERS.REGISTER_BUTTON') }}</h3>
       </div>
-      <div class="p-6 space-y-4">
+      <div class="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
+        <!-- 1. Chọn Tenant -->
         <div>
-          <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('CONSUMERS.SELECT_TENANT')
-            }}</label>
-          <select [(ngModel)]="tenantId" class="w-full px-3 py-2 border border-slate-200 bg-white rounded-lg text-sm">
+          <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('CONSUMERS.SELECT_TENANT') }} *</label>
+          <select [(ngModel)]="tenantId"
+            class="w-full px-3 py-2 border border-slate-200 bg-white rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500">
             <option value="" disabled selected>Select owner tenant</option>
             <option *ngFor="let t of tenants$ | async" [value]="t.id">{{ t.name }} ({{ t.tenantCode }})</option>
           </select>
         </div>
+<!-- 2. Consumer Code (Mới - Bắt buộc) -->
         <div>
-          <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('CONSUMERS.RATE_LIMIT_LABEL')
-            }}</label>
-          <input type="number" [(ngModel)]="requestRateLimit"
-            class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" />
+          <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Consumer Code *</label>
+          <input type="text" [(ngModel)]="consumerCode"
+            class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+            placeholder="e.g. bi-dashboard-app (lowercase, numbers, dashes)" />
         </div>
-        <div class="grid grid-cols-2 gap-4">
-          <div>
-            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('CONSUMERS.MAX_CONCURRENT_LABEL')
-              }}</label>
-            <input type="number" [(ngModel)]="maxConcurrent"
-              class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" />
+<!-- 3. Tên Hiển Thị (Mới - Bắt buộc) -->
+<div>
+          <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Display Name *</label>
+          <input type="text" [(ngModel)]="name"
+            class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+            placeholder="e.g. BI Dashboard Application" />
           </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">{{ t('CONSUMERS.MAX_DAILY_LABEL')
-              }}</label>
-            <input type="number" [(ngModel)]="maxDaily"
-              class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" />
+<!-- 4. Mô Tả (Mới - Tùy chọn) -->
+        <div>
+          <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Description</label>
+          <textarea [(ngModel)]="description"
+            class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+            placeholder="Describe consumer access scope..." rows="2"></textarea>
           </div>
+<!-- 5. Webhook URL (Mới - Tùy chọn) -->
+<div>
+  <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Webhook URL</label>
+  <input type="text" [(ngModel)]="webhookUrl"
+    class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+    placeholder="https://api.internal/callback" />
         </div>
       </div>
       <div class="px-6 py-4 bg-slate-50/50 border-t border-slate-100 flex justify-end space-x-3">
         <button (click)="closeRegister()"
-          class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-55 text-slate-700 text-sm font-semibold rounded-lg cursor-pointer">{{
+          class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-lg cursor-pointer transition-colors">{{
           t('COMMON.CANCEL') }}</button>
-        <button (click)="submitRegister()" [disabled]="!tenantId"
-          class="px-4 py-2 bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white text-sm font-semibold rounded-lg cursor-pointer">{{
-          t('COMMON.SAVE') }}</button>
+        <!-- Nút Lưu chỉ sáng khi đã điền đủ các trường bắt buộc -->
+        <button (click)="submitRegister()" [disabled]="!tenantId || !consumerCode.trim() || !name.trim()"
+          class="px-4 py-2 bg-sky-500 hover:bg-sky-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg cursor-pointer transition-colors">
+          {{ t('COMMON.SAVE') }}
+        </button>
       </div>
     </div>
   </div>

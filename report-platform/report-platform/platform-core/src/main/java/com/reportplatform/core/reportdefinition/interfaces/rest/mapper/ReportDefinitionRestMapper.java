@@ -26,7 +26,8 @@ public final class ReportDefinitionRestMapper {
 
     private static List<ParameterBindingInput> toInputs(List<ParameterBindingRequest> reqs) {
         return reqs == null ? List.of() : reqs.stream()
-                .map(r -> new ParameterBindingInput(r.jrxmlParamName(), r.jsonPath(), r.required()))
+                .map(r -> new ParameterBindingInput(r.jrxmlParamName(), r.jsonPath(), r.required(),
+                        r.declaredType()))
                 .toList();
     }
 
@@ -34,14 +35,16 @@ public final class ReportDefinitionRestMapper {
         return new CreateReportDefinitionCommand(
                 r.tenantId(), r.reportCode(), r.name(), r.description(),
                 r.templateId(), r.channelDefault(), r.templateComplexity(),
-                toInputs(r.bindings())
+                toInputs(r.bindings()),
+                r.providerId(), r.supportedFormats(), r.defaultFormat()
         );
     }
 
     public static AddVersionCommand toCommand(UUID definitionId, AddVersionRequest r) {
         return new AddVersionCommand(
                 definitionId, r.templateId(), r.channelDefault(), r.templateComplexity(),
-                toInputs(r.bindings())
+                toInputs(r.bindings()),
+                r.providerId(), r.supportedFormats(), r.defaultFormat()
         );
     }
 
@@ -49,7 +52,8 @@ public final class ReportDefinitionRestMapper {
                                                        UpdateDraftVersionRequest r) {
         return new UpdateDraftVersionCommand(
                 defId, versionId, r.channelDefault(), r.templateComplexity(),
-                toInputs(r.bindings())
+                toInputs(r.bindings()),
+                r.providerId(), r.supportedFormats(), r.defaultFormat()
         );
     }
 
@@ -62,8 +66,10 @@ public final class ReportDefinitionRestMapper {
                 v.id(), v.versionNumber(), v.templateId(), v.templateChecksum(),
                 v.status(), v.channelDefault(), v.templateComplexity(),
                 v.bindings().stream()
-                        .map(b -> new ParameterBindingResponse(b.jrxmlParamName(), b.jsonPath(), b.required()))
+                        .map(b -> new ParameterBindingResponse(b.jrxmlParamName(), b.jsonPath(),
+                                b.required(), b.declaredType(), b.deprecatedSinceVersion()))
                         .toList(),
+                v.providerId(), v.supportedFormats(), v.defaultFormat(),
                 v.createdAt()
         );
     }
@@ -71,6 +77,7 @@ public final class ReportDefinitionRestMapper {
     public static ReportDefinitionResponse toResponse(ReportDefinitionView v) {
         return new ReportDefinitionResponse(
                 v.id(), v.tenantId(), v.reportCode(), v.name(), v.description(),
+                v.status(),
                 v.versions().stream().map(ReportDefinitionRestMapper::toResponse).toList(),
                 v.createdAt(), v.updatedAt()
         );
@@ -79,6 +86,7 @@ public final class ReportDefinitionRestMapper {
     public static ReportDefinitionSummaryResponse toResponse(ReportDefinitionSummaryView v) {
         return new ReportDefinitionSummaryResponse(
                 v.id(), v.tenantId(), v.reportCode(), v.name(),
+                v.status(),
                 v.totalVersions(), v.publishedVersionNumber(), v.createdAt()
         );
     }

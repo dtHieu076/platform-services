@@ -1,7 +1,12 @@
+// platform-core/src/main/java/com/reportplatform/core/tenant/interfaces/rest/TenantController.java
 package com.reportplatform.core.tenant.interfaces.rest;
+import com.reportplatform.core.security.aspect.RequireRole;
+import com.reportplatform.core.security.model.SecurityRole;
 
 import com.reportplatform.core.shared.interfaces.rest.ApiResponse;
 import com.reportplatform.core.shared.interfaces.rest.PageResponse;
+import com.reportplatform.core.tenant.application.command.ArchiveTenantCommand;
+import com.reportplatform.core.tenant.application.port.in.ArchiveTenantUseCase;
 import com.reportplatform.core.tenant.application.port.in.CreateTenantUseCase;
 import com.reportplatform.core.tenant.application.port.in.GetTenantUseCase;
 import com.reportplatform.core.tenant.application.port.in.SearchTenantsUseCase;
@@ -12,6 +17,7 @@ import com.reportplatform.core.tenant.application.view.PageView;
 import com.reportplatform.core.tenant.application.view.TenantDetailView;
 import com.reportplatform.core.tenant.application.view.TenantSummaryView;
 import com.reportplatform.core.tenant.domain.model.TenantStatus;
+import com.reportplatform.core.tenant.interfaces.rest.dto.request.ArchiveTenantRequest;
 import com.reportplatform.core.tenant.interfaces.rest.dto.request.CreateTenantRequest;
 import com.reportplatform.core.tenant.interfaces.rest.dto.request.UpdateTenantStatusRequest;
 import com.reportplatform.core.tenant.interfaces.rest.dto.response.TenantResponse;
@@ -34,9 +40,8 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * §6 R6 — PACKAGE-PRIVATE class.
- * Controller mỏng: chỉ dispatch Request → Command → UseCase → Response.
- * Không có if/switch nghiệp vụ.
+ * §6 R6 — PACKAGE-PRIVATE class. Controller mỏng: Request → Command → UseCase →
+ * Response.
  */
 @RestController
 @RequestMapping("/api/v1/admin/tenants")
@@ -44,20 +49,24 @@ class TenantController {
 
     private final CreateTenantUseCase createTenantUseCase;
     private final UpdateTenantStatusUseCase updateTenantStatusUseCase;
+    private final ArchiveTenantUseCase archiveTenantUseCase;
     private final GetTenantUseCase getTenantUseCase;
     private final SearchTenantsUseCase searchTenantsUseCase;
 
     TenantController(CreateTenantUseCase createTenantUseCase,
                      UpdateTenantStatusUseCase updateTenantStatusUseCase,
-                     GetTenantUseCase getTenantUseCase,
+            ArchiveTenantUseCase archiveTenantUseCase,
+                             GetTenantUseCase getTenantUseCase,
                      SearchTenantsUseCase searchTenantsUseCase) {
         this.createTenantUseCase = createTenantUseCase;
         this.updateTenantStatusUseCase = updateTenantStatusUseCase;
+        this.archiveTenantUseCase = archiveTenantUseCase;
         this.getTenantUseCase = getTenantUseCase;
         this.searchTenantsUseCase = searchTenantsUseCase;
     }
 
     @PostMapping
+    @RequireRole(SecurityRole.SUPER_ADMIN)
     ResponseEntity<ApiResponse<TenantResponse>> create(@Valid @RequestBody CreateTenantRequest req) {
         TenantDetailView view = createTenantUseCase.execute(TenantRestMapper.toCommand(req));
         return ResponseEntity
@@ -66,10 +75,32 @@ class TenantController {
     }
 
     @PatchMapping("/{id}/status")
+    @RequireRole(SecurityRole.SUPER_ADMIN)
     ResponseEntity<ApiResponse<TenantResponse>> updateStatus(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateTenantStatusRequest req) {
         TenantDetailView view = updateTenantStatusUseCase.execute(TenantRestMapper.toCommand(id, req));
+        return ResponseEntity.ok(ApiResponse.ok(TenantRestMapper.toResponse(view)));
+    }
+
+    @PostMapping("/{id}/archive")
+    @RequireRole(SecurityRole.SUPER_ADMIN)
+    ResponseEntity<ApiResponse<TenantResponse>> archive(
+            @PathVariable UUID id,
+            @Valid @RequestBody(required = false) ArchiveTenantRequest req) {
+        String reason = req == null ? null : req.reason();
+        TenantDetailView view = archiveTenantUseCase.execute(
+                new ArchiveTenantCommand(id, reason, false));
+        return ResponseEntity.ok(ApiResponse.ok(TenantRestMapper.toResponse(view)));
+    }
+
+    @PostMapping("/{id}/force-archive")
+    ResponseEntity<ApiResponse<TenantResponse>> forceArchive(
+            @PathVariable UUID id,
+            @Valid @RequestBody(required = false) ArchiveTenantRequest req) {
+        String reason = req == null ? null : req.reason();
+        TenantDetailView view = archiveTenantUseCase.execute(
+                new ArchiveTenantCommand(id, reason, true));
         return ResponseEntity.ok(ApiResponse.ok(TenantRestMapper.toResponse(view)));
     }
 

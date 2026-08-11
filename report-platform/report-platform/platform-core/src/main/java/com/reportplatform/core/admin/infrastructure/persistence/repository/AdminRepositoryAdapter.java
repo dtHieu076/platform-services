@@ -3,6 +3,8 @@ package com.reportplatform.core.admin.infrastructure.persistence.repository;
 import com.reportplatform.core.admin.application.port.out.AdminRepository;
 import com.reportplatform.core.admin.domain.model.Admin;
 import com.reportplatform.core.admin.domain.model.AdminId;
+import com.reportplatform.core.admin.domain.model.AdminRole;
+import com.reportplatform.core.admin.domain.model.AdminStatus;
 import com.reportplatform.core.admin.domain.model.Username;
 import com.reportplatform.core.admin.infrastructure.persistence.mapper.AdminJpaMapper;
 
@@ -28,5 +30,8 @@ public final class AdminRepositoryAdapter implements AdminRepository {
     }
     @Override public Admin save(Admin a) {
         return AdminJpaMapper.toDomain(springData.save(AdminJpaMapper.toJpa(a)));
+    }
+    @Override public long countActiveByRole(AdminRole role) {
+        return springData.countByRoleAndStatus(role.name(), AdminStatus.ACTIVE.name());
     }
 }

@@ -1,5 +1,7 @@
 package com.reportplatform.core.job.infrastructure.persistence.mapper;
 
+import com.reportplatform.core.shared.domain.vo.CorrelationId;
+import com.reportplatform.core.shared.domain.vo.TenantId;
 import com.reportplatform.core.job.domain.model.ChannelResolved;
 import com.reportplatform.core.job.domain.model.JobChannel;
 import com.reportplatform.core.job.domain.model.JobId;
@@ -12,8 +14,6 @@ import com.reportplatform.core.job.domain.model.RetryAttempt;
 import com.reportplatform.core.job.infrastructure.persistence.entity.JobStatusHistoryJpaEntity;
 import com.reportplatform.core.job.infrastructure.persistence.entity.ReportJobJpaEntity;
 import com.reportplatform.core.job.infrastructure.persistence.entity.RetryAttemptJpaEntity;
-import com.reportplatform.core.shared.domain.vo.CorrelationId;
-import com.reportplatform.core.shared.domain.vo.TenantId;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -33,6 +33,7 @@ public final class ReportJobJpaMapper {
         e.setVersionNumber(snap.versionNumber());
         e.setTemplateId(snap.templateId());
         e.setTemplateChecksum(snap.templateChecksum());
+        e.setExplicitVersionPin(job.explicitVersionPin());
         e.setCorrelationId(job.correlationId().value());
         e.setOutputFormat(job.outputFormat().name());
         e.setChannel(job.channelResolved().channel().name());
@@ -42,7 +43,6 @@ public final class ReportJobJpaMapper {
         e.setMaxRetryAttempts(job.maxRetryAttempts());
         e.setSubmittedAt(job.submittedAt());
         e.setCompletedAt(job.completedAt());
-
         List<JobStatusHistoryJpaEntity> hist = new ArrayList<>();
         List<JobStatusHistory> srcHist = job.statusHistory();
         for (int i = 0; i < srcHist.size(); i++) {
@@ -59,7 +59,6 @@ public final class ReportJobJpaMapper {
         }
         e.getStatusHistory().clear();
         e.getStatusHistory().addAll(hist);
-
         List<RetryAttemptJpaEntity> retries = new ArrayList<>();
         for (RetryAttempt r : job.retryAttempts()) {
             RetryAttemptJpaEntity re = new RetryAttemptJpaEntity();
@@ -79,7 +78,6 @@ public final class ReportJobJpaMapper {
         ReportDefinitionVersionSnapshot snapshot = new ReportDefinitionVersionSnapshot(
                 e.getDefinitionId(), e.getVersionId(), e.getVersionNumber(),
                 e.getTemplateId(), e.getTemplateChecksum());
-
         List<JobStatusHistory> history = e.getStatusHistory().stream()
                 .map(he -> new JobStatusHistory(
                         he.getFromStatus() == null ? null : JobStatus.valueOf(he.getFromStatus()),
@@ -87,21 +85,19 @@ public final class ReportJobJpaMapper {
                         he.getNote(),
                         he.getChangedAt()))
                 .toList();
-
         List<RetryAttempt> retries = e.getRetryAttempts().stream()
                 .map(re -> new RetryAttempt(re.getAttemptNumber(), re.getFailureReason(),
                         re.getAttemptedAt()))
                 .toList();
-
         ChannelResolved channelResolved = ChannelResolved.of(
                 JobChannel.valueOf(e.getChannel()),
                 e.getChannelReason() == null ? "" : e.getChannelReason());
-
         return ReportJob.reconstitute(
                 JobId.of(e.getId()),
                 TenantId.of(e.getTenantId()),
                 e.getConsumerId(),
                 snapshot,
+                Boolean.TRUE.equals(e.getExplicitVersionPin()),
                 CorrelationId.of(e.getCorrelationId()),
                 OutputFormat.valueOf(e.getOutputFormat()),
                 e.getMaxRetryAttempts(),

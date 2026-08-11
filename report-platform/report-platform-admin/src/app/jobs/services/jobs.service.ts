@@ -1,5 +1,4 @@
 import { environment } from '../../../environments/environment';
-// jobs.service.ts
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
@@ -20,9 +19,8 @@ export class JobsService {
   }
 
   forceCancel(jobId: string, reason: string): Observable<unknown> {
-    return this.http.post<ApiResponse<unknown>>(`${this.apiUrl}/api/v1/admin/jobs/${jobId}/force-cancel`, { reason }).pipe(
+    return this.http.post<ApiResponse<unknown>>(`${this.apiUrl}/api/v1/admin/jobs/${jobId}/cancel`, { reason }).pipe(
       map(res => res.data)
     );
   }
 }
-

@@ -2,6 +2,7 @@ package com.reportplatform.core.consumer.application.usecase;
 
 import com.reportplatform.core.consumer.application.command.UpdateConsumerCommand;
 import com.reportplatform.core.consumer.application.port.in.UpdateConsumerUseCase;
+import com.reportplatform.core.consumer.application.port.out.ConsumerEventPublisher;
 import com.reportplatform.core.consumer.application.port.out.ConsumerRepository;
 import com.reportplatform.core.consumer.application.port.out.WebhookSecretGenerator;
 import com.reportplatform.core.consumer.application.view.ConsumerView;
@@ -14,19 +15,20 @@ import com.reportplatform.core.consumer.domain.model.WebhookUrl;
 import java.util.Objects;
 
 /**
- * Note: nếu update webhookUrl từ NULL → non-null, hệ thống tự sinh secret mới
- * (client sẽ CHỈ nhận được secret qua RotateWebhookSecret sau đó — trade-off
- * bảo mật vs UX; nếu muốn trả secret ngay đây, đổi view kèm rawSecret).
- * Version này KHÔNG trả rawSecret khi update — client phải gọi rotate riêng.
+ * US-08 S1. updateProfile phát ConsumerProfileUpdatedEvent → audit CONSUMER_UPDATED.
+ * Version này KHÔNG trả rawSecret khi update — client gọi rotate riêng nếu cần.
  */
 public final class UpdateConsumerUseCaseImpl implements UpdateConsumerUseCase {
 
     private final ConsumerRepository repository;
     private final WebhookSecretGenerator secretGenerator;
+    private final ConsumerEventPublisher publisher;
 
-    public UpdateConsumerUseCaseImpl(ConsumerRepository r, WebhookSecretGenerator sg) {
+    public UpdateConsumerUseCaseImpl(ConsumerRepository r, WebhookSecretGenerator sg,
+                                     ConsumerEventPublisher p) {
         this.repository = Objects.requireNonNull(r);
         this.secretGenerator = Objects.requireNonNull(sg);
+        this.publisher = Objects.requireNonNull(p);
     }
 
     @Override
@@ -38,13 +40,13 @@ public final class UpdateConsumerUseCaseImpl implements UpdateConsumerUseCase {
         WebhookUrl newUrl = cmd.webhookUrl() == null ? null : WebhookUrl.of(cmd.webhookUrl());
         WebhookSecretHash newHash = null;
         if (newUrl != null && c.webhookUrl().isEmpty()) {
-            // Trước đây chưa có URL → giờ set → phải kèm secret mới.
             newHash = secretGenerator.generate().hash();
         } else if (newUrl != null && c.webhookUrl().isPresent()) {
-            // Vẫn có URL — giữ secret cũ.
             newHash = c.webhookSecretHash().orElse(null);
         }
         c.updateProfile(cmd.name(), cmd.description(), newUrl, newHash);
-        return ConsumerViewFactory.of(repository.save(c));
+        Consumer saved = repository.save(c);
+        publisher.publishAll(saved.pullDomainEvents());   // audit CONSUMER_UPDATED (S1)
+        return ConsumerViewFactory.of(saved);
     }
 }
