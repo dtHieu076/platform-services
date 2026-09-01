@@ -1,0 +1,3 @@
+package com.workflowplatform.core.processinstance.interfaces.rest.response;
+
+public record ProcessInstanceDetailResponse(java.util.UUID id, Long zeebeProcessInstanceKey, java.util.UUID processDefinitionId, String processKey, String processName, int processVersion, String businessKey, String status, String startedByType, String startedByName, java.time.Instant startTime, java.time.Instant endTime, String terminateReason, java.util.List<ProcessInstanceElementResponse> activeElements, java.util.List<ProcessInstanceVariableResponse> variables, java.util.List<ProcessInstanceJobResponse> activeJobs, java.util.List<ProcessInstanceIncidentResponse> openIncidents) {}

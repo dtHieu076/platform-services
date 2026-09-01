@@ -1,0 +1,19 @@
+package com.workflowplatform.core.systemconfig.infrastructure.audit;
+
+import com.workflowplatform.core.auditlog.application.port.in.AuditLogWriter;
+import com.workflowplatform.core.systemconfig.application.port.out.SystemConfigAuditPort;
+import java.util.Map;
+import java.util.UUID;
+
+public final class SystemConfigAuditAdapter implements SystemConfigAuditPort {
+    private final AuditLogWriter auditLogWriter;
+
+    public SystemConfigAuditAdapter(AuditLogWriter auditLogWriter) {
+        this.auditLogWriter = auditLogWriter;
+    }
+
+    @Override
+    public void record(UUID environmentId, String action, String resourceId, Map<String, Object> beforeState, Map<String, Object> afterState, String reason) {
+        auditLogWriter.write(environmentId, action, "system_config", resourceId, resourceId, beforeState, afterState, reason);
+    }
+}

@@ -89,3 +89,8 @@ logging:
   level:
     root: INFO
     com.workflowplatform.core: INFO
+
+worker:
+  registry:
+    provider: ${WORKER_REGISTRY_PROVIDER:memory}
+    lease-ttl: ${WORKER_REGISTRY_LEASE_TTL:60s}

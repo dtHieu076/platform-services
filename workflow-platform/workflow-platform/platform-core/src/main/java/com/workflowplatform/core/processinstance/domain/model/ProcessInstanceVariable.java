@@ -1,0 +1,8 @@
+package com.workflowplatform.core.processinstance.domain.model;
+
+import com.workflowplatform.core.processinstance.domain.valueobject.*;
+import java.time.Instant;
+import java.util.Map;
+import java.util.UUID;
+
+public record ProcessInstanceVariable(UUID id, ProcessInstanceId processInstanceId, ProcessInstanceVariableName name, ElementInstanceKey scopeElementInstanceKey, Map<String,Object> value, Instant updatedAt) {}

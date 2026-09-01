@@ -1,0 +1,507 @@
+Mục lục
+Cách khoanh vùng theo vấn đề
+Danh sách vấn đề sẽ xử lý
+Quan hệ phụ thuộc giữa các vấn đề
+Giai đoạn triển khai theo vấn đề
+Vấn đề không nằm trong phạm vi hiện tại
+Tiêu chí hoàn thành từng vấn đề
+Kết luận phạm vi
+Ba kiến thức mới
+Ba câu hỏi nâng cao tư duy
+
+Đúng, từ đây không nên lập kế hoạch kiểu “làm hết shared, rồi làm hết platform”, vì một vấn đề kiến trúc thường cắt xuyên qua contract, adapter, wiring, consumer và test ở nhiều thư mục. (Correct, from this point onward we should not plan by finishing shared first and then platform, because one architectural problem usually cuts across contracts, adapters, wiring, consumers, and tests in multiple directories.)
+
+Mỗi lượt sẽ chọn một vấn đề hoàn chỉnh, rà soát toàn bộ phạm vi ảnh hưởng của vấn đề đó, sửa xuyên các thư mục liên quan, build/test, rồi xóa tàn dư ngay trong cùng lượt. (Each pass will select one complete problem, review its full impact scope, modify all affected directories, build and test, and remove remnants in the same pass.)
+
+1. Cách khoanh vùng theo vấn đề
+
+Một vấn đề được xem là một đơn vị refactor độc lập khi nó có đủ chuỗi sau. (A problem is treated as one independent refactoring unit when it contains the following complete chain.)
+
+Khái niệm cần giải quyết
+        ↓
+Chủ sở hữu
+        ↓
+Contract
+        ↓
+Model đi qua contract
+        ↓
+Implementation mặc định
+        ↓
+Implementation công nghệ tùy chọn
+        ↓
+Wiring và configuration
+        ↓
+Consumer và boundary adapter
+        ↓
+Tests
+        ↓
+Xóa legacy
+
+
+Ví dụ, “Worker Registry” là một vấn đề hoàn chỉnh. (For example, “Worker Registry” is one complete problem.)
+
+Nó không chỉ nằm trong worker, vì source hiện cho thấy:
+
+shared có một WorkerRegistryPort.
+platform có memory và Redis registry adapters.
+platform.cache.wiring.CacheAdapterConfig đăng ký registry beans.
+jobgateway có port và Redis adapter riêng.
+worker có port, Redis adapter, mapper, key và wiring riêng.
+
+Vì vậy, giải quyết Worker Registry phải sửa xuyên các vùng trên, thay vì nói “đang refactor thư mục worker”. (Therefore, solving Worker Registry requires changes across those areas rather than saying that we are refactoring the worker directory.)
+
+2. Danh sách vấn đề sẽ xử lý
+
+Từ source hiện có, tôi khoanh vùng thành 12 vấn đề độc lập. (From the current source, I delimit the work into 12 independent problems.)
+
+Vấn đề 1: Worker Registry ownership và lifecycle
+Mục tiêu
+
+Đưa toàn bộ ownership của registry về bounded context worker, theo quyết định Phương án C đã chốt. (Move all ownership of the registry into the worker bounded context, according to the confirmed Option C.)
+
+Cần giải quyết
+Chọn worker.application.port.out.WorkerRegistryPort làm canonical contract.
+Xác định model registry thuộc worker.
+Xác định quan hệ giữa registry entry và aggregate Worker.
+Hoàn thiện in-memory implementation mặc định.
+Hoàn thiện Redis implementation tùy chọn.
+Chuyển provider wiring về worker.
+Tạo boundary cho jobgateway sử dụng capability của worker.
+Xóa registry port khỏi shared.
+Xóa worker-specific adapters khỏi platform.cache.
+Xóa adapter registry trùng lặp trong jobgateway nếu boundary mới thay thế hoàn toàn.
+Thêm contract tests dùng chung cho memory và Redis.
+Tàn dư đã xác định
+shared/application/port/out/WorkerRegistryPort.java
+platform/cache/memory/InMemoryWorkerRegistryAdapter.java
+platform/cache/redis/RedisWorkerRegistryAdapter.java
+platform/cache/wiring/CacheAdapterConfig.java
+jobgateway/application/port/out/WorkerRegistryPort.java
+jobgateway/infrastructure/platform/RedisWorkerRegistryAdapter.java
+worker/application/port/out/WorkerRegistryPort.java
+worker/infrastructure/registry/RedisWorkerRegistryAdapter.java
+worker/infrastructure/registry/WorkerRegistryEntryMapper.java
+worker/infrastructure/registry/WorkerRegistryKey.java
+worker/wiring/WorkerRegistryConfig.java
+
+
+Cây project và source platform/shared xác nhận các file hoặc nhóm file này hiện tồn tại, đồng thời shared port và platform adapters đang dùng hai model khác nhau.
+
+Không làm trong vấn đề này
+Không sửa toàn bộ Job Gateway.
+Không sửa query/list worker ngoài phần cần thiết cho registry.
+Không thay service authorization.
+Không sửa Zeebe job activation.
+Không biến Redis thành dependency bắt buộc.
+Mức ưu tiên
+
+P0, làm đầu tiên, vì contract hiện đang xung đột và ownership đã được chốt. (P0, first priority, because the current contract conflicts and ownership is now settled.)
+
+Vấn đề 2: Nguồn thời gian thống nhất
+Mục tiêu
+
+Có một contract thời gian chung, nhưng module vẫn có thể giữ port riêng nếu port đó chứa semantic nghiệp vụ ngoài việc lấy thời gian. (Establish one common time contract, while allowing a module-specific port to remain if it contains business semantics beyond retrieving time.)
+
+Cần giải quyết
+Ổn định ClockPort.
+Chuyển SystemClockAdapter khỏi shared.infrastructure sang platform.
+Tạo wiring kỹ thuật trong platform.
+Rà soát các port thời gian module-specific.
+Chỉ hợp nhất port có signature và semantic thực sự tương đương.
+Thay các lời gọi trực tiếp Instant.now() trong phạm vi đã chọn.
+Thêm fixed clock hoặc test implementation cho tests.
+Xóa adapter và wiring thời gian cũ sau migration.
+
+ClockPort và SystemClockAdapter hiện nằm trong shared, trong khi cây project vẫn có BackgroundJobClockPort, AuthenticationClockPort, BpmnEventTimePort, NotificationTimePort và WorkerTimePort.
+
+Không làm trong vấn đề này
+
+Không thay toàn bộ Instant.now() của repository trong một lượt. (We will not replace every Instant.now() call in the repository in one pass.)
+
+Mức ưu tiên
+
+P1, thực hiện sau Worker Registry hoặc song song ở change set độc lập. (P1, after Worker Registry or in an independent change set.)
+
+Vấn đề 3: Sinh định danh thống nhất
+Mục tiêu
+
+Hoàn thiện IdGeneratorPort bằng implementation mặc định và chỉ đưa ID generation ra khỏi domain ở những nơi cần tính xác định khi test hoặc cần thay thuật toán. (Complete IdGeneratorPort with a default implementation and extract ID generation from the domain only where deterministic testing or algorithm replacement is required.)
+
+Cần giải quyết
+Giữ hoặc điều chỉnh IdGeneratorPort.
+Tạo UUID adapter trong platform.
+Tạo wiring.
+Xác định call site cần migrate.
+Không thay UUID của entity do database sinh.
+Không thay ID mang ý nghĩa từ external engine.
+Thêm test về non-null và uniqueness trong phạm vi hợp lý.
+Xóa generator cũ nếu có.
+
+IdGeneratorPort hiện đã tồn tại trong shared, nhưng snapshot không hiển thị implementation tương ứng.
+
+Không làm trong vấn đề này
+Không tự chuyển từ UUID v4 sang UUID v7 hoặc ULID.
+Không sửa database schema.
+Không thay mọi UUID.randomUUID() nếu không có lợi ích rõ.
+Mức ưu tiên
+
+P2, vì hiện chưa thấy lỗi trực tiếp làm hỏng luồng chạy. (P2, because no direct runtime-breaking defect is visible yet.)
+
+Vấn đề 4: Transaction boundary thống nhất
+Mục tiêu
+
+Xác định một mô hình transaction chính, tránh duy trì song song vô thời hạn UnitOfWorkPort, TransactionTemplate và nhiều wrapper Transactional* không có chiến lược rõ. (Define one primary transaction model and avoid indefinitely maintaining UnitOfWorkPort, TransactionTemplate, and numerous Transactional* wrappers without a clear strategy.)
+
+Cần giải quyết
+Giữ UnitOfWorkPort hay giữ decorator Transactional* làm chuẩn chính.
+Chuyển SpringUnitOfWorkAdapter sang platform.
+Chuyển Spring transaction wiring sang platform.
+Xác định transaction boundary ở application entry point.
+Rà soát nested transactions và propagation.
+Chuẩn hóa rollback behavior.
+Migrate từng capability, không thay toàn project cùng lúc.
+Xóa wrapper chỉ khi consumer đã chuyển và test chứng minh tương đương.
+
+UnitOfWorkPort, SpringUnitOfWorkAdapter và SharedTransactionConfig hiện nằm trong shared; processdefinition và nhiều module trong cây project vẫn có nhiều transactional decorators.
+
+Khuyến nghị
+
+Giữ transaction boundary dạng decorator tại application boundary nếu nó đang hoạt động rõ ràng; dùng UnitOfWorkPort cho orchestration cần transaction động hoặc reusable operation, không mặc định thay toàn bộ decorator. (Keep transaction boundaries as decorators at application boundaries when they are already explicit; use UnitOfWorkPort for dynamic transaction orchestration or reusable operations, rather than replacing every decorator by default.)
+
+Khuyến nghị này cần được kiểm chứng bằng source đầy đủ trước khi code. (This recommendation must be verified against the complete source before coding.)
+
+Mức ưu tiên
+
+P1, vì outbox và persistence đều phụ thuộc quyết định này. (P1, because outbox and persistence depend on this decision.)
+
+Vấn đề 5: Actor identity và request security context
+Mục tiêu
+
+Có một actor representation canonical, để controller, audit và module adapters lấy đúng user/service đang thực hiện request. (Establish one canonical actor representation so controllers, audit code, and module adapters obtain the real user or service performing a request.)
+
+Cần giải quyết
+Chọn canonical actor/principal model.
+Kết nối JWT subject/claims thành principal đúng kiểu.
+Kết nối API key thành service principal đúng kiểu.
+Hoàn thiện ActorContextPort.
+Hoàn thiện environment context.
+Loại zero UUID khỏi controllers.
+Thay reflection trong audit actor adapter.
+Phân biệt authentication với module-specific authorization.
+Dọn principal, auth service và resolver legacy.
+
+Source hiện cho thấy JwtAuthenticationFilter đặt principal là String, trong khi AuthContextServiceImpl tìm CurrentUser hoặc CurrentServicePrincipal; processdefinition truyền zero UUID làm actor; auditlog dùng reflection qua deprecated auth interface.
+
+Không làm trong vấn đề này
+Không viết policy authorization của từng module.
+Không thiết kế SSO lại.
+Không thay user/domain model.
+Không triển khai secret encryption trong cùng change set.
+Mức ưu tiên
+
+P0, vì actor hiện không truyền xuyên hệ thống một cách đáng tin cậy. (P0, because actor identity does not currently flow reliably through the system.)
+
+Vấn đề 6: Secrets, encryption, signing và credential primitives
+Mục tiêu
+
+Tách đúng encoding, encryption, hashing, HMAC signing và token generation, tránh API có tên bảo mật nhưng implementation không cung cấp thuộc tính đó. (Correctly separate encoding, encryption, hashing, HMAC signing, and token generation, avoiding security APIs whose implementations do not provide the named property.)
+
+Cần giải quyết
+Loại bỏ hoặc đổi tên Base64 “encryption”.
+Xác định encrypted data nào đang tồn tại.
+Chọn key provider.
+Xác định key rotation và migration.
+Chuẩn hóa authenticated encryption.
+Sửa HMAC verification theo constant-time comparison.
+Giữ secure token generation.
+Rà soát consumer trong notification, system configuration, SSO và integration.
+Dọn legacy crypto wrappers.
+
+EncryptionServiceImpl hiện chỉ sử dụng Base64 encoder/decoder, còn HMAC verification dùng equalsIgnoreCase().
+
+Không làm trong vấn đề này
+
+Không code encryption mới trước khi có source consumer, cấu hình key và dữ liệu cần migrate. (We will not implement new encryption before obtaining consumer source, key configuration, and data migration requirements.)
+
+Mức ưu tiên
+
+P0 về an toàn, nhưng cần chuẩn bị đặc tả trước khi sửa. (P0 for safety, but it requires a specification before implementation.)
+
+Vấn đề 7: Cache, lock và rate limiting semantics
+Mục tiêu
+
+Adapter in-memory và Redis phải tuân thủ cùng một contract trong phạm vi được công bố. (In-memory and Redis adapters must follow the same contract within the declared scope.)
+
+Cần giải quyết
+Cache
+TTL bắt buộc hay tùy chọn.
+Hành vi với TTL zero/negative.
+Type mismatch trả empty hay exception.
+Key namespace.
+Serialization contract.
+Lock
+Ý nghĩa wait time.
+Ý nghĩa lease time.
+Memory adapter xử lý lease thế nào.
+Redis lock ownership.
+Công việc chạy dài hơn lease.
+Interrupt behavior.
+Rate limiting
+Fixed window hay thuật toán khác.
+Atomic increment/expire.
+Key expiration.
+Clock behavior.
+Consistency giữa memory và Redis.
+
+Source hiện cho thấy cache memory và Redis khác nhau về nullable TTL; memory lock không thực thi lease expiry; Redis rate limit dùng increment và expire thành hai lệnh riêng.
+
+Không làm trong vấn đề này
+Worker Registry đã tách thành Vấn đề 1.
+Không gộp ba capability thành một generic storage abstraction.
+Không thêm thuật toán rate limit mới nếu requirement chưa yêu cầu.
+Mức ưu tiên
+
+P1, sau khi Worker Registry được đưa ra khỏi platform.cache. (P1, after Worker Registry is removed from platform.cache.)
+
+Vấn đề 8: Domain event delivery và transactional outbox
+Mục tiêu
+
+Định nghĩa rõ event sinh ở đâu, lưu ở đâu, phát khi nào và consumer xử lý idempotency thế nào. (Clearly define where events are emitted, stored, published, and how consumers handle idempotency.)
+
+Cần giải quyết
+Chuẩn hóa domain events implement DomainEvent.
+Quy định DomainResult có phải pattern canonical hay không.
+Quy định dùng in-process publication hay outbox.
+Lưu stable event type thay vì phụ thuộc hoàn toàn vào Java class name.
+Event schema version.
+Claiming và concurrency.
+Retry policy.
+Dead-letter policy.
+Idempotency.
+Relay transaction boundary.
+Monitoring.
+Cleanup hoặc retention.
+
+shared đã có DomainEvent, DomainEventMetadata, DomainResult, EventPublisher và OutboxPort; platform đã có Spring publisher cùng JPA outbox relay. Event của processdefinition hiện chưa implement common DomainEvent.
+
+Không làm trong vấn đề này
+Không thêm Kafka hoặc RabbitMQ nếu chưa có requirement.
+Không sửa domain event của toàn bộ module trong một lượt.
+Không triển khai saga chung.
+Mức ưu tiên
+
+P1, sau khi transaction boundary được chốt. (P1, after the transaction boundary is settled.)
+
+Vấn đề 9: Persistence foundation và JPA auditing
+Mục tiêu
+
+Có một quy tắc persistence foundation nhất quán hoặc loại bỏ base entity nếu nó không tạo đủ giá trị. (Establish one consistent persistence foundation or remove the base entity if it does not provide enough value.)
+
+Cần giải quyết
+Chọn một BaseEntity hoặc không dùng base class.
+ID generation.
+createdAt/updatedAt nullability.
+AuditingEntityListener.
+@EnableJpaAuditing.
+Mapping với Flyway DDL.
+Các entity đang extend từng base class.
+Migration impact.
+Tests.
+
+platform hiện có hai BaseEntity khác package, khác UUID generation, listener và column constraints.
+
+Không làm trong vấn đề này
+Không chuyển JPA entity nghiệp vụ vào platform.
+Không tạo generic repository.
+Không sửa migration khi chưa đọc DDL liên quan.
+Không đổi primary key strategy trên dữ liệu hiện hữu bằng giả định.
+Mức ưu tiên
+
+P1, nhưng chỉ bắt đầu khi có đầy đủ entity usages và migration SQL. (P1, but only after obtaining all entity usages and migration SQL.)
+
+Vấn đề 10: Error contract, REST metadata và correlation
+Mục tiêu
+
+Đồng bộ lỗi, request identity và logging mà không làm lộ chi tiết nội bộ. (Align errors, request identity, and logging without exposing internal details.)
+
+Cần giải quyết
+Phân loại common error và module error.
+Tránh ErrorCode trở thành enum của toàn bộ nghiệp vụ.
+Không trả raw exception message cho HTTP 500.
+Đồng bộ correlation ID và response request ID.
+Đưa correlation ID vào MDC hoặc logging context.
+Chuẩn hóa error details.
+Chuẩn hóa pagination metadata.
+Xác định header canonical.
+Cập nhật OpenAPI error schema.
+
+GlobalExceptionHandler hiện trả exception.getMessage() cho lỗi ngoài dự kiến; ResponseMeta.now() tự sinh request ID, trong khi platform có CorrelationIdContext riêng.
+
+Không làm trong vấn đề này
+Không đổi toàn bộ endpoint response body nếu không cần.
+Không log request payload mặc định.
+Không đưa domain exception trực tiếp ra HTTP.
+Mức ưu tiên
+
+P1, sau hoặc cùng actor/request context. (P1, after or together with actor and request context.)
+
+Vấn đề 11: BPMN technical foundation
+Mục tiêu
+
+Có nền parsing BPMN an toàn và tái sử dụng được, nhưng mỗi module vẫn sở hữu port theo nhu cầu riêng. (Establish a safe reusable BPMN parsing foundation while allowing each module to own ports that match its own needs.)
+
+Cần giải quyết
+Harden XML parser.
+Typed parse failure.
+Parse process metadata.
+Extract target elements.
+Validate BPMN.
+Diff BPMN.
+Hash BPMN.
+Mapping từ platform result sang module ports.
+Loại regex parser nếu parser chuẩn thay thế được.
+Không nuốt malformed XML thành empty list.
+Tests với namespace và XML không hợp lệ.
+
+platform có DOM target-element parser chưa harden và nuốt exception thành empty list; processdefinition có regex parser và diff adapter trả empty result.
+
+Không làm trong vấn đề này
+Không gộp parser, validator, diff và Zeebe deployment vào một interface.
+Không tự chọn BPMN library mới khi chưa kiểm tra dependencies hiện có.
+Không sửa business migration policy.
+Mức ưu tiên
+
+P0 cho parser security, còn diff/validation completeness là P2. (P0 for parser security, while diff and validation completeness are P2.)
+
+Vấn đề 12: Common technical client services
+
+Vấn đề này gồm ba nhánh có thể thực hiện độc lập. (This problem contains three branches that may be handled independently.)
+
+12A. HTTP client lifecycle
+Không tạo client mới mỗi probe.
+Chuẩn hóa timeout.
+Error mapping.
+Connection reuse nếu dependency hỗ trợ.
+Bean wiring.
+Không log secret headers.
+
+RestTemplateHttpProbeService hiện tạo request factory và RestTemplate trong mỗi lần gọi, đồng thời chưa thấy wiring trong cây platform.
+
+12B. Reporting generation
+Chọn common file-generation contract.
+Giữ business rows trong module.
+Dùng chung CSV escaping và BOM policy.
+Wiring.
+Thay logic CSV trùng lặp ở module khi phù hợp.
+
+platform có CsvReportFileGenerator, còn auditlog.ExportAuditLogsHandler tự xây CSV riêng.
+
+12C. Zeebe client boundary
+Dùng platform.zeebe làm client-level technical service.
+Module giữ command port riêng.
+Module adapter gọi technical service thật.
+Error mapping.
+Timeout.
+Idempotency hoặc reconciliation cho distributed side effects.
+Xóa constant adapters và deprecated wrappers sau migration.
+
+platform có Zeebe command implementation thật, còn processdefinition.ZeebeDeploymentAdapter luôn trả 1L.
+
+Mức ưu tiên
+HTTP: P2.
+Reporting: P2.
+Zeebe boundary: P1 đối với capability đang gọi adapter giả.
+3. Quan hệ phụ thuộc giữa các vấn đề
+
+Không phải 12 vấn đề đều độc lập hoàn toàn. (The 12 problems are not completely independent.)
+
+[1 Worker Registry]
+       │
+       └── độc lập tương đối, làm đầu tiên
+
+[2 Clock] ──────────┐
+[3 ID Generator]    ├── foundation primitives
+[4 Transaction] ────┘
+       │
+       ├──> [8 Event + Outbox]
+       └──> [9 Persistence]
+
+[5 Actor Context]
+       │
+       ├──> [10 Error + Correlation]
+       └──> module audit and authorization
+
+[6 Secrets]
+       └──> security consumers
+
+[7 Cache/Lock/Rate Limit]
+       └── sau khi Worker Registry rời platform.cache
+
+[11 BPMN Foundation]
+       └──> processdefinition/processinstance adapters
+
+[12 Technical Clients]
+       ├── HTTP
+       ├── Reporting
+       └── Zeebe
+
+
+Một change set không nên trộn hai vấn đề chỉ vì chúng cùng nằm trong một package. (A change set should not combine two problems merely because they are in the same package.)
+
+Ví dụ, khi xử lý Worker Registry, không sửa luôn cache TTL và Redis rate limiting dù các file cùng nằm dưới platform.cache. (For example, when solving Worker Registry, we should not also modify cache TTL and Redis rate limiting merely because the files share the platform.cache directory.)
+
+4. Giai đoạn triển khai theo vấn đề
+Đợt 1: Khôi phục ownership và contract nền tảng
+1. Worker Registry
+
+Đây là vấn đề đầu tiên vì ownership đã được quyết định và source hiện có xung đột trực tiếp giữa shared port và platform adapters. (This is the first problem because ownership is already decided and the current source contains a direct conflict between the shared port and platform adapters.)
+
+2. Actor identity
+
+Giải quyết principal, zero UUID, resolver và audit actor mapping. (Resolve principals, zero UUIDs, resolvers, and audit actor mapping.)
+
+3. Time
+
+Đưa technical time adapter đúng về platform và hợp nhất những port thực sự tương đương. (Move the technical time adapter into platform and consolidate only genuinely equivalent ports.)
+
+4. Transaction
+
+Chốt boundary trước khi sửa outbox và persistence. (Settle transaction boundaries before modifying outbox and persistence.)
+
+Đợt 2: Technical primitives có nhiều adapter
+5. Cache semantic
+6. Lock semantic
+7. Rate-limit semantic
+
+Ba vấn đề này cùng capability group nhưng vẫn nên là ba patch độc lập nếu mức ảnh hưởng lớn. (These three belong to one capability group but should still be separate patches if their impact is large.)
+
+Đợt 3: Cross-cutting runtime
+8. Event và Outbox
+9. Error, Correlation và Logging
+10. Persistence foundation
+Đợt 4: Technical service boundaries
+11. BPMN
+12. Zeebe
+13. HTTP
+14. Reporting
+
+Con số triển khai thực tế ở đây là 14 issue units vì Cache, Lock, Rate Limit và Common Technical Services đã được tách nhỏ hơn danh sách 12 nhóm ban đầu. (The practical implementation count becomes 14 issue units because Cache, Lock, Rate Limit, and Common Technical Services are split more finely than the initial 12 groups.)
+
+5. Vấn đề không nằm trong phạm vi hiện tại
+
+Các nội dung sau được giữ ngoài chương trình tái cấu trúc shared/platform, trừ khi một vấn đề kể trên bắt buộc phải chạm tới boundary của chúng. (The following items remain outside the shared/platform refactoring program unless one of the identified problems must touch their boundaries.)
+
+Hoàn thiện toàn bộ module processdefinition.
+Viết lại migration preflight.
+Viết đầy đủ BPMN diff như một business feature.
+Hoàn thiện mọi integration adapter trả zero hoặc empty.
+Viết lại toàn bộ controller.
+Chuẩn hóa tất cả DTO và mapper.
+Viết lại mọi aggregate.
+Thay database.
+Chuyển modular monolith thành microservices.
+Thêm Kafka, RabbitMQ, Vault hoặc OpenTelemetry.
+Đổi toàn bộ UUID strategy.
+Xóa tất cả Transactional* wrappers cùng lúc.
+Tái cấu trúc toàn bộ test suite ngoài phần bị ảnh hưởng.
+Đổi public API không cần thiết.

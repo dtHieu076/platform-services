@@ -1,0 +1,9 @@
+package com.workflowplatform.core.processdefinition.application.usecase;
+
+import com.workflowplatform.core.processdefinition.application.port.in.ListReferencedTopicsUseCase;
+import com.workflowplatform.core.processdefinition.application.port.out.TopicCatalogPort;
+import com.workflowplatform.core.processdefinition.application.query.ListReferencedTopicsQuery;
+import com.workflowplatform.core.processdefinition.application.view.ReferencedTopicView;
+import java.util.List;
+
+public final class ListReferencedTopicsHandler implements ListReferencedTopicsUseCase { private final TopicCatalogPort topics; public ListReferencedTopicsHandler(TopicCatalogPort topics) { this.topics=topics; } public List<ReferencedTopicView> execute(ListReferencedTopicsQuery input) { return topics.referencedTopics(input.processDefinitionId()); } }

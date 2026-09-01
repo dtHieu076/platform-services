@@ -1,0 +1,7 @@
+package com.workflowplatform.core.incident.application.usecase;
+
+import com.workflowplatform.core.incident.application.command.DeleteIncidentCommentCommand;
+import com.workflowplatform.core.incident.application.port.in.DeleteIncidentCommentUseCase;
+import com.workflowplatform.core.incident.application.port.out.IncidentCommentRepositoryPort;
+
+public final class DeleteIncidentCommentHandler implements DeleteIncidentCommentUseCase { private final IncidentCommentRepositoryPort comments; public DeleteIncidentCommentHandler(IncidentCommentRepositoryPort comments){this.comments=comments;} public Void execute(DeleteIncidentCommentCommand input){comments.delete(input.commentId()); return null;} }

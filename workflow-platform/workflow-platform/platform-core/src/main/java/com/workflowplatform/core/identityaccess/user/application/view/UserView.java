@@ -1,0 +1,3 @@
+package com.workflowplatform.core.identityaccess.user.application.view;
+
+public record UserView(java.util.UUID id, String email, String displayName, java.util.Set<String> roles, java.util.Set<java.util.UUID> teamScopeIds, boolean disabled, java.time.Instant createdAt, java.time.Instant updatedAt, java.time.Instant lastLoginAt) {}

@@ -1,0 +1,7 @@
+package com.workflowplatform.core.identityaccess.authentication.infrastructure.transaction;
+
+import com.workflowplatform.core.identityaccess.authentication.application.port.in.CleanupExpiredAuthenticationStateUseCase;
+import com.workflowplatform.core.identityaccess.authentication.application.command.CleanupExpiredAuthenticationStateCommand;
+import org.springframework.transaction.annotation.Transactional;
+
+public final class TransactionalCleanupExpiredAuthenticationStateUseCase implements CleanupExpiredAuthenticationStateUseCase { private final CleanupExpiredAuthenticationStateUseCase delegate; public TransactionalCleanupExpiredAuthenticationStateUseCase(CleanupExpiredAuthenticationStateUseCase delegate) { this.delegate=delegate; } @Transactional public Void execute(CleanupExpiredAuthenticationStateCommand command) { return delegate.execute(command); } }

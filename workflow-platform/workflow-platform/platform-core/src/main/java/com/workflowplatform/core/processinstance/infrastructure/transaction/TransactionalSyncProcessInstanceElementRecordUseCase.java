@@ -1,0 +1,8 @@
+package com.workflowplatform.core.processinstance.infrastructure.transaction;
+
+import com.workflowplatform.core.processinstance.application.port.in.SyncProcessInstanceElementRecordUseCase;
+import com.workflowplatform.core.processinstance.application.command.SyncProcessInstanceElementRecordCommand;
+import com.workflowplatform.core.processinstance.application.view.ProcessInstanceElementView;
+import org.springframework.transaction.annotation.Transactional;
+
+public final class TransactionalSyncProcessInstanceElementRecordUseCase implements SyncProcessInstanceElementRecordUseCase { private final SyncProcessInstanceElementRecordUseCase delegate; public TransactionalSyncProcessInstanceElementRecordUseCase(SyncProcessInstanceElementRecordUseCase delegate){this.delegate=delegate;} @Transactional public ProcessInstanceElementView execute(SyncProcessInstanceElementRecordCommand input){return delegate.execute(input);} }

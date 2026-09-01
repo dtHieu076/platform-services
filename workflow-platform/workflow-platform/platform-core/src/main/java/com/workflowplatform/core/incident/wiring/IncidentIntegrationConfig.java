@@ -1,0 +1,7 @@
+package com.workflowplatform.core.incident.wiring;
+
+import com.workflowplatform.core.incident.application.port.out.*; import com.workflowplatform.core.incident.infrastructure.integration.*; import org.springframework.context.annotation.*;
+
+@Configuration public class IncidentIntegrationConfig {
+ @Bean ProcessInstanceLookupPort incidentProcessInstanceLookupPort(){return new ProcessInstanceLookupAdapter();} @Bean ProcessDefinitionLookupPort incidentProcessDefinitionLookupPort(){return new ProcessDefinitionLookupAdapter();} @Bean TopicLookupPort incidentTopicLookupPort(){return new TopicLookupAdapter();} @Bean JobLookupPort incidentJobLookupPort(){return new JobLookupAdapter();} @Bean JobRetryPort incidentJobRetryPort(){return new JobRetryAdapter();} @Bean BackgroundJobPort incidentBackgroundJobPort(){return new BackgroundJobAdapter();} @Bean IdentityLookupPort incidentIdentityLookupPort(){return new IdentityLookupAdapter();} @Bean EnvironmentResolverPort incidentEnvironmentResolverPort(){return new EnvironmentResolverAdapter();} @Bean ScopeAuthorizationPort incidentScopeAuthorizationPort(){return new ScopeAuthorizationAdapter();} @Bean IncidentAuditPort incidentAuditPort(){return new IncidentAuditAdapter();} @Bean IncidentEventPublisherPort incidentEventPublisherPort(){return new IncidentEventPublisherAdapter();} @Bean CurrentActorPort incidentCurrentActorPort(){return new CurrentActorAdapter();}
+}

@@ -1,0 +1,3 @@
+package com.workflowplatform.core.processinstance.application.view;
+
+public record ProcessInstanceDetailView(java.util.UUID id, Long zeebeProcessInstanceKey, java.util.UUID processDefinitionId, String processKey, String processName, int processVersion, String businessKey, String status, String startedByType, String startedByName, java.time.Instant startTime, java.time.Instant endTime, String terminateReason, java.util.List<ProcessInstanceElementView> activeElements, java.util.List<ProcessInstanceVariableView> variables, java.util.List<ProcessInstanceJobView> activeJobs, java.util.List<ProcessInstanceIncidentView> openIncidents) {}
