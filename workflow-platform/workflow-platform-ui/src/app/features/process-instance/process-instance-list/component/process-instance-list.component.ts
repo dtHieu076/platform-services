@@ -26,7 +26,7 @@ import {
   ProcessInstanceListFilter,
 } from '../store/process-instance-list.action';
 import { ProcessInstanceListState } from '../types/process-instance-list.state';
-import { ProcessInstanceListItemResponse } from '../../../../core/api';
+import { ProcessInstanceListItemResponse } from '../../models';
 import { DateRelativePipe } from '../../../../share/pipes/date-relative.pipe';
 
 type StatusFilter = 'running' | 'suspended' | 'completed' | 'terminated' | 'incident';

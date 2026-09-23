@@ -1,3 +1,5 @@
+import { selectIncidentDetailState } from '../store/incident-detail.reducer';
+
 ﻿import { Component, OnInit, OnDestroy, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
@@ -6,7 +8,6 @@ import { Store } from '@ngrx/store';
 import { firstValueFrom } from 'rxjs';
 import { IncidentDetailActions } from '../store/incident-detail.action';
 import { ConfirmDialogService } from '../../../../share/ui/confirm-dialog/confirm-dialog.service';
-
 @Component({
   selector: 'app-incident-detail',
   standalone: true,
@@ -22,7 +23,7 @@ export class IncidentDetailComponent implements OnInit, OnDestroy {
 
   private incidentId!: string;
 
-  private readonly state = this.store.selectSignal((s: any) => s.incidentDetail);
+  private readonly state = this.store.selectSignal(selectIncidentDetailState);
   protected readonly detail = computed(() => this.state()?.detail || null);
   protected readonly status = computed(() => this.state()?.status || 'idle');
   protected readonly actionStatus = computed(() => this.state()?.actionStatus || 'idle');

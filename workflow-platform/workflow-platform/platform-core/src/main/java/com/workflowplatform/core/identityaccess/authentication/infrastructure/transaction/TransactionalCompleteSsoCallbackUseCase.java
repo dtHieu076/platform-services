@@ -5,4 +5,4 @@ import com.workflowplatform.core.identityaccess.authentication.application.comma
 import com.workflowplatform.core.identityaccess.authentication.application.view.SsoCallbackView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalCompleteSsoCallbackUseCase implements CompleteSsoCallbackUseCase { private final CompleteSsoCallbackUseCase delegate; public TransactionalCompleteSsoCallbackUseCase(CompleteSsoCallbackUseCase delegate) { this.delegate=delegate; } @Transactional public SsoCallbackView execute(CompleteSsoCallbackCommand command) { return delegate.execute(command); } }
+public class TransactionalCompleteSsoCallbackUseCase implements CompleteSsoCallbackUseCase { private final CompleteSsoCallbackUseCase delegate; public TransactionalCompleteSsoCallbackUseCase(CompleteSsoCallbackUseCase delegate) { this.delegate=delegate; } @Transactional public SsoCallbackView execute(CompleteSsoCallbackCommand command) { return delegate.execute(command); } }

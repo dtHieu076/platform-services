@@ -1,9 +1,11 @@
-﻿import { BackgroundJobResponse } from '../../../../core/api';
+import { OperationStatus } from '../../../../share/state/operation-status';
+import { ApplicationError } from '../../../../core/http/http-error.util';
+﻿import { BackgroundJobResponse } from '../../models/index';
 
 export interface BackgroundJobState {
-  status: 'idle' | 'loading' | 'succeeded' | 'failed';
+  status: OperationStatus;
   job: BackgroundJobResponse | null;
-  error: any | null;
+  error: ApplicationError | null;
 }
 
 export const initialBackgroundJobState: BackgroundJobState = {

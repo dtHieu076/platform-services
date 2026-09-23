@@ -5,7 +5,7 @@ import com.workflowplatform.core.notification.application.port.in.UpdateAlertRul
 import com.workflowplatform.core.notification.application.view.*;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalUpdateAlertRuleUseCase implements UpdateAlertRuleUseCase {
+public class TransactionalUpdateAlertRuleUseCase implements UpdateAlertRuleUseCase {
     private final UpdateAlertRuleUseCase delegate;
     public TransactionalUpdateAlertRuleUseCase(UpdateAlertRuleUseCase delegate) { this.delegate = delegate; }
     @Override @Transactional

@@ -5,7 +5,7 @@ import com.workflowplatform.core.bpmnevent.application.port.in.BroadcastSignalUs
 import com.workflowplatform.core.bpmnevent.application.view.BroadcastSignalView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalBroadcastSignalUseCase implements BroadcastSignalUseCase {
+public class TransactionalBroadcastSignalUseCase implements BroadcastSignalUseCase {
     private final BroadcastSignalUseCase delegate;
 
     public TransactionalBroadcastSignalUseCase(BroadcastSignalUseCase delegate) {

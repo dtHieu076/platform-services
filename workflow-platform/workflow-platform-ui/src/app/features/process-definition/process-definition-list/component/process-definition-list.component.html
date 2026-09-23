@@ -1,155 +1,324 @@
 ﻿<div class="process-container">
-  <!-- Page Header -->
-  <pd-page-header title="processDefinition.list.title" subtitle="processDefinition.list.subtitle">
-    <div pdPageHeaderActions>
-      <button (click)="onRefresh()" class="btn btn-secondary">
-        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M4 4v6h6M20 20v-6h-6M4 20l16-16" />
-        </svg>
-        {{ 'processDefinition.list.refreshButton' | translate }}
-      </button>
-      <a routerLink="/process-definitions/deploy" class="btn btn-primary">
-        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-          <path d="M12 4v16m8-8H4" />
-        </svg>
-        {{ 'processDefinition.list.deployButton' | translate }}
-      </a>
-    </div>
-  </pd-page-header>
 
-  <!-- Filter Tags Pills (GAP-07) -->
-  @if (cache.tagsMaster().length > 0) {
-  <div class="table-card tags-filter-card" style="margin-bottom: 16px;">
-    <div class="tags-filter-header">
-      <label class="field-label">{{ 'processDefinition.list.filterByTags' | translate }}</label>
-      @if (selectedTags().length > 0) {
-      <button type="button" class="btn-link" (click)="onClearTags()">
-        {{ 'processDefinition.list.clearTagsFilter' | translate:{ count: selectedTags().length } }}
-      </button>
-      }
-    </div>
-    <div class="tags-pills-container">
-      @for (tag of cache.tagsMaster(); track tag.id) {
-      <pd-tag-pill [label]="tag.name!" [active]="selectedTags().includes(tag.name!)"
-        (activeChange)="onTagToggle(tag.name!)" />
-      }
-    </div>
-  </div>
-  }
+    <!-- Page Header -->
+    <pd-page-header title="processDefinition.list.title" subtitle="processDefinition.list.subtitle">
+        <div pdPageHeaderActions class="header-actions">
+            <button type="button" class="btn btn-secondary" [disabled]="status() === 'loading'" (click)="onRefresh()">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21.5 2v6h-6M2.5 22v-6h6" />
+                    <path d="M2 11.5a10 10 0 0 1 18.8-4.3L21.5 8M2.5 16l1.2 0.8a10 10 0 0 0 18.8-4.3" />
+                </svg>
+                <span>{{ 'processDefinition.list.refreshButton' | translate }}</span>
+            </button>
 
-  <!-- Filters & Toolbars -->
-  <div class="table-card filter-card">
-    <div class="filter-grid">
-      <pd-form-field labelKey="common.actions.search">
-        <input type="text" [placeholder]="'processDefinition.list.searchPlaceholder' | translate"
-          [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" (keyup.enter)="onSearch()" />
-      </pd-form-field>
+            <a routerLink="/process-definitions/deploy" class="btn btn-primary">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                <span>{{ 'processDefinition.list.deployButton' | translate }}</span>
+            </a>
+        </div>
+    </pd-page-header>
 
-      <pd-form-field labelKey="processDefinition.detail.info.ownerTeam">
-        <pd-team-select [ngModel]="teamFilter()" (ngModelChange)="onTeamChange($event)" />
-      </pd-form-field>
+    <!-- Filters -->
+    <div class="table-card filter-card">
+        <div class="filter-grid">
+            <!-- Search -->
+            <pd-form-field labelKey="common.actions.search">
+                <div class="input-with-icon">
+                    <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input type="text" class="form-control"
+                        [placeholder]="'processDefinition.list.searchPlaceholder' | translate" [ngModel]="searchTerm()"
+                        (ngModelChange)="searchTerm.set($event)" (keyup.enter)="onSearch()" />
+                </div>
+            </pd-form-field>
 
-      <pd-form-field labelKey="processDefinition.list.columns.status">
-        <select [ngModel]="statusFilter()" (ngModelChange)="onStatusChange($event)">
-          <option value="">{{ 'processDefinition.list.filterAllStatus' | translate }}</option>
-          <option value="active">{{ 'processDefinition.status.active' | translate }}</option>
-          <option value="suspended">{{ 'processDefinition.status.suspended' | translate }}</option>
-          <option value="archived">{{ 'processDefinition.status.archived' | translate }}</option>
-        </select>
-      </pd-form-field>
-    </div>
-    <div class="filter-actions">
-      <button (click)="onSearch()" class="btn btn-primary">
-        {{ 'common.actions.search' | translate }}
-      </button>
-    </div>
-  </div>
+            <!-- Owner Team -->
+            <pd-form-field labelKey="processDefinition.detail.info.ownerTeam">
+                <pd-team-select [ngModel]="teamFilter()" (ngModelChange)="onTeamChange($event)" />
+            </pd-form-field>
 
-  <!-- Loading State -->
-  @if (status() === 'loading') {
-  <pd-loading-state />
-  }
+            <!-- Status -->
+            <pd-form-field labelKey="processDefinition.list.columns.status">
+                <div class="select-wrapper">
+                    <select class="form-control" [ngModel]="statusFilter()" (ngModelChange)="onStatusChange($event)">
+                        <option value="">{{ 'processDefinition.list.filterAllStatus' | translate }}</option>
+                        <option value="active">{{ 'processDefinition.status.active' | translate }}</option>
+                        <option value="suspended">{{ 'processDefinition.status.suspended' | translate }}</option>
+                        <option value="archived">{{ 'processDefinition.status.archived' | translate }}</option>
+                    </select>
+                </div>
+            </pd-form-field>
+            <!-- Page Size -->
+            <pd-form-field labelKey="Số dòng mỗi trang">
+                <div class="select-wrapper">
+                    <select class="form-control" [ngModel]="filter().pageSize"
+                        (ngModelChange)="onPageSizeChange($event)">
+                        <option [ngValue]="10">10 dòng</option>
+                        <option [ngValue]="20">20 dòng</option>
+                        <option [ngValue]="50">50 dòng</option>
+                        <option [ngValue]="100">100 dòng</option>
+                    </select>
+                </div>
+            </pd-form-field>
+        </div>
 
-  <!-- Error State -->
-  @if (status() === 'failed') {
-  <pd-error-banner [error]="error()" />
-  }
+        <div class="filter-actions">
+            <button type="button" class="btn btn-ghost" [disabled]="status() === 'loading'" (click)="onClearFilters()">
+                Xóa bộ lọc
+            </button>
 
-  <!-- Empty State -->
-  @if (status() === 'succeeded' && items().length === 0) {
-  <pd-empty-state icon="box" titleKey="processDefinition.list.empty.title"
-    messageKey="processDefinition.list.empty.message">
-    <a pdEmptyStateActions routerLink="/process-definitions/deploy" class="btn btn-primary">
-      {{ 'processDefinition.list.empty.action' | translate }}
-    </a>
-  </pd-empty-state>
-  }
-
-  <!-- Data Grid -->
-  @if (status() === 'succeeded' && items().length > 0) {
-  <div class="table-card">
-    <div class="table-wrapper">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>{{ 'processDefinition.list.columns.name' | translate }}</th>
-            <th>{{ 'processDefinition.list.columns.processId' | translate }}</th>
-            <th>{{ 'processDefinition.list.columns.version' | translate }}</th>
-            <th>{{ 'processDefinition.list.columns.team' | translate }}</th>
-            <th>{{ 'processDefinition.list.columns.runningInstances' | translate }}</th>
-            <th>{{ 'processDefinition.list.columns.openIncidents' | translate }}</th>
-            <th>{{ 'processDefinition.list.columns.status' | translate }}</th>
-            <th class="text-right">{{ 'processDefinition.list.columns.actions' | translate }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (item of items(); track item.id) {
-          <tr>
-            <td>
-              <span class="process-name">{{ item.name }}</span>
-            </td>
-            <td><span class="id-badge">{{ item.bpmnProcessId }}</span></td>
-            <td><pd-version-badge [version]="item.latestVersion!" /></td>
-            <td>{{ item.ownerTeamName || ('processDefinition.detail.info.noTeam' | translate) }}</td>
-            <td><strong class="running-count">{{ item.runningInstanceCount || 0 }}</strong></td>
-            <td>
-              @if ((item.openIncidentCount || 0) > 0) {
-              <span class="incident-count-badge">{{ item.openIncidentCount }}</span>
-              } @else {
-              <span class="zero-count">0</span>
-              }
-            </td>
-            <td>
-              <pd-status-badge [status]="$any(item.status!)" />
-            </td>
-            <td class="text-right">
-              <a [routerLink]="'/process-definitions/' + item.id" class="link-action">
-                {{ 'processDefinition.list.columns.actions' | translate }} →
-              </a>
-            </td>
-          </tr>
-          }
-        </tbody>
-      </table>
+            <button type="button" class="btn btn-primary" [disabled]="status() === 'loading'" (click)="onSearch()">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <span>{{ 'common.actions.search' | translate }}</span>
+            </button>
+        </div>
     </div>
 
-    <!-- Pagination -->
-    @if (pagination(); as p) {
-    <div class="pagination-footer">
-      <span class="pagination-info">
-        {{ 'processDefinition.list.pagination' | translate:{ page: p.page, total: p.totalPages, count: p.totalItems } }}
-      </span>
-      <div class="pagination-buttons">
-        <button class="btn btn-secondary btn-sm" [disabled]="p.page! <= 1" (click)="onPageChange(p.page! - 1)">
-          {{ 'common.pagination.previous' | translate }}
-        </button>
-        <button class="btn btn-secondary btn-sm" [disabled]="p.page! >= p.totalPages!"
-          (click)="onPageChange(p.page! + 1)">
-          {{ 'common.pagination.next' | translate }}
-        </button>
-      </div>
+    <!-- Tags Filter -->
+    @if (cache.tagsMaster().length > 0) {
+    <div class="table-card tags-filter-card">
+        <div class="tags-filter-header">
+            <label class="field-label flex-items-center gap-2">
+                <svg class="label-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                    <line x1="7" y1="7" x2="7.01" y2="7"></line>
+                </svg>
+                <span>{{ 'processDefinition.list.filterByTags' | translate }}</span>
+            </label>
+
+            @if (selectedTags().length > 0) {
+            <button type="button" class="btn-link" (click)="onClearTags()">
+                {{ 'processDefinition.list.clearTagsFilter' | translate: { count: selectedTags().length } }}
+            </button>
+            }
+        </div>
+
+        <div class="tags-pills-container">
+            @for (tag of cache.tagsMaster(); track tag.id) {
+            @if (tag.name; as tagName) {
+            <pd-tag-pill [label]="tagName" [active]="selectedTags().includes(tagName)"
+                (activeChange)="onTagToggle(tagName)" />
+            }
+            }
+        </div>
     </div>
     }
-  </div>
-  }
+
+    <!-- Loading State -->
+    @if (status() === 'loading') {
+    <pd-loading-state />
+    }
+
+    <!-- Error State -->
+    @if (status() === 'failed') {
+    <pd-error-banner [error]="error()" />
+    }
+
+    <!-- Empty State -->
+    @if (status() === 'succeeded' && items().length === 0) {
+    <pd-empty-state icon="box" titleKey="processDefinition.list.empty.title"
+        messageKey="processDefinition.list.empty.message">
+        <a pdEmptyStateActions routerLink="/process-definitions/deploy" class="btn btn-primary">
+            {{ 'processDefinition.list.empty.action' | translate }}
+        </a>
+    </pd-empty-state>
+    }
+
+    <!-- Data Grid -->
+    @if (status() === 'succeeded' && items().length > 0) {
+    <div class="table-card overflow-hidden">
+
+        <!-- Table Toolbar -->
+        <div class="table-toolbar">
+            <div class="table-toolbar-summary">
+                @if (pagination(); as p) {
+                <span class="text-secondary">
+                    Tổng số: <strong class="text-primary">{{ p.totalItems ?? items().length }}</strong> quy trình
+                </span>
+                }
+            </div>
+
+            <div class="table-toolbar-sort">
+                <span class="field-label-sm">Sắp xếp theo:</span>
+
+                <div class="sort-btn-group">
+                    <button type="button" class="btn-sort" [class.active]="filter().sortBy === 'createdAt'"
+                        (click)="onSort('createdAt')">
+                        Ngày tạo
+                        @if (filter().sortBy === 'createdAt') {
+                        <span class="sort-arrow" aria-hidden="true">
+                            {{ filter().sortDir === 'asc' ? '↑' : '↓' }}
+                        </span>
+                        }
+                    </button>
+
+                    <button type="button" class="btn-sort" [class.active]="filter().sortBy === 'updatedAt'"
+                        (click)="onSort('updatedAt')">
+                        Ngày cập nhật
+                        @if (filter().sortBy === 'updatedAt') {
+                        <span class="sort-arrow" aria-hidden="true">
+                            {{ filter().sortDir === 'asc' ? '↑' : '↓' }}
+                        </span>
+                        }
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="table-wrapper">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <!-- Sort by Name -->
+                        <th>
+                            <button type="button" class="table-sort-button" (click)="onSort('name')">
+                                <span>{{ 'processDefinition.list.columns.name' | translate }}</span>
+                                @if (filter().sortBy === 'name') {
+                                <span class="sort-indicator" aria-hidden="true">
+                                    {{ filter().sortDir === 'asc' ? '↑' : '↓' }}
+                                </span>
+                                }
+                            </button>
+                        </th>
+
+                        <th>{{ 'processDefinition.list.columns.processId' | translate }}</th>
+                        <!-- Sort by Version -->
+                        <th>
+                            <button type="button" class="table-sort-button" (click)="onSort('latestVersion')">
+                                <span>{{ 'processDefinition.list.columns.version' | translate }}</span>
+                                @if (filter().sortBy === 'latestVersion') {
+                                <span class="sort-indicator" aria-hidden="true">
+                                    {{ filter().sortDir === 'asc' ? '↑' : '↓' }}
+                                </span>
+                                }
+                            </button>
+                        </th>
+
+                        <th>{{ 'processDefinition.list.columns.team' | translate }}</th>
+                        <th class="text-center">{{ 'processDefinition.list.columns.runningInstances' | translate }}</th>
+                        <th class="text-center">{{ 'processDefinition.list.columns.openIncidents' | translate }}</th>
+
+                        <!-- Sort by Status -->
+                        <th>
+                            <button type="button" class="table-sort-button" (click)="onSort('status')">
+                                <span>{{ 'processDefinition.list.columns.status' | translate }}</span>
+                                @if (filter().sortBy === 'status') {
+                                <span class="sort-indicator" aria-hidden="true">
+                                    {{ filter().sortDir === 'asc' ? '↑' : '↓' }}
+                                </span>
+                                }
+                            </button>
+                        </th>
+
+                        <th class="text-right">{{ 'processDefinition.list.columns.actions' | translate }}</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @for (item of items(); track item.id) {
+                    <tr>
+                        <td class="font-medium">
+                            <a class="process-name" [routerLink]="['/process-definitions', item.id]">
+                                {{ item.name }}
+                            </a>
+                        </td>
+
+                        <td>
+                            <code class="id-badge">
+                                                            {{ item.bpmnProcessId }}
+                                                        </code>
+                        </td>
+                        <td>
+                            <pd-version-badge [version]="item.latestVersion" />
+                        </td>
+
+                        <td>
+                            <span class="team-name">
+                                {{ item.ownerTeamName || ('processDefinition.detail.info.noTeam' | translate) }}
+                            </span>
+                        </td>
+
+                        <td class="text-center">
+                            <span class="running-count">
+                                {{ item.runningInstanceCount }}
+                            </span>
+                        </td>
+
+                        <td class="text-center">
+                            @if (item.openIncidentCount > 0) {
+                            <span class="incident-count-badge">
+                                {{ item.openIncidentCount }}
+                            </span>
+                            } @else {
+                            <span class="zero-count">0</span>
+                            }
+                        </td>
+
+                        <td>
+                            <pd-status-badge [status]="$any(item.status)" />
+                        </td>
+
+                        <td class="text-right">
+                            <a [routerLink]="['/process-definitions', item.id]" class="link-action">
+                                <span>{{ 'processDefinition.list.columns.actions' | translate }}</span>
+                                <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2">
+                                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                                    <polyline points="12 5 19 12 12 19"></polyline>
+                                </svg>
+                            </a>
+                        </td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination -->
+        @if (pagination(); as p) {
+        @let currentPage = p.page ?? 1;
+        @let totalPages = p.totalPages ?? 0;
+        @let totalItems = p.totalItems ?? 0;
+
+        <div class="pagination-footer">
+            <div class="pagination-info">
+                {{ 'processDefinition.list.pagination' | translate: { page: currentPage, total: totalPages, count:
+                totalItems } }}
+            </div>
+
+            <div class="pagination-buttons">
+                <button type="button" class="btn btn-secondary btn-sm"
+                    [disabled]="status() === 'loading' || currentPage <= 1" (click)="onPageChange(currentPage - 1)">
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                    <span>{{ 'common.pagination.previous' | translate }}</span>
+                </button>
+                <div class="pagination-current">
+                    <span>{{ currentPage }}</span> / <span>{{ totalPages }}</span>
+                </div>
+
+                <button type="button" class="btn btn-secondary btn-sm"
+                    [disabled]="status() === 'loading' || totalPages === 0 || currentPage >= totalPages"
+                    (click)="onPageChange(currentPage + 1)">
+                    <span>{{ 'common.pagination.next' | translate }}</span>
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </button>
+            </div>
+        </div>
+        }
+    </div>
+    }
 </div>

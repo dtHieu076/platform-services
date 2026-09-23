@@ -5,7 +5,7 @@ import com.workflowplatform.core.processdefinition.application.port.in.ActivateP
 import com.workflowplatform.core.processdefinition.application.view.ProcessDefinitionDetailView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalActivateProcessDefinitionUseCase implements ActivateProcessDefinitionUseCase {
+public class TransactionalActivateProcessDefinitionUseCase implements ActivateProcessDefinitionUseCase {
 
     private final ActivateProcessDefinitionUseCase delegate;
 

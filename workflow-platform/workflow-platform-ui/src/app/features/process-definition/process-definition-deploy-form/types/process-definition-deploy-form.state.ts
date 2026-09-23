@@ -1,29 +1,26 @@
-﻿import {
-  ProcessDefinitionResponse,
-  ProcessDefinitionDetailResponse,
-  ValidateBpmnResponse,
-  MigratePreflightResponse,
-} from '../../../../core/api';
+import { OperationStatus } from '../../../../share/state/operation-status';
+import { ApplicationError } from '../../../../core/http/http-error.util';
+﻿import { ProcessDefinitionResponse, ProcessDefinitionDetailResponse, ValidateBpmnResponse, MigratePreflightResponse } from '../../models';
 import { VersionMigrationPolicy } from '../store/process-definition-deploy-form.action';
 
 export interface ProcessDefinitionDeployFormState {
   file: File | null;
 
-  deployStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
+  deployStatus: OperationStatus;
   deployResult: ProcessDefinitionResponse | null;
-  deployError: any | null;
+  deployError: ApplicationError | null;
 
-  validateStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
+  validateStatus: OperationStatus;
   validateResult: ValidateBpmnResponse | null;
-  validateError: any | null;
+  validateError: ApplicationError | null;
 
-  preflightStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
+  preflightStatus: OperationStatus;
   preflightResult: MigratePreflightResponse | null;
-  preflightError: any | null;
+  preflightError: ApplicationError | null;
 
   parentProcess: ProcessDefinitionDetailResponse | null;
-  parentProcessStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
-  parentProcessError: any | null;
+  parentProcessStatus: OperationStatus;
+  parentProcessError: ApplicationError | null;
 
   migrationPolicy: VersionMigrationPolicy;
 }

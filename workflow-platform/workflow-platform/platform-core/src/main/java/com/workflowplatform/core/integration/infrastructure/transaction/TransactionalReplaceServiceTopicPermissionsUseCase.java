@@ -5,7 +5,7 @@ import com.workflowplatform.core.integration.application.command.ReplaceServiceT
 import java.util.List;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalReplaceServiceTopicPermissionsUseCase implements ReplaceServiceTopicPermissionsUseCase {
+public class TransactionalReplaceServiceTopicPermissionsUseCase implements ReplaceServiceTopicPermissionsUseCase {
     private final ReplaceServiceTopicPermissionsUseCase delegate;
     public TransactionalReplaceServiceTopicPermissionsUseCase(ReplaceServiceTopicPermissionsUseCase delegate) { this.delegate = delegate; }
     @Override

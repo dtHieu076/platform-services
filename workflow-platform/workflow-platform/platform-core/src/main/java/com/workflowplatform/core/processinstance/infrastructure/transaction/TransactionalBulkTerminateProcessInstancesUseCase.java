@@ -5,4 +5,4 @@ import com.workflowplatform.core.processinstance.application.command.BulkTermina
 import com.workflowplatform.core.processinstance.application.view.BulkTerminateResultView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalBulkTerminateProcessInstancesUseCase implements BulkTerminateProcessInstancesUseCase { private final BulkTerminateProcessInstancesUseCase delegate; public TransactionalBulkTerminateProcessInstancesUseCase(BulkTerminateProcessInstancesUseCase delegate){this.delegate=delegate;} @Transactional public BulkTerminateResultView execute(BulkTerminateProcessInstancesCommand input){return delegate.execute(input);} }
+public class TransactionalBulkTerminateProcessInstancesUseCase implements BulkTerminateProcessInstancesUseCase { private final BulkTerminateProcessInstancesUseCase delegate; public TransactionalBulkTerminateProcessInstancesUseCase(BulkTerminateProcessInstancesUseCase delegate){this.delegate=delegate;} @Transactional public BulkTerminateResultView execute(BulkTerminateProcessInstancesCommand input){return delegate.execute(input);} }

@@ -5,4 +5,4 @@ import com.workflowplatform.core.processinstance.application.command.UpdateProce
 import com.workflowplatform.core.processinstance.application.view.VariableOverrideView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalUpdateProcessInstanceVariableUseCase implements UpdateProcessInstanceVariableUseCase { private final UpdateProcessInstanceVariableUseCase delegate; public TransactionalUpdateProcessInstanceVariableUseCase(UpdateProcessInstanceVariableUseCase delegate){this.delegate=delegate;} @Transactional public VariableOverrideView execute(UpdateProcessInstanceVariableCommand input){return delegate.execute(input);} }
+public class TransactionalUpdateProcessInstanceVariableUseCase implements UpdateProcessInstanceVariableUseCase { private final UpdateProcessInstanceVariableUseCase delegate; public TransactionalUpdateProcessInstanceVariableUseCase(UpdateProcessInstanceVariableUseCase delegate){this.delegate=delegate;} @Transactional public VariableOverrideView execute(UpdateProcessInstanceVariableCommand input){return delegate.execute(input);} }

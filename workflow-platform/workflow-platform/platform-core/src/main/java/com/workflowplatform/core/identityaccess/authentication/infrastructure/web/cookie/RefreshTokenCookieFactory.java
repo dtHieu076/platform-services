@@ -1,0 +1,3 @@
+package com.workflowplatform.core.identityaccess.authentication.infrastructure.web.cookie;
+import com.workflowplatform.core.identityaccess.authentication.infrastructure.config.AuthenticationSessionProperties; import java.time.Duration; import org.springframework.http.ResponseCookie;
+public final class RefreshTokenCookieFactory {private final AuthenticationSessionProperties p;public RefreshTokenCookieFactory(AuthenticationSessionProperties p){this.p=p;}public ResponseCookie create(String token,Duration maxAge){return ResponseCookie.from(p.refreshCookieName(),token).httpOnly(true).secure(p.refreshCookieSecure()).sameSite(p.refreshCookieSameSite()).path(p.refreshCookiePath()).maxAge(maxAge).build();}public ResponseCookie clear(){return create("",Duration.ZERO);}}

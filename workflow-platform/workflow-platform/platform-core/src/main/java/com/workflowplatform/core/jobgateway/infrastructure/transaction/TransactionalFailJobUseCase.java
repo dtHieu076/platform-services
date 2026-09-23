@@ -5,7 +5,7 @@ import com.workflowplatform.core.jobgateway.application.port.in.FailJobUseCase;
 import com.workflowplatform.core.jobgateway.application.view.FailJobView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalFailJobUseCase implements FailJobUseCase {
+public class TransactionalFailJobUseCase implements FailJobUseCase {
     private final FailJobUseCase delegate;
     public TransactionalFailJobUseCase(FailJobUseCase delegate) { this.delegate = delegate; }
     @Override @Transactional

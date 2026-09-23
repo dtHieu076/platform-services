@@ -1,5 +1,6 @@
-﻿import { createReducer, on } from '@ngrx/store';
-import { initialProcessDefinitionDetailState } from '../types/process-definition-detail.state';
+import { createFeatureSelector } from '@ngrx/store';
+import { createReducer, on } from '@ngrx/store';
+import { ProcessDefinitionDetailState, initialProcessDefinitionDetailState } from '../types/process-definition-detail.state';
 import { ProcessDefinitionDetailActions } from './process-definition-detail.action';
 
 export const processDefinitionDetailReducer = createReducer(
@@ -197,3 +198,5 @@ export const processDefinitionDetailReducer = createReducer(
 
   on(ProcessDefinitionDetailActions.reset, () => ({ ...initialProcessDefinitionDetailState })),
 );
+
+export const selectProcessDefinitionDetailState = createFeatureSelector<ProcessDefinitionDetailState>('processDefinitionDetail');

@@ -1,26 +1,10 @@
-import {
-    Component,
-    OnInit,
-    OnDestroy,
-    signal,
-    computed,
-    inject,
-    effect
-} from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { Router, ActivatedRoute } from '@angular/router';
-import { Store } from '@ngrx/store';
-import { Subject } from 'rxjs';
-import { debounceTime, takeUntil, take, finalize } from 'rxjs/operators';
+import { selectWorkerListState } from '../store/worker-list.reducer';
 
-import { WorkerListActions } from '../store/worker-list.action';
-import { WorkerListFilter } from '../types/worker-list.state';
-import { EnvContextService } from '../../../../core/context/env-context.service';
-import { IntegrationService, TopicService, WorkerResponse } from '../../../../core/api';
+import { Component, OnInit, OnDestroy, signal, computed, inject, effect } from '@angular/core'; import { CommonModule } from '@angular/common'; import { FormsModule } from '@angular/forms'; import { Router, ActivatedRoute } from '@angular/router'; import { Store } from '@ngrx/store'; import { Subject } from 'rxjs'; import { debounceTime, takeUntil, take, finalize } from 'rxjs/operators';  import { WorkerListActions } from '../store/worker-list.action'; import { WorkerListFilter } from '../types/worker-list.state'; import { EnvContextService } from '../../../../core/context/env-context.service'; import { IntegrationService } from '../../services/integration.service';
+import { WorkerResponse } from '../../models/index';
+import { TopicService } from '../../../topic/services/topic.service';
 import { DateRelativePipe } from '../../../../share/pipes/date-relative.pipe';
 import { WorkerTableComponent } from '../../share/ui/worker-table/worker-table.component';
-
 /**
  * Trang standalone quản lý toàn bộ Worker instances cross-service (US-076).
  *
@@ -60,7 +44,7 @@ export class WorkerListComponent implements OnInit, OnDestroy {
     // ============================================================
     // State signals
     // ============================================================
-    private readonly listState = this.store.selectSignal((s: any) => s.workerList);
+    private readonly listState = this.store.selectSignal(selectWorkerListState);
 
     protected readonly workers = computed<WorkerResponse[]>(
         () => this.listState()?.workers ?? []
@@ -228,7 +212,7 @@ export class WorkerListComponent implements OnInit, OnDestroy {
 
         // Nạp danh sách topics
         this.topicService
-            .topicList(this.env.current(), 1, 500)
+            .list(1, 500)
             .pipe(
                 finalize(() => this.dropdownsLoading.set(false)),
                 takeUntil(this.destroy$)

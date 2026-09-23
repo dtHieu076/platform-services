@@ -5,7 +5,7 @@ import com.workflowplatform.core.integration.application.query.GetServiceByIdQue
 import com.workflowplatform.core.integration.application.view.ServiceDetailView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalGetServiceByIdUseCase implements GetServiceByIdUseCase {
+public class TransactionalGetServiceByIdUseCase implements GetServiceByIdUseCase {
     private final GetServiceByIdUseCase delegate;
     public TransactionalGetServiceByIdUseCase(GetServiceByIdUseCase delegate) { this.delegate = delegate; }
     @Override @Transactional(readOnly = true)

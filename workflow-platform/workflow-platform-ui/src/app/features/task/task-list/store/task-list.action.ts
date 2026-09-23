@@ -1,8 +1,7 @@
+import { ApplicationError } from '../../../../core/http/http-error.util';
+import { Pagination } from '../../../../share/contracts/http';
 ﻿import { createActionGroup, emptyProps, props } from '@ngrx/store';
-import {
-  JobResponse,
-  PageResponseJobResponse,
-} from '../../../../core/api';
+import { JobResponse } from '../../models';
 
 export interface TaskListFilter {
   page?: number;
@@ -39,8 +38,8 @@ export const TaskListActions = createActionGroup({
   events: {
     // Load (US-024, US-032)
     'Load List': props<{ filter: TaskListFilter }>(),
-    'Load List Success': props<{ response: PageResponseJobResponse }>(),
-    'Load List Failure': props<{ error: any }>(),
+    'Load List Success': props<{ items: Array<JobResponse>; pagination: Pagination | null }>(),
+    'Load List Failure': props<{ error: ApplicationError }>(),
 
     // View preset switching
     'Set View': props<{ view: TaskListView }>(),
@@ -55,7 +54,7 @@ export const TaskListActions = createActionGroup({
     // Job detail (API chưa tồn tại)
     'Load Job Detail': props<{ id: string }>(),
     'Load Job Detail Success': props<{ response: JobDetailResponse }>(),
-    'Load Job Detail Failure': props<{ error: any }>(),
+    'Load Job Detail Failure': props<{ error: ApplicationError }>(),
     'Clear Job Detail': emptyProps(),
 
     // Refresh, reset

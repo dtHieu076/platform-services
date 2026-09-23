@@ -1,3 +1,4 @@
+import { createFeatureSelector } from '@ngrx/store';
 ﻿import { createReducer, on } from '@ngrx/store';
 import { IncidentDetailState, initialIncidentDetailState } from '../types/incident-detail.state';
 import { IncidentDetailActions } from './incident-detail.action';
@@ -112,3 +113,5 @@ export const incidentDetailReducer = createReducer(
   })),
   on(IncidentDetailActions.reset, () => ({ ...initialIncidentDetailState })),
 );
+
+export const selectIncidentDetailState = createFeatureSelector<IncidentDetailState>('incidentDetail');

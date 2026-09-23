@@ -1,4 +1,4 @@
-﻿<div class="incident-detail-container">
+<div class="incident-detail-container">
   <div class="detail-header">
     <div class="header-left">
       <a class="back-link" routerLink="/incidents">← Quay lại danh sách</a>
@@ -27,7 +27,7 @@
 
   @if (actionError()) {
   <div class="error-banner">
-    <span>{{ actionError()?.error?.message || actionError()?.message || 'Lỗi khi thao tác' }}</span>
+    <span>{{ actionError()?.message || 'Lỗi khi thao tác' }}</span>
   </div>
   }
 
@@ -183,10 +183,10 @@
             @for (c of d.comments; track c.id) {
             <li style="padding: 10px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px;">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                <span style="font-size: 12px; font-weight: 600; color: #111827;">{{ c.authorName || 'N/A' }}</span>
+                <span style="font-size: 12px; font-weight: 600; color: #111827;">{{ c.commentedBy || 'N/A' }}</span>
                 <span style="font-size: 11px; color: #9ca3af;">{{ c.createdAt | date:'dd/MM HH:mm' }}</span>
               </div>
-              <p style="margin: 0; font-size: 13px; color: #374151;">{{ c.content }}</p>
+              <p style="margin: 0; font-size: 13px; color: #374151;">{{ c.comment || '—' }}</p>
             </li>
             }
           </ul>

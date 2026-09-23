@@ -8,7 +8,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalBackgroundJobLifecycleUseCase implements BackgroundJobLifecycleUseCase {
+public class TransactionalBackgroundJobLifecycleUseCase implements BackgroundJobLifecycleUseCase {
     private final BackgroundJobLifecycleUseCase delegate;
 
     public TransactionalBackgroundJobLifecycleUseCase(BackgroundJobLifecycleUseCase delegate) {

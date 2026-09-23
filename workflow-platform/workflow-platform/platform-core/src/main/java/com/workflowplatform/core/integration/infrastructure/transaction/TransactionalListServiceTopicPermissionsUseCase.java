@@ -6,7 +6,7 @@ import com.workflowplatform.core.integration.application.view.ServiceTopicPermis
 import java.util.List;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalListServiceTopicPermissionsUseCase implements ListServiceTopicPermissionsUseCase {
+public class TransactionalListServiceTopicPermissionsUseCase implements ListServiceTopicPermissionsUseCase {
     private final ListServiceTopicPermissionsUseCase delegate;
     public TransactionalListServiceTopicPermissionsUseCase(ListServiceTopicPermissionsUseCase delegate) { this.delegate = delegate; }
     @Override @Transactional(readOnly = true)

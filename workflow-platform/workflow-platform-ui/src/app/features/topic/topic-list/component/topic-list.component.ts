@@ -1,10 +1,11 @@
+import { selectTopicListState } from '../store/topic-list.reducer';
+
 ﻿import { Component, OnInit, OnDestroy, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { Store } from '@ngrx/store';
 import { TopicListActions } from '../store/topic-list.action';
-import { TopicResponse } from '../../../../core/api';
-
+import { TopicResponse } from '../../models';
 @Component({
   selector: 'app-topic-list',
   standalone: true,
@@ -16,7 +17,7 @@ export class TopicListComponent implements OnInit, OnDestroy {
   private readonly store = inject(Store);
   private readonly fb = inject(FormBuilder);
 
-  private readonly state = this.store.selectSignal((s: any) => s.topicList);
+  private readonly state = this.store.selectSignal(selectTopicListState);
   protected readonly items = computed<TopicResponse[]>(() => this.state()?.items || []);
   protected readonly status = computed(() => this.state()?.status || 'idle');
   protected readonly pagination = computed(() => this.state()?.pagination || null);

@@ -1,17 +1,20 @@
-﻿import { Pagination, JobResponse } from '../../../../core/api';
+import { OperationStatus } from '../../../../share/state/operation-status';
+import { ApplicationError } from '../../../../core/http/http-error.util';
+﻿import { JobResponse } from '../../models';
+import {Pagination} from '../../../../share/contracts/http';
 import { TaskListFilter, TaskListView, JobDetailResponse } from '../store/task-list.action';
 
 export interface TaskListState {
-  status: 'idle' | 'loading' | 'succeeded' | 'failed';
+  status: OperationStatus;
   items: JobResponse[];
   pagination: Pagination | null;
   filter: TaskListFilter;
   view: TaskListView;
-  error: any | null;
+  error: ApplicationError | null;
 
-  detailStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
+  detailStatus: OperationStatus;
   detail: JobDetailResponse | null;
-  detailError: any | null;
+  detailError: ApplicationError | null;
 }
 
 export const initialTaskListState: TaskListState = {

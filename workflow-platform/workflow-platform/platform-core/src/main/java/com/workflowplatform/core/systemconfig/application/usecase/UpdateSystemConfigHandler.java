@@ -1,5 +1,6 @@
 package com.workflowplatform.core.systemconfig.application.usecase;
 
+import com.workflowplatform.core.auditlog.application.command.AppendAuditLogCommand;
 import com.workflowplatform.core.auditlog.application.port.in.AuditLogWriter;
 import com.workflowplatform.core.shared.application.error.BusinessException;
 import com.workflowplatform.core.shared.application.error.ErrorCode;
@@ -95,15 +96,11 @@ public final class UpdateSystemConfigHandler implements UpdateSystemConfigUseCas
             updatedKeys.add(item.key().value());
         }
 
-        audit.write(
-                environmentId,
-                "config.update",
-                "system_config",
-                command.group().value(),
-                command.group().value(),
-                Map.of("configs", previousValues),
-                Map.of("configs", command.configs()),
-                command.reason());
+        audit.write(AppendAuditLogCommand.forUserAction(
+                environmentId, actorId, "config.update", "system_config",
+                command.group().value(), command.group().value(),
+                Map.of("configs", previousValues), Map.of("configs", command.configs()),
+                command.reason(), null, null));
 
         return new SystemConfigUpdateResult(updatedKeys, connectionTest, actorId, clock.instant());
     }

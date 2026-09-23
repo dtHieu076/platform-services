@@ -1,5 +1,6 @@
 package com.workflowplatform.core.systemconfig.application.usecase;
 
+import com.workflowplatform.core.auditlog.application.command.AppendAuditLogCommand;
 import com.workflowplatform.core.auditlog.application.port.in.AuditLogWriter;
 import com.workflowplatform.core.systemconfig.application.port.in.EnvironmentResolver;
 import com.workflowplatform.core.systemconfig.application.port.in.ExportSystemConfigUseCase;
@@ -41,15 +42,9 @@ public final class ExportSystemConfigHandler implements ExportSystemConfigUseCas
                     : versioned.current().masked(versioned.secret(), query.includeSecrets());
             values.put(new QualifiedConfigKey(configuration.group(), configuration.key()).value(), exportedValue);
         }
-        audit.write(
-                environmentId,
-                "config.export",
-                "system_config",
-                "all",
-                null,
-                null,
-                Map.of("includeSecrets", query.includeSecrets()),
-                null);
+        audit.write(AppendAuditLogCommand.forCurrentActorAction(
+                environmentId, "config.export", "system_config", "all", null,
+                null, Map.of("includeSecrets", query.includeSecrets()), null));
         return new SystemConfigExportResult(values, clock.instant());
     }
 }

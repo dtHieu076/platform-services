@@ -15,8 +15,9 @@ public record ProcessDefinitionDetailResponse(
         String ownerTeamName,
         List<String> tags,
         List<ProcessDefinitionVersionResponse> versions,
-        int runningInstanceCount,
-        int openIncidentCount,
+        long runningInstanceCount,
+        long openIncidentCount,
         Instant createdAt,
-        Instant updatedAt) {
+        Instant updatedAt
+        ) {
 }

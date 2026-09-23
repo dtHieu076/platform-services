@@ -1,4 +1,7 @@
-﻿import { TopicResponse, Pagination } from '../../../../core/api';
+import { OperationStatus } from '../../../../share/state/operation-status';
+import { ApplicationError } from '../../../../core/http/http-error.util';
+﻿import { TopicResponse } from '../../models';
+import {Pagination} from '../../../../share/contracts/http';
 import {
   TopicListFilter,
   TopicDetailResponse,
@@ -6,25 +9,25 @@ import {
 } from '../store/topic-list.action';
 
 export interface TopicListState {
-  status: 'idle' | 'loading' | 'succeeded' | 'failed';
+  status: OperationStatus;
   items: TopicResponse[];
   pagination: Pagination | null;
   filter: TopicListFilter;
-  error: any | null;
+  error: ApplicationError | null;
 
   // Row-level action tracking cho updateConfig
-  rowActionStatus: Record<string, 'idle' | 'loading' | 'succeeded' | 'failed'>;
-  rowActionError: Record<string, any>;
+  rowActionStatus: Record<string, OperationStatus>;
+  rowActionError: Record<string, ApplicationError>;
 
   // Detail
-  detailStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
+  detailStatus: OperationStatus;
   detail: TopicDetailResponse | null;
-  detailError: any | null;
+  detailError: ApplicationError | null;
 
   // Config history
-  configHistoryStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
+  configHistoryStatus: OperationStatus;
   configHistory: Record<string, TopicConfigHistoryEntry[]>;
-  configHistoryError: any | null;
+  configHistoryError: ApplicationError | null;
 }
 
 export const initialTopicListState: TopicListState = {

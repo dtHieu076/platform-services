@@ -5,4 +5,4 @@ import com.workflowplatform.core.identityaccess.user.application.command.CreateU
 import com.workflowplatform.core.identityaccess.user.application.view.UserDetailView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalCreateUserUseCase implements CreateUserUseCase { private final CreateUserUseCase delegate; public TransactionalCreateUserUseCase(CreateUserUseCase delegate) { this.delegate=delegate; } @Transactional public UserDetailView execute(CreateUserCommand command) { return delegate.execute(command); } }
+public class TransactionalCreateUserUseCase implements CreateUserUseCase { private final CreateUserUseCase delegate; public TransactionalCreateUserUseCase(CreateUserUseCase delegate) { this.delegate=delegate; } @Transactional public UserDetailView execute(CreateUserCommand command) { return delegate.execute(command); } }

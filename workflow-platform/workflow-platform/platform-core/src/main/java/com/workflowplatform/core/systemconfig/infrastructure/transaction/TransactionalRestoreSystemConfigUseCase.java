@@ -5,7 +5,7 @@ import com.workflowplatform.core.systemconfig.application.port.in.RestoreSystemC
 import com.workflowplatform.core.systemconfig.application.result.SystemConfigRestoreResult;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalRestoreSystemConfigUseCase implements RestoreSystemConfigUseCase {
+public class TransactionalRestoreSystemConfigUseCase implements RestoreSystemConfigUseCase {
     private final RestoreSystemConfigUseCase delegate;
 
     public TransactionalRestoreSystemConfigUseCase(RestoreSystemConfigUseCase delegate) {

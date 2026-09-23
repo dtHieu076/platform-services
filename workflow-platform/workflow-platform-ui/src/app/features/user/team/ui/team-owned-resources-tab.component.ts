@@ -1,32 +1,32 @@
-import { Component, ChangeDetectionStrategy, OnInit, inject, input, signal } from "@angular/core";
-import { CommonModule } from "@angular/common";
-import { RouterLink } from "@angular/router";
-import { TranslatePipe } from "@ngx-translate/core";
-import {
-  ProcessDefinitionService, IntegrationService, TopicService,
-  ProcessDefinitionListItemResponse, ServiceResponse, TopicResponse
-} from "../../../../core/api";
+import { EnvContextService } from '../../../../core/context/env-context.service';
+import { Component, ChangeDetectionStrategy, OnInit, inject, input, signal } from "@angular/core"; import { CommonModule } from "@angular/common"; import { RouterLink } from "@angular/router"; import { TranslatePipe } from "@ngx-translate/core"; import { ProcessDefinitionService } from '../../../process-definition/services/process-definition.service';
+import { IntegrationService } from '../../../service/services/integration.service';
+import { TopicService } from '../../../topic/services/topic.service';
+import { ProcessDefinitionListItemResponse } from '../../../process-definition/models';
+import { ServiceResponse } from '../../../service/models';
+import { TopicResponse } from '../../../topic/models';
 import { EmptyStateComponent } from "../../../../share/ui/empty-state/empty-state.component";
 import { SkeletonComponent } from "../../../../share/ui/skeleton/skeleton.component";
 import { StatusBadgeComponent } from "../../../../share/ui/status-badge/status-badge.component";
+import { ProcessDefinitionListQuery } from '../../../process-definition/process-definition-list/types/process-definition-list.interface';
 
 export type ResourceType = "processes" | "services" | "topics";
 
 interface RowVM {
-  id: string;
-  title: string;
-  subtitle?: string;
-  meta?: string;
-  status?: string;
-  link: string;
+    id: string;
+    title: string;
+    subtitle?: string;
+    meta?: string;
+    status?: string;
+    link: string;
 }
 
 @Component({
-  selector: "app-team-owned-resources-tab",
-  standalone: true,
-  imports: [CommonModule, RouterLink, EmptyStateComponent, SkeletonComponent, StatusBadgeComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: "app-team-owned-resources-tab",
+    standalone: true,
+    imports: [CommonModule, RouterLink, EmptyStateComponent, SkeletonComponent, StatusBadgeComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     @if (loading()) {
       <div class="skeleton-list">
         @for (i of [1,2,3,4]; track i) {
@@ -66,7 +66,7 @@ interface RowVM {
       </ul>
     }
   `,
-  styles: [`
+    styles: [`
     :host { display: block; }
     .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
     .row {
@@ -106,77 +106,89 @@ interface RowVM {
   `]
 })
 export class TeamOwnedResourcesTabComponent implements OnInit {
-  private readonly processApi = inject(ProcessDefinitionService);
-  private readonly serviceApi = inject(IntegrationService);
-  private readonly topicApi = inject(TopicService);
+    private readonly processApi = inject(ProcessDefinitionService);
+    private readonly serviceApi = inject(IntegrationService);
+    private readonly topicApi = inject(TopicService);
+    private readonly env = inject(EnvContextService);
 
-  readonly teamId = input.required<string>();
-  readonly type = input.required<ResourceType>();
+    readonly teamId = input.required<string>();
+    readonly type = input.required<ResourceType>();
 
-  protected readonly rows = signal<RowVM[]>([]);
-  protected readonly loading = signal(false);
+    protected readonly rows = signal<RowVM[]>([]);
+    protected readonly loading = signal(false);
 
-  ngOnInit(): void { this.load(); }
+    ngOnInit(): void { this.load(); }
 
-  private load(): void {
-    this.loading.set(true);
-    const id = this.teamId();
-    switch (this.type()) {
-      case "processes":
-        this.processApi.processDefinitionList("dev", 1, 100, undefined, id).subscribe({
-          next: res => {
-            this.rows.set((res.data ?? []).map((p: ProcessDefinitionListItemResponse) => ({
-              id: p.id ?? "",
-              title: p.name ?? "-",
-              subtitle: p.bpmnProcessId,
-              meta: "v" + (p.latestVersion ?? "?"),
-              status: p.status,
-              link: "/process-definitions/" + (p.id ?? "")
-            })));
-            this.loading.set(false);
-          },
-          error: () => this.loading.set(false)
-        });
-        break;
-      case "services":
-        this.serviceApi.integrationList("dev", 1, 100, undefined, id).subscribe({
-          next: res => {
-            this.rows.set((res.data ?? []).map((s: ServiceResponse) => ({
-              id: s.id ?? "",
-              title: s.displayName ?? s.name ?? "-",
-              subtitle: s.name,
-              meta: s.communicationMode,
-              status: s.connectionStatus,
-              link: "/services/" + (s.id ?? "")
-            })));
-            this.loading.set(false);
-          },
-          error: () => this.loading.set(false)
-        });
-        break;
-      case "topics":
-        this.topicApi.topicList("dev", 1, 100, undefined, id).subscribe({
-          next: res => {
-            this.rows.set((res.data ?? []).map((t: TopicResponse) => ({
-              id: t.id ?? "",
-              title: t.name ?? "-",
-              subtitle: t.description,
-              meta: (t.usedByProcessCount ?? 0) + " process",
-              link: "/topics"
-            })));
-            this.loading.set(false);
-          },
-          error: () => this.loading.set(false)
-        });
-        break;
+    private load(): void {
+        this.loading.set(true);
+        const id = this.teamId();
+        switch (this.type()) {
+            case "processes":
+                const query: ProcessDefinitionListQuery = {
+                    page: 1,
+                    pageSize: 100,
+                    ownerTeamId: id,
+                    sortBy: 'createdAt',
+                    sortDir: 'desc',
+                };
+
+                this.processApi.processDefinitionList(
+                    this.env.current(),
+                    query
+                ).subscribe({
+                    next: res => {
+                        this.rows.set((res.data ?? []).map((p: ProcessDefinitionListItemResponse) => ({
+                            id: p.id ?? "",
+                            title: p.name ?? "-",
+                            subtitle: p.bpmnProcessId,
+                            meta: "v" + (p.latestVersion ?? "?"),
+                            status: p.status,
+                            link: "/process-definitions/" + (p.id ?? "")
+                        })));
+                        this.loading.set(false);
+                    },
+                    error: () => this.loading.set(false)
+                });
+                break;
+            case "services":
+                this.serviceApi.integrationList(this.env.current(), 1, 100, undefined, id).subscribe({
+                    next: res => {
+                        this.rows.set((res.data ?? []).map((s: ServiceResponse) => ({
+                            id: s.id ?? "",
+                            title: s.displayName ?? s.name ?? "-",
+                            subtitle: s.name,
+                            meta: s.communicationMode,
+                            status: s.connectionStatus,
+                            link: "/services/" + (s.id ?? "")
+                        })));
+                        this.loading.set(false);
+                    },
+                    error: () => this.loading.set(false)
+                });
+                break;
+            case "topics":
+                this.topicApi.list(1, 100, undefined, id).subscribe({
+                    next: res => {
+                        this.rows.set((res.data ?? []).map((t: TopicResponse) => ({
+                            id: t.id ?? "",
+                            title: t.name ?? "-",
+                            subtitle: t.description,
+                            meta: (t.usedByProcessCount ?? 0) + " process",
+                            link: "/topics"
+                        })));
+                        this.loading.set(false);
+                    },
+                    error: () => this.loading.set(false)
+                });
+                break;
+        }
     }
-  }
 
-  protected statusVariant(status: string): "success" | "warning" | "danger" | "neutral" {
-    const s = (status || "").toLowerCase();
-    if (["active", "online", "running"].includes(s)) return "success";
-    if (["suspended", "offline"].includes(s)) return "warning";
-    if (["archived", "failed", "error"].includes(s)) return "danger";
-    return "neutral";
-  }
+    protected statusVariant(status: string): "success" | "warning" | "danger" | "neutral" {
+        const s = (status || "").toLowerCase();
+        if (["active", "online", "running"].includes(s)) return "success";
+        if (["suspended", "offline"].includes(s)) return "warning";
+        if (["archived", "failed", "error"].includes(s)) return "danger";
+        return "neutral";
+    }
 }

@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * REST Response DTO đại diện cho một bản ghi quy trình trên giao diện AdminUI.
+ * REST response contract của một quy trình trong danh sách.
  */
 public record ProcessDefinitionResponse(
         UUID id,
@@ -17,8 +17,10 @@ public record ProcessDefinitionResponse(
         UUID ownerTeamId,
         String ownerTeamName,
         List<String> tags,
-        int runningInstanceCount,
-        int openIncidentCount,
+        long runningInstanceCount,
+        long openIncidentCount,
         Instant createdAt,
         Instant updatedAt
-) {}
+        ) {
+
+}

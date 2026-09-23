@@ -1,5 +1,5 @@
-import { createReducer, on } from '@ngrx/store';
-import { initialWorkerListState } from '../types/worker-list.state';
+import { createReducer, on, createFeatureSelector } from '@ngrx/store';
+import { WorkerListState, initialWorkerListState } from '../types/worker-list.state';
 import { WorkerListActions } from './worker-list.action';
 
 export const workerListReducer = createReducer(
@@ -47,3 +47,5 @@ export const workerListReducer = createReducer(
     // Cleanup
     on(WorkerListActions.reset, () => ({ ...initialWorkerListState }))
 );
+
+export const selectWorkerListState = createFeatureSelector<WorkerListState>('workerList');

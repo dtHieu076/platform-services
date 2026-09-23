@@ -5,7 +5,7 @@ import com.workflowplatform.core.dashboard.application.port.in.ExportReportUseCa
 import com.workflowplatform.core.dashboard.application.view.ExportReportView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalExportReportUseCase implements ExportReportUseCase {
+public class TransactionalExportReportUseCase implements ExportReportUseCase {
     private final ExportReportUseCase delegate;
     public TransactionalExportReportUseCase(ExportReportUseCase delegate) { this.delegate = delegate; }
     @Override @Transactional public ExportReportView execute(ExportReportCommand command) { return delegate.execute(command); }

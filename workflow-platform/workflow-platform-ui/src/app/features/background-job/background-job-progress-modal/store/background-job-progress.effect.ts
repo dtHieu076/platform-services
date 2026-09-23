@@ -1,9 +1,5 @@
-import { inject, Injectable } from '@angular/core';
-import { Actions, createEffect, ofType } from '@ngrx/effects';
-import { of, timer } from 'rxjs';
-import { catchError, concatMap, map, takeUntil } from 'rxjs/operators';
-import { BackgroundJobProgressActions } from './background-job-progress.action';
-import { BackgroundJobService } from '../../../../core/api'; // ⚠️ VERIFY BE
+import { normalizeApiError } from '../../../../core/http/http-error.util';
+import { inject, Injectable } from '@angular/core'; import { Actions, createEffect, ofType } from '@ngrx/effects'; import { of, timer } from 'rxjs'; import { catchError, concatMap, map, takeUntil } from 'rxjs/operators'; import { BackgroundJobProgressActions } from './background-job-progress.action'; import { BackgroundJobService } from '../../services/background-job.service';
 import { EnvContextService } from '../../../../core/context/env-context.service';
 
 @Injectable()
@@ -19,9 +15,9 @@ export class BackgroundJobProgressEffects {
             concatMap(({ jobId }) =>
                 timer(0, 3000).pipe(
                     concatMap(() =>
-                        this.api.backgroundJobGetById(jobId).pipe(
+                        this.api.getById(jobId).pipe(
                             map(r => BackgroundJobProgressActions.pollTickSuccess({ response: r.data! })),
-                            catchError(error => of(BackgroundJobProgressActions.pollTickFailure({ error })))
+                            catchError(error => of(BackgroundJobProgressActions.pollTickFailure({ error:normalizeApiError(error)})))
                         )
                     ),
                     takeUntil(this.actions$.pipe(ofType(
@@ -50,9 +46,9 @@ export class BackgroundJobProgressEffects {
         this.actions$.pipe(
             ofType(BackgroundJobProgressActions.cancelJob),
             concatMap(({ jobId }) =>
-                this.api.backgroundJobCancel(jobId).pipe(
+                this.api.cancel(jobId).pipe(
                     map(() => BackgroundJobProgressActions.cancelJobSuccess()),
-                    catchError(error => of(BackgroundJobProgressActions.cancelJobFailure({ error })))
+                    catchError(error => of(BackgroundJobProgressActions.cancelJobFailure({ error:normalizeApiError(error)})))
                 )
             )
         )

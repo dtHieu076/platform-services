@@ -1,4 +1,4 @@
-﻿<div class="service-detail-container">
+<div class="service-detail-container">
 
   <!-- Loading state -->
   @if (status() === 'loading' && !detail()) {
@@ -14,7 +14,7 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
       <path d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
     </svg>
-    <span>{{ err?.error?.message || err?.message || 'Error occurred' }}</span>
+    <span>{{ err?.message || 'Error occurred' }}</span>
   </div>
   }
 
@@ -107,7 +107,7 @@
     </div>
     <div class="stat-card">
       <span class="stat-label">Open Incidents</span>
-      <span class="stat-value" [class.has-incident]="st.currentOpenIncidentCount > 0">
+      <span class="stat-value" [class.has-incident]="(st.currentOpenIncidentCount ?? 0) > 0">
         {{ st.currentOpenIncidentCount }}
       </span>
     </div>
@@ -192,7 +192,7 @@
           </svg>
           <span>
             Không tải được danh sách workers:
-            {{ err?.error?.message || err?.message || 'Lỗi không xác định' }}
+            {{ err?.message || 'Lỗi không xác định' }}
           </span>
         </div>
         }
@@ -301,12 +301,12 @@
           </tr>
         </thead>
         <tbody>
-          @for (cred of d.credentials; track cred.id) {
+          @for (cred of d.credentials; track cred.credentialId) {
           <tr>
             <td><code class="mono">{{ cred.clientId }}</code></td>
             <td>{{ cred.expiresAt ? (cred.expiresAt | date:'dd/MM/yyyy') : 'Never' }}</td>
             <td class="text-right">
-              <button (click)="openRevokeCredModal(cred.id)" class="btn btn-danger btn-sm">Revoke</button>
+              <button (click)="openRevokeCredModal(cred.credentialId)" class="btn btn-danger btn-sm">Revoke</button>
             </td>
           </tr>
           }

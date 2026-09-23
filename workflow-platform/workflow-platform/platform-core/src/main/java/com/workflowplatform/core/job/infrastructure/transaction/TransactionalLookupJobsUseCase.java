@@ -6,7 +6,7 @@ import com.workflowplatform.core.job.application.view.JobLookupView;
 import java.util.List;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalLookupJobsUseCase implements LookupJobsUseCase {
+public class TransactionalLookupJobsUseCase implements LookupJobsUseCase {
     private final LookupJobsUseCase delegate;
 
     public TransactionalLookupJobsUseCase(LookupJobsUseCase delegate) {

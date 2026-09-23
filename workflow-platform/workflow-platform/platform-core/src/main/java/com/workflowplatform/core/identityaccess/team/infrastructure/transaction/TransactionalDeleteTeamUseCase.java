@@ -5,7 +5,7 @@ import com.workflowplatform.core.identityaccess.team.application.port.in.DeleteT
 import java.util.Objects;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalDeleteTeamUseCase implements DeleteTeamUseCase {
+public class TransactionalDeleteTeamUseCase implements DeleteTeamUseCase {
 
     private final DeleteTeamUseCase delegate;
 

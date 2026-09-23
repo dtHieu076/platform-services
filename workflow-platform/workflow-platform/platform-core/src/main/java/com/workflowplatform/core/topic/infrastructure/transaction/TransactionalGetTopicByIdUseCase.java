@@ -5,7 +5,7 @@ import com.workflowplatform.core.topic.application.query.GetTopicByIdQuery;
 import com.workflowplatform.core.topic.application.view.TopicDetailView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalGetTopicByIdUseCase implements GetTopicByIdUseCase {
+public class TransactionalGetTopicByIdUseCase implements GetTopicByIdUseCase {
     private final GetTopicByIdUseCase delegate;
     public TransactionalGetTopicByIdUseCase(GetTopicByIdUseCase delegate) { this.delegate = delegate; }
     @Override

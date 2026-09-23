@@ -1,8 +1,5 @@
-import { Injectable, inject } from "@angular/core";
-import {
-  UserService,
-  CreateUserRequest, UpdateRolesRequest, UpdateTeamScopesRequest, UpdateUserRequest
-} from "../../../../core/api";
+import { Injectable, inject } from "@angular/core"; import { UserService } from '../../services/user.service';
+import { CreateUserRequest, UpdateRolesRequest, UpdateTeamScopesRequest, UpdateUserRequest } from '../../models/index';
 
 export interface UserFilter {
   page?: number; pageSize?: number; search?: string; teamId?: string;

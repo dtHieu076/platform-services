@@ -24,16 +24,16 @@ export const processInstanceListReducer = createReducer(
     },
   })),
 
-  on(ProcessInstanceListActions.loadListSuccess, (state, { response }) => ({
+  on(ProcessInstanceListActions.loadListSuccess, (state, { items, pagination }) => ({
     ...state,
     list: {
       ...state.list,
       status: 'succeeded' as const,
-      items: response.data || [],
-      pagination: response.pagination || null,
+      items: items,
+      pagination: pagination,
       error: null,
     },
-  })),
+  })), 
 
   on(ProcessInstanceListActions.loadListFailure, (state, { error }) => ({
     ...state,

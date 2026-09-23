@@ -1,35 +1,34 @@
-﻿import {
-  IncidentListItemResponse,
-  Pagination,
-  BackgroundJobResponse,
-} from '../../../../core/api';
+import { OperationStatus } from '../../../../share/state/operation-status';
+import { ApplicationError } from '../../../../core/http/http-error.util';
+﻿import { BackgroundJobResponse, IncidentListItemResponse } from '../../models/incident.models';
+import { Pagination } from '../../../../share/contracts/http/pagination';
 import { IncidentListFilter, IncidentStatsResponse } from '../store/incident-list.action';
 
 export interface IncidentListState {
-  status: 'idle' | 'loading' | 'succeeded' | 'failed';
+  status: OperationStatus;
   items: IncidentListItemResponse[];
   pagination: Pagination | null;
   filter: IncidentListFilter;
-  error: any | null;
+  error: ApplicationError | null;
 
   // Row-level action tracking (map by incident id)
-  rowActionStatus: Record<string, 'idle' | 'loading' | 'succeeded' | 'failed'>;
-  rowActionError: Record<string, any>;
+  rowActionStatus: Record<string, OperationStatus>;
+  rowActionError: Record<string, ApplicationError>;
 
   // Selection cho bulk action UI
   selectedIds: string[];
 
   // Bulk retry tracking
-  bulkActionStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
+  bulkActionStatus: OperationStatus;
   bulkActionResult: any | null;
-  bulkActionError: any | null;
+  bulkActionError: ApplicationError | null;
   bulkActionJobId: string | null;
   bulkActionJob: BackgroundJobResponse | null;
 
   // Stats
-  statsStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
+  statsStatus: OperationStatus;
   stats: IncidentStatsResponse | null;
-  statsError: any | null;
+  statsError: ApplicationError | null;
 }
 
 export const initialIncidentListState: IncidentListState = {

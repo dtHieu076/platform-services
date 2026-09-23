@@ -5,4 +5,4 @@ import com.workflowplatform.core.identityaccess.user.application.command.UpdateM
 import com.workflowplatform.core.identityaccess.user.application.view.UserProfileView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalUpdateMyProfileUseCase implements UpdateMyProfileUseCase { private final UpdateMyProfileUseCase delegate; public TransactionalUpdateMyProfileUseCase(UpdateMyProfileUseCase delegate) { this.delegate=delegate; } @Transactional public UserProfileView execute(UpdateMyProfileCommand command) { return delegate.execute(command); } }
+public class TransactionalUpdateMyProfileUseCase implements UpdateMyProfileUseCase { private final UpdateMyProfileUseCase delegate; public TransactionalUpdateMyProfileUseCase(UpdateMyProfileUseCase delegate) { this.delegate=delegate; } @Transactional public UserProfileView execute(UpdateMyProfileCommand command) { return delegate.execute(command); } }

@@ -9,10 +9,10 @@ export const reportsReducer = createReducer(
     processPerformanceStatus: "loading",
     processPerformanceError: null,
   })),
-  on(ReportsActions.loadProcessPerformanceSuccess, (state, { response }) => ({
+  on(ReportsActions.loadProcessPerformanceSuccess, (state, { items }) => ({
     ...state,
     processPerformanceStatus: "succeeded",
-    processPerformance: response.data || [],
+    processPerformance: items,
   })),
   on(ReportsActions.loadProcessPerformanceFailure, (state, { error }) => ({
     ...state,
@@ -24,10 +24,10 @@ export const reportsReducer = createReducer(
     servicePerformanceStatus: "loading",
     servicePerformanceError: null,
   })),
-  on(ReportsActions.loadServicePerformanceSuccess, (state, { response }) => ({
+  on(ReportsActions.loadServicePerformanceSuccess, (state, { items }) => ({
     ...state,
     servicePerformanceStatus: "succeeded",
-    servicePerformance: response.data || [],
+    servicePerformance: items,
   })),
   on(ReportsActions.loadServicePerformanceFailure, (state, { error }) => ({
     ...state,
@@ -39,10 +39,10 @@ export const reportsReducer = createReducer(
     exportStatus: "loading",
     exportError: null,
   })),
-  on(ReportsActions.exportSuccess, (state, { response }) => ({
+  on(ReportsActions.exportSuccess, (state, { result }) => ({
     ...state,
     exportStatus: "succeeded",
-    exportResult: response,
+    exportResult: result,
   })),
   on(ReportsActions.exportFailure, (state, { error }) => ({
     ...state,

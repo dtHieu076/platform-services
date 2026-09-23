@@ -1,18 +1,20 @@
-﻿import { ServiceDetailResponse, CredentialResponse, HealthCheckResponse, WorkerResponse } from '../../../../core/api';
+import { OperationStatus } from '../../../../share/state/operation-status';
+import { ApplicationError } from '../../../../core/http/http-error.util';
+﻿import { ServiceDetailResponse, CredentialResponse, HealthCheckResponse, WorkerResponse } from '../../models/index';
 
 export interface ServiceDetailState {
-  status: 'idle' | 'loading' | 'succeeded' | 'failed';
+  status: OperationStatus;
   detail: ServiceDetailResponse | null;
-  error: any | null;
-  actionStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
-  actionError: any | null;
+  error: ApplicationError | null;
+  actionStatus: OperationStatus;
+  actionError: ApplicationError | null;
   credential: CredentialResponse | null;
   healthCheckResult: HealthCheckResponse | null;
 
   // Operational lists trong state
   activeWorkers: WorkerResponse[];
-  workersStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
-  workersError: any | null;
+  workersStatus: OperationStatus;
+  workersError: ApplicationError | null;
 
   lockedJobs: any[];
   healthCheckHistory: any[];

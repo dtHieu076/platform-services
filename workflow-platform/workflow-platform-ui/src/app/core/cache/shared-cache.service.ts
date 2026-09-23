@@ -1,76 +1,168 @@
-import { Injectable, inject, signal, computed } from "@angular/core";
-import { Observable, of, tap, map } from "rxjs";
-import {
-  TeamService, TeamResponse,
-  UserService, UserResponse,
-  TopicService, TopicResponse,
-  TagsMasterResponse, ProcessDefinitionService
-} from "../api";
-import { EnvContextService } from "../context/env-context.service";
+import { computed, inject, Injectable, signal, WritableSignal } from '@angular/core';
+import { finalize, map, Observable, of, tap } from 'rxjs';
 
-interface Entry<T> { data: T[]; loadedAt: number | null; loading: boolean; }
-const empty = <T>(): Entry<T> => ({ data: [], loadedAt: null, loading: false });
+import { EnvContextService } from '../context/env-context.service';
+import { TeamResponse, UserResponse } from '../../features/user/models';
+import { TeamService } from '../../features/user/services/team.service';
+import { UserService } from '../../features/user/services/user.service';
+import { TopicResponse } from '../../features/topic/models';
+import { TopicService } from '../../features/topic/services/topic.service';
+import { TagsMasterResponse } from '../../features/process-definition/models';
+import { ProcessDefinitionService } from '../../features/process-definition/services/process-definition.service';
+
+interface Entry<T> {
+    data: T[];
+    loadedAt: number | null;
+    loading: boolean;
+}
+
+const empty = <T>(): Entry<T> => ({
+    data: [],
+    loadedAt: null,
+    loading: false,
+});
 
 /**
- * Cache tham chieu dung chung. TTL 5 phut.
- * Component picker chi can goi ensureXxx().
+ * Cache dữ liệu tham chiếu dùng chung.
+ *
+ * Dữ liệu được lưu trong 5 phút.
+ * Component hoặc Facade chỉ cần gọi phương thức ensure tương ứng.
  */
-@Injectable({ providedIn: "root" })
+@Injectable({
+    providedIn: 'root',
+})
 export class SharedCacheService {
-  private readonly teamApi = inject(TeamService);
-  private readonly userApi = inject(UserService);
-  private readonly topicApi = inject(TopicService);
-  private readonly env = inject(EnvContextService);
-  private readonly TTL = 5 * 60 * 1000;
+    private static readonly TTL_MS = 5 * 60 * 1000;
 
-  private readonly _teams = signal<Entry<TeamResponse>>(empty());
-  private readonly _users = signal<Entry<UserResponse>>(empty());
-  private readonly _topics = signal<Entry<TopicResponse>>(empty());
+    private readonly teamApi = inject(TeamService);
+    private readonly userApi = inject(UserService);
+    private readonly topicApi = inject(TopicService);
+    private readonly processDefinitionApi = inject(ProcessDefinitionService);
+    private readonly environment = inject(EnvContextService);
 
-  readonly teams = computed(() => this._teams().data);
-  readonly users = computed(() => this._users().data);
-  readonly topics = computed(() => this._topics().data);
-  readonly teamsLoading = computed(() => this._teams().loading);
-  readonly usersLoading = computed(() => this._users().loading);
-  readonly topicsLoading = computed(() => this._topics().loading);
+    private readonly teamsEntry = signal<Entry<TeamResponse>>(empty<TeamResponse>());
+    private readonly usersEntry = signal<Entry<UserResponse>>(empty<UserResponse>());
+    private readonly topicsEntry = signal<Entry<TopicResponse>>(empty<TopicResponse>());
+    private readonly tagsMasterEntry = signal<Entry<TagsMasterResponse>>(empty<TagsMasterResponse>());
 
+    readonly teams = computed<TeamResponse[]>(() => this.teamsEntry().data);
+    readonly users = computed<UserResponse[]>(() => this.usersEntry().data);
+    readonly topics = computed<TopicResponse[]>(() => this.topicsEntry().data);
+    readonly tagsMaster = computed<TagsMasterResponse[]>(() => this.tagsMasterEntry().data);
 
-  private readonly processDefApi = inject(ProcessDefinitionService);
-  private readonly _tagsMaster = signal<Entry<TagsMasterResponse>>(empty());
-  readonly tagsMaster = computed(() => this._tagsMaster().data);
+    readonly teamsLoading = computed<boolean>(() => this.teamsEntry().loading);
+    readonly usersLoading = computed<boolean>(() => this.usersEntry().loading);
+    readonly topicsLoading = computed<boolean>(() => this.topicsEntry().loading);
+    readonly tagsMasterLoading = computed<boolean>(() => this.tagsMasterEntry().loading);
 
+    ensureTeams(force = false): Observable<TeamResponse[]> {
+        return this.ensure(
+            this.teamsEntry,
+            force,
+            () => this.teamApi.teamList(1, 1000).pipe(
+                map((response) => response.data ?? []),
+            ),
+        );
+    }
 
-  ensureTagsMaster(force = false): Observable<TagsMasterResponse[]> {
-    return this.ensure(this._tagsMaster, force, () =>
-      this.processDefApi.processDefinitionListMasterTags(1, 1000, undefined).pipe(map((r: any) => r.data ?? []))
-    );
-  }
+    ensureUsers(force = false): Observable<UserResponse[]> {
+        return this.ensure(
+            this.usersEntry,
+            force,
+            () => this.userApi.userList(1, 1000).pipe(
+                map((response) => response.data ?? []),
+            ),
+        );
+    }
 
-  invalidateTagsMaster(): void {
-    this._tagsMaster.set(empty());
-  }
+    ensureTopics(force = false): Observable<TopicResponse[]> {
+        return this.ensure(
+            this.topicsEntry,
+            force,
+            () => this.topicApi.list(1, 1000).pipe(
+                map((response) => response.data ?? []),
+            ),
+        );
+    }
 
-  ensureTeams(force = false): Observable<TeamResponse[]> {
-    return this.ensure(this._teams, force, () =>
-      this.teamApi.teamList(1, 1000).pipe(map(r => r.data || [])));
-  }
-  ensureUsers(force = false): Observable<UserResponse[]> {
-    return this.ensure(this._users, force, () =>
-      this.userApi.userList(1, 1000).pipe(map(r => r.data || [])));
-  }
-  ensureTopics(force = false): Observable<TopicResponse[]> {
-    return this.ensure(this._topics, force, () =>
-      this.topicApi.topicList(this.env.current(), 1, 1000).pipe(map(r => r.data || [])));
-  }
+    ensureTagsMaster(force = false): Observable<TagsMasterResponse[]> {
+        return this.ensure(
+            this.tagsMasterEntry,
+            force,
+            () => this.processDefinitionApi
+                .processDefinitionListMasterTags(
+                    this.environment.current(),
+                    1,
+                    1000,
+                    undefined,
+                )
+                .pipe(
+                    map((response) => response.data ?? []),
+                ),
+        );
+    }
 
-  invalidateTeams(): void { this._teams.set(empty()); }
-  invalidateUsers(): void { this._users.set(empty()); }
-  invalidateTopics(): void { this._topics.set(empty()); }
+    invalidateTeams(): void {
+        this.teamsEntry.set(empty<TeamResponse>());
+    }
 
-  private ensure<T>(sig: any, force: boolean, loader: () => Observable<T[]>): Observable<T[]> {
-    const cur = sig();
-    if (!force && cur.loadedAt && Date.now() - cur.loadedAt < this.TTL) return of(cur.data);
-    sig.set({ ...cur, loading: true });
-    return loader().pipe(tap(data => sig.set({ data, loadedAt: Date.now(), loading: false })));
-  }
+    invalidateUsers(): void {
+        this.usersEntry.set(empty<UserResponse>());
+    }
+
+    invalidateTopics(): void {
+        this.topicsEntry.set(empty<TopicResponse>());
+    }
+
+    invalidateTagsMaster(): void {
+        this.tagsMasterEntry.set(empty<TagsMasterResponse>());
+    }
+
+    invalidateAll(): void {
+        this.invalidateTeams();
+        this.invalidateUsers();
+        this.invalidateTopics();
+        this.invalidateTagsMaster();
+    }
+
+    private ensure<T>(
+        entrySignal: WritableSignal<Entry<T>>,
+        force: boolean,
+        loader: () => Observable<T[]>,
+    ): Observable<T[]> {
+        const currentEntry = entrySignal();
+
+        if (
+            !force &&
+            currentEntry.loadedAt !== null &&
+            Date.now() - currentEntry.loadedAt < SharedCacheService.TTL_MS
+        ) {
+            return of(currentEntry.data);
+        }
+
+        if (!force && currentEntry.loading) {
+            return of(currentEntry.data);
+        }
+
+        entrySignal.update((entry) => ({
+            ...entry,
+            loading: true,
+        }));
+
+        return loader().pipe(
+            tap((data) => {
+                entrySignal.set({
+                    data,
+                    loadedAt: Date.now(),
+                    loading: false,
+                });
+            }),
+            finalize(() => {
+                entrySignal.update((entry) => ({
+                    ...entry,
+                    loading: false,
+                }));
+            }),
+        );
+    }
 }

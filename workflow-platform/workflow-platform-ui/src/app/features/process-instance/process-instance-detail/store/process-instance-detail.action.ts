@@ -1,9 +1,6 @@
+import { ApplicationError } from '../../../../core/http/http-error.util';
 ﻿import { createActionGroup, emptyProps, props } from '@ngrx/store';
-import {
-  ProcessInstanceDetailResponse,
-  ProcessInstanceResponse,
-} from '../../../../core/api';
-import { NormalizedApiError } from '../../../../core/http/http-error.util';
+import { ProcessInstanceDetailResponse, ProcessInstanceResponse } from '../../models';
 
 // ============================================================================
 // PAYLOAD TYPES
@@ -49,7 +46,7 @@ export const ProcessInstanceDetailActions = createActionGroup({
       includeActiveElements?: boolean;
     }>(),
     'Load Detail Success': props<{ response: ProcessInstanceDetailResponse }>(),
-    'Load Detail Failure': props<{ error: any }>(),
+    'Load Detail Failure': props<{ error: ApplicationError }>(),
 
     // US-013: Reload full detail sau khi action ghi thành công hoặc summary detect change
     'Refresh Detail': emptyProps(),
@@ -70,7 +67,7 @@ export const ProcessInstanceDetailActions = createActionGroup({
 
     'Poll Summary': props<{ id: string }>(),
     'Poll Summary Success': props<{ summary: ProcessInstanceSummary }>(),
-    'Poll Summary Failure': props<{ error: any }>(),
+    'Poll Summary Failure': props<{ error: ApplicationError }>(),
 
     // US-020/S1: chỉ trigger Refresh Detail khi status/counts thay đổi
     'Summary Detected Change': props<{ summary: ProcessInstanceSummary }>(),
@@ -83,7 +80,7 @@ export const ProcessInstanceDetailActions = createActionGroup({
     // ------------------------------------------------------------------------
     'Load BPMN': props<{ id: string }>(),
     'Load BPMN Success': props<{ xml: string }>(),
-    'Load BPMN Failure': props<{ error: NormalizedApiError }>(),
+    'Load BPMN Failure': props<{ error: ApplicationError }>(),
 
     // US-019/S4: click element trên diagram → mở Move Token Modal
     'Select BPMN Element': props<{ elementId: string; elementName?: string }>(),
@@ -93,11 +90,11 @@ export const ProcessInstanceDetailActions = createActionGroup({
     // ------------------------------------------------------------------------
     'Suspend': props<{ id: string }>(),
     'Suspend Success': props<{ response: ProcessInstanceResponse }>(),
-    'Suspend Failure': props<{ error: any }>(),
+    'Suspend Failure': props<{ error: ApplicationError }>(),
 
     'Resume': props<{ id: string }>(),
     'Resume Success': props<{ response: ProcessInstanceResponse }>(),
-    'Resume Failure': props<{ error: any }>(),
+    'Resume Failure': props<{ error: ApplicationError }>(),
 
     'Reset Suspend Resume Action': emptyProps(),
 
@@ -115,7 +112,7 @@ export const ProcessInstanceDetailActions = createActionGroup({
       confirmedInstanceId: string;
     }>(),
     'Terminate Success': props<{ response: ProcessInstanceResponse }>(),
-    'Terminate Failure': props<{ error: any }>(),
+    'Terminate Failure': props<{ error: ApplicationError }>(),
 
     'Reset Terminate Action': emptyProps(),
 
@@ -140,7 +137,7 @@ export const ProcessInstanceDetailActions = createActionGroup({
       variableType?: string;
     }>(),
     'Update Variable Success': props<{ response: { [key: string]: any } }>(),
-    'Update Variable Failure': props<{ error: any }>(),
+    'Update Variable Failure': props<{ error: ApplicationError }>(),
 
     'Reset Update Variable Action': emptyProps(),
 
@@ -157,7 +154,7 @@ export const ProcessInstanceDetailActions = createActionGroup({
     // US-018/S2 MỚI: load danh sách element hợp lệ từ BPMN để render dropdown
     'Load Movable Target Elements': props<{ id: string }>(),
     'Load Movable Target Elements Success': props<{ elements: BpmnElementOption[] }>(),
-    'Load Movable Target Elements Failure': props<{ error: any }>(),
+    'Load Movable Target Elements Failure': props<{ error: ApplicationError }>(),
 
     'Move Token': props<{
       id: string;
@@ -170,7 +167,7 @@ export const ProcessInstanceDetailActions = createActionGroup({
       confirmedInstanceId: string;
     }>(),
     'Move Token Success': props<{ response: { [key: string]: any } }>(),
-    'Move Token Failure': props<{ error: any }>(),
+    'Move Token Failure': props<{ error: ApplicationError }>(),
 
     'Reset Move Token Action': emptyProps(),
 

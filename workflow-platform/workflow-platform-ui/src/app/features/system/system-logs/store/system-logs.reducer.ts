@@ -9,12 +9,12 @@ export const systemLogsReducer = createReducer(
     status: "loading",
     error: null,
   })),
-  on(SystemLogsActions.loadListSuccess, (state, { response }) => ({
+  on(SystemLogsActions.loadListSuccess, (state, { items, pagination }) => ({
     ...state,
     status: "succeeded",
-    items: response.data || [],
-    pagination: response.pagination || null,
-  })),
+    items: items,
+    pagination: pagination,
+  })), 
   on(SystemLogsActions.loadListFailure, (state, { error }) => ({
     ...state,
     status: "failed",

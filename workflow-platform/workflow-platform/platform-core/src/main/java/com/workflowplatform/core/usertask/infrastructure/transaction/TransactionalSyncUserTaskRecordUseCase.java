@@ -5,7 +5,7 @@ import com.workflowplatform.core.usertask.application.port.in.SyncUserTaskRecord
 import com.workflowplatform.core.usertask.application.view.UserTaskDetailView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalSyncUserTaskRecordUseCase implements SyncUserTaskRecordUseCase {
+public class TransactionalSyncUserTaskRecordUseCase implements SyncUserTaskRecordUseCase {
     private final SyncUserTaskRecordUseCase delegate;
     public TransactionalSyncUserTaskRecordUseCase(SyncUserTaskRecordUseCase delegate) { this.delegate = delegate; }
     @Override @Transactional public UserTaskDetailView execute(SyncUserTaskRecordCommand command) { return delegate.execute(command); }

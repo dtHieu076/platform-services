@@ -1,3 +1,5 @@
+import { selectIncidentListState } from '../store/incident-list.reducer';
+
 ﻿import { Component, OnInit, OnDestroy, signal, computed, inject, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
@@ -6,8 +8,7 @@ import { Store } from '@ngrx/store';
 import { firstValueFrom, interval, Subscription } from 'rxjs';
 import { IncidentListActions } from '../store/incident-list.action';
 import { ConfirmDialogService } from '../../../../share/ui/confirm-dialog/confirm-dialog.service';
-import { IncidentListItemResponse } from '../../../../core/api';
-
+import { IncidentListItemResponse } from '../../models/incident.models';
 @Component({
   selector: 'app-incident-list',
   standalone: true,
@@ -20,7 +21,7 @@ export class IncidentListComponent implements OnInit, OnDestroy {
   private readonly fb = inject(FormBuilder);
   private readonly confirm = inject(ConfirmDialogService);
 
-  private readonly state = this.store.selectSignal((s: any) => s.incidentList);
+  private readonly state = this.store.selectSignal(selectIncidentListState);
 
   protected readonly items = computed<IncidentListItemResponse[]>(() => this.state()?.items || []);
   protected readonly status = computed(() => this.state()?.status || 'idle');

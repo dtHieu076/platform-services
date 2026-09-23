@@ -1,5 +1,6 @@
 package com.workflowplatform.core.systemconfig.application.usecase;
 
+import com.workflowplatform.core.auditlog.application.command.AppendAuditLogCommand;
 import com.workflowplatform.core.auditlog.application.port.in.AuditLogWriter;
 import com.workflowplatform.core.backgroundjob.application.command.CreateBackgroundJobCommand;
 import com.workflowplatform.core.backgroundjob.application.port.in.CreateBackgroundJobUseCase;
@@ -85,15 +86,10 @@ public final class RestoreSystemConfigHandler implements RestoreSystemConfigUseC
                 command.config(),
                 actorId,
                 clock.instant()));
-        audit.write(
-                environmentId,
-                "config.restore",
-                "system_config",
-                "all",
-                null,
-                null,
-                Map.of("toCreate", toCreate.size(), "toUpdate", toUpdate.size()),
-                command.reason());
+        audit.write(AppendAuditLogCommand.forUserAction(
+                environmentId, actorId, "config.restore", "system_config", "all", null,
+                null, Map.of("toCreate", toCreate.size(), "toUpdate", toUpdate.size()),
+                command.reason(), null, null));
         return new SystemConfigRestoreResult(Map.of(
                 "jobId", job.jobId(),
                 "status", job.status().value()));

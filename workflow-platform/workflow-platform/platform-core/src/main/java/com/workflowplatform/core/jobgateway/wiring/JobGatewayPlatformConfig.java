@@ -12,7 +12,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 @Configuration
 public class JobGatewayPlatformConfig {
-    @Bean Clock jobGatewayClock() { return Clock.systemUTC(); }
     @Bean RateLimitPort jobGatewayRateLimitPort() { return new RateLimitAdapter(); }
     @Bean WorkerTimePort jobGatewayWorkerTimePort(Clock jobGatewayClock) { return new SystemWorkerTimeAdapter(jobGatewayClock); }
     @Bean ActiveJobRegistryPort jobGatewayActiveJobRegistryPort() { return new NoopActiveJobRegistryAdapter(); }

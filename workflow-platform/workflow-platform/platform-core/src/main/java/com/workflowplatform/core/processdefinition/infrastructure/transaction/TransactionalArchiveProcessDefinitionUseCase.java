@@ -5,7 +5,7 @@ import com.workflowplatform.core.processdefinition.application.port.in.ArchivePr
 import com.workflowplatform.core.processdefinition.application.view.ProcessDefinitionDetailView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalArchiveProcessDefinitionUseCase implements ArchiveProcessDefinitionUseCase {
+public class TransactionalArchiveProcessDefinitionUseCase implements ArchiveProcessDefinitionUseCase {
 
     private final ArchiveProcessDefinitionUseCase delegate;
 

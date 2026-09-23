@@ -8,7 +8,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
 import { PdModalShellComponent } from '../../../share/ui/pd-modal-shell/pd-modal-shell.component';
 import { PdFormFieldComponent } from '../../../share/ui/pd-form-field/pd-form-field.component';
-import { ProcessDefinitionVersionResponse } from '../../../../../core/api';
+import { ProcessDefinitionVersionResponse } from '../../../models';
 
 export interface PdMigrateSubmit {
     readonly targetVersion: number;

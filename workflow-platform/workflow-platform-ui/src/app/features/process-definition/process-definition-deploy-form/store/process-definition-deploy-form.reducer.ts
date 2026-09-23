@@ -1,5 +1,6 @@
+import { createFeatureSelector } from '@ngrx/store';
 ﻿import { createReducer, on } from '@ngrx/store';
-import { initialProcessDefinitionDeployFormState } from '../types/process-definition-deploy-form.state';
+import { ProcessDefinitionDeployFormState, initialProcessDefinitionDeployFormState } from '../types/process-definition-deploy-form.state';
 import { ProcessDefinitionDeployFormActions } from './process-definition-deploy-form.action';
 
 export const processDefinitionDeployFormReducer = createReducer(
@@ -138,3 +139,5 @@ export const processDefinitionDeployFormReducer = createReducer(
     ...initialProcessDefinitionDeployFormState,
   })),
 );
+
+export const selectProcessDefinitionDeployFormState = createFeatureSelector<ProcessDefinitionDeployFormState>('processDefinitionDeployForm');

@@ -6,7 +6,7 @@ import com.workflowplatform.core.identityaccess.team.application.view.TeamDetail
 import java.util.Objects;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalUpdateTeamUseCase implements UpdateTeamUseCase {
+public class TransactionalUpdateTeamUseCase implements UpdateTeamUseCase {
 
     private final UpdateTeamUseCase delegate;
 

@@ -1,12 +1,10 @@
 package com.workflowplatform.core.processdefinition.application.query;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Query DTO chứa các tiêu chí lọc, phân trang và phạm vi quyền truy cập (Team Scope).
- */
 public record ListProcessDefinitionsQuery(
         UUID environmentId,
         int page,
@@ -14,14 +12,47 @@ public record ListProcessDefinitionsQuery(
         String search,
         UUID ownerTeamId,
         String status,
-        Set<UUID> scopeTeamIds
-) {
+        List<String> tags,
+        String sortBy,
+        String sortDir,
+        Set<UUID> scopeTeamIds,
+        boolean platformAdmin
+        ) {
+
     public ListProcessDefinitionsQuery {
-        Objects.requireNonNull(environmentId, "environmentId is required");
-        page = Math.max(1, page);
-        pageSize = pageSize <= 0 ? 20 : Math.min(pageSize, 100);
-        search = (search == null || search.isBlank()) ? null : search.trim();
-        status = (status == null || status.isBlank()) ? null : status.trim().toLowerCase();
-        scopeTeamIds = scopeTeamIds == null ? Set.of() : Set.copyOf(scopeTeamIds);
+        Objects.requireNonNull(
+                environmentId,
+                "environmentId is required"
+        );
+
+        if (page < 1) {
+            throw new IllegalArgumentException(
+                    "page must be greater than or equal to 1"
+            );
+        }
+
+        if (pageSize < 1 || pageSize > 100) {
+            throw new IllegalArgumentException(
+                    "pageSize must be between 1 and 100"
+            );
+        }
+
+        tags = tags == null
+                ? List.of()
+                : List.copyOf(tags);
+
+        scopeTeamIds = scopeTeamIds == null
+                ? Set.of()
+                : Set.copyOf(scopeTeamIds);
+
+        sortBy = Objects.requireNonNull(
+                sortBy,
+                "sortBy is required"
+        );
+
+        sortDir = Objects.requireNonNull(
+                sortDir,
+                "sortDir is required"
+        );
     }
 }

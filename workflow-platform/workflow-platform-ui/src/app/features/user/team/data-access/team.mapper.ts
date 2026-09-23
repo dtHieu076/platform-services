@@ -1,4 +1,4 @@
-import { TeamResponse, CreateTeamRequest, UpdateTeamRequest } from "../../../../core/api";
+import { TeamResponse, CreateTeamRequest, UpdateTeamRequest } from '../../models/index';
 import { Team, CreateTeamDto, UpdateTeamDto } from "./team.model";
 
 /**

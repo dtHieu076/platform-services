@@ -1,3 +1,4 @@
+import { createFeatureSelector } from '@ngrx/store';
 ﻿import { createReducer, on } from '@ngrx/store';
 import { IncidentListState, initialIncidentListState } from '../types/incident-list.state';
 import { IncidentListActions } from './incident-list.action';
@@ -12,12 +13,12 @@ export const incidentListReducer = createReducer(
     error: null,
     filter: { ...state.filter, ...filter },
   })),
-  on(IncidentListActions.loadListSuccess, (state, { response }) => ({
+  on(IncidentListActions.loadListSuccess, (state, { items, pagination }) => ({
     ...state,
     status: 'succeeded' as const,
-    items: response.data || [],
-    pagination: response.pagination || null,
-  })),
+    items: items,
+    pagination: pagination,
+  })), 
   on(IncidentListActions.loadListFailure, (state, { error }) => ({
     ...state,
     status: 'failed' as const,
@@ -51,11 +52,14 @@ export const incidentListReducer = createReducer(
   })),
 
   // Quick retry
-  on(IncidentListActions.quickRetry, (state, { id }) => ({
-    ...state,
-    rowActionStatus: { ...state.rowActionStatus, [id]: 'loading' as const },
-    rowActionError: { ...state.rowActionError, [id]: null },
-  })),
+  on(IncidentListActions.quickRetry, (state, { id }) => {
+    const { [id]: _removedError, ...rowActionError } = state.rowActionError;
+    return {
+      ...state,
+      rowActionStatus: { ...state.rowActionStatus, [id]: 'loading' as const },
+      rowActionError,
+    };
+  }),
   on(IncidentListActions.quickRetrySuccess, (state, { id }) => ({
     ...state,
     rowActionStatus: { ...state.rowActionStatus, [id]: 'succeeded' as const },
@@ -67,11 +71,14 @@ export const incidentListReducer = createReducer(
   })),
 
   // Quick resolve
-  on(IncidentListActions.quickResolve, (state, { id }) => ({
-    ...state,
-    rowActionStatus: { ...state.rowActionStatus, [id]: 'loading' as const },
-    rowActionError: { ...state.rowActionError, [id]: null },
-  })),
+  on(IncidentListActions.quickResolve, (state, { id }) => {
+    const { [id]: _removedError, ...rowActionError } = state.rowActionError;
+    return {
+      ...state,
+      rowActionStatus: { ...state.rowActionStatus, [id]: 'loading' as const },
+      rowActionError,
+    };
+  }),
   on(IncidentListActions.quickResolveSuccess, (state, { id, response }) => ({
     ...state,
     rowActionStatus: { ...state.rowActionStatus, [id]: 'succeeded' as const },
@@ -178,3 +185,5 @@ export const incidentListReducer = createReducer(
   })),
   on(IncidentListActions.reset, () => ({ ...initialIncidentListState })),
 );
+
+export const selectIncidentListState = createFeatureSelector<IncidentListState>('incidentList');

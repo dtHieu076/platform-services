@@ -1,6 +1,4 @@
-import { Injectable, inject, signal, computed } from "@angular/core";
-import { Observable, tap, map, catchError, throwError, finalize } from "rxjs";
-import { TeamService } from "../../../../core/api";
+import { Injectable, inject, signal, computed } from "@angular/core"; import { Observable, tap, map, catchError, throwError, finalize } from "rxjs"; import { TeamService } from '../../services/team.service';
 import { Team, CreateTeamDto, UpdateTeamDto, TeamFilter } from "./team.model";
 import { TeamMapper } from "./team.mapper";
 import { SharedCacheService } from "../../../../core/cache/shared-cache.service";

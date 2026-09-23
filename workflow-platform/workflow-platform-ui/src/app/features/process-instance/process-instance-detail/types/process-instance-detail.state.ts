@@ -1,6 +1,6 @@
-﻿import {
-  ProcessInstanceDetailResponse,
-} from '../../../../core/api';
+import { OperationStatus } from '../../../../share/state/operation-status';
+import { ApplicationError } from '../../../../core/http/http-error.util';
+﻿import { ProcessInstanceDetailResponse } from '../../models';
 import {
   ProcessInstanceDetailTab,
   ProcessInstanceSummary,
@@ -13,9 +13,9 @@ import {
 
 /** US-013: Load & Refresh Detail */
 export interface DetailLoadState {
-  status: 'idle' | 'loading' | 'succeeded' | 'failed';
+  status: OperationStatus;
   detail: ProcessInstanceDetailResponse | null;
-  error: any | null;
+  error: ApplicationError | null;
   currentId: string | null;
   // Ghi nhớ lựa chọn include cho Refresh Detail dùng lại
   includeVariables: boolean;
@@ -27,15 +27,15 @@ export interface SummaryPollingState {
   polling: boolean;
   intervalMs: number;
   lastSummary: ProcessInstanceSummary | null;
-  lastError: any | null;
+  lastError: ApplicationError | null;
   tabHidden: boolean;
 }
 
 /** US-019 MR: BPMN Diagram */
 export interface BpmnDiagramState {
-  status: 'idle' | 'loading' | 'succeeded' | 'failed';
+  status: OperationStatus;
   xml: string | null;
-  error: any | null;
+  error: ApplicationError | null;
   // US-019/S4: element được chọn/hover trên diagram
   selectedElementId: string | null;
   selectedElementName: string | null;
@@ -43,16 +43,16 @@ export interface BpmnDiagramState {
 
 /** US-014: Suspend / Resume — chia sẻ chung 1 slot action */
 export interface SuspendResumeUiState {
-  actionStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
-  actionError: any | null;
+  actionStatus: OperationStatus;
+  actionError: ApplicationError | null;
   lastAction: 'suspend' | 'resume' | null;
 }
 
 /** US-015: Terminate */
 export interface TerminateUiState {
   modalOpen: boolean;
-  actionStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
-  actionError: any | null;
+  actionStatus: OperationStatus;
+  actionError: ApplicationError | null;
 }
 
 /** US-017: Update Variable */
@@ -63,8 +63,8 @@ export interface UpdateVariableUiState {
   prefillScopeElementInstanceKey: number | null;
   prefillVariableType: string | null;
 
-  actionStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
-  actionError: any | null;
+  actionStatus: OperationStatus;
+  actionError: ApplicationError | null;
 }
 
 /** US-018: Move Token */
@@ -77,11 +77,11 @@ export interface MoveTokenUiState {
 
   // US-018/S2 MỚI: dropdown target elements
   targetElements: BpmnElementOption[];
-  targetElementsStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
-  targetElementsError: any | null;
+  targetElementsStatus: OperationStatus;
+  targetElementsError: ApplicationError | null;
 
-  actionStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
-  actionError: any | null;
+  actionStatus: OperationStatus;
+  actionError: ApplicationError | null;
 }
 
 // ============================================================================

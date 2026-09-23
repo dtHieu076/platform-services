@@ -6,8 +6,45 @@ import com.workflowplatform.core.processdefinition.interfaces.rest.request.*;
 import com.workflowplatform.core.processdefinition.interfaces.rest.response.*;
 
 import java.util.UUID;
+import com.workflowplatform.core.shared.application.error.BusinessException;
+import com.workflowplatform.core.shared.application.error.ErrorCode;
+import com.workflowplatform.core.processdefinition.application.query.ListProcessDefinitionsQuery;
+import com.workflowplatform.core.processdefinition.application.view.ProcessDefinitionPageView;
+import com.workflowplatform.core.processdefinition.application.view.ProcessDefinitionView;
+import com.workflowplatform.core.processdefinition.interfaces.rest.request.ListProcessDefinitionsRequest;
+import com.workflowplatform.core.processdefinition.interfaces.rest.response.ProcessDefinitionResponse;
+import com.workflowplatform.core.shared.application.security.ActorPrincipal;
+import com.workflowplatform.core.shared.interfaces.rest.response.PageResponse;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
 
 public final class ProcessDefinitionRestMapper {
+
+    private static final int DEFAULT_PAGE = 1;
+    private static final int DEFAULT_PAGE_SIZE = 20;
+    private static final int MAX_PAGE_SIZE = 100;
+
+    private static final Set<String> ALLOWED_STATUSES = Set.of(
+            "active",
+            "suspended",
+            "archived"
+    );
+
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
+            "name",
+            "status",
+            "latestVersion",
+            "createdAt",
+            "updatedAt"
+    );
+
+    private static final Set<String> ALLOWED_SORT_DIRECTIONS = Set.of(
+            "asc",
+            "desc"
+    );
 
     public DeployProcessDefinitionCommand toCommand(
             UUID environmentId,
@@ -62,23 +99,6 @@ public final class ProcessDefinitionRestMapper {
         return new ValidateBpmnResponse(v.valid(), v.bpmnProcessId(), v.errors(), v.warnings());
     }
 
-    public ProcessDefinitionResponse toResponse(ProcessDefinitionView v) {
-        return new ProcessDefinitionResponse(
-                v.id(),
-                v.bpmnProcessId(),
-                v.name(),
-                v.description(),
-                v.status(),
-                v.latestVersion(),
-                v.ownerTeamId(),
-                v.ownerTeamName(),
-                v.tags(),
-                v.runningInstanceCount(),
-                v.openIncidentCount(),
-                v.createdAt(),
-                v.updatedAt());
-    }
-
     public ProcessDefinitionVersionResponse toResponse(ProcessDefinitionVersionView v) {
         return new ProcessDefinitionVersionResponse(
                 v.versionNumber(),
@@ -110,12 +130,20 @@ public final class ProcessDefinitionRestMapper {
                 v.updatedAt());
     }
 
-    public ProcessDefinitionPageResponse toResponse(ProcessDefinitionPageView v) {
-        return new ProcessDefinitionPageResponse(
-                v.items().stream().map(this::toResponse).toList(),
-                v.totalItems(),
-                v.page(),
-                v.pageSize());
+    public PageResponse<ProcessDefinitionResponse> toPageResponse(
+            ProcessDefinitionPageView view
+    ) {
+        Objects.requireNonNull(view, "view is required");
+
+        return PageResponse.of(
+                view.items()
+                        .stream()
+                        .map(this::toResponse)
+                        .toList(),
+                view.page(),
+                view.pageSize(),
+                view.totalItems()
+        );
     }
 
     public ProcessDefinitionLookupResponse toResponse(ProcessDefinitionLookupView v) {
@@ -125,5 +153,174 @@ public final class ProcessDefinitionRestMapper {
                 v.processName(),
                 v.latestVersion(),
                 v.ownerTeamName());
+    }
+
+    public ListProcessDefinitionsQuery toQuery(
+            UUID environmentId,
+            ListProcessDefinitionsRequest request,
+            ActorPrincipal actor
+    ) {
+        Objects.requireNonNull(
+                environmentId,
+                "environmentId is required"
+        );
+
+        Objects.requireNonNull(
+                request,
+                "request is required"
+        );
+
+        Objects.requireNonNull(
+                actor,
+                "actor is required"
+        );
+
+        int page = request.page() == null
+                ? DEFAULT_PAGE
+                : request.page();
+
+        int pageSize = request.pageSize() == null
+                ? DEFAULT_PAGE_SIZE
+                : request.pageSize();
+
+        if (page < 1) {
+            throw validationError(
+                    "page must be greater than or equal to 1"
+            );
+        }
+
+        if (pageSize < 1 || pageSize > MAX_PAGE_SIZE) {
+            throw validationError(
+                    "pageSize must be between 1 and "
+                    + MAX_PAGE_SIZE
+            );
+        }
+
+        String search = normalizeNullable(
+                request.search()
+        );
+
+        String status = normalizeLowerCase(
+                request.status()
+        );
+
+        if (status != null
+                && !ALLOWED_STATUSES.contains(status)) {
+            throw validationError(
+                    "status must be one of: "
+                    + "active, suspended, archived"
+            );
+        }
+
+        String sortBy = normalizeOrDefault(
+                request.sortBy(),
+                "createdAt"
+        );
+
+        if (!ALLOWED_SORT_FIELDS.contains(sortBy)) {
+            throw validationError(
+                    "sortBy must be one of: "
+                    + "name, status, latestVersion, "
+                    + "createdAt, updatedAt"
+            );
+        }
+
+        String sortDir = normalizeOrDefault(
+                request.sortDir(),
+                "desc"
+        ).toLowerCase(Locale.ROOT);
+
+        if (!ALLOWED_SORT_DIRECTIONS.contains(sortDir)) {
+            throw validationError(
+                    "sortDir must be asc or desc"
+            );
+        }
+
+        return new ListProcessDefinitionsQuery(
+                environmentId,
+                page,
+                pageSize,
+                search,
+                request.ownerTeamId(),
+                status,
+                normalizeTags(request.tags()),
+                sortBy,
+                sortDir,
+                actor.teamScopeIds(),
+                actor.isPlatformAdmin()
+        );
+    }
+
+    public ProcessDefinitionResponse toResponse(
+            ProcessDefinitionView view
+    ) {
+        Objects.requireNonNull(view, "view is required");
+
+        return new ProcessDefinitionResponse(
+                view.id(),
+                view.bpmnProcessId(),
+                view.name(),
+                view.description(),
+                view.status(),
+                view.latestVersion(),
+                view.ownerTeamId(),
+                view.ownerTeamName(),
+                view.tags() == null
+                ? List.of()
+                : List.copyOf(view.tags()),
+                view.runningInstanceCount(),
+                view.openIncidentCount(),
+                view.createdAt(),
+                view.updatedAt()
+        );
+    }
+
+    private String normalizeNullable(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+
+        return value.trim();
+    }
+
+    private String normalizeOrDefault(
+            String value,
+            String defaultValue
+    ) {
+        String normalized = normalizeNullable(value);
+        return normalized == null
+                ? defaultValue
+                : normalized;
+    }
+
+    private List<String> normalizeTags(List<String> tags) {
+        if (tags == null || tags.isEmpty()) {
+            return List.of();
+        }
+
+        return tags.stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(tag -> !tag.isBlank())
+                .map(tag -> tag.toLowerCase(Locale.ROOT))
+                .distinct()
+                .toList();
+    }
+
+    private String normalizeLowerCase(String value) {
+        String normalized = normalizeNullable(value);
+
+        return normalized == null
+                ? null
+                : normalized.toLowerCase(Locale.ROOT);
+    }
+
+    private BusinessException validationError(
+            String message
+    ) {
+        return BusinessException.of(
+                ErrorCode.VALIDATION_ERROR,
+                message
+        );
     }
 }

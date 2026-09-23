@@ -6,7 +6,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.util.UUID;
 
-public final class TransactionalDownloadBackgroundJobLogUseCase implements DownloadBackgroundJobLogUseCase {
+public class TransactionalDownloadBackgroundJobLogUseCase implements DownloadBackgroundJobLogUseCase {
     private final DownloadBackgroundJobLogUseCase delegate;
     public TransactionalDownloadBackgroundJobLogUseCase(DownloadBackgroundJobLogUseCase delegate) { this.delegate = delegate; }
     @Transactional(readOnly = true)

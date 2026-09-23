@@ -1,26 +1,25 @@
-﻿import {
-  AlertRuleResponse,
-  NotificationChannelResponse,
-  Pagination
-} from "../../../../core/api";
+import { OperationStatus } from '../../../../share/state/operation-status';
+import { ApplicationError } from '../../../../core/http/http-error.util';
+﻿import { AlertRuleResponse, NotificationChannelResponse } from '../models';
+import {Pagination} from '../../../../share/contracts/http';
 
 export interface AlertingSettingsState {
   // Alert Rules
-  alertRulesStatus: "idle" | "loading" | "succeeded" | "failed";
+  alertRulesStatus: OperationStatus;
   alertRules: AlertRuleResponse[];
   alertRulesPagination: Pagination | null;
-  alertRulesError: any | null;
+  alertRulesError: ApplicationError | null;
 
   // Notification Channels
-  channelsStatus: "idle" | "loading" | "succeeded" | "failed";
+  channelsStatus: OperationStatus;
   notificationChannels: NotificationChannelResponse[];
   channelsPagination: Pagination | null;
-  channelsError: any | null;
+  channelsError: ApplicationError | null;
 
   // Test
-  testStatus: "idle" | "loading" | "succeeded" | "failed";
+  testStatus: OperationStatus;
   testResult: any | null;
-  testError: any | null;
+  testError: ApplicationError | null;
 }
 
 export const initialAlertingSettingsState: AlertingSettingsState = {

@@ -9,8 +9,8 @@ import com.workflowplatform.core.identityaccess.authentication.application.port.
 import com.workflowplatform.core.identityaccess.authentication.application.port.in.GetRevokedTokenStatusUseCase;
 import com.workflowplatform.core.identityaccess.authentication.application.port.in.GetSsoConfigurationUseCase;
 import com.workflowplatform.core.identityaccess.authentication.application.port.in.LocalLoginUseCase;
-import com.workflowplatform.core.identityaccess.authentication.application.port.in.LogoutUseCase;
-import com.workflowplatform.core.identityaccess.authentication.application.port.in.RefreshAuthenticationTokenUseCase;
+import com.workflowplatform.core.identityaccess.authentication.application.port.in.LogoutAuthenticationSessionUseCase;
+import com.workflowplatform.core.identityaccess.authentication.application.port.in.RefreshAuthenticationSessionUseCase;
 import com.workflowplatform.core.identityaccess.authentication.application.port.in.StartSsoAuthorizeUseCase;
 import com.workflowplatform.core.identityaccess.authentication.application.port.in.TestSsoConnectionUseCase;
 import com.workflowplatform.core.identityaccess.authentication.application.port.out.AuthenticationAccountRepositoryPort;
@@ -22,6 +22,8 @@ import com.workflowplatform.core.identityaccess.authentication.application.port.
 import com.workflowplatform.core.identityaccess.authentication.application.port.out.AuthenticationTokenParserPort;
 import com.workflowplatform.core.identityaccess.authentication.application.port.out.LoginFailureRepositoryPort;
 import com.workflowplatform.core.identityaccess.authentication.application.port.out.PkceGeneratorPort;
+import com.workflowplatform.core.identityaccess.authentication.application.port.out.RefreshTokenGeneratorPort;
+import com.workflowplatform.core.identityaccess.authentication.application.port.out.RefreshTokenRepositoryPort;
 import com.workflowplatform.core.identityaccess.authentication.application.port.out.RevokedTokenRepositoryPort;
 import com.workflowplatform.core.identityaccess.authentication.application.port.out.SsoConfigurationRepositoryPort;
 import com.workflowplatform.core.identityaccess.authentication.application.port.out.SsoDiscoveryPort;
@@ -36,30 +38,30 @@ import com.workflowplatform.core.identityaccess.authentication.application.useca
 import com.workflowplatform.core.identityaccess.authentication.application.usecase.GetRevokedTokenStatusHandler;
 import com.workflowplatform.core.identityaccess.authentication.application.usecase.GetSsoConfigurationHandler;
 import com.workflowplatform.core.identityaccess.authentication.application.usecase.LocalLoginHandler;
-import com.workflowplatform.core.identityaccess.authentication.application.usecase.LogoutHandler;
-import com.workflowplatform.core.identityaccess.authentication.application.usecase.RefreshAuthenticationTokenHandler;
+import com.workflowplatform.core.identityaccess.authentication.application.usecase.LogoutAuthenticationSessionHandler;
+import com.workflowplatform.core.identityaccess.authentication.application.usecase.RefreshAuthenticationSessionHandler;
 import com.workflowplatform.core.identityaccess.authentication.application.usecase.StartSsoAuthorizeHandler;
 import com.workflowplatform.core.identityaccess.authentication.application.usecase.TestSsoConnectionHandler;
 import com.workflowplatform.core.identityaccess.authentication.domain.policy.BruteForceProtectionPolicy;
 import com.workflowplatform.core.identityaccess.authentication.domain.policy.DisabledAccountPolicy;
 import com.workflowplatform.core.identityaccess.authentication.domain.policy.LocalLoginPolicy;
-import com.workflowplatform.core.identityaccess.authentication.domain.policy.LogoutPolicy;
 import com.workflowplatform.core.identityaccess.authentication.domain.policy.SsoAuthorizePolicy;
 import com.workflowplatform.core.identityaccess.authentication.domain.policy.SsoAutoProvisioningPolicy;
 import com.workflowplatform.core.identityaccess.authentication.domain.policy.SsoCallbackPolicy;
 import com.workflowplatform.core.identityaccess.authentication.domain.policy.SsoConfigurationPolicy;
-import com.workflowplatform.core.identityaccess.authentication.domain.policy.TokenRefreshPolicy;
+import com.workflowplatform.core.identityaccess.authentication.infrastructure.config.AuthenticationSessionProperties;
 import com.workflowplatform.core.identityaccess.authentication.infrastructure.transaction.TransactionalCleanupExpiredAuthenticationStateUseCase;
 import com.workflowplatform.core.identityaccess.authentication.infrastructure.transaction.TransactionalCompleteSsoCallbackUseCase;
 import com.workflowplatform.core.identityaccess.authentication.infrastructure.transaction.TransactionalConfigureSsoUseCase;
 import com.workflowplatform.core.identityaccess.authentication.infrastructure.transaction.TransactionalDisableSsoUseCase;
 import com.workflowplatform.core.identityaccess.authentication.infrastructure.transaction.TransactionalLocalLoginUseCase;
-import com.workflowplatform.core.identityaccess.authentication.infrastructure.transaction.TransactionalLogoutUseCase;
-import com.workflowplatform.core.identityaccess.authentication.infrastructure.transaction.TransactionalRefreshAuthenticationTokenUseCase;
+import com.workflowplatform.core.identityaccess.authentication.infrastructure.transaction.TransactionalLogoutAuthenticationSessionUseCase;
+import com.workflowplatform.core.identityaccess.authentication.infrastructure.transaction.TransactionalRefreshAuthenticationSessionUseCase;
 import com.workflowplatform.core.identityaccess.authentication.infrastructure.transaction.TransactionalStartSsoAuthorizeUseCase;
+import com.workflowplatform.core.identityaccess.authentication.infrastructure.web.cookie.RefreshTokenCookieFactory;
 import com.workflowplatform.core.identityaccess.authentication.interfaces.rest.mapper.AuthenticationRestMapper;
+import com.workflowplatform.core.identityaccess.authentication.interfaces.rest.mapper.AuthenticationSessionRestMapper;
 import com.workflowplatform.core.identityaccess.authentication.interfaces.rest.mapper.SsoRestMapper;
-import com.workflowplatform.core.identityaccess.authentication.interfaces.rest.mapper.TokenRestMapper;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -78,7 +80,11 @@ public class AuthenticationTransactionConfig {
             BruteForceProtectionPolicy bruteForcePolicy,
             DisabledAccountPolicy disabledPolicy,
             LocalLoginPolicy loginPolicy,
-            AuthenticationViewMapper mapper) {
+            AuthenticationViewMapper mapper,
+            RefreshTokenRepositoryPort refreshTokens,
+            RefreshTokenGeneratorPort refreshTokenGenerator,
+            AuthenticationSessionProperties sessionProperties) {
+
         return new TransactionalLocalLoginUseCase(
                 new LocalLoginHandler(
                         accounts,
@@ -91,97 +97,125 @@ public class AuthenticationTransactionConfig {
                         bruteForcePolicy,
                         disabledPolicy,
                         loginPolicy,
-                        mapper));
+                        mapper,
+                        refreshTokens,
+                        refreshTokenGenerator,
+                        sessionProperties));
     }
 
     @Bean
-    public RefreshAuthenticationTokenUseCase refreshAuthenticationTokenUseCase(
-            AuthenticationTokenParserPort parser,
-            RevokedTokenRepositoryPort revokedTokens,
+    public RefreshAuthenticationSessionUseCase refreshAuthenticationSessionUseCase(
+            RefreshTokenRepositoryPort refreshTokens,
+            RefreshTokenGeneratorPort refreshTokenGenerator,
             AuthenticationAccountRepositoryPort accounts,
             AuthenticationAuthorizationPort authorization,
-            AuthenticationTokenIssuerPort issuer,
-            AuthenticationAuditPort audit,
+            AuthenticationTokenIssuerPort tokenIssuer,
             AuthenticationClockPort clock,
-            TokenRefreshPolicy refreshPolicy,
-            DisabledAccountPolicy disabledPolicy) {
-        return new TransactionalRefreshAuthenticationTokenUseCase(
-                new RefreshAuthenticationTokenHandler(
-                        parser,
-                        revokedTokens,
-                        accounts,
-                        authorization,
-                        issuer,
-                        audit,
-                        clock,
-                        refreshPolicy,
-                        disabledPolicy));
+            AuthenticationSessionProperties sessionProperties,
+            AuthenticationAuditPort audit) {
+
+        RefreshAuthenticationSessionUseCase handler = new RefreshAuthenticationSessionHandler(
+                refreshTokens,
+                refreshTokenGenerator,
+                accounts,
+                authorization,
+                tokenIssuer,
+                clock,
+                sessionProperties,
+                audit);
+
+        return new TransactionalRefreshAuthenticationSessionUseCase(handler);
     }
 
     @Bean
-    public LogoutUseCase logoutUseCase(
-            AuthenticationTokenParserPort parser,
+    public LogoutAuthenticationSessionUseCase logoutAuthenticationSessionUseCase(
+            RefreshTokenRepositoryPort refreshTokens,
+            RefreshTokenGeneratorPort refreshTokenGenerator,
+            AuthenticationTokenParserPort tokenParser,
             RevokedTokenRepositoryPort revokedTokens,
-            AuthenticationAuditPort audit,
             AuthenticationClockPort clock,
-            LogoutPolicy logoutPolicy) {
-        return new TransactionalLogoutUseCase(
-                new LogoutHandler(
-                        parser,
-                        revokedTokens,
-                        audit,
-                        clock,
-                        logoutPolicy));
+            AuthenticationAuditPort audit) {
+
+        LogoutAuthenticationSessionUseCase handler = new LogoutAuthenticationSessionHandler(
+                refreshTokens,
+                refreshTokenGenerator,
+                tokenParser,
+                revokedTokens,
+                clock,
+                audit);
+
+        return new TransactionalLogoutAuthenticationSessionUseCase(handler);
     }
 
     @Bean
     public GetSsoConfigurationUseCase getSsoConfigurationUseCase(
-            SsoConfigurationRepositoryPort repo) {
-        return new GetSsoConfigurationHandler(repo);
+            SsoConfigurationRepositoryPort repository) {
+
+        return new GetSsoConfigurationHandler(repository);
     }
 
     @Bean
     public ConfigureSsoUseCase configureSsoUseCase(
-            SsoConfigurationRepositoryPort repo,
+            SsoConfigurationRepositoryPort repository,
             AuthenticationAuditPort audit,
             AuthenticationClockPort clock,
             SsoConfigurationPolicy policy,
             SsoConfigurationViewMapper mapper) {
+
         return new TransactionalConfigureSsoUseCase(
-                new ConfigureSsoHandler(repo, audit, clock, policy, mapper));
+                new ConfigureSsoHandler(
+                        repository,
+                        audit,
+                        clock,
+                        policy,
+                        mapper));
     }
 
     @Bean
     public DisableSsoUseCase disableSsoUseCase(
-            SsoConfigurationRepositoryPort repo,
+            SsoConfigurationRepositoryPort repository,
             AuthenticationAuditPort audit,
             AuthenticationClockPort clock,
             SsoConfigurationViewMapper mapper) {
+
         return new TransactionalDisableSsoUseCase(
-                new DisableSsoHandler(repo, audit, clock, mapper));
+                new DisableSsoHandler(
+                        repository,
+                        audit,
+                        clock,
+                        mapper));
     }
 
     @Bean
     public TestSsoConnectionUseCase testSsoConnectionUseCase(
             SsoDiscoveryPort discovery,
             AuthenticationAuditPort audit) {
-        return new TestSsoConnectionHandler(discovery, audit);
+
+        return new TestSsoConnectionHandler(
+                discovery,
+                audit);
     }
 
     @Bean
     public StartSsoAuthorizeUseCase startSsoAuthorizeUseCase(
-            SsoConfigurationRepositoryPort configRepo,
+            SsoConfigurationRepositoryPort configurationRepository,
             SsoLoginStateRepositoryPort states,
             PkceGeneratorPort pkce,
             AuthenticationClockPort clock,
             SsoAuthorizePolicy policy) {
+
         return new TransactionalStartSsoAuthorizeUseCase(
-                new StartSsoAuthorizeHandler(configRepo, states, pkce, clock, policy));
+                new StartSsoAuthorizeHandler(
+                        configurationRepository,
+                        states,
+                        pkce,
+                        clock,
+                        policy));
     }
 
     @Bean
     public CompleteSsoCallbackUseCase completeSsoCallbackUseCase(
-            SsoConfigurationRepositoryPort configRepo,
+            SsoConfigurationRepositoryPort configurationRepository,
             SsoLoginStateRepositoryPort states,
             SsoTokenExchangePort exchange,
             SsoIdTokenVerifierPort verifier,
@@ -192,9 +226,10 @@ public class AuthenticationTransactionConfig {
             AuthenticationClockPort clock,
             SsoCallbackPolicy callbackPolicy,
             SsoAutoProvisioningPolicy provisioningPolicy) {
+
         return new TransactionalCompleteSsoCallbackUseCase(
                 new CompleteSsoCallbackHandler(
-                        configRepo,
+                        configurationRepository,
                         states,
                         exchange,
                         verifier,
@@ -211,7 +246,10 @@ public class AuthenticationTransactionConfig {
     public GetRevokedTokenStatusUseCase getRevokedTokenStatusUseCase(
             AuthenticationTokenParserPort parser,
             RevokedTokenRepositoryPort revokedTokens) {
-        return new GetRevokedTokenStatusHandler(parser, revokedTokens);
+
+        return new GetRevokedTokenStatusHandler(
+                parser,
+                revokedTokens);
     }
 
     @Bean
@@ -219,8 +257,12 @@ public class AuthenticationTransactionConfig {
             RevokedTokenRepositoryPort revokedTokens,
             SsoLoginStateRepositoryPort states,
             LoginFailureRepositoryPort failures) {
+
         return new TransactionalCleanupExpiredAuthenticationStateUseCase(
-                new CleanupExpiredAuthenticationStateHandler(revokedTokens, states, failures));
+                new CleanupExpiredAuthenticationStateHandler(
+                        revokedTokens,
+                        states,
+                        failures));
     }
 
     @Bean
@@ -229,12 +271,19 @@ public class AuthenticationTransactionConfig {
     }
 
     @Bean
-    public TokenRestMapper tokenRestMapper() {
-        return new TokenRestMapper();
+    public SsoRestMapper ssoRestMapper() {
+        return new SsoRestMapper();
     }
 
     @Bean
-    public SsoRestMapper ssoRestMapper() {
-        return new SsoRestMapper();
+    public AuthenticationSessionRestMapper authenticationSessionRestMapper() {
+        return new AuthenticationSessionRestMapper();
+    }
+
+    @Bean
+    public RefreshTokenCookieFactory refreshTokenCookieFactory(
+            AuthenticationSessionProperties properties) {
+
+        return new RefreshTokenCookieFactory(properties);
     }
 }

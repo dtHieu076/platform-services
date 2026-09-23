@@ -1,7 +1,7 @@
-﻿import {
-  ProcessInstanceListItemResponse,
-  Pagination,
-} from '../../../../core/api';
+import { OperationStatus } from '../../../../share/state/operation-status';
+import { ApplicationError } from '../../../../core/http/http-error.util';
+﻿import { ProcessInstanceListItemResponse } from '../../models';
+import {Pagination} from '../../../../share/contracts/http';
 import {
   ProcessInstanceListFilter,
   ProcessDefinitionOption,
@@ -15,10 +15,10 @@ import {
 
 /** Trạng thái tải danh sách chính (US-012) */
 export interface ListLoadState {
-  status: 'idle' | 'loading' | 'succeeded' | 'failed';
+  status: OperationStatus;
   items: ProcessInstanceListItemResponse[];
   pagination: Pagination | null;
-  error: any | null;
+  error: ApplicationError | null;
 }
 
 /** Điều khiển pagination & sort ở FE (US-012/S1, S7) */
@@ -33,25 +33,25 @@ export interface ListControls {
 export interface ListLookupState {
   // US-011 MỚI + US-012: autocomplete processKey
   processDefinitions: ProcessDefinitionOption[];
-  processDefinitionsStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
-  processDefinitionsError: any | null;
+  processDefinitionsStatus: OperationStatus;
+  processDefinitionsError: ApplicationError | null;
 
   // US-012/S5 MỚI: dropdown Service
   services: ServiceOption[];
-  servicesStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
-  servicesError: any | null;
+  servicesStatus: OperationStatus;
+  servicesError: ApplicationError | null;
 
   // US-011 MỚI: cache kết quả check tồn tại processKey theo blur
   processKeyExistsCache: Record<string, boolean>;
   processKeyExistsCheckingKey: string | null;
-  processKeyExistsError: any | null;
+  processKeyExistsError: ApplicationError | null;
 }
 
 /** Trạng thái modal Start Instance (US-011) */
 export interface StartInstanceUiState {
   modalOpen: boolean;
-  actionStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
-  actionError: any | null;
+  actionStatus: OperationStatus;
+  actionError: ApplicationError | null;
   lastCreatedInstanceId: string | null;
 }
 
@@ -60,13 +60,13 @@ export interface BulkTerminateUiState {
   modalOpen: boolean;
 
   // Preview matchedCount trước khi xác nhận
-  previewStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
+  previewStatus: OperationStatus;
   previewMatchedCount: number | null;
-  previewError: any | null;
+  previewError: ApplicationError | null;
 
   // Submit bulk terminate
-  actionStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
-  actionError: any | null;
+  actionStatus: OperationStatus;
+  actionError: ApplicationError | null;
 
   // Kết quả sync mode
   syncResult: {
@@ -90,17 +90,17 @@ export interface BulkTrackingUiState {
   failedCount: number;
   progress: number;              // 0..100
   errorMessage: string | null;
-  pollError: any | null;
+  pollError: ApplicationError | null;
 
   // Trạng thái tải log CSV chi tiết
-  downloadLogStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
-  downloadLogError: any | null;
+  downloadLogStatus: OperationStatus;
+  downloadLogError: ApplicationError | null;
 }
 
 /** Trạng thái export CSV danh sách (Mục 2.1.A MỚI) */
 export interface ExportCsvUiState {
-  status: 'idle' | 'loading' | 'succeeded' | 'failed';
-  error: any | null;
+  status: OperationStatus;
+  error: ApplicationError | null;
   lastFileName: string | null;
 }
 

@@ -1,5 +1,6 @@
+import { createFeatureSelector } from '@ngrx/store';
 ﻿import { createReducer, on } from '@ngrx/store';
-import { initialServiceDetailState } from '../types/service-detail.state';
+import { ServiceDetailState, initialServiceDetailState } from '../types/service-detail.state';
 import { ServiceDetailActions } from './service-detail.action';
 
 export const serviceDetailReducer = createReducer(
@@ -185,3 +186,5 @@ export const serviceDetailReducer = createReducer(
 
   on(ServiceDetailActions.reset, () => ({ ...initialServiceDetailState }))
 );
+
+export const selectServiceDetailState = createFeatureSelector<ServiceDetailState>('serviceDetail');

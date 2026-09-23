@@ -13,6 +13,10 @@ import java.util.UUID;
 
 public interface JobQueryPort {
     JobPageView list(UUID environmentId, ListJobsQuery query, boolean platformAdmin, Set<UUID> scopedTeamIds);
-    Optional<JobDetailView> getById(UUID environmentId, GetJobByIdQuery query, boolean platformAdmin, Set<UUID> scopedTeamIds);
-    List<JobLookupView> lookup(UUID environmentId, LookupJobsQuery query, boolean platformAdmin, Set<UUID> scopedTeamIds);
+
+    Optional<JobDetailView> getById(UUID environmentId, GetJobByIdQuery query, boolean platformAdmin,
+            Set<UUID> scopedTeamIds);
+
+    List<JobLookupView> lookup(UUID environmentId, LookupJobsQuery query, boolean platformAdmin,
+            Set<UUID> scopedTeamIds);
 }

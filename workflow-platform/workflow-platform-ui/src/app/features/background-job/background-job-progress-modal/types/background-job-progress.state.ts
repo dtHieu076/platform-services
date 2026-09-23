@@ -1,11 +1,13 @@
-import { BackgroundJobResponse } from '../../../../core/api';
+import { OperationStatus } from '../../../../share/state/operation-status';
+import { ApplicationError } from '../../../../core/http/http-error.util';
+import { BackgroundJobResponse } from '../../models/index';
 
 export interface BackgroundJobProgressState {
     pollingStatus: 'idle' | 'polling' | 'stopped';
     job: BackgroundJobResponse | null;
-    pollError: any | null;
-    cancelStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
-    cancelError: any | null;
+    pollError: ApplicationError | null;
+    cancelStatus: OperationStatus;
+    cancelError: ApplicationError | null;
 }
 
 export const initialBackgroundJobProgressState: BackgroundJobProgressState = {

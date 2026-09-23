@@ -5,4 +5,15 @@ import com.workflowplatform.core.identityaccess.authentication.application.comma
 import com.workflowplatform.core.identityaccess.authentication.application.view.SsoConfigurationView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalDisableSsoUseCase implements DisableSsoUseCase { private final DisableSsoUseCase delegate; public TransactionalDisableSsoUseCase(DisableSsoUseCase delegate) { this.delegate=delegate; } @Transactional public SsoConfigurationView execute(DisableSsoCommand command) { return delegate.execute(command); } }
+public class TransactionalDisableSsoUseCase implements DisableSsoUseCase {
+    private final DisableSsoUseCase delegate;
+
+    public TransactionalDisableSsoUseCase(DisableSsoUseCase delegate) {
+        this.delegate = delegate;
+    }
+
+    @Transactional
+    public SsoConfigurationView execute(DisableSsoCommand command) {
+        return delegate.execute(command);
+    }
+}

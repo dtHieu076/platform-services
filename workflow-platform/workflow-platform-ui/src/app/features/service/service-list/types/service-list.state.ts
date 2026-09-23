@@ -1,14 +1,17 @@
-﻿import { ServiceResponse, Pagination } from '../../../../core/api';
+import { OperationStatus } from '../../../../share/state/operation-status';
+import { ApplicationError } from '../../../../core/http/http-error.util';
+﻿import { ServiceResponse } from '../../models/index';
+import {Pagination} from '../../../../share/contracts/http';
 import { ServiceListFilter } from '../store/service-list.action';
 
 export interface ServiceListState {
-  status: 'idle' | 'loading' | 'succeeded' | 'failed';
+  status: OperationStatus;
   items: ServiceResponse[];
   pagination: Pagination | null;
   filter: ServiceListFilter;
-  error: any | null;
-  actionStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
-  actionError: any | null;
+  error: ApplicationError | null;
+  actionStatus: OperationStatus;
+  actionError: ApplicationError | null;
 }
 
 export const initialServiceListState: ServiceListState = {

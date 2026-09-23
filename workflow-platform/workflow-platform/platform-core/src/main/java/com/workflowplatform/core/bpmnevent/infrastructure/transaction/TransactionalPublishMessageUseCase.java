@@ -5,7 +5,7 @@ import com.workflowplatform.core.bpmnevent.application.port.in.PublishMessageUse
 import com.workflowplatform.core.bpmnevent.application.view.PublishMessageView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalPublishMessageUseCase implements PublishMessageUseCase {
+public class TransactionalPublishMessageUseCase implements PublishMessageUseCase {
     private final PublishMessageUseCase delegate;
 
     public TransactionalPublishMessageUseCase(PublishMessageUseCase delegate) {

@@ -7,9 +7,9 @@ import java.util.Objects;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Transactional Decorator cho Use Case tự đổi mật khẩu cá nhân.
+ * Transactional Decorator cho Use Case tá»± Ä‘á»•i máº­t kháº©u cÃ¡ nhÃ¢n.
  */
-public final class TransactionalChangeMyPasswordUseCase implements ChangeMyPasswordUseCase {
+public class TransactionalChangeMyPasswordUseCase implements ChangeMyPasswordUseCase {
 
     private final ChangeMyPasswordUseCase delegate;
 

@@ -1,35 +1,54 @@
-﻿import { createActionGroup, emptyProps, props } from '@ngrx/store';
-import { PageResponseProcessDefinitionListItemResponse } from '../../../../core/api';
-
-export interface ProcessDefinitionListFilter {
-  page?: number;
-  pageSize?: number;
-  status?: string;
-  teamId?: string;
-  search?: string;
-  tags?: string[];
-  sortBy?: string;
-  sortDir?: 'asc' | 'desc';
-}
+import { createActionGroup, emptyProps, props } from '@ngrx/store';
+import { ApplicationError } from '../../../../core/http/http-error.util';
+import { Pagination } from '../../../../share/contracts/http';
+import { ProcessDefinitionListItemResponse } from '../../models';
+import {
+    ProcessDefinitionListQuery,
+    ProcessDefinitionSortDirection,
+    ProcessDefinitionSortField,
+} from '../types/process-definition-list.interface';
 
 export const ProcessDefinitionListActions = createActionGroup({
-  source: 'ProcessDefinitionList',
+    source: 'Process Definition List',
   events: {
-    // --- Load Danh sách (US-002) ---
-    'Load List': props<{ filter: ProcessDefinitionListFilter }>(),
-    'Load List Success': props<{ response: PageResponseProcessDefinitionListItemResponse }>(),
-    'Load List Failure': props<{ error: any }>(),
+      'Load List': props<{
+          filter: ProcessDefinitionListQuery;
+      }>(),
 
-    // --- Bộ lọc và phân trang ---
-    'Set Filter': props<{ filter: Partial<ProcessDefinitionListFilter> }>(),
+      'Load List Success': props<{
+          items: ProcessDefinitionListItemResponse[];
+          pagination: Pagination | null;
+      }>(),
+
+      'Load List Failure': props<{
+          error: ApplicationError;
+      }>(),
+
+      'Set Filter': props<{
+          filter: Partial<ProcessDefinitionListQuery>;
+      }>(),
+
     'Clear Filter': emptyProps(),
-    'Set Page': props<{ page: number }>(),
-    'Set Page Size': props<{ pageSize: number }>(),
-    'Set Search': props<{ search: string }>(),
-    'Set Sort': props<{ sortBy: string; sortDir: 'asc' | 'desc' }>(),
 
-    // --- Refresh & Reset ---
+      'Set Page': props<{
+          page: number;
+      }>(),
+
+      'Set Page Size': props<{
+          pageSize: number;
+      }>(),
+
+      'Set Search': props<{
+          search?: string;
+      }>(),
+
+      'Set Sort': props<{
+          sortBy: ProcessDefinitionSortField;
+          sortDir: ProcessDefinitionSortDirection;
+      }>(),
+
     'Refresh': emptyProps(),
+
     'Reset': emptyProps(),
   },
 });

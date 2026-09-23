@@ -1,139 +1,283 @@
-// app/core/http/typed-http-client.service.ts
-import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
-import { Inject, Injectable, Optional } from '@angular/core';
+import {
+    HttpClient,
+    HttpHeaders,
+    HttpParams,
+} from '@angular/common/http';
+import {
+    Inject,
+    Injectable,
+    Optional,
+} from '@angular/core';
 import { Observable } from 'rxjs';
-import { BASE_PATH } from '../api/variables';
+
+import { API_BASE_PATH } from './api-base-path.token';
 
 export interface RequestOptions {
-    /** Query params */
-    params?: Record<string, string | number | boolean | undefined>;
-    /** Header X-Environment override (default lấy từ localStorage). */
+    params?: Record<
+        string,
+        string |
+        number |
+        boolean |
+        string[] |
+        undefined
+    >;
+
     environment?: string;
-    /** Header bổ sung. KHÔNG bao gồm Accept — dùng method riêng cho từng content-type. */
+
     extraHeaders?: Record<string, string>;
+
+    withCredentials?: boolean;
 }
 
-/**
- * Wrapper HTTP client phân loại rõ theo response content-type.
- *
- * Nguyên tắc thiết kế:
- *   1. Mỗi method tự chọn responseType đúng — caller không cần biết chi tiết.
- *   2. Trả về Observable với generic type đúng — TypeScript enforce ở compile time.
- *   3. Không phụ thuộc vào OpenAPI generator quirks.
- */
-@Injectable({ providedIn: 'root' })
+@Injectable({
+    providedIn: 'root',
+})
 export class TypedHttpClient {
-
     private readonly basePath: string;
 
     constructor(
         private readonly http: HttpClient,
-        @Optional() @Inject(BASE_PATH) basePath?: string | string[],
-    ) {
-        this.basePath = Array.isArray(basePath) ? (basePath[0] ?? '') : (basePath ?? '');
-    }
+      @Optional()
+      @Inject(API_BASE_PATH)
+      basePath?: string | string[],
+  ) {
+      this.basePath = Array.isArray(basePath)
+          ? (basePath[0] ?? '')
+          : (basePath ?? '');
+  }
 
-    // ========================================================================
-    // JSON — envelope chuẩn {success, data, meta}
-    // ========================================================================
-    getJson<T>(path: string, opts?: RequestOptions): Observable<T> {
+    getJson<T>(
+        path: string,
+        options?: RequestOptions,
+    ): Observable<T> {
         return this.http.get<T>(this.url(path), {
-            headers: this.buildHeaders('application/json', opts),
-            params: this.buildParams(opts),
+        headers: this.buildHeaders(
+            'application/json',
+            options,
+        ),
+        params: this.buildParams(options),
+        responseType: 'json',
+        observe: 'body',
+        withCredentials:
+            options?.withCredentials ?? false,
+    });
+  }
+
+    postJson<TResponse, TBody = unknown>(
+        path: string,
+        body: TBody,
+        options?: RequestOptions,
+    ): Observable<TResponse> {
+        return this.http.post<TResponse>(
+            this.url(path),
+            body,
+            {
+                headers: this.buildHeaders(
+                    'application/json',
+                    options,
+                    'application/json',
+                ),
+                params: this.buildParams(options),
+                responseType: 'json',
+                observe: 'body',
+                withCredentials:
+                    options?.withCredentials ?? false,
+            },
+        );
+    }
+
+    putJson<TResponse, TBody = unknown>(
+        path: string,
+        body: TBody,
+        options?: RequestOptions,
+    ): Observable<TResponse> {
+        return this.http.put<TResponse>(
+            this.url(path),
+            body,
+            {
+                headers: this.buildHeaders(
+                    'application/json',
+                    options,
+                    'application/json',
+                ),
+                params: this.buildParams(options),
+                responseType: 'json',
+                observe: 'body',
+                withCredentials:
+                    options?.withCredentials ?? false,
+            },
+        );
+    }
+
+    deleteJson<T>(
+        path: string,
+        options?: RequestOptions,
+    ): Observable<T> {
+        return this.http.delete<T>(this.url(path), {
+            headers: this.buildHeaders(
+                'application/json',
+                options,
+            ),
+            params: this.buildParams(options),
             responseType: 'json',
             observe: 'body',
-        });
+        withCredentials:
+            options?.withCredentials ?? false,
+    });
+  }
+
+    postFormData<T>(
+        path: string,
+        body: FormData,
+        options?: RequestOptions,
+    ): Observable<T> {
+        return this.http.post<T>(
+            this.url(path),
+            body,
+            {
+                headers: this.buildHeaders(
+                    'application/json',
+                    options,
+                ),
+                params: this.buildParams(options),
+                responseType: 'json',
+                observe: 'body',
+                withCredentials:
+                    options?.withCredentials ?? false,
+            },
+        );
     }
 
-    postJson<TRes, TBody = unknown>(path: string, body: TBody, opts?: RequestOptions): Observable<TRes> {
-        return this.http.post<TRes>(this.url(path), body, {
-            headers: this.buildHeaders('application/json', opts, 'application/json'),
-            params: this.buildParams(opts),
-            responseType: 'json',
-            observe: 'body',
-        });
-    }
-
-    // ========================================================================
-    // XML — BPMN, DMN, config files
-    //   Trả về string thô, không parse.
-    // ========================================================================
-    getXml(path: string, opts?: RequestOptions): Observable<string> {
+    getXml(
+        path: string,
+        options?: RequestOptions,
+    ): Observable<string> {
         return this.http.get(this.url(path), {
-            headers: this.buildHeaders('application/xml', opts),
-            params: this.buildParams(opts),
-            responseType: 'text',   // 👈 mấu chốt: text, không blob
-            observe: 'body',
-        });
-    }
+        headers: this.buildHeaders(
+            'application/xml',
+            options,
+        ),
+        params: this.buildParams(options),
+        responseType: 'text',
+        observe: 'body',
+        withCredentials:
+            options?.withCredentials ?? false,
+    });
+  }
 
-    // ========================================================================
-    // CSV — export
-    //   Trả về Blob để download.
-    // ========================================================================
-    getCsv(path: string, opts?: RequestOptions): Observable<Blob> {
+    getCsv(
+        path: string,
+        options?: RequestOptions,
+    ): Observable<Blob> {
         return this.http.get(this.url(path), {
-            headers: this.buildHeaders('text/csv', opts),
-            params: this.buildParams(opts),
-            responseType: 'blob',
-            observe: 'body',
-        });
-    }
+        headers: this.buildHeaders(
+            'text/csv',
+            options,
+        ),
+        params: this.buildParams(options),
+        responseType: 'blob',
+        observe: 'body',
+        withCredentials:
+            options?.withCredentials ?? false,
+    });
+  }
 
-    // ========================================================================
-    // Binary — PDF, Excel, download tuỳ ý
-    // ========================================================================
-    getBinary(path: string, accept: string, opts?: RequestOptions): Observable<Blob> {
+    getBinary(
+        path: string,
+        accept: string,
+        options?: RequestOptions,
+    ): Observable<Blob> {
         return this.http.get(this.url(path), {
-            headers: this.buildHeaders(accept, opts),
-            params: this.buildParams(opts),
-            responseType: 'blob',
-            observe: 'body',
-        });
-    }
+        headers: this.buildHeaders(
+            accept,
+            options,
+        ),
+        params: this.buildParams(options),
+        responseType: 'blob',
+        observe: 'body',
+        withCredentials:
+            options?.withCredentials ?? false,
+    });
+  }
 
-    // ========================================================================
-    // Plain text
-    // ========================================================================
-    getText(path: string, opts?: RequestOptions): Observable<string> {
+    getText(
+        path: string,
+        options?: RequestOptions,
+    ): Observable<string> {
         return this.http.get(this.url(path), {
-            headers: this.buildHeaders('text/plain', opts),
-            params: this.buildParams(opts),
-            responseType: 'text',
-            observe: 'body',
-        });
-    }
+        headers: this.buildHeaders(
+            'text/plain',
+            options,
+        ),
+        params: this.buildParams(options),
+        responseType: 'text',
+        observe: 'body',
+        withCredentials:
+            options?.withCredentials ?? false,
+    });
+  }
 
-    // ========================================================================
-    // Helpers
-    // ========================================================================
     private url(path: string): string {
-        return `${this.basePath}${path.startsWith('/') ? path : `/${path}`}`;
-    }
+      return `${this.basePath}${path.startsWith('/') ? path : `/${path}`
+          }`;
+  }
 
     private buildHeaders(
         accept: string,
-        opts?: RequestOptions,
-        contentType?: string,
-    ): HttpHeaders {
-        const env = opts?.environment ?? localStorage.getItem('active_env') ?? 'dev';
-        const raw: Record<string, string> = {
-            'Accept': accept,
-            'X-Environment': env,
-            ...(contentType ? { 'Content-Type': contentType } : {}),
-            ...(opts?.extraHeaders ?? {}),
-        };
-        return new HttpHeaders(raw);
-    }
+      options?: RequestOptions,
+      contentType?: string,
+  ): HttpHeaders {
+      const environment =
+          options?.environment ??
+          this.readEnvironment();
 
-    private buildParams(opts?: RequestOptions): HttpParams {
+      const rawHeaders: Record<string, string> = {
+          Accept: accept,
+          'X-Environment': environment,
+          ...(contentType
+              ? { 'Content-Type': contentType }
+              : {}),
+          ...(options?.extraHeaders ?? {}),
+      };
+
+      return new HttpHeaders(rawHeaders);
+  }
+
+    private buildParams(
+        options?: RequestOptions,
+    ): HttpParams {
         let params = new HttpParams();
-        if (!opts?.params) return params;
-        for (const [key, value] of Object.entries(opts.params)) {
-            if (value !== undefined && value !== null) {
-                params = params.set(key, String(value));
-            }
+
+      if (!options?.params) {
+          return params;
+      }
+
+      for (const [key, value] of Object.entries(
+          options.params,
+      )) {
+          if (Array.isArray(value)) {
+              for (const item of value) {
+                  params = params.append(key, item);
+              }
+          } else if (
+              value !== undefined &&
+              value !== null
+          ) {
+              params = params.set(key, String(value));
+          }
+      }
+
+      return params;
+  }
+
+    private readEnvironment(): string {
+        try {
+            return (
+                localStorage.getItem('active_env') ??
+                'dev'
+            );
+        } catch {
+            return 'dev';
         }
-        return params;
     }
 }

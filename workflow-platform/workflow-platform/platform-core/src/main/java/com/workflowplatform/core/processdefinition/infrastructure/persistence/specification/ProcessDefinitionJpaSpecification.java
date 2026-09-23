@@ -2,59 +2,162 @@ package com.workflowplatform.core.processdefinition.infrastructure.persistence.s
 
 import com.workflowplatform.core.processdefinition.application.query.ListProcessDefinitionsQuery;
 import com.workflowplatform.core.processdefinition.infrastructure.persistence.entity.ProcessDefinitionJpaEntity;
+import com.workflowplatform.core.processdefinition.infrastructure.persistence.entity.ProcessTagJpaEntity;
+import com.workflowplatform.core.processdefinition.infrastructure.persistence.entity.TagMasterJpaEntity;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * Xây dựng truy vấn động JPA Criteria hỗ trợ tìm kiếm, lọc trạng thái, lọc team
- * và giới hạn Scoped RBAC (BR-002).
- */
 public final class ProcessDefinitionJpaSpecification {
 
     private ProcessDefinitionJpaSpecification() {
     }
 
-    public static Specification<ProcessDefinitionJpaEntity> fromQuery(ListProcessDefinitionsQuery query) {
+    public static Specification<ProcessDefinitionJpaEntity> fromQuery(
+            ListProcessDefinitionsQuery query
+    ) {
         return (root, criteriaQuery, criteriaBuilder) -> {
             List<Predicate> predicates = new ArrayList<>();
 
-            // 1. Luôn cô lập theo môi trường (BR-030)
-            predicates.add(criteriaBuilder.equal(root.get("environmentId"), query.environmentId()));
+            /*
+             * BR-030: Dữ liệu luôn bị cô lập theo environment.
+             */
+            predicates.add(
+                    criteriaBuilder.equal(
+                            root.get("environmentId"),
+                            query.environmentId()
+                    )
+            );
 
-            // 2. Lọc theo trạng thái nếu có
-            if (query.status() != null && !query.status().isBlank()) {
-                predicates.add(criteriaBuilder.equal(
-                        criteriaBuilder.lower(root.get("status")),
-                        query.status().toLowerCase(Locale.ROOT)));
+            /*
+             * Lọc trạng thái.
+             */
+            if (query.status() != null) {
+                predicates.add(
+                        criteriaBuilder.equal(
+                                criteriaBuilder.lower(
+                                        root.get("status")
+                                ),
+                                query.status().toLowerCase(Locale.ROOT)
+                        )
+                );
             }
 
-            // 3. Lọc theo team sở hữu chỉ định
+            /*
+             * Lọc theo team sở hữu được người dùng chọn.
+             */
             if (query.ownerTeamId() != null) {
-                predicates.add(criteriaBuilder.equal(root.get("ownerTeamId"), query.ownerTeamId()));
+                predicates.add(
+                        criteriaBuilder.equal(
+                                root.get("ownerTeamId"),
+                                query.ownerTeamId()
+                        )
+                );
             }
 
-            // 4. Giới hạn hiển thị theo phạm vi Scoped RBAC (BR-002) đối với
-            // non-Platform-Admin
-            if (query.scopeTeamIds() != null && !query.scopeTeamIds().isEmpty()) {
-                predicates.add(root.get("ownerTeamId").in(query.scopeTeamIds()));
+            /*
+             * BR-002: Scoped RBAC.
+             *
+             * Platform Admin không bị giới hạn theo team.
+             *
+             * Người dùng không phải Platform Admin:
+             * - Có scope: chỉ thấy quy trình thuộc các team trong scope.
+             * - Không có scope: trả danh sách rỗng, không được bỏ điều kiện.
+             */
+            if (!query.platformAdmin()) {
+                if (query.scopeTeamIds().isEmpty()) {
+                    predicates.add(criteriaBuilder.disjunction());
+                } else {
+                    predicates.add(
+                            root.get("ownerTeamId")
+                                    .in(query.scopeTeamIds())
+                    );
+                }
             }
 
-            // 5. Tìm kiếm theo tên quy trình hoặc BPMN Process ID
-            if (query.search() != null && !query.search().isBlank()) {
-                String pattern = "%" + query.search().toLowerCase(Locale.ROOT) + "%";
-                Predicate nameMatch = criteriaBuilder.like(criteriaBuilder.lower(root.get("name")), pattern);
-                Predicate keyMatch = criteriaBuilder.like(criteriaBuilder.lower(root.get("bpmnProcessId")), pattern);
-                predicates.add(criteriaBuilder.or(nameMatch, keyMatch));
+            /*
+             * Tìm kiếm theo name hoặc bpmnProcessId.
+             */
+            if (query.search() != null) {
+                String pattern = "%"
+                        + query.search().toLowerCase(Locale.ROOT)
+                        + "%";
+
+                Predicate nameMatch = criteriaBuilder.like(
+                        criteriaBuilder.lower(root.get("name")),
+                        pattern
+                );
+
+                Predicate bpmnProcessIdMatch = criteriaBuilder.like(
+                        criteriaBuilder.lower(
+                                root.get("bpmnProcessId")
+                        ),
+                        pattern
+                );
+
+                predicates.add(
+                        criteriaBuilder.or(
+                                nameMatch,
+                                bpmnProcessIdMatch
+                        )
+                );
             }
 
-            // Sắp xếp mặc định theo thời gian tạo mới nhất
-            criteriaQuery.orderBy(criteriaBuilder.desc(root.get("createdAt")));
+            /*
+             * Lọc tags theo phép AND.
+             *
+             * Quy trình phải chứa đủ tất cả tag được yêu cầu.
+             */
+            if (!query.tags().isEmpty()) {
+                Subquery<Long> tagCountSubquery
+                        = criteriaQuery.subquery(Long.class);
 
-            return criteriaBuilder.and(predicates.toArray(new Predicate[0]));
+                Root<ProcessTagJpaEntity> processTag
+                        = tagCountSubquery.from(
+                                ProcessTagJpaEntity.class
+                        );
+
+                Root<TagMasterJpaEntity> tagMaster
+                        = tagCountSubquery.from(
+                                TagMasterJpaEntity.class
+                        );
+
+                tagCountSubquery.select(
+                        criteriaBuilder.countDistinct(
+                                tagMaster.get("name")
+                        )
+                );
+
+                tagCountSubquery.where(
+                        criteriaBuilder.equal(
+                                processTag.get("processDefinitionId"),
+                                root.get("id")
+                        ),
+                        criteriaBuilder.equal(
+                                processTag.get("tagMasterId"),
+                                tagMaster.get("id")
+                        ),
+                        criteriaBuilder.lower(
+                                tagMaster.get("name")
+                        ).in(query.tags())
+                );
+
+                predicates.add(
+                        criteriaBuilder.equal(
+                                tagCountSubquery,
+                                (long) query.tags().size()
+                        )
+                );
+            }
+
+            return criteriaBuilder.and(
+                    predicates.toArray(Predicate[]::new)
+            );
         };
     }
 }

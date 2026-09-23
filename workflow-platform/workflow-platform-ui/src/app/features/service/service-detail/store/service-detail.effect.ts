@@ -1,18 +1,14 @@
-﻿import { inject, Injectable } from '@angular/core';
-import { Actions, createEffect, ofType } from '@ngrx/effects';
-import { of } from 'rxjs';
-import { catchError, map, switchMap } from 'rxjs/operators';
-import { ServiceDetailActions } from './service-detail.action';
-import { IntegrationService } from '../../../../core/api';
+import { normalizeApiError } from '../../../../core/http/http-error.util';
+﻿import { inject, Injectable } from '@angular/core'; import { Actions, createEffect, ofType } from '@ngrx/effects'; import { of } from 'rxjs'; import { catchError, map, switchMap } from 'rxjs/operators'; import { ServiceDetailActions } from './service-detail.action'; import { IntegrationService } from '../../services/integration.service';
 import { EnvContextService } from '../../../../core/context/env-context.service';
-import { WorkerFacade } from '../../data-access/worker.facade';
+import { WorkerService } from '../../services/worker.service';
 
 @Injectable()
 export class ServiceDetailEffects {
   private readonly actions$ = inject(Actions);
   private readonly integrationService = inject(IntegrationService);
   private readonly env = inject(EnvContextService);
-  private readonly workerFacade = inject(WorkerFacade);   // ← THÊM MỚI
+  private readonly workerService = inject(WorkerService);   // ← THÊM MỚI
 
   loadDetail$ = createEffect(() =>
     this.actions$.pipe(
@@ -28,7 +24,7 @@ export class ServiceDetailEffects {
           { httpHeaderAccept: 'application/json' as any }
         ).pipe(
           map((res) => ServiceDetailActions.loadDetailSuccess({ serviceId: id, response: res.data! })),
-          catchError((error) => of(ServiceDetailActions.loadDetailFailure({ error })))
+          catchError((error) => of(ServiceDetailActions.loadDetailFailure({ error:normalizeApiError(error)})))
         )
       )
     )
@@ -38,11 +34,11 @@ export class ServiceDetailEffects {
     this.actions$.pipe(
       ofType(ServiceDetailActions.loadWorkersForService),
       switchMap(({ serviceId }) =>
-        this.workerFacade.listByService(serviceId).pipe(
+        this.workerService.listByService(serviceId).pipe(
           map((res: any) => ServiceDetailActions.loadWorkersForServiceSuccess({
             workers: res.data || []
           })),
-          catchError((error) => of(ServiceDetailActions.loadWorkersForServiceFailure({ error })))
+          catchError((error) => of(ServiceDetailActions.loadWorkersForServiceFailure({ error:normalizeApiError(error)})))
         )
       )
     )
@@ -61,7 +57,7 @@ export class ServiceDetailEffects {
           { httpHeaderAccept: 'application/json' as any }
         ).pipe(
           map((res) => ServiceDetailActions.issueCredentialSuccess({ serviceId: id, response: res.data! })),
-          catchError((error) => of(ServiceDetailActions.issueCredentialFailure({ error })))
+          catchError((error) => of(ServiceDetailActions.issueCredentialFailure({ error:normalizeApiError(error)})))
         )
       )
     )
@@ -73,7 +69,7 @@ export class ServiceDetailEffects {
       switchMap(({ id, credId, reason }) =>
         this.integrationService.integrationRevokeCredential(this.env.current(), id, credId).pipe(
           map(() => ServiceDetailActions.revokeCredentialSuccess({ serviceId: id, credId })),
-          catchError((error) => of(ServiceDetailActions.revokeCredentialFailure({ error })))
+          catchError((error) => of(ServiceDetailActions.revokeCredentialFailure({ error:normalizeApiError(error)})))
         )
       )
     )
@@ -92,7 +88,7 @@ export class ServiceDetailEffects {
           { httpHeaderAccept: 'application/json' as any }
         ).pipe(
           map((res) => ServiceDetailActions.updateTopicPermissionsSuccess({ serviceId: id, response: res.data! })),
-          catchError((error) => of(ServiceDetailActions.updateTopicPermissionsFailure({ error })))
+          catchError((error) => of(ServiceDetailActions.updateTopicPermissionsFailure({ error:normalizeApiError(error)})))
         )
       )
     )
@@ -104,7 +100,7 @@ export class ServiceDetailEffects {
       switchMap(({ id, request }) =>
         this.integrationService.integrationUpdateProcessPermissions(this.env.current(), id, request).pipe(
           map((res) => ServiceDetailActions.updateProcessPermissionsSuccess({ serviceId: id, response: res.data })),
-          catchError((error) => of(ServiceDetailActions.updateProcessPermissionsFailure({ error })))
+          catchError((error) => of(ServiceDetailActions.updateProcessPermissionsFailure({ error:normalizeApiError(error)})))
         )
       )
     )
@@ -116,7 +112,7 @@ export class ServiceDetailEffects {
       switchMap(({ id }) =>
         this.integrationService.integrationHealthCheck(this.env.current(), id).pipe(
           map((res) => ServiceDetailActions.healthCheckSuccess({ serviceId: id, response: res.data! })),
-          catchError((error) => of(ServiceDetailActions.healthCheckFailure({ error })))
+          catchError((error) => of(ServiceDetailActions.healthCheckFailure({ error:normalizeApiError(error)})))
         )
       )
     )
@@ -135,7 +131,7 @@ export class ServiceDetailEffects {
           { httpHeaderAccept: 'application/json' as any }
         ).pipe(
           map((res) => ServiceDetailActions.updateServiceSuccess({ serviceId: id, response: res.data! })),
-          catchError((error) => of(ServiceDetailActions.updateServiceFailure({ error })))
+          catchError((error) => of(ServiceDetailActions.updateServiceFailure({ error:normalizeApiError(error)})))
         )
       )
     )
@@ -147,7 +143,7 @@ export class ServiceDetailEffects {
       switchMap(({ id, reason }) =>
         this.integrationService.integrationSuspendService(this.env.current(), id, { reason }).pipe(
           map((res) => ServiceDetailActions.suspendServiceSuccess({ serviceId: id, response: res.data! })),
-          catchError((error) => of(ServiceDetailActions.suspendServiceFailure({ error })))
+          catchError((error) => of(ServiceDetailActions.suspendServiceFailure({ error:normalizeApiError(error)})))
         )
       )
     )
@@ -159,7 +155,7 @@ export class ServiceDetailEffects {
       switchMap(({ id }) =>
         this.integrationService.integrationActivateService(this.env.current(), id).pipe(
           map((res) => ServiceDetailActions.activateServiceSuccess({ serviceId: id, response: res.data! })),
-          catchError((error) => of(ServiceDetailActions.activateServiceFailure({ error })))
+          catchError((error) => of(ServiceDetailActions.activateServiceFailure({ error:normalizeApiError(error)})))
         )
       )
     )
@@ -171,7 +167,7 @@ export class ServiceDetailEffects {
       switchMap(({ id, reason, confirmId }) =>
         this.integrationService.integrationUnregisterService(this.env.current(), id).pipe(
           map(() => ServiceDetailActions.unregisterServiceSuccess({ id })),
-          catchError((error) => of(ServiceDetailActions.unregisterServiceFailure({ error })))
+          catchError((error) => of(ServiceDetailActions.unregisterServiceFailure({ error:normalizeApiError(error)})))
         )
       )
     )

@@ -5,7 +5,7 @@ import com.workflowplatform.core.processdefinition.application.port.in.SuspendPr
 import com.workflowplatform.core.processdefinition.application.view.ProcessDefinitionDetailView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalSuspendProcessDefinitionUseCase implements SuspendProcessDefinitionUseCase {
+public class TransactionalSuspendProcessDefinitionUseCase implements SuspendProcessDefinitionUseCase {
 
     private final SuspendProcessDefinitionUseCase delegate;
 

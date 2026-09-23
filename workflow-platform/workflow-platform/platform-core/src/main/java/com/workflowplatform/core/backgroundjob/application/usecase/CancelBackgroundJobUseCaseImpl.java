@@ -1,5 +1,6 @@
 package com.workflowplatform.core.backgroundjob.application.usecase;
 
+import com.workflowplatform.core.auditlog.application.command.AppendAuditLogCommand;
 import com.workflowplatform.core.auditlog.application.port.in.AuditLogWriter;
 import com.workflowplatform.core.backgroundjob.application.port.in.CancelBackgroundJobUseCase;
 import com.workflowplatform.core.backgroundjob.application.port.out.BackgroundJobRepositoryPort;
@@ -54,15 +55,9 @@ public final class CancelBackgroundJobUseCaseImpl implements CancelBackgroundJob
 
         repository.save(job);
 
-        audit.write(
-                null,
-                "config.restore_cancel",
-                "background_job",
-                id.toString(),
-                job.type().value(),
-                null,
-                Map.of("status", "cancelled"),
-                "Manual cancel triggered by user: " + email
-        );
+        audit.write(AppendAuditLogCommand.forCurrentActorAction(
+                null, "config.restore_cancel", "background_job", id.toString(),
+                job.type().value(), null, Map.of("status", "cancelled"),
+                "Manual cancel triggered by user: " + email));
     }
 }

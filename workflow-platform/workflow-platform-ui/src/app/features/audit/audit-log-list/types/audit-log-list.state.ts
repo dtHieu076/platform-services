@@ -1,10 +1,13 @@
-﻿import { AuditLogResponse, Pagination } from "../../../../core/api";
+import { OperationStatus } from '../../../../share/state/operation-status';
+import { ApplicationError } from '../../../../core/http/http-error.util';
+﻿import { AuditLogResponse } from '../../models';
+import {Pagination} from '../../../../share/contracts/http';
 
 export interface AuditLogListState {
-  status: "idle" | "loading" | "succeeded" | "failed";
+  status: OperationStatus;
   items: AuditLogResponse[];
   pagination: Pagination | null;
-  error: any | null;
+  error: ApplicationError | null;
 }
 
 export const initialAuditLogListState: AuditLogListState = {

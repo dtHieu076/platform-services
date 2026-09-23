@@ -1,5 +1,6 @@
+import { ApplicationError } from '../../../../core/http/http-error.util';
+import { Pagination } from '../../../../share/contracts/http';
 ﻿import { createActionGroup, emptyProps, props } from "@ngrx/store";
-import { PageResponseMapStringObject } from "../../../../core/api";
 
 export interface SystemLogFilter {
   page?: number;
@@ -15,8 +16,8 @@ export const SystemLogsActions = createActionGroup({
   source: "SystemLogs",
   events: {
     "Load List": props<{ filter: SystemLogFilter }>(),
-    "Load List Success": props<{ response: PageResponseMapStringObject }>(),
-    "Load List Failure": props<{ error: any }>(),
+    "Load List Success": props<{ items: Array<{ [key: string]: object; }>; pagination: Pagination | null }>(),
+    "Load List Failure": props<{ error: ApplicationError }>(),
     "Reset": emptyProps(),
   },
 });

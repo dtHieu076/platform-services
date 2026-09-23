@@ -1,8 +1,7 @@
+import { ApplicationError } from '../../../../core/http/http-error.util';
 ﻿import { createActionGroup, emptyProps, props } from '@ngrx/store';
-import {
-  ProcessInstanceHistoryResponse,
-  Pagination,
-} from '../../../../core/api';
+import { ProcessInstanceHistoryResponse } from '../../models';
+import {Pagination} from '../../../../share/contracts/http';
 
 // ============================================================================
 // PAYLOAD TYPES
@@ -61,7 +60,7 @@ export const ProcessInstanceHistoryActions = createActionGroup({
     // ------------------------------------------------------------------------
     'Load History': props<{ id: string }>(),
     'Load History Success': props<{ response: ProcessInstanceHistoryResponse }>(),
-    'Load History Failure': props<{ error: any }>(),
+    'Load History Failure': props<{ error: ApplicationError }>(),
 
     // ------------------------------------------------------------------------
     // US-016/S3 MỚI: Load từng section với pagination server-side
@@ -77,7 +76,7 @@ export const ProcessInstanceHistoryActions = createActionGroup({
       items: ElementHistoryItem[];
       pagination: Pagination;
     }>(),
-    'Load Element History Failure': props<{ error: any }>(),
+    'Load Element History Failure': props<{ error: ApplicationError }>(),
 
     'Load Variable History': props<{
       id: string;
@@ -90,7 +89,7 @@ export const ProcessInstanceHistoryActions = createActionGroup({
       items: VariableHistoryItem[];
       pagination: Pagination;
     }>(),
-    'Load Variable History Failure': props<{ error: any }>(),
+    'Load Variable History Failure': props<{ error: ApplicationError }>(),
 
     'Load Incident History': props<{
       id: string;
@@ -103,7 +102,7 @@ export const ProcessInstanceHistoryActions = createActionGroup({
       items: IncidentHistoryItem[];
       pagination: Pagination;
     }>(),
-    'Load Incident History Failure': props<{ error: any }>(),
+    'Load Incident History Failure': props<{ error: ApplicationError }>(),
 
     'Load Admin Actions': props<{
       id: string;
@@ -116,14 +115,14 @@ export const ProcessInstanceHistoryActions = createActionGroup({
       items: AdminActionItem[];
       pagination: Pagination;
     }>(),
-    'Load Admin Actions Failure': props<{ error: any }>(),
+    'Load Admin Actions Failure': props<{ error: ApplicationError }>(),
 
     // ------------------------------------------------------------------------
     // US-016/S4 MỚI: Load token moves (merge vào Admin Actions)
     // ------------------------------------------------------------------------
     'Load Token Moves': props<{ id: string }>(),
     'Load Token Moves Success': props<{ items: TokenMoveItem[] }>(),
-    'Load Token Moves Failure': props<{ error: any }>(),
+    'Load Token Moves Failure': props<{ error: ApplicationError }>(),
 
     // ------------------------------------------------------------------------
     // UI navigation

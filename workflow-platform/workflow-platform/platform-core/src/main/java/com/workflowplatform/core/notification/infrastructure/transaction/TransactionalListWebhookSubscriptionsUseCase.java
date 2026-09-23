@@ -5,7 +5,7 @@ import com.workflowplatform.core.notification.application.query.ListWebhookSubsc
 import com.workflowplatform.core.notification.application.view.WebhookSubscriptionPageView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalListWebhookSubscriptionsUseCase implements ListWebhookSubscriptionsUseCase {
+public class TransactionalListWebhookSubscriptionsUseCase implements ListWebhookSubscriptionsUseCase {
     private final ListWebhookSubscriptionsUseCase delegate;
     public TransactionalListWebhookSubscriptionsUseCase(ListWebhookSubscriptionsUseCase delegate) { this.delegate = delegate; }
     @Override @Transactional(readOnly = true)

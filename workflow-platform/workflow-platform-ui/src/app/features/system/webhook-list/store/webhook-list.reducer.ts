@@ -9,12 +9,12 @@ export const webhookListReducer = createReducer(
     status: "loading",
     error: null,
   })),
-  on(WebhookListActions.loadListSuccess, (state, { response }) => ({
+  on(WebhookListActions.loadListSuccess, (state, { items, pagination }) => ({
     ...state,
     status: "succeeded",
-    items: response.data || [],
-    pagination: response.pagination || null,
-  })),
+    items: items,
+    pagination: pagination,
+  })), 
   on(WebhookListActions.loadListFailure, (state, { error }) => ({
     ...state,
     status: "failed",

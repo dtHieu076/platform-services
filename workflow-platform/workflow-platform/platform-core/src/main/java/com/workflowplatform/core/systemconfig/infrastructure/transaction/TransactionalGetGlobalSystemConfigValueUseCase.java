@@ -5,7 +5,7 @@ import com.workflowplatform.core.systemconfig.application.query.GetGlobalSystemC
 import java.util.Optional;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalGetGlobalSystemConfigValueUseCase implements GetGlobalSystemConfigValueUseCase {
+public class TransactionalGetGlobalSystemConfigValueUseCase implements GetGlobalSystemConfigValueUseCase {
     private final GetGlobalSystemConfigValueUseCase delegate;
 
     public TransactionalGetGlobalSystemConfigValueUseCase(GetGlobalSystemConfigValueUseCase delegate) {

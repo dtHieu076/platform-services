@@ -1,10 +1,7 @@
+import { ApplicationError } from '../../../../core/http/http-error.util';
+import { Pagination } from '../../../../share/contracts/http';
 ﻿import { createActionGroup, emptyProps, props } from '@ngrx/store';
-import {
-  IncidentDetailResponse,
-  IncidentListItemResponse,
-  PageResponseIncidentListItemResponse,
-  BackgroundJobResponse,
-} from '../../../../core/api';
+import { BackgroundJobResponse, IncidentDetailResponse, IncidentListItemResponse } from '../../models/incident.models';
 
 export interface IncidentListFilter {
   page?: number;
@@ -32,8 +29,8 @@ export const IncidentListActions = createActionGroup({
   events: {
     // Load list (US-020)
     'Load List': props<{ filter: IncidentListFilter }>(),
-    'Load List Success': props<{ response: PageResponseIncidentListItemResponse }>(),
-    'Load List Failure': props<{ error: any }>(),
+    'Load List Success': props<{ items: Array<IncidentListItemResponse>; pagination: Pagination | null }>(),
+    'Load List Failure': props<{ error: ApplicationError }>(),
 
     // Filter, pagination, sort
     'Set Filter': props<{ filter: Partial<IncidentListFilter> }>(),
@@ -46,28 +43,28 @@ export const IncidentListActions = createActionGroup({
     // Quick retry from row (US-022)
     'Quick Retry': props<{ id: string; note?: string }>(),
     'Quick Retry Success': props<{ id: string }>(),
-    'Quick Retry Failure': props<{ id: string; error: any }>(),
+    'Quick Retry Failure': props<{ id: string; error: ApplicationError }>(),
 
     // Quick resolve from row (US-024)
     'Quick Resolve': props<{ id: string; resolutionNote: string }>(),
     'Quick Resolve Success': props<{ id: string; response: IncidentDetailResponse }>(),
-    'Quick Resolve Failure': props<{ id: string; error: any }>(),
+    'Quick Resolve Failure': props<{ id: string; error: ApplicationError }>(),
 
     // Bulk retry (US-023) — sync nếu ≤100, async job nếu >100
     'Bulk Retry': props<{ filter: IncidentListFilter; note?: string }>(),
     'Bulk Retry Success': props<{ result: any }>(),
-    'Bulk Retry Failure': props<{ error: any }>(),
+    'Bulk Retry Failure': props<{ error: ApplicationError }>(),
 
     // Poll background job cho bulk retry async (US-023 scenario 2)
     'Poll Background Job': props<{ jobId: string }>(),
     'Poll Background Job Success': props<{ response: BackgroundJobResponse }>(),
-    'Poll Background Job Failure': props<{ error: any }>(),
+    'Poll Background Job Failure': props<{ error: ApplicationError }>(),
     'Stop Polling Background Job': emptyProps(),
 
     // Load stats cho dashboard mini (US-020) — API chưa có
     'Load Stats': emptyProps(),
     'Load Stats Success': props<{ response: IncidentStatsResponse }>(),
-    'Load Stats Failure': props<{ error: any }>(),
+    'Load Stats Failure': props<{ error: ApplicationError }>(),
 
     // Row selection cho bulk action UI
     'Toggle Row Selection': props<{ id: string }>(),

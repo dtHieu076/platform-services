@@ -1,9 +1,10 @@
+import { normalizeApiError } from '../../../../core/http/http-error.util';
 ﻿import { inject, Injectable } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { ProcessInstanceHistoryActions } from './process-instance-history.action';
-import { ProcessInstanceService } from '../../../../core/api';
+import { ProcessInstanceService } from '../../services/process-instance.service';
 import { EnvContextService } from '../../../../core/context/env-context.service';
 
 @Injectable()
@@ -19,7 +20,7 @@ export class ProcessInstanceHistoryEffects {
       switchMap(({ id }) =>
         this.processInstanceService.processInstanceGetHistory(this.env.current(), id).pipe(
           map((response) => ProcessInstanceHistoryActions.loadHistorySuccess({ response: response.data! })),
-          catchError((error) => of(ProcessInstanceHistoryActions.loadHistoryFailure({ error }))),
+          catchError((error) => of(ProcessInstanceHistoryActions.loadHistoryFailure({ error:normalizeApiError(error)}))),
         ),
       ),
     ),

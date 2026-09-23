@@ -5,7 +5,7 @@ import com.workflowplatform.core.processdefinition.application.port.in.ValidateB
 import com.workflowplatform.core.processdefinition.application.view.ValidateBpmnView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalValidateBpmnUseCase implements ValidateBpmnUseCase {
+public class TransactionalValidateBpmnUseCase implements ValidateBpmnUseCase {
 
     private final ValidateBpmnUseCase delegate;
 

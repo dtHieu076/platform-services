@@ -5,7 +5,7 @@ import com.workflowplatform.core.job.application.query.ListJobsQuery;
 import com.workflowplatform.core.job.application.view.JobPageView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalListJobsUseCase implements ListJobsUseCase {
+public class TransactionalListJobsUseCase implements ListJobsUseCase {
     private final ListJobsUseCase delegate;
 
     public TransactionalListJobsUseCase(ListJobsUseCase delegate) {

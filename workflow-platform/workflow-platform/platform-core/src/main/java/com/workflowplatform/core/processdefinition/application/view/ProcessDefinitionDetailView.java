@@ -15,12 +15,19 @@ public record ProcessDefinitionDetailView(
         String ownerTeamName,
         List<String> tags,
         List<ProcessDefinitionVersionView> versions,
-        int runningInstanceCount,
-        int openIncidentCount,
+        long runningInstanceCount,
+        long openIncidentCount,
         Instant createdAt,
-        Instant updatedAt) {
+        Instant updatedAt
+        ) {
+
     public ProcessDefinitionDetailView {
-        tags = tags == null ? List.of() : List.copyOf(tags);
-        versions = versions == null ? List.of() : List.copyOf(versions);
+        tags = tags == null
+                ? List.of()
+                : List.copyOf(tags);
+
+        versions = versions == null
+                ? List.of()
+                : List.copyOf(versions);
     }
 }

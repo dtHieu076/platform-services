@@ -26,11 +26,6 @@ public class WorkerRegistryConfig {
     }
 
     @Bean
-    Clock workerRegistryClock() {
-        return Clock.systemUTC();
-    }
-
-    @Bean
     @ConditionalOnProperty(name = "worker.registry.provider", havingValue = "redis")
     WorkerRegistryPort redisWorkerRegistryPort(
             RedisTemplate<String, Object> redisTemplate,
@@ -41,7 +36,7 @@ public class WorkerRegistryConfig {
 
     @Bean
     @ConditionalOnProperty(name = "worker.registry.provider", havingValue = "memory", matchIfMissing = true)
-    WorkerRegistryPort inMemoryWorkerRegistryPort(WorkerLeaseTtl ttl, Clock workerRegistryClock) {
-        return new InMemoryWorkerRegistryAdapter(ttl, workerRegistryClock);
+    WorkerRegistryPort inMemoryWorkerRegistryPort(WorkerLeaseTtl ttl, Clock clock) {
+        return new InMemoryWorkerRegistryAdapter(ttl, clock);
     }
 }

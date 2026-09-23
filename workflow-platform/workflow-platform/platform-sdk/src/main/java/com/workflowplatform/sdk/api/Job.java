@@ -12,60 +12,6 @@ import java.util.Objects;
 import com.workflowplatform.sdk.api.exception.MissingVariableException;
 import com.workflowplatform.sdk.api.exception.VariableTypeException;
 
-/**
- * Snapshot of a single Zeebe job activated by the Platform and dispatched
- * to a handler.
- *
- * <p>
- * A Job is <b>immutable</b> and carries everything the handler needs
- * to do its work:
- * <ul>
- * <li>identifying metadata ({@link #getJobKey()},
- * {@link #getTopicName()}, {@link #getProcessInstanceId()},
- * {@link #getElementId()});</li>
- * <li>execution context ({@link #getDeadline()},
- * {@link #getRetryCount()},
- * {@link #getCorrelationId()});</li>
- * <li>input {@linkplain #getVariables() variables} together with
- * type-safe helpers such as {@link #getStringRequired(String)},
- * {@link #getBigDecimalRequired(String)} and
- * {@link #getAs(Class)}.</li>
- * </ul>
- *
- * <p>
- * <b>Handler DSL (US-055):</b>
- * 
- * <pre>
- *   {@literal @}JobHandler(topic = "payment-process")
- *   public JobResult handle(Job job) {
- *       String orderId  = job.getStringRequired("orderId");
- *       BigDecimal amt  = job.getBigDecimalRequired("amount");
- *       String currency = job.getString("currency", "VND");
- *
- *       // Or deserialize the whole variable map into a POJO:
- *       PaymentInput input = job.getAs(PaymentInput.class);
- *
- *       return JobResult.complete(Map.of("paidAt", Instant.now()));
- *   }
- * </pre>
- *
- * <p>
- * Variable getters follow the <b>"required + optional" pattern</b>:
- * <ul>
- * <li>{@code getXxxRequired(name)} throws
- * {@link MissingVariableException} when the variable is absent and
- * {@link VariableTypeException} when the value cannot be coerced;</li>
- * <li>{@code getXxx(name, defaultValue)} returns the default when the
- * variable is absent, and throws
- * {@link VariableTypeException} only when a present value fails
- * coercion.</li>
- * </ul>
- *
- * <p>
- * There is deliberately no {@code getXxxNullable(name)}. Callers who
- * really want the raw {@code Object} can go through {@link #getVariables()}
- * and do their own null-check.
- */
 public final class Job {
 
     // -----------------------------------------------------------------

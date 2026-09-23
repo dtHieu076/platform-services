@@ -19,6 +19,7 @@ spring:
       connection-timeout: 30000
       idle-timeout: 600000
       max-lifetime: 1800000
+
   jackson:
     property-naming-strategy: LOWER_CAMEL_CASE
 
@@ -60,6 +61,7 @@ management:
       show-details: when-authorized
       probes:
         enabled: true
+
 springdoc:
   default-produces-media-type: application/json
   default-consumes-media-type: application/json
@@ -69,17 +71,34 @@ platform:
     grpc-address: ${ZEEBE_GRPC_ADDRESS:localhost:26500}
     plaintext: ${ZEEBE_PLAINTEXT:true}
     webhook-secret: ${ZEEBE_WEBHOOK_SECRET:changeme_webhook_secret_default}
+
   reports:
     output-dir: ${REPORTS_OUTPUT_DIR:/tmp/platform-reports}
+
   logging:
     query-endpoint: ${LOG_QUERY_ENDPOINT:http://localhost:9200/platform-logs/_search}
+
   security:
     jwt:
       secret: ${JWT_SECRET:change-this-secret-in-every-environment}
       ttl-minutes: ${JWT_TTL_MINUTES:480}
+
+    session:
+      access-token-ttl: ${ACCESS_TOKEN_TTL:15m}
+      refresh-token-ttl: ${REFRESH_TOKEN_TTL:14d}
+      absolute-session-ttl: ${ABSOLUTE_SESSION_TTL:30d}
+      refresh-cookie-name: ${REFRESH_COOKIE_NAME:refresh_token}
+      refresh-cookie-path: ${REFRESH_COOKIE_PATH:/api/v1/auth}
+      refresh-cookie-secure: ${REFRESH_COOKIE_SECURE:true}
+      refresh-cookie-same-site: ${REFRESH_COOKIE_SAME_SITE:Strict}
+      refresh-token-bytes: ${REFRESH_TOKEN_BYTES:48}
+      cleanup-cron: "${REFRESH_TOKEN_CLEANUP_CRON:0 15 * * * *}"
+
     encryption:
       key: ${ENCRYPTION_KEY_BASE64:MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=}
+
     secret-config-keys: zeebe.oauth.client_secret,sso.client_secret
+
     admin:
       email: ${ADMIN_EMAIL:admin@workflowplatform.com}
       password: ${ADMIN_PASSWORD:changeme}

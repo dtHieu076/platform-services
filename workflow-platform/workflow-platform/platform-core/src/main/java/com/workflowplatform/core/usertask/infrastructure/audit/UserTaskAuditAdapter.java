@@ -1,5 +1,6 @@
 package com.workflowplatform.core.usertask.infrastructure.audit;
 
+import com.workflowplatform.core.auditlog.application.command.AppendAuditLogCommand;
 import com.workflowplatform.core.auditlog.application.port.in.AuditLogWriter;
 import com.workflowplatform.core.usertask.application.port.out.UserTaskAuditPort;
 import com.workflowplatform.core.usertask.domain.model.UserTask;
@@ -36,11 +37,16 @@ public final class UserTaskAuditAdapter implements UserTaskAuditPort {
 
     @Override
     public void recordSynced(UUID environmentId, UserTask after) {
-        writer.write(environmentId, "user-task.synced", "user-task", String.valueOf(after.id().value()), after.bpmnElementId(), null, snapshot(after), null);
+        writer.write(AppendAuditLogCommand.forCurrentActorAction(
+                environmentId, "user-task.synced", "user-task",
+                String.valueOf(after.id().value()), after.bpmnElementId(),
+                null, snapshot(after), null));
     }
 
     private void write(UUID environmentId, String action, UserTask before, UserTask after, String reason) {
-        writer.write(environmentId, action, "user-task", String.valueOf(after.id().value()), after.bpmnElementId(), snapshot(before), snapshot(after), reason);
+        writer.write(AppendAuditLogCommand.forCurrentActorAction(
+                environmentId, action, "user-task", String.valueOf(after.id().value()),
+                after.bpmnElementId(), snapshot(before), snapshot(after), reason));
     }
 
     private Map<String, Object> snapshot(UserTask task) {

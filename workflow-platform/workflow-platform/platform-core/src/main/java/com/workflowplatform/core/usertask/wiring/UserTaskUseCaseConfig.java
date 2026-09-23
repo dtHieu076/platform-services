@@ -8,7 +8,6 @@ import com.workflowplatform.core.usertask.domain.policy.UserTaskClaimPolicy;
 import com.workflowplatform.core.usertask.domain.policy.UserTaskCompletionPolicy;
 import com.workflowplatform.core.usertask.domain.policy.UserTaskReadScopePolicy;
 import com.workflowplatform.core.usertask.domain.policy.UserTaskUnclaimPolicy;
-import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -22,5 +21,4 @@ public class UserTaskUseCaseConfig {
     @Bean UserTaskUnclaimPolicy userTaskUnclaimPolicy() { return new UserTaskUnclaimPolicy(); }
     @Bean UserTaskCompletionPolicy userTaskCompletionPolicy() { return new UserTaskCompletionPolicy(); }
     @Bean UserTaskReadScopePolicy userTaskReadScopePolicy() { return new UserTaskReadScopePolicy(); }
-    @Bean Clock userTaskClock() { return Clock.systemUTC(); }
-}
+    }

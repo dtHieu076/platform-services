@@ -1,3 +1,5 @@
+import { selectProcessDefinitionDetailState } from '../store/process-definition-detail.reducer';
+
 ﻿import { Component, OnInit, OnDestroy, signal, computed, inject, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
@@ -9,9 +11,9 @@ import { ProcessDefinitionDetailActions } from '../store/process-definition-deta
 import { SharedCacheService } from '../../../../core/cache/shared-cache.service';
 import { ConfirmDialogService } from '../../../../share/ui/confirm-dialog/confirm-dialog.service';
 import { BpmnViewerComponent } from '../../../../share/ui/bpmn-viewer/bpmn-viewer.component';
-import { ProcessDefinitionVersionResponse } from '../../../../core/api';
+import { ProcessDefinitionVersionResponse } from '../../models';
 import { ToastService } from '../../../../share/ui/toast/toast.service';
-import { BackgroundJobProgressModalComponent } from '../../../background-job/background-job-progress-modal/component/background-job-progress-modal.component';
+import { BackgroundJobProgressModalComponent } from '../../../background-job/public-api';
 import { ClickOutsideDirective } from '../../../../share/directives/click-outside.directive';
 import { PdPageHeaderComponent } from '../../share/ui/pd-page-header/pd-page-header.component';
 import { PdBackLinkComponent } from '../../share/ui/pd-back-link/pd-back-link.component';
@@ -33,7 +35,6 @@ import { PdUnarchiveModalComponent, PdUnarchiveSubmit } from '../modals/pd-unarc
 import { PdDiffModalComponent, PdDiffSubmit } from '../modals/pd-diff-modal/pd-diff-modal.component';
 import { PdVersionViewerModalComponent } from '../modals/pd-version-viewer-modal/pd-version-viewer-modal.component';
 import { PdMigrateModalComponent, PdMigrateSubmit } from '../modals/pd-migrate-modal/pd-migrate-modal.component';
-
 type TabKey = 'versions' | 'topics';
 
 @Component({
@@ -80,7 +81,7 @@ export class ProcessDefinitionDetailComponent implements OnInit, OnDestroy {
 
   private processId!: string;
 
-  private readonly state = this.store.selectSignal((s: any) => s.processDefinitionDetail);
+  private readonly state = this.store.selectSignal(selectProcessDefinitionDetailState);
   protected readonly detail = computed(() => this.state()?.detail || null);
   protected readonly status = computed(() => this.state()?.status || 'idle');
   protected readonly actionStatus = computed(() => this.state()?.actionStatus || 'idle');
@@ -202,7 +203,6 @@ export class ProcessDefinitionDetailComponent implements OnInit, OnDestroy {
       request: { description: payload.description, tags: [...payload.tags] },
     }));
   }
-
 
   protected onSaveOwner(payload: PdOwnerSubmit): void {
     this.store.dispatch(ProcessDefinitionDetailActions.changeOwner({

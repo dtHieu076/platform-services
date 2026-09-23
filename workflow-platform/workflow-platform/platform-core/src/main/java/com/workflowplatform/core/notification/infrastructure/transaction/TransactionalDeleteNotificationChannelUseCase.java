@@ -5,7 +5,7 @@ import com.workflowplatform.core.notification.application.port.in.DeleteNotifica
 import com.workflowplatform.core.notification.application.view.*;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalDeleteNotificationChannelUseCase implements DeleteNotificationChannelUseCase {
+public class TransactionalDeleteNotificationChannelUseCase implements DeleteNotificationChannelUseCase {
     private final DeleteNotificationChannelUseCase delegate;
     public TransactionalDeleteNotificationChannelUseCase(DeleteNotificationChannelUseCase delegate) { this.delegate = delegate; }
     @Override @Transactional

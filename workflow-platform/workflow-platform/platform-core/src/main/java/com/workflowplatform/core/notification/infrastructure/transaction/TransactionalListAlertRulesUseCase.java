@@ -5,7 +5,7 @@ import com.workflowplatform.core.notification.application.query.ListAlertRulesQu
 import com.workflowplatform.core.notification.application.view.AlertRulePageView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalListAlertRulesUseCase implements ListAlertRulesUseCase {
+public class TransactionalListAlertRulesUseCase implements ListAlertRulesUseCase {
     private final ListAlertRulesUseCase delegate;
     public TransactionalListAlertRulesUseCase(ListAlertRulesUseCase delegate) { this.delegate = delegate; }
     @Override @Transactional(readOnly = true)

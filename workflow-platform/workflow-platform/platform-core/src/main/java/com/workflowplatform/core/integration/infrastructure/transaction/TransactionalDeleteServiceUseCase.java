@@ -5,7 +5,7 @@ import com.workflowplatform.core.integration.application.command.DeleteServiceCo
 import java.lang.Void;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalDeleteServiceUseCase implements DeleteServiceUseCase {
+public class TransactionalDeleteServiceUseCase implements DeleteServiceUseCase {
     private final DeleteServiceUseCase delegate;
     public TransactionalDeleteServiceUseCase(DeleteServiceUseCase delegate) { this.delegate = delegate; }
     @Override

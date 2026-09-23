@@ -11,12 +11,12 @@ export const serviceListReducer = createReducer(
     filter,
     error: null
   })),
-  on(ServiceListActions.loadListSuccess, (state, { response }) => ({
+  on(ServiceListActions.loadListSuccess, (state, { items, pagination }) => ({
     ...state,
     status: 'succeeded',
-    items: response.data || [],
-    pagination: response.pagination || null
-  })),
+    items: items,
+    pagination: pagination
+  })), 
   on(ServiceListActions.loadListFailure, (state, { error }) => ({
     ...state,
     status: 'failed',

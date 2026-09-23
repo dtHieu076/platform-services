@@ -1,10 +1,6 @@
+import { ApplicationError } from '../../../../core/http/http-error.util';
 ﻿import { createActionGroup, emptyProps, props } from "@ngrx/store";
-import {
-  ApiResponseListProcessPerformanceResponse,
-  ApiResponseListServicePerformanceResponse,
-  ApiResponseMapStringObject,
-  ExportReportRequest
-} from "../../../../core/api";
+import { ExportReportRequest, ProcessPerformanceResponse, ServicePerformanceResponse } from '../../models';
 
 export interface ProcessPerformanceFilter {
   processDefinitionId?: string;
@@ -21,14 +17,14 @@ export const ReportsActions = createActionGroup({
   source: "Reports",
   events: {
     "Load Process Performance": props<{ filter: ProcessPerformanceFilter }>(),
-    "Load Process Performance Success": props<{ response: ApiResponseListProcessPerformanceResponse }>(),
-    "Load Process Performance Failure": props<{ error: any }>(),
+    "Load Process Performance Success": props<{ items: ProcessPerformanceResponse[] }>(),
+    "Load Process Performance Failure": props<{ error: ApplicationError }>(),
     "Load Service Performance": props<{ filter: ServicePerformanceFilter }>(),
-    "Load Service Performance Success": props<{ response: ApiResponseListServicePerformanceResponse }>(),
-    "Load Service Performance Failure": props<{ error: any }>(),
+    "Load Service Performance Success": props<{ items: ServicePerformanceResponse[] }>(),
+    "Load Service Performance Failure": props<{ error: ApplicationError }>(),
     "Export": props<{ request: ExportReportRequest }>(),
-    "Export Success": props<{ response: ApiResponseMapStringObject }>(),
-    "Export Failure": props<{ error: any }>(),
+    "Export Success": props<{ result: Record<string, unknown> }>(),
+    "Export Failure": props<{ error: ApplicationError }>(),
     "Reset": emptyProps(),
   },
 });

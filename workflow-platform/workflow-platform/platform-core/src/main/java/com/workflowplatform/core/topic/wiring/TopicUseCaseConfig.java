@@ -5,7 +5,6 @@ import com.workflowplatform.core.topic.application.mapper.TopicViewMapper;
 import com.workflowplatform.core.topic.domain.policy.TopicConfigPolicy;
 import com.workflowplatform.core.topic.domain.policy.TopicReadScopePolicy;
 import com.workflowplatform.core.topic.domain.policy.TopicUniquenessPolicy;
-import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -16,5 +15,4 @@ public class TopicUseCaseConfig {
     @Bean TopicConfigPolicy topicConfigPolicy() { return new TopicConfigPolicy(); }
     @Bean TopicReadScopePolicy topicReadScopePolicy() { return new TopicReadScopePolicy(); }
     @Bean TopicUniquenessPolicy topicUniquenessPolicy() { return new TopicUniquenessPolicy(); }
-    @Bean Clock topicClock() { return Clock.systemUTC(); }
-}
+    }

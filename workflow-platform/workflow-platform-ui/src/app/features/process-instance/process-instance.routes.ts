@@ -1,17 +1,46 @@
-﻿import { Routes } from '@angular/router';
+import { Routes } from '@angular/router';
+import { provideEffects } from '@ngrx/effects';
+import { provideState } from '@ngrx/store';
+import { ProcessInstanceDetailEffects } from './process-instance-detail/store/process-instance-detail.effect';
+import { processInstanceDetailReducer } from './process-instance-detail/store/process-instance-detail.reducer';
+import { ProcessInstanceHistoryEffects } from './process-instance-history/store/process-instance-history.effect';
+import { processInstanceHistoryReducer } from './process-instance-history/store/process-instance-history.reducer';
+import { ProcessInstanceListEffects } from './process-instance-list/store/process-instance-list.effect';
+import { processInstanceListReducer } from './process-instance-list/store/process-instance-list.reducer';
 
 export const routes: Routes = [
   {
     path: '',
-    loadComponent: () => import('./process-instance-list/component/process-instance-list.component').then(m => m.ProcessInstanceListComponent)
+    providers: [
+      provideState('processInstanceList', processInstanceListReducer),
+      provideState('processInstanceDetail', processInstanceDetailReducer),
+      provideState('processInstanceHistory', processInstanceHistoryReducer),
+      provideEffects(
+        ProcessInstanceListEffects,
+        ProcessInstanceDetailEffects,
+        ProcessInstanceHistoryEffects,
+      ),
+    ],
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () =>
+          import('./process-instance-list/component/process-instance-list.component')
+            .then((m) => m.ProcessInstanceListComponent),
+      },
+      {
+        path: ':id/history',
+        loadComponent: () =>
+          import('./process-instance-history/component/process-instance-history.component')
+            .then((m) => m.ProcessInstanceHistoryComponent),
+      },
+      {
+        path: ':id',
+        loadComponent: () =>
+          import('./process-instance-detail/component/process-instance-detail.component')
+            .then((m) => m.ProcessInstanceDetailComponent),
+      },
+    ],
   },
-  {
-    path: ':id',
-    loadComponent: () => import('./process-instance-detail/component/process-instance-detail.component').then(m => m.ProcessInstanceDetailComponent)
-  },
-  {
-    path: ':id/history',
-    loadComponent: () => import('./process-instance-history/component/process-instance-history.component').then(m => m.ProcessInstanceHistoryComponent)
-  }
 ];
-

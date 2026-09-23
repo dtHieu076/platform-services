@@ -23,6 +23,27 @@ public record AppendAuditLogCommand(
         String userAgent,
         String requestId) {
 
+    /** Environment-scoped command with actor resolved by AuditLogWriter. */
+    public static AppendAuditLogCommand forCurrentActorAction(
+            UUID environmentId, String action, String resourceType, String resourceId,
+            String resourceName, Map<String, Object> beforeState,
+            Map<String, Object> afterState, String reason) {
+        return new AppendAuditLogCommand(environmentId, null, null, null, action,
+                resourceType, resourceId, resourceName, beforeState, afterState,
+                reason, null, null, null);
+    }
+
+    /** Environment-scoped command for an explicitly known user actor. */
+    public static AppendAuditLogCommand forUserAction(
+            UUID environmentId, UUID actorUserId, String action, String resourceType,
+            String resourceId, String resourceName, Map<String, Object> beforeState,
+            Map<String, Object> afterState, String reason, String ipAddress,
+            String userAgent) {
+        return new AppendAuditLogCommand(environmentId, "USER", actorUserId, null,
+                action, resourceType, resourceId, resourceName, beforeState, afterState,
+                reason, ipAddress, userAgent, null);
+    }
+
     public static AppendAuditLogCommand forUserAction(
             UUID actorUserId,
             String action,

@@ -5,7 +5,7 @@ import com.workflowplatform.core.identityaccess.bootstrap.application.port.in.Bo
 import com.workflowplatform.core.identityaccess.bootstrap.application.view.BootstrapAdministratorView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalBootstrapAdministratorUseCase
+public class TransactionalBootstrapAdministratorUseCase
         implements BootstrapAdministratorUseCase {
 
     private final BootstrapAdministratorUseCase delegate;

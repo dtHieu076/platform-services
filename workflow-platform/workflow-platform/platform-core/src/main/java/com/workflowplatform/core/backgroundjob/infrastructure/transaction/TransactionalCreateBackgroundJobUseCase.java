@@ -5,7 +5,7 @@ import com.workflowplatform.core.backgroundjob.application.port.in.CreateBackgro
 import com.workflowplatform.core.backgroundjob.application.result.BackgroundJobReceipt;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalCreateBackgroundJobUseCase implements CreateBackgroundJobUseCase {
+public class TransactionalCreateBackgroundJobUseCase implements CreateBackgroundJobUseCase {
     private final CreateBackgroundJobUseCase delegate;
 
     public TransactionalCreateBackgroundJobUseCase(CreateBackgroundJobUseCase delegate) {

@@ -6,9 +6,9 @@ import com.workflowplatform.core.processdefinition.application.view.ProcessDefin
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Transactional Decorator: Đảm bảo tính nguyên tử cho toàn bộ giao dịch triển khai và lưu trữ dữ liệu.
+ * Transactional Decorator: Äáº£m báº£o tÃ­nh nguyÃªn tá»­ cho toÃ n bá»™ giao dá»‹ch triá»ƒn khai vÃ  lÆ°u trá»¯ dá»¯ liá»‡u.
  */
-public final class TransactionalDeployProcessDefinitionUseCase implements DeployProcessDefinitionUseCase {
+public class TransactionalDeployProcessDefinitionUseCase implements DeployProcessDefinitionUseCase {
 
     private final DeployProcessDefinitionUseCase delegate;
 

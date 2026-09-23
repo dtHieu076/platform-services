@@ -1,8 +1,8 @@
+import { selectBackgroundJobProgressState } from '../store/background-job-progress.reducer';
 import { Component, OnInit, OnDestroy, inject, input, output, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Store } from '@ngrx/store';
 import { BackgroundJobProgressActions } from '../store/background-job-progress.action';
-import { BackgroundJobProgressState } from '../types/background-job-progress.state';
 
 @Component({
     selector: 'app-background-job-progress-modal',
@@ -16,7 +16,7 @@ export class BackgroundJobProgressModalComponent implements OnInit, OnDestroy {
     readonly jobId = input.required<string>();
     readonly close = output<void>();
 
-    private readonly state = this.store.selectSignal((s: any) => s.backgroundJobProgress as BackgroundJobProgressState);
+    private readonly state = this.store.selectSignal(selectBackgroundJobProgressState);
 
     protected readonly job = computed(() => this.state()?.job);
     protected readonly pollingStatus = computed(() => this.state()?.pollingStatus ?? 'idle');

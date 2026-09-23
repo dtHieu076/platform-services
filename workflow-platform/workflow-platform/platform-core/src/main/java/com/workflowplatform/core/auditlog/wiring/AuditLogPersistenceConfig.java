@@ -6,6 +6,9 @@ import com.workflowplatform.core.auditlog.infrastructure.persistence.mapper.Audi
 import com.workflowplatform.core.auditlog.infrastructure.persistence.repository.AuditLogSpringDataRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import com.workflowplatform.core.auditlog.application.mapper.AuditLogViewMapper;
+import com.workflowplatform.core.auditlog.application.port.out.AuditLogQueryPort;
+import com.workflowplatform.core.auditlog.infrastructure.persistence.adapter.JpaAuditLogQueryAdapter;
 
 @Configuration
 public class AuditLogPersistenceConfig {
@@ -20,5 +23,17 @@ public class AuditLogPersistenceConfig {
             AuditLogSpringDataRepository repository,
             AuditLogJpaMapper mapper) {
         return new JpaAuditLogWriteAdapter(repository, mapper);
+    }
+
+    @Bean
+    public AuditLogViewMapper auditLogViewMapper() {
+        return new AuditLogViewMapper();
+    }
+
+    @Bean
+    public AuditLogQueryPort auditLogQueryPort(
+            AuditLogSpringDataRepository repository,
+            AuditLogViewMapper viewMapper) {
+        return new JpaAuditLogQueryAdapter(repository, viewMapper);
     }
 }

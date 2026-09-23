@@ -1,9 +1,10 @@
+import { selectTaskListState } from '../store/task-list.reducer';
+
 import { Component, OnInit, OnDestroy, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Store } from '@ngrx/store';
 import { TaskListActions, TaskListView } from '../store/task-list.action';
-
 @Component({
     selector: 'app-task-list',
     standalone: true,
@@ -14,7 +15,7 @@ import { TaskListActions, TaskListView } from '../store/task-list.action';
 export class TaskList implements OnInit, OnDestroy {
     private readonly store = inject(Store);
 
-    private readonly state = this.store.selectSignal((s: any) => s.taskList);
+    private readonly state = this.store.selectSignal(selectTaskListState);
     protected readonly items = computed(() => this.state()?.items || []);
     protected readonly status = computed(() => this.state()?.status || 'idle');
     protected readonly pagination = computed(() => this.state()?.pagination || null);

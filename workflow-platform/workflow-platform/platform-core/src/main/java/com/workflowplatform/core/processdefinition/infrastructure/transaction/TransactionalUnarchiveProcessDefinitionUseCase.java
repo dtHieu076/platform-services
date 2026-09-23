@@ -5,7 +5,7 @@ import com.workflowplatform.core.processdefinition.application.port.in.Unarchive
 import com.workflowplatform.core.processdefinition.application.view.ProcessDefinitionDetailView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalUnarchiveProcessDefinitionUseCase implements UnarchiveProcessDefinitionUseCase {
+public class TransactionalUnarchiveProcessDefinitionUseCase implements UnarchiveProcessDefinitionUseCase {
 
     private final UnarchiveProcessDefinitionUseCase delegate;
 

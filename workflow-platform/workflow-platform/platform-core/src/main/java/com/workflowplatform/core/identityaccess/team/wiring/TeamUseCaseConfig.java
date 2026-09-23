@@ -2,17 +2,11 @@ package com.workflowplatform.core.identityaccess.team.wiring;
 
 import com.workflowplatform.core.identityaccess.team.application.mapper.TeamViewMapper;
 import com.workflowplatform.core.identityaccess.team.domain.policy.*;
-import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class TeamUseCaseConfig {
-
-    @Bean
-    public Clock teamClock() {
-        return Clock.systemUTC();
-    }
 
     @Bean
     public TeamViewMapper teamViewMapper() {

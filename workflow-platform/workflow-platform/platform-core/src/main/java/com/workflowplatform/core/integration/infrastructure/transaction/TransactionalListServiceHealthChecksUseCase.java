@@ -6,7 +6,7 @@ import com.workflowplatform.core.integration.application.view.ServiceHealthCheck
 import java.util.List;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalListServiceHealthChecksUseCase implements ListServiceHealthChecksUseCase {
+public class TransactionalListServiceHealthChecksUseCase implements ListServiceHealthChecksUseCase {
     private final ListServiceHealthChecksUseCase delegate;
     public TransactionalListServiceHealthChecksUseCase(ListServiceHealthChecksUseCase delegate) { this.delegate = delegate; }
     @Override @Transactional(readOnly = true)

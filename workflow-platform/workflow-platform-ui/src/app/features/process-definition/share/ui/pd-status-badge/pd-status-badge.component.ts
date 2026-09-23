@@ -6,8 +6,7 @@
 
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
-
-export type PdProcessStatus = 'active' | 'suspended' | 'archived';
+import { ProcessDefinitionStatus } from '../../../models/processDefinitionStatus';
 
 @Component({
     selector: 'pd-status-badge',
@@ -19,7 +18,7 @@ export type PdProcessStatus = 'active' | 'suspended' | 'archived';
 })
 export class PdStatusBadgeComponent {
     /** Giá trị status. Bắt buộc truyền để đảm bảo type-safety. */
-    readonly status = input.required<PdProcessStatus>();
+    readonly status = input.required<ProcessDefinitionStatus>();
 
     /**
      * Nếu true → hiển thị full label từ i18n (có emoji icon + text).

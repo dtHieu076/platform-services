@@ -5,4 +5,4 @@ import com.workflowplatform.core.identityaccess.user.application.command.Replace
 import com.workflowplatform.core.identityaccess.user.application.view.UserDetailView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalReplaceUserRolesUseCase implements ReplaceUserRolesUseCase { private final ReplaceUserRolesUseCase delegate; public TransactionalReplaceUserRolesUseCase(ReplaceUserRolesUseCase delegate) { this.delegate=delegate; } @Transactional public UserDetailView execute(ReplaceUserRolesCommand command) { return delegate.execute(command); } }
+public class TransactionalReplaceUserRolesUseCase implements ReplaceUserRolesUseCase { private final ReplaceUserRolesUseCase delegate; public TransactionalReplaceUserRolesUseCase(ReplaceUserRolesUseCase delegate) { this.delegate=delegate; } @Transactional public UserDetailView execute(ReplaceUserRolesCommand command) { return delegate.execute(command); } }

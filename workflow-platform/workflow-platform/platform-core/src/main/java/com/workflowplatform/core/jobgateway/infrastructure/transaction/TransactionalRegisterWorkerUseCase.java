@@ -5,7 +5,7 @@ import com.workflowplatform.core.jobgateway.application.port.in.RegisterWorkerUs
 import com.workflowplatform.core.jobgateway.application.view.RegisterWorkerView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalRegisterWorkerUseCase implements RegisterWorkerUseCase {
+public class TransactionalRegisterWorkerUseCase implements RegisterWorkerUseCase {
     private final RegisterWorkerUseCase delegate;
     public TransactionalRegisterWorkerUseCase(RegisterWorkerUseCase delegate) { this.delegate = delegate; }
     @Override @Transactional

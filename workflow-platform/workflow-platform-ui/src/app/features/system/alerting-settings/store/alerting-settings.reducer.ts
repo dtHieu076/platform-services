@@ -10,12 +10,12 @@ export const alertingSettingsReducer = createReducer(
     alertRulesStatus: "loading",
     alertRulesError: null,
   })),
-  on(AlertingSettingsActions.loadAlertRulesSuccess, (state, { response }) => ({
+  on(AlertingSettingsActions.loadAlertRulesSuccess, (state, { items, pagination }) => ({
     ...state,
     alertRulesStatus: "succeeded",
-    alertRules: response.data || [],
-    alertRulesPagination: response.pagination || null,
-  })),
+    alertRules: items,
+    alertRulesPagination: pagination,
+  })), 
   on(AlertingSettingsActions.loadAlertRulesFailure, (state, { error }) => ({
     ...state,
     alertRulesStatus: "failed",
@@ -42,12 +42,12 @@ export const alertingSettingsReducer = createReducer(
     channelsStatus: "loading",
     channelsError: null,
   })),
-  on(AlertingSettingsActions.loadNotificationChannelsSuccess, (state, { response }) => ({
+  on(AlertingSettingsActions.loadNotificationChannelsSuccess, (state, { items, pagination }) => ({
     ...state,
     channelsStatus: "succeeded",
-    notificationChannels: response.data || [],
-    channelsPagination: response.pagination || null,
-  })),
+    notificationChannels: items,
+    channelsPagination: pagination,
+  })), 
   on(AlertingSettingsActions.loadNotificationChannelsFailure, (state, { error }) => ({
     ...state,
     channelsStatus: "failed",

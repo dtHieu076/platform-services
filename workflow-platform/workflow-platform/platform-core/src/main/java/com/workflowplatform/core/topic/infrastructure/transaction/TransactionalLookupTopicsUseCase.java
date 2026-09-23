@@ -6,7 +6,7 @@ import com.workflowplatform.core.topic.application.view.TopicLookupView;
 import java.util.List;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalLookupTopicsUseCase implements LookupTopicsUseCase {
+public class TransactionalLookupTopicsUseCase implements LookupTopicsUseCase {
     private final LookupTopicsUseCase delegate;
     public TransactionalLookupTopicsUseCase(LookupTopicsUseCase delegate) { this.delegate = delegate; }
     @Override

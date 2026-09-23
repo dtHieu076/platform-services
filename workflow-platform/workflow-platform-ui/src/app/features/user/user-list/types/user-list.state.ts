@@ -1,12 +1,15 @@
-﻿import { UserResponse, Pagination } from '../../../../core/api';
+import { OperationStatus } from '../../../../share/state/operation-status';
+import { ApplicationError } from '../../../../core/http/http-error.util';
+﻿import { UserResponse } from '../../models/index';
+import {Pagination} from '../../../../share/contracts/http';
 
 export interface UserListState {
-  status: 'idle' | 'loading' | 'succeeded' | 'failed';
+  status: OperationStatus;
   items: UserResponse[];
   pagination: Pagination | null;
-  error: any | null;
-  actionStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
-  actionError: any | null;
+  error: ApplicationError | null;
+  actionStatus: OperationStatus;
+  actionError: ApplicationError | null;
 }
 
 export const initialUserListState: UserListState = {

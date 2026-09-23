@@ -1,36 +1,34 @@
-﻿import {
-  ProcessDefinitionDetailResponse,
-  VersionDiffResponse,
-  BackgroundJobResponse,
-  ReferencedTopicResponse,
-} from '../../../../core/api';
+import { OperationStatus } from '../../../../share/state/operation-status';
+import { ApplicationError } from '../../../../core/http/http-error.util';
+﻿import { ProcessDefinitionDetailResponse, VersionDiffResponse, ReferencedTopicResponse } from '../../models';
+import { BackgroundJobResponse } from '../../../background-job/public-api';
 
 export interface ProcessDefinitionDetailState {
-  status: 'idle' | 'loading' | 'succeeded' | 'failed';
+  status: OperationStatus;
   detail: ProcessDefinitionDetailResponse | null;
-  error: any | null;
+  error: ApplicationError | null;
 
   lastLoadParams: { id: string; includeBpmn: boolean; includeVersions: boolean } | null;
 
-  actionStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
-  actionError: any | null;
+  actionStatus: OperationStatus;
+  actionError: ApplicationError | null;
   lastSuspendedInstanceCount: number | null;
 
-  versionXmlStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
+  versionXmlStatus: OperationStatus;
   versionXmlMap: Record<number, string>;
-  versionXmlError: any | null;
+  versionXmlError: ApplicationError | null;
 
-  referencedTopicsStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
+  referencedTopicsStatus: OperationStatus;
   referencedTopics: ReferencedTopicResponse[];
-  referencedTopicsError: any | null;
+  referencedTopicsError: ApplicationError | null;
 
-  diffStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
+  diffStatus: OperationStatus;
   diffResult: VersionDiffResponse | null;
-  diffError: any | null;
+  diffError: ApplicationError | null;
 
-  migrationStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
+  migrationStatus: OperationStatus;
   migrationResult: BackgroundJobResponse | null;
-  migrationError: any | null;
+  migrationError: ApplicationError | null;
 }
 
 export const initialProcessDefinitionDetailState: ProcessDefinitionDetailState = {

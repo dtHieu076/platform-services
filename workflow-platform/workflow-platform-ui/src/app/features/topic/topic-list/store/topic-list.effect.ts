@@ -1,31 +1,33 @@
+import { normalizeApiError } from '../../../../core/http/http-error.util';
 ﻿import { inject, Injectable } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
 import { of } from 'rxjs';
 import { catchError, map, mergeMap, switchMap, withLatestFrom } from 'rxjs/operators';
 import { TopicListActions } from './topic-list.action';
-import { TopicService } from '../../../../core/api';
+import { TopicService } from '../../services/topic.service';
 import { TopicListState } from '../types/topic-list.state';
 
 @Injectable()
 export class TopicListEffects {
   private readonly actions$ = inject(Actions);
-  private readonly api = inject(TopicService);
+  private readonly topics = inject(TopicService);
   private readonly store = inject(Store);
 
   loadList$ = createEffect(() =>
     this.actions$.pipe(
       ofType(TopicListActions.loadList),
       switchMap(({ filter }) =>
-        this.api.topicList(
-          'dev',
-          filter.page ?? 1,
+        this.topics.list(filter.page ?? 1,
           filter.pageSize ?? 20,
           filter.search,
           filter.ownerTeamId,
         ).pipe(
-          map((response) => TopicListActions.loadListSuccess({ response })),
-          catchError((error) => of(TopicListActions.loadListFailure({ error }))),
+          map((response) => TopicListActions.loadListSuccess({
+                items: response.data ?? [],
+                pagination: response.pagination ?? null,
+              })),
+          catchError((error) => of(TopicListActions.loadListFailure({ error:normalizeApiError(error)}))),
         ),
       ),
     ),
@@ -36,15 +38,16 @@ export class TopicListEffects {
       ofType(TopicListActions.refresh),
       withLatestFrom(this.store.select((s: any) => s.topicList as TopicListState)),
       switchMap(([_, state]) =>
-        this.api.topicList(
-          'dev',
-          state.filter.page ?? 1,
+        this.topics.list(state.filter.page ?? 1,
           state.filter.pageSize ?? 20,
           state.filter.search,
           state.filter.ownerTeamId,
         ).pipe(
-          map((response) => TopicListActions.loadListSuccess({ response })),
-          catchError((error) => of(TopicListActions.loadListFailure({ error }))),
+          map((response) => TopicListActions.loadListSuccess({
+                items: response.data ?? [],
+                pagination: response.pagination ?? null,
+              })),
+          catchError((error) => of(TopicListActions.loadListFailure({ error:normalizeApiError(error)}))),
         ),
       ),
     ),
@@ -54,9 +57,9 @@ export class TopicListEffects {
     this.actions$.pipe(
       ofType(TopicListActions.updateConfig),
       mergeMap(({ id, config }) =>
-        this.api.topicUpdateConfig('dev', id, config).pipe(
+        this.topics.updateConfig(id, config).pipe(
           map((r) => TopicListActions.updateConfigSuccess({ id, response: r.data! })),
-          catchError((error) => of(TopicListActions.updateConfigFailure({ id, error }))),
+          catchError((error) => of(TopicListActions.updateConfigFailure({ id, error:normalizeApiError(error)}))),
         ),
       ),
     ),
@@ -69,7 +72,9 @@ export class TopicListEffects {
       switchMap(() =>
         of(
           TopicListActions.loadTopicDetailFailure({
-            error: new Error('API GET /topics/{id} chưa được backend triển khai'),
+            error: normalizeApiError(
+              new Error('API GET /topics/{id} chưa được backend triển khai'),
+            ),
           }),
         ),
       ),
@@ -83,7 +88,9 @@ export class TopicListEffects {
       switchMap(() =>
         of(
           TopicListActions.loadConfigHistoryFailure({
-            error: new Error('API GET /topics/{id}/config-history chưa được backend triển khai'),
+            error: normalizeApiError(
+              new Error('API GET /topics/{id}/config-history chưa được backend triển khai'),
+            ),
           }),
         ),
       ),

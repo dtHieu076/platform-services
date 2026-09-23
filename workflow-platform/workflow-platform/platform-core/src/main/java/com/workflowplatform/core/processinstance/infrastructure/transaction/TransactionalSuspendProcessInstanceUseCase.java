@@ -5,4 +5,4 @@ import com.workflowplatform.core.processinstance.application.command.SuspendProc
 import com.workflowplatform.core.processinstance.application.view.ProcessInstanceView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalSuspendProcessInstanceUseCase implements SuspendProcessInstanceUseCase { private final SuspendProcessInstanceUseCase delegate; public TransactionalSuspendProcessInstanceUseCase(SuspendProcessInstanceUseCase delegate){this.delegate=delegate;} @Transactional public ProcessInstanceView execute(SuspendProcessInstanceCommand input){return delegate.execute(input);} }
+public class TransactionalSuspendProcessInstanceUseCase implements SuspendProcessInstanceUseCase { private final SuspendProcessInstanceUseCase delegate; public TransactionalSuspendProcessInstanceUseCase(SuspendProcessInstanceUseCase delegate){this.delegate=delegate;} @Transactional public ProcessInstanceView execute(SuspendProcessInstanceCommand input){return delegate.execute(input);} }

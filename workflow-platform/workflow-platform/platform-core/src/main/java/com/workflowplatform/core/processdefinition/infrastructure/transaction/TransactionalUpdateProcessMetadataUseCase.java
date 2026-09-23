@@ -5,7 +5,7 @@ import com.workflowplatform.core.processdefinition.application.command.UpdatePro
 import com.workflowplatform.core.processdefinition.application.view.ProcessDefinitionDetailView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalUpdateProcessMetadataUseCase implements UpdateProcessMetadataUseCase {
+public class TransactionalUpdateProcessMetadataUseCase implements UpdateProcessMetadataUseCase {
     private final UpdateProcessMetadataUseCase delegate;
     public TransactionalUpdateProcessMetadataUseCase(UpdateProcessMetadataUseCase delegate) { this.delegate = delegate; }
     @Transactional public ProcessDefinitionDetailView execute(UpdateProcessMetadataCommand input) { return delegate.execute(input); }

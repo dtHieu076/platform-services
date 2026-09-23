@@ -7,9 +7,9 @@ import java.util.Objects;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Transactional Decorator cho Use Case Admin thiết lập lại mật khẩu người dùng.
+ * Transactional Decorator cho Use Case Admin thiáº¿t láº­p láº¡i máº­t kháº©u ngÆ°á»i dÃ¹ng.
  */
-public final class TransactionalAdminResetUserPasswordUseCase implements AdminResetUserPasswordUseCase {
+public class TransactionalAdminResetUserPasswordUseCase implements AdminResetUserPasswordUseCase {
 
     private final AdminResetUserPasswordUseCase delegate;
 

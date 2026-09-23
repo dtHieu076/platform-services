@@ -1,12 +1,14 @@
-﻿import { SsoTestConnectionResponse } from "../../../../core/api";
+import { OperationStatus } from '../../../../share/state/operation-status';
+import { ApplicationError } from '../../../../core/http/http-error.util';
+﻿import { SsoTestConnectionResponse } from '../../../auth/models/index';
 
 export interface AuthSettingsState {
-  status: "idle" | "loading" | "succeeded" | "failed";
+  status: OperationStatus;
   configResult: any | null;
-  error: any | null;
-  testStatus: "idle" | "loading" | "succeeded" | "failed";
+  error: ApplicationError | null;
+  testStatus: OperationStatus;
   testResult: SsoTestConnectionResponse | null;
-  testError: any | null;
+  testError: ApplicationError | null;
 }
 
 export const initialAuthSettingsState: AuthSettingsState = {

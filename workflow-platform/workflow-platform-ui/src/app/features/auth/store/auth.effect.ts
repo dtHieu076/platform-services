@@ -1,99 +1,129 @@
-// src/app/features/auth/store/auth.effect.ts
-
-import { inject, Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
-import { Router } from '@angular/router';
-import { of } from 'rxjs';
-import { catchError, map, switchMap, tap } from 'rxjs/operators';
-import { AuthActions } from './auth.action';
-import { AuthService as ApiAuthService, ApiResponseLoginResponse, LoginResponse } from '../../../core/api';
+import { catchError, map, of, switchMap, tap } from 'rxjs';
 
+import { AuthNavigationService } from '../../../core/auth/auth-navigation.service';
+import { AuthSessionCoordinatorService } from '../../../core/auth/auth-session-coordinator.service';
+import { UserSessionService } from '../../../core/auth/user-session.service';
+import { normalizeApiError } from '../../../core/http/http-error.util';
+import { LoginResponseContractError, LoginResponseMapper } from '../mappers/login-response.mapper';
+import { AuthService } from '../services/auth.service';
+import { AuthActions } from './auth.action';
+
+/**
+ * Quản lý các hiệu ứng lề (Side Effects) liên quan đến Xác thực (Auth).
+ */
 @Injectable()
 export class AuthEffects {
     private readonly actions$ = inject(Actions);
-    private readonly apiAuthService = inject(ApiAuthService);
-    private readonly router = inject(Router);
+    private readonly authService = inject(AuthService);
+    private readonly responseMapper = inject(LoginResponseMapper);
+    private readonly session = inject(UserSessionService);
+    private readonly coordinator = inject(AuthSessionCoordinatorService);
+    private readonly navigation = inject(AuthNavigationService);
 
-    login$ = createEffect(() =>
+    readonly login$ = createEffect(() =>
         this.actions$.pipe(
             ofType(AuthActions.login),
-            switchMap(({ request }) => {
-                console.log('Login request:', request);
-
-                return this.apiAuthService.authLogin(
-                    request,
-                    'body',
-                    false,
-                    {
-                        // Ép kiểu 'as any' để tránh lỗi biên dịch TypeScript nghiêm ngặt từ file API tự sinh
-                        httpHeaderAccept: 'application/json' as any,
-                        context: undefined,
-                        transferCache: true
-                    }
-                ).pipe(
-                    map((response: ApiResponseLoginResponse) => {
-                        console.log('API Response:', response);
-
-                        if (response.success && response.data) {
-                            const rawData = response.data as any;
-
-                            const loginData: LoginResponse = {
-                                token: rawData.token,
-                                userId: rawData.user_id,
-                                email: rawData.email,
-                                displayName: rawData.display_name,
-                                roles: rawData.roles ? new Set<string>(rawData.roles) : new Set<string>()
-                            };
-
-                            console.log('Mapped loginData:', loginData);
-                            return AuthActions.loginSuccess({ response: loginData });
+            switchMap(({ request }) =>
+                this.authService.authLogin(request).pipe(
+                    map(response => {
+                        if (response.success !== true || !response.data) {
+                            return AuthActions.loginFailure({
+                                error: {
+                                    code: response.error?.code ?? 'AUTH_LOGIN_FAILED',
+                                    message: response.error?.message ?? 'Không thể đăng nhập vào hệ thống.',
+                                    details: response.error?.details
+                                }
+                            });
                         }
 
-                        return AuthActions.loginFailure({
-                            error: response.error || { message: 'Không thể đăng nhập vào hệ thống' }
+                        const snapshot = this.responseMapper.toSession(response.data);
+                        this.session.saveSession(snapshot);
+                        this.coordinator.markRestoreCompleted();
+
+                        return AuthActions.loginSuccess({
+                            currentUser: snapshot.currentUser,
+                            accessTokenExpiresAt: snapshot.accessTokenExpiresAt
                         });
                     }),
-                    catchError((error) => {
-                        console.error('Login error:', error);
-
-                        let errorMessage = 'Lỗi kết nối đến server';
-                        if (error.error && error.error.message) {
-                            errorMessage = error.error.message;
-                        } else if (error.message) {
-                            errorMessage = error.message;
+                    catchError((error: unknown) => {
+                        if (error instanceof LoginResponseContractError) {
+                            return of(
+                                AuthActions.loginFailure({
+                                    error: {
+                                        code: error.code,
+                                        message: error.message
+                                    }
+                                })
+                            );
                         }
 
-                        return of(AuthActions.loginFailure({
-                            error: { message: errorMessage }
-                        }));
+                        return of(
+                            AuthActions.loginFailure({
+                                error: normalizeApiError(error)
+                            })
+                        );
                     })
-                );
-            })
+                )
+            )
         )
     );
 
-    loginSuccess$ = createEffect(() =>
-        this.actions$.pipe(
-            ofType(AuthActions.loginSuccess),
-            tap(({ response }) => {
-                if (response.token) {
-                    localStorage.setItem('auth_token', response.token);
-                    console.log('Token saved to localStorage');
-                }
-                this.router.navigate(['/dashboard']);
-            })
-        ),
+    readonly loginSuccess$ = createEffect(
+        () =>
+            this.actions$.pipe(
+                ofType(AuthActions.loginSuccess),
+                tap(() => {
+                    const snapshot = this.session.snapshot();
+                    if (!snapshot) return;
+
+                    void this.navigation.navigateAfterLogin(snapshot);
+                })
+            ),
         { dispatch: false }
     );
 
-    logout$ = createEffect(() =>
+    readonly logout$ = createEffect(() =>
         this.actions$.pipe(
             ofType(AuthActions.logout),
-            tap(() => {
-                localStorage.removeItem('auth_token');
-                this.router.navigate(['/login']);
-            })
-        ),
+            switchMap(() =>
+                this.authService.authLogout().pipe(
+                    map(() => AuthActions.logoutSuccess()),
+                    catchError((error: unknown) =>
+                        of(
+                            AuthActions.logoutFailure({
+                                error: normalizeApiError(error)
+                            })
+                        )
+                    )
+                )
+            )
+        )
+    );
+
+    readonly clearAfterLogout$ = createEffect(
+        () =>
+            this.actions$.pipe(
+                ofType(AuthActions.logoutSuccess, AuthActions.logoutFailure),
+                tap(() => {
+                    this.session.clear();
+                    this.coordinator.markRestoreCompleted();
+                    void this.navigation.navigateToLogin();
+                })
+            ),
+        { dispatch: false }
+    );
+
+    readonly clearSession$ = createEffect(
+        () =>
+            this.actions$.pipe(
+                ofType(AuthActions.clearSession),
+                tap(() => {
+                    this.session.clear();
+                    this.coordinator.markRestoreCompleted();
+                })
+            ),
         { dispatch: false }
     );
 }

@@ -5,7 +5,7 @@ import com.workflowplatform.core.notification.application.port.in.CreateWebhookS
 import com.workflowplatform.core.notification.application.view.*;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalCreateWebhookSubscriptionUseCase implements CreateWebhookSubscriptionUseCase {
+public class TransactionalCreateWebhookSubscriptionUseCase implements CreateWebhookSubscriptionUseCase {
     private final CreateWebhookSubscriptionUseCase delegate;
     public TransactionalCreateWebhookSubscriptionUseCase(CreateWebhookSubscriptionUseCase delegate) { this.delegate = delegate; }
     @Override @Transactional

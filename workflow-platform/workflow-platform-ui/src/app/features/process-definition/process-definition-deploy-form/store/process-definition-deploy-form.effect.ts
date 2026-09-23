@@ -1,9 +1,10 @@
+import { normalizeApiError } from '../../../../core/http/http-error.util';
 ﻿import { inject, Injectable } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { of } from 'rxjs';
 import { catchError, map, switchMap, tap } from 'rxjs/operators';
 import { ProcessDefinitionDeployFormActions } from './process-definition-deploy-form.action';
-import { ProcessDefinitionService } from '../../../../core/api';
+import { ProcessDefinitionService } from '../../services/process-definition.service';
 import { EnvContextService } from '../../../../core/context/env-context.service';
 import { ToastService } from '../../../../share/ui/toast/toast.service';
 
@@ -26,7 +27,7 @@ export class ProcessDefinitionDeployFormEffects {
           { httpHeaderAccept: 'application/json' as any }
         ).pipe(
           map((r) => ProcessDefinitionDeployFormActions.validateSuccess({ response: r.data! })),
-          catchError((error) => of(ProcessDefinitionDeployFormActions.validateFailure({ error }))),
+          catchError((error) => of(ProcessDefinitionDeployFormActions.validateFailure({ error:normalizeApiError(error)}))),
         ),
       ),
     ),
@@ -44,7 +45,7 @@ export class ProcessDefinitionDeployFormEffects {
           { httpHeaderAccept: 'application/json' as any }
         ).pipe(
           map((r) => ProcessDefinitionDeployFormActions.deploySuccess({ response: r.data! })),
-          catchError((error) => of(ProcessDefinitionDeployFormActions.deployFailure({ error }))),
+          catchError((error) => of(ProcessDefinitionDeployFormActions.deployFailure({ error:normalizeApiError(error)}))),
         ),
       ),
     ),
@@ -68,7 +69,7 @@ export class ProcessDefinitionDeployFormEffects {
               migrationPolicy,
             }),
           ),
-          catchError((error) => of(ProcessDefinitionDeployFormActions.deployNewVersionFailure({ error }))),
+          catchError((error) => of(ProcessDefinitionDeployFormActions.deployNewVersionFailure({ error:normalizeApiError(error)}))),
         );
       }),
     ),
@@ -88,7 +89,7 @@ export class ProcessDefinitionDeployFormEffects {
           { httpHeaderAccept: 'application/json' as any }
         ).pipe(
           map((r) => ProcessDefinitionDeployFormActions.loadPreflightCheckSuccess({ response: r.data! })),
-          catchError((error) => of(ProcessDefinitionDeployFormActions.loadPreflightCheckFailure({ error }))),
+          catchError((error) => of(ProcessDefinitionDeployFormActions.loadPreflightCheckFailure({ error:normalizeApiError(error)}))),
         ),
       ),
     ),
@@ -108,7 +109,7 @@ export class ProcessDefinitionDeployFormEffects {
           { httpHeaderAccept: 'application/json' as any }
         ).pipe(
           map((r) => ProcessDefinitionDeployFormActions.loadParentProcessSuccess({ response: r.data! })),
-          catchError((error) => of(ProcessDefinitionDeployFormActions.loadParentProcessFailure({ error }))),
+          catchError((error) => of(ProcessDefinitionDeployFormActions.loadParentProcessFailure({ error:normalizeApiError(error)}))),
         ),
       ),
     ),
@@ -137,7 +138,7 @@ export class ProcessDefinitionDeployFormEffects {
         ProcessDefinitionDeployFormActions.loadPreflightCheckFailure
       ),
       tap(({ error }) => {
-        const msg = error?.error?.message || error?.message || 'Tác vụ thất bại';
+        const msg = error?.message || 'Tác vụ thất bại';
         this.toast.error(msg);
       })
     ), { dispatch: false }

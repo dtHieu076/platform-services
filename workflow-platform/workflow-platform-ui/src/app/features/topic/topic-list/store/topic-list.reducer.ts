@@ -1,3 +1,4 @@
+import { createFeatureSelector } from '@ngrx/store';
 ﻿import { createReducer, on } from '@ngrx/store';
 import { TopicListState, initialTopicListState } from '../types/topic-list.state';
 import { TopicListActions } from './topic-list.action';
@@ -12,12 +13,12 @@ export const topicListReducer = createReducer(
     error: null,
     filter: { ...state.filter, ...filter },
   })),
-  on(TopicListActions.loadListSuccess, (state, { response }) => ({
+  on(TopicListActions.loadListSuccess, (state, { items, pagination }) => ({
     ...state,
     status: 'succeeded' as const,
-    items: response.data || [],
-    pagination: response.pagination || null,
-  })),
+    items: items,
+    pagination: pagination,
+  })), 
   on(TopicListActions.loadListFailure, (state, { error }) => ({
     ...state,
     status: 'failed' as const,
@@ -47,11 +48,14 @@ export const topicListReducer = createReducer(
   })),
 
   // Update config
-  on(TopicListActions.updateConfig, (state, { id }) => ({
-    ...state,
-    rowActionStatus: { ...state.rowActionStatus, [id]: 'loading' as const },
-    rowActionError: { ...state.rowActionError, [id]: null },
-  })),
+  on(TopicListActions.updateConfig, (state, { id }) => {
+    const { [id]: _removedError, ...rowActionError } = state.rowActionError;
+    return {
+      ...state,
+      rowActionStatus: { ...state.rowActionStatus, [id]: 'loading' as const },
+      rowActionError,
+    };
+  }),
   on(TopicListActions.updateConfigSuccess, (state, { id, response }) => ({
     ...state,
     rowActionStatus: { ...state.rowActionStatus, [id]: 'succeeded' as const },
@@ -128,3 +132,5 @@ export const topicListReducer = createReducer(
   })),
   on(TopicListActions.reset, () => ({ ...initialTopicListState })),
 );
+
+export const selectTopicListState = createFeatureSelector<TopicListState>('topicList');

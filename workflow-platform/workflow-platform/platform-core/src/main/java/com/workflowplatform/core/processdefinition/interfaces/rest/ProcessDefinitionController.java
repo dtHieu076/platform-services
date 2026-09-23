@@ -7,21 +7,25 @@ import com.workflowplatform.core.processdefinition.application.query.*;
 import com.workflowplatform.core.processdefinition.interfaces.rest.mapper.ProcessDefinitionRestMapper;
 import com.workflowplatform.core.processdefinition.interfaces.rest.request.*;
 import com.workflowplatform.core.processdefinition.interfaces.rest.response.ProcessDefinitionDetailResponse;
-import com.workflowplatform.core.processdefinition.interfaces.rest.response.ProcessDefinitionPageResponse;
 import com.workflowplatform.core.processdefinition.interfaces.rest.response.ProcessDefinitionVersionResponse;
 import com.workflowplatform.core.processdefinition.interfaces.rest.response.ValidateBpmnResponse;
 import com.workflowplatform.core.shared.application.security.ActorContextPort;
 import com.workflowplatform.core.shared.application.security.ActorPrincipal;
 import com.workflowplatform.core.shared.interfaces.rest.response.ApiResponse;
+import com.workflowplatform.core.processdefinition.interfaces.rest.response.ProcessDefinitionResponse;
+import com.workflowplatform.core.shared.interfaces.rest.response.PageResponse;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+
+import com.workflowplatform.core.systemconfig.application.port.in.EnvironmentResolver;
 
 @RestController
 @RequiredArgsConstructor
@@ -47,6 +51,7 @@ public class ProcessDefinitionController {
     private final LookupProcessDefinitionsUseCase lookup;
     private final ProcessDefinitionRestMapper mapper;
     private final ActorContextPort actorContext;
+    private final EnvironmentResolver environmentResolver;
 
     @PostMapping(value = "/deploy", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<?>> deploy(
@@ -76,30 +81,27 @@ public class ProcessDefinitionController {
     }
 
     @GetMapping
-    public ResponseEntity<ApiResponse<ProcessDefinitionPageResponse>> list(
-            @RequestHeader("X-Environment-Id") UUID environmentId,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int pageSize,
-            @RequestParam(required = false) String search,
-            @RequestParam(required = false) UUID ownerTeamId,
-            @RequestParam(required = false) String status) {
-        // Trích xuất phạm vi Team Scopes của Actor hiện tại
-        Set<UUID> scopeTeamIds = actorContext.findCurrentActor()
-                .filter(actor -> !actor.isPlatformAdmin())
-                .map(ActorPrincipal::teamScopeIds)
-                .orElse(Set.of());
+    public ResponseEntity<PageResponse<ProcessDefinitionResponse>> list(
+            @RequestHeader("X-Environment") String environment,
+            @ModelAttribute ListProcessDefinitionsRequest request
+    ) {
+        UUID environmentId
+                = environmentResolver.resolve(environment);
 
-        var query = new ListProcessDefinitionsQuery(
+        ActorPrincipal actor
+                = actorContext.requireCurrentActor();
+
+        var query = mapper.toQuery(
                 environmentId,
-                page,
-                pageSize,
-                search,
-                ownerTeamId,
-                status,
-                scopeTeamIds);
+                request,
+                actor
+        );
 
-        var pageView = list.execute(query);
-        return ResponseEntity.ok(ApiResponse.success(mapper.toResponse(pageView)));
+        var result = list.execute(query);
+
+        return ResponseEntity.ok(
+                mapper.toPageResponse(result)
+        );
     }
 
     @GetMapping("/{id}")

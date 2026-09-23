@@ -5,7 +5,7 @@ import com.workflowplatform.core.integration.application.command.GenerateService
 import com.workflowplatform.core.integration.application.view.CredentialCreatedView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalGenerateServiceCredentialUseCase implements GenerateServiceCredentialUseCase {
+public class TransactionalGenerateServiceCredentialUseCase implements GenerateServiceCredentialUseCase {
     private final GenerateServiceCredentialUseCase delegate;
     public TransactionalGenerateServiceCredentialUseCase(GenerateServiceCredentialUseCase delegate) { this.delegate = delegate; }
     @Override

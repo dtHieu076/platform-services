@@ -5,7 +5,7 @@ import com.workflowplatform.core.systemconfig.application.view.EnvironmentView;
 import java.util.List;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalListEnvironmentsUseCase implements ListEnvironmentsUseCase {
+public class TransactionalListEnvironmentsUseCase implements ListEnvironmentsUseCase {
     private final ListEnvironmentsUseCase delegate;
 
     public TransactionalListEnvironmentsUseCase(ListEnvironmentsUseCase delegate) {

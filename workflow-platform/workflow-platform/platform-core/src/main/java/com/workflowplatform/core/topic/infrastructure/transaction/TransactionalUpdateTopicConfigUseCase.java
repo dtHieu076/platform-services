@@ -5,7 +5,7 @@ import com.workflowplatform.core.topic.application.port.in.UpdateTopicConfigUseC
 import com.workflowplatform.core.topic.application.view.TopicDetailView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalUpdateTopicConfigUseCase implements UpdateTopicConfigUseCase {
+public class TransactionalUpdateTopicConfigUseCase implements UpdateTopicConfigUseCase {
     private final UpdateTopicConfigUseCase delegate;
     public TransactionalUpdateTopicConfigUseCase(UpdateTopicConfigUseCase delegate) { this.delegate = delegate; }
     @Override

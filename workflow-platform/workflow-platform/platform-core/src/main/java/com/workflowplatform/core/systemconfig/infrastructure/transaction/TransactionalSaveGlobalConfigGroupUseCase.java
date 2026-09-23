@@ -4,7 +4,7 @@ import com.workflowplatform.core.systemconfig.application.command.SaveGlobalConf
 import com.workflowplatform.core.systemconfig.application.port.in.SaveGlobalConfigGroupUseCase;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalSaveGlobalConfigGroupUseCase implements SaveGlobalConfigGroupUseCase {
+public class TransactionalSaveGlobalConfigGroupUseCase implements SaveGlobalConfigGroupUseCase {
     private final SaveGlobalConfigGroupUseCase delegate;
 
     public TransactionalSaveGlobalConfigGroupUseCase(SaveGlobalConfigGroupUseCase delegate) {

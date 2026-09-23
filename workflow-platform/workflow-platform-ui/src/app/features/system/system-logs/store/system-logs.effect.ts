@@ -1,35 +1,26 @@
-﻿import { Injectable } from "@angular/core";
-import { Actions, createEffect, ofType } from "@ngrx/effects";
-import { of } from "rxjs";
-import { catchError, map, switchMap } from "rxjs/operators";
-import { SystemLogsActions } from "./system-logs.action";
-import { SystemLogService } from "../../../../core/api";
+import { normalizeApiError } from '../../../../core/http/http-error.util';
+import { Injectable } from '@angular/core';
+import { Actions, createEffect, ofType } from '@ngrx/effects';
+import { of } from 'rxjs';
+import { catchError, map, switchMap } from 'rxjs/operators';
+import { SystemLogService } from '../services/system-log.service';
+import { SystemLogsActions } from './system-logs.action';
 
 @Injectable()
 export class SystemLogsEffects {
   constructor(
-    private actions$: Actions,
-    private systemLogService: SystemLogService,
-  ) { }
+    private readonly actions$: Actions,
+    private readonly systemLogService: SystemLogService,
+  ) {}
 
-  loadList$ = createEffect(() =>
-    this.actions$.pipe(
-      ofType(SystemLogsActions.loadList),
-      switchMap(({ filter }) =>
-        this.systemLogService.systemLogList(
-          "dev",
-          filter.page || 1,
-          filter.pageSize || 20,
-          filter.level,
-          filter.module,
-          filter.search,
-          filter.from,
-          filter.to
-        ).pipe(
-          map((response) => SystemLogsActions.loadListSuccess({ response })),
-          catchError((error) => of(SystemLogsActions.loadListFailure({ error }))),
-        ),
-      ),
-    ),
-  );
+  loadList$ = createEffect(() => this.actions$.pipe(
+    ofType(SystemLogsActions.loadList),
+    switchMap(({ filter }) => this.systemLogService.list(filter).pipe(
+      map(response => SystemLogsActions.loadListSuccess({
+                items: response.data ?? [],
+                pagination: response.pagination ?? null,
+              })),
+      catchError(error => of(SystemLogsActions.loadListFailure({ error:normalizeApiError(error)}))),
+    )),
+  ));
 }

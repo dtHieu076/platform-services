@@ -1,59 +1,39 @@
-﻿import { Injectable } from "@angular/core";
-import { Actions, createEffect, ofType } from "@ngrx/effects";
-import { of } from "rxjs";
-import { catchError, map, switchMap } from "rxjs/operators";
-import { ReportsActions } from "./reports.action";
-import { ReportService } from "../../../../core/api";
+import { normalizeApiError } from '../../../../core/http/http-error.util';
+import { Injectable } from '@angular/core';
+import { Actions, createEffect, ofType } from '@ngrx/effects';
+import { of } from 'rxjs';
+import { catchError, map, switchMap } from 'rxjs/operators';
+import { ReportService } from '../../services/report.service';
+import { ReportsActions } from './reports.action';
 
 @Injectable()
 export class ReportsEffects {
   constructor(
-    private actions$: Actions,
-    private reportService: ReportService,
+    private readonly actions$: Actions,
+    private readonly reportService: ReportService,
   ) {}
 
-  loadProcessPerformance$ = createEffect(() =>
-    this.actions$.pipe(
-      ofType(ReportsActions.loadProcessPerformance),
-      switchMap(({ filter }) =>
-        this.reportService.reportProcessPerformance(
-          "dev",
-          filter.processDefinitionId,
-          filter.from,
-          filter.to
-        ).pipe(
-          map((response) => ReportsActions.loadProcessPerformanceSuccess({ response })),
-          catchError((error) => of(ReportsActions.loadProcessPerformanceFailure({ error }))),
-        ),
-      ),
-    ),
-  );
+  loadProcessPerformance$ = createEffect(() => this.actions$.pipe(
+    ofType(ReportsActions.loadProcessPerformance),
+    switchMap(({ filter }) => this.reportService.processPerformance(filter).pipe(
+      map(response => ReportsActions.loadProcessPerformanceSuccess({ items: response.data ?? [] })),
+      catchError(error => of(ReportsActions.loadProcessPerformanceFailure({ error:normalizeApiError(error)}))),
+    )),
+  ));
 
-  loadServicePerformance$ = createEffect(() =>
-    this.actions$.pipe(
-      ofType(ReportsActions.loadServicePerformance),
-      switchMap(({ filter }) =>
-        this.reportService.reportServicePerformance(
-          "dev",
-          filter.from,
-          filter.to
-        ).pipe(
-          map((response) => ReportsActions.loadServicePerformanceSuccess({ response })),
-          catchError((error) => of(ReportsActions.loadServicePerformanceFailure({ error }))),
-        ),
-      ),
-    ),
-  );
+  loadServicePerformance$ = createEffect(() => this.actions$.pipe(
+    ofType(ReportsActions.loadServicePerformance),
+    switchMap(({ filter }) => this.reportService.servicePerformance(filter).pipe(
+      map(response => ReportsActions.loadServicePerformanceSuccess({ items: response.data ?? [] })),
+      catchError(error => of(ReportsActions.loadServicePerformanceFailure({ error:normalizeApiError(error)}))),
+    )),
+  ));
 
-  export$ = createEffect(() =>
-    this.actions$.pipe(
-      ofType(ReportsActions.export),
-      switchMap(({ request }) =>
-        this.reportService.reportExport("dev", request).pipe(
-          map((response) => ReportsActions.exportSuccess({ response: response.data! })),
-          catchError((error) => of(ReportsActions.exportFailure({ error }))),
-        ),
-      ),
-    ),
-  );
+  export$ = createEffect(() => this.actions$.pipe(
+    ofType(ReportsActions.export),
+    switchMap(({ request }) => this.reportService.export(request).pipe(
+      map(response => ReportsActions.exportSuccess({ result: response.data ?? {} })),
+      catchError(error => of(ReportsActions.exportFailure({ error:normalizeApiError(error)}))),
+    )),
+  ));
 }

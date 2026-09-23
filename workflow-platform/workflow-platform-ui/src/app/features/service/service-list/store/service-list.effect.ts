@@ -1,10 +1,5 @@
-﻿import { inject, Injectable } from '@angular/core';
-import { Actions, createEffect, ofType } from '@ngrx/effects';
-import { Store } from '@ngrx/store';
-import { of } from 'rxjs';
-import { catchError, map, switchMap, withLatestFrom } from 'rxjs/operators';
-import { ServiceListActions } from './service-list.action';
-import { IntegrationService } from '../../../../core/api';
+import { normalizeApiError } from '../../../../core/http/http-error.util';
+﻿import { inject, Injectable } from '@angular/core'; import { Actions, createEffect, ofType } from '@ngrx/effects'; import { Store } from '@ngrx/store'; import { of } from 'rxjs'; import { catchError, map, switchMap, withLatestFrom } from 'rxjs/operators'; import { ServiceListActions } from './service-list.action'; import { IntegrationService } from '../../services/integration.service';
 import { EnvContextService } from '../../../../core/context/env-context.service';
 
 @Injectable()
@@ -29,8 +24,11 @@ export class ServiceListEffects {
           false,
           { httpHeaderAccept: 'application/json' as any }
         ).pipe(
-          map((response) => ServiceListActions.loadListSuccess({ response })),
-          catchError((error) => of(ServiceListActions.loadListFailure({ error })))
+          map((response) => ServiceListActions.loadListSuccess({
+                items: response.data ?? [],
+                pagination: response.pagination ?? null,
+              })),
+          catchError((error) => of(ServiceListActions.loadListFailure({ error:normalizeApiError(error)})))
         )
       )
     )
@@ -48,7 +46,7 @@ export class ServiceListEffects {
           { httpHeaderAccept: 'application/json' as any }
         ).pipe(
           map((res) => ServiceListActions.registerServiceSuccess({ response: res.data! })),
-          catchError((error) => of(ServiceListActions.registerServiceFailure({ error })))
+          catchError((error) => of(ServiceListActions.registerServiceFailure({ error:normalizeApiError(error)})))
         )
       )
     )
@@ -64,7 +62,7 @@ export class ServiceListEffects {
           id
         ).pipe(
           map(() => ServiceListActions.deleteServiceSuccess({ id })),
-          catchError((error) => of(ServiceListActions.deleteServiceFailure({ error })))
+          catchError((error) => of(ServiceListActions.deleteServiceFailure({ error:normalizeApiError(error)})))
         )
       )
     )
@@ -77,7 +75,7 @@ export class ServiceListEffects {
       switchMap(({ serviceIds, reason }) =>
         of({ success: true }).pipe(
           map(() => ServiceListActions.bulkSuspendSuccess({ affectedIds: serviceIds })),
-          catchError((error) => of(ServiceListActions.bulkSuspendFailure({ error })))
+          catchError((error) => of(ServiceListActions.bulkSuspendFailure({ error:normalizeApiError(error)})))
         )
       )
     )

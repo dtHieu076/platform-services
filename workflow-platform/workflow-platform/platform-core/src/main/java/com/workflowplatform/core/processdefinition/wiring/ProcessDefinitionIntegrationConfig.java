@@ -1,17 +1,27 @@
 package com.workflowplatform.core.processdefinition.wiring;
 
-import com.workflowplatform.core.processdefinition.application.port.out.*;
-import com.workflowplatform.core.processdefinition.infrastructure.integration.*;
+import com.workflowplatform.core.identityaccess.lookup.application.port.in.TeamLookupUseCase;
+import com.workflowplatform.core.identityaccess.lookup.application.usecase.TeamLookupUseCaseImpl;
+import com.workflowplatform.core.identityaccess.team.application.port.out.TeamRepositoryPort;
+import com.workflowplatform.core.incident.infrastructure.persistence.repository.IncidentSpringDataRepository;
+import com.workflowplatform.core.processdefinition.application.port.out.BackgroundJobPort;
+import com.workflowplatform.core.processdefinition.application.port.out.ProcessInstanceBulkActionPort;
+import com.workflowplatform.core.processdefinition.application.port.out.ProcessInstanceCounterPort;
+import com.workflowplatform.core.processdefinition.application.port.out.ServiceCatalogPort;
+import com.workflowplatform.core.processdefinition.application.port.out.TeamLookupPort;
+import com.workflowplatform.core.processdefinition.application.port.out.TopicCatalogPort;
+import com.workflowplatform.core.processdefinition.infrastructure.integration.BackgroundJobAdapter;
+import com.workflowplatform.core.processdefinition.infrastructure.integration.ProcessInstanceBulkActionAdapter;
+import com.workflowplatform.core.processdefinition.infrastructure.integration.ProcessInstanceCounterAdapter;
+import com.workflowplatform.core.processdefinition.infrastructure.integration.ServiceCatalogAdapter;
+import com.workflowplatform.core.processdefinition.infrastructure.integration.TeamLookupAdapter;
+import com.workflowplatform.core.processdefinition.infrastructure.integration.TopicCatalogAdapter;
+import com.workflowplatform.core.processinstance.infrastructure.persistence.repository.ProcessInstanceSpringDataRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class ProcessDefinitionIntegrationConfig {
-
-    @Bean
-    public TeamLookupPort teamLookupPort() {
-        return new TeamLookupAdapter();
-    }
 
     @Bean
     public TopicCatalogPort topicCatalogPort() {
@@ -24,8 +34,28 @@ public class ProcessDefinitionIntegrationConfig {
     }
 
     @Bean
-    public ProcessInstanceCounterPort processInstanceCounterPort() {
-        return new ProcessInstanceCounterAdapter();
+    public TeamLookupUseCase teamLookupUseCase(
+            TeamRepositoryPort teamRepository
+    ) {
+        return new TeamLookupUseCaseImpl(teamRepository);
+    }
+
+    @Bean
+    public TeamLookupPort teamLookupPort(
+            TeamLookupUseCase teamLookup
+    ) {
+        return new TeamLookupAdapter(teamLookup);
+    }
+
+    @Bean
+    public ProcessInstanceCounterPort processInstanceCounterPort(
+            ProcessInstanceSpringDataRepository processInstances,
+            IncidentSpringDataRepository incidents
+    ) {
+        return new ProcessInstanceCounterAdapter(
+                processInstances,
+                incidents
+        );
     }
 
     @Bean

@@ -1,16 +1,4 @@
-import {
-    ChangeDetectionStrategy,
-    Component,
-    EventEmitter,
-    HostListener,
-    Input,
-    Output,
-    computed,
-    signal
-} from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
-import { WorkerResponse } from '../../../../../core/api';
+import { ChangeDetectionStrategy, Component, EventEmitter, HostListener, Input, Output, computed, signal } from '@angular/core'; import { CommonModule } from '@angular/common'; import { RouterLink } from '@angular/router'; import { WorkerResponse } from '../../../models/index';
 import { DateRelativePipe } from '../../../../../share/pipes/date-relative.pipe';
 
 /**

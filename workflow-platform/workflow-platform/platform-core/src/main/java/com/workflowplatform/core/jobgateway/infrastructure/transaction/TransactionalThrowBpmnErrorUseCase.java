@@ -5,7 +5,7 @@ import com.workflowplatform.core.jobgateway.application.port.in.ThrowBpmnErrorUs
 import com.workflowplatform.core.jobgateway.application.view.ThrowBpmnErrorView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalThrowBpmnErrorUseCase implements ThrowBpmnErrorUseCase {
+public class TransactionalThrowBpmnErrorUseCase implements ThrowBpmnErrorUseCase {
     private final ThrowBpmnErrorUseCase delegate;
     public TransactionalThrowBpmnErrorUseCase(ThrowBpmnErrorUseCase delegate) { this.delegate = delegate; }
     @Override @Transactional

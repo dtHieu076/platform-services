@@ -5,7 +5,7 @@ import com.workflowplatform.core.integration.application.command.DeactivateServi
 import com.workflowplatform.core.integration.application.view.ServiceDetailView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalDeactivateServiceUseCase implements DeactivateServiceUseCase {
+public class TransactionalDeactivateServiceUseCase implements DeactivateServiceUseCase {
     private final DeactivateServiceUseCase delegate;
     public TransactionalDeactivateServiceUseCase(DeactivateServiceUseCase delegate) { this.delegate = delegate; }
     @Override

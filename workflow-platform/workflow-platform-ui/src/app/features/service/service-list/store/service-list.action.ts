@@ -1,9 +1,6 @@
-﻿import { createActionGroup, emptyProps, props } from '@ngrx/store';
-import {
-  RegisterServiceRequest,
-  ServiceResponse,
-  PageResponseServiceResponse,
-} from '../../../../core/api';
+import { ApplicationError } from '../../../../core/http/http-error.util';
+import { Pagination } from '../../../../share/contracts/http';
+﻿import { createActionGroup, emptyProps, props } from '@ngrx/store'; import { RegisterServiceRequest, ServiceResponse } from '../../models/index';
 
 export interface ServiceListFilter {
   page?: number;
@@ -19,8 +16,8 @@ export const ServiceListActions = createActionGroup({
   events: {
     // Load list (US-029)
     'Load List': props<{ filter: ServiceListFilter }>(),
-    'Load List Success': props<{ response: PageResponseServiceResponse }>(),
-    'Load List Failure': props<{ error: any }>(),
+    'Load List Success': props<{ items: Array<ServiceResponse>; pagination: Pagination | null }>(),
+    'Load List Failure': props<{ error: ApplicationError }>(),
 
     // Local filter management
     'Set Filter': props<{ filter: Partial<ServiceListFilter> }>(),
@@ -29,17 +26,17 @@ export const ServiceListActions = createActionGroup({
     // Register (US-026)
     'Register Service': props<{ request: RegisterServiceRequest }>(),
     'Register Service Success': props<{ response: ServiceResponse }>(),
-    'Register Service Failure': props<{ error: any }>(),
+    'Register Service Failure': props<{ error: ApplicationError }>(),
 
     // Unregister — vẫn giữ nhưng logic phải qua modal (US-051)
     'Delete Service': props<{ id: string; reason: string; confirmId: string }>(),
     'Delete Service Success': props<{ id: string }>(),
-    'Delete Service Failure': props<{ error: any }>(),
+    'Delete Service Failure': props<{ error: ApplicationError }>(),
 
     // NEW – Bulk suspend (Part 2.3)
     'Bulk Suspend': props<{ serviceIds: string[]; reason: string }>(),
     'Bulk Suspend Success': props<{ affectedIds: string[] }>(),
-    'Bulk Suspend Failure': props<{ error: any }>(),
+    'Bulk Suspend Failure': props<{ error: ApplicationError }>(),
 
     // Reset state
     'Reset': emptyProps(),

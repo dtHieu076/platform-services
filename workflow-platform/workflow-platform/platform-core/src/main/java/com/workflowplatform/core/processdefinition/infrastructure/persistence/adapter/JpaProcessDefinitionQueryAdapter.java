@@ -9,7 +9,8 @@ import com.workflowplatform.core.shared.application.error.BusinessException;
 import com.workflowplatform.core.shared.application.error.ErrorCode;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -41,37 +42,75 @@ public final class JpaProcessDefinitionQueryAdapter implements ProcessDefinition
     }
 
     @Override
-    public ProcessDefinitionPageView list(ListProcessDefinitionsQuery query) {
-        Pageable pageable = PageRequest.of(query.page() - 1, query.pageSize());
-        var spec = ProcessDefinitionJpaSpecification.fromQuery(query);
+    public ProcessDefinitionPageView list(
+            ListProcessDefinitionsQuery query
+    ) {
+        Sort sort = createSort(
+                query.sortBy(),
+                query.sortDir()
+        );
 
-        var page = definitions.findAll(spec, pageable);
+        PageRequest pageRequest = PageRequest.of(
+                query.page() - 1,
+                query.pageSize(),
+                sort
+        );
 
-        List<ProcessDefinitionView> items = page.stream().map(e -> {
-            UUID defId = e.getId();
-            UUID teamId = e.getOwnerTeamId();
-            String teamName = teamId != null ? teams.displayName(teamId) : null;
-            List<String> processTags = tags.findTagNames(defId);
-            int runningCount = (int) counters.countRunningByDefinitionId(defId);
-            int incidentCount = (int) counters.countOpenIncidentsByDefinitionId(defId);
+        var specification
+                = ProcessDefinitionJpaSpecification.fromQuery(query);
+
+        var page = definitions.findAll(
+                specification,
+                pageRequest
+        );
+
+        List<ProcessDefinitionView> items = page.getContent()
+                .stream()
+                .map(entity -> {
+                    UUID processDefinitionId = entity.getId();
+                    UUID ownerTeamId = entity.getOwnerTeamId();
+
+                    String ownerTeamName = ownerTeamId == null
+                            ? null
+                            : teams.displayName(ownerTeamId);
+
+                    List<String> processTags
+                            = tags.findTagNames(processDefinitionId);
+
+                    long runningInstanceCount
+                            = counters.countRunningByDefinitionId(
+                                    processDefinitionId
+                            );
+
+                    long openIncidentCount
+                            = counters.countOpenIncidentsByDefinitionId(
+                                    processDefinitionId
+                            );
 
             return new ProcessDefinitionView(
-                    e.getId(),
-                    e.getBpmnProcessId(),
-                    e.getName(),
-                    e.getDescription(),
-                    e.getStatus(),
-                    e.getLatestVersion(),
-                    teamId,
-                    teamName,
+                    entity.getId(),
+                    entity.getBpmnProcessId(),
+                    entity.getName(),
+                    entity.getDescription(),
+                    entity.getStatus(),
+                    entity.getLatestVersion(),
+                    ownerTeamId,
+                    ownerTeamName,
                     processTags,
-                    runningCount,
-                    incidentCount,
-                    e.getCreatedAt(),
-                    e.getUpdatedAt());
-        }).toList();
+                            runningInstanceCount,
+                            openIncidentCount,
+                            entity.getCreatedAt(),
+                            entity.getUpdatedAt()
+                    );
+                })
+                .toList();
 
-        return new ProcessDefinitionPageView(items, page.getTotalElements(), query.page(), query.pageSize());
+        return new ProcessDefinitionPageView(
+                items,
+                page.getTotalElements(),
+                query.page(),
+                query.pageSize()
+        );
     }
 
     @Override
@@ -95,8 +134,8 @@ public final class JpaProcessDefinitionQueryAdapter implements ProcessDefinition
         UUID teamId = entity.getOwnerTeamId();
         String teamName = teamId != null ? teams.displayName(teamId) : null;
         List<String> processTags = tags.findTagNames(defId);
-        int runningCount = (int) counters.countRunningByDefinitionId(defId);
-        int incidentCount = (int) counters.countOpenIncidentsByDefinitionId(defId);
+        long runningCount = counters.countRunningByDefinitionId(defId);
+        long incidentCount = counters.countOpenIncidentsByDefinitionId(defId);
 
         // Lấy danh sách lịch sử phiên bản (sắp xếp giảm dần theo version number)
         var versionViews = versions.findByDefinitionId(defId).stream()
@@ -161,5 +200,17 @@ public final class JpaProcessDefinitionQueryAdapter implements ProcessDefinition
                         e.getOwnerTeamId() == null ? null
                                 : teams.displayName(e.getOwnerTeamId())))
                 .toList();
+    }
+
+    private Sort createSort(
+            String sortBy,
+            String sortDir
+    ) {
+        Sort.Direction direction
+                = "asc".equalsIgnoreCase(sortDir)
+                ? Sort.Direction.ASC
+                : Sort.Direction.DESC;
+
+        return Sort.by(direction, sortBy);
     }
 }

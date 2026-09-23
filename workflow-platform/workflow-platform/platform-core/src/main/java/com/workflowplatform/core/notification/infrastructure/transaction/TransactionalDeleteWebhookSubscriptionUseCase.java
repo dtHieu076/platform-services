@@ -5,7 +5,7 @@ import com.workflowplatform.core.notification.application.port.in.DeleteWebhookS
 import com.workflowplatform.core.notification.application.view.*;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalDeleteWebhookSubscriptionUseCase implements DeleteWebhookSubscriptionUseCase {
+public class TransactionalDeleteWebhookSubscriptionUseCase implements DeleteWebhookSubscriptionUseCase {
     private final DeleteWebhookSubscriptionUseCase delegate;
     public TransactionalDeleteWebhookSubscriptionUseCase(DeleteWebhookSubscriptionUseCase delegate) { this.delegate = delegate; }
     @Override @Transactional

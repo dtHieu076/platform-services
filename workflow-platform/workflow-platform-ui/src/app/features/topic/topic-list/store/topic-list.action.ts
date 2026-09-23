@@ -1,9 +1,7 @@
+import { ApplicationError } from '../../../../core/http/http-error.util';
+import { Pagination } from '../../../../share/contracts/http';
 ﻿import { createActionGroup, emptyProps, props } from '@ngrx/store';
-import {
-  TopicResponse,
-  PageResponseTopicResponse,
-  UpdateTopicConfigRequest,
-} from '../../../../core/api';
+import { TopicResponse, UpdateTopicConfigRequest } from '../../models';
 
 export interface TopicListFilter {
   page?: number;
@@ -46,8 +44,8 @@ export const TopicListActions = createActionGroup({
   events: {
     // Load list (US-025)
     'Load List': props<{ filter: TopicListFilter }>(),
-    'Load List Success': props<{ response: PageResponseTopicResponse }>(),
-    'Load List Failure': props<{ error: any }>(),
+    'Load List Success': props<{ items: Array<TopicResponse>; pagination: Pagination | null }>(),
+    'Load List Failure': props<{ error: ApplicationError }>(),
 
     // Filter / pagination / search
     'Set Filter': props<{ filter: Partial<TopicListFilter> }>(),
@@ -59,18 +57,18 @@ export const TopicListActions = createActionGroup({
     // Update config retry/timeout (US-025)
     'Update Config': props<{ id: string; config: UpdateTopicConfigRequest }>(),
     'Update Config Success': props<{ id: string; response: TopicResponse }>(),
-    'Update Config Failure': props<{ id: string; error: any }>(),
+    'Update Config Failure': props<{ id: string; error: ApplicationError }>(),
 
     // Topic detail (API chưa tồn tại)
     'Load Topic Detail': props<{ id: string }>(),
     'Load Topic Detail Success': props<{ response: TopicDetailResponse }>(),
-    'Load Topic Detail Failure': props<{ error: any }>(),
+    'Load Topic Detail Failure': props<{ error: ApplicationError }>(),
     'Clear Topic Detail': emptyProps(),
 
     // Config history (API chưa tồn tại)
     'Load Config History': props<{ id: string }>(),
     'Load Config History Success': props<{ id: string; entries: TopicConfigHistoryEntry[] }>(),
-    'Load Config History Failure': props<{ error: any }>(),
+    'Load Config History Failure': props<{ error: ApplicationError }>(),
     'Clear Config History': emptyProps(),
 
     // Refresh, reset, clear errors

@@ -1,3 +1,5 @@
+import { selectProcessDefinitionDeployFormState } from '../store/process-definition-deploy-form.reducer';
+
 import { Component, OnInit, signal, computed, inject, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
@@ -13,7 +15,6 @@ import { PdStateCardComponent } from '../../share/ui/pd-state-card/pd-state-card
 import { PdTeamSelectComponent } from '../../share/ui/pd-team-select/pd-team-select.component';
 import { PdFormFieldComponent } from '../../share/ui/pd-form-field/pd-form-field.component';
 import { PdBpmnViewerPanelComponent } from '../../share/ui/pd-bpmn-viewer-panel/pd-bpmn-viewer-panel.component';
-
 @Component({
   selector: 'app-process-definition-deploy-form',
   standalone: true,
@@ -44,7 +45,7 @@ export class ProcessDefinitionDeployFormComponent implements OnInit {
   protected readonly isDragOver = signal(false);
   protected readonly forProcessId = signal<string | null>(null);
 
-  private readonly state = this.store.selectSignal((s: any) => s.processDefinitionDeployForm);
+  private readonly state = this.store.selectSignal(selectProcessDefinitionDeployFormState);
 
   protected readonly deployStatus = computed(() => this.state()?.deployStatus || 'idle');
   protected readonly deployResult = computed(() => this.state()?.deployResult || null);

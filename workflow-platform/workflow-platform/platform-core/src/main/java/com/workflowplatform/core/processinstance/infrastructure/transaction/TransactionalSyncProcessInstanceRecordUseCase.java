@@ -5,4 +5,4 @@ import com.workflowplatform.core.processinstance.application.command.SyncProcess
 import com.workflowplatform.core.processinstance.application.view.ProcessInstanceView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalSyncProcessInstanceRecordUseCase implements SyncProcessInstanceRecordUseCase { private final SyncProcessInstanceRecordUseCase delegate; public TransactionalSyncProcessInstanceRecordUseCase(SyncProcessInstanceRecordUseCase delegate){this.delegate=delegate;} @Transactional public ProcessInstanceView execute(SyncProcessInstanceRecordCommand input){return delegate.execute(input);} }
+public class TransactionalSyncProcessInstanceRecordUseCase implements SyncProcessInstanceRecordUseCase { private final SyncProcessInstanceRecordUseCase delegate; public TransactionalSyncProcessInstanceRecordUseCase(SyncProcessInstanceRecordUseCase delegate){this.delegate=delegate;} @Transactional public ProcessInstanceView execute(SyncProcessInstanceRecordCommand input){return delegate.execute(input);} }

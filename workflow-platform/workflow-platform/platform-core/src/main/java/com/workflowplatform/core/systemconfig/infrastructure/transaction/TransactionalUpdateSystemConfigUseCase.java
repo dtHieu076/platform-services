@@ -5,7 +5,7 @@ import com.workflowplatform.core.systemconfig.application.port.in.UpdateSystemCo
 import com.workflowplatform.core.systemconfig.application.result.SystemConfigUpdateResult;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalUpdateSystemConfigUseCase implements UpdateSystemConfigUseCase {
+public class TransactionalUpdateSystemConfigUseCase implements UpdateSystemConfigUseCase {
     private final UpdateSystemConfigUseCase delegate;
 
     public TransactionalUpdateSystemConfigUseCase(UpdateSystemConfigUseCase delegate) {

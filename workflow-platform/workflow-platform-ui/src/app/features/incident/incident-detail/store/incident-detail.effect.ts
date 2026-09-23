@@ -1,25 +1,26 @@
+import { normalizeApiError } from '../../../../core/http/http-error.util';
 ﻿import { inject, Injectable } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
-import { Store, Action } from '@ngrx/store';
-import { of, Observable } from 'rxjs';
+import { Store } from '@ngrx/store';
+import { of } from 'rxjs';
 import { catchError, filter, map, switchMap, withLatestFrom } from 'rxjs/operators';
 import { IncidentDetailActions } from './incident-detail.action';
-import { IncidentService } from '../../../../core/api';
+import { IncidentService } from '../../services/incident.service';
 import { IncidentDetailState } from '../types/incident-detail.state';
 
 @Injectable()
 export class IncidentDetailEffects {
   private readonly actions$ = inject(Actions);
-  private readonly api = inject(IncidentService);
+  private readonly incidents = inject(IncidentService);
   private readonly store = inject(Store);
 
   loadDetail$ = createEffect(() =>
     this.actions$.pipe(
       ofType(IncidentDetailActions.loadDetail),
       switchMap(({ id }) =>
-        this.api.incidentGetById('dev', id).pipe(
+        this.incidents.getById(id).pipe(
           map((r) => IncidentDetailActions.loadDetailSuccess({ response: r.data! })),
-          catchError((error) => of(IncidentDetailActions.loadDetailFailure({ error }))),
+          catchError((error) => of(IncidentDetailActions.loadDetailFailure({ error:normalizeApiError(error)}))),
         ),
       ),
     ),
@@ -31,9 +32,9 @@ export class IncidentDetailEffects {
       withLatestFrom(this.store.select((s: any) => s.incidentDetail as IncidentDetailState)),
       filter(([_, state]) => !!state.lastLoadId),
       switchMap(([_, state]) =>
-        this.api.incidentGetById('dev', state.lastLoadId!).pipe(
+        this.incidents.getById(state.lastLoadId!).pipe(
           map((r) => IncidentDetailActions.loadDetailSuccess({ response: r.data! })),
-          catchError((error) => of(IncidentDetailActions.loadDetailFailure({ error }))),
+          catchError((error) => of(IncidentDetailActions.loadDetailFailure({ error:normalizeApiError(error)}))),
         ),
       ),
     ),
@@ -43,9 +44,9 @@ export class IncidentDetailEffects {
     this.actions$.pipe(
       ofType(IncidentDetailActions.retry),
       switchMap(({ id, note }) =>
-        this.api.incidentRetry('dev', id, { note }).pipe(
+        this.incidents.retry(id, { note }).pipe(
           map((r) => IncidentDetailActions.retrySuccess({ response: r.data })),
-          catchError((error) => of(IncidentDetailActions.retryFailure({ error }))),
+          catchError((error) => of(IncidentDetailActions.retryFailure({ error:normalizeApiError(error)}))),
         ),
       ),
     ),
@@ -55,9 +56,9 @@ export class IncidentDetailEffects {
     this.actions$.pipe(
       ofType(IncidentDetailActions.resolve),
       switchMap(({ id, resolutionNote }) =>
-        this.api.incidentResolve('dev', id, { resolutionNote }).pipe(
+        this.incidents.resolve(id, { resolutionNote }).pipe(
           map((r) => IncidentDetailActions.resolveSuccess({ response: r.data! })),
-          catchError((error) => of(IncidentDetailActions.resolveFailure({ error }))),
+          catchError((error) => of(IncidentDetailActions.resolveFailure({ error:normalizeApiError(error)}))),
         ),
       ),
     ),
@@ -68,10 +69,10 @@ export class IncidentDetailEffects {
     this.actions$.pipe(
       ofType(IncidentDetailActions.addComment),
       switchMap(({ id, content }) =>
-        ((this.api as any).incidentAddComment('dev', id, { content }) as Observable<any>).pipe(
-          map((r: any) => IncidentDetailActions.addCommentSuccess({ response: r.data! })),
-          catchError((error) => of(IncidentDetailActions.addCommentFailure({ error }))),
-        ) as Observable<Action>
+        this.incidents.addComment(id, content).pipe(
+          map((r) => IncidentDetailActions.addCommentSuccess({ response: r.data! })),
+          catchError((error) => of(IncidentDetailActions.addCommentFailure({ error:normalizeApiError(error)}))),
+        )
       ),
     ),
   );
@@ -81,10 +82,10 @@ export class IncidentDetailEffects {
     this.actions$.pipe(
       ofType(IncidentDetailActions.deleteComment),
       switchMap(({ incidentId, commentId }) =>
-        ((this.api as any).incidentDeleteComment('dev', incidentId, commentId) as Observable<any>).pipe(
+        this.incidents.deleteComment(incidentId, commentId).pipe(
           map(() => IncidentDetailActions.deleteCommentSuccess({ commentId })),
-          catchError((error) => of(IncidentDetailActions.deleteCommentFailure({ error }))),
-        ) as Observable<Action>
+          catchError((error) => of(IncidentDetailActions.deleteCommentFailure({ error:normalizeApiError(error)}))),
+        )
       ),
     ),
   );

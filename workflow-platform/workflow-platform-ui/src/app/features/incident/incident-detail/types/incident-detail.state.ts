@@ -1,16 +1,18 @@
-﻿import { IncidentDetailResponse } from '../../../../core/api';
+import { OperationStatus } from '../../../../share/state/operation-status';
+import { ApplicationError } from '../../../../core/http/http-error.util';
+﻿import { IncidentDetailResponse } from '../../models/incident.models';
 
 export interface IncidentDetailState {
-  status: 'idle' | 'loading' | 'succeeded' | 'failed';
+  status: OperationStatus;
   detail: IncidentDetailResponse | null;
-  error: any | null;
+  error: ApplicationError | null;
   lastLoadId: string | null;
 
-  actionStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
-  actionError: any | null;
+  actionStatus: OperationStatus;
+  actionError: ApplicationError | null;
 
-  commentStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
-  commentError: any | null;
+  commentStatus: OperationStatus;
+  commentError: ApplicationError | null;
 
   confirmingAction: 'retry' | 'resolve' | null;
 }

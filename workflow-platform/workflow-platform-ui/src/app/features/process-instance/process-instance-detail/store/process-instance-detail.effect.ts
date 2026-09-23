@@ -1,3 +1,4 @@
+import { normalizeApiError } from '../../../../core/http/http-error.util';
 ﻿import { inject, Injectable } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { Action, Store } from '@ngrx/store';
@@ -13,11 +14,10 @@ import {
 } from 'rxjs/operators';
 
 import { ProcessInstanceDetailActions } from './process-instance-detail.action';
-import { ProcessInstanceService } from '../../../../core/api';
+import { ProcessInstanceService } from '../../services/process-instance.service';
 import { EnvContextService } from '../../../../core/context/env-context.service';
 import { ProcessInstanceDetailState } from '../types/process-instance-detail.state';
-import { ProcessInstanceDetailService } from '../service/process-instance-detail.service';
-import { normalizeApiError } from '../../../../core/http/http-error.util';
+import { ProcessInstanceService as ProcessInstanceDetailService } from '../../services/process-instance.service';
 
 @Injectable()
 export class ProcessInstanceDetailEffects {
@@ -50,7 +50,7 @@ export class ProcessInstanceDetailEffects {
               })
             ),
             catchError((error) =>
-              of(ProcessInstanceDetailActions.loadDetailFailure({ error }))
+              of(ProcessInstanceDetailActions.loadDetailFailure({ error:normalizeApiError(error)}))
             )
           )
       )
@@ -124,7 +124,6 @@ export class ProcessInstanceDetailEffects {
     )
   );
 
-
   startSummaryPolling$ = createEffect(() =>
     this.actions$.pipe(
       ofType(ProcessInstanceDetailActions.startSummaryPolling),
@@ -169,7 +168,7 @@ export class ProcessInstanceDetailEffects {
             const d = response?.data;
             if (!d) {
               return ProcessInstanceDetailActions.pollSummaryFailure({
-                error: new Error('Empty summary response'),
+                error: normalizeApiError(new Error('Empty summary response')),
               });
             }
             return ProcessInstanceDetailActions.pollSummarySuccess({
@@ -184,7 +183,7 @@ export class ProcessInstanceDetailEffects {
           }),
           catchError(
             (error): Observable<Action> =>
-              of(ProcessInstanceDetailActions.pollSummaryFailure({ error }))
+              of(ProcessInstanceDetailActions.pollSummaryFailure({ error:normalizeApiError(error)}))
           )
         );
       })
@@ -281,17 +280,15 @@ export class ProcessInstanceDetailEffects {
     )
   );
 
-
   loadBpmn$ = createEffect(() =>
     this.actions$.pipe(
       ofType(ProcessInstanceDetailActions.loadBPMN),
       switchMap(({ id }) => {
-        const environment = localStorage.getItem('active_env') || 'dev';
-        return this.detailService.getBpmnXml(id, environment).pipe(
+        return this.detailService.getBpmnXml(id, this.env.current()).pipe(
           map((xml) => ProcessInstanceDetailActions.loadBPMNSuccess({ xml })),
           catchError((error) =>
             of(ProcessInstanceDetailActions.loadBPMNFailure({
-              error: normalizeApiError(error),
+              error:normalizeApiError(error),
             }))
           )
         );
@@ -344,7 +341,7 @@ export class ProcessInstanceDetailEffects {
             })
           ),
           catchError((error) =>
-            of(ProcessInstanceDetailActions.suspendFailure({ error }))
+            of(ProcessInstanceDetailActions.suspendFailure({ error:normalizeApiError(error)}))
           )
         )
       )
@@ -362,7 +359,7 @@ export class ProcessInstanceDetailEffects {
             })
           ),
           catchError((error) =>
-            of(ProcessInstanceDetailActions.resumeFailure({ error }))
+            of(ProcessInstanceDetailActions.resumeFailure({ error:normalizeApiError(error)}))
           )
         )
       )
@@ -421,7 +418,7 @@ export class ProcessInstanceDetailEffects {
                 })
               ),
               catchError((error) =>
-                of(ProcessInstanceDetailActions.terminateFailure({ error }))
+                of(ProcessInstanceDetailActions.terminateFailure({ error:normalizeApiError(error)}))
               )
             )
       )
@@ -465,13 +462,12 @@ export class ProcessInstanceDetailEffects {
                 })
               ),
               catchError((error) =>
-                of(ProcessInstanceDetailActions.updateVariableFailure({ error }))
+                of(ProcessInstanceDetailActions.updateVariableFailure({ error:normalizeApiError(error)}))
               )
             )
       )
     )
   );
-
 
   loadMovableTargetElements$ = createEffect(() =>
     this.actions$.pipe(
@@ -492,7 +488,7 @@ export class ProcessInstanceDetailEffects {
             (error): Observable<Action> =>
               of(
                 ProcessInstanceDetailActions.loadMovableTargetElementsFailure({
-                  error,
+                  error:normalizeApiError(error),
                 })
               )
           )
@@ -542,7 +538,7 @@ export class ProcessInstanceDetailEffects {
                 })
               ),
               catchError((error) =>
-                of(ProcessInstanceDetailActions.moveTokenFailure({ error }))
+                of(ProcessInstanceDetailActions.moveTokenFailure({ error:normalizeApiError(error)}))
               )
             )
       )

@@ -1,14 +1,5 @@
-﻿import { Component, OnInit, OnDestroy, signal, computed, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, FormsModule } from '@angular/forms';
-import { Router, ActivatedRoute, RouterLink } from '@angular/router';
-import { Store } from '@ngrx/store';
-import { Subject, of } from 'rxjs';
-import { catchError, debounceTime, distinctUntilChanged, switchMap, take, takeUntil } from 'rxjs/operators';
-import { ServiceListActions, ServiceListFilter } from '../store/service-list.action';
-import { SharedCacheService } from '../../../../core/cache/shared-cache.service';
-import { EnvContextService } from '../../../../core/context/env-context.service';
-import { IntegrationService, RegisterServiceRequest } from '../../../../core/api';
+﻿import { Component, OnInit, OnDestroy, signal, computed, inject } from '@angular/core'; import { CommonModule } from '@angular/common'; import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, FormsModule } from '@angular/forms'; import { Router, ActivatedRoute, RouterLink } from '@angular/router'; import { Store } from '@ngrx/store'; import { Subject, of } from 'rxjs'; import { catchError, debounceTime, distinctUntilChanged, switchMap, take, takeUntil } from 'rxjs/operators'; import { ServiceListActions, ServiceListFilter } from '../store/service-list.action'; import { SharedCacheService } from '../../../../core/cache/shared-cache.service'; import { EnvContextService } from '../../../../core/context/env-context.service'; import { IntegrationService } from '../../services/integration.service';
+import { RegisterServiceRequest } from '../../models/index';
 import { DateRelativePipe } from '../../../../share/pipes/date-relative.pipe';
 
 @Component({

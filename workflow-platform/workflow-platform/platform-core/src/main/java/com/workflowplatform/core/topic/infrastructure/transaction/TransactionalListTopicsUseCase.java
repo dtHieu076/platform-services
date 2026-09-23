@@ -5,7 +5,7 @@ import com.workflowplatform.core.topic.application.query.ListTopicsQuery;
 import com.workflowplatform.core.topic.application.view.TopicPageView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalListTopicsUseCase implements ListTopicsUseCase {
+public class TransactionalListTopicsUseCase implements ListTopicsUseCase {
     private final ListTopicsUseCase delegate;
     public TransactionalListTopicsUseCase(ListTopicsUseCase delegate) { this.delegate = delegate; }
     @Override

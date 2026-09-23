@@ -1,10 +1,11 @@
+import { normalizeApiError } from '../../../../core/http/http-error.util';
 ﻿import { inject, Injectable } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
 import { of } from 'rxjs';
 import { catchError, filter, map, switchMap, tap, withLatestFrom } from 'rxjs/operators';
 import { ProcessDefinitionDetailActions } from './process-definition-detail.action';
-import { ProcessDefinitionService } from '../../../../core/api';
+import { ProcessDefinitionService } from '../../services/process-definition.service';
 import { ProcessDefinitionDetailState } from '../types/process-definition-detail.state';
 import { EnvContextService } from '../../../../core/context/env-context.service';
 import { ToastService } from '../../../../share/ui/toast/toast.service';
@@ -40,7 +41,7 @@ export class ProcessDefinitionDetailEffects {
           { httpHeaderAccept: 'application/json' as any }
         ).pipe(
           map((r) => ProcessDefinitionDetailActions.loadDetailSuccess({ response: r.data! })),
-          catchError((error) => of(ProcessDefinitionDetailActions.loadDetailFailure({ error }))),
+          catchError((error) => of(ProcessDefinitionDetailActions.loadDetailFailure({ error:normalizeApiError(error)}))),
         ),
       ),
     ),
@@ -73,7 +74,7 @@ export class ProcessDefinitionDetailEffects {
               bpmnXml: r.data?.bpmnContent ?? '',
             }),
           ),
-          catchError((error) => of(ProcessDefinitionDetailActions.loadVersionXmlFailure({ error }))),
+          catchError((error) => of(ProcessDefinitionDetailActions.loadVersionXmlFailure({ error:normalizeApiError(error)}))),
         ),
       ),
     ),
@@ -105,7 +106,7 @@ export class ProcessDefinitionDetailEffects {
           { httpHeaderAccept: 'application/json' as any }
         ).pipe(
           map((r) => ProcessDefinitionDetailActions.loadReferencedTopicsSuccess({ response: r.data! })),
-          catchError((error) => of(ProcessDefinitionDetailActions.loadReferencedTopicsFailure({ error }))),
+          catchError((error) => of(ProcessDefinitionDetailActions.loadReferencedTopicsFailure({ error:normalizeApiError(error)}))),
         ),
       ),
     ),
@@ -124,7 +125,7 @@ export class ProcessDefinitionDetailEffects {
           { httpHeaderAccept: 'application/json' as any }
         ).pipe(
           map((r) => ProcessDefinitionDetailActions.suspendSuccess({ response: r.data! })),
-          catchError((error) => of(ProcessDefinitionDetailActions.suspendFailure({ error }))),
+          catchError((error) => of(ProcessDefinitionDetailActions.suspendFailure({ error:normalizeApiError(error)}))),
         ),
       ),
     ),
@@ -142,7 +143,7 @@ export class ProcessDefinitionDetailEffects {
           { httpHeaderAccept: 'application/json' as any }
         ).pipe(
           map((r) => ProcessDefinitionDetailActions.activateSuccess({ response: r.data! })),
-          catchError((error) => of(ProcessDefinitionDetailActions.activateFailure({ error }))),
+          catchError((error) => of(ProcessDefinitionDetailActions.activateFailure({ error:normalizeApiError(error)}))),
         ),
       ),
     ),
@@ -161,7 +162,7 @@ export class ProcessDefinitionDetailEffects {
           { httpHeaderAccept: 'application/json' as any }
         ).pipe(
           map((r) => ProcessDefinitionDetailActions.archiveSuccess({ response: r.data! })),
-          catchError((error) => of(ProcessDefinitionDetailActions.archiveFailure({ error }))),
+          catchError((error) => of(ProcessDefinitionDetailActions.archiveFailure({ error:normalizeApiError(error)}))),
         ),
       ),
     ),
@@ -180,7 +181,7 @@ export class ProcessDefinitionDetailEffects {
           { httpHeaderAccept: 'application/json' as any }
         ).pipe(
           map((r) => ProcessDefinitionDetailActions.unarchiveSuccess({ response: r.data! })),
-          catchError((error) => of(ProcessDefinitionDetailActions.unarchiveFailure({ error }))),
+          catchError((error) => of(ProcessDefinitionDetailActions.unarchiveFailure({ error:normalizeApiError(error)}))),
         ),
       ),
     ),
@@ -199,7 +200,7 @@ export class ProcessDefinitionDetailEffects {
           { httpHeaderAccept: 'application/json' as any }
         ).pipe(
           map((r) => ProcessDefinitionDetailActions.changeOwnerSuccess({ response: r.data! })),
-          catchError((error) => of(ProcessDefinitionDetailActions.changeOwnerFailure({ error }))),
+          catchError((error) => of(ProcessDefinitionDetailActions.changeOwnerFailure({ error:normalizeApiError(error)}))),
         ),
       ),
     ),
@@ -219,7 +220,7 @@ export class ProcessDefinitionDetailEffects {
           { httpHeaderAccept: 'application/json' as any }
         ).pipe(
           map((r) => ProcessDefinitionDetailActions.loadDiffSuccess({ response: r.data! })),
-          catchError((error) => of(ProcessDefinitionDetailActions.loadDiffFailure({ error }))),
+          catchError((error) => of(ProcessDefinitionDetailActions.loadDiffFailure({ error:normalizeApiError(error)}))),
         ),
       ),
     ),
@@ -238,7 +239,7 @@ export class ProcessDefinitionDetailEffects {
           { httpHeaderAccept: 'application/json' as any }
         ).pipe(
           map((r) => ProcessDefinitionDetailActions.migrateInstancesSuccess({ response: r.data! })),
-          catchError((error) => of(ProcessDefinitionDetailActions.migrateInstancesFailure({ error }))),
+          catchError((error) => of(ProcessDefinitionDetailActions.migrateInstancesFailure({ error:normalizeApiError(error)}))),
         ),
       ),
     ),
@@ -257,7 +258,7 @@ export class ProcessDefinitionDetailEffects {
           { httpHeaderAccept: 'application/json' as any }
         ).pipe(
           map((r) => ProcessDefinitionDetailActions.updateMetadataSuccess({ response: r.data! })),
-          catchError((error) => of(ProcessDefinitionDetailActions.updateMetadataFailure({ error }))),
+          catchError((error) => of(ProcessDefinitionDetailActions.updateMetadataFailure({ error:normalizeApiError(error)}))),
         ),
       ),
     ),
@@ -322,7 +323,7 @@ export class ProcessDefinitionDetailEffects {
         ProcessDefinitionDetailActions.migrateInstancesFailure
       ),
       tap(({ error }) => {
-        const msg = error?.error?.message || error?.message || 'Thao tác thất bại';
+        const msg = error?.message || 'Thao tác thất bại';
         this.toast.error(msg);
       })
     ), { dispatch: false }

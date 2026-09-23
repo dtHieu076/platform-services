@@ -5,15 +5,8 @@ import com.workflowplatform.core.processdefinition.domain.policy.*;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import java.time.Clock;
-
 @Configuration
 public class ProcessDefinitionUseCaseConfig {
-
-    @Bean
-    public Clock processDefinitionClock() {
-        return Clock.systemUTC();
-    }
 
     @Bean
     public ProcessDefinitionViewMapper processDefinitionViewMapper() {

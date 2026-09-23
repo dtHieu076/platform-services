@@ -5,7 +5,7 @@ import com.workflowplatform.core.systemconfig.application.query.ExportSystemConf
 import com.workflowplatform.core.systemconfig.application.result.SystemConfigExportResult;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalExportSystemConfigUseCase implements ExportSystemConfigUseCase {
+public class TransactionalExportSystemConfigUseCase implements ExportSystemConfigUseCase {
     private final ExportSystemConfigUseCase delegate;
 
     public TransactionalExportSystemConfigUseCase(ExportSystemConfigUseCase delegate) {

@@ -7,7 +7,7 @@ import java.util.Objects;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Read-only transaction decorator for the Dashboard overview use case. */
-public final class TransactionalGetDashboardOverviewUseCase implements GetDashboardOverviewUseCase {
+public class TransactionalGetDashboardOverviewUseCase implements GetDashboardOverviewUseCase {
 
     private final GetDashboardOverviewUseCase delegate;
 

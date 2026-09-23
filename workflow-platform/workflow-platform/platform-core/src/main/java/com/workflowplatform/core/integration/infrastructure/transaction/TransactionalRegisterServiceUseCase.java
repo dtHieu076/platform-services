@@ -5,7 +5,7 @@ import com.workflowplatform.core.integration.application.command.RegisterService
 import com.workflowplatform.core.integration.application.view.ServiceDetailView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalRegisterServiceUseCase implements RegisterServiceUseCase {
+public class TransactionalRegisterServiceUseCase implements RegisterServiceUseCase {
     private final RegisterServiceUseCase delegate;
     public TransactionalRegisterServiceUseCase(RegisterServiceUseCase delegate) { this.delegate = delegate; }
     @Override

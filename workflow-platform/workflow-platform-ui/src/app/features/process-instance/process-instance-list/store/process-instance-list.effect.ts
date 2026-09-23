@@ -1,3 +1,4 @@
+import { normalizeApiError } from '../../../../core/http/http-error.util';
 ﻿import { inject, Injectable } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { Action, Store } from '@ngrx/store';
@@ -16,7 +17,7 @@ import {
   ProcessInstanceListActions,
   ProcessInstanceListFilter,
 } from './process-instance-list.action';
-import { ProcessInstanceService } from '../../../../core/api';
+import { ProcessInstanceService } from '../../services/process-instance.service';
 import { EnvContextService } from '../../../../core/context/env-context.service';
 import { ProcessInstanceListState } from '../types/process-instance-list.state';
 
@@ -52,10 +53,13 @@ export class ProcessInstanceListEffects {
           )
           .pipe(
             map((response) =>
-              ProcessInstanceListActions.loadListSuccess({ response })
+              ProcessInstanceListActions.loadListSuccess({
+                items: response.data ?? [],
+                pagination: response.pagination ?? null,
+              })
             ),
             catchError((error) =>
-              of(ProcessInstanceListActions.loadListFailure({ error }))
+              of(ProcessInstanceListActions.loadListFailure({ error:normalizeApiError(error)}))
             )
           )
       )
@@ -163,7 +167,7 @@ export class ProcessInstanceListEffects {
             (error): Observable<Action> =>
               of(
                 ProcessInstanceListActions.loadActiveProcessDefinitionsFailure({
-                  error,
+                  error:normalizeApiError(error),
                 })
               )
           )
@@ -196,7 +200,7 @@ export class ProcessInstanceListEffects {
           ),
           catchError(
             (error): Observable<Action> =>
-              of(ProcessInstanceListActions.loadActiveServicesFailure({ error }))
+              of(ProcessInstanceListActions.loadActiveServicesFailure({ error:normalizeApiError(error)}))
           )
         );
       })
@@ -231,7 +235,7 @@ export class ProcessInstanceListEffects {
           catchError(
             (error): Observable<Action> =>
               of(
-                ProcessInstanceListActions.checkProcessKeyExistsFailure({ error })
+                ProcessInstanceListActions.checkProcessKeyExistsFailure({ error:normalizeApiError(error)})
               )
           )
         );
@@ -252,7 +256,7 @@ export class ProcessInstanceListEffects {
             })
           ),
           catchError((error) =>
-            of(ProcessInstanceListActions.startInstanceFailure({ error }))
+            of(ProcessInstanceListActions.startInstanceFailure({ error:normalizeApiError(error)}))
           )
         )
       )
@@ -297,7 +301,7 @@ export class ProcessInstanceListEffects {
             (error): Observable<Action> =>
               of(
                 ProcessInstanceListActions.previewBulkTerminateMatchCountFailure({
-                  error,
+                  error:normalizeApiError(error),
                 })
               )
           )
@@ -350,7 +354,7 @@ export class ProcessInstanceListEffects {
             const d = response?.data;
             if (!d) {
               return ProcessInstanceListActions.bulkTerminateFailure({
-                error: new Error('Empty response'),
+                error: normalizeApiError(new Error('Empty response')),
               });
             }
             if (d.mode === 'async') {
@@ -367,7 +371,7 @@ export class ProcessInstanceListEffects {
           }),
           catchError(
             (error): Observable<Action> =>
-              of(ProcessInstanceListActions.bulkTerminateFailure({ error }))
+              of(ProcessInstanceListActions.bulkTerminateFailure({ error:normalizeApiError(error)}))
           )
         );
       })
@@ -461,7 +465,7 @@ export class ProcessInstanceListEffects {
             const d = response?.data;
             if (!d) {
               return ProcessInstanceListActions.pollBackgroundJobFailure({
-                error: new Error('Empty response'),
+                error: normalizeApiError(new Error('Empty response')),
               });
             }
             return ProcessInstanceListActions.pollBackgroundJobSuccess({
@@ -476,7 +480,7 @@ export class ProcessInstanceListEffects {
           }),
           catchError(
             (error): Observable<Action> =>
-              of(ProcessInstanceListActions.pollBackgroundJobFailure({ error }))
+              of(ProcessInstanceListActions.pollBackgroundJobFailure({ error:normalizeApiError(error)}))
           )
         );
       })
@@ -527,7 +531,7 @@ export class ProcessInstanceListEffects {
           }),
           catchError(
             (error): Observable<Action> =>
-              of(ProcessInstanceListActions.downloadBulkJobLogFailure({ error }))
+              of(ProcessInstanceListActions.downloadBulkJobLogFailure({ error:normalizeApiError(error)}))
           )
         );
       })
@@ -561,7 +565,7 @@ export class ProcessInstanceListEffects {
           }),
           catchError(
             (error): Observable<Action> =>
-              of(ProcessInstanceListActions.exportListCSVFailure({ error }))
+              of(ProcessInstanceListActions.exportListCSVFailure({ error:normalizeApiError(error)}))
           )
         );
       })

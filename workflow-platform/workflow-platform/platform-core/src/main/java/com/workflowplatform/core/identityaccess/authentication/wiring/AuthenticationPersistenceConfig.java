@@ -5,6 +5,10 @@ import com.workflowplatform.core.identityaccess.authentication.application.port.
 import com.workflowplatform.core.identityaccess.authentication.application.port.out.AuthenticationAuthorizationPort;
 import com.workflowplatform.core.identityaccess.authentication.application.port.out.LoginFailureRepositoryPort;
 import com.workflowplatform.core.identityaccess.authentication.application.port.out.RevokedTokenRepositoryPort;
+import com.workflowplatform.core.identityaccess.authentication.application.port.out.RefreshTokenRepositoryPort;
+import com.workflowplatform.core.identityaccess.authentication.infrastructure.persistence.adapter.JpaRefreshTokenRepositoryAdapter;
+import com.workflowplatform.core.identityaccess.authentication.infrastructure.persistence.mapper.RefreshTokenSessionJpaMapper;
+import com.workflowplatform.core.identityaccess.authentication.infrastructure.persistence.repository.RefreshTokenSessionSpringDataRepository;
 import com.workflowplatform.core.identityaccess.authentication.application.port.out.SsoConfigurationRepositoryPort;
 import com.workflowplatform.core.identityaccess.authentication.application.port.out.SsoLoginStateRepositoryPort;
 import com.workflowplatform.core.identityaccess.authentication.infrastructure.integration.user.UserAuthenticationAccountAdapter;
@@ -118,4 +122,8 @@ public class AuthenticationPersistenceConfig {
                 mapper
         );
     }
+    @Bean
+    RefreshTokenSessionJpaMapper refreshTokenSessionJpaMapper() { return new RefreshTokenSessionJpaMapper(); }
+    @Bean
+    RefreshTokenRepositoryPort refreshTokenRepositoryPort(RefreshTokenSessionSpringDataRepository repository, RefreshTokenSessionJpaMapper mapper) { return new JpaRefreshTokenRepositoryAdapter(repository, mapper); }
 }

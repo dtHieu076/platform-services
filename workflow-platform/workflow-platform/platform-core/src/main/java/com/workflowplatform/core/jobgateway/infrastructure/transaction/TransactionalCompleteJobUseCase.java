@@ -5,7 +5,7 @@ import com.workflowplatform.core.jobgateway.application.port.in.CompleteJobUseCa
 import com.workflowplatform.core.jobgateway.application.view.CompleteJobView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalCompleteJobUseCase implements CompleteJobUseCase {
+public class TransactionalCompleteJobUseCase implements CompleteJobUseCase {
     private final CompleteJobUseCase delegate;
     public TransactionalCompleteJobUseCase(CompleteJobUseCase delegate) { this.delegate = delegate; }
     @Override @Transactional

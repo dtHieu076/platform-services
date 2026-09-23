@@ -5,7 +5,7 @@ import com.workflowplatform.core.jobgateway.application.port.in.FetchJobsUseCase
 import com.workflowplatform.core.jobgateway.application.view.FetchJobsView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalFetchJobsUseCase implements FetchJobsUseCase {
+public class TransactionalFetchJobsUseCase implements FetchJobsUseCase {
     private final FetchJobsUseCase delegate;
     public TransactionalFetchJobsUseCase(FetchJobsUseCase delegate) { this.delegate = delegate; }
     @Override @Transactional

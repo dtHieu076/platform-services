@@ -8,17 +8,11 @@ import com.workflowplatform.core.identityaccess.user.domain.policy.UserDisablePo
 import com.workflowplatform.core.identityaccess.user.domain.policy.UserPasswordPolicy;
 import com.workflowplatform.core.identityaccess.user.domain.policy.UserRolePolicy;
 import com.workflowplatform.core.identityaccess.user.domain.policy.UserTeamScopePolicy;
-import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class UserUseCaseConfig {
-
-    @Bean
-    public Clock userClock() {
-        return Clock.systemUTC();
-    }
 
     @Bean
     public UserViewMapper userViewMapper() {

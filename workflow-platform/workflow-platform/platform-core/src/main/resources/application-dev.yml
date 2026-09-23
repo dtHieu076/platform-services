@@ -1,8 +1,4 @@
-﻿# Development profile overrides.
-# Intended for local docker-compose stacks: relaxed logging, plaintext gRPC,
-# smaller connection pools, no TLS requirements.
-
-spring:
+﻿spring:
   jpa:
     hibernate:
       ddl-auto: validate
@@ -20,6 +16,10 @@ platform:
   zeebe:
     grpc-address: ${ZEEBE_GRPC_ADDRESS:localhost:26500}
     plaintext: true
+
+  security:
+    session:
+      refresh-cookie-secure: false
 
 logging:
   level:

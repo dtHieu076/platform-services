@@ -1,9 +1,4 @@
-import { Component, ChangeDetectionStrategy, OnInit, inject, input, model, computed } from "@angular/core";
-import { CommonModule } from "@angular/common";
-import { TranslatePipe } from "@ngx-translate/core";
-import { EntityPickerComponent } from "../../../share/ui/entity-picker/entity-picker.component";
-import { SharedCacheService } from "../../../core/cache/shared-cache.service";
-import { TeamResponse } from "../../../core/api";
+import { Component, ChangeDetectionStrategy, OnInit, inject, input, model, computed } from "@angular/core"; import { CommonModule } from "@angular/common"; import { TranslatePipe } from "@ngx-translate/core"; import { EntityPickerComponent } from "../../../share/ui/entity-picker/entity-picker.component"; import { SharedCacheService } from "../../../core/cache/shared-cache.service"; import { TeamResponse } from '../models/index';
 
 /**
  * Team Picker duy nhat cho toan he thong.

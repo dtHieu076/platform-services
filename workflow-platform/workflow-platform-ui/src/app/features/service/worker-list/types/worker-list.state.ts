@@ -1,4 +1,6 @@
-import { WorkerResponse } from '../../../../core/api';
+import { OperationStatus } from '../../../../share/state/operation-status';
+import { ApplicationError } from '../../../../core/http/http-error.util';
+import { WorkerResponse } from '../../models/index';
 
 export interface WorkerListFilter {
     // Server-side filters — trigger reload từ backend
@@ -8,9 +10,9 @@ export interface WorkerListFilter {
 }
 
 export interface WorkerListState {
-    status: 'idle' | 'loading' | 'succeeded' | 'failed';
+    status: OperationStatus;
     workers: WorkerResponse[];
-    error: any | null;
+    error: ApplicationError | null;
     filter: WorkerListFilter;
     autoRefreshEnabled: boolean;
     autoRefreshIntervalMs: number;

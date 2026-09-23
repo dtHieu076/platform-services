@@ -1,11 +1,13 @@
-﻿import { EnvironmentResponse } from '../../../../core/api';
+import { OperationStatus } from '../../../../share/state/operation-status';
+import { ApplicationError } from '../../../../core/http/http-error.util';
+﻿import { EnvironmentResponse } from '../models';
 
 export interface EnvironmentState {
-  status: 'idle' | 'loading' | 'succeeded' | 'failed';
+  status: OperationStatus;
   environments: EnvironmentResponse[] | null;
-  error: any | null;
-  actionStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
-  actionError: any | null;
+  error: ApplicationError | null;
+  actionStatus: OperationStatus;
+  actionError: ApplicationError | null;
 }
 
 export const initialEnvironmentState: EnvironmentState = {

@@ -5,7 +5,7 @@ import com.workflowplatform.core.notification.application.query.ListNotification
 import com.workflowplatform.core.notification.application.view.NotificationChannelPageView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalListNotificationChannelsUseCase implements ListNotificationChannelsUseCase {
+public class TransactionalListNotificationChannelsUseCase implements ListNotificationChannelsUseCase {
     private final ListNotificationChannelsUseCase delegate;
     public TransactionalListNotificationChannelsUseCase(ListNotificationChannelsUseCase delegate) { this.delegate = delegate; }
     @Override @Transactional(readOnly = true)

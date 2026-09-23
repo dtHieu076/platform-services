@@ -8,7 +8,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
 import { PdModalShellComponent } from '../../../share/ui/pd-modal-shell/pd-modal-shell.component';
 import { PdLoadingStateComponent } from '../../../share/ui/pd-loading-state/pd-loading-state.component';
-import { ProcessDefinitionVersionResponse, VersionDiffResponse } from '../../../../../core/api';
+import { ProcessDefinitionVersionResponse, VersionDiffResponse } from '../../../models';
 
 export interface PdDiffSubmit {
     readonly fromVersion: number;

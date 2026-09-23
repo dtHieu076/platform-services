@@ -4,7 +4,7 @@ import com.workflowplatform.core.backgroundjob.application.port.in.CancelBackgro
 import org.springframework.transaction.annotation.Transactional;
 import java.util.UUID;
 
-public final class TransactionalCancelBackgroundJobUseCase implements CancelBackgroundJobUseCase {
+public class TransactionalCancelBackgroundJobUseCase implements CancelBackgroundJobUseCase {
     private final CancelBackgroundJobUseCase delegate;
     public TransactionalCancelBackgroundJobUseCase(CancelBackgroundJobUseCase delegate) { this.delegate = delegate; }
     @Transactional

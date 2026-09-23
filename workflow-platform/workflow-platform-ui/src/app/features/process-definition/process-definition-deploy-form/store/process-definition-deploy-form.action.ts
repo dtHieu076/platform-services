@@ -1,11 +1,6 @@
+import { ApplicationError } from '../../../../core/http/http-error.util';
 ﻿import { createActionGroup, emptyProps, props } from '@ngrx/store';
-import {
-  DeployProcessDefinitionRequest,
-  ProcessDefinitionResponse,
-  ValidateBpmnResponse,
-  ProcessDefinitionDetailResponse,
-  MigratePreflightResponse,
-} from '../../../../core/api';
+import { DeployProcessDefinitionRequest, ProcessDefinitionResponse, ValidateBpmnResponse, ProcessDefinitionDetailResponse, MigratePreflightResponse } from '../../models';
 
 export type VersionMigrationPolicy = 'keep_old' | 'migrate';
 
@@ -19,13 +14,13 @@ export const ProcessDefinitionDeployFormActions = createActionGroup({
     // --- Validate BPMN (US-009) ---
     'Validate': props<{ file: File }>(),
     'Validate Success': props<{ response: ValidateBpmnResponse }>(),
-    'Validate Failure': props<{ error: any }>(),
+    'Validate Failure': props<{ error: ApplicationError }>(),
     'Reset Validate': emptyProps(),
 
     // --- Deploy New Process (US-001) ---
     'Deploy': props<{ file: File; request: DeployProcessDefinitionRequest }>(),
     'Deploy Success': props<{ response: ProcessDefinitionResponse }>(),
-    'Deploy Failure': props<{ error: any }>(),
+    'Deploy Failure': props<{ error: ApplicationError }>(),
 
     // --- Deploy New Version (US-004) ---
     'Deploy New Version': props<{
@@ -38,18 +33,18 @@ export const ProcessDefinitionDeployFormActions = createActionGroup({
       response: ProcessDefinitionResponse;
       migrationPolicy: VersionMigrationPolicy;
     }>(),
-    'Deploy New Version Failure': props<{ error: any }>(),
+    'Deploy New Version Failure': props<{ error: ApplicationError }>(),
 
     // --- Preflight Migration Check (US-004 Scenario 4) ---
     'Load Preflight Check': props<{ id: string; file: File; targetVersion?: number }>(),
     'Load Preflight Check Success': props<{ response: MigratePreflightResponse }>(),
-    'Load Preflight Check Failure': props<{ error: any }>(),
+    'Load Preflight Check Failure': props<{ error: ApplicationError }>(),
     'Reset Preflight Check': emptyProps(),
 
     // --- Load Context Parent (Khi nâng cấp version mới) ---
     'Load Parent Process': props<{ id: string }>(),
     'Load Parent Process Success': props<{ response: ProcessDefinitionDetailResponse }>(),
-    'Load Parent Process Failure': props<{ error: any }>(),
+    'Load Parent Process Failure': props<{ error: ApplicationError }>(),
 
     // --- Config State ---
     'Set Migration Policy': props<{ policy: VersionMigrationPolicy }>(),

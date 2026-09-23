@@ -1,9 +1,11 @@
-﻿import { ProcessInstanceHistoryResponse } from '../../../../core/api';
+import { OperationStatus } from '../../../../share/state/operation-status';
+import { ApplicationError } from '../../../../core/http/http-error.util';
+﻿import { ProcessInstanceHistoryResponse } from '../../models';
 
 export interface ProcessInstanceHistoryState {
-  status: 'idle' | 'loading' | 'succeeded' | 'failed';
+  status: OperationStatus;
   history: ProcessInstanceHistoryResponse | null;
-  error: any | null;
+  error: ApplicationError | null;
 }
 
 export const initialProcessInstanceHistoryState: ProcessInstanceHistoryState = {

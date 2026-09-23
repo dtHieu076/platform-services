@@ -1,0 +1,3 @@
+package com.workflowplatform.core.identityaccess.authentication.interfaces.rest.mapper;
+import com.workflowplatform.core.identityaccess.authentication.application.view.AuthenticationSessionView; import com.workflowplatform.core.identityaccess.authentication.interfaces.rest.response.AuthenticationSessionResponse;
+public final class AuthenticationSessionRestMapper {public AuthenticationSessionResponse toResponse(AuthenticationSessionView v){return new AuthenticationSessionResponse(v.accessToken(),v.accessTokenExpiresAt(),v.userId(),v.email(),v.displayName(),v.roles(),v.teamIds(),v.mustChangePassword());}}

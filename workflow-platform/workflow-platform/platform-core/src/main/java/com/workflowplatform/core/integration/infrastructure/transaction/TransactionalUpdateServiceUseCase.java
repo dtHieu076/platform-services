@@ -5,7 +5,7 @@ import com.workflowplatform.core.integration.application.command.UpdateServiceCo
 import com.workflowplatform.core.integration.application.view.ServiceDetailView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalUpdateServiceUseCase implements UpdateServiceUseCase {
+public class TransactionalUpdateServiceUseCase implements UpdateServiceUseCase {
     private final UpdateServiceUseCase delegate;
     public TransactionalUpdateServiceUseCase(UpdateServiceUseCase delegate) { this.delegate = delegate; }
     @Override

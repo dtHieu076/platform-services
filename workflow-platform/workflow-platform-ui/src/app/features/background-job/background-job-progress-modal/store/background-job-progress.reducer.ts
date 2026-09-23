@@ -1,6 +1,6 @@
-import { createReducer, on } from '@ngrx/store';
+import { createReducer, on, createFeatureSelector } from '@ngrx/store';
 import { BackgroundJobProgressActions } from './background-job-progress.action';
-import { initialBackgroundJobProgressState } from '../types/background-job-progress.state';
+import { BackgroundJobProgressState, initialBackgroundJobProgressState } from '../types/background-job-progress.state';
 
 const TERMINAL_STATUSES = ['completed', 'failed', 'cancelled'];
 
@@ -52,3 +52,5 @@ export const backgroundJobProgressReducer = createReducer(
 
     on(BackgroundJobProgressActions.reset, () => ({ ...initialBackgroundJobProgressState }))
 );
+
+export const selectBackgroundJobProgressState = createFeatureSelector<BackgroundJobProgressState>('backgroundJobProgress');

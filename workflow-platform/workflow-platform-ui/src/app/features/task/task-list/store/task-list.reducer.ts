@@ -1,3 +1,4 @@
+import { createFeatureSelector } from '@ngrx/store';
 ﻿import { createReducer, on } from '@ngrx/store';
 import { TaskListState, initialTaskListState } from '../types/task-list.state';
 import { TaskListActions } from './task-list.action';
@@ -11,12 +12,12 @@ export const taskListReducer = createReducer(
     error: null,
     filter: { ...state.filter, ...filter },
   })),
-  on(TaskListActions.loadListSuccess, (state, { response }) => ({
+  on(TaskListActions.loadListSuccess, (state, { items, pagination }) => ({
     ...state,
     status: 'succeeded' as const,
-    items: response.data || [],
-    pagination: response.pagination || null,
-  })),
+    items: items,
+    pagination: pagination,
+  })), 
   on(TaskListActions.loadListFailure, (state, { error }) => ({
     ...state,
     status: 'failed' as const,
@@ -92,3 +93,5 @@ export const taskListReducer = createReducer(
   })),
   on(TaskListActions.reset, () => ({ ...initialTaskListState })),
 );
+
+export const selectTaskListState = createFeatureSelector<TaskListState>('taskList');

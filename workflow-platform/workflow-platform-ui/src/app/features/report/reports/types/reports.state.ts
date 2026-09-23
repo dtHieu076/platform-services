@@ -1,20 +1,19 @@
-﻿import {
-  ProcessPerformanceResponse,
-  ServicePerformanceResponse
-} from "../../../../core/api";
+import { OperationStatus } from '../../../../share/state/operation-status';
+import { ApplicationError } from '../../../../core/http/http-error.util';
+﻿import { ProcessPerformanceResponse, ServicePerformanceResponse } from '../../models';
 
 export interface ReportsState {
-  processPerformanceStatus: "idle" | "loading" | "succeeded" | "failed";
+  processPerformanceStatus: OperationStatus;
   processPerformance: ProcessPerformanceResponse[];
-  processPerformanceError: any | null;
+  processPerformanceError: ApplicationError | null;
 
-  servicePerformanceStatus: "idle" | "loading" | "succeeded" | "failed";
+  servicePerformanceStatus: OperationStatus;
   servicePerformance: ServicePerformanceResponse[];
-  servicePerformanceError: any | null;
+  servicePerformanceError: ApplicationError | null;
 
-  exportStatus: "idle" | "loading" | "succeeded" | "failed";
+  exportStatus: OperationStatus;
   exportResult: any | null;
-  exportError: any | null;
+  exportError: ApplicationError | null;
 }
 
 export const initialReportsState: ReportsState = {

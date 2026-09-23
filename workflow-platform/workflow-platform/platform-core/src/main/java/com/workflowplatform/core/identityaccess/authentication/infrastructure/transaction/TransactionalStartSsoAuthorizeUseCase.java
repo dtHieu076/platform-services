@@ -5,4 +5,15 @@ import com.workflowplatform.core.identityaccess.authentication.application.comma
 import com.workflowplatform.core.identityaccess.authentication.application.view.SsoAuthorizeRedirectView;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalStartSsoAuthorizeUseCase implements StartSsoAuthorizeUseCase { private final StartSsoAuthorizeUseCase delegate; public TransactionalStartSsoAuthorizeUseCase(StartSsoAuthorizeUseCase delegate) { this.delegate=delegate; } @Transactional public SsoAuthorizeRedirectView execute(StartSsoAuthorizeCommand command) { return delegate.execute(command); } }
+public class TransactionalStartSsoAuthorizeUseCase implements StartSsoAuthorizeUseCase {
+    private final StartSsoAuthorizeUseCase delegate;
+
+    public TransactionalStartSsoAuthorizeUseCase(StartSsoAuthorizeUseCase delegate) {
+        this.delegate = delegate;
+    }
+
+    @Transactional
+    public SsoAuthorizeRedirectView execute(StartSsoAuthorizeCommand command) {
+        return delegate.execute(command);
+    }
+}

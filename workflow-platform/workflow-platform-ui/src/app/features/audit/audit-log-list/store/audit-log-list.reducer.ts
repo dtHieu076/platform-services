@@ -9,12 +9,12 @@ export const auditLogListReducer = createReducer(
     status: "loading",
     error: null,
   })),
-  on(AuditLogListActions.loadListSuccess, (state, { response }) => ({
+  on(AuditLogListActions.loadListSuccess, (state, { items, pagination }) => ({
     ...state,
     status: "succeeded",
-    items: response.data || [],
-    pagination: response.pagination || null,
-  })),
+    items: items,
+    pagination: pagination,
+  })), 
   on(AuditLogListActions.loadListFailure, (state, { error }) => ({
     ...state,
     status: "failed",

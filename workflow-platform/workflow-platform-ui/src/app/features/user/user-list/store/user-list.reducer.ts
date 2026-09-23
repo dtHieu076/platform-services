@@ -9,12 +9,12 @@ export const userListReducer = createReducer(
     status: 'loading',
     error: null,
   })),
-  on(UserListActions.loadListSuccess, (state, { response }) => ({
+  on(UserListActions.loadListSuccess, (state, { items, pagination }) => ({
     ...state,
     status: 'succeeded',
-    items: response.data || [],
-    pagination: response.pagination || null,
-  })),
+    items: items,
+    pagination: pagination,
+  })), 
   on(UserListActions.loadListFailure, (state, { error }) => ({
     ...state,
     status: 'failed',

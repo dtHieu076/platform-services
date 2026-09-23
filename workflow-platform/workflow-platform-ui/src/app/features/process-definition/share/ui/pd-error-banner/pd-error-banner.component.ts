@@ -23,6 +23,6 @@ export class PdErrorBannerComponent {
     readonly fallbackKey = input<string>('common.status.error');
     protected readonly displayMessage = computed(() => {
         const e = this.error();
-        return e?.error?.message ?? e?.message ?? null;
+        return e?.message ?? null;
     });
 }

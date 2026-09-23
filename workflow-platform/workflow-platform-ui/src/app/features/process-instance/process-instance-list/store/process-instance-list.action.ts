@@ -1,9 +1,7 @@
+import { ApplicationError } from '../../../../core/http/http-error.util';
+import { Pagination } from '../../../../share/contracts/http';
 ﻿import { createActionGroup, emptyProps, props } from '@ngrx/store';
-import {
-  PageResponseProcessInstanceListItemResponse,
-  ProcessInstanceResponse,
-  StartProcessInstanceRequest,
-} from '../../../../core/api';
+import { ProcessInstanceResponse, StartProcessInstanceRequest, ProcessInstanceListItemResponse } from '../../models';
 
 // ============================================================================
 // PAYLOAD TYPES
@@ -55,8 +53,8 @@ export const ProcessInstanceListActions = createActionGroup({
     // US-012: Load & Filter danh sách
     // ------------------------------------------------------------------------
     'Load List': props<{ filter: ProcessInstanceListFilter }>(),
-    'Load List Success': props<{ response: PageResponseProcessInstanceListItemResponse }>(),
-    'Load List Failure': props<{ error: any }>(),
+    'Load List Success': props<{ items: Array<ProcessInstanceListItemResponse>; pagination: Pagination | null }>(),
+    'Load List Failure': props<{ error: ApplicationError }>(),
 
     // US-012: Reload lại danh sách với filter đã lưu trong state
     'Refresh List': emptyProps(),
@@ -76,17 +74,17 @@ export const ProcessInstanceListActions = createActionGroup({
     // US-011 MỚI + US-012: autocomplete processKey (chỉ active definition)
     'Load Active Process Definitions': emptyProps(),
     'Load Active Process Definitions Success': props<{ items: ProcessDefinitionOption[] }>(),
-    'Load Active Process Definitions Failure': props<{ error: any }>(),
+    'Load Active Process Definitions Failure': props<{ error: ApplicationError }>(),
 
     // US-012/S5 MỚI: dropdown "Khởi tạo bởi Service"
     'Load Active Services': emptyProps(),
     'Load Active Services Success': props<{ items: ServiceOption[] }>(),
-    'Load Active Services Failure': props<{ error: any }>(),
+    'Load Active Services Failure': props<{ error: ApplicationError }>(),
 
     // US-011 MỚI: blur validate processKey có tồn tại
     'Check Process Key Exists': props<{ processKey: string }>(),
     'Check Process Key Exists Success': props<{ processKey: string; exists: boolean }>(),
-    'Check Process Key Exists Failure': props<{ error: any }>(),
+    'Check Process Key Exists Failure': props<{ error: ApplicationError }>(),
 
     // ------------------------------------------------------------------------
     // US-011: Start Instance
@@ -96,7 +94,7 @@ export const ProcessInstanceListActions = createActionGroup({
 
     'Start Instance': props<{ request: StartProcessInstanceRequest }>(),
     'Start Instance Success': props<{ response: ProcessInstanceResponse }>(),
-    'Start Instance Failure': props<{ error: any }>(),
+    'Start Instance Failure': props<{ error: ApplicationError }>(),
 
     // Clear actionStatus/actionError riêng cho Start (tránh xung đột với Bulk)
     'Reset Start Action': emptyProps(),
@@ -110,7 +108,7 @@ export const ProcessInstanceListActions = createActionGroup({
     // US-015 MR/S1 MỚI: preview matchedCount trước khi xác nhận
     'Preview Bulk Terminate Match Count': props<{ filter: ProcessInstanceListFilter }>(),
     'Preview Bulk Terminate Match Count Success': props<{ matchedCount: number }>(),
-    'Preview Bulk Terminate Match Count Failure': props<{ error: any }>(),
+    'Preview Bulk Terminate Match Count Failure': props<{ error: ApplicationError }>(),
 
     // US-015 MR: submit bulk terminate. matchedCount gửi kèm để BE double-check (chống race).
     'Bulk Terminate': props<{
@@ -130,7 +128,7 @@ export const ProcessInstanceListActions = createActionGroup({
       matchedCount: number;
       backgroundJobId: string;
     }>(),
-    'Bulk Terminate Failure': props<{ error: any }>(),
+    'Bulk Terminate Failure': props<{ error: ApplicationError }>(),
 
     'Reset Bulk Terminate Action': emptyProps(),
 
@@ -153,19 +151,19 @@ export const ProcessInstanceListActions = createActionGroup({
       progress: number;
       errorMessage?: string;
     }>(),
-    'Poll Background Job Failure': props<{ error: any }>(),
+    'Poll Background Job Failure': props<{ error: ApplicationError }>(),
 
     // Tải log CSV chi tiết của bulk job
     'Download Bulk Job Log': props<{ backgroundJobId: string }>(),
     'Download Bulk Job Log Success': props<{ fileName: string }>(),
-    'Download Bulk Job Log Failure': props<{ error: any }>(),
+    'Download Bulk Job Log Failure': props<{ error: ApplicationError }>(),
 
     // ------------------------------------------------------------------------
     // Mục 2.1.A MỚI: Export CSV danh sách instance
     // ------------------------------------------------------------------------
     'Export List CSV': props<{ filter: ProcessInstanceListFilter }>(),
     'Export List CSV Success': props<{ fileName: string }>(),
-    'Export List CSV Failure': props<{ error: any }>(),
+    'Export List CSV Failure': props<{ error: ApplicationError }>(),
 
     // ------------------------------------------------------------------------
     // Reset state

@@ -5,7 +5,7 @@ import com.workflowplatform.core.systemconfig.application.port.in.GlobalSystemCo
 import java.util.Optional;
 import org.springframework.transaction.annotation.Transactional;
 
-public final class TransactionalGlobalSystemConfigUseCase implements GlobalSystemConfigUseCase {
+public class TransactionalGlobalSystemConfigUseCase implements GlobalSystemConfigUseCase {
     private final GlobalSystemConfigUseCase delegate;
     public TransactionalGlobalSystemConfigUseCase(GlobalSystemConfigUseCase delegate) { this.delegate = delegate; }
     @Transactional

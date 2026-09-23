@@ -1,24 +1,44 @@
-import { CanActivateFn, Router } from '@angular/router';
 import { inject } from '@angular/core';
+import { CanActivateFn } from '@angular/router';
 import { Store } from '@ngrx/store';
-import { selectIsLoggedIn } from '../../features/auth/store/auth.reducer';
-import { map, take } from 'rxjs/operators';
+import { map } from 'rxjs';
 
-export const authGuard: CanActivateFn = (route, state) => {
+import { AuthActions } from '../../features/auth/store/auth.action';
+import { AuthNavigationService } from './auth-navigation.service';
+import { AuthSessionCoordinatorService } from './auth-session-coordinator.service';
+import { UserSessionService } from './user-session.service';
+
+/**
+ * Guard bảo vệ các route yêu cầu xác thực.
+ *
+ * Kiểm tra Access Token hiện tại, nếu không hợp lệ sẽ gọi coordinator
+ * để phục hồi phiên (refresh token) trước khi quyết định cho phép truy cập.
+ */
+export const authGuard: CanActivateFn = (_route, state) => {
+    const session = inject(UserSessionService);
+    const coordinator = inject(AuthSessionCoordinatorService);
+    const navigation = inject(AuthNavigationService);
     const store = inject(Store);
-    const router = inject(Router);
 
-    // Thay vì sử dụng Signal, hãy stream trạng thái từ Store thông qua select thông thường
-    return store.select(selectIsLoggedIn).pipe(
-        take(1), // Ép lấy 1 giá trị duy nhất hiện tại và hoàn thành luồng (complete)
-        map((isLoggedIn) => {
-            if (isLoggedIn) {
-                return true;
+    // return true;
+    if (session.isAccessTokenValid() && session.readCurrentUser()) {
+        return true;
+    }
+
+    return coordinator.restoreSession().pipe(
+        map(snapshot => {
+            if (!snapshot) {
+                return navigation.createLoginUrl(state.url);
             }
 
-            // Nếu chưa đăng nhập, chuyển hướng về trang login và chặn quyền truy cập
-            router.navigate(['/login']);
-            return false;
+            store.dispatch(
+                AuthActions.restoreSessionSuccess({
+                    currentUser: snapshot.currentUser,
+                    accessTokenExpiresAt: snapshot.accessTokenExpiresAt
+                })
+            );
+
+            return true;
         })
     );
 };

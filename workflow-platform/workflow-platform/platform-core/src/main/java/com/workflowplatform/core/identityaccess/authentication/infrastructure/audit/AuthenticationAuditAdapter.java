@@ -10,9 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Adapter triển khai AuthenticationAuditPort:
- * 1. Ghi log có cấu trúc qua SLF4J (Tầng 1 - Application Log)
- * 2. Ghi trực tiếp bản ghi kiểm toán Bất biến vào bảng CSDL audit_logs qua AuditLogWriter.write(...)
+ * Adapter ghi sự kiện xác thực vào application log và immutable Audit Log.
  */
 public final class AuthenticationAuditAdapter implements AuthenticationAuditPort {
 
@@ -26,124 +24,176 @@ public final class AuthenticationAuditAdapter implements AuthenticationAuditPort
 
     @Override
     public void loginSucceeded(UUID userId, String email, String ipAddress, String userAgent) {
-        log.info("audit_action=auth.login_success userId={} email={} ip={} userAgent={}", userId, email, ipAddress, userAgent);
+        log.info(
+                "audit_action=auth.login_success userId={} email={} ip={} userAgent={}",
+                userId, email, ipAddress, userAgent);
 
-        auditLogWriter.write(AppendAuditLogCommand.forUserAction(
-                userId,
-                "auth.login_success",
-                "user",
-                userId.toString(),
-                email,
-                null,
-                Map.of("email", email, "status", "active"),
-                "User logged in successfully via Local Authentication",
-                ipAddress,
-                userAgent
-        ));
+        auditLogWriter.write(
+                        AppendAuditLogCommand.forUserAction(
+                        userId,
+                        "auth.login_success",
+                        "user",
+                        userId.toString(),
+                        email,
+                        null,
+                        Map.of(
+                                "email", safe(email),
+                                "status", "active"),
+                        "User logged in successfully via Local Authentication",
+                        ipAddress,
+                        userAgent
+                ));
     }
 
     @Override
     public void loginFailed(String email, String ipAddress, String userAgent) {
-        log.warn("audit_action=auth.login_failure email={} ip={} userAgent={}", email, ipAddress, userAgent);
+        log.warn(
+                "audit_action=auth.login_failure email={} ip={} userAgent={}",
+                email, ipAddress, userAgent);
 
-        auditLogWriter.write(AppendAuditLogCommand.forSystemAction(
-                "auth.login_failure",
-                "auth",
-                email == null ? "unknown" : email,
-                email,
-                Map.of("email", email == null ? "" : email, "status", "failed"),
-                "Failed local login attempt detected",
-                ipAddress,
-                userAgent
-        ));
+        auditLogWriter.write(
+                        AppendAuditLogCommand.forSystemAction(
+                        "auth.login_failure",
+                        "auth",
+                        identifier(email),
+                                email,
+                        Map.of(
+                                "email", safe(email),
+                                "status", "failed"),
+                        "Failed local login attempt detected",
+                        ipAddress,
+                        userAgent
+                ));
     }
 
     @Override
     public void loginBlocked(String email, String ipAddress, String userAgent) {
-        log.warn("audit_action=auth.login_blocked email={} ip={} userAgent={}", email, ipAddress, userAgent);
+        log.warn(
+                "audit_action=auth.login_blocked email={} ip={} userAgent={}",
+                email, ipAddress, userAgent);
 
-        auditLogWriter.write(AppendAuditLogCommand.forSystemAction(
-                "auth.login_blocked",
-                "auth",
-                email == null ? "unknown" : email,
-                email,
-                Map.of("email", email == null ? "" : email, "status", "blocked_15_mins"),
-                "Account temporarily locked due to 5 consecutive failed login attempts",
-                ipAddress,
-                userAgent
-        ));
+        auditLogWriter.write(
+                        AppendAuditLogCommand.forSystemAction(
+                        "auth.login_blocked",
+                        "auth",
+                        identifier(email),
+                                email,
+                        Map.of(
+                                "email", safe(email),
+                                "status", "blocked_15_mins"),
+                        "Account temporarily locked due to 5 consecutive failed login attempts",
+                        ipAddress,
+                        userAgent
+                ));
+    }
+
+    @Override
+    public void loginRejected(String email, String reasonCode, String ipAddress, String userAgent) {
+        String safeReasonCode = reasonCode == null || reasonCode.isBlank()
+                ? "UNKNOWN"
+                : reasonCode.trim();
+
+        log.warn(
+                "audit_action=auth.login_rejected email={} reason={} ip={} userAgent={}",
+                email, safeReasonCode, ipAddress, userAgent);
+
+        auditLogWriter.write(
+                AppendAuditLogCommand.forSystemAction(
+                        "auth.login_rejected",
+                        "auth",
+                        identifier(email),
+                        email,
+                        Map.of(
+                                "email", safe(email),
+                                "status", "rejected",
+                                "reason", safeReasonCode),
+                        "Local login request rejected",
+                        ipAddress,
+                        userAgent));
     }
 
     @Override
     public void logout(UUID userId) {
         log.info("audit_action=auth.logout userId={}", userId);
 
-        if (userId != null) {
-            auditLogWriter.write(AppendAuditLogCommand.forUserSimple(
-                    userId,
-                    "auth.logout",
-                    "user",
-                    userId.toString(),
-                    userId.toString(),
-                    "User logged out session",
-                    null,
-                    null
-            ));
+        if (userId == null) {
+            return;
         }
+
+        auditLogWriter.write(
+                AppendAuditLogCommand.forUserSimple(
+                        userId,
+                        "auth.logout",
+                        "user",
+                        userId.toString(),
+                        userId.toString(),
+                        "User logged out session",
+                        null,
+                        null
+                ));
     }
 
     @Override
     public void tokenRefreshed(UUID userId) {
         log.info("audit_action=auth.token_refresh userId={}", userId);
 
-        if (userId != null) {
-            auditLogWriter.write(AppendAuditLogCommand.forUserSimple(
-                    userId,
-                    "auth.token_refresh",
-                    "user",
-                    userId.toString(),
-                    userId.toString(),
-                    "User refreshed JWT session",
-                    null,
-                    null
-            ));
+        if (userId == null) {
+            return;
         }
+
+        auditLogWriter.write(
+                AppendAuditLogCommand.forUserSimple(
+                        userId,
+                        "auth.token_refresh",
+                        "user",
+                        userId.toString(),
+                        userId.toString(),
+                        "User refreshed JWT session",
+                        null,
+                        null
+                ));
     }
 
     @Override
     public void ssoConfigured(UUID actorId, String provider, String issuerUrl) {
-        log.info("audit_action=config.update actorId={} provider={} issuerUrl={}", actorId, provider, issuerUrl);
+        log.info(
+                "audit_action=config.update actorId={} provider={} issuerUrl={}",
+                actorId, provider, issuerUrl);
 
-        auditLogWriter.write(AppendAuditLogCommand.forUserAction(
-                actorId,
-                "config.update",
-                "sso_config",
-                provider,
-                provider,
-                null,
-                Map.of("provider", provider, "issuerUrl", issuerUrl),
-                "SSO configuration updated",
-                null,
-                null
-        ));
+        auditLogWriter.write(
+                        AppendAuditLogCommand.forUserAction(
+                        actorId,
+                        "config.update",
+                        "sso_config",
+                        identifier(provider),
+                                provider,
+                        null,
+                        Map.of(
+                                "provider", safe(provider),
+                                "issuerUrl", safe(issuerUrl)),
+                        "SSO configuration updated",
+                        null,
+                        null
+                ));
     }
 
     @Override
     public void ssoDisabled(UUID actorId, String reason) {
         log.info("audit_action=config.update actorId={} reason={}", actorId, reason);
 
-        auditLogWriter.write(AppendAuditLogCommand.forUserAction(
-                actorId,
-                "config.update",
-                "sso_config",
-                "oidc",
-                "oidc",
-                Map.of("enabled", true),
-                Map.of("enabled", false),
-                reason,
-                null,
-                null
-        ));
+        auditLogWriter.write(
+                AppendAuditLogCommand.forUserAction(
+                        actorId,
+                        "config.update",
+                        "sso_config",
+                        "oidc",
+                        "oidc",
+                        Map.of("enabled", true),
+                        Map.of("enabled", false),
+                        reason,
+                        null,
+                        null
+                ));
     }
 
     @Override
@@ -154,20 +204,13 @@ public final class AuthenticationAuditAdapter implements AuthenticationAuditPort
     @Override
     public void ssoCallbackCompleted(UUID userId, String email) {
         log.info("audit_action=auth.sso_login_success userId={} email={}", userId, email);
+    }
 
-        if (userId != null) {
-            auditLogWriter.write(AppendAuditLogCommand.forUserAction(
-                    userId,
-                    "auth.sso_login_success",
-                    "user",
-                    userId.toString(),
-                    email,
-                    null,
-                    Map.of("email", email, "provider", "sso"),
-                    "User authenticated via SSO",
-                    null,
-                    null
-            ));
-        }
+    private static String safe(String value) {
+        return value == null ? "" : value;
+    }
+
+    private static String identifier(String value) {
+        return value == null || value.isBlank() ? "unknown" : value;
     }
 }
