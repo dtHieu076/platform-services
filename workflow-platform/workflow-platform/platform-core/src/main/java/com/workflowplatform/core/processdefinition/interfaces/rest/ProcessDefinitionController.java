@@ -54,30 +54,28 @@ public class ProcessDefinitionController {
     private final EnvironmentResolver environmentResolver;
 
     @PostMapping(value = "/deploy", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ApiResponse<?>> deploy(
-            @RequestHeader("X-Environment-Id") UUID environmentId,
+    public ResponseEntity<ApiResponse<ProcessDefinitionDetailResponse>> deploy(
+            @RequestHeader("X-Environment") String environment,
             @RequestPart("file") MultipartFile file,
-            @RequestPart("request") DeployProcessDefinitionRequest request) throws Exception {
-        // 1. Trích xuất Actor thực hiện
-        UUID actorId = currentActorId();
+            @Valid @RequestPart("request") DeployProcessDefinitionRequest request) throws Exception {
 
-        // 2. Chuyển đổi MultipartFile thành chuỗi XML
-        String xmlContent = new String(file.getBytes(), StandardCharsets.UTF_8);
+        UUID environmentId = environmentResolver.resolve(environment);
+        UUID actorId = currentActorId();
+        String bpmnContent = new String(file.getBytes(), StandardCharsets.UTF_8);
         String fileName = file.getOriginalFilename();
 
-        // 3. Đóng gói thành Command thuần
         DeployProcessDefinitionCommand command = mapper.toCommand(
                 environmentId,
-                xmlContent,
+                bpmnContent,
                 fileName,
                 request,
                 actorId);
 
-        // 4. Đẩy xuống tầng Use Case xử lý
-        var resultView = deploy.execute(command);
+        ProcessDefinitionDetailResponse response = mapper.toResponse(deploy.execute(command));
 
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success(mapper.toResponse(resultView)));
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(ApiResponse.success(response));
     }
 
     @GetMapping
@@ -85,23 +83,15 @@ public class ProcessDefinitionController {
             @RequestHeader("X-Environment") String environment,
             @ModelAttribute ListProcessDefinitionsRequest request
     ) {
-        UUID environmentId
-                = environmentResolver.resolve(environment);
+        UUID environmentId = environmentResolver.resolve(environment);
 
-        ActorPrincipal actor
-                = actorContext.requireCurrentActor();
+        ActorPrincipal actor = actorContext.requireCurrentActor();
 
-        var query = mapper.toQuery(
-                environmentId,
-                request,
-                actor
-        );
+        var query = mapper.toQuery(environmentId, request, actor);
 
         var result = list.execute(query);
 
-        return ResponseEntity.ok(
-                mapper.toPageResponse(result)
-        );
+        return ResponseEntity.ok(mapper.toPageResponse(result));
     }
 
     @GetMapping("/{id}")

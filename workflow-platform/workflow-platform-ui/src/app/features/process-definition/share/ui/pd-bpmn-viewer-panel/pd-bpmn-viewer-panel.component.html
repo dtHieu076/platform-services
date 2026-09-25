@@ -1,33 +1,66 @@
-@if (title(); as t) {
-<div class="pd-bpmn-viewer-panel__header">
-    <h3 class="pd-bpmn-viewer-panel__title">
+<section
+  #panelElement
+  class="pd-bpmn-viewer-panel"
+  [class.pd-bpmn-viewer-panel--fullscreen]="isFullscreen()">
+
+  <header class="pd-bpmn-viewer-panel__header">
+    @if (title()) {
+      <h3 class="pd-bpmn-viewer-panel__title">
         @if (translateTitle()) {
-        {{ t | translate }}
+          {{ title() | translate }}
         } @else {
-        {{ t }}
+          {{ title() }}
         }
-    </h3>
-    <ng-content select="[pdBpmnViewerHeaderActions]" />
-</div>
-}
+      </h3>
+    }
 
-<div class="pd-bpmn-viewer-panel__canvas" [attr.data-height]="height()"
-    [class.pd-bpmn-viewer-panel__canvas--bordered]="bordered()">
+    @if (fullscreenEnabled() && canUseFullscreen() && xml()) {
+      <button
+        type="button"
+        class="pd-bpmn-viewer-panel__fullscreen-button"
+        [attr.aria-label]="isFullscreen() ? 'Thu nhỏ sơ đồ' : 'Xem sơ đồ toàn màn hình'"
+        [title]="isFullscreen() ? 'Thu nhỏ' : 'Toàn màn hình'"
+        (click)="toggleFullscreen()">
+
+        @if (isFullscreen()) {
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M8 3v5H3M16 3v5h5M8 21v-5H3M16 21v-5h5" />
+          </svg>
+        } @else {
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5" />
+          </svg>
+        }
+
+        <span>
+          {{ isFullscreen() ? 'Thu nhỏ' : 'Toàn màn hình' }}
+        </span>
+      </button>
+    }
+  </header>
+
+  <div
+    class="pd-bpmn-viewer-panel__canvas"
+    [class.pd-bpmn-viewer-panel__canvas--bordered]="bordered()"
+    [attr.data-height]="isFullscreen() ? 'full' : height()">
+
     @if (loading()) {
-    <div class="pd-bpmn-viewer-panel__overlay">
-        <pd-loading-state [messageKey]="loadingMessageKey()" size="sm" [block]="false" />
-    </div>
+      <div class="pd-bpmn-viewer-panel__overlay">
+        <pd-loading-state />
+      </div>
     }
 
-    @if (xml()) {
-    @defer (on viewport; prefetch on idle) {
-    <app-bpmn-viewer [xml]="xml()!" class="pd-bpmn-viewer-panel__viewer" />
-    } @placeholder {
-    <div class="pd-bpmn-viewer-panel__placeholder"></div>
-    } @loading (minimum 100ms) {
-    <pd-loading-state [messageKey]="loadingMessageKey()" size="md" />
-    }
+    @if (!loading() && xml()) {
+      <app-bpmn-viewer
+        class="pd-bpmn-viewer-panel__viewer"
+        [xml]="xml()!" />
     } @else if (!loading()) {
-    <pd-empty-state icon="document" [compact]="true" [titleKey]="emptyMessageKey()" [messageKey]="emptyMessageKey()" />
+      <pd-empty-state
+        class="pd-bpmn-viewer-panel__empty"
+        icon="document"
+        [compact]="true"
+        titleKey="processDefinition.detail.noBpmn"
+        messageKey="processDefinition.detail.noBpmn" />
     }
-</div>
+  </div>
+</section>

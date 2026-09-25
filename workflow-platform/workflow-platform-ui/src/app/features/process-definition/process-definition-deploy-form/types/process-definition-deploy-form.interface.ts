@@ -1,2 +1,11 @@
-﻿// Định nghĩa DTO, Request/Response body đặc thù cho process-definition-deploy-form tại đây
+﻿import {
+  BpmnServiceTaskResponse
+} from '../../models';
 
+export type TopicServiceAssignmentMap =
+  Readonly<Record<string, string | null>>;
+
+export interface DetectedTopic {
+  topicName: string;
+  serviceTasks: BpmnServiceTaskResponse[];
+}

@@ -1328,6 +1328,8 @@ src/
                     ServiceProcessPermissionSpringDataRepository.java
                     ServiceSpringDataRepository.java
                     ServiceTopicPermissionSpringDataRepository.java
+                processdefinition/
+                  ProcessDefinitionServiceTopicGrantAdapter.java
                 security/
                   apikey/
                     ApiKeyHashAdapter.java
@@ -1386,6 +1388,7 @@ src/
                 IntegrationAuditConfig.java
                 IntegrationEnvironmentConfig.java
                 IntegrationPersistenceConfig.java
+                IntegrationProcessDefinitionConfig.java
                 IntegrationRestConfig.java
                 IntegrationSecurityConfig.java
                 IntegrationTeamConfig.java
@@ -2036,6 +2039,7 @@ src/
                   DeployProcessDefinitionCommand.java
                   MigrateProcessDefinitionCommand.java
                   SuspendProcessDefinitionCommand.java
+                  TopicServiceAssignment.java
                   UnarchiveProcessDefinitionCommand.java
                   UpdateProcessMetadataCommand.java
                   ValidateBpmnCommand.java
@@ -2081,8 +2085,10 @@ src/
                     ProcessInstanceBulkActionPort.java
                     ProcessInstanceCounterPort.java
                     ProcessTagRepositoryPort.java
+                    ProcessTopicPort.java
                     ScopeAuthorizationPort.java
                     ServiceCatalogPort.java
+                    ServiceTopicGrantPort.java
                     TagMasterRepositoryPort.java
                     TeamLookupPort.java
                     TopicCatalogPort.java
@@ -2114,6 +2120,7 @@ src/
                   UpdateProcessMetadataHandler.java
                   ValidateBpmnHandler.java
                 view/
+                  BpmnServiceTaskView.java
                   MigrationPreflightView.java
                   MigrationRequestView.java
                   ProcessDefinitionDetailView.java
@@ -2207,6 +2214,7 @@ src/
                     ProcessDefinitionJpaEntity.java
                     ProcessDefinitionVersionJpaEntity.java
                     ProcessTagJpaEntity.java
+                    ProcessTopicReferenceJpaEntity.java
                     TagMasterJpaEntity.java
                   mapper/
                     ProcessDefinitionJpaMapper.java
@@ -2217,6 +2225,7 @@ src/
                     ProcessDefinitionSpringDataRepository.java
                     ProcessDefinitionVersionSpringDataRepository.java
                     ProcessTagSpringDataRepository.java
+                    ProcessTopicReferenceSpringDataRepository.java
                     TagMasterSpringDataRepository.java
                   specification/
                     ProcessDefinitionJpaSpecification.java
@@ -2250,10 +2259,12 @@ src/
                     MigratePreflightRequest.java
                     MigrateProcessDefinitionRequest.java
                     SuspendProcessDefinitionRequest.java
+                    TopicServiceAssignmentRequest.java
                     UnarchiveProcessDefinitionRequest.java
                     UpdateMetadataRequest.java
                     ValidateBpmnRequest.java
                   response/
+                    BpmnServiceTaskResponse.java
                     MigratePreflightResponse.java
                     MigrateProcessDefinitionResponse.java
                     ProcessDefinitionDetailResponse.java
@@ -2842,6 +2853,8 @@ src/
                     TopicSpringDataRepository.java
                   specification/
                     TopicJpaSpecification.java
+                processdefinition/
+                  ProcessDefinitionTopicAdapter.java
                 security/
                   CurrentTopicActorAdapter.java
                   TopicScopeAuthorizationAdapter.java
@@ -3116,6 +3129,7 @@ src/
           V32__align_service_health_latency_type.sql
           V33__align_topic_config_audit_columns.sql
           V34__create_refresh_token_sessions.sql
+          V35__create_process_topic_references.sql
           V4__process_definitions.sql
           V5__process_instances.sql
           V6__jobs_incidents.sql
@@ -20997,35 +21011,20 @@ public final class IncidentJpaMapper {
 <file path="src/main/java/com/workflowplatform/core/incident/infrastructure/persistence/repository/IncidentCommentSpringDataRepository.java">
 package com.workflowplatform.core.incident.infrastructure.persistence.repository;
 
-import com.workflowplatform.core.incident.infrastructure.persistence.entity.IncidentJpaEntity;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
-
 import java.util.List;
 import java.util.UUID;
 
-public interface IncidentSpringDataRepository
-        extends JpaRepository<IncidentJpaEntity, UUID>,
-        JpaSpecificationExecutor<IncidentJpaEntity> {
+import org.springframework.data.jpa.repository.JpaRepository;
 
-    List<IncidentJpaEntity> findByProcessInstanceIdAndStatus(
-            UUID processInstanceId,
-            String status
-    );
+import com.workflowplatform.core.incident.infrastructure.persistence.entity.IncidentCommentJpaEntity;
 
-    List<IncidentJpaEntity> findByProcessInstanceIdOrderByCreatedAtAsc(
-            UUID processInstanceId
-    );
+public interface IncidentCommentSpringDataRepository
+        extends JpaRepository<IncidentCommentJpaEntity, UUID> {
 
-    long countByProcessInstanceIdAndStatus(
-            UUID processInstanceId,
-            String status
-    );
-
-    long countByProcessDefinitionIdAndStatus(
-            UUID processDefinitionId,
-            String status
-    );
+    List<IncidentCommentJpaEntity>
+            findByIncidentIdOrderByCreatedAtAsc(
+                    UUID incidentId
+            );
 }
 </file>
 
@@ -21038,9 +21037,17 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import java.util.*;
 
 public interface IncidentSpringDataRepository extends JpaRepository<IncidentJpaEntity, UUID>, JpaSpecificationExecutor<IncidentJpaEntity> {
+
     List<IncidentJpaEntity> findByProcessInstanceIdAndStatus(UUID processInstanceId, String status);
+
     List<IncidentJpaEntity> findByProcessInstanceIdOrderByCreatedAtAsc(UUID processInstanceId);
+
     long countByProcessInstanceIdAndStatus(UUID processInstanceId, String status);
+
+    long countByProcessDefinitionIdAndStatus(
+            UUID processDefinitionId,
+            String status
+    );
 }
 </file>
 
@@ -21928,13 +21935,43 @@ public interface ServiceRepositoryPort {
 package com.workflowplatform.core.integration.application.port.out;
 
 import com.workflowplatform.core.integration.application.view.ServiceTopicPermissionView;
+
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
 public interface ServiceTopicPermissionRepositoryPort {
-    void replace(UUID serviceId, Set<String> topicNames, UUID actorId);
-    List<ServiceTopicPermissionView> list(UUID serviceId);
+
+    /**
+     * Thay thế toàn bộ quyền Topic hiện tại của Service.
+     *
+     * Operation này phục vụ màn hình quản trị permission
+     * thủ công, không được dùng trong luồng deploy.
+     */
+    void replace(
+            UUID serviceId,
+            Set<String> topicNames,
+            UUID actorId
+    );
+
+    /**
+     * Cấp thêm một quyền Topic cho Service.
+     *
+     * Operation có tính idempotent:
+     * nếu permission active đã tồn tại thì không tạo thêm.
+     *
+     * Operation không revoke hoặc xóa permission khác.
+     */
+    void grant(
+            UUID serviceId,
+            UUID topicId,
+            String topicName,
+            UUID actorId
+    );
+
+    List<ServiceTopicPermissionView> list(
+            UUID serviceId
+    );
 }
 </file>
 
@@ -24153,10 +24190,13 @@ import com.workflowplatform.core.integration.application.port.out.ServiceTopicPe
 import com.workflowplatform.core.integration.application.view.ServiceTopicPermissionView;
 import com.workflowplatform.core.integration.infrastructure.persistence.mapper.ServiceTopicPermissionJpaMapper;
 import com.workflowplatform.core.integration.infrastructure.persistence.repository.ServiceTopicPermissionSpringDataRepository;
+
 import java.time.Clock;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 public final class JpaServiceTopicPermissionRepositoryAdapter implements ServiceTopicPermissionRepositoryPort {
 
@@ -24169,23 +24209,95 @@ public final class JpaServiceTopicPermissionRepositoryAdapter implements Service
             ServiceTopicPermissionJpaMapper mapper,
             Clock clock
     ) {
-        this.repository = repository;
-        this.mapper = mapper;
-        this.clock = clock;
+        this.repository = Objects.requireNonNull(repository, "repository");
+        this.mapper = Objects.requireNonNull(mapper, "mapper");
+        this.clock = Objects.requireNonNull(clock, "clock");
     }
 
     @Override
-    public void replace(UUID serviceId, Set<String> topicNames, UUID actorId) {
+    public void replace(
+            UUID serviceId,
+            Set<String> topicNames,
+            UUID actorId
+    ) {
+        Objects.requireNonNull(serviceId, "serviceId is required");
+        Objects.requireNonNull(actorId, "actorId is required");
+
+        Set<String> normalizedTopicNames = topicNames == null
+                ? Set.of()
+                : topicNames.stream()
+                        .filter(Objects::nonNull)
+                        .map(String::trim)
+                        .filter(name -> !name.isBlank())
+                        .collect(Collectors.toUnmodifiableSet());
+
+        /*
+         * Giữ nguyên semantics full replacement cho màn quản trị quyền hiện tại.
+         *
+         * Lưu ý: operation này không được gọi từ deploy.
+         */
         repository.deleteByServiceId(serviceId);
-        repository.saveAll(topicNames.stream()
-                .map(name -> mapper.toEntity(serviceId, UUID.randomUUID(), name, actorId, clock.instant()))
-                .toList()
+
+        if (normalizedTopicNames.isEmpty()) {
+            return;
+        }
+
+        repository.saveAll(
+                normalizedTopicNames.stream()
+                        .map(topicName -> mapper.toEntity(
+                                serviceId,
+                                UUID.randomUUID(),
+                                topicName,
+                                actorId,
+                                clock.instant()
+                        ))
+                        .toList()
+        );
+    }
+
+    @Override
+    public void grant(
+            UUID serviceId,
+            UUID topicId,
+            String topicName,
+            UUID actorId
+    ) {
+        Objects.requireNonNull(serviceId, "serviceId is required");
+        Objects.requireNonNull(topicId, "topicId is required");
+        Objects.requireNonNull(topicName, "topicName is required");
+        Objects.requireNonNull(actorId, "actorId is required");
+
+        String normalizedTopicName = topicName.trim();
+
+        if (normalizedTopicName.isBlank()) {
+            throw new IllegalArgumentException("topicName must not be blank");
+        }
+
+        boolean permissionAlreadyActive = repository
+                .findByServiceIdAndTopicIdAndRevokedAtIsNull(serviceId, topicId)
+                .isPresent();
+
+        if (permissionAlreadyActive) {
+            return;
+        }
+
+        repository.save(
+                mapper.toEntity(
+                        serviceId,
+                        topicId,
+                        normalizedTopicName,
+                        actorId,
+                        clock.instant()
+                )
         );
     }
 
     @Override
     public List<ServiceTopicPermissionView> list(UUID serviceId) {
-        return repository.findByServiceIdAndRevokedAtIsNull(serviceId)
+        Objects.requireNonNull(serviceId, "serviceId is required");
+
+        return repository
+                .findByServiceIdAndRevokedAtIsNull(serviceId)
                 .stream()
                 .map(mapper::toView)
                 .toList();
@@ -24703,22 +24815,143 @@ public interface ServiceSpringDataRepository extends JpaRepository<ServiceJpaEnt
 package com.workflowplatform.core.integration.infrastructure.persistence.repository;
 
 import com.workflowplatform.core.integration.infrastructure.persistence.entity.ServiceTopicPermissionJpaEntity;
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
 public interface ServiceTopicPermissionSpringDataRepository
-        extends JpaRepository<ServiceTopicPermissionJpaEntity, UUID> {
+        extends JpaRepository<
+                ServiceTopicPermissionJpaEntity,
+                UUID
+        > {
 
-    List<ServiceTopicPermissionJpaEntity> findByServiceIdAndRevokedAtIsNull(UUID serviceId);
+    List<ServiceTopicPermissionJpaEntity>
+            findByServiceIdAndRevokedAtIsNull(
+                    UUID serviceId
+            );
 
-    void deleteByServiceId(UUID serviceId);
-
-    List<ServiceTopicPermissionJpaEntity> findByServiceIdAndTopicIdInAndRevokedAtIsNull(
+    Optional<ServiceTopicPermissionJpaEntity>
+            findByServiceIdAndTopicIdAndRevokedAtIsNull(
                     UUID serviceId,
-                    Set<UUID> topicIds
+                    UUID topicId
+            );
+
+    List<ServiceTopicPermissionJpaEntity>
+            findByServiceIdAndTopicIdOrderByGrantedAtDesc(
+                    UUID serviceId,
+                    UUID topicId
+            );
+
+    void deleteByServiceId(
+            UUID serviceId
+    );
+}
+</file>
+
+<file path="src/main/java/com/workflowplatform/core/integration/infrastructure/processdefinition/ProcessDefinitionServiceTopicGrantAdapter.java">
+package com.workflowplatform.core.integration.infrastructure.processdefinition;
+
+import com.workflowplatform.core.integration.application.port.out.ServiceRepositoryPort;
+import com.workflowplatform.core.integration.application.port.out.ServiceTopicPermissionRepositoryPort;
+import com.workflowplatform.core.integration.domain.model.Service;
+import com.workflowplatform.core.integration.domain.valueobject.ServiceStatus;
+import com.workflowplatform.core.processdefinition.application.port.out.ServiceTopicGrantPort;
+import com.workflowplatform.core.shared.application.error.BusinessException;
+import com.workflowplatform.core.shared.application.error.ErrorCode;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+
+public final class ProcessDefinitionServiceTopicGrantAdapter implements ServiceTopicGrantPort {
+
+    private static final Set<ServiceStatus> ASSIGNABLE_STATUSES =
+            Set.of(ServiceStatus.ACTIVE, ServiceStatus.INACTIVE);
+
+    private final ServiceRepositoryPort services;
+    private final ServiceTopicPermissionRepositoryPort permissions;
+
+    public ProcessDefinitionServiceTopicGrantAdapter(
+            ServiceRepositoryPort services,
+            ServiceTopicPermissionRepositoryPort permissions
+    ) {
+        this.services = Objects.requireNonNull(services, "services");
+        this.permissions = Objects.requireNonNull(permissions, "permissions");
+    }
+
+    @Override
+    public void grantAll(UUID environmentId, List<ServiceTopicGrant> grants, UUID actorId) {
+        Objects.requireNonNull(environmentId, "environmentId is required");
+        Objects.requireNonNull(actorId, "actorId is required");
+
+        List<ServiceTopicGrant> safeGrants =
+                grants == null ? List.of() : List.copyOf(grants);
+
+        validateNoDuplicateGrants(safeGrants);
+
+        for (ServiceTopicGrant grant : safeGrants) {
+            Service service = services
+                    .findByIdAndEnvironment(grant.serviceId(), environmentId)
+                    .orElseThrow(() -> BusinessException.of(
+                            ErrorCode.VALIDATION_ERROR,
+                            "Service không tồn tại trong environment: " + grant.serviceId()
+                    ));
+
+            validateAssignableService(service);
+
+            permissions.grant(
+                    grant.serviceId(),
+                    grant.topicId(),
+                    grant.topicName(),
+                    actorId
+            );
+        }
+    }
+
+    private void validateAssignableService(Service service) {
+        ServiceStatus status = service.status();
+
+        if (!ASSIGNABLE_STATUSES.contains(status)) {
+            throw BusinessException.of(
+                    ErrorCode.VALIDATION_ERROR,
+                    "Service không được phép nhận Topic khi có trạng thái "
+                            + status.dbValue() + ": " + service.id().value()
+            );
+        }
+
+        if (service.deletedAt() != null) {
+            throw BusinessException.of(
+                    ErrorCode.VALIDATION_ERROR,
+                    "Service đã bị xóa và không thể được gán Topic: " + service.id().value()
+            );
+        }
+    }
+
+    private void validateNoDuplicateGrants(List<ServiceTopicGrant> grants) {
+        Set<ServiceTopicGrantKey> seen = new HashSet<>();
+
+        for (ServiceTopicGrant grant : grants) {
+            Objects.requireNonNull(grant, "grant must not be null");
+
+            ServiceTopicGrantKey key =
+                    new ServiceTopicGrantKey(grant.serviceId(), grant.topicId());
+
+            if (!seen.add(key)) {
+                throw BusinessException.of(
+                        ErrorCode.VALIDATION_ERROR,
+                        "Duplicate Service-Topic grant: serviceId=" + grant.serviceId()
+                                + ", topicId=" + grant.topicId()
                 );
+            }
+        }
+    }
+
+    private record ServiceTopicGrantKey(UUID serviceId, UUID topicId) {
+    }
 }
 </file>
 
@@ -25941,6 +26174,29 @@ public class IntegrationPersistenceConfig {
     @Bean ServiceHealthCheckRepositoryPort integrationServiceHealthCheckRepositoryPort(ServiceHealthCheckSpringDataRepository r, ServiceHealthCheckJpaMapper m){return new JpaServiceHealthCheckRepositoryAdapter(r,m);}
     @Bean ServiceProcessPermissionRepositoryPort integrationServiceProcessPermissionRepositoryPort(ServiceProcessPermissionSpringDataRepository r, ServiceProcessPermissionJpaMapper m, Clock integrationClock){return new JpaServiceProcessPermissionRepositoryAdapter(r,m,integrationClock);}
     @Bean ServiceTopicPermissionRepositoryPort integrationServiceTopicPermissionRepositoryPort(ServiceTopicPermissionSpringDataRepository r, ServiceTopicPermissionJpaMapper m, Clock integrationClock){return new JpaServiceTopicPermissionRepositoryAdapter(r,m,integrationClock);}
+}
+</file>
+
+<file path="src/main/java/com/workflowplatform/core/integration/wiring/IntegrationProcessDefinitionConfig.java">
+package com.workflowplatform.core.integration.wiring;
+
+import com.workflowplatform.core.integration.application.port.out.ServiceRepositoryPort;
+import com.workflowplatform.core.integration.application.port.out.ServiceTopicPermissionRepositoryPort;
+import com.workflowplatform.core.integration.infrastructure.processdefinition.ProcessDefinitionServiceTopicGrantAdapter;
+import com.workflowplatform.core.processdefinition.application.port.out.ServiceTopicGrantPort;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration
+public class IntegrationProcessDefinitionConfig {
+
+    @Bean
+    public ServiceTopicGrantPort serviceTopicGrantPort(
+            ServiceRepositoryPort services,
+            ServiceTopicPermissionRepositoryPort permissions
+    ) {
+        return new ProcessDefinitionServiceTopicGrantAdapter(services, permissions);
+    }
 }
 </file>
 
@@ -36379,28 +36635,85 @@ public record ChangeProcessOwnerCommand(java.util.UUID processDefinitionId, java
 <file path="src/main/java/com/workflowplatform/core/processdefinition/application/command/DeployProcessDefinitionCommand.java">
 package com.workflowplatform.core.processdefinition.application.command;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-/**
- * Command chứa đầy đủ dữ liệu để triển khai mới hoặc nâng cấp version cho
- * Process Definition.
- */
 public record DeployProcessDefinitionCommand(
         UUID environmentId,
         String bpmnContent,
         String fileName,
+        String name,
         String deploySource,
         String migrationPolicy,
         UUID ownerTeamId,
         UUID actorId,
-        String changeSummary) {
+        String changeSummary,
+        List<TopicServiceAssignment> topicAssignments
+        ) {
+
     public DeployProcessDefinitionCommand {
-        Objects.requireNonNull(environmentId, "environmentId is required");
-        Objects.requireNonNull(bpmnContent, "bpmnContent is required");
-        fileName = (fileName == null || fileName.isBlank()) ? "process.bpmn" : fileName.trim();
-        deploySource = (deploySource == null || deploySource.isBlank()) ? "MANUAL" : deploySource.trim();
-        migrationPolicy = (migrationPolicy == null || migrationPolicy.isBlank()) ? "KEEP_OLD" : migrationPolicy.trim();
+        Objects.requireNonNull(
+                environmentId,
+                "environmentId is required"
+        );
+
+        Objects.requireNonNull(
+                bpmnContent,
+                "bpmnContent is required"
+        );
+
+        Objects.requireNonNull(
+                name,
+                "name is required"
+        );
+
+        Objects.requireNonNull(
+                ownerTeamId,
+                "ownerTeamId is required"
+        );
+
+        Objects.requireNonNull(
+                actorId,
+                "actorId is required"
+        );
+
+        name = name.trim();
+
+        if (name.isBlank()) {
+            throw new IllegalArgumentException(
+                    "name must not be blank"
+            );
+        }
+
+        fileName = fileName == null
+                || fileName.isBlank()
+                ? "process.bpmn"
+                : fileName.trim();
+
+        deploySource = deploySource == null
+                || deploySource.isBlank()
+                ? "MANUAL"
+                : deploySource.trim();
+
+        migrationPolicy = migrationPolicy == null
+                || migrationPolicy.isBlank()
+                ? "KEEP_OLD"
+                : migrationPolicy.trim();
+
+        changeSummary = changeSummary == null
+                ? null
+                : changeSummary.trim();
+
+        if (changeSummary != null
+                && changeSummary.isBlank()) {
+            changeSummary = null;
+        }
+
+        topicAssignments
+                = topicAssignments == null
+                        ? List.of()
+                        : List.copyOf(topicAssignments);
     }
 }
 </file>
@@ -36427,6 +36740,39 @@ public record SuspendProcessDefinitionCommand(
         Objects.requireNonNull(reason, "reason is required");
         reason = reason.trim();
         suspendRunningInstances = Boolean.TRUE.equals(suspendRunningInstances);
+    }
+}
+</file>
+
+<file path="src/main/java/com/workflowplatform/core/processdefinition/application/command/TopicServiceAssignment.java">
+package com.workflowplatform.core.processdefinition.application.command;
+
+import java.util.Objects;
+import java.util.UUID;
+
+public record TopicServiceAssignment(
+        String topicName,
+        UUID primaryServiceId
+) {
+
+    public TopicServiceAssignment {
+        Objects.requireNonNull(
+                topicName,
+                "topicName is required"
+        );
+
+        Objects.requireNonNull(
+                primaryServiceId,
+                "primaryServiceId is required"
+        );
+
+        topicName = topicName.trim();
+
+        if (topicName.isBlank()) {
+            throw new IllegalArgumentException(
+                    "topicName must not be blank"
+            );
+        }
     }
 }
 </file>
@@ -36800,9 +37146,6 @@ package com.workflowplatform.core.processdefinition.application.port.out;
 
 import java.util.List;
 
-/**
- * Outbound Port: Contract for extracting structural information from BPMN XML files.
- */
 public interface BpmnParserPort {
 
     ParsedBpmn parse(String bpmnContent);
@@ -36810,11 +37153,28 @@ public interface BpmnParserPort {
     record ParsedBpmn(
             String bpmnProcessId,
             String processName,
-            List<String> referencedTopics
+            List<ParsedServiceTask> serviceTasks
     ) {
+
         public ParsedBpmn {
-            referencedTopics = (referencedTopics == null) ? List.of() : List.copyOf(referencedTopics);
+            serviceTasks = serviceTasks == null
+                    ? List.of()
+                    : List.copyOf(serviceTasks);
         }
+
+        public List<String> referencedTopics() {
+            return serviceTasks.stream()
+                    .map(ParsedServiceTask::topicName)
+                    .distinct()
+                    .toList();
+        }
+    }
+
+    record ParsedServiceTask(
+            String elementId,
+            String elementName,
+            String topicName
+            ) {
     }
 }
 </file>
@@ -37065,6 +37425,75 @@ public interface ProcessTagRepositoryPort {
 }
 </file>
 
+<file path="src/main/java/com/workflowplatform/core/processdefinition/application/port/out/ProcessTopicPort.java">
+package com.workflowplatform.core.processdefinition.application.port.out;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+
+public interface ProcessTopicPort {
+
+    List<ProcessTopicReference> synchronize(
+            UUID environmentId,
+            UUID processDefinitionId,
+            UUID processDefinitionVersionId,
+            List<BpmnParserPort.ParsedServiceTask> serviceTasks,
+            Instant createdAt
+    );
+
+    record ProcessTopicReference(
+            UUID topicId,
+            String topicName,
+            String elementId,
+            String elementName
+    ) {
+
+        public ProcessTopicReference {
+            Objects.requireNonNull(
+                    topicId,
+                    "topicId is required"
+            );
+
+            Objects.requireNonNull(
+                    topicName,
+                    "topicName is required"
+            );
+
+            Objects.requireNonNull(
+                    elementId,
+                    "elementId is required"
+            );
+
+            topicName = topicName.trim();
+            elementId = elementId.trim();
+
+            elementName = elementName == null
+                    ? null
+                    : elementName.trim();
+
+            if (topicName.isBlank()) {
+                throw new IllegalArgumentException(
+                        "topicName must not be blank"
+                );
+            }
+
+            if (elementId.isBlank()) {
+                throw new IllegalArgumentException(
+                        "elementId must not be blank"
+                );
+            }
+
+            if (elementName != null
+                    && elementName.isBlank()) {
+                elementName = null;
+            }
+        }
+    }
+}
+</file>
+
 <file path="src/main/java/com/workflowplatform/core/processdefinition/application/port/out/ScopeAuthorizationPort.java">
 package com.workflowplatform.core.processdefinition.application.port.out;
 
@@ -37078,6 +37507,55 @@ package com.workflowplatform.core.processdefinition.application.port.out;
 
 public interface ServiceCatalogPort {
     int countServicesForTopic(java.lang.String topicName); int countOnlineServicesForTopic(java.lang.String topicName);
+}
+</file>
+
+<file path="src/main/java/com/workflowplatform/core/processdefinition/application/port/out/ServiceTopicGrantPort.java">
+package com.workflowplatform.core.processdefinition.application.port.out;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+
+public interface ServiceTopicGrantPort {
+
+    void grantAll(
+            UUID environmentId,
+            List<ServiceTopicGrant> grants,
+            UUID actorId
+    );
+
+    record ServiceTopicGrant(
+            UUID serviceId,
+            UUID topicId,
+            String topicName
+    ) {
+
+        public ServiceTopicGrant {
+            Objects.requireNonNull(
+                    serviceId,
+                    "serviceId is required"
+            );
+
+            Objects.requireNonNull(
+                    topicId,
+                    "topicId is required"
+            );
+
+            Objects.requireNonNull(
+                    topicName,
+                    "topicName is required"
+            );
+
+            topicName = topicName.trim();
+
+            if (topicName.isBlank()) {
+                throw new IllegalArgumentException(
+                        "topicName must not be blank"
+                );
+            }
+        }
+    }
 }
 </file>
 
@@ -37502,10 +37980,20 @@ public final class ChangeProcessOwnerHandler implements ChangeProcessOwnerUseCas
 package com.workflowplatform.core.processdefinition.application.usecase;
 
 import com.workflowplatform.core.processdefinition.application.command.DeployProcessDefinitionCommand;
+import com.workflowplatform.core.processdefinition.application.command.TopicServiceAssignment;
 import com.workflowplatform.core.processdefinition.application.mapper.ProcessDefinitionVersionViewMapper;
 import com.workflowplatform.core.processdefinition.application.mapper.ProcessDefinitionViewMapper;
 import com.workflowplatform.core.processdefinition.application.port.in.DeployProcessDefinitionUseCase;
-import com.workflowplatform.core.processdefinition.application.port.out.*;
+import com.workflowplatform.core.processdefinition.application.port.out.BpmnHashPort;
+import com.workflowplatform.core.processdefinition.application.port.out.BpmnParserPort;
+import com.workflowplatform.core.processdefinition.application.port.out.BpmnValidatorPort;
+import com.workflowplatform.core.processdefinition.application.port.out.ProcessDefinitionAuditPort;
+import com.workflowplatform.core.processdefinition.application.port.out.ProcessDefinitionDeploymentPort;
+import com.workflowplatform.core.processdefinition.application.port.out.ProcessDefinitionRepositoryPort;
+import com.workflowplatform.core.processdefinition.application.port.out.ProcessDefinitionVersionRepositoryPort;
+import com.workflowplatform.core.processdefinition.application.port.out.ProcessTopicPort;
+import com.workflowplatform.core.processdefinition.application.port.out.ServiceTopicGrantPort;
+import com.workflowplatform.core.processdefinition.application.port.out.TeamLookupPort;
 import com.workflowplatform.core.processdefinition.application.view.ProcessDefinitionDetailView;
 import com.workflowplatform.core.processdefinition.domain.model.ProcessDefinition;
 import com.workflowplatform.core.processdefinition.domain.model.ProcessDefinitionVersion;
@@ -37514,141 +38002,262 @@ import com.workflowplatform.core.processdefinition.domain.policy.ProcessDeployme
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
-/**
- * Handler điều phối toàn bộ luồng triển khai BPMN:
- * 1. Tiền kiểm cấu trúc, cú pháp FEEL & Service Task Topic qua
- * BpmnValidatorPort.
- * 2. Trích xuất metadata & topics qua BpmnParserPort.
- * 3. Kiểm tra xung đột chủ sở hữu giữa các team (Cross-team Conflict).
- * 4. Deploy lên Workflow Engine (Zeebe) qua ProcessDefinitionDeploymentPort.
- * 5. Lưu trữ ProcessDefinition (Tạo mới v1 hoặc Nâng cấp version N+1).
- * 6. Lưu trữ ProcessDefinitionVersion, đồng bộ Topics/Tags và ghi Audit Log.
- */
 public final class DeployProcessDefinitionHandler implements DeployProcessDefinitionUseCase {
 
-    private final ProcessDefinitionRepositoryPort definitions;
-    private final ProcessDefinitionVersionRepositoryPort versions;
-    private final ProcessTagRepositoryPort tags;
-    private final BpmnParserPort parser;
-    private final BpmnValidatorPort validator;
-    private final BpmnHashPort hash;
-    private final ProcessDefinitionDeploymentPort deployment;
-    private final ProcessDefinitionAuditPort audit;
-    private final ProcessDeploymentPolicy policy;
-    private final ProcessDefinitionViewMapper mapper;
-    private final ProcessDefinitionVersionViewMapper versionMapper;
-    private final TeamLookupPort teams;
+    private final ProcessDefinitionRepositoryPort processDefinitionRepositoryPort;
+    private final ProcessDefinitionVersionRepositoryPort processDefinitionVersionRepositoryPort;
+    private final BpmnParserPort bpmnParserPort;
+    private final BpmnValidatorPort bpmnValidatorPort;
+    private final BpmnHashPort bpmnHashPort;
+    private final ProcessDefinitionDeploymentPort processDefinitionDeploymentPort;
+    private final ProcessTopicPort processTopicPort;
+    private final ServiceTopicGrantPort serviceTopicGrantPort;
+    private final ProcessDefinitionAuditPort processDefinitionAuditPort;
+    private final ProcessDeploymentPolicy processDeploymentPolicy;
+    private final ProcessDefinitionViewMapper processDefinitionViewMapper;
+    private final ProcessDefinitionVersionViewMapper processDefinitionVersionViewMapper;
+    private final TeamLookupPort teamLookupPort;
     private final Clock clock;
 
     public DeployProcessDefinitionHandler(
-            ProcessDefinitionRepositoryPort definitions,
-            ProcessDefinitionVersionRepositoryPort versions,
-            ProcessTagRepositoryPort tags,
-            BpmnParserPort parser,
-            BpmnValidatorPort validator,
-            BpmnHashPort hash,
-            ProcessDefinitionDeploymentPort deployment,
-            ProcessDefinitionAuditPort audit,
-            ProcessDeploymentPolicy policy,
-            ProcessDefinitionViewMapper mapper,
-            ProcessDefinitionVersionViewMapper versionMapper,
-            TeamLookupPort teams,
-            Clock clock) {
-        this.definitions = Objects.requireNonNull(definitions, "definitions");
-        this.versions = Objects.requireNonNull(versions, "versions");
-        this.tags = Objects.requireNonNull(tags, "tags");
-        this.parser = Objects.requireNonNull(parser, "parser");
-        this.validator = Objects.requireNonNull(validator, "validator");
-        this.hash = Objects.requireNonNull(hash, "hash");
-        this.deployment = Objects.requireNonNull(deployment, "deployment");
-        this.audit = Objects.requireNonNull(audit, "audit");
-        this.policy = Objects.requireNonNull(policy, "policy");
-        this.mapper = Objects.requireNonNull(mapper, "mapper");
-        this.versionMapper = Objects.requireNonNull(versionMapper, "versionMapper");
-        this.teams = Objects.requireNonNull(teams, "teams");
+            ProcessDefinitionRepositoryPort processDefinitionRepositoryPort,
+            ProcessDefinitionVersionRepositoryPort processDefinitionVersionRepositoryPort,
+            BpmnParserPort bpmnParserPort,
+            BpmnValidatorPort bpmnValidatorPort,
+            BpmnHashPort bpmnHashPort,
+            ProcessDefinitionDeploymentPort processDefinitionDeploymentPort,
+            ProcessTopicPort processTopicPort,
+            ServiceTopicGrantPort serviceTopicGrantPort,
+            ProcessDefinitionAuditPort processDefinitionAuditPort,
+            ProcessDeploymentPolicy processDeploymentPolicy,
+            ProcessDefinitionViewMapper processDefinitionViewMapper,
+            ProcessDefinitionVersionViewMapper processDefinitionVersionViewMapper,
+            TeamLookupPort teamLookupPort,
+            Clock clock
+    ) {
+        this.processDefinitionRepositoryPort = Objects.requireNonNull(processDefinitionRepositoryPort, "processDefinitionRepositoryPort");
+        this.processDefinitionVersionRepositoryPort = Objects.requireNonNull(processDefinitionVersionRepositoryPort, "processDefinitionVersionRepositoryPort");
+        this.bpmnParserPort = Objects.requireNonNull(bpmnParserPort, "bpmnParserPort");
+        this.bpmnValidatorPort = Objects.requireNonNull(bpmnValidatorPort, "bpmnValidatorPort");
+        this.bpmnHashPort = Objects.requireNonNull(bpmnHashPort, "bpmnHashPort");
+        this.processDefinitionDeploymentPort = Objects.requireNonNull(processDefinitionDeploymentPort, "processDefinitionDeploymentPort");
+        this.processTopicPort = Objects.requireNonNull(processTopicPort, "processTopicPort");
+        this.serviceTopicGrantPort = Objects.requireNonNull(serviceTopicGrantPort, "serviceTopicGrantPort");
+        this.processDefinitionAuditPort = Objects.requireNonNull(processDefinitionAuditPort, "processDefinitionAuditPort");
+        this.processDeploymentPolicy = Objects.requireNonNull(processDeploymentPolicy, "processDeploymentPolicy");
+        this.processDefinitionViewMapper = Objects.requireNonNull(processDefinitionViewMapper, "processDefinitionViewMapper");
+        this.processDefinitionVersionViewMapper = Objects.requireNonNull(processDefinitionVersionViewMapper, "processDefinitionVersionViewMapper");
+        this.teamLookupPort = Objects.requireNonNull(teamLookupPort, "teamLookupPort");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
     @Override
-    public ProcessDefinitionDetailView execute(DeployProcessDefinitionCommand input) {
-        // 1. Kiểm tra tính hợp lệ của tệp BPMN (Dry-run validation)
-        var validationResult = validator.validate(input.bpmnContent());
-        policy.validateParseResult(validationResult.valid(), validationResult.errors());
+    public ProcessDefinitionDetailView execute(DeployProcessDefinitionCommand command) {
+        Objects.requireNonNull(command, "deployProcessDefinitionCommand is required");
 
-        // 2. Trích xuất thông tin cấu trúc và danh sách topics
-        var parsed = parser.parse(input.bpmnContent());
-        Instant now = clock.instant();
+        /*
+         * Bước 1:
+         * Validate cấu trúc BPMN trước khi thay đổi dữ liệu.
+         */
+        var validationResult = bpmnValidatorPort.validate(command.bpmnContent());
+        processDeploymentPolicy.validateParseResult(validationResult.valid(), validationResult.errors());
 
-        // 3. Tìm kiếm định nghĩa quy trình hiện có theo bpmn_process_id
-        Optional<ProcessDefinition> existingOpt = definitions.findByEnvironmentAndBpmnProcessId(
-                input.environmentId(),
-                parsed.bpmnProcessId());
+        /*
+         * Bước 2:
+         * Parse BPMN bằng nguồn dữ liệu chính thức.
+         */
+        BpmnParserPort.ParsedBpmn parsedBpmn = bpmnParserPort.parse(command.bpmnContent());
 
-        ProcessDefinition definition;
+        /*
+         * Bước 3:
+         * Assignment phải khớp chính xác với tập Topic
+         * được parse từ BPMN.
+         */
+        processDeploymentPolicy.validateTopicAssignments(parsedBpmn.referencedTopics(), command.topicAssignments());
+
+        /*
+         * Bước 4:
+         * Kiểm tra trước Service được chọn.
+         *
+         * Lúc này chưa có topicId nên chưa gọi grant.
+         * Việc kiểm tra Service hoàn chỉnh được thực hiện
+         * bởi ServiceTopicGrantPort sau khi Topic đã được
+         * synchronize.
+         */
+        Instant currentInstant = clock.instant();
+
+        Optional<ProcessDefinition> existingProcessDefinition =
+                processDefinitionRepositoryPort.findByEnvironmentAndBpmnProcessId(
+                        command.environmentId(),
+                        parsedBpmn.bpmnProcessId()
+                );
+
+        ProcessDefinition processDefinition;
         int versionNumber;
 
-        if (existingOpt.isPresent()) {
-            ProcessDefinition existing = existingOpt.get();
+        if (existingProcessDefinition.isPresent()) {
+            ProcessDefinition existing = existingProcessDefinition.get();
+            UUID existingOwnerTeamId = existing.ownerTeamId() == null ? null : existing.ownerTeamId().value();
 
-            // Kiểm tra xung đột quản lý giữa các team
-            UUID existingTeamId = existing.ownerTeamId() != null ? existing.ownerTeamId().value() : null;
-            policy.validateCrossTeamConflict(existingTeamId, input.ownerTeamId());
+            processDeploymentPolicy.validateCrossTeamConflict(existingOwnerTeamId, command.ownerTeamId());
 
-            // Nâng cấp version
-            definition = definitions.save(existing.bumpVersion(now));
-            versionNumber = definition.latestVersion().value();
+            processDefinition = existing.bumpVersion(currentInstant);
+            versionNumber = processDefinition.latestVersion().value();
         } else {
-            // Triển khai quy trình hoàn toàn mới
-            definition = definitions.save(ProcessDefinition.createNew(
-                    input.environmentId(),
-                    parsed.bpmnProcessId(),
-                    parsed.processName(),
+            processDefinition = ProcessDefinition.createNew(
+                    command.environmentId(),
+                    parsedBpmn.bpmnProcessId(),
+                    command.name(),
                     null,
-                    input.ownerTeamId(),
-                    input.actorId(),
-                    now));
+                    command.ownerTeamId(),
+                    command.actorId(),
+                    currentInstant
+            );
             versionNumber = 1;
         }
 
-        // 4. Gửi lệnh triển khai lên Workflow Engine (Zeebe Broker)
-        var deployResult = deployment.deploy(input.bpmnContent(), input.fileName());
+        /*
+         * Bước 5:
+         * Deploy BPMN lên workflow engine.
+         */
+        ProcessDefinitionDeploymentPort.DeploymentResult deploymentResult =
+                processDefinitionDeploymentPort.deploy(command.bpmnContent(), command.fileName());
 
-        // 5. Lưu bản ghi lịch sử phiên bản (ProcessDefinitionVersion)
-        String contentHash = hash.sha256(input.bpmnContent());
-        var version = versions.save(ProcessDefinitionVersion.createNew(
-                definition.id().value(),
+        /*
+         * Bước 6:
+         * Lưu Process Definition.
+         */
+        processDefinition = processDefinitionRepositoryPort.save(processDefinition);
+
+        /*
+         * Bước 7:
+         * Lưu Process Definition Version.
+         */
+        String contentHash = bpmnHashPort.sha256(command.bpmnContent());
+
+        ProcessDefinitionVersion processDefinitionVersion = ProcessDefinitionVersion.createNew(
+                processDefinition.id().value(),
                 versionNumber,
-                deployResult.workflowDeploymentKey(),
-                deployResult.workflowProcessDefinitionKey(),
-                input.bpmnContent(),
+                deploymentResult.workflowDeploymentKey(),
+                deploymentResult.workflowProcessDefinitionKey(),
+                command.bpmnContent(),
                 contentHash,
-                input.deploySource(),
-                input.migrationPolicy(),
-                input.actorId(),
-                now,
-                input.changeSummary()));
+                command.deploySource(),
+                command.migrationPolicy(),
+                command.actorId(),
+                currentInstant,
+                command.changeSummary()
+        );
 
-        // 6. Đồng bộ các topics được tham chiếu vào bảng tags/topics
-        tags.replaceTags(definition.id().value(), parsed.referencedTopics());
+        processDefinitionVersion = processDefinitionVersionRepositoryPort.save(processDefinitionVersion);
 
-        // 7. Ghi nhận Audit Log
-        audit.deployed(input.actorId(), definition.id().value(), versionNumber);
+        /*
+         * Bước 8:
+         * Ensure Topic tồn tại và lưu:
+         *
+         * Process Definition Version
+         *     → Service Task
+         *         → Topic
+         */
+        List<ProcessTopicPort.ProcessTopicReference> topicReferences =
+                processTopicPort.synchronize(
+                        command.environmentId(),
+                        processDefinition.id().value(),
+                        processDefinitionVersion.id().value(),
+                        parsedBpmn.serviceTasks(),
+                        currentInstant
+                );
 
-        String ownerTeamName = definition.ownerTeamId() != null
-                ? teams.displayName(definition.ownerTeamId().value())
-                : null;
+        /*
+         * Một Topic có thể được nhiều Service Task dùng.
+         * Vì vậy merge function giữ cùng topicId khi
+         * group theo topicName.
+         */
+        Map<String, UUID> topicIdsByName = topicReferences.stream().collect(
+                Collectors.toUnmodifiableMap(
+                        ProcessTopicPort.ProcessTopicReference::topicName,
+                        ProcessTopicPort.ProcessTopicReference::topicId,
+                        this::requireSameTopicId
+                )
+        );
 
-        return mapper.toDetail(
-                definition,
+        Map<String, TopicServiceAssignment> assignmentsByTopic = command.topicAssignments().stream().collect(
+                Collectors.toUnmodifiableMap(TopicServiceAssignment::topicName, Function.identity())
+        );
+
+        /*
+         * Bước 9:
+         * Chuyển Topic assignment thành permission grant.
+         */
+        List<ServiceTopicGrantPort.ServiceTopicGrant> grants = parsedBpmn.referencedTopics().stream()
+                .map(topicName -> createGrant(topicName, topicIdsByName, assignmentsByTopic))
+                .toList();
+
+        /*
+         * Bước 10:
+         * Cấp quyền additive.
+         *
+         * Adapter sẽ:
+         * - Cho phép ACTIVE và INACTIVE.
+         * - Từ chối SUSPENDED và DELETED.
+         * - Không xóa permission cũ.
+         * - Không tạo duplicate active permission.
+         */
+        serviceTopicGrantPort.grantAll(command.environmentId(), grants, command.actorId());
+
+        /*
+         * Bước 11:
+         * Chỉ audit sau khi dữ liệu nội bộ đã hoàn tất.
+         */
+        processDefinitionAuditPort.deployed(command.actorId(), processDefinition.id().value(), versionNumber);
+
+        String ownerTeamName = processDefinition.ownerTeamId() == null
+                ? null
+                : teamLookupPort.displayName(processDefinition.ownerTeamId().value());
+
+        /*
+         * Topic không phải Process Tag.
+         */
+        return processDefinitionViewMapper.toDetail(
+                processDefinition,
                 ownerTeamName,
-                parsed.referencedTopics(),
-                List.of(versionMapper.toView(version, null, false)),
+                List.of(),
+                List.of(processDefinitionVersionViewMapper.toView(processDefinitionVersion, null, false)),
                 0,
-                0);
+                0
+        );
+    }
+
+    private ServiceTopicGrantPort.ServiceTopicGrant createGrant(
+            String topicName,
+            Map<String, UUID> topicIdsByName,
+            Map<String, TopicServiceAssignment> assignmentsByTopic
+    ) {
+        UUID topicId = topicIdsByName.get(topicName);
+        if (topicId == null) {
+            throw new IllegalStateException("Topic was not synchronized: " + topicName);
+        }
+
+        TopicServiceAssignment assignment = assignmentsByTopic.get(topicName);
+        if (assignment == null) {
+            throw new IllegalStateException("Topic assignment was not found: " + topicName);
+        }
+
+        return new ServiceTopicGrantPort.ServiceTopicGrant(assignment.primaryServiceId(), topicId, topicName);
+    }
+
+    private UUID requireSameTopicId(UUID currentTopicId, UUID nextTopicId) {
+        if (!currentTopicId.equals(nextTopicId)) {
+            throw new IllegalStateException("The same topicName was synchronized with different topic IDs");
+        }
+        return currentTopicId;
     }
 }
 </file>
@@ -38063,38 +38672,116 @@ package com.workflowplatform.core.processdefinition.application.usecase;
 
 import com.workflowplatform.core.processdefinition.application.command.ValidateBpmnCommand;
 import com.workflowplatform.core.processdefinition.application.port.in.ValidateBpmnUseCase;
-import com.workflowplatform.core.processdefinition.application.port.out.*;
+import com.workflowplatform.core.processdefinition.application.port.out.BpmnParserPort;
+import com.workflowplatform.core.processdefinition.application.port.out.BpmnValidatorPort;
+import com.workflowplatform.core.processdefinition.application.port.out.ProcessDefinitionAuditPort;
+import com.workflowplatform.core.processdefinition.application.view.BpmnServiceTaskView;
 import com.workflowplatform.core.processdefinition.application.view.ValidateBpmnView;
 import com.workflowplatform.core.processdefinition.domain.policy.BpmnValidationPolicy;
 
+import java.util.List;
+import java.util.Objects;
+
 /**
- * Use Case Handler điều phối quá trình kiểm tra BPMN (Dry-run).
- * Hoàn toàn không ghi DB, chỉ kiểm tra và ghi audit log.
+ * Use Case Handler điều phối quá trình kiểm tra và phân tích BPMN theo cơ chế dry-run.
+ *
+ * Handler không ghi dữ liệu nghiệp vụ vào database.
+ * Audit log là side effect duy nhất được giữ lại.
  */
 public final class ValidateBpmnHandler implements ValidateBpmnUseCase {
 
     private final BpmnValidatorPort validator;
+    private final BpmnParserPort parser;
     private final ProcessDefinitionAuditPort audit;
     private final BpmnValidationPolicy policy;
 
-    public ValidateBpmnHandler(BpmnValidatorPort validator, ProcessDefinitionAuditPort audit, BpmnValidationPolicy policy) {
-        this.validator = validator;
-        this.audit = audit;
-        this.policy = policy;
+    public ValidateBpmnHandler(
+            BpmnValidatorPort validator,
+            BpmnParserPort parser,
+            ProcessDefinitionAuditPort audit,
+            BpmnValidationPolicy policy
+    ) {
+        this.validator = Objects.requireNonNull(validator, "validator");
+        this.parser = Objects.requireNonNull(parser, "parser");
+        this.audit = Objects.requireNonNull(audit, "audit");
+        this.policy = Objects.requireNonNull(policy, "policy");
     }
 
     @Override
     public ValidateBpmnView execute(ValidateBpmnCommand input) {
+        Objects.requireNonNull(input, "input is required");
+
+        /*
+         * Bước 1: Kiểm tra nội dung đầu vào trước khi gọi adapter.
+         */
         policy.validateContentNotEmpty(input.bpmnContent());
 
-        // Thực thi kiểm tra cấu trúc kỹ thuật và FEEL expression
-        ValidateBpmnView result = validator.validate(input.bpmnContent());
+        /*
+         * Bước 2: Kiểm tra cú pháp XML, cấu trúc BPMN, Service Task Topic, Sequence Flow và FEEL.
+         */
+        ValidateBpmnView validationResult = validator.validate(input.bpmnContent());
 
-        // Ghi nhận Audit Log hành vi kiểm tra
-        audit.validated(input.actorId(), result.bpmnProcessId(), result.valid());
+        /*
+         * Nếu BPMN không hợp lệ, không tiếp tục parse danh sách Service Task.
+         */
+        if (!validationResult.valid()) {
+            audit.validated(
+                    input.actorId(),
+                    validationResult.bpmnProcessId(),
+                    false
+            );
+
+            return validationResult;
+        }
+
+        /*
+         * Bước 3: BPMN đã hợp lệ nên có thể phân tích metadata và danh sách Service Task một cách chính thức.
+         */
+        BpmnParserPort.ParsedBpmn parsedBpmn = parser.parse(input.bpmnContent());
+
+        List<BpmnServiceTaskView> serviceTasks = parsedBpmn.serviceTasks()
+                .stream()
+                .map(serviceTask -> new BpmnServiceTaskView(
+                        serviceTask.elementId(),
+                        serviceTask.elementName(),
+                        serviceTask.topicName()
+                ))
+                .toList();
+
+        /*
+         * Bước 4: Kết hợp kết quả validation với kết quả phân tích.
+         *
+         * Process ID lấy từ parser sau khi BPMN đã hợp lệ
+         * để response sử dụng cùng nguồn dữ liệu với deploy.
+         */
+        ValidateBpmnView result = ValidateBpmnView.success(
+                parsedBpmn.bpmnProcessId(),
+                validationResult.warnings(),
+                serviceTasks
+        );
+
+        /*
+         * Bước 5: Ghi nhận audit cho kết quả cuối cùng.
+         */
+        audit.validated(
+                input.actorId(),
+                result.bpmnProcessId(),
+                true
+        );
 
         return result;
     }
+}
+</file>
+
+<file path="src/main/java/com/workflowplatform/core/processdefinition/application/view/BpmnServiceTaskView.java">
+package com.workflowplatform.core.processdefinition.application.view;
+
+public record BpmnServiceTaskView(
+        String elementId,
+        String elementName,
+        String topicName
+) {
 }
 </file>
 
@@ -38248,19 +38935,50 @@ public record ValidateBpmnView(
         boolean valid,
         String bpmnProcessId,
         List<String> errors,
-        List<String> warnings
+        List<String> warnings,
+        List<BpmnServiceTaskView> serviceTasks
 ) {
+
     public ValidateBpmnView {
-        errors = (errors == null) ? List.of() : List.copyOf(errors);
-        warnings = (warnings == null) ? List.of() : List.copyOf(warnings);
+        errors = errors == null
+                ? List.of()
+                : List.copyOf(errors);
+
+        warnings = warnings == null
+                ? List.of()
+                : List.copyOf(warnings);
+
+        serviceTasks = serviceTasks == null
+                ? List.of()
+                : List.copyOf(serviceTasks);
     }
 
-    public static ValidateBpmnView success(String bpmnProcessId, List<String> warnings) {
-        return new ValidateBpmnView(true, bpmnProcessId, List.of(), warnings);
+    public static ValidateBpmnView success(
+            String bpmnProcessId,
+            List<String> warnings,
+            List<BpmnServiceTaskView> serviceTasks
+    ) {
+        return new ValidateBpmnView(
+                true,
+                bpmnProcessId,
+                List.of(),
+                warnings,
+                serviceTasks
+        );
     }
 
-    public static ValidateBpmnView failure(String bpmnProcessId, List<String> errors, List<String> warnings) {
-        return new ValidateBpmnView(false, bpmnProcessId, errors, warnings);
+    public static ValidateBpmnView failure(
+            String bpmnProcessId,
+            List<String> errors,
+            List<String> warnings
+    ) {
+        return new ValidateBpmnView(
+                false,
+                bpmnProcessId,
+                errors,
+                warnings,
+                List.of()
+        );
     }
 }
 </file>
@@ -39131,63 +39849,327 @@ import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.StringReader;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.Set;
+import java.util.List;
 
 /**
- * Adapter phân tích tệp BPMN 2.0 XML bằng chuẩn DOM an toàn (chống XXE).
- * Trích xuất Process ID, Process Name và danh sách Topics từ Service Task.
+ * Adapter phân tích BPMN 2.0 XML bằng DOM an toàn.
+ *
+ * Trích xuất:
+ * - BPMN Process ID.
+ * - BPMN Process Name.
+ * - Danh sách Service Task.
+ * - Topic của từng Service Task từ zeebe:taskDefinition type.
  */
-public final class XmlBpmnParserAdapter implements BpmnParserPort {
+public final class XmlBpmnParserAdapter
+        implements BpmnParserPort {
 
     @Override
     public ParsedBpmn parse(String bpmnContent) {
         try {
-            Document doc = createSafeDocument(bpmnContent);
-            
-            // Tìm thẻ <process>
-            NodeList processNodes = doc.getElementsByTagNameNS("*", "process");
-            if (processNodes.getLength() == 0) {
-                processNodes = doc.getElementsByTagName("process");
-            }
-            if (processNodes.getLength() == 0) {
-                throw BusinessException.of(ErrorCode.BPMN_INVALID_SYNTAX, "Không tìm thấy phần tử <process> trong tệp BPMN");
-            }
+            Document document =
+                    createSafeDocument(bpmnContent);
 
-            Element processElement = (Element) processNodes.item(0);
-            String processId = processElement.getAttribute("id");
-            String processName = processElement.getAttribute("name");
-            if (processName == null || processName.isBlank()) {
+            Element processElement =
+                    findProcessElement(document);
+
+            String processId =
+                    normalizeRequiredAttribute(
+                            processElement,
+                            "id",
+                            "Phần tử <process> thiếu thuộc tính id"
+                    );
+
+            String processName =
+                    normalizeOptionalAttribute(
+                            processElement,
+                            "name"
+                    );
+
+            if (processName == null) {
                 processName = processId;
             }
 
-            // Trích xuất topics từ tất cả thẻ <serviceTask> -> <zeebe:taskDefinition type="...">
-            Set<String> topics = new LinkedHashSet<>();
-            NodeList taskDefinitionNodes = doc.getElementsByTagNameNS("*", "taskDefinition");
-            for (int i = 0; i < taskDefinitionNodes.getLength(); i++) {
-                Element taskDef = (Element) taskDefinitionNodes.item(i);
-                String type = taskDef.getAttribute("type");
-                if (type != null && !type.isBlank()) {
-                    topics.add(type.trim());
-                }
-            }
+            List<ParsedServiceTask> serviceTasks =
+                    parseServiceTasks(document);
 
-            return new ParsedBpmn(processId, processName, new ArrayList<>(topics));
-        } catch (BusinessException be) {
-            throw be;
-        } catch (Exception ex) {
-            throw BusinessException.of(ErrorCode.BPMN_INVALID_SYNTAX, "Lỗi phân tích cú pháp BPMN XML: " + ex.getMessage());
+            return new ParsedBpmn(
+                    processId,
+                    processName,
+                    serviceTasks
+            );
+        } catch (BusinessException exception) {
+            throw exception;
+        } catch (Exception exception) {
+            throw BusinessException.of(
+                    ErrorCode.BPMN_INVALID_SYNTAX,
+                    "Lỗi phân tích cú pháp BPMN XML: "
+                            + exception.getMessage()
+            );
         }
     }
 
-    static Document createSafeDocument(String xml) throws Exception {
-        DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
-        dbf.setNamespaceAware(true);
-        // Bảo mật chống lỗ hổng XXE
-        dbf.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
-        dbf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-        DocumentBuilder db = dbf.newDocumentBuilder();
-        return db.parse(new InputSource(new StringReader(xml)));
+    /**
+     * Tìm phần tử BPMN process đầu tiên.
+     */
+    private Element findProcessElement(
+            Document document
+    ) {
+        NodeList processNodes =
+                document.getElementsByTagNameNS(
+                        "*",
+                        "process"
+                );
+
+        if (processNodes.getLength() == 0) {
+            processNodes =
+                    document.getElementsByTagName(
+                            "process"
+                    );
+        }
+
+        if (processNodes.getLength() == 0) {
+            throw BusinessException.of(
+                    ErrorCode.BPMN_INVALID_SYNTAX,
+                    "Không tìm thấy phần tử <process> "
+                            + "trong tệp BPMN"
+            );
+        }
+
+        return (Element) processNodes.item(0);
+    }
+
+    /**
+     * Parse từng Service Task và Topic tương ứng.
+     *
+     * Không khử trùng Service Task vì nhiều Service Task
+     * có thể sử dụng cùng một Topic. Việc tạo danh sách
+     * Topic duy nhất được thực hiện bởi
+     * ParsedBpmn.referencedTopics().
+     */
+    private List<ParsedServiceTask> parseServiceTasks(
+            Document document
+    ) {
+        NodeList serviceTaskNodes =
+                document.getElementsByTagNameNS(
+                        "*",
+                        "serviceTask"
+                );
+
+        if (serviceTaskNodes.getLength() == 0) {
+            serviceTaskNodes =
+                    document.getElementsByTagName(
+                            "serviceTask"
+                    );
+        }
+
+        List<ParsedServiceTask> serviceTasks =
+                new ArrayList<>();
+
+        for (
+                int index = 0;
+                index < serviceTaskNodes.getLength();
+                index++
+        ) {
+            Element serviceTaskElement =
+                    (Element) serviceTaskNodes.item(index);
+
+            String elementId =
+                    normalizeRequiredAttribute(
+                            serviceTaskElement,
+                            "id",
+                            "Service Task thiếu thuộc tính id"
+                    );
+
+            String elementName =
+                    normalizeOptionalAttribute(
+                            serviceTaskElement,
+                            "name"
+                    );
+
+            String topicName =
+                    findTopicName(
+                            serviceTaskElement,
+                            elementId
+                    );
+
+            serviceTasks.add(
+                    new ParsedServiceTask(
+                            elementId,
+                            elementName,
+                            topicName
+                    )
+            );
+        }
+
+        return List.copyOf(serviceTasks);
+    }
+
+    /**
+     * Lấy Topic từ taskDefinition nằm bên trong
+     * Service Task hiện tại.
+     */
+    private String findTopicName(
+            Element serviceTaskElement,
+            String elementId
+    ) {
+        NodeList taskDefinitionNodes =
+                serviceTaskElement
+                        .getElementsByTagNameNS(
+                                "*",
+                                "taskDefinition"
+                        );
+
+        if (taskDefinitionNodes.getLength() == 0) {
+            taskDefinitionNodes =
+                    serviceTaskElement
+                            .getElementsByTagName(
+                                    "taskDefinition"
+                            );
+        }
+
+        for (
+                int index = 0;
+                index < taskDefinitionNodes.getLength();
+                index++
+        ) {
+            Element taskDefinitionElement =
+                    (Element) taskDefinitionNodes.item(
+                            index
+                    );
+
+            String topicName =
+                    normalizeOptionalAttribute(
+                            taskDefinitionElement,
+                            "type"
+                    );
+
+            if (topicName != null) {
+                return topicName;
+            }
+        }
+
+        /*
+         * Validator cũng kiểm tra điều kiện này.
+         * Parser vẫn bảo vệ invariant để tránh trả về
+         * ParsedServiceTask không có Topic khi bị gọi
+         * trực tiếp từ một luồng khác.
+         */
+        throw BusinessException.of(
+                ErrorCode.BPMN_INVALID_SYNTAX,
+                "Service Task '"
+                        + elementId
+                        + "' thiếu Job Type (Topic) "
+                        + "trong zeebe:taskDefinition"
+        );
+    }
+
+    private String normalizeRequiredAttribute(
+            Element element,
+            String attributeName,
+            String errorMessage
+    ) {
+        String value =
+                normalizeOptionalAttribute(
+                        element,
+                        attributeName
+                );
+
+        if (value == null) {
+            throw BusinessException.of(
+                    ErrorCode.BPMN_INVALID_SYNTAX,
+                    errorMessage
+            );
+        }
+
+        return value;
+    }
+
+    private String normalizeOptionalAttribute(
+            Element element,
+            String attributeName
+    ) {
+        if (!element.hasAttribute(attributeName)) {
+            return null;
+        }
+
+        String value =
+                element.getAttribute(attributeName);
+
+        if (value == null) {
+            return null;
+        }
+
+        String normalized = value.trim();
+
+        return normalized.isEmpty()
+                ? null
+                : normalized;
+    }
+
+    /**
+     * Tạo DOM Document với cấu hình chống XXE.
+     *
+     * Package-private để XmlBpmnValidatorAdapter có thể
+     * tái sử dụng cùng một cơ chế đọc XML an toàn.
+     */
+    static Document createSafeDocument(
+            String xml
+    ) throws Exception {
+        if (xml == null || xml.isBlank()) {
+            throw BusinessException.of(
+                    ErrorCode.BPMN_INVALID_SYNTAX,
+                    "Nội dung BPMN không được để trống"
+            );
+        }
+
+        DocumentBuilderFactory factory =
+                DocumentBuilderFactory.newInstance();
+
+        factory.setNamespaceAware(true);
+        factory.setXIncludeAware(false);
+        factory.setExpandEntityReferences(false);
+
+        factory.setFeature(
+                XMLConstants.FEATURE_SECURE_PROCESSING,
+                true
+        );
+
+        factory.setFeature(
+                "http://apache.org/xml/features/"
+                        + "disallow-doctype-decl",
+                true
+        );
+
+        factory.setFeature(
+                "http://xml.org/sax/features/"
+                        + "external-general-entities",
+                false
+        );
+
+        factory.setFeature(
+                "http://xml.org/sax/features/"
+                        + "external-parameter-entities",
+                false
+        );
+
+        factory.setAttribute(
+                XMLConstants.ACCESS_EXTERNAL_DTD,
+                ""
+        );
+
+        factory.setAttribute(
+                XMLConstants.ACCESS_EXTERNAL_SCHEMA,
+                ""
+        );
+
+        DocumentBuilder builder =
+                factory.newDocumentBuilder();
+
+        return builder.parse(
+                new InputSource(
+                        new StringReader(xml)
+                )
+        );
     }
 }
 </file>
@@ -39466,6 +40448,12 @@ public final class TeamLookupAdapter implements TeamLookupPort {
                 teamLookup,
                 "teamLookup"
         );
+    }
+
+    @Override
+    public boolean exists(UUID teamId) {
+        return teamId != null
+                && teamLookup.findById(teamId).isPresent();
     }
 
     @Override
@@ -39966,6 +40954,85 @@ public class ProcessTagJpaEntity {
 }
 </file>
 
+<file path="src/main/java/com/workflowplatform/core/processdefinition/infrastructure/persistence/entity/ProcessTopicReferenceJpaEntity.java">
+package com.workflowplatform.core.processdefinition.infrastructure.persistence.entity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import lombok.Getter;
+import lombok.Setter;
+
+import java.time.Instant;
+import java.util.UUID;
+
+@Entity
+@Table(
+        name = "process_topic_references",
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        name = "uq_ptr_version_element",
+                        columnNames = {
+                                "process_definition_version_id",
+                                "element_id"
+                        }
+                )
+        }
+)
+@Getter
+@Setter
+public class ProcessTopicReferenceJpaEntity {
+
+    @Id
+    @Column(
+            name = "id",
+            nullable = false,
+            updatable = false
+    )
+    private UUID id;
+
+    @Column(
+            name = "process_definition_id",
+            nullable = false
+    )
+    private UUID processDefinitionId;
+
+    @Column(
+            name = "process_definition_version_id",
+            nullable = false
+    )
+    private UUID processDefinitionVersionId;
+
+    @Column(
+            name = "topic_id",
+            nullable = false
+    )
+    private UUID topicId;
+
+    @Column(
+            name = "element_id",
+            nullable = false,
+            length = 255
+    )
+    private String elementId;
+
+    @Column(
+            name = "element_name",
+            length = 255
+    )
+    private String elementName;
+
+    @Column(
+            name = "created_at",
+            nullable = false,
+            updatable = false
+    )
+    private Instant createdAt;
+}
+</file>
+
 <file path="src/main/java/com/workflowplatform/core/processdefinition/infrastructure/persistence/entity/TagMasterJpaEntity.java">
 package com.workflowplatform.core.processdefinition.infrastructure.persistence.entity;
 
@@ -40099,6 +41166,45 @@ import java.util.UUID;
 public interface ProcessTagSpringDataRepository extends JpaRepository<ProcessTagJpaEntity, UUID> {
     List<ProcessTagJpaEntity> findByProcessDefinitionId(UUID processDefinitionId);
     void deleteByProcessDefinitionId(UUID processDefinitionId);
+}
+</file>
+
+<file path="src/main/java/com/workflowplatform/core/processdefinition/infrastructure/persistence/repository/ProcessTopicReferenceSpringDataRepository.java">
+package com.workflowplatform.core.processdefinition.infrastructure.persistence.repository;
+
+import com.workflowplatform.core.processdefinition.infrastructure.persistence.entity.ProcessTopicReferenceJpaEntity;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface ProcessTopicReferenceSpringDataRepository
+        extends JpaRepository<
+                ProcessTopicReferenceJpaEntity,
+                UUID
+        > {
+
+    Optional<ProcessTopicReferenceJpaEntity>
+            findByProcessDefinitionVersionIdAndElementId(
+                    UUID processDefinitionVersionId,
+                    String elementId
+            );
+
+    List<ProcessTopicReferenceJpaEntity>
+            findByProcessDefinitionVersionIdOrderByElementIdAsc(
+                    UUID processDefinitionVersionId
+            );
+
+    List<ProcessTopicReferenceJpaEntity>
+            findByProcessDefinitionIdOrderByCreatedAtAsc(
+                    UUID processDefinitionId
+            );
+
+    List<ProcessTopicReferenceJpaEntity>
+            findByTopicIdOrderByCreatedAtAsc(
+                    UUID topicId
+            );
 }
 </file>
 
@@ -40555,6 +41661,8 @@ import com.workflowplatform.core.processdefinition.application.view.ValidateBpmn
 import com.workflowplatform.core.processdefinition.interfaces.rest.request.ValidateBpmnRequest;
 import com.workflowplatform.core.processdefinition.interfaces.rest.response.ValidateBpmnResponse;
 import java.util.UUID;
+import com.workflowplatform.core.processdefinition.interfaces.rest.response.BpmnServiceTaskResponse;
+import java.util.List;
 
 public final class BpmnValidationRestMapper {
 
@@ -40562,9 +41670,29 @@ public final class BpmnValidationRestMapper {
         return new ValidateBpmnCommand(request.bpmnContent(), request.fileName(), actorId);
     }
 
-    public ValidateBpmnResponse toResponse(ValidateBpmnView view) {
-        return new ValidateBpmnResponse(view.valid(), view.bpmnProcessId(), view.errors(), view.warnings());
-    }
+    public ValidateBpmnResponse toResponse(
+        ValidateBpmnView view
+) {
+    List<BpmnServiceTaskResponse> serviceTasks =
+            view.serviceTasks()
+                    .stream()
+                    .map(task ->
+                            new BpmnServiceTaskResponse(
+                                    task.elementId(),
+                                    task.elementName(),
+                                    task.topicName()
+                            )
+                    )
+                    .toList();
+
+    return new ValidateBpmnResponse(
+            view.valid(),
+            view.bpmnProcessId(),
+            view.errors(),
+            view.warnings(),
+            serviceTasks
+    );
+}
 }
 </file>
 
@@ -40627,17 +41755,47 @@ public final class ProcessDefinitionRestMapper {
             UUID environmentId,
             String bpmnContent,
             String fileName,
-            DeployProcessDefinitionRequest r,
-            UUID actorId) {
+            DeployProcessDefinitionRequest request,
+            UUID actorId
+    ) {
+        Objects.requireNonNull(
+                environmentId,
+                "environmentId is required"
+        );
+
+        Objects.requireNonNull(
+                request,
+                "request is required"
+        );
+
+        Objects.requireNonNull(
+                actorId,
+                "actorId is required"
+        );
+
+        List<TopicServiceAssignment> assignments =
+            request.topicAssignments()
+                    .stream()
+                    .map(item ->
+                            new TopicServiceAssignment(
+                                    item.topicName(),
+                                    item.primaryServiceId()
+                            )
+                    )
+                    .toList();
+
         return new DeployProcessDefinitionCommand(
                 environmentId,
                 bpmnContent,
                 fileName,
-                r.deploySource(),
-                r.migrationPolicy(),
-                r.ownerTeamId(),
-                actorId,
-                r.changeSummary());
+            request.name(),
+            request.deploySource(),
+            request.migrationPolicy(),
+            request.ownerTeamId(),
+            actorId,
+                request.changeSummary(),
+                assignments
+        );
     }
 
     public ValidateBpmnCommand toCommand(ValidateBpmnRequest r, UUID actorId) {
@@ -40672,9 +41830,29 @@ public final class ProcessDefinitionRestMapper {
         return new MigrateProcessDefinitionCommand(id, r.targetVersion(), r.confirmed(), r.reason(), actorId);
     }
 
-    public ValidateBpmnResponse toResponse(ValidateBpmnView v) {
-        return new ValidateBpmnResponse(v.valid(), v.bpmnProcessId(), v.errors(), v.warnings());
-    }
+    public ValidateBpmnResponse toResponse(
+        ValidateBpmnView view
+) {
+    List<BpmnServiceTaskResponse> serviceTasks =
+            view.serviceTasks()
+                    .stream()
+                    .map(task ->
+                            new BpmnServiceTaskResponse(
+                                    task.elementId(),
+                                    task.elementName(),
+                                    task.topicName()
+                            )
+                    )
+                    .toList();
+
+    return new ValidateBpmnResponse(
+            view.valid(),
+            view.bpmnProcessId(),
+            view.errors(),
+            view.warnings(),
+            serviceTasks
+    );
+}
 
     public ProcessDefinitionVersionResponse toResponse(ProcessDefinitionVersionView v) {
         return new ProcessDefinitionVersionResponse(
@@ -40947,17 +42125,33 @@ public record ChangeOwnerRequest(java.util.UUID ownerTeamId) {}
 <file path="src/main/java/com/workflowplatform/core/processdefinition/interfaces/rest/request/DeployProcessDefinitionRequest.java">
 package com.workflowplatform.core.processdefinition.interfaces.rest.request;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
+import java.util.List;
 import java.util.UUID;
 
-/**
- * Request payload dạng JSON đi kèm Multipart File khi gọi API triển khai quy trình.
- */
 public record DeployProcessDefinitionRequest(
-        String deploySource,
-        String migrationPolicy,
+        @NotBlank(message = "name is required")
+        String name,
+        @NotNull(message = "ownerTeamId is required")
         UUID ownerTeamId,
-        String changeSummary
-) {}
+        String changeSummary,
+        @NotBlank(message = "migrationPolicy is required")
+        String migrationPolicy,
+        @NotBlank(message = "deploySource is required")
+        String deploySource,
+        @NotNull(message = "topicAssignments is required")
+        List<@Valid TopicServiceAssignmentRequest> topicAssignments
+        ) {
+
+    public DeployProcessDefinitionRequest {
+        topicAssignments = topicAssignments == null
+                ? List.of()
+                : List.copyOf(topicAssignments);
+    }
+}
 </file>
 
 <file path="src/main/java/com/workflowplatform/core/processdefinition/interfaces/rest/request/ListProcessDefinitionsRequest.java">
@@ -41012,6 +42206,26 @@ public record SuspendProcessDefinitionRequest(
 }
 </file>
 
+<file path="src/main/java/com/workflowplatform/core/processdefinition/interfaces/rest/request/TopicServiceAssignmentRequest.java">
+package com.workflowplatform.core.processdefinition.interfaces.rest.request;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
+import java.util.UUID;
+
+public record TopicServiceAssignmentRequest(
+
+        @NotBlank(message = "topicName is required")
+        String topicName,
+
+        @NotNull(message = "primaryServiceId is required")
+        UUID primaryServiceId
+
+) {
+}
+</file>
+
 <file path="src/main/java/com/workflowplatform/core/processdefinition/interfaces/rest/request/UnarchiveProcessDefinitionRequest.java">
 package com.workflowplatform.core.processdefinition.interfaces.rest.request;
 
@@ -41039,6 +42253,17 @@ public record ValidateBpmnRequest(
         String bpmnContent,
         String fileName
 ) {}
+</file>
+
+<file path="src/main/java/com/workflowplatform/core/processdefinition/interfaces/rest/response/BpmnServiceTaskResponse.java">
+package com.workflowplatform.core.processdefinition.interfaces.rest.response;
+
+public record BpmnServiceTaskResponse(
+        String elementId,
+        String elementName,
+        String topicName
+) {
+}
 </file>
 
 <file path="src/main/java/com/workflowplatform/core/processdefinition/interfaces/rest/response/MigratePreflightResponse.java">
@@ -41154,8 +42379,24 @@ public record ValidateBpmnResponse(
         boolean valid,
         String bpmnProcessId,
         List<String> errors,
-        List<String> warnings
-) {}
+        List<String> warnings,
+        List<BpmnServiceTaskResponse> serviceTasks
+        ) {
+
+    public ValidateBpmnResponse {
+        errors = errors == null
+                ? List.of()
+                : List.copyOf(errors);
+
+        warnings = warnings == null
+                ? List.of()
+                : List.copyOf(warnings);
+
+        serviceTasks = serviceTasks == null
+                ? List.of()
+                : List.copyOf(serviceTasks);
+    }
+}
 </file>
 
 <file path="src/main/java/com/workflowplatform/core/processdefinition/interfaces/rest/response/VersionDiffResponse.java">
@@ -41181,14 +42422,18 @@ import com.workflowplatform.core.shared.application.security.ActorPrincipal;
 import com.workflowplatform.core.shared.interfaces.rest.response.ApiResponse;
 import com.workflowplatform.core.processdefinition.interfaces.rest.response.ProcessDefinitionResponse;
 import com.workflowplatform.core.shared.interfaces.rest.response.PageResponse;
+
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+
+import com.workflowplatform.core.systemconfig.application.port.in.EnvironmentResolver;
 
 @RestController
 @RequiredArgsConstructor
@@ -41217,30 +42462,28 @@ public class ProcessDefinitionController {
     private final EnvironmentResolver environmentResolver;
 
     @PostMapping(value = "/deploy", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ApiResponse<?>> deploy(
-            @RequestHeader("X-Environment-Id") UUID environmentId,
+    public ResponseEntity<ApiResponse<ProcessDefinitionDetailResponse>> deploy(
+            @RequestHeader("X-Environment") String environment,
             @RequestPart("file") MultipartFile file,
-            @RequestPart("request") DeployProcessDefinitionRequest request) throws Exception {
-        // 1. Trích xuất Actor thực hiện
-        UUID actorId = currentActorId();
+            @Valid @RequestPart("request") DeployProcessDefinitionRequest request) throws Exception {
 
-        // 2. Chuyển đổi MultipartFile thành chuỗi XML
-        String xmlContent = new String(file.getBytes(), StandardCharsets.UTF_8);
+        UUID environmentId = environmentResolver.resolve(environment);
+        UUID actorId = currentActorId();
+        String bpmnContent = new String(file.getBytes(), StandardCharsets.UTF_8);
         String fileName = file.getOriginalFilename();
 
-        // 3. Đóng gói thành Command thuần
         DeployProcessDefinitionCommand command = mapper.toCommand(
                 environmentId,
-                xmlContent,
+                bpmnContent,
                 fileName,
                 request,
                 actorId);
 
-        // 4. Đẩy xuống tầng Use Case xử lý
-        var resultView = deploy.execute(command);
+        ProcessDefinitionDetailResponse response = mapper.toResponse(deploy.execute(command));
 
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success(mapper.toResponse(resultView)));
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(ApiResponse.success(response));
     }
 
     @GetMapping
@@ -41248,23 +42491,15 @@ public class ProcessDefinitionController {
             @RequestHeader("X-Environment") String environment,
             @ModelAttribute ListProcessDefinitionsRequest request
     ) {
-        UUID environmentId
-                = environmentResolver.resolve(environment);
+        UUID environmentId = environmentResolver.resolve(environment);
 
-        ActorPrincipal actor
-                = actorContext.requireCurrentActor();
+        ActorPrincipal actor = actorContext.requireCurrentActor();
 
-        var query = mapper.toQuery(
-                environmentId,
-                request,
-                actor
-        );
+        var query = mapper.toQuery(environmentId, request, actor);
 
         var result = list.execute(query);
 
-        return ResponseEntity.ok(
-                mapper.toPageResponse(result)
-        );
+        return ResponseEntity.ok(mapper.toPageResponse(result));
     }
 
     @GetMapping("/{id}")
@@ -41493,13 +42728,29 @@ import com.workflowplatform.core.processdefinition.application.port.out.Environm
 <file path="src/main/java/com/workflowplatform/core/processdefinition/wiring/ProcessDefinitionIntegrationConfig.java">
 package com.workflowplatform.core.processdefinition.wiring;
 
-import com.workflowplatform.core.processdefinition.application.port.out.*;
-import com.workflowplatform.core.processdefinition.infrastructure.integration.*;
+import com.workflowplatform.core.identityaccess.lookup.application.port.in.TeamLookupUseCase;
+import com.workflowplatform.core.identityaccess.lookup.application.usecase.TeamLookupUseCaseImpl;
+import com.workflowplatform.core.identityaccess.team.application.port.out.TeamRepositoryPort;
+import com.workflowplatform.core.incident.infrastructure.persistence.repository.IncidentSpringDataRepository;
+import com.workflowplatform.core.processdefinition.application.port.out.BackgroundJobPort;
+import com.workflowplatform.core.processdefinition.application.port.out.ProcessInstanceBulkActionPort;
+import com.workflowplatform.core.processdefinition.application.port.out.ProcessInstanceCounterPort;
+import com.workflowplatform.core.processdefinition.application.port.out.ServiceCatalogPort;
+import com.workflowplatform.core.processdefinition.application.port.out.TeamLookupPort;
+import com.workflowplatform.core.processdefinition.application.port.out.TopicCatalogPort;
+import com.workflowplatform.core.processdefinition.infrastructure.integration.BackgroundJobAdapter;
+import com.workflowplatform.core.processdefinition.infrastructure.integration.ProcessInstanceBulkActionAdapter;
+import com.workflowplatform.core.processdefinition.infrastructure.integration.ProcessInstanceCounterAdapter;
+import com.workflowplatform.core.processdefinition.infrastructure.integration.ServiceCatalogAdapter;
+import com.workflowplatform.core.processdefinition.infrastructure.integration.TeamLookupAdapter;
+import com.workflowplatform.core.processdefinition.infrastructure.integration.TopicCatalogAdapter;
+import com.workflowplatform.core.processinstance.infrastructure.persistence.repository.ProcessInstanceSpringDataRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import com.workflowplatform.core.identityaccess.lookup.application.port.in.TeamLookupUseCase;
-import com.workflowplatform.core.incident.infrastructure.persistence.repository.IncidentSpringDataRepository;
-import com.workflowplatform.core.processinstance.infrastructure.persistence.repository.ProcessInstanceSpringDataRepository;
+import com.workflowplatform.core.processdefinition.application.port.out.ProcessTopicPort;
+import com.workflowplatform.core.processdefinition.infrastructure.persistence.repository.ProcessTopicReferenceSpringDataRepository;
+import com.workflowplatform.core.topic.application.port.out.TopicRepositoryPort;
+import com.workflowplatform.core.topic.infrastructure.processdefinition.ProcessDefinitionTopicAdapter;
 
 @Configuration
 public class ProcessDefinitionIntegrationConfig {
@@ -41512,6 +42763,13 @@ public class ProcessDefinitionIntegrationConfig {
     @Bean
     public ServiceCatalogPort serviceCatalogPort() {
         return new ServiceCatalogAdapter();
+    }
+
+    @Bean
+    public TeamLookupUseCase teamLookupUseCase(
+            TeamRepositoryPort teamRepository
+    ) {
+        return new TeamLookupUseCaseImpl(teamRepository);
     }
 
     @Bean
@@ -41539,9 +42797,19 @@ public class ProcessDefinitionIntegrationConfig {
 
     @Bean
     public BackgroundJobPort backgroundJobPort() {
-
         return new BackgroundJobAdapter();
     }
+
+    @Bean
+public ProcessTopicPort processTopicPort(
+        TopicRepositoryPort topics,
+        ProcessTopicReferenceSpringDataRepository references
+) {
+    return new ProcessDefinitionTopicAdapter(
+            topics,
+            references
+    );
+}
 }
 </file>
 
@@ -41639,25 +42907,42 @@ import java.time.Clock;
 public class ProcessDefinitionTransactionConfig {
 
     @Bean
-    public DeployProcessDefinitionUseCase deployProcessDefinitionUseCase(
-            ProcessDefinitionRepositoryPort definitions,
-            ProcessDefinitionVersionRepositoryPort versions,
-            ProcessTagRepositoryPort tags,
-            BpmnParserPort parser,
-            BpmnValidatorPort validator,
-            BpmnHashPort hash,
-            ProcessDefinitionDeploymentPort deployment,
-            ProcessDefinitionAuditPort audit,
-            ProcessDeploymentPolicy policy,
-            ProcessDefinitionViewMapper mapper,
-            ProcessDefinitionVersionViewMapper versionMapper,
-            TeamLookupPort teams,
-            Clock clock) {
-        return new TransactionalDeployProcessDefinitionUseCase(
-                new DeployProcessDefinitionHandler(
-                        definitions, versions, tags, parser, validator, hash,
-                        deployment, audit, policy, mapper, versionMapper, teams, clock));
-    }
+public DeployProcessDefinitionUseCase
+        deployProcessDefinitionUseCase(
+        ProcessDefinitionRepositoryPort definitions,
+        ProcessDefinitionVersionRepositoryPort versions,
+        BpmnParserPort parser,
+        BpmnValidatorPort validator,
+        BpmnHashPort hash,
+        ProcessDefinitionDeploymentPort deployment,
+        ProcessTopicPort processTopics,
+        ServiceTopicGrantPort topicGrants,
+        ProcessDefinitionAuditPort audit,
+        ProcessDeploymentPolicy policy,
+        ProcessDefinitionViewMapper mapper,
+        ProcessDefinitionVersionViewMapper versionMapper,
+        TeamLookupPort teams,
+        Clock clock
+) {
+    return new TransactionalDeployProcessDefinitionUseCase(
+            new DeployProcessDefinitionHandler(
+                    definitions,
+                    versions,
+                    parser,
+                    validator,
+                    hash,
+                    deployment,
+                    processTopics,
+                    topicGrants,
+                    audit,
+                    policy,
+                    mapper,
+                    versionMapper,
+                    teams,
+                    clock
+            )
+    );
+}
 
     @Bean
     public ListProcessDefinitionsUseCase listProcessDefinitionsUseCase(ProcessDefinitionQueryPort queryPort) {
@@ -41778,11 +43063,15 @@ public class ProcessDefinitionTransactionConfig {
     }
 
     @Bean
-    public ValidateBpmnUseCase validateBpmnUseCase(
+    ValidateBpmnUseCase validateBpmnUseCase(
             BpmnValidatorPort validator,
+            BpmnParserPort parser,
             ProcessDefinitionAuditPort audit,
-            BpmnValidationPolicy policy) {
-        return new TransactionalValidateBpmnUseCase(new ValidateBpmnHandler(validator, audit, policy));
+            BpmnValidationPolicy policy
+    ) {
+        return new TransactionalValidateBpmnUseCase(
+                new ValidateBpmnHandler(validator, parser, audit, policy)
+        );
     }
 
     @Bean
@@ -46614,7 +47903,19 @@ public interface CurrentActorPort {
 </file>
 
 <file path="src/main/java/com/workflowplatform/core/systemconfig/application/port/out/EnvironmentRepository.java">
-package com.workflowplatform.core.systemconfig.application.port.out; import com.workflowplatform.core.systemconfig.domain.model.Environment; import java.util.*; public interface EnvironmentRepository { Optional<Environment> findByName(String name); Environment save(Environment environment); List<Environment> findAll(); }
+package com.workflowplatform.core.systemconfig.application.port.out;
+
+import com.workflowplatform.core.systemconfig.domain.model.Environment;
+import java.util.*;
+
+public interface EnvironmentRepository {
+
+    Optional<Environment> findByName(String name);
+
+    Environment save(Environment environment);
+
+    List<Environment> findAll();
+}
 </file>
 
 <file path="src/main/java/com/workflowplatform/core/systemconfig/application/port/out/GlobalSystemConfigRepository.java">
@@ -46812,7 +48113,20 @@ import com.workflowplatform.core.systemconfig.application.command.CreateEnvironm
 </file>
 
 <file path="src/main/java/com/workflowplatform/core/systemconfig/application/usecase/EnvironmentViewMapper.java">
-package com.workflowplatform.core.systemconfig.application.usecase; import com.workflowplatform.core.systemconfig.application.view.EnvironmentView; import com.workflowplatform.core.systemconfig.domain.model.Environment; final class EnvironmentViewMapper { private EnvironmentViewMapper(){} static EnvironmentView from(Environment e){return new EnvironmentView(e.id(),e.name(),e.displayName(),e.description(),e.production(),e.createdAt(),e.updatedAt());} }
+package com.workflowplatform.core.systemconfig.application.usecase;
+
+import com.workflowplatform.core.systemconfig.application.view.EnvironmentView;
+import com.workflowplatform.core.systemconfig.domain.model.Environment;
+
+final class EnvironmentViewMapper {
+
+    private EnvironmentViewMapper() {
+    }
+
+    static EnvironmentView from(Environment e) {
+        return new EnvironmentView(e.id(), e.name(), e.displayName(), e.description(), e.production(), e.createdAt(), e.updatedAt());
+    }
+}
 </file>
 
 <file path="src/main/java/com/workflowplatform/core/systemconfig/application/usecase/ExportSystemConfigHandler.java">
@@ -47734,6 +49048,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 public final class JpaEnvironmentRepositoryAdapter implements EnvironmentRepository {
+
     private final EnvironmentSpringDataRepository repository;
     private final EnvironmentJpaMapper mapper;
 
@@ -47742,10 +49057,21 @@ public final class JpaEnvironmentRepositoryAdapter implements EnvironmentReposit
         this.mapper = mapper;
     }
 
-    public Optional<Environment> findByName(String name) { return repository.findByName(name).map(mapper::toDomain); }
-    public Optional<Environment> findById(UUID id) { return repository.findById(id).map(mapper::toDomain); }
-    public List<Environment> findAll() { return repository.findAll().stream().map(mapper::toDomain).toList(); }
-    public Environment save(Environment environment) { return mapper.toDomain(repository.save(mapper.toEntity(environment))); }
+    public Optional<Environment> findByName(String name) {
+        return repository.findByName(name).map(mapper::toDomain);
+    }
+
+    public Optional<Environment> findById(UUID id) {
+        return repository.findById(id).map(mapper::toDomain);
+    }
+
+    public List<Environment> findAll() {
+        return repository.findAll().stream().map(mapper::toDomain).toList();
+    }
+
+    public Environment save(Environment environment) {
+        return mapper.toDomain(repository.save(mapper.toEntity(environment)));
+    }
 }
 </file>
 
@@ -49004,12 +50330,28 @@ public interface TopicQueryPort {
 package com.workflowplatform.core.topic.application.port.out;
 
 import com.workflowplatform.core.topic.domain.model.Topic;
+
 import java.util.Optional;
 import java.util.UUID;
 
 public interface TopicRepositoryPort {
-    Optional<Topic> findById(UUID environmentId, UUID topicId);
-    boolean existsByName(UUID environmentId, String name, UUID excludingTopicId);
+
+    Optional<Topic> findById(
+            UUID environmentId,
+            UUID topicId
+    );
+
+    Optional<Topic> findByName(
+            UUID environmentId,
+            String name
+    );
+
+    boolean existsByName(
+            UUID environmentId,
+            String name,
+            UUID excludingTopicId
+    );
+
     Topic save(Topic topic);
 }
 </file>
@@ -49695,44 +51037,169 @@ package com.workflowplatform.core.topic.infrastructure.persistence.adapter;
 
 import com.workflowplatform.core.topic.application.port.out.TopicRepositoryPort;
 import com.workflowplatform.core.topic.domain.model.Topic;
+import com.workflowplatform.core.topic.infrastructure.persistence.entity.TopicJpaEntity;
 import com.workflowplatform.core.topic.infrastructure.persistence.mapper.TopicConfigJpaMapper;
 import com.workflowplatform.core.topic.infrastructure.persistence.mapper.TopicJpaMapper;
 import com.workflowplatform.core.topic.infrastructure.persistence.repository.TopicConfigSpringDataRepository;
 import com.workflowplatform.core.topic.infrastructure.persistence.repository.TopicSpringDataRepository;
+
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
-public final class JpaTopicRepositoryAdapter implements TopicRepositoryPort {
+public final class JpaTopicRepositoryAdapter
+        implements TopicRepositoryPort {
+
     private final TopicSpringDataRepository topics;
+
     private final TopicConfigSpringDataRepository configs;
+
     private final TopicJpaMapper topicMapper;
+
     private final TopicConfigJpaMapper configMapper;
 
-    public JpaTopicRepositoryAdapter(TopicSpringDataRepository topics, TopicConfigSpringDataRepository configs, TopicJpaMapper topicMapper, TopicConfigJpaMapper configMapper) {
-        this.topics = topics;
-        this.configs = configs;
-        this.topicMapper = topicMapper;
-        this.configMapper = configMapper;
+    public JpaTopicRepositoryAdapter(
+            TopicSpringDataRepository topics,
+            TopicConfigSpringDataRepository configs,
+            TopicJpaMapper topicMapper,
+            TopicConfigJpaMapper configMapper
+    ) {
+        this.topics = Objects.requireNonNull(
+                topics,
+                "topics"
+        );
+
+        this.configs = Objects.requireNonNull(
+                configs,
+                "configs"
+        );
+
+        this.topicMapper = Objects.requireNonNull(
+                topicMapper,
+                "topicMapper"
+        );
+
+        this.configMapper = Objects.requireNonNull(
+                configMapper,
+                "configMapper"
+        );
     }
 
     @Override
-    public Optional<Topic> findById(UUID environmentId, UUID topicId) {
-        return topics.findByIdAndEnvironmentId(topicId, environmentId)
-            .map(topic -> topicMapper.toDomain(topic, configs.findByTopicId(topic.getId()).map(configMapper::toDomain).orElse(null)));
+    public Optional<Topic> findById(
+            UUID environmentId,
+            UUID topicId
+    ) {
+        Objects.requireNonNull(
+                environmentId,
+                "environmentId is required"
+        );
+
+        Objects.requireNonNull(
+                topicId,
+                "topicId is required"
+        );
+
+        return topics
+                .findByIdAndEnvironmentId(
+                        topicId,
+                        environmentId
+                )
+                .map(this::toDomain);
     }
 
     @Override
-    public boolean existsByName(UUID environmentId, String name, UUID excludingTopicId) {
-        return topics.existsByEnvironmentIdAndNameAndIdNot(environmentId, name, excludingTopicId);
+    public Optional<Topic> findByName(
+            UUID environmentId,
+            String name
+    ) {
+        Objects.requireNonNull(
+                environmentId,
+                "environmentId is required"
+        );
+
+        Objects.requireNonNull(
+                name,
+                "name is required"
+        );
+
+        String normalizedName = name.trim();
+
+        if (normalizedName.isBlank()) {
+            return Optional.empty();
+        }
+
+        return topics
+                .findByEnvironmentIdAndName(
+                        environmentId,
+                        normalizedName
+                )
+                .map(this::toDomain);
+    }
+
+    @Override
+    public boolean existsByName(
+            UUID environmentId,
+            String name,
+            UUID excludingTopicId
+    ) {
+        Objects.requireNonNull(
+                environmentId,
+                "environmentId is required"
+        );
+
+        Objects.requireNonNull(
+                name,
+                "name is required"
+        );
+
+        Objects.requireNonNull(
+                excludingTopicId,
+                "excludingTopicId is required"
+        );
+
+        return topics
+                .existsByEnvironmentIdAndNameAndIdNot(
+                        environmentId,
+                        name.trim(),
+                        excludingTopicId
+                );
     }
 
     @Override
     public Topic save(Topic topic) {
-        topics.save(topicMapper.toEntity(topic));
+        Objects.requireNonNull(
+                topic,
+                "topic is required"
+        );
+
+        TopicJpaEntity savedEntity =
+                topics.save(
+                        topicMapper.toEntity(topic)
+                );
+
         if (topic.config() != null) {
-            configs.save(configMapper.toEntity(topic.config()));
+            configs.save(
+                    configMapper.toEntity(
+                            topic.config()
+                    )
+            );
         }
-        return findById(topic.environmentId().value(), topic.id().value()).orElseThrow();
+
+        return toDomain(savedEntity);
+    }
+
+    private Topic toDomain(
+            TopicJpaEntity entity
+    ) {
+        return topicMapper.toDomain(
+                entity,
+                configs.findByTopicId(
+                                entity.getId()
+                        )
+                        .map(configMapper::toDomain)
+                        .orElse(null)
+        );
     }
 }
 </file>
@@ -49907,14 +51374,31 @@ public interface TopicConfigSpringDataRepository extends JpaRepository<TopicConf
 package com.workflowplatform.core.topic.infrastructure.persistence.repository;
 
 import com.workflowplatform.core.topic.infrastructure.persistence.entity.TopicJpaEntity;
-import java.util.Optional;
-import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
-public interface TopicSpringDataRepository extends JpaRepository<TopicJpaEntity, UUID>, JpaSpecificationExecutor<TopicJpaEntity> {
-    Optional<TopicJpaEntity> findByIdAndEnvironmentId(UUID id, UUID environmentId);
-    boolean existsByEnvironmentIdAndNameAndIdNot(UUID environmentId, String name, UUID id);
+import java.util.Optional;
+import java.util.UUID;
+
+public interface TopicSpringDataRepository
+        extends JpaRepository<TopicJpaEntity, UUID>,
+        JpaSpecificationExecutor<TopicJpaEntity> {
+
+    Optional<TopicJpaEntity> findByIdAndEnvironmentId(
+            UUID id,
+            UUID environmentId
+    );
+
+    Optional<TopicJpaEntity> findByEnvironmentIdAndName(
+            UUID environmentId,
+            String name
+    );
+
+    boolean existsByEnvironmentIdAndNameAndIdNot(
+            UUID environmentId,
+            String name,
+            UUID id
+    );
 }
 </file>
 
@@ -49947,6 +51431,314 @@ public final class TopicJpaSpecification {
             }
             return criteriaBuilder.and(predicates.toArray(new Predicate[0]));
         };
+    }
+}
+</file>
+
+<file path="src/main/java/com/workflowplatform/core/topic/infrastructure/processdefinition/ProcessDefinitionTopicAdapter.java">
+package com.workflowplatform.core.topic.infrastructure.processdefinition;
+
+import com.workflowplatform.core.processdefinition.application.port.out.BpmnParserPort;
+import com.workflowplatform.core.processdefinition.application.port.out.ProcessTopicPort;
+import com.workflowplatform.core.processdefinition.infrastructure.persistence.entity.ProcessTopicReferenceJpaEntity;
+import com.workflowplatform.core.processdefinition.infrastructure.persistence.repository.ProcessTopicReferenceSpringDataRepository;
+import com.workflowplatform.core.topic.application.port.out.TopicRepositoryPort;
+import com.workflowplatform.core.topic.domain.model.Topic;
+import com.workflowplatform.core.topic.domain.valueobject.EnvironmentId;
+import com.workflowplatform.core.topic.domain.valueobject.TopicDescription;
+import com.workflowplatform.core.topic.domain.valueobject.TopicId;
+import com.workflowplatform.core.topic.domain.valueobject.TopicName;
+import com.workflowplatform.core.topic.domain.valueobject.TopicStatus;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+
+public final class ProcessDefinitionTopicAdapter
+        implements ProcessTopicPort {
+
+    private final TopicRepositoryPort topics;
+
+    private final ProcessTopicReferenceSpringDataRepository
+            references;
+
+    public ProcessDefinitionTopicAdapter(
+            TopicRepositoryPort topics,
+            ProcessTopicReferenceSpringDataRepository references
+    ) {
+        this.topics = Objects.requireNonNull(
+                topics,
+                "topics"
+        );
+
+        this.references = Objects.requireNonNull(
+                references,
+                "references"
+        );
+    }
+
+    @Override
+    public List<ProcessTopicReference> synchronize(
+            UUID environmentId,
+            UUID processDefinitionId,
+            UUID processDefinitionVersionId,
+            List<BpmnParserPort.ParsedServiceTask>
+                    serviceTasks,
+            Instant createdAt
+    ) {
+        Objects.requireNonNull(
+                environmentId,
+                "environmentId is required"
+        );
+
+        Objects.requireNonNull(
+                processDefinitionId,
+                "processDefinitionId is required"
+        );
+
+        Objects.requireNonNull(
+                processDefinitionVersionId,
+                "processDefinitionVersionId is required"
+        );
+
+        Objects.requireNonNull(
+                createdAt,
+                "createdAt is required"
+        );
+
+        List<BpmnParserPort.ParsedServiceTask>
+                safeServiceTasks =
+                serviceTasks == null
+                        ? List.of()
+                        : List.copyOf(serviceTasks);
+
+        validateServiceTasks(safeServiceTasks);
+
+        List<ProcessTopicReference> synchronizedReferences =
+                new ArrayList<>(
+                        safeServiceTasks.size()
+                );
+
+        for (
+                BpmnParserPort.ParsedServiceTask serviceTask
+                : safeServiceTasks
+        ) {
+            String elementId =
+                    normalizeRequired(
+                            serviceTask.elementId(),
+                            "elementId"
+                    );
+
+            String elementName =
+                    normalizeNullable(
+                            serviceTask.elementName()
+                    );
+
+            String topicName =
+                    normalizeRequired(
+                            serviceTask.topicName(),
+                            "topicName"
+                    );
+
+            Topic topic = findOrCreateTopic(
+                    environmentId,
+                    topicName,
+                    createdAt
+            );
+
+            ProcessTopicReferenceJpaEntity
+                    reference =
+                    references
+                            .findByProcessDefinitionVersionIdAndElementId(
+                                    processDefinitionVersionId,
+                                    elementId
+                            )
+                            .map(existing ->
+                                    validateExistingReference(
+                                            existing,
+                                            processDefinitionId,
+                                            topic.id().value(),
+                                            topicName
+                                    )
+                            )
+                            .orElseGet(() ->
+                                    createReference(
+                                            processDefinitionId,
+                                            processDefinitionVersionId,
+                                            topic.id().value(),
+                                            elementId,
+                                            elementName,
+                                            createdAt
+                                    )
+                            );
+
+            synchronizedReferences.add(
+                    new ProcessTopicReference(
+                            reference.getTopicId(),
+                            topicName,
+                            reference.getElementId(),
+                            reference.getElementName()
+                    )
+            );
+        }
+
+        return List.copyOf(synchronizedReferences);
+    }
+
+    private Topic findOrCreateTopic(
+            UUID environmentId,
+            String topicName,
+            Instant createdAt
+    ) {
+        return topics
+                .findByName(
+                        environmentId,
+                        topicName
+                )
+                .orElseGet(() ->
+                        topics.save(
+                                new Topic(
+                                        TopicId.of(
+                                                UUID.randomUUID()
+                                        ),
+                                        EnvironmentId.of(
+                                                environmentId
+                                        ),
+                                        TopicName.of(
+                                                topicName
+                                        ),
+                                        TopicDescription.of(
+                                                null
+                                        ),
+                                        TopicStatus.of(
+                                                "active"
+                                        ),
+                                        null,
+                                        createdAt,
+                                        createdAt
+                                )
+                        )
+                );
+    }
+
+    private ProcessTopicReferenceJpaEntity
+            createReference(
+            UUID processDefinitionId,
+            UUID processDefinitionVersionId,
+            UUID topicId,
+            String elementId,
+            String elementName,
+            Instant createdAt
+    ) {
+        ProcessTopicReferenceJpaEntity entity =
+                new ProcessTopicReferenceJpaEntity();
+
+        entity.setId(UUID.randomUUID());
+        entity.setProcessDefinitionId(
+                processDefinitionId
+        );
+        entity.setProcessDefinitionVersionId(
+                processDefinitionVersionId
+        );
+        entity.setTopicId(topicId);
+        entity.setElementId(elementId);
+        entity.setElementName(elementName);
+        entity.setCreatedAt(createdAt);
+
+        return references.save(entity);
+    }
+
+    private ProcessTopicReferenceJpaEntity
+            validateExistingReference(
+            ProcessTopicReferenceJpaEntity existing,
+            UUID expectedProcessDefinitionId,
+            UUID expectedTopicId,
+            String expectedTopicName
+    ) {
+        if (!existing
+                .getProcessDefinitionId()
+                .equals(expectedProcessDefinitionId)) {
+            throw new IllegalStateException(
+                    "Existing process-topic reference "
+                            + "belongs to another "
+                            + "process definition"
+            );
+        }
+
+        if (!existing
+                .getTopicId()
+                .equals(expectedTopicId)) {
+            throw new IllegalStateException(
+                    "Service Task '"
+                            + existing.getElementId()
+                            + "' is already linked to "
+                            + "another Topic; expected="
+                            + expectedTopicName
+            );
+        }
+
+        return existing;
+    }
+
+    private void validateServiceTasks(
+            List<BpmnParserPort.ParsedServiceTask>
+                    serviceTasks
+    ) {
+        for (
+                BpmnParserPort.ParsedServiceTask task
+                : serviceTasks
+        ) {
+            Objects.requireNonNull(
+                    task,
+                    "serviceTask must not be null"
+            );
+
+            normalizeRequired(
+                    task.elementId(),
+                    "elementId"
+            );
+
+            normalizeRequired(
+                    task.topicName(),
+                    "topicName"
+            );
+        }
+    }
+
+    private String normalizeRequired(
+            String value,
+            String fieldName
+    ) {
+        Objects.requireNonNull(
+                value,
+                fieldName + " is required"
+        );
+
+        String normalized = value.trim();
+
+        if (normalized.isBlank()) {
+            throw new IllegalArgumentException(
+                    fieldName + " must not be blank"
+            );
+        }
+
+        return normalized;
+    }
+
+    private String normalizeNullable(
+            String value
+    ) {
+        if (value == null) {
+            return null;
+        }
+
+        String normalized = value.trim();
+
+        return normalized.isBlank()
+                ? null
+                : normalized;
     }
 }
 </file>
@@ -55128,6 +56920,62 @@ CREATE INDEX idx_refresh_token_sessions_user_id ON refresh_token_sessions(user_i
 CREATE INDEX idx_refresh_token_sessions_family_id ON refresh_token_sessions(family_id);
 CREATE INDEX idx_refresh_token_sessions_expires_at ON refresh_token_sessions(expires_at);
 CREATE INDEX idx_refresh_token_sessions_user_active ON refresh_token_sessions(user_id, revoked_at);
+</file>
+
+<file path="src/main/resources/db/migration/V35__create_process_topic_references.sql">
+-- Lưu quan hệ giữa từng phiên bản quy trình,
+-- Service Task trong BPMN và Topic tương ứng.
+--
+-- Mỗi Service Task thuộc một phiên bản quy trình
+-- chỉ có một Topic được tham chiếu.
+
+CREATE TABLE process_topic_references (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    process_definition_id UUID NOT NULL,
+    process_definition_version_id UUID NOT NULL,
+    topic_id UUID NOT NULL,
+
+    element_id VARCHAR(255) NOT NULL,
+    element_name VARCHAR(255),
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    CONSTRAINT fk_ptr_process_definition
+        FOREIGN KEY (process_definition_id)
+        REFERENCES process_definitions(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_ptr_process_definition_version
+        FOREIGN KEY (process_definition_version_id)
+        REFERENCES process_definition_versions(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_ptr_topic
+        FOREIGN KEY (topic_id)
+        REFERENCES topics(id),
+
+    CONSTRAINT uq_ptr_version_element
+        UNIQUE (
+            process_definition_version_id,
+            element_id
+        )
+);
+
+CREATE INDEX idx_ptr_process_definition
+    ON process_topic_references (
+        process_definition_id
+    );
+
+CREATE INDEX idx_ptr_process_definition_version
+    ON process_topic_references (
+        process_definition_version_id
+    );
+
+CREATE INDEX idx_ptr_topic
+    ON process_topic_references (
+        topic_id
+    );
 </file>
 
 <file path="src/main/resources/db/migration/V4__process_definitions.sql">

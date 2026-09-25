@@ -1,10 +1,20 @@
 package com.workflowplatform.core.processdefinition.application.usecase;
 
 import com.workflowplatform.core.processdefinition.application.command.DeployProcessDefinitionCommand;
+import com.workflowplatform.core.processdefinition.application.command.TopicServiceAssignment;
 import com.workflowplatform.core.processdefinition.application.mapper.ProcessDefinitionVersionViewMapper;
 import com.workflowplatform.core.processdefinition.application.mapper.ProcessDefinitionViewMapper;
 import com.workflowplatform.core.processdefinition.application.port.in.DeployProcessDefinitionUseCase;
-import com.workflowplatform.core.processdefinition.application.port.out.*;
+import com.workflowplatform.core.processdefinition.application.port.out.BpmnHashPort;
+import com.workflowplatform.core.processdefinition.application.port.out.BpmnParserPort;
+import com.workflowplatform.core.processdefinition.application.port.out.BpmnValidatorPort;
+import com.workflowplatform.core.processdefinition.application.port.out.ProcessDefinitionAuditPort;
+import com.workflowplatform.core.processdefinition.application.port.out.ProcessDefinitionDeploymentPort;
+import com.workflowplatform.core.processdefinition.application.port.out.ProcessDefinitionRepositoryPort;
+import com.workflowplatform.core.processdefinition.application.port.out.ProcessDefinitionVersionRepositoryPort;
+import com.workflowplatform.core.processdefinition.application.port.out.ProcessTopicPort;
+import com.workflowplatform.core.processdefinition.application.port.out.ServiceTopicGrantPort;
+import com.workflowplatform.core.processdefinition.application.port.out.TeamLookupPort;
 import com.workflowplatform.core.processdefinition.application.view.ProcessDefinitionDetailView;
 import com.workflowplatform.core.processdefinition.domain.model.ProcessDefinition;
 import com.workflowplatform.core.processdefinition.domain.model.ProcessDefinitionVersion;
@@ -13,140 +23,261 @@ import com.workflowplatform.core.processdefinition.domain.policy.ProcessDeployme
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
-/**
- * Handler điều phối toàn bộ luồng triển khai BPMN:
- * 1. Tiền kiểm cấu trúc, cú pháp FEEL & Service Task Topic qua
- * BpmnValidatorPort.
- * 2. Trích xuất metadata & topics qua BpmnParserPort.
- * 3. Kiểm tra xung đột chủ sở hữu giữa các team (Cross-team Conflict).
- * 4. Deploy lên Workflow Engine (Zeebe) qua ProcessDefinitionDeploymentPort.
- * 5. Lưu trữ ProcessDefinition (Tạo mới v1 hoặc Nâng cấp version N+1).
- * 6. Lưu trữ ProcessDefinitionVersion, đồng bộ Topics/Tags và ghi Audit Log.
- */
 public final class DeployProcessDefinitionHandler implements DeployProcessDefinitionUseCase {
 
-    private final ProcessDefinitionRepositoryPort definitions;
-    private final ProcessDefinitionVersionRepositoryPort versions;
-    private final ProcessTagRepositoryPort tags;
-    private final BpmnParserPort parser;
-    private final BpmnValidatorPort validator;
-    private final BpmnHashPort hash;
-    private final ProcessDefinitionDeploymentPort deployment;
-    private final ProcessDefinitionAuditPort audit;
-    private final ProcessDeploymentPolicy policy;
-    private final ProcessDefinitionViewMapper mapper;
-    private final ProcessDefinitionVersionViewMapper versionMapper;
-    private final TeamLookupPort teams;
+    private final ProcessDefinitionRepositoryPort processDefinitionRepositoryPort;
+    private final ProcessDefinitionVersionRepositoryPort processDefinitionVersionRepositoryPort;
+    private final BpmnParserPort bpmnParserPort;
+    private final BpmnValidatorPort bpmnValidatorPort;
+    private final BpmnHashPort bpmnHashPort;
+    private final ProcessDefinitionDeploymentPort processDefinitionDeploymentPort;
+    private final ProcessTopicPort processTopicPort;
+    private final ServiceTopicGrantPort serviceTopicGrantPort;
+    private final ProcessDefinitionAuditPort processDefinitionAuditPort;
+    private final ProcessDeploymentPolicy processDeploymentPolicy;
+    private final ProcessDefinitionViewMapper processDefinitionViewMapper;
+    private final ProcessDefinitionVersionViewMapper processDefinitionVersionViewMapper;
+    private final TeamLookupPort teamLookupPort;
     private final Clock clock;
 
     public DeployProcessDefinitionHandler(
-            ProcessDefinitionRepositoryPort definitions,
-            ProcessDefinitionVersionRepositoryPort versions,
-            ProcessTagRepositoryPort tags,
-            BpmnParserPort parser,
-            BpmnValidatorPort validator,
-            BpmnHashPort hash,
-            ProcessDefinitionDeploymentPort deployment,
-            ProcessDefinitionAuditPort audit,
-            ProcessDeploymentPolicy policy,
-            ProcessDefinitionViewMapper mapper,
-            ProcessDefinitionVersionViewMapper versionMapper,
-            TeamLookupPort teams,
-            Clock clock) {
-        this.definitions = Objects.requireNonNull(definitions, "definitions");
-        this.versions = Objects.requireNonNull(versions, "versions");
-        this.tags = Objects.requireNonNull(tags, "tags");
-        this.parser = Objects.requireNonNull(parser, "parser");
-        this.validator = Objects.requireNonNull(validator, "validator");
-        this.hash = Objects.requireNonNull(hash, "hash");
-        this.deployment = Objects.requireNonNull(deployment, "deployment");
-        this.audit = Objects.requireNonNull(audit, "audit");
-        this.policy = Objects.requireNonNull(policy, "policy");
-        this.mapper = Objects.requireNonNull(mapper, "mapper");
-        this.versionMapper = Objects.requireNonNull(versionMapper, "versionMapper");
-        this.teams = Objects.requireNonNull(teams, "teams");
+            ProcessDefinitionRepositoryPort processDefinitionRepositoryPort,
+            ProcessDefinitionVersionRepositoryPort processDefinitionVersionRepositoryPort,
+            BpmnParserPort bpmnParserPort,
+            BpmnValidatorPort bpmnValidatorPort,
+            BpmnHashPort bpmnHashPort,
+            ProcessDefinitionDeploymentPort processDefinitionDeploymentPort,
+            ProcessTopicPort processTopicPort,
+            ServiceTopicGrantPort serviceTopicGrantPort,
+            ProcessDefinitionAuditPort processDefinitionAuditPort,
+            ProcessDeploymentPolicy processDeploymentPolicy,
+            ProcessDefinitionViewMapper processDefinitionViewMapper,
+            ProcessDefinitionVersionViewMapper processDefinitionVersionViewMapper,
+            TeamLookupPort teamLookupPort,
+            Clock clock
+    ) {
+        this.processDefinitionRepositoryPort = Objects.requireNonNull(processDefinitionRepositoryPort, "processDefinitionRepositoryPort");
+        this.processDefinitionVersionRepositoryPort = Objects.requireNonNull(processDefinitionVersionRepositoryPort, "processDefinitionVersionRepositoryPort");
+        this.bpmnParserPort = Objects.requireNonNull(bpmnParserPort, "bpmnParserPort");
+        this.bpmnValidatorPort = Objects.requireNonNull(bpmnValidatorPort, "bpmnValidatorPort");
+        this.bpmnHashPort = Objects.requireNonNull(bpmnHashPort, "bpmnHashPort");
+        this.processDefinitionDeploymentPort = Objects.requireNonNull(processDefinitionDeploymentPort, "processDefinitionDeploymentPort");
+        this.processTopicPort = Objects.requireNonNull(processTopicPort, "processTopicPort");
+        this.serviceTopicGrantPort = Objects.requireNonNull(serviceTopicGrantPort, "serviceTopicGrantPort");
+        this.processDefinitionAuditPort = Objects.requireNonNull(processDefinitionAuditPort, "processDefinitionAuditPort");
+        this.processDeploymentPolicy = Objects.requireNonNull(processDeploymentPolicy, "processDeploymentPolicy");
+        this.processDefinitionViewMapper = Objects.requireNonNull(processDefinitionViewMapper, "processDefinitionViewMapper");
+        this.processDefinitionVersionViewMapper = Objects.requireNonNull(processDefinitionVersionViewMapper, "processDefinitionVersionViewMapper");
+        this.teamLookupPort = Objects.requireNonNull(teamLookupPort, "teamLookupPort");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
     @Override
-    public ProcessDefinitionDetailView execute(DeployProcessDefinitionCommand input) {
-        // 1. Kiểm tra tính hợp lệ của tệp BPMN (Dry-run validation)
-        var validationResult = validator.validate(input.bpmnContent());
-        policy.validateParseResult(validationResult.valid(), validationResult.errors());
+    public ProcessDefinitionDetailView execute(DeployProcessDefinitionCommand command) {
+        Objects.requireNonNull(command, "deployProcessDefinitionCommand is required");
 
-        // 2. Trích xuất thông tin cấu trúc và danh sách topics
-        var parsed = parser.parse(input.bpmnContent());
-        Instant now = clock.instant();
+        /*
+         * Bước 1:
+         * Validate cấu trúc BPMN trước khi thay đổi dữ liệu.
+         */
+        var validationResult = bpmnValidatorPort.validate(command.bpmnContent());
+        processDeploymentPolicy.validateParseResult(validationResult.valid(), validationResult.errors());
 
-        // 3. Tìm kiếm định nghĩa quy trình hiện có theo bpmn_process_id
-        Optional<ProcessDefinition> existingOpt = definitions.findByEnvironmentAndBpmnProcessId(
-                input.environmentId(),
-                parsed.bpmnProcessId());
+        /*
+         * Bước 2:
+         * Parse BPMN bằng nguồn dữ liệu chính thức.
+         */
+        BpmnParserPort.ParsedBpmn parsedBpmn = bpmnParserPort.parse(command.bpmnContent());
 
-        ProcessDefinition definition;
+        /*
+         * Bước 3:
+         * Assignment phải khớp chính xác với tập Topic
+         * được parse từ BPMN.
+         */
+        processDeploymentPolicy.validateTopicAssignments(parsedBpmn.referencedTopics(), command.topicAssignments());
+
+        /*
+         * Bước 4:
+         * Kiểm tra trước Service được chọn.
+         *
+         * Lúc này chưa có topicId nên chưa gọi grant.
+         * Việc kiểm tra Service hoàn chỉnh được thực hiện
+         * bởi ServiceTopicGrantPort sau khi Topic đã được
+         * synchronize.
+         */
+        Instant currentInstant = clock.instant();
+
+        Optional<ProcessDefinition> existingProcessDefinition =
+                processDefinitionRepositoryPort.findByEnvironmentAndBpmnProcessId(
+                        command.environmentId(),
+                        parsedBpmn.bpmnProcessId()
+                );
+
+        ProcessDefinition processDefinition;
         int versionNumber;
 
-        if (existingOpt.isPresent()) {
-            ProcessDefinition existing = existingOpt.get();
+        if (existingProcessDefinition.isPresent()) {
+            ProcessDefinition existing = existingProcessDefinition.get();
+            UUID existingOwnerTeamId = existing.ownerTeamId() == null ? null : existing.ownerTeamId().value();
 
-            // Kiểm tra xung đột quản lý giữa các team
-            UUID existingTeamId = existing.ownerTeamId() != null ? existing.ownerTeamId().value() : null;
-            policy.validateCrossTeamConflict(existingTeamId, input.ownerTeamId());
+            processDeploymentPolicy.validateCrossTeamConflict(existingOwnerTeamId, command.ownerTeamId());
 
-            // Nâng cấp version
-            definition = definitions.save(existing.bumpVersion(now));
-            versionNumber = definition.latestVersion().value();
+            processDefinition = existing.bumpVersion(currentInstant);
+            versionNumber = processDefinition.latestVersion().value();
         } else {
-            // Triển khai quy trình hoàn toàn mới
-            definition = definitions.save(ProcessDefinition.createNew(
-                    input.environmentId(),
-                    parsed.bpmnProcessId(),
-                    parsed.processName(),
+            processDefinition = ProcessDefinition.createNew(
+                    command.environmentId(),
+                    parsedBpmn.bpmnProcessId(),
+                    command.name(),
                     null,
-                    input.ownerTeamId(),
-                    input.actorId(),
-                    now));
+                    command.ownerTeamId(),
+                    command.actorId(),
+                    currentInstant
+            );
             versionNumber = 1;
         }
 
-        // 4. Gửi lệnh triển khai lên Workflow Engine (Zeebe Broker)
-        var deployResult = deployment.deploy(input.bpmnContent(), input.fileName());
+        /*
+         * Bước 5:
+         * Deploy BPMN lên workflow engine.
+         */
+        ProcessDefinitionDeploymentPort.DeploymentResult deploymentResult =
+                processDefinitionDeploymentPort.deploy(command.bpmnContent(), command.fileName());
 
-        // 5. Lưu bản ghi lịch sử phiên bản (ProcessDefinitionVersion)
-        String contentHash = hash.sha256(input.bpmnContent());
-        var version = versions.save(ProcessDefinitionVersion.createNew(
-                definition.id().value(),
+        /*
+         * Bước 6:
+         * Lưu Process Definition.
+         */
+        processDefinition = processDefinitionRepositoryPort.save(processDefinition);
+
+        /*
+         * Bước 7:
+         * Lưu Process Definition Version.
+         */
+        String contentHash = bpmnHashPort.sha256(command.bpmnContent());
+
+        ProcessDefinitionVersion processDefinitionVersion = ProcessDefinitionVersion.createNew(
+                processDefinition.id().value(),
                 versionNumber,
-                deployResult.workflowDeploymentKey(),
-                deployResult.workflowProcessDefinitionKey(),
-                input.bpmnContent(),
+                deploymentResult.workflowDeploymentKey(),
+                deploymentResult.workflowProcessDefinitionKey(),
+                command.bpmnContent(),
                 contentHash,
-                input.deploySource(),
-                input.migrationPolicy(),
-                input.actorId(),
-                now,
-                input.changeSummary()));
+                command.deploySource(),
+                command.migrationPolicy(),
+                command.actorId(),
+                currentInstant,
+                command.changeSummary()
+        );
 
-        // 6. Đồng bộ các topics được tham chiếu vào bảng tags/topics
-        tags.replaceTags(definition.id().value(), parsed.referencedTopics());
+        processDefinitionVersion = processDefinitionVersionRepositoryPort.save(processDefinitionVersion);
 
-        // 7. Ghi nhận Audit Log
-        audit.deployed(input.actorId(), definition.id().value(), versionNumber);
+        /*
+         * Bước 8:
+         * Ensure Topic tồn tại và lưu:
+         *
+         * Process Definition Version
+         *     → Service Task
+         *         → Topic
+         */
+        List<ProcessTopicPort.ProcessTopicReference> topicReferences =
+                processTopicPort.synchronize(
+                        command.environmentId(),
+                        processDefinition.id().value(),
+                        processDefinitionVersion.id().value(),
+                        parsedBpmn.serviceTasks(),
+                        currentInstant
+                );
 
-        String ownerTeamName = definition.ownerTeamId() != null
-                ? teams.displayName(definition.ownerTeamId().value())
-                : null;
+        /*
+         * Một Topic có thể được nhiều Service Task dùng.
+         * Vì vậy merge function giữ cùng topicId khi
+         * group theo topicName.
+         */
+        Map<String, UUID> topicIdsByName = topicReferences.stream().collect(
+                Collectors.toUnmodifiableMap(
+                        ProcessTopicPort.ProcessTopicReference::topicName,
+                        ProcessTopicPort.ProcessTopicReference::topicId,
+                        this::requireSameTopicId
+                )
+        );
 
-        return mapper.toDetail(
-                definition,
+        Map<String, TopicServiceAssignment> assignmentsByTopic = command.topicAssignments().stream().collect(
+                Collectors.toUnmodifiableMap(TopicServiceAssignment::topicName, Function.identity())
+        );
+
+        /*
+         * Bước 9:
+         * Chuyển Topic assignment thành permission grant.
+         */
+        List<ServiceTopicGrantPort.ServiceTopicGrant> grants = parsedBpmn.referencedTopics().stream()
+                .map(topicName -> createGrant(topicName, topicIdsByName, assignmentsByTopic))
+                .toList();
+
+        /*
+         * Bước 10:
+         * Cấp quyền additive.
+         *
+         * Adapter sẽ:
+         * - Cho phép ACTIVE và INACTIVE.
+         * - Từ chối SUSPENDED và DELETED.
+         * - Không xóa permission cũ.
+         * - Không tạo duplicate active permission.
+         */
+        serviceTopicGrantPort.grantAll(command.environmentId(), grants, command.actorId());
+
+        /*
+         * Bước 11:
+         * Chỉ audit sau khi dữ liệu nội bộ đã hoàn tất.
+         */
+        processDefinitionAuditPort.deployed(command.actorId(), processDefinition.id().value(), versionNumber);
+
+        String ownerTeamName = processDefinition.ownerTeamId() == null
+                ? null
+                : teamLookupPort.displayName(processDefinition.ownerTeamId().value());
+
+        /*
+         * Topic không phải Process Tag.
+         */
+        return processDefinitionViewMapper.toDetail(
+                processDefinition,
                 ownerTeamName,
-                parsed.referencedTopics(),
-                List.of(versionMapper.toView(version, null, false)),
+                List.of(),
+                List.of(processDefinitionVersionViewMapper.toView(processDefinitionVersion, null, false)),
                 0,
-                0);
+                0
+        );
+    }
+
+    private ServiceTopicGrantPort.ServiceTopicGrant createGrant(
+            String topicName,
+            Map<String, UUID> topicIdsByName,
+            Map<String, TopicServiceAssignment> assignmentsByTopic
+    ) {
+        UUID topicId = topicIdsByName.get(topicName);
+        if (topicId == null) {
+            throw new IllegalStateException("Topic was not synchronized: " + topicName);
+        }
+
+        TopicServiceAssignment assignment = assignmentsByTopic.get(topicName);
+        if (assignment == null) {
+            throw new IllegalStateException("Topic assignment was not found: " + topicName);
+        }
+
+        return new ServiceTopicGrantPort.ServiceTopicGrant(assignment.primaryServiceId(), topicId, topicName);
+    }
+
+    private UUID requireSameTopicId(UUID currentTopicId, UUID nextTopicId) {
+        if (!currentTopicId.equals(nextTopicId)) {
+            throw new IllegalStateException("The same topicName was synchronized with different topic IDs");
+        }
+        return currentTopicId;
     }
 }

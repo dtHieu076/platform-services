@@ -1,18 +1,40 @@
-import { OperationStatus } from '../../../../share/state/operation-status';
-import { ApplicationError } from '../../../../core/http/http-error.util';
-﻿import { ProcessDefinitionResponse, ProcessDefinitionDetailResponse, ValidateBpmnResponse, MigratePreflightResponse } from '../../models';
+import {
+  ApplicationError
+} from '../../../../core/http/http-error.util';
+
+import {
+  OperationStatus
+} from '../../../../share/state/operation-status';
+
+import {
+  AssignableServiceOption,
+  MigratePreflightResponse,
+  ProcessDefinitionDetailResponse,
+  ValidateBpmnResponse
+} from '../../models';
 import { VersionMigrationPolicy } from '../store/process-definition-deploy-form.action';
+
+
+import {
+  TopicServiceAssignmentMap
+} from './process-definition-deploy-form.interface';
 
 export interface ProcessDefinitionDeployFormState {
   file: File | null;
 
   deployStatus: OperationStatus;
-  deployResult: ProcessDefinitionResponse | null;
+  deployResult: ProcessDefinitionDetailResponse | null;
   deployError: ApplicationError | null;
 
   validateStatus: OperationStatus;
   validateResult: ValidateBpmnResponse | null;
   validateError: ApplicationError | null;
+
+  assignableServicesStatus: OperationStatus;
+  assignableServices: AssignableServiceOption[];
+  assignableServicesError: ApplicationError | null;
+
+  topicAssignments: TopicServiceAssignmentMap;
 
   preflightStatus: OperationStatus;
   preflightResult: MigratePreflightResponse | null;
@@ -25,19 +47,31 @@ export interface ProcessDefinitionDeployFormState {
   migrationPolicy: VersionMigrationPolicy;
 }
 
-export const initialProcessDefinitionDeployFormState: ProcessDefinitionDeployFormState = {
-  file: null,
-  deployStatus: 'idle',
-  deployResult: null,
-  deployError: null,
-  validateStatus: 'idle',
-  validateResult: null,
-  validateError: null,
-  preflightStatus: 'idle',
-  preflightResult: null,
-  preflightError: null,
-  parentProcess: null,
-  parentProcessStatus: 'idle',
-  parentProcessError: null,
-  migrationPolicy: 'keep_old',
-};
+export const initialProcessDefinitionDeployFormState:
+  ProcessDefinitionDeployFormState = {
+    file: null,
+
+    deployStatus: 'idle',
+    deployResult: null,
+    deployError: null,
+
+    validateStatus: 'idle',
+    validateResult: null,
+    validateError: null,
+
+    assignableServicesStatus: 'idle',
+    assignableServices: [],
+    assignableServicesError: null,
+
+    topicAssignments: {},
+
+    preflightStatus: 'idle',
+    preflightResult: null,
+    preflightError: null,
+
+    parentProcess: null,
+    parentProcessStatus: 'idle',
+    parentProcessError: null,
+
+    migrationPolicy: 'KEEP_OLD'
+  };

@@ -1,0 +1,516 @@
+Mục lục
+Nhận định về thiết kế hiện tại
+Luồng đề xuất khi triển khai quy trình
+Thiết kế lại trang Service Detail
+Vai trò đúng của trang Topic
+Mô hình quan hệ dữ liệu đề xuất
+Kết luận kiến trúc
+1. Nhận định về thiết kế hiện tại
+
+Nhận định của bạn đúng: giao diện hiện tại đang tổ chức dữ liệu theo cấu trúc kỹ thuật, chưa theo nhiệm vụ thực tế của người dùng. (Your assessment is correct: the current interface organizes data by technical structure rather than by the user’s actual task.)
+
+Trang Service Detail đang tải toàn bộ Topic của môi trường và hiển thị thành một danh sách checkbox phẳng. Người dùng chọn Topic rồi nhấn Save Permissions; thao tác này thay thế toàn bộ quyền cũ của Service.
+
+Cách này có ba vấn đề:
+
+1.1. Mất ngữ cảnh quy trình
+
+Người dùng chỉ nhìn thấy:
+
+☐ payment-process
+☐ validate-order
+☐ reserve-inventory
+☐ send-email
+☐ generate-invoice
+
+
+nhưng không biết:
+
+Topic thuộc quy trình nào?
+Topic nằm ở Service Task nào?
+Service hiện xử lý Topic đó cho quy trình nào?
+Topic còn được quy trình khác sử dụng không?
+
+
+Tên Topic là định danh kỹ thuật, không đủ ngữ cảnh để người vận hành ra quyết định. (A Topic name is a technical identifier and does not provide enough context for an operator to make a decision.)
+
+1.2. Không mở rộng được khi số Topic tăng
+
+Hệ thống càng có nhiều Process Definition thì danh sách checkbox càng dài. (The more Process Definitions the system has, the longer the checkbox list becomes.)
+
+Search chỉ giải quyết chuyện tìm tên, không giải quyết chuyện hiểu quan hệ. (Search only helps locate a name; it does not help users understand relationships.)
+
+1.3. Sai điểm bắt đầu của tác vụ
+
+Sau khi deploy, người dùng vừa làm việc với một Process Definition và biết rõ các Service Task trong quy trình. (After deployment, the user has just worked with a Process Definition and knows its Service Tasks.)
+
+Nhưng hệ thống lại buộc họ chuyển sang:
+
+Process Definition
+→ thoát khỏi màn hình
+→ Services
+→ chọn Service
+→ tab Topics
+→ tìm lại Topic trong danh sách toàn hệ thống
+→ cấp quyền
+
+
+Đây là chuyển ngữ cảnh không cần thiết. (This is an unnecessary context switch.)
+
+Trong đặc tả hiện tại, Topic được phát hiện từ zeebe:taskDefinition type khi deploy, còn việc cấp quyền cho Service lại nằm trong US-035. Hai chức năng đúng về nghiệp vụ nhưng chưa được nối thành một trải nghiệm liên tục.
+
+2. Luồng đề xuất khi triển khai quy trình
+
+Ý tưởng gán Service ngay khi tải BPMN là hợp lý, nhưng cần đặt đúng thời điểm. (Assigning Services when BPMN is uploaded is reasonable, but it must happen at the correct stage.)
+
+2.1. Không nên tải Topic từ database ngay sau khi chọn tệp
+
+Khi người dùng vừa kéo tệp BPMN vào, Topic của phiên bản mới có thể chưa tồn tại trong database. (When the user has just selected a BPMN file, the Topics from the new version may not yet exist in the database.)
+
+Frontend cũng không nên tự parse BPMN để quyết định nghiệp vụ, vì backend đã có BpmnParserPort và BpmnValidatorPort. (The frontend should not independently parse BPMN for business decisions because the backend already owns parsing and validation through BpmnParserPort and BpmnValidatorPort.)
+
+Luồng chuẩn hơn là:
+
+Chọn tệp BPMN
+        ↓
+Gọi API validate/analyze
+        ↓
+Backend parse Service Tasks và Topic
+        ↓
+Trả danh sách Topic được phát hiện
+        ↓
+Frontend hiển thị bảng phân công Service
+        ↓
+Người dùng chọn Service cho từng Topic
+        ↓
+Deploy BPMN
+        ↓
+Lưu Process Definition + Version + Topic
+        ↓
+Lưu các quyền Service–Topic đã chọn
+
+
+Hiện response validate chỉ tập trung vào valid, bpmnProcessId, errors và warnings; để hỗ trợ trải nghiệm này, cần mở rộng kết quả phân tích hoặc tạo endpoint analyze riêng.
+
+2.2. Giao diện đề xuất trên màn deploy
+
+Sau khi validate thành công, hiển thị phần:
+
+Phân công Service xử lý
+
+
+Ví dụ:
+
+Service Task	Topic	Service xử lý	Trạng tháiKiểm tra đơn hàng	validate-order	Order Service	Đã cấu hình
+Trừ tồn kho	reserve-inventory	Inventory Service	Đã cấu hình
+Gửi xác nhận	send-confirmation-email	Chưa chọn	Cảnh báo
+
+Người dùng thao tác theo quy trình đang triển khai, không phải tìm trong danh sách toàn hệ thống. (The user works in the context of the process being deployed rather than searching a global list.)
+
+2.3. Nên cho phép nhiều Service hay một Service?
+
+Đặc tả hiện tại mô hình hóa đây là permission nhiều-nhiều: một Service có thể được cấp nhiều Topic, và một Topic về mặt dữ liệu có thể được cấp cho nhiều Service. (The current specification models permissions as many-to-many: one Service may receive multiple Topics, and one Topic may be granted to multiple Services.) US-035 mô tả danh sách Topic được phép của Service và chiến lược thay thế toàn bộ.
+
+Tuy nhiên, cần phân biệt:
+
+Service được phép xử lý Topic
+
+
+với:
+
+Service đang chịu trách nhiệm chính cho Topic
+
+
+Nếu nhiều Service cùng có Worker đăng ký cùng Job Type, chúng có thể cạnh tranh nhận Job. (If multiple Services register Workers for the same Job Type, they may compete for Jobs.)
+
+Vì vậy, màn deploy nên dùng một trong hai mô hình:
+
+Phương án A: Một Service chính cho mỗi Topic
+Topic → Primary Service
+
+
+Ưu điểm:
+
+Dễ hiểu.
+Trách nhiệm rõ ràng.
+Tránh cấp nhầm cho nhiều Service.
+Phù hợp với cách người dùng nghĩ về một Service Task.
+
+Nhược điểm:
+
+Không thuận tiện cho Blue-Green hoặc nhiều implementation cùng xử lý một Job Type.
+Phương án B: Nhiều Service được phép
+Topic → Set<Service>
+
+
+Ưu điểm:
+
+Linh hoạt.
+Hỗ trợ chuyển đổi hoặc cạnh tranh worker.
+
+Nhược điểm:
+
+Người dùng khó hiểu Service nào thực sự chịu trách nhiệm.
+Có rủi ro cấp quyền quá rộng.
+
+Khuyến nghị: trên giao diện deploy, mặc định chọn một Primary Service, nhưng mô hình dữ liệu vẫn giữ permission nhiều-nhiều để không khóa kiến trúc. (Recommendation: the deployment interface should default to one Primary Service while the persistence model remains many-to-many to preserve architectural flexibility.)
+
+Nếu sau này cần Blue-Green, có thể cho phép mở phần nâng cao để thêm Secondary Service. (If Blue-Green support is needed later, an advanced section can allow Secondary Services.)
+
+3. Thiết kế lại trang Service Detail
+
+Ý tưởng của bạn về việc hiển thị Service đã tham gia quy trình nào và xử lý Topic nào là đúng hướng. (Your idea of showing which processes a Service participates in and which Topics it handles is the correct direction.)
+
+Trang hiện tại có hai tab rời:
+
+Topics
+Process Permissions
+
+
+Cách này làm người dùng phải tự ghép hai danh sách trong đầu. (This forces the user to mentally join two separate lists.)
+
+3.1. Thay tab Topics bằng Process Participation
+
+Tên phù hợp:
+
+Quy trình tham gia
+
+
+hoặc:
+
+Process & Topics
+
+
+Mỗi quy trình là một group:
+
+Order Fulfillment
+Process key: order-fulfillment
+Team: Order Team
+Latest version: v4
+
+  ✓ validate-order
+    Service Task: Validate Order
+    Worker online: 2
+    Permission: Granted
+
+  ✓ reserve-inventory
+    Service Task: Reserve Inventory
+    Worker online: 1
+    Permission: Granted
+
+
+Process khác:
+
+Order Cancellation
+Process key: order-cancellation
+
+  ✓ release-inventory
+    Service Task: Release Inventory
+    Worker online: 0
+    Permission: Granted
+    Warning: No online worker
+
+
+Như vậy, trang trả lời trực tiếp ba câu hỏi:
+
+Service này tham gia quy trình nào?
+Trong mỗi quy trình, Service xử lý bước nào?
+Worker cho các Topic đó có đang hoạt động không?
+
+3.2. Không nên hiển thị toàn bộ Topic để chọn mặc định
+
+Trong Service Detail, chỉ nên hiển thị:
+
+A. Topic Service đang được cấp quyền
+B. Group theo Process Definition tham chiếu Topic đó
+C. Topic được cấp nhưng hiện không có Process nào tham chiếu
+
+
+Nhóm C rất quan trọng vì nó phát hiện quyền rác:
+
+Orphan permissions
+- legacy-payment-topic
+- old-email-topic
+
+
+Điều này có giá trị vận hành hơn danh sách checkbox toàn hệ thống. (This provides more operational value than a global checkbox list.)
+
+3.3. Cách thêm quyền mới
+
+Không nên để toàn bộ Topic mở sẵn. (The interface should not show all Topics by default.)
+
+Dùng nút:
+
++ Thêm quyền xử lý
+
+
+Sau đó mở picker có cấu trúc:
+
+Chọn Process Definition
+        ↓
+Chọn Topic thuộc Process đó
+        ↓
+Xác nhận
+
+
+Có thể hỗ trợ tìm kiếm, nhưng kết quả phải luôn hiển thị ngữ cảnh:
+
+validate-order
+Order Fulfillment / Validate Order / Order Team
+
+
+không chỉ:
+
+validate-order
+
+4. Vai trò đúng của trang Topic
+
+Bạn nói đúng: trang Topic toàn hệ thống không nên tồn tại chỉ để liệt kê. (You are correct that the global Topic page should not exist merely to display a list.)
+
+Trang này cần được định nghĩa là Topic Operations Catalog, tức danh mục vận hành Job Type toàn hệ thống. (This page should be defined as a Topic Operations Catalog, meaning the system-wide operational catalog of Job Types.)
+
+4.1. Trang Topic phải trả lời những câu hỏi gì?
+Câu hỏi 1: Topic này đang được quy trình nào sử dụng?
+payment-process
+Used by:
+- Payment Workflow / Process Payment
+- Refund Workflow / Reverse Payment
+
+
+US-013 đã yêu cầu phân tích Topic được Process Definition tham chiếu.
+
+Câu hỏi 2: Service nào được cấp quyền xử lý?
+Permitted services:
+- payment-service
+- payment-service-v2
+
+Câu hỏi 3: Worker nào đang thực sự online?
+Online workers: 5
+Versions:
+- 1.8.0: 2 workers
+- 2.0.0: 3 workers
+
+
+Worker Registry hiện được thiết kế để lưu Service, Topic được cấp, metadata phiên bản, Pod và heartbeat; màn Workers cũng hỗ trợ lọc theo Topic.
+
+Câu hỏi 4: Topic có đang bị thiếu bộ xử lý không?
+Referenced by process: Yes
+Permitted service: No
+Online worker: No
+
+Status: UNASSIGNED
+
+
+hoặc:
+
+Permitted service: Yes
+Online worker: No
+
+Status: NO_ACTIVE_WORKER
+
+
+Đây chính là giá trị của US-013: cảnh báo khi Topic được BPMN tham chiếu nhưng chưa có Service hoặc Worker online.
+
+Câu hỏi 5: Chính sách vận hành hiện tại là gì?
+Lock timeout
+Retry count
+Backoff strategy
+Initial interval
+Maximum interval
+
+
+Trang Topics hiện đã có các trường lock timeout, retry, backoff và số Process sử dụng. Vì vậy hướng hiện tại của trang này phù hợp với vai trò cấu hình vận hành, nhưng thiếu phần quan hệ Process, Service và Worker.
+
+4.2. Mục đích đúng của Topic List
+
+Trang Topic nên phục vụ:
+
+Quan sát sức khỏe Topic
+Cấu hình retry/timeout
+Phân tích dependency
+Phát hiện Topic chưa có Service
+Phát hiện Service có quyền nhưng không có Worker
+Phát hiện Topic không còn Process tham chiếu
+Điều tra Job và Incident theo Topic
+
+
+Trang Topic không nên là nơi chính để cấp permission hàng loạt cho Service. (The Topic page should not be the primary place for bulk Service permission assignment.)
+
+4.3. Các cột đề xuất
+Topic
+Referenced Processes
+Permitted Services
+Online Workers
+Pending Jobs
+Open Incidents
+Retry Policy
+Operational Status
+
+
+Các trạng thái vận hành có thể là:
+
+HEALTHY
+UNASSIGNED
+NO_ACTIVE_WORKER
+HAS_INCIDENT
+ORPHANED
+
+
+Đây là đề xuất thiết kế, chưa phải enum được xác nhận trong source hiện tại. (This is a design proposal rather than an enum already established in the current source.)
+
+4.4. Khi mở chi tiết Topic
+
+Trang chi tiết Topic nên có các section:
+
+Overview
+Referenced Processes
+Permitted Services
+Active Workers
+Jobs
+Incidents
+Retry & Timeout Policy
+Audit History
+
+
+Mục tiêu là biến Topic thành một điểm điều tra vận hành. (The goal is to make Topic an operational investigation point.)
+
+5. Mô hình quan hệ đề xuất
+
+Cần tách rõ bốn quan hệ:
+
+Process Definition
+        |
+        | contains
+        v
+Process Version
+        |
+        | references
+        v
+Topic
+        |
+        | authorized through
+        v
+Service Topic Permission
+        |
+        | belongs to
+        v
+Service
+        |
+        | runs
+        v
+Worker
+
+Quan hệ Process với Topic
+
+Nên có quan hệ riêng, ví dụ:
+
+process_topic_references
+- process_definition_id
+- process_definition_version_id
+- topic_id
+- element_id
+- element_name
+- first_seen_at
+
+
+Nhờ đó hệ thống có thể trả lời:
+
+Topic xuất hiện ở Process nào?
+Nằm tại Service Task nào?
+Bắt đầu từ version nào?
+Version mới nhất còn dùng không?
+
+
+Không được dùng process_tags cho quan hệ này. (The process_tags table must not be used for this relationship.)
+
+Quan hệ Service với Topic
+
+Tiếp tục dùng:
+
+service_topic_permissions
+- service_id
+- topic_id
+- granted_at
+- granted_by
+
+
+Nếu cần Primary Service:
+
+- assignment_role: PRIMARY | SECONDARY
+
+
+Nhưng chỉ nên thêm field này sau khi đặc tả chính thức xác nhận mô hình Primary/Secondary. (This field should only be added after the Primary/Secondary model is formally specified.)
+
+6. Luồng UX tổng thể đề xuất
+Khi deploy Process
+Upload BPMN
+→ Validate & Analyze
+→ Hiển thị Service Tasks và Topic
+→ Gán Service cho từng Topic
+→ Deploy
+→ Lưu Process + Topic references + permissions
+→ Chuyển đến Process Detail
+
+Khi xem Process Detail
+Tab Topics & Services
+→ Process này cần Topic nào?
+→ Service nào chịu trách nhiệm?
+→ Worker có online không?
+→ Topic nào chưa được gán?
+
+Khi xem Service Detail
+Tab Process Participation
+→ Service tham gia Process nào?
+→ Xử lý Topic và Service Task nào?
+→ Worker nào đang online?
+→ Có quyền nào không còn được sử dụng?
+
+Khi xem Topic Catalog
+Topic này được dùng ở đâu?
+Service nào được phép xử lý?
+Worker nào đang chạy?
+Có Job/Incident tồn đọng không?
+Retry/timeout đang cấu hình thế nào?
+
+Kết luận
+
+Thiết kế hiện tại không sai về mặt khả năng thao tác, nhưng kém về Information Architecture. (The current design is not functionally invalid, but its information architecture is weak.)
+
+Nó đang lấy Topic làm một danh sách độc lập, trong khi người dùng luôn hiểu Topic thông qua hai ngữ cảnh:
+
+Process cần Topic
+Service xử lý Topic
+
+
+Thiết kế nên chuyển từ:
+
+All Topics → tick checkbox
+
+
+sang:
+
+Process
+  → Service Task
+    → Topic
+      → Assigned Service
+        → Online Workers
+
+
+Ba quyết định đề xuất:
+
+Màn deploy: sau validate, hiển thị Topic được trích từ BPMN và cho gán Service ngay.
+Service Detail: thay danh sách toàn bộ Topic bằng nhóm Process → Service Task → Topic.
+Topic Catalog: chuyển thành màn giám sát dependency và vận hành, không phải nơi cấp quyền chính.
+
+Trước khi code, cần chốt một quyết định nghiệp vụ duy nhất: mỗi Topic có một Primary Service hay cho phép nhiều Service ngang hàng? (Before implementation, one business decision must be finalized: whether each Topic has one Primary Service or multiple peer Services.)
+
+Khuyến nghị: một Primary Service mặc định, có Secondary Service trong phần nâng cao, trong khi database vẫn giữ quan hệ nhiều-nhiều. (Recommendation: use one default Primary Service with optional Secondary Services in an advanced section, while preserving a many-to-many database relationship.)
+
+3 Kiến thức Liên quan
+Task-oriented Information Architecture.
+Service Capability Mapping.
+Dependency Graph và Operational Topology.
+3 Câu hỏi Gợi mở Tư duy
+Nếu hai Process cùng tham chiếu một Topic nhưng thuộc hai team khác nhau, Service nào có quyền quản lý assignment?
+Khi deploy version mới loại bỏ một Topic, permission cũ nên tự động thu hồi hay chuyển thành cảnh báo orphan?
+Nếu Primary Service offline nhưng Secondary Service online, Gateway có tự động failover hay cả hai Worker vốn đã cạnh tranh nhận Job?

@@ -1,28 +1,53 @@
 import { ApplicationError } from '../../../../core/http/http-error.util';
-﻿import { createActionGroup, emptyProps, props } from '@ngrx/store';
-import { DeployProcessDefinitionRequest, ProcessDefinitionResponse, ValidateBpmnResponse, ProcessDefinitionDetailResponse, MigratePreflightResponse } from '../../models';
 
-export type VersionMigrationPolicy = 'keep_old' | 'migrate';
+import {
+  createActionGroup,
+  emptyProps,
+  props
+} from '@ngrx/store';
+
+import {
+  AssignableServiceOption,
+  DeployProcessDefinitionRequest,
+  MigratePreflightResponse,
+  ProcessDefinitionDetailResponse,
+  ProcessDefinitionMigrationPolicy,
+  ValidateBpmnResponse
+} from '../../models';
+
+export type VersionMigrationPolicy = ProcessDefinitionMigrationPolicy;
 
 export const ProcessDefinitionDeployFormActions = createActionGroup({
   source: 'ProcessDefinitionDeployForm',
+
   events: {
-    // --- File Management ---
+    // File management
     'Set File': props<{ file: File }>(),
     'Clear File': emptyProps(),
 
-    // --- Validate BPMN (US-009) ---
+    // BPMN validation
     'Validate': props<{ file: File }>(),
     'Validate Success': props<{ response: ValidateBpmnResponse }>(),
     'Validate Failure': props<{ error: ApplicationError }>(),
     'Reset Validate': emptyProps(),
 
-    // --- Deploy New Process (US-001) ---
+    // Assignable Service lookup
+    'Load Assignable Services': emptyProps(),
+    'Load Assignable Services Success': props<{ services: AssignableServiceOption[] }>(),
+    'Load Assignable Services Failure': props<{ error: ApplicationError }>(),
+    'Reset Assignable Services': emptyProps(),
+
+    // Topic assignment
+    'Set Topic Service Assignment': props<{ topicName: string; serviceId: string }>(),
+    'Clear Topic Service Assignment': props<{ topicName: string }>(),
+    'Reset Topic Assignments': emptyProps(),
+
+    // Deploy new Process Definition
     'Deploy': props<{ file: File; request: DeployProcessDefinitionRequest }>(),
-    'Deploy Success': props<{ response: ProcessDefinitionResponse }>(),
+    'Deploy Success': props<{ response: ProcessDefinitionDetailResponse }>(),
     'Deploy Failure': props<{ error: ApplicationError }>(),
 
-    // --- Deploy New Version (US-004) ---
+    // Deploy new version
     'Deploy New Version': props<{
       processDefinitionId: string;
       file: File;
@@ -30,24 +55,28 @@ export const ProcessDefinitionDeployFormActions = createActionGroup({
       migrationPolicy: VersionMigrationPolicy;
     }>(),
     'Deploy New Version Success': props<{
-      response: ProcessDefinitionResponse;
+      response: ProcessDefinitionDetailResponse;
       migrationPolicy: VersionMigrationPolicy;
     }>(),
     'Deploy New Version Failure': props<{ error: ApplicationError }>(),
 
-    // --- Preflight Migration Check (US-004 Scenario 4) ---
-    'Load Preflight Check': props<{ id: string; file: File; targetVersion?: number }>(),
+    // Migration preflight
+    'Load Preflight Check': props<{
+      id: string;
+      file: File;
+      targetVersion?: number;
+    }>(),
     'Load Preflight Check Success': props<{ response: MigratePreflightResponse }>(),
     'Load Preflight Check Failure': props<{ error: ApplicationError }>(),
     'Reset Preflight Check': emptyProps(),
 
-    // --- Load Context Parent (Khi nâng cấp version mới) ---
+    // Parent Process context
     'Load Parent Process': props<{ id: string }>(),
     'Load Parent Process Success': props<{ response: ProcessDefinitionDetailResponse }>(),
     'Load Parent Process Failure': props<{ error: ApplicationError }>(),
 
-    // --- Config State ---
+    // Configuration state
     'Set Migration Policy': props<{ policy: VersionMigrationPolicy }>(),
-    'Reset': emptyProps(),
-  },
+    'Reset': emptyProps()
+  }
 });

@@ -15,25 +15,42 @@ import java.time.Clock;
 public class ProcessDefinitionTransactionConfig {
 
     @Bean
-    public DeployProcessDefinitionUseCase deployProcessDefinitionUseCase(
-            ProcessDefinitionRepositoryPort definitions,
-            ProcessDefinitionVersionRepositoryPort versions,
-            ProcessTagRepositoryPort tags,
-            BpmnParserPort parser,
-            BpmnValidatorPort validator,
-            BpmnHashPort hash,
-            ProcessDefinitionDeploymentPort deployment,
-            ProcessDefinitionAuditPort audit,
-            ProcessDeploymentPolicy policy,
-            ProcessDefinitionViewMapper mapper,
-            ProcessDefinitionVersionViewMapper versionMapper,
-            TeamLookupPort teams,
-            Clock clock) {
-        return new TransactionalDeployProcessDefinitionUseCase(
-                new DeployProcessDefinitionHandler(
-                        definitions, versions, tags, parser, validator, hash,
-                        deployment, audit, policy, mapper, versionMapper, teams, clock));
-    }
+public DeployProcessDefinitionUseCase
+        deployProcessDefinitionUseCase(
+        ProcessDefinitionRepositoryPort definitions,
+        ProcessDefinitionVersionRepositoryPort versions,
+        BpmnParserPort parser,
+        BpmnValidatorPort validator,
+        BpmnHashPort hash,
+        ProcessDefinitionDeploymentPort deployment,
+        ProcessTopicPort processTopics,
+        ServiceTopicGrantPort topicGrants,
+        ProcessDefinitionAuditPort audit,
+        ProcessDeploymentPolicy policy,
+        ProcessDefinitionViewMapper mapper,
+        ProcessDefinitionVersionViewMapper versionMapper,
+        TeamLookupPort teams,
+        Clock clock
+) {
+    return new TransactionalDeployProcessDefinitionUseCase(
+            new DeployProcessDefinitionHandler(
+                    definitions,
+                    versions,
+                    parser,
+                    validator,
+                    hash,
+                    deployment,
+                    processTopics,
+                    topicGrants,
+                    audit,
+                    policy,
+                    mapper,
+                    versionMapper,
+                    teams,
+                    clock
+            )
+    );
+}
 
     @Bean
     public ListProcessDefinitionsUseCase listProcessDefinitionsUseCase(ProcessDefinitionQueryPort queryPort) {
@@ -154,11 +171,15 @@ public class ProcessDefinitionTransactionConfig {
     }
 
     @Bean
-    public ValidateBpmnUseCase validateBpmnUseCase(
+    ValidateBpmnUseCase validateBpmnUseCase(
             BpmnValidatorPort validator,
+            BpmnParserPort parser,
             ProcessDefinitionAuditPort audit,
-            BpmnValidationPolicy policy) {
-        return new TransactionalValidateBpmnUseCase(new ValidateBpmnHandler(validator, audit, policy));
+            BpmnValidationPolicy policy
+    ) {
+        return new TransactionalValidateBpmnUseCase(
+                new ValidateBpmnHandler(validator, parser, audit, policy)
+        );
     }
 
     @Bean

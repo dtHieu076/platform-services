@@ -1,23 +1,57 @@
-import { selectProcessDefinitionDeployFormState } from '../store/process-definition-deploy-form.reducer';
-
-import { Component, OnInit, signal, computed, inject, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+
+import {
+  Component,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal
+} from '@angular/core';
+
+import {
+  FormBuilder,
+  FormGroup,
+  ReactiveFormsModule,
+  Validators
+} from '@angular/forms';
+
+import { ActivatedRoute } from '@angular/router';
+
 import { Store } from '@ngrx/store';
+
 import { TranslatePipe } from '@ngx-translate/core';
-import { ProcessDefinitionDeployFormActions, VersionMigrationPolicy } from '../store/process-definition-deploy-form.action';
+
 import { SharedCacheService } from '../../../../core/cache/shared-cache.service';
-import { ToastService } from '../../../../share/ui/toast/toast.service';
-import { PdPageHeaderComponent } from '../../share/ui/pd-page-header/pd-page-header.component';
+
+import {
+  AssignableServiceOption,
+  BpmnServiceTaskResponse,
+  DeployProcessDefinitionRequest,
+  TopicServiceAssignmentRequest
+} from '../../models';
+
 import { PdBackLinkComponent } from '../../share/ui/pd-back-link/pd-back-link.component';
+import { PdBpmnViewerPanelComponent } from '../../share/ui/pd-bpmn-viewer-panel/pd-bpmn-viewer-panel.component';
+import { PdFormFieldComponent } from '../../share/ui/pd-form-field/pd-form-field.component';
+import { PdPageHeaderComponent } from '../../share/ui/pd-page-header/pd-page-header.component';
 import { PdStateCardComponent } from '../../share/ui/pd-state-card/pd-state-card.component';
 import { PdTeamSelectComponent } from '../../share/ui/pd-team-select/pd-team-select.component';
-import { PdFormFieldComponent } from '../../share/ui/pd-form-field/pd-form-field.component';
-import { PdBpmnViewerPanelComponent } from '../../share/ui/pd-bpmn-viewer-panel/pd-bpmn-viewer-panel.component';
+
+import {
+  ProcessDefinitionDeployFormActions,
+  VersionMigrationPolicy
+} from '../store/process-definition-deploy-form.action';
+
+import { selectProcessDefinitionDeployFormState } from '../store/process-definition-deploy-form.reducer';
+
+import { DetectedTopic } from '../types/process-definition-deploy-form.interface';
+
 @Component({
   selector: 'app-process-definition-deploy-form',
+
   standalone: true,
+
   imports: [
     CommonModule,
     ReactiveFormsModule,
@@ -27,37 +61,71 @@ import { PdBpmnViewerPanelComponent } from '../../share/ui/pd-bpmn-viewer-panel/
     PdStateCardComponent,
     PdFormFieldComponent,
     PdTeamSelectComponent,
-    PdBpmnViewerPanelComponent,
+    PdBpmnViewerPanelComponent
   ],
+
   templateUrl: './process-definition-deploy-form.component.html',
   styleUrl: './process-definition-deploy-form.component.scss'
 })
 export class ProcessDefinitionDeployFormComponent implements OnInit {
+
   private readonly store = inject(Store);
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
   protected readonly cache = inject(SharedCacheService);
-  private readonly toast = inject(ToastService);
-
-  protected readonly deployForm: FormGroup;
-  protected selectedFile: File | null = null;
-  protected readonly isDragOver = signal(false);
-  protected readonly forProcessId = signal<string | null>(null);
 
   private readonly state = this.store.selectSignal(selectProcessDefinitionDeployFormState);
 
-  protected readonly deployStatus = computed(() => this.state()?.deployStatus || 'idle');
-  protected readonly deployResult = computed(() => this.state()?.deployResult || null);
-  protected readonly validateStatus = computed(() => this.state()?.validateStatus || 'idle');
-  protected readonly validateResult = computed(() => this.state()?.validateResult || null);
-  protected readonly parentProcess = computed(() => this.state()?.parentProcess || null);
-  protected readonly migrationPolicy = computed(() => this.state()?.migrationPolicy || 'keep_old');
-  protected readonly preflightResult = computed(() => this.state()?.preflightResult || null);
-  protected readonly preflightStatus = computed(() => this.state()?.preflightStatus || 'idle');
+  protected readonly deployForm: FormGroup;
 
-  protected readonly isNewVersionMode = computed(() => !!this.forProcessId());
-  protected fileContentXml = signal<string>('');
+  protected selectedFile: File | null = null;
+
+  protected readonly isDragOver = signal(false);
+  protected readonly forProcessId = signal<string | null>(null);
+  protected readonly fileContentXml = signal('');
+
+  protected readonly deployStatus = computed(() => this.state()?.deployStatus ?? 'idle');
+  protected readonly deployResult = computed(() => this.state()?.deployResult ?? null);
+  protected readonly validateStatus = computed(() => this.state()?.validateStatus ?? 'idle');
+  protected readonly validateResult = computed(() => this.state()?.validateResult ?? null);
+  protected readonly parentProcess = computed(() => this.state()?.parentProcess ?? null);
+
+  protected readonly migrationPolicy = computed(() => this.state()?.migrationPolicy ?? 'KEEP_OLD');
+
+  protected readonly preflightResult = computed(() => this.state()?.preflightResult ?? null);
+  protected readonly preflightStatus = computed(() => this.state()?.preflightStatus ?? 'idle');
+
+  protected readonly assignableServicesStatus = computed(() => this.state()?.assignableServicesStatus ?? 'idle');
+  protected readonly assignableServices = computed(() => this.state()?.assignableServices ?? []);
+  protected readonly assignableServicesError = computed(() => this.state()?.assignableServicesError ?? null);
+
+  protected readonly topicAssignments = computed(() => this.state()?.topicAssignments ?? {});
+
+  protected readonly isNewVersionMode = computed(() => this.forProcessId() !== null);
+
+  protected readonly detectedTopics = computed<DetectedTopic[]>(() => {
+    const serviceTasks = this.validateResult()?.serviceTasks ?? [];
+    const topics = new Map<string, BpmnServiceTaskResponse[]>();
+
+    for (const serviceTask of serviceTasks) {
+      const topicName = serviceTask.topicName.trim();
+      if (!topicName) {
+        continue;
+      }
+
+      const current = topics.get(topicName) ?? [];
+      topics.set(topicName, [...current, serviceTask]);
+    }
+
+    return Array.from(topics.entries()).map(([topicName, serviceTasksForTopic]) => ({
+      topicName,
+      serviceTasks: serviceTasksForTopic
+    }));
+  });
+
+  protected readonly hasUnassignedTopic = computed(() =>
+    this.detectedTopics().some(topic => !this.topicAssignments()[topic.topicName])
+  );
 
   constructor() {
     this.deployForm = this.fb.group({
@@ -66,159 +134,230 @@ export class ProcessDefinitionDeployFormComponent implements OnInit {
       changeSummary: ['', Validators.maxLength(255)]
     });
 
-    // Auto-fill + disable field khi new version mode
     effect(() => {
-      const p = this.parentProcess();
-      if (p && this.isNewVersionMode()) {
-        this.deployForm.patchValue({
-          name: p.name,
-          ownerTeamId: p.ownerTeamId
-        }, { emitEvent: false });
+      const process = this.parentProcess();
 
-        // ✅ Disable UI nhưng vẫn giữ value trong form
-        this.deployForm.get('name')?.disable({ emitEvent: false });
-        this.deployForm.get('ownerTeamId')?.disable({ emitEvent: false });
-
-        // Change summary trở thành bắt buộc khi new version
-        this.deployForm.get('changeSummary')?.setValidators([
-          Validators.required,
-          Validators.maxLength(255)
-        ]);
-        this.deployForm.get('changeSummary')?.updateValueAndValidity({ emitEvent: false });
+      if (!process || !this.isNewVersionMode()) {
+        return;
       }
-    }, { allowSignalWrites: true });
 
-    // Intuitively redirect upon successful deployment completion
-    effect(() => {
-      const res = this.deployResult();
-      if (this.deployStatus() === 'succeeded' && res?.processDefinitionId) {
-        setTimeout(() => {
-          this.router.navigate(['/process-definitions', res.processDefinitionId]);
-        }, 1500);
-      }
-    }, { allowSignalWrites: true });
+      this.deployForm.patchValue(
+        {
+          name: process.name ?? '',
+          ownerTeamId: process.ownerTeamId ?? ''
+        },
+        { emitEvent: false }
+      );
+
+      this.deployForm.get('name')?.disable({ emitEvent: false });
+      this.deployForm.get('ownerTeamId')?.disable({ emitEvent: false });
+
+      this.deployForm.get('changeSummary')?.setValidators([
+        Validators.required,
+        Validators.maxLength(255)
+      ]);
+
+      this.deployForm.get('changeSummary')?.updateValueAndValidity({ emitEvent: false });
+    });
   }
 
   ngOnInit(): void {
     this.store.dispatch(ProcessDefinitionDeployFormActions.reset());
+
     this.cache.ensureTeams().subscribe();
 
-    const forId = this.route.snapshot.queryParamMap.get('forProcessId');
-    if (forId) {
-      this.forProcessId.set(forId);
-      this.store.dispatch(ProcessDefinitionDeployFormActions.loadParentProcess({ id: forId }));
-    }
-  }
+    const processDefinitionId = this.route.snapshot.queryParamMap.get('forProcessId');
 
-  protected onFileSelected(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    if (input.files && input.files.length > 0) {
-      this.handleFile(input.files[0]);
+    if (processDefinitionId) {
+      this.forProcessId.set(processDefinitionId);
+
+      this.store.dispatch(
+        ProcessDefinitionDeployFormActions.loadParentProcess({ id: processDefinitionId })
+      );
     }
   }
 
   protected onDragOver(event: DragEvent): void {
     event.preventDefault();
+    event.stopPropagation();
+
     this.isDragOver.set(true);
   }
 
   protected onDragLeave(event: DragEvent): void {
     event.preventDefault();
+    event.stopPropagation();
+
     this.isDragOver.set(false);
   }
 
   protected onDrop(event: DragEvent): void {
     event.preventDefault();
+    event.stopPropagation();
+
     this.isDragOver.set(false);
-    if (event.dataTransfer?.files && event.dataTransfer.files.length > 0) {
-      this.handleFile(event.dataTransfer.files[0]);
+
+    const file = event.dataTransfer?.files?.[0];
+    if (file) {
+      this.applySelectedFile(file);
     }
   }
 
-  private handleFile(file: File): void {
-    if (!file.name.endsWith('.bpmn') && !file.name.endsWith('.xml')) {
-      this.toast.error('Tệp bắt buộc phải có định dạng .bpmn hoặc .xml');
-      return;
+  protected onFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+
+    if (file) {
+      this.applySelectedFile(file);
     }
-    if (file.size > 10 * 1024 * 1024) {
-      this.toast.error('Dung lượng tệp vượt quá giới hạn 10MB');
-      return;
-    }
+
+    input.value = '';
+  }
+
+  private applySelectedFile(file: File): void {
     this.selectedFile = file;
+
     this.store.dispatch(ProcessDefinitionDeployFormActions.setFile({ file }));
 
-    // Read content XML for thumbnail preview
     const reader = new FileReader();
-    reader.onload = (e) => {
-      this.fileContentXml.set(e.target?.result as string || '');
+
+    reader.onload = () => {
+      const content = typeof reader.result === 'string' ? reader.result : '';
+      this.fileContentXml.set(content);
     };
+
     reader.readAsText(file);
+
+    // Validate tự động sau khi chọn file.
+    this.store.dispatch(ProcessDefinitionDeployFormActions.validate({ file }));
+
+    if (this.migrationPolicy() === 'MIGRATE' && this.forProcessId()) {
+      this.store.dispatch(
+        ProcessDefinitionDeployFormActions.loadPreflightCheck({
+          id: this.forProcessId()!,
+          file
+        })
+      );
+    }
   }
 
   protected onRemoveFile(): void {
     this.selectedFile = null;
     this.fileContentXml.set('');
+
     this.store.dispatch(ProcessDefinitionDeployFormActions.clearFile());
   }
 
   protected onValidate(): void {
-    if (this.selectedFile) {
-      this.store.dispatch(ProcessDefinitionDeployFormActions.validate({ file: this.selectedFile }));
-
-      // Perform preflight migration link checks if in new version mode and policy is set to migrate
-      if (this.isNewVersionMode() && this.forProcessId() && this.migrationPolicy() === 'migrate') {
-        this.store.dispatch(ProcessDefinitionDeployFormActions.loadPreflightCheck({
-          id: this.forProcessId()!,
-          file: this.selectedFile
-        }));
-      }
+    if (!this.selectedFile) {
+      return;
     }
+
+    this.store.dispatch(ProcessDefinitionDeployFormActions.validate({ file: this.selectedFile }));
   }
 
   protected onSetMigrationPolicy(policy: VersionMigrationPolicy): void {
     this.store.dispatch(ProcessDefinitionDeployFormActions.setMigrationPolicy({ policy }));
-    if (policy === 'migrate' && this.selectedFile && this.forProcessId()) {
-      this.store.dispatch(ProcessDefinitionDeployFormActions.loadPreflightCheck({
-        id: this.forProcessId()!,
-        file: this.selectedFile
-      }));
-    } else {
-      this.store.dispatch(ProcessDefinitionDeployFormActions.resetPreflightCheck());
+
+    if (policy === 'MIGRATE' && this.selectedFile && this.forProcessId()) {
+      this.store.dispatch(
+        ProcessDefinitionDeployFormActions.loadPreflightCheck({
+          id: this.forProcessId()!,
+          file: this.selectedFile
+        })
+      );
+
+      return;
     }
+
+    this.store.dispatch(ProcessDefinitionDeployFormActions.resetPreflightCheck());
+  }
+
+  protected onTopicServiceSelected(topicName: string, event: Event): void {
+    const target = event.target as HTMLSelectElement;
+    const serviceId = target.value.trim();
+
+    if (!serviceId) {
+      this.store.dispatch(
+        ProcessDefinitionDeployFormActions.clearTopicServiceAssignment({ topicName })
+      );
+
+      return;
+    }
+
+    this.store.dispatch(
+      ProcessDefinitionDeployFormActions.setTopicServiceAssignment({ topicName, serviceId })
+    );
+  }
+
+  protected serviceAssignmentValue(topicName: string): string {
+    return this.topicAssignments()[topicName] ?? '';
+  }
+
+  protected assignableServiceLabel(service: AssignableServiceOption): string {
+    return service.displayName || service.name;
   }
 
   protected onSubmit(): void {
-    // ✅ getRawValue() để LẤY CẢ field đã disable (name, ownerTeamId)
-    if (this.deployForm.invalid || !this.selectedFile) return;
+    if (this.isDeployDisabled() || !this.selectedFile) {
+      return;
+    }
 
-    const rawValue = this.deployForm.getRawValue();
-    const requestData = {
-      ...rawValue,
-      deploySource: 'manual'
+    const formValue = this.deployForm.getRawValue();
+
+    const assignments: TopicServiceAssignmentRequest[] = this.detectedTopics().map(topic => ({
+      topicName: topic.topicName,
+      primaryServiceId: this.topicAssignments()[topic.topicName]!
+    }));
+
+    const request: DeployProcessDefinitionRequest = {
+      name: formValue.name.trim(),
+      ownerTeamId: formValue.ownerTeamId,
+      changeSummary: formValue.changeSummary?.trim() || undefined,
+      migrationPolicy: this.migrationPolicy(),
+      deploySource: 'MANUAL',
+      topicAssignments: assignments
     };
 
     if (this.isNewVersionMode() && this.forProcessId()) {
-      this.store.dispatch(ProcessDefinitionDeployFormActions.deployNewVersion({
-        processDefinitionId: this.forProcessId()!,
-        file: this.selectedFile,
-        request: requestData,
-        migrationPolicy: this.migrationPolicy()
-      }));
-    } else {
-      this.store.dispatch(ProcessDefinitionDeployFormActions.deploy({
-        file: this.selectedFile,
-        request: requestData
-      }));
+      this.store.dispatch(
+        ProcessDefinitionDeployFormActions.deployNewVersion({
+          processDefinitionId: this.forProcessId()!,
+          file: this.selectedFile,
+          request,
+          migrationPolicy: this.migrationPolicy()
+        })
+      );
+
+      return;
     }
+
+    this.store.dispatch(
+      ProcessDefinitionDeployFormActions.deploy({
+        file: this.selectedFile,
+        request
+      })
+    );
   }
 
-  // Cập nhật isDeployDisabled: form.invalid không tính field bị disabled
   protected isDeployDisabled(): boolean {
-    const isFormInvalid = this.deployForm.invalid;
-    const isNoFile = !this.selectedFile;
-    const isPreflightFailed = this.migrationPolicy() === 'migrate'
-      && this.preflightResult()?.compatible === false;
-    const isDeploying = this.deployStatus() === 'loading';
-    return isFormInvalid || isNoFile || isPreflightFailed || isDeploying;
+    const validateResult = this.validateResult();
+
+    const invalidValidation = this.validateStatus() !== 'succeeded' || !validateResult?.valid;
+    const servicesLoading = this.assignableServicesStatus() === 'loading';
+    const servicesFailed = this.assignableServicesStatus() === 'failed';
+    const preflightFailed =
+      this.migrationPolicy() === 'MIGRATE' && this.preflightResult()?.compatible === false;
+
+    return (
+      this.deployForm.invalid ||
+      !this.selectedFile ||
+      invalidValidation ||
+      servicesLoading ||
+      servicesFailed ||
+      this.hasUnassignedTopic() ||
+      preflightFailed ||
+      this.deployStatus() === 'loading'
+    );
   }
 }

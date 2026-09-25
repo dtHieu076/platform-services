@@ -1,10 +1,11 @@
-import { ValidationIssue } from './validationIssue';
+import {
+  BpmnServiceTaskResponse
+} from './bpmnServiceTaskResponse';
 
-
-export interface ValidateBpmnResponse { 
-    valid?: boolean;
-    bpmnProcessId?: string;
-    errors?: Array<ValidationIssue>;
-    warnings?: Array<ValidationIssue>;
+export interface ValidateBpmnResponse {
+  valid: boolean;
+  bpmnProcessId: string | null;
+  errors: string[];
+  warnings: string[];
+  serviceTasks: BpmnServiceTaskResponse[];
 }
-

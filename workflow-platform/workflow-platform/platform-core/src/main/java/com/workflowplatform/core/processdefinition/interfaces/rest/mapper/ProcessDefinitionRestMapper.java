@@ -50,17 +50,47 @@ public final class ProcessDefinitionRestMapper {
             UUID environmentId,
             String bpmnContent,
             String fileName,
-            DeployProcessDefinitionRequest r,
-            UUID actorId) {
+            DeployProcessDefinitionRequest request,
+            UUID actorId
+    ) {
+        Objects.requireNonNull(
+                environmentId,
+                "environmentId is required"
+        );
+
+        Objects.requireNonNull(
+                request,
+                "request is required"
+        );
+
+        Objects.requireNonNull(
+                actorId,
+                "actorId is required"
+        );
+
+        List<TopicServiceAssignment> assignments =
+            request.topicAssignments()
+                    .stream()
+                    .map(item ->
+                            new TopicServiceAssignment(
+                                    item.topicName(),
+                                    item.primaryServiceId()
+                            )
+                    )
+                    .toList();
+
         return new DeployProcessDefinitionCommand(
                 environmentId,
                 bpmnContent,
                 fileName,
-                r.deploySource(),
-                r.migrationPolicy(),
-                r.ownerTeamId(),
-                actorId,
-                r.changeSummary());
+            request.name(),
+            request.deploySource(),
+            request.migrationPolicy(),
+            request.ownerTeamId(),
+            actorId,
+                request.changeSummary(),
+                assignments
+        );
     }
 
     public ValidateBpmnCommand toCommand(ValidateBpmnRequest r, UUID actorId) {
@@ -95,9 +125,29 @@ public final class ProcessDefinitionRestMapper {
         return new MigrateProcessDefinitionCommand(id, r.targetVersion(), r.confirmed(), r.reason(), actorId);
     }
 
-    public ValidateBpmnResponse toResponse(ValidateBpmnView v) {
-        return new ValidateBpmnResponse(v.valid(), v.bpmnProcessId(), v.errors(), v.warnings());
-    }
+    public ValidateBpmnResponse toResponse(
+        ValidateBpmnView view
+) {
+    List<BpmnServiceTaskResponse> serviceTasks =
+            view.serviceTasks()
+                    .stream()
+                    .map(task ->
+                            new BpmnServiceTaskResponse(
+                                    task.elementId(),
+                                    task.elementName(),
+                                    task.topicName()
+                            )
+                    )
+                    .toList();
+
+    return new ValidateBpmnResponse(
+            view.valid(),
+            view.bpmnProcessId(),
+            view.errors(),
+            view.warnings(),
+            serviceTasks
+    );
+}
 
     public ProcessDefinitionVersionResponse toResponse(ProcessDefinitionVersionView v) {
         return new ProcessDefinitionVersionResponse(

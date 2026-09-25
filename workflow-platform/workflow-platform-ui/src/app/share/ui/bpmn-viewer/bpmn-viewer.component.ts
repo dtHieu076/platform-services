@@ -108,6 +108,21 @@ export class BpmnViewerComponent implements OnDestroy {
         });
     }
 
+    public resetViewport(): void {
+        const canvas = this.viewer?.get('canvas') as {
+            resized?: () => void;
+            zoom: (level: number | 'fit-viewport') => void;
+        } | undefined;
+
+        if (!canvas) {
+            return;
+        }
+
+        // Báo cho canvas biết kích thước container vừa thay đổi trước khi tính lại zoom.
+        canvas.resized?.();
+        canvas.zoom('fit-viewport');
+    }
+
     private highlightActiveNodes(): void {
         if (!this.viewer) return;
 

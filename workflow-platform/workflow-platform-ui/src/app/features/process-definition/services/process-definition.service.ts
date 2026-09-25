@@ -2,7 +2,7 @@ import { ApiResponse, PageResponse } from '../../../share/contracts/http';
 import { inject, Injectable } from '@angular/core';
 import { TypedHttpClient } from '../../../core/http/typed-http-client.service';
 import { BackgroundJobResponse } from '../../background-job/public-api';
-import { ArchiveProcessDefinitionRequest, ChangeOwnerRequest, DeployProcessDefinitionRequest, MigratePreflightRequest, MigrateProcessDefinitionRequest, SuspendProcessDefinitionRequest, UnarchiveProcessDefinitionRequest, UpdateMetadataRequest, ProcessDefinitionLookupResponse, ReferencedTopicResponse, MigratePreflightResponse, ProcessDefinitionDetailResponse, ProcessDefinitionExistsResponse, ProcessDefinitionResponse, ProcessDefinitionVersionResponse, ValidateBpmnResponse, VersionDiffResponse, ProcessDefinitionListItemResponse, TagsMasterResponse } from '../models';
+import { ArchiveProcessDefinitionRequest, ChangeOwnerRequest, DeployProcessDefinitionRequest, MigratePreflightRequest, MigrateProcessDefinitionRequest, SuspendProcessDefinitionRequest, UnarchiveProcessDefinitionRequest, UpdateMetadataRequest, ProcessDefinitionLookupResponse, ReferencedTopicResponse, MigratePreflightResponse, ProcessDefinitionDetailResponse, ProcessDefinitionExistsResponse, ProcessDefinitionResponse, ProcessDefinitionVersionResponse, ValidateBpmnResponse, VersionDiffResponse, ProcessDefinitionListItemResponse, TagsMasterResponse, ValidateBpmnRequest } from '../models';
 import { ProcessDefinitionListQuery } from '../process-definition-list/types/process-definition-list.interface';
 
 @Injectable({ providedIn: 'root' })
@@ -61,21 +61,29 @@ export class ProcessDefinitionService {
     }
 
     processDefinitionDeploy(
-        env: string,
+        environment: string,
         file: Blob,
         request: DeployProcessDefinitionRequest,
         ..._: unknown[]
     ) {
-        const form = new FormData();
-        form.append('file', file);
-        form.append(
+        const formData = new FormData();
+
+        formData.append('file', file);
+
+        formData.append(
             'request',
-            new Blob([JSON.stringify(request)], { type: 'application/json' })
+            new Blob(
+                [JSON.stringify(request)],
+                { type: 'application/json' }
+            )
         );
-        return this.http.postFormData<ApiResponse<ProcessDefinitionResponse>>(
+
+        return this.http.postFormData<
+            ApiResponse<ProcessDefinitionDetailResponse>
+        >(
             `${this.root}/deploy`,
-            form,
-            this.opts(env)
+            formData,
+            this.opts(environment)
         );
     }
 
@@ -237,13 +245,17 @@ export class ProcessDefinitionService {
         >(`${this.root}/${encodeURIComponent(id)}/metadata`, body, this.opts(env));
     }
 
-    processDefinitionValidate(env: string, file: Blob, ..._: unknown[]) {
-        const form = new FormData();
-        form.append('file', file);
-        return this.http.postFormData<ApiResponse<ValidateBpmnResponse>>(
+    processDefinitionValidate(
+        environment: string,
+        request: ValidateBpmnRequest
+    ) {
+        return this.http.postJson<
+            ApiResponse<ValidateBpmnResponse>,
+            ValidateBpmnRequest
+        >(
             `${this.root}/validate`,
-            form,
-            this.opts(env)
+            request,
+            this.opts(environment)
         );
     }
 }

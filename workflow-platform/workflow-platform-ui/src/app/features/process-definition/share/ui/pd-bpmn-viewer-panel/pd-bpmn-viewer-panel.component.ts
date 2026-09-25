@@ -1,15 +1,19 @@
-// features/process-definition/share/ui/pd-bpmn-viewer-panel/pd-bpmn-viewer-panel.component.ts
-// -----------------------------------------------------------------------------
-// Wrapper cho <app-bpmn-viewer>:
-//   - Loading state khi đang fetch XML
-//   - Empty state khi chưa có XML
-//   - @defer lazy load bpmn-js bundle (chỉ tải khi viewport visible)
-//   - Height configurable qua input (sm/md/lg/custom)
-// -----------------------------------------------------------------------------
+import {
+    ChangeDetectionStrategy,
+    Component,
+    DestroyRef,
+    ElementRef,
+    afterNextRender,
+    inject,
+    input,
+    signal,
+    viewChild
+} from '@angular/core';
 
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
+
 import { BpmnViewerComponent } from '../../../../../share/ui/bpmn-viewer/bpmn-viewer.component';
+
 import { PdLoadingStateComponent } from '../pd-loading-state/pd-loading-state.component';
 import { PdEmptyStateComponent } from '../pd-empty-banner/pd-empty-state.component';
 
@@ -17,45 +21,110 @@ export type PdBpmnViewerHeight = 'sm' | 'md' | 'lg' | 'full';
 
 @Component({
     selector: 'pd-bpmn-viewer-panel',
+
     standalone: true,
+
     imports: [
         TranslatePipe,
         BpmnViewerComponent,
         PdLoadingStateComponent,
-        PdEmptyStateComponent,
+        PdEmptyStateComponent
     ],
+
     templateUrl: './pd-bpmn-viewer-panel.component.html',
     styleUrl: './pd-bpmn-viewer-panel.component.scss',
-    changeDetection: ChangeDetectionStrategy.OnPush,
+
+    changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class PdBpmnViewerPanelComponent {
-    /** XML string để render. null/undefined/empty → empty state. */
+    private readonly destroyRef = inject(DestroyRef);
+    private readonly panelElement = viewChild.required<ElementRef<HTMLElement>>('panelElement');
+    private readonly bpmnViewer = viewChild<BpmnViewerComponent>(BpmnViewerComponent);
+
+    // XML string để render. null/undefined/empty sẽ hiển thị empty state.
     readonly xml = input<string | null | undefined>(null);
 
-    /** True → hiển thị loading overlay (đang fetch XML). */
+    // Hiển thị loading overlay.
     readonly loading = input<boolean>(false);
 
-    /**
-     * Chiều cao panel:
-     * - sm (250px): preview trong form Deploy
-     * - md (400px): canvas trong Detail
-     * - lg (560px): full page
-     * - full: 100% chiều cao parent (dùng trong modal có flex layout)
-     */
+    // Chiều cao bình thường của panel.
     readonly height = input<PdBpmnViewerHeight>('md');
 
-    /** Key i18n cho empty message. */
-    readonly emptyMessageKey = input<string>('processDefinition.detail.versions.empty');
-
-    /** Key i18n cho loading text. */
-    readonly loadingMessageKey = input<string>('processDefinition.modal.bpmnViewer.loading');
-
-    /** True → hiện border + background của panel. False → bare (dùng trong modal). */
+    // Hiển thị border của canvas.
     readonly bordered = input<boolean>(true);
 
-    /** True → có tiêu đề header phía trên (dùng khi cần tách canvas). */
-    readonly title = input<string | undefined>(undefined);
+    // Tiêu đề của panel.
+    readonly title = input<string>('processDefinition.deploy.previewTitle');
 
-    /** True → dịch title qua translate. */
+    // Nếu true, title được coi là translation key.
     readonly translateTitle = input<boolean>(true);
+
+    // Cho phép hiện nút fullscreen.
+    readonly fullscreenEnabled = input<boolean>(true);
+
+    protected readonly isFullscreen = signal(false);
+    protected readonly canUseFullscreen = signal(false);
+
+    constructor() {
+        afterNextRender(() => {
+            this.canUseFullscreen.set(document.fullscreenEnabled === true);
+
+            const handleFullscreenChange = (): void => {
+                const panel = this.panelElement().nativeElement;
+                const wasFullscreen = this.isFullscreen();
+                const isPanelFullscreen = document.fullscreenElement === panel;
+
+                this.isFullscreen.set(isPanelFullscreen);
+
+                // Chỉ reset khi panel vừa thoát fullscreen.
+                // Không reset lúc vào fullscreen để người dùng có thể giữ trạng thái xem hiện tại.
+                if (wasFullscreen && !isPanelFullscreen) {
+                    this.resetViewerAfterResize();
+                }
+            };
+
+            document.addEventListener('fullscreenchange', handleFullscreenChange);
+
+            this.destroyRef.onDestroy(() => {
+                document.removeEventListener('fullscreenchange', handleFullscreenChange);
+            });
+        });
+    }
+
+    private resetViewerAfterResize(): void {
+        /*
+         * Chờ hai frame:
+         *
+         * Frame 1:
+         * browser thoát fullscreen và restore DOM.
+         *
+         * Frame 2:
+         * container sm/md/lg có kích thước ổn định.
+         */
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                this.bpmnViewer()
+                    ?.resetViewport();
+            });
+        });
+    }
+
+    protected async toggleFullscreen(): Promise<void> {
+        const panel = this.panelElement().nativeElement;
+
+        try {
+            if (document.fullscreenElement === panel) {
+                await document.exitFullscreen();
+                return;
+            }
+
+            if (document.fullscreenElement) {
+                await document.exitFullscreen();
+            }
+
+            await panel.requestFullscreen({ navigationUI: 'hide' });
+        } catch (error) {
+            console.error('Unable to toggle BPMN fullscreen mode', error);
+        }
+    }
 }

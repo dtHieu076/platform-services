@@ -27,43 +27,72 @@
             </div>
             <div>
                 <dt>{{ 'processDefinition.deploy.result.version' | translate }}</dt>
-                <dd>v{{ res.versionNumber }}</dd>
+                <dd>v{{ res.latestVersion }}</dd>
             </div>
             <div>
                 <dt>{{ 'processDefinition.deploy.result.zeebeKey' | translate }}</dt>
-                <dd class="mono">{{ res.zeebeProcessDefinitionKey }}</dd>
+                <dd class="mono">{{ res.versions?.[0]?.zeebeProcessDefinitionKey ?? '—' }}</dd>
             </div>
         </dl>
     </pd-state-card>
     }
 
     <!-- Dry-run Validation alert boxes (US-009) -->
-    @if (validateStatus() === 'succeeded' && validateResult(); as val) {
-    <div class="validate-card" [class.valid]="val.valid" [class.invalid]="!val.valid">
+    @if (
+    validateStatus() === 'succeeded' &&
+    validateResult();
+    as validation
+    ) {
+    <div class="validate-card" [class.valid]="validation.valid" [class.invalid]="!validation.valid">
+
         <div class="validate-header">
             <span class="validate-title">
-                {{ (val.valid ? 'processDefinition.deploy.validate.valid' : 'processDefinition.deploy.validate.invalid')
-                | translate }}
+                {{
+                (
+                validation.valid
+                ? 'processDefinition.deploy.validate.valid'
+                : 'processDefinition.deploy.validate.invalid'
+                ) | translate
+                }}
             </span>
         </div>
-        @if (!val.valid && val.errors?.length) {
+
+        @if (validation.errors.length > 0) {
         <ul class="error-list">
-            @for (err of val.errors; track err.elementId) {
+            @for (
+            error of validation.errors;
+            track $index
+            ) {
             <li>
-                <span class="error-code">[{{ err.code }}]</span>
-                <span class="error-message">{{ err.message }}</span>
-                @if (err.elementId) {
-                <span class="error-line">Element: <code>{{ err.elementId }}</code></span>
-                }
+                <span class="error-message">
+                    {{ error }}
+                </span>
             </li>
             }
         </ul>
+        }
+
+        @if (validation.warnings.length > 0) {
+        <div class="validation-warning-section">
+            <div class="validation-warning-title">
+                Cảnh báo
+            </div>
+
+            <ul class="warning-list">
+                @for (
+                warning of validation.warnings;
+                track $index
+                ) {
+                <li>{{ warning }}</li>
+                }
+            </ul>
+        </div>
         }
     </div>
     }
 
     <!-- Preflight Check Warnings for di trú instances (US-004 Scenario 4) -->
-    @if (migrationPolicy() === 'migrate' && preflightStatus() === 'succeeded' && preflightResult(); as check) {
+    @if (migrationPolicy() === 'MIGRATE' && preflightStatus() === 'succeeded' && preflightResult(); as check) {
     @if (!check.compatible) {
     <div class="validate-card invalid">
         <div class="validate-header">
@@ -134,21 +163,172 @@
                     </div>
                 </pd-form-field>
 
+                @if (
+                validateStatus() === 'succeeded' &&
+                validateResult()?.valid &&
+                detectedTopics().length > 0
+                ) {
+                <section class="topic-assignment-panel full-width">
+                    <div class="topic-assignment-header">
+                        <div>
+                            <h3>Phân công Service xử lý</h3>
+
+                            <p>
+                                Chọn một Primary Service cho mỗi Topic
+                                được phát hiện trong BPMN.
+                            </p>
+                        </div>
+
+                        @if (
+                        assignableServicesStatus() === 'loading'
+                        ) {
+                        <span class="lookup-status">
+                            Đang tải Service...
+                        </span>
+                        }
+                    </div>
+
+                    @if (assignableServicesError()) {
+                    <div class="service-lookup-error">
+                        {{ assignableServicesError()!.message }}
+                    </div>
+                    }
+
+                    @if (
+                    assignableServicesStatus() ===
+                    'succeeded' &&
+                    assignableServices().length === 0
+                    ) {
+                    <div class="service-empty-state">
+                        Không có Service ở trạng thái active hoặc
+                        inactive trong environment hiện tại.
+                    </div>
+                    }
+
+                    <div class="topic-assignment-list">
+                        @for (
+                        topic of detectedTopics();
+                        track topic.topicName
+                        ) {
+                        <article class="topic-assignment-item">
+                            <div class="topic-information">
+                                <code class="topic-name">
+              {{ topic.topicName }}
+            </code>
+
+                                <div class="topic-tasks">
+                                    @for (
+                                    task of topic.serviceTasks;
+                                    track task.elementId
+                                    ) {
+                                    <span class="task-chip">
+                                        {{
+                                        task.elementName ||
+                                        task.elementId
+                                        }}
+                                    </span>
+                                    }
+                                </div>
+                            </div>
+
+                            <div class="service-assignment-field">
+                                <label [for]="
+                'service-' + topic.topicName
+              ">
+                                    Primary Service
+                                </label>
+
+                                <select [id]="
+                'service-' + topic.topicName
+              " [value]="
+                serviceAssignmentValue(
+                  topic.topicName
+                )
+              " [disabled]="
+                assignableServicesStatus() !==
+                  'succeeded' ||
+                assignableServices().length === 0
+              " (change)="
+                onTopicServiceSelected(
+                  topic.topicName,
+                  $event
+                )
+              ">
+
+                                    <option value="">
+                                        Chọn Service
+                                    </option>
+
+                                    @for (
+                                    service of assignableServices();
+                                    track service.id
+                                    ) {
+                                    <option [value]="service.id">
+                                        {{
+                                        assignableServiceLabel(service)
+                                        }}
+                                        · {{ service.status }}
+                                        · {{ service.connectionStatus }}
+                                    </option>
+                                    }
+                                </select>
+
+                                @if (
+                                !serviceAssignmentValue(
+                                topic.topicName
+                                )
+                                ) {
+                                <span class="assignment-required">
+                                    Chưa chọn Primary Service
+                                </span>
+                                }
+                            </div>
+                        </article>
+                        }
+                    </div>
+                </section>
+                }
+
                 <!-- Migration Policy Panel (US-004) -->
                 @if (isNewVersionMode()) {
                 <div class="form-field full-width migration-policy-box">
-                    <label class="field-label">{{ 'processDefinition.deploy.migrationPolicy.title' | translate
-                        }}</label>
-                    <div class="radio-group" style="display: flex; flex-direction: column; gap: 8px; margin-top: 8px;">
+
+                    <label class="field-label">
+                        {{
+                        'processDefinition.deploy.migrationPolicy.title'
+                        | translate
+                        }}
+                    </label>
+
+                    <div class="radio-group">
                         <label class="radio-label">
-                            <input type="radio" name="policy" [checked]="migrationPolicy() === 'keep_old'"
-                                (change)="onSetMigrationPolicy('keep_old')" />
-                            <span>{{ 'processDefinition.deploy.migrationPolicy.keepOld' | translate }}</span>
+                            <input type="radio" name="policy" [checked]="
+            migrationPolicy() === 'KEEP_OLD'
+          " (change)="
+            onSetMigrationPolicy('KEEP_OLD')
+          " />
+
+                            <span>
+                                {{
+                                'processDefinition.deploy.migrationPolicy.keepOld'
+                                | translate
+                                }}
+                            </span>
                         </label>
+
                         <label class="radio-label">
-                            <input type="radio" name="policy" [checked]="migrationPolicy() === 'migrate'"
-                                (change)="onSetMigrationPolicy('migrate')" />
-                            <span>{{ 'processDefinition.deploy.migrationPolicy.migrate' | translate }}</span>
+                            <input type="radio" name="policy" [checked]="
+            migrationPolicy() === 'MIGRATE'
+          " (change)="
+            onSetMigrationPolicy('MIGRATE')
+          " />
+
+                            <span>
+                                {{
+                                'processDefinition.deploy.migrationPolicy.migrate'
+                                | translate
+                                }}
+                            </span>
                         </label>
                     </div>
                 </div>

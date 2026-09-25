@@ -5,6 +5,8 @@ import com.workflowplatform.core.processdefinition.application.view.ValidateBpmn
 import com.workflowplatform.core.processdefinition.interfaces.rest.request.ValidateBpmnRequest;
 import com.workflowplatform.core.processdefinition.interfaces.rest.response.ValidateBpmnResponse;
 import java.util.UUID;
+import com.workflowplatform.core.processdefinition.interfaces.rest.response.BpmnServiceTaskResponse;
+import java.util.List;
 
 public final class BpmnValidationRestMapper {
 
@@ -12,7 +14,27 @@ public final class BpmnValidationRestMapper {
         return new ValidateBpmnCommand(request.bpmnContent(), request.fileName(), actorId);
     }
 
-    public ValidateBpmnResponse toResponse(ValidateBpmnView view) {
-        return new ValidateBpmnResponse(view.valid(), view.bpmnProcessId(), view.errors(), view.warnings());
-    }
+    public ValidateBpmnResponse toResponse(
+        ValidateBpmnView view
+) {
+    List<BpmnServiceTaskResponse> serviceTasks =
+            view.serviceTasks()
+                    .stream()
+                    .map(task ->
+                            new BpmnServiceTaskResponse(
+                                    task.elementId(),
+                                    task.elementName(),
+                                    task.topicName()
+                            )
+                    )
+                    .toList();
+
+    return new ValidateBpmnResponse(
+            view.valid(),
+            view.bpmnProcessId(),
+            view.errors(),
+            view.warnings(),
+            serviceTasks
+    );
+}
 }

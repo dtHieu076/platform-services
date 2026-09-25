@@ -8476,14 +8476,19 @@ export interface ChangeOwnerRequest {
 </file>
 
 <file path="src/app/features/process-definition/models/deployProcessDefinitionRequest.ts">
-export interface DeployProcessDefinitionRequest { 
-    name?: string;
-    description?: string;
+export type ProcessDefinitionMigrationPolicy =
+    | 'keep_old'
+    | 'migrate';
+
+export type ProcessDefinitionDeploySource =
+    | 'manual';
+
+export interface DeployProcessDefinitionRequest {
+    name: string;
     ownerTeamId: string;
-    tags?: Array<string>;
-    migrationPolicy?: string;
     changeSummary?: string;
-    deploySource?: string;
+    migrationPolicy: ProcessDefinitionMigrationPolicy;
+    deploySource: ProcessDefinitionDeploySource;
 }
 </file>
 
@@ -8608,30 +8613,22 @@ export interface ProcessDefinitionExistsResponse {
 </file>
 
 <file path="src/app/features/process-definition/models/processDefinitionListItemResponse.ts">
-import {
-    ProcessDefinitionStatusFilter,
-} from '../process-definition-list/types/process-definition-list.interface';
+import { ProcessDefinitionStatus } from './processDefinitionStatus';
 
-/**
- * Response contract của một quy trình trong danh sách.
- *
- * Các trường bắt buộc phải tồn tại khi Backend trả HTTP 200.
- * Các trường nullable phản ánh đúng khả năng không có dữ liệu.
- */
 export interface ProcessDefinitionListItemResponse {
-    readonly id: string;
-    readonly bpmnProcessId: string;
-    readonly name: string;
-    readonly description: string | null;
-    readonly status: ProcessDefinitionStatusFilter;
-    readonly latestVersion: number;
-    readonly ownerTeamId: string | null;
-    readonly ownerTeamName: string | null;
-    readonly tags: readonly string[];
-    readonly runningInstanceCount: number;
-    readonly openIncidentCount: number;
-    readonly createdAt: string;
-    readonly updatedAt: string;
+  id: string;
+  bpmnProcessId: string;
+  name: string;
+  description: string | null;
+  status: ProcessDefinitionStatus;
+  latestVersion: number;
+  ownerTeamId: string | null;
+  ownerTeamName: string | null;
+  tags: string[];
+  runningInstanceCount: number;
+  openIncidentCount: number;
+  createdAt: string;
+  updatedAt: string;
 }
 </file>
 
@@ -8805,11 +8802,11 @@ export interface VersionDiffResponse {
             </div>
             <div>
                 <dt>{{ 'processDefinition.deploy.result.version' | translate }}</dt>
-                <dd>v{{ res.versionNumber }}</dd>
+                <dd>v{{ res.latestVersion }}</dd>
             </div>
             <div>
                 <dt>{{ 'processDefinition.deploy.result.zeebeKey' | translate }}</dt>
-                <dd class="mono">{{ res.zeebeProcessDefinitionKey }}</dd>
+                <dd class="mono">{{ res.versions?.[0]?.zeebeProcessDefinitionKey ?? '—' }}</dd>
             </div>
         </dl>
     </pd-state-card>
@@ -9079,23 +9076,26 @@ export interface VersionDiffResponse {
 </file>
 
 <file path="src/app/features/process-definition/process-definition-deploy-form/component/process-definition-deploy-form.component.ts">
-import { selectProcessDefinitionDeployFormState } from '../store/process-definition-deploy-form.reducer';
-
-import { Component, OnInit, signal, computed, inject, effect } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslatePipe } from '@ngx-translate/core';
+
 import { ProcessDefinitionDeployFormActions, VersionMigrationPolicy } from '../store/process-definition-deploy-form.action';
+import { selectProcessDefinitionDeployFormState } from '../store/process-definition-deploy-form.reducer';
+import { DeployProcessDefinitionRequest } from '../../models';
 import { SharedCacheService } from '../../../../core/cache/shared-cache.service';
 import { ToastService } from '../../../../share/ui/toast/toast.service';
+
 import { PdPageHeaderComponent } from '../../share/ui/pd-page-header/pd-page-header.component';
 import { PdBackLinkComponent } from '../../share/ui/pd-back-link/pd-back-link.component';
 import { PdStateCardComponent } from '../../share/ui/pd-state-card/pd-state-card.component';
 import { PdTeamSelectComponent } from '../../share/ui/pd-team-select/pd-team-select.component';
 import { PdFormFieldComponent } from '../../share/ui/pd-form-field/pd-form-field.component';
 import { PdBpmnViewerPanelComponent } from '../../share/ui/pd-bpmn-viewer-panel/pd-bpmn-viewer-panel.component';
+
 @Component({
   selector: 'app-process-definition-deploy-form',
   standalone: true,
@@ -9108,37 +9108,37 @@ import { PdBpmnViewerPanelComponent } from '../../share/ui/pd-bpmn-viewer-panel/
     PdStateCardComponent,
     PdFormFieldComponent,
     PdTeamSelectComponent,
-    PdBpmnViewerPanelComponent,
+      PdBpmnViewerPanelComponent
   ],
   templateUrl: './process-definition-deploy-form.component.html',
   styleUrl: './process-definition-deploy-form.component.scss'
 })
 export class ProcessDefinitionDeployFormComponent implements OnInit {
+
   private readonly store = inject(Store);
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
-  protected readonly cache = inject(SharedCacheService);
+    private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
 
+    protected readonly cache = inject(SharedCacheService);
   protected readonly deployForm: FormGroup;
   protected selectedFile: File | null = null;
   protected readonly isDragOver = signal(false);
   protected readonly forProcessId = signal<string | null>(null);
+    protected readonly fileContentXml = signal<string>('');
 
   private readonly state = this.store.selectSignal(selectProcessDefinitionDeployFormState);
 
-  protected readonly deployStatus = computed(() => this.state()?.deployStatus || 'idle');
-  protected readonly deployResult = computed(() => this.state()?.deployResult || null);
-  protected readonly validateStatus = computed(() => this.state()?.validateStatus || 'idle');
-  protected readonly validateResult = computed(() => this.state()?.validateResult || null);
-  protected readonly parentProcess = computed(() => this.state()?.parentProcess || null);
-  protected readonly migrationPolicy = computed(() => this.state()?.migrationPolicy || 'keep_old');
-  protected readonly preflightResult = computed(() => this.state()?.preflightResult || null);
-  protected readonly preflightStatus = computed(() => this.state()?.preflightStatus || 'idle');
-
-  protected readonly isNewVersionMode = computed(() => !!this.forProcessId());
-  protected fileContentXml = signal<string>('');
+    protected readonly deployStatus = computed(() => this.state()?.deployStatus ?? 'idle');
+    protected readonly deployResult = computed(() => this.state()?.deployResult ?? null);
+    protected readonly validateStatus = computed(() => this.state()?.validateStatus ?? 'idle');
+    protected readonly validateResult = computed(() => this.state()?.validateResult ?? null);
+    protected readonly parentProcess = computed(() => this.state()?.parentProcess ?? null);
+    protected readonly migrationPolicy = computed(() => this.state()?.migrationPolicy ?? 'keep_old');
+    protected readonly preflightResult = computed(() => this.state()?.preflightResult ?? null);
+    protected readonly preflightStatus = computed(() => this.state()?.preflightStatus ?? 'idle');
+    protected readonly isNewVersionMode = computed(() => this.forProcessId() !== null);
 
   constructor() {
     this.deployForm = this.fb.group({
@@ -9147,55 +9147,34 @@ export class ProcessDefinitionDeployFormComponent implements OnInit {
       changeSummary: ['', Validators.maxLength(255)]
     });
 
-    // Auto-fill + disable field khi new version mode
-    effect(() => {
-      const p = this.parentProcess();
-      if (p && this.isNewVersionMode()) {
-        this.deployForm.patchValue({
-          name: p.name,
-          ownerTeamId: p.ownerTeamId
-        }, { emitEvent: false });
-
-        // ✅ Disable UI nhưng vẫn giữ value trong form
-        this.deployForm.get('name')?.disable({ emitEvent: false });
-        this.deployForm.get('ownerTeamId')?.disable({ emitEvent: false });
-
-        // Change summary trở thành bắt buộc khi new version
-        this.deployForm.get('changeSummary')?.setValidators([
-          Validators.required,
-          Validators.maxLength(255)
-        ]);
-        this.deployForm.get('changeSummary')?.updateValueAndValidity({ emitEvent: false });
-      }
-    }, { allowSignalWrites: true });
-
-    // Intuitively redirect upon successful deployment completion
-    effect(() => {
-      const res = this.deployResult();
-      if (this.deployStatus() === 'succeeded' && res?.processDefinitionId) {
-        setTimeout(() => {
-          this.router.navigate(['/process-definitions', res.processDefinitionId]);
-        }, 1500);
-      }
-    }, { allowSignalWrites: true });
+      this.initializeNewVersionFormEffect();
+      this.initializeSuccessNavigationEffect();
   }
 
   ngOnInit(): void {
     this.store.dispatch(ProcessDefinitionDeployFormActions.reset());
     this.cache.ensureTeams().subscribe();
 
-    const forId = this.route.snapshot.queryParamMap.get('forProcessId');
-    if (forId) {
-      this.forProcessId.set(forId);
-      this.store.dispatch(ProcessDefinitionDeployFormActions.loadParentProcess({ id: forId }));
+      const processDefinitionId = this.route.snapshot.queryParamMap.get('forProcessId');
+      if (!processDefinitionId) {
+          return;
     }
+
+      this.forProcessId.set(processDefinitionId);
+      this.store.dispatch(
+          ProcessDefinitionDeployFormActions.loadParentProcess({ id: processDefinitionId })
+      );
   }
 
   protected onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
-    if (input.files && input.files.length > 0) {
-      this.handleFile(input.files[0]);
+      const file = input.files?.item(0);
+
+      if (!file) {
+          return;
     }
+
+      this.handleFile(file);
   }
 
   protected onDragOver(event: DragEvent): void {
@@ -9210,105 +9189,204 @@ export class ProcessDefinitionDeployFormComponent implements OnInit {
 
   protected onDrop(event: DragEvent): void {
     event.preventDefault();
-    this.isDragOver.set(false);
-    if (event.dataTransfer?.files && event.dataTransfer.files.length > 0) {
-      this.handleFile(event.dataTransfer.files[0]);
-    }
-  }
+      this.isDragOver.set(false);
 
-  private handleFile(file: File): void {
-    if (!file.name.endsWith('.bpmn') && !file.name.endsWith('.xml')) {
-      this.toast.error('Tệp bắt buộc phải có định dạng .bpmn hoặc .xml');
+      const file = event.dataTransfer?.files.item(0);
+      if (!file) {
       return;
     }
-    if (file.size > 10 * 1024 * 1024) {
-      this.toast.error('Dung lượng tệp vượt quá giới hạn 10MB');
-      return;
-    }
-    this.selectedFile = file;
-    this.store.dispatch(ProcessDefinitionDeployFormActions.setFile({ file }));
 
-    // Read content XML for thumbnail preview
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      this.fileContentXml.set(e.target?.result as string || '');
-    };
-    reader.readAsText(file);
+      this.handleFile(file);
   }
 
   protected onRemoveFile(): void {
     this.selectedFile = null;
     this.fileContentXml.set('');
+
     this.store.dispatch(ProcessDefinitionDeployFormActions.clearFile());
+      this.store.dispatch(ProcessDefinitionDeployFormActions.resetPreflightCheck());
   }
 
   protected onValidate(): void {
-    if (this.selectedFile) {
-      this.store.dispatch(ProcessDefinitionDeployFormActions.validate({ file: this.selectedFile }));
-
-      // Perform preflight migration link checks if in new version mode and policy is set to migrate
-      if (this.isNewVersionMode() && this.forProcessId() && this.migrationPolicy() === 'migrate') {
-        this.store.dispatch(ProcessDefinitionDeployFormActions.loadPreflightCheck({
-          id: this.forProcessId()!,
-          file: this.selectedFile
-        }));
+      const file = this.selectedFile;
+      if (!file) {
+          return;
       }
+
+      this.store.dispatch(ProcessDefinitionDeployFormActions.validate({ file }));
+
+      const processDefinitionId = this.forProcessId();
+      if (this.isNewVersionMode() && processDefinitionId && this.migrationPolicy() === 'migrate') {
+          this.store.dispatch(
+              ProcessDefinitionDeployFormActions.loadPreflightCheck({ id: processDefinitionId, file })
+          );
     }
   }
 
   protected onSetMigrationPolicy(policy: VersionMigrationPolicy): void {
     this.store.dispatch(ProcessDefinitionDeployFormActions.setMigrationPolicy({ policy }));
-    if (policy === 'migrate' && this.selectedFile && this.forProcessId()) {
-      this.store.dispatch(ProcessDefinitionDeployFormActions.loadPreflightCheck({
-        id: this.forProcessId()!,
-        file: this.selectedFile
-      }));
-    } else {
+
+      const processDefinitionId = this.forProcessId();
+      if (policy === 'migrate' && this.selectedFile && processDefinitionId) {
+          this.store.dispatch(
+              ProcessDefinitionDeployFormActions.loadPreflightCheck({
+                  id: processDefinitionId,
+                  file: this.selectedFile
+        })
+      );
+          return;
+      }
+
       this.store.dispatch(ProcessDefinitionDeployFormActions.resetPreflightCheck());
-    }
   }
 
   protected onSubmit(): void {
-    // ✅ getRawValue() để LẤY CẢ field đã disable (name, ownerTeamId)
-    if (this.deployForm.invalid || !this.selectedFile) return;
+      if (this.deployForm.invalid || !this.selectedFile) {
+          this.deployForm.markAllAsTouched();
+          return;
+      }
 
     const rawValue = this.deployForm.getRawValue();
-    const requestData = {
-      ...rawValue,
+      const name = String(rawValue.name ?? '').trim();
+      const ownerTeamId = String(rawValue.ownerTeamId ?? '').trim();
+      const changeSummary = String(rawValue.changeSummary ?? '').trim();
+
+      if (!name || !ownerTeamId) {
+          this.deployForm.markAllAsTouched();
+          return;
+      }
+
+      const request: DeployProcessDefinitionRequest = {
+          name,
+          ownerTeamId,
+          changeSummary: changeSummary.length > 0 ? changeSummary : undefined,
+          migrationPolicy: this.migrationPolicy(),
       deploySource: 'manual'
     };
 
-    if (this.isNewVersionMode() && this.forProcessId()) {
-      this.store.dispatch(ProcessDefinitionDeployFormActions.deployNewVersion({
-        processDefinitionId: this.forProcessId()!,
+      const processDefinitionId = this.forProcessId();
+      if (this.isNewVersionMode() && processDefinitionId) {
+          this.store.dispatch(
+              ProcessDefinitionDeployFormActions.deployNewVersion({
+                  processDefinitionId,
+                  file: this.selectedFile,
+            request,
+            migrationPolicy: this.migrationPolicy()
+        })
+      );
+          return;
+      }
+
+      this.store.dispatch(
+          ProcessDefinitionDeployFormActions.deploy({
         file: this.selectedFile,
-        request: requestData,
-        migrationPolicy: this.migrationPolicy()
-      }));
-    } else {
-      this.store.dispatch(ProcessDefinitionDeployFormActions.deploy({
-        file: this.selectedFile,
-        request: requestData
-      }));
+          request
+      })
+    );
     }
+
+    protected isDeployDisabled(): boolean {
+        const formInvalid = this.deployForm.invalid;
+        const fileMissing = this.selectedFile === null;
+        const deploymentInProgress = this.deployStatus() === 'loading';
+        const validationInProgress = this.validateStatus() === 'loading';
+        const preflightInProgress = this.migrationPolicy() === 'migrate' && this.preflightStatus() === 'loading';
+        const preflightFailed = this.migrationPolicy() === 'migrate' && this.preflightResult()?.compatible === false;
+
+        return (
+            formInvalid ||
+            fileMissing ||
+            deploymentInProgress ||
+            validationInProgress ||
+            preflightInProgress ||
+            preflightFailed
+        );
+    }
+
+    private handleFile(file: File): void {
+        const normalizedFileName = file.name.toLowerCase();
+        const supportedFormat = normalizedFileName.endsWith('.bpmn') || normalizedFileName.endsWith('.xml');
+
+        if (!supportedFormat) {
+            this.toast.error('Tệp bắt buộc phải có định dạng .bpmn hoặc .xml');
+            return;
+        }
+
+        const maximumFileSize = 10 * 1024 * 1024;
+        if (file.size > maximumFileSize) {
+            this.toast.error('Dung lượng tệp vượt quá giới hạn 10MB');
+            return;
+        }
+
+        this.selectedFile = file;
+
+        this.store.dispatch(ProcessDefinitionDeployFormActions.setFile({ file }));
+        this.store.dispatch(ProcessDefinitionDeployFormActions.resetPreflightCheck());
+
+        const reader = new FileReader();
+
+        reader.onload = () => {
+            const content = reader.result;
+            this.fileContentXml.set(typeof content === 'string' ? content : '');
+        };
+
+        reader.onerror = () => {
+            this.fileContentXml.set('');
+            this.toast.error('Không thể đọc nội dung tệp BPMN');
+        };
+
+        reader.readAsText(file);
+    }
+
+    private initializeNewVersionFormEffect(): void {
+        effect(
+            () => {
+                const parentProcess = this.parentProcess();
+                if (!parentProcess || !this.isNewVersionMode()) {
+                    return;
+        }
+
+            this.deployForm.patchValue(
+                {
+                    name: parentProcess.name ?? '',
+                    ownerTeamId: parentProcess.ownerTeamId ?? ''
+                },
+                { emitEvent: false }
+            );
+
+            this.deployForm.get('name')?.disable({ emitEvent: false });
+            this.deployForm.get('ownerTeamId')?.disable({ emitEvent: false });
+
+            const changeSummaryControl = this.deployForm.get('changeSummary');
+            changeSummaryControl?.setValidators([Validators.required, Validators.maxLength(255)]);
+            changeSummaryControl?.updateValueAndValidity({ emitEvent: false });
+        },
+        { allowSignalWrites: true }
+    );
   }
 
-  // Cập nhật isDeployDisabled: form.invalid không tính field bị disabled
-  protected isDeployDisabled(): boolean {
-    const isFormInvalid = this.deployForm.invalid;
-    const isNoFile = !this.selectedFile;
-    const isPreflightFailed = this.migrationPolicy() === 'migrate'
-      && this.preflightResult()?.compatible === false;
-    const isDeploying = this.deployStatus() === 'loading';
-    return isFormInvalid || isNoFile || isPreflightFailed || isDeploying;
-  }
+    private initializeSuccessNavigationEffect(): void {
+        effect(
+            () => {
+                const response = this.deployResult();
+                if (this.deployStatus() !== 'succeeded' || !response?.id) {
+                    return;
+        }
+
+            setTimeout(() => {
+                void this.router.navigate(['/process-definitions', response.id]);
+            }, 1500);
+        },
+        { allowSignalWrites: true }
+    );
+    }
 }
 </file>
 
 <file path="src/app/features/process-definition/process-definition-deploy-form/store/process-definition-deploy-form.action.ts">
 import { ApplicationError } from '../../../../core/http/http-error.util';
 ﻿import { createActionGroup, emptyProps, props } from '@ngrx/store';
-import { DeployProcessDefinitionRequest, ProcessDefinitionResponse, ValidateBpmnResponse, ProcessDefinitionDetailResponse, MigratePreflightResponse } from '../../models';
+import { DeployProcessDefinitionRequest, ValidateBpmnResponse, ProcessDefinitionDetailResponse, MigratePreflightResponse } from '../../models';
 
 export type VersionMigrationPolicy = 'keep_old' | 'migrate';
 
@@ -9327,7 +9405,7 @@ export const ProcessDefinitionDeployFormActions = createActionGroup({
 
     // --- Deploy New Process (US-001) ---
     'Deploy': props<{ file: File; request: DeployProcessDefinitionRequest }>(),
-    'Deploy Success': props<{ response: ProcessDefinitionResponse }>(),
+      'Deploy Success': props<{ response: ProcessDefinitionDetailResponse }>(),
     'Deploy Failure': props<{ error: ApplicationError }>(),
 
     // --- Deploy New Version (US-004) ---
@@ -9338,8 +9416,8 @@ export const ProcessDefinitionDeployFormActions = createActionGroup({
       migrationPolicy: VersionMigrationPolicy;
     }>(),
     'Deploy New Version Success': props<{
-      response: ProcessDefinitionResponse;
-      migrationPolicy: VersionMigrationPolicy;
+        response: ProcessDefinitionDetailResponse;
+        migrationPolicy: VersionMigrationPolicy;
     }>(),
     'Deploy New Version Failure': props<{ error: ApplicationError }>(),
 
@@ -9487,7 +9565,7 @@ export class ProcessDefinitionDeployFormEffects {
         ProcessDefinitionDeployFormActions.deployNewVersionSuccess
       ),
       tap(({ response }) => {
-        this.toast.success(`Triển khai thành công phiên bản v${response.versionNumber}`);
+          this.toast.success(`Triển khai thành công phiên bản v${response.latestVersion}`);
       })
     ), { dispatch: false }
   );
@@ -9663,14 +9741,14 @@ export const selectProcessDefinitionDeployFormState = createFeatureSelector<Proc
 <file path="src/app/features/process-definition/process-definition-deploy-form/types/process-definition-deploy-form.state.ts">
 import { OperationStatus } from '../../../../share/state/operation-status';
 import { ApplicationError } from '../../../../core/http/http-error.util';
-﻿import { ProcessDefinitionResponse, ProcessDefinitionDetailResponse, ValidateBpmnResponse, MigratePreflightResponse } from '../../models';
+﻿import { ProcessDefinitionDetailResponse, ValidateBpmnResponse, MigratePreflightResponse } from '../../models';
 import { VersionMigrationPolicy } from '../store/process-definition-deploy-form.action';
 
 export interface ProcessDefinitionDeployFormState {
   file: File | null;
 
   deployStatus: OperationStatus;
-  deployResult: ProcessDefinitionResponse | null;
+  deployResult: ProcessDefinitionDetailResponse | null;
   deployError: ApplicationError | null;
 
   validateStatus: OperationStatus;
@@ -12395,159 +12473,328 @@ export const initialProcessDefinitionDetailState: ProcessDefinitionDetailState =
 
 <file path="src/app/features/process-definition/process-definition-list/component/process-definition-list.component.html">
 <div class="process-container">
-  <!-- Page Header -->
-  <pd-page-header title="processDefinition.list.title" subtitle="processDefinition.list.subtitle">
-    <div pdPageHeaderActions>
-      <button (click)="onRefresh()" class="btn btn-secondary">
-        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M4 4v6h6M20 20v-6h-6M4 20l16-16" />
-        </svg>
-        {{ 'processDefinition.list.refreshButton' | translate }}
-      </button>
-      <a routerLink="/process-definitions/deploy" class="btn btn-primary">
-        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-          <path d="M12 4v16m8-8H4" />
-        </svg>
-        {{ 'processDefinition.list.deployButton' | translate }}
-      </a>
-    </div>
-  </pd-page-header>
 
-  <!-- Filter Tags Pills (GAP-07) -->
-  @if (cache.tagsMaster().length > 0) {
-  <div class="table-card tags-filter-card" style="margin-bottom: 16px;">
-    <div class="tags-filter-header">
-      <label class="field-label">{{ 'processDefinition.list.filterByTags' | translate }}</label>
-      @if (selectedTags().length > 0) {
-      <button type="button" class="btn-link" (click)="onClearTags()">
-        {{ 'processDefinition.list.clearTagsFilter' | translate:{ count: selectedTags().length } }}
-      </button>
-      }
-    </div>
-    <div class="tags-pills-container">
-      @for (tag of cache.tagsMaster(); track tag.id) {
-      <pd-tag-pill [label]="tag.name!" [active]="selectedTags().includes(tag.name!)"
-        (activeChange)="onTagToggle(tag.name!)" />
-      }
-    </div>
-  </div>
-  }
+    <!-- Page Header -->
+    <pd-page-header title="processDefinition.list.title" subtitle="processDefinition.list.subtitle">
+        <div pdPageHeaderActions class="header-actions">
+            <button type="button" class="btn btn-secondary" [disabled]="status() === 'loading'" (click)="onRefresh()">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21.5 2v6h-6M2.5 22v-6h6" />
+                    <path d="M2 11.5a10 10 0 0 1 18.8-4.3L21.5 8M2.5 16l1.2 0.8a10 10 0 0 0 18.8-4.3" />
+                </svg>
+                <span>{{ 'processDefinition.list.refreshButton' | translate }}</span>
+            </button>
 
-  <!-- Filters & Toolbars -->
-  <div class="table-card filter-card">
-    <div class="filter-grid">
-      <pd-form-field labelKey="common.actions.search">
-        <input type="text" [placeholder]="'processDefinition.list.searchPlaceholder' | translate"
-          [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" (keyup.enter)="onSearch()" />
-      </pd-form-field>
+            <a routerLink="/process-definitions/deploy" class="btn btn-primary">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                <span>{{ 'processDefinition.list.deployButton' | translate }}</span>
+            </a>
+        </div>
+    </pd-page-header>
 
-      <pd-form-field labelKey="processDefinition.detail.info.ownerTeam">
-        <pd-team-select [ngModel]="teamFilter()" (ngModelChange)="onTeamChange($event)" />
-      </pd-form-field>
+    <!-- Filters -->
+    <div class="table-card filter-card">
+        <div class="filter-grid">
+            <!-- Search -->
+            <pd-form-field labelKey="common.actions.search">
+                <div class="input-with-icon">
+                    <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input type="text" class="form-control"
+                        [placeholder]="'processDefinition.list.searchPlaceholder' | translate" [ngModel]="searchTerm()"
+                        (ngModelChange)="searchTerm.set($event)" (keyup.enter)="onSearch()" />
+                </div>
+            </pd-form-field>
 
-      <pd-form-field labelKey="processDefinition.list.columns.status">
-        <select [ngModel]="statusFilter()" (ngModelChange)="onStatusChange($event)">
-          <option value="">{{ 'processDefinition.list.filterAllStatus' | translate }}</option>
-          <option value="active">{{ 'processDefinition.status.active' | translate }}</option>
-          <option value="suspended">{{ 'processDefinition.status.suspended' | translate }}</option>
-          <option value="archived">{{ 'processDefinition.status.archived' | translate }}</option>
-        </select>
-      </pd-form-field>
-    </div>
-    <div class="filter-actions">
-      <button (click)="onSearch()" class="btn btn-primary">
-        {{ 'common.actions.search' | translate }}
-      </button>
-    </div>
-  </div>
+            <!-- Owner Team -->
+            <pd-form-field labelKey="processDefinition.detail.info.ownerTeam">
+                <pd-team-select [ngModel]="teamFilter()" (ngModelChange)="onTeamChange($event)" />
+            </pd-form-field>
 
-  <!-- Loading State -->
-  @if (status() === 'loading') {
-  <pd-loading-state />
-  }
+            <!-- Status -->
+            <pd-form-field labelKey="processDefinition.list.columns.status">
+                <div class="select-wrapper">
+                    <select class="form-control" [ngModel]="statusFilter()" (ngModelChange)="onStatusChange($event)">
+                        <option value="">{{ 'processDefinition.list.filterAllStatus' | translate }}</option>
+                        <option value="active">{{ 'processDefinition.status.active' | translate }}</option>
+                        <option value="suspended">{{ 'processDefinition.status.suspended' | translate }}</option>
+                        <option value="archived">{{ 'processDefinition.status.archived' | translate }}</option>
+                    </select>
+                </div>
+            </pd-form-field>
+            <!-- Page Size -->
+            <pd-form-field labelKey="Số dòng mỗi trang">
+                <div class="select-wrapper">
+                    <select class="form-control" [ngModel]="filter().pageSize"
+                        (ngModelChange)="onPageSizeChange($event)">
+                        <option [ngValue]="10">10 dòng</option>
+                        <option [ngValue]="20">20 dòng</option>
+                        <option [ngValue]="50">50 dòng</option>
+                        <option [ngValue]="100">100 dòng</option>
+                    </select>
+                </div>
+            </pd-form-field>
+        </div>
 
-  <!-- Error State -->
-  @if (status() === 'failed') {
-  <pd-error-banner [error]="error()" />
-  }
+        <div class="filter-actions">
+            <button type="button" class="btn btn-ghost" [disabled]="status() === 'loading'" (click)="onClearFilters()">
+                Xóa bộ lọc
+            </button>
 
-  <!-- Empty State -->
-  @if (status() === 'succeeded' && items().length === 0) {
-  <pd-empty-state icon="box" titleKey="processDefinition.list.empty.title"
-    messageKey="processDefinition.list.empty.message">
-    <a pdEmptyStateActions routerLink="/process-definitions/deploy" class="btn btn-primary">
-      {{ 'processDefinition.list.empty.action' | translate }}
-    </a>
-  </pd-empty-state>
-  }
-
-  <!-- Data Grid -->
-  @if (status() === 'succeeded' && items().length > 0) {
-  <div class="table-card">
-    <div class="table-wrapper">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>{{ 'processDefinition.list.columns.name' | translate }}</th>
-            <th>{{ 'processDefinition.list.columns.processId' | translate }}</th>
-            <th>{{ 'processDefinition.list.columns.version' | translate }}</th>
-            <th>{{ 'processDefinition.list.columns.team' | translate }}</th>
-            <th>{{ 'processDefinition.list.columns.runningInstances' | translate }}</th>
-            <th>{{ 'processDefinition.list.columns.openIncidents' | translate }}</th>
-            <th>{{ 'processDefinition.list.columns.status' | translate }}</th>
-            <th class="text-right">{{ 'processDefinition.list.columns.actions' | translate }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (item of items(); track item.id) {
-          <tr>
-            <td>
-              <span class="process-name">{{ item.name }}</span>
-            </td>
-            <td><span class="id-badge">{{ item.bpmnProcessId }}</span></td>
-            <td><pd-version-badge [version]="item.latestVersion!" /></td>
-            <td>{{ item.ownerTeamName || ('processDefinition.detail.info.noTeam' | translate) }}</td>
-            <td><strong class="running-count">{{ item.runningInstanceCount || 0 }}</strong></td>
-            <td>
-              @if ((item.openIncidentCount || 0) > 0) {
-              <span class="incident-count-badge">{{ item.openIncidentCount }}</span>
-              } @else {
-              <span class="zero-count">0</span>
-              }
-            </td>
-            <td>
-              <pd-status-badge [status]="$any(item.status!)" />
-            </td>
-            <td class="text-right">
-              <a [routerLink]="'/process-definitions/' + item.id" class="link-action">
-                {{ 'processDefinition.list.columns.actions' | translate }} →
-              </a>
-            </td>
-          </tr>
-          }
-        </tbody>
-      </table>
+            <button type="button" class="btn btn-primary" [disabled]="status() === 'loading'" (click)="onSearch()">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <span>{{ 'common.actions.search' | translate }}</span>
+            </button>
+        </div>
     </div>
 
-    <!-- Pagination -->
-    @if (pagination(); as p) {
-    <div class="pagination-footer">
-      <span class="pagination-info">
-        {{ 'processDefinition.list.pagination' | translate:{ page: p.page, total: p.totalPages, count: p.totalItems } }}
-      </span>
-      <div class="pagination-buttons">
-        <button class="btn btn-secondary btn-sm" [disabled]="p.page! <= 1" (click)="onPageChange(p.page! - 1)">
-          {{ 'common.pagination.previous' | translate }}
-        </button>
-        <button class="btn btn-secondary btn-sm" [disabled]="p.page! >= p.totalPages!"
-          (click)="onPageChange(p.page! + 1)">
-          {{ 'common.pagination.next' | translate }}
-        </button>
-      </div>
+    <!-- Tags Filter -->
+    @if (cache.tagsMaster().length > 0) {
+    <div class="table-card tags-filter-card">
+        <div class="tags-filter-header">
+            <label class="field-label flex-items-center gap-2">
+                <svg class="label-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                    <line x1="7" y1="7" x2="7.01" y2="7"></line>
+                </svg>
+                <span>{{ 'processDefinition.list.filterByTags' | translate }}</span>
+            </label>
+
+            @if (selectedTags().length > 0) {
+            <button type="button" class="btn-link" (click)="onClearTags()">
+                {{ 'processDefinition.list.clearTagsFilter' | translate: { count: selectedTags().length } }}
+            </button>
+            }
+        </div>
+
+        <div class="tags-pills-container">
+            @for (tag of cache.tagsMaster(); track tag.id) {
+            @if (tag.name; as tagName) {
+            <pd-tag-pill [label]="tagName" [active]="selectedTags().includes(tagName)"
+                (activeChange)="onTagToggle(tagName)" />
+            }
+            }
+        </div>
     </div>
     }
-  </div>
-  }
+
+    <!-- Loading State -->
+    @if (status() === 'loading') {
+    <pd-loading-state />
+    }
+
+    <!-- Error State -->
+    @if (status() === 'failed') {
+    <pd-error-banner [error]="error()" />
+    }
+
+    <!-- Empty State -->
+    @if (status() === 'succeeded' && items().length === 0) {
+    <pd-empty-state icon="box" titleKey="processDefinition.list.empty.title"
+        messageKey="processDefinition.list.empty.message">
+        <a pdEmptyStateActions routerLink="/process-definitions/deploy" class="btn btn-primary">
+            {{ 'processDefinition.list.empty.action' | translate }}
+        </a>
+    </pd-empty-state>
+    }
+
+    <!-- Data Grid -->
+    @if (status() === 'succeeded' && items().length > 0) {
+    <div class="table-card overflow-hidden">
+
+        <!-- Table Toolbar -->
+        <div class="table-toolbar">
+            <div class="table-toolbar-summary">
+                @if (pagination(); as p) {
+                <span class="text-secondary">
+                    Tổng số: <strong class="text-primary">{{ p.totalItems ?? items().length }}</strong> quy trình
+                </span>
+                }
+            </div>
+
+            <div class="table-toolbar-sort">
+                <span class="field-label-sm">Sắp xếp theo:</span>
+
+                <div class="sort-btn-group">
+                    <button type="button" class="btn-sort" [class.active]="filter().sortBy === 'createdAt'"
+                        (click)="onSort('createdAt')">
+                        Ngày tạo
+                        @if (filter().sortBy === 'createdAt') {
+                        <span class="sort-arrow" aria-hidden="true">
+                            {{ filter().sortDir === 'asc' ? '↑' : '↓' }}
+                        </span>
+                        }
+                    </button>
+
+                    <button type="button" class="btn-sort" [class.active]="filter().sortBy === 'updatedAt'"
+                        (click)="onSort('updatedAt')">
+                        Ngày cập nhật
+                        @if (filter().sortBy === 'updatedAt') {
+                        <span class="sort-arrow" aria-hidden="true">
+                            {{ filter().sortDir === 'asc' ? '↑' : '↓' }}
+                        </span>
+                        }
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="table-wrapper">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <!-- Sort by Name -->
+                        <th>
+                            <button type="button" class="table-sort-button" (click)="onSort('name')">
+                                <span>{{ 'processDefinition.list.columns.name' | translate }}</span>
+                                @if (filter().sortBy === 'name') {
+                                <span class="sort-indicator" aria-hidden="true">
+                                    {{ filter().sortDir === 'asc' ? '↑' : '↓' }}
+                                </span>
+                                }
+                            </button>
+                        </th>
+
+                        <th>{{ 'processDefinition.list.columns.processId' | translate }}</th>
+                        <!-- Sort by Version -->
+                        <th>
+                            <button type="button" class="table-sort-button" (click)="onSort('latestVersion')">
+                                <span>{{ 'processDefinition.list.columns.version' | translate }}</span>
+                                @if (filter().sortBy === 'latestVersion') {
+                                <span class="sort-indicator" aria-hidden="true">
+                                    {{ filter().sortDir === 'asc' ? '↑' : '↓' }}
+                                </span>
+                                }
+                            </button>
+                        </th>
+
+                        <th>{{ 'processDefinition.list.columns.team' | translate }}</th>
+                        <th class="text-center">{{ 'processDefinition.list.columns.runningInstances' | translate }}</th>
+                        <th class="text-center">{{ 'processDefinition.list.columns.openIncidents' | translate }}</th>
+
+                        <!-- Sort by Status -->
+                        <th>
+                            <button type="button" class="table-sort-button" (click)="onSort('status')">
+                                <span>{{ 'processDefinition.list.columns.status' | translate }}</span>
+                                @if (filter().sortBy === 'status') {
+                                <span class="sort-indicator" aria-hidden="true">
+                                    {{ filter().sortDir === 'asc' ? '↑' : '↓' }}
+                                </span>
+                                }
+                            </button>
+                        </th>
+
+                        <th class="text-right">{{ 'processDefinition.list.columns.actions' | translate }}</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @for (item of items(); track item.id) {
+                    <tr>
+                        <td class="font-medium">
+                            <a class="process-name" [routerLink]="['/process-definitions', item.id]">
+                                {{ item.name }}
+                            </a>
+                        </td>
+
+                        <td>
+                            <code class="id-badge">
+                                                            {{ item.bpmnProcessId }}
+                                                        </code>
+                        </td>
+                        <td>
+                            <pd-version-badge [version]="item.latestVersion" />
+                        </td>
+
+                        <td>
+                            <span class="team-name">
+                                {{ item.ownerTeamName || ('processDefinition.detail.info.noTeam' | translate) }}
+                            </span>
+                        </td>
+
+                        <td class="text-center">
+                            <span class="running-count">
+                                {{ item.runningInstanceCount }}
+                            </span>
+                        </td>
+
+                        <td class="text-center">
+                            @if (item.openIncidentCount > 0) {
+                            <span class="incident-count-badge">
+                                {{ item.openIncidentCount }}
+                            </span>
+                            } @else {
+                            <span class="zero-count">0</span>
+                            }
+                        </td>
+
+                        <td>
+                            <pd-status-badge [status]="$any(item.status)" />
+                        </td>
+
+                        <td class="text-right">
+                            <a [routerLink]="['/process-definitions', item.id]" class="link-action">
+                                <span>{{ 'processDefinition.list.columns.actions' | translate }}</span>
+                                <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2">
+                                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                                    <polyline points="12 5 19 12 12 19"></polyline>
+                                </svg>
+                            </a>
+                        </td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination -->
+        @if (pagination(); as p) {
+        @let currentPage = p.page ?? 1;
+        @let totalPages = p.totalPages ?? 0;
+        @let totalItems = p.totalItems ?? 0;
+
+        <div class="pagination-footer">
+            <div class="pagination-info">
+                {{ 'processDefinition.list.pagination' | translate: { page: currentPage, total: totalPages, count:
+                totalItems } }}
+            </div>
+
+            <div class="pagination-buttons">
+                <button type="button" class="btn btn-secondary btn-sm"
+                    [disabled]="status() === 'loading' || currentPage <= 1" (click)="onPageChange(currentPage - 1)">
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                    <span>{{ 'common.pagination.previous' | translate }}</span>
+                </button>
+                <div class="pagination-current">
+                    <span>{{ currentPage }}</span> / <span>{{ totalPages }}</span>
+                </div>
+
+                <button type="button" class="btn btn-secondary btn-sm"
+                    [disabled]="status() === 'loading' || totalPages === 0 || currentPage >= totalPages"
+                    (click)="onPageChange(currentPage + 1)">
+                    <span>{{ 'common.pagination.next' | translate }}</span>
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </button>
+            </div>
+        </div>
+        }
+    </div>
+    }
 </div>
 </file>
 
@@ -12558,11 +12805,178 @@ export const initialProcessDefinitionDetailState: ProcessDefinitionDetailState =
   max-width: 1440px;
   margin: 0 auto;
   padding: var(--pd-space-xl) var(--pd-space-2xl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--pd-space-lg);
 }
 
-/* GAP-07: Bộ lọc nhãn phân loại tags chuẩn hóa dạng pills */
-.tags-filter-card {
+/* ==========================================================================
+   Card Layout Base
+   ========================================================================== */
+.table-card {
   @include pd.card(var(--pd-space-lg));
+  background: var(--pd-color-bg-surface, #ffffff);
+  border: 1px solid var(--pd-border-subtle, #e5e7eb);
+  border-radius: var(--pd-radius-lg, 12px);
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
+
+  &.overflow-hidden {
+    overflow: hidden;
+    padding: 0;
+  }
+}
+
+/* ==========================================================================
+   Filter Section (Đã khắc phục lỗi vỡ layout & chồng lấn)
+   ========================================================================== */
+.filter-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pd-space-lg);
+}
+
+.filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--pd-space-md) var(--pd-space-lg);
+
+  /* Đổi flex-end -> stretch để field nào cũng cao bằng field cao nhất trong hàng */
+  align-items: stretch;
+  width: 100%;
+
+  pd-form-field,
+  .form-group {
+    width: 100%;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    height: 100%;          /* kéo full chiều cao cell grid */
+  }
+
+  /* Label đồng nhất chiều cao -> control thẳng hàng */
+  ::ng-deep pd-form-field > label,
+  ::ng-deep pd-form-field .field-label,
+  ::ng-deep pd-form-field .pd-form-field-label {
+    min-height: 20px;
+    display: flex;
+    align-items: center;
+    margin-bottom: var(--pd-space-xs);
+    line-height: 1.2;
+  }
+
+  /* Control luôn dán xuống đáy của field */
+  .select-wrapper,
+  .input-with-icon,
+  pd-team-select {
+    margin-top: auto;
+  }
+}
+
+.filter-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--pd-space-sm);
+  border-top: 1px solid var(--pd-border-subtle, #f3f4f6);
+  padding-top: var(--pd-space-md);
+}
+
+/* Fix chiều rộng & căn chỉnh chuẩn cho các loại Control */
+.form-control,
+input[type="text"],
+select {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 var(--pd-space-md);
+  border-radius: var(--pd-radius-md, 8px);
+  border: 1px solid var(--pd-border-strong, #d1d5db);
+  background-color: var(--pd-color-bg-surface, #ffffff);
+  font-size: var(--pd-font-size-md, 0.875rem);
+  color: var(--color-gray-900, #111827);
+  transition: all 0.15s ease;
+
+  &:focus {
+    outline: none;
+    border-color: var(--color-primary, #2563eb);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+  }
+
+  &::placeholder {
+    color: var(--color-gray-400, #9ca3af);
+  }
+}
+
+/* Team select là custom component: chỉ ép chiều rộng, để nó tự vẽ border bên trong */
+/* Team select là custom component: ép host cao bằng các control khác */
+pd-team-select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 40px;              /* bằng đúng input/select */
+  line-height: 40px;
+  align-self: stretch;
+
+  /* Control bên trong phải fill full host */
+  ::ng-deep * {
+    box-sizing: border-box;
+  }
+
+  /* Nếu bên trong là input/select native thì ép luôn */
+  ::ng-deep input,
+  ::ng-deep select,
+  ::ng-deep .form-control {
+    height: 100% !important;
+    min-height: 40px;
+    width: 100%;
+    border: 1px solid var(--pd-border-strong, #d1d5db);
+    border-radius: var(--pd-radius-md, 8px);
+    padding: 0 var(--pd-space-md);
+    background-color: var(--pd-color-bg-surface, #ffffff);
+    font-size: var(--pd-font-size-md, 0.875rem);
+    color: var(--color-gray-900, #111827);
+    transition: all 0.15s ease;
+
+    &:focus {
+      outline: none;
+      border-color: var(--color-primary, #2563eb);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+  }
+}
+
+.input-with-icon {
+  position: relative;
+  width: 100%;
+
+  .field-icon {
+    position: absolute;
+    left: var(--pd-space-md);
+    top: 50%;
+    transform: translateY(-50%);
+    width: 18px;
+    height: 18px;
+    color: var(--color-gray-400, #9ca3af);
+    pointer-events: none;
+    z-index: 1;              /* thêm để icon luôn nổi trên input */
+  }
+
+  .form-control,
+  input {
+    padding-left: calc(var(--pd-space-md) * 2 + 10px);  /* bỏ !important */
+  }
+}
+
+.select-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+/* ==========================================================================
+   Tags Filter (Pills)
+   ========================================================================== */
+.tags-filter-card {
   @include pd.stack(var(--pd-space-sm));
 }
 
@@ -12570,10 +12984,24 @@ export const initialProcessDefinitionDetailState: ProcessDefinitionDetailState =
   display: flex;
   justify-content: space-between;
   align-items: center;
+
+  .field-label {
+    font-size: var(--pd-font-size-sm);
+    font-weight: var(--pd-font-weight-semibold);
+    color: var(--color-gray-700, #374151);
+    display: inline-flex;
+    align-items: center;
+
+    .label-icon {
+      width: 16px;
+      height: 16px;
+      color: var(--color-gray-500, #6b7280);
+    }
+  }
 }
 
 .tags-pills-container {
-  @include pd.cluster(var(--pd-space-sm));
+  @include pd.cluster(var(--pd-space-xs));
 }
 
 .btn-link {
@@ -12584,114 +13012,345 @@ export const initialProcessDefinitionDetailState: ProcessDefinitionDetailState =
   font-weight: var(--pd-font-weight-semibold);
   cursor: pointer;
   padding: 0;
+  transition: color 0.15s ease;
 
   &:hover {
     text-decoration: underline;
+    color: var(--color-primary-dark, #1d4ed8);
   }
 }
 
-/* Card chứa bộ lọc tìm kiếm */
-.filter-card {
-  @include pd.card(var(--pd-space-lg));
+/* ==========================================================================
+   Table Toolbar
+   ========================================================================== */
+.table-toolbar {
   display: flex;
-  flex-direction: column;
-  gap: var(--pd-space-lg);
-  margin-bottom: var(--pd-space-xl);
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--pd-space-md) var(--pd-space-lg);
+  border-bottom: 1px solid var(--pd-border-subtle, #f3f4f6);
+  background-color: var(--color-gray-50, #f9fafb);
+
+  .table-toolbar-summary {
+    font-size: var(--pd-font-size-sm);
+
+    .text-secondary {
+      color: var(--color-gray-600, #4b5563);
+    }
+
+    .text-primary {
+      color: var(--color-gray-900, #111827);
+    }
+  }
+
+  .table-toolbar-sort {
+    display: flex;
+    align-items: center;
+    gap: var(--pd-space-sm);
+
+    .field-label-sm {
+      font-size: var(--pd-font-size-xs, 0.75rem);
+      color: var(--color-gray-500, #6b7280);
+      font-weight: var(--pd-font-weight-semibold);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .sort-btn-group {
+      display: inline-flex;
+      background-color: var(--pd-border-subtle, #e5e7eb);
+      padding: 2px;
+      border-radius: var(--pd-radius-md, 6px);
+      gap: 2px;
+
+      .btn-sort {
+        border: none;
+        background: transparent;
+        padding: 0.25rem 0.625rem;
+        font-size: var(--pd-font-size-xs, 0.75rem);
+        font-weight: var(--pd-font-weight-medium, 500);
+        color: var(--color-gray-600, #4b5563);
+        border-radius: calc(var(--pd-radius-md, 6px) - 2px);
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        transition: all 0.15s ease;
+
+        &:hover {
+          color: var(--color-gray-900, #111827);
+        }
+
+        &.active {
+          background-color: var(--pd-color-bg-surface, #ffffff);
+          color: var(--color-primary, #2563eb);
+          font-weight: var(--pd-font-weight-semibold);
+          box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+        }
+
+        .sort-arrow {
+          font-size: 0.875rem;
+          line-height: 1;
+        }
+      }
+    }
+  }
 }
 
-.filter-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: var(--pd-space-lg);
-}
-
-.filter-actions {
-  display: flex;
-  justify-content: flex-end;
-  border-top: 1px solid var(--pd-border-subtle);
-  padding-top: var(--pd-space-md);
-}
-
-/* Bảng hiển thị thông tin */
+/* ==========================================================================
+   Data Table
+   ========================================================================== */
 .table-wrapper {
   overflow-x: auto;
-  border-radius: var(--pd-radius-lg);
+  border-radius: 0;
 }
 
 .data-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--pd-font-size-md);
+  font-size: var(--pd-font-size-md, 0.875rem);
 
   th,
   td {
     padding: var(--pd-space-md) var(--pd-space-lg);
     text-align: left;
-    border-bottom: 1px solid var(--pd-border-subtle);
+    border-bottom: 1px solid var(--pd-border-subtle, #f3f4f6);
+    vertical-align: middle;
   }
 
   th {
     background: var(--color-gray-50, #f9fafb);
     font-weight: var(--pd-font-weight-semibold);
-    color: var(--color-gray-500, #6b7280);
-    font-size: var(--pd-font-size-sm);
+    color: var(--color-gray-600, #4b5563);
+    font-size: var(--pd-font-size-xs, 0.75rem);
     text-transform: uppercase;
     letter-spacing: 0.05em;
+    white-space: nowrap;
+
+    .table-sort-button {
+      background: none;
+      border: none;
+      padding: 0;
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      transition: color 0.15s ease;
+
+      &:hover {
+        color: var(--color-gray-900, #111827);
+      }
+
+      .sort-indicator {
+        color: var(--color-primary, #2563eb);
+        font-weight: var(--pd-font-weight-bold);
+      }
+    }
   }
 
-  tr:hover td {
-    background: var(--color-gray-50, #f9fafb);
-  }
+  tbody tr {
+    transition: background-color 0.15s ease;
 
-  tr:last-child td {
-    border-bottom: none;
+    &:hover td {
+      background: var(--color-gray-50, #f8fafc);
+    }
+
+    &:last-child td {
+      border-bottom: none;
+    }
   }
 
   .process-name {
     font-weight: var(--pd-font-weight-semibold);
     color: var(--color-gray-900, #111827);
-    font-size: var(--pd-font-size-lg);
+    font-size: var(--pd-font-size-md);
+    text-decoration: none;
+    transition: color 0.15s ease;
+
+    &:hover {
+      color: var(--color-primary, #2563eb);
+    }
+  }
+
+  .id-badge {
+    display: inline-block;
+    background-color: var(--color-gray-100, #f1f5f9);
+    color: var(--color-gray-700, #334155);
+    padding: 0.125rem 0.5rem;
+    border-radius: var(--pd-radius-sm, 4px);
+    font-family: var(--pd-font-family-mono, monospace);
+    font-size: var(--pd-font-size-xs, 0.75rem);
+    border: 1px solid var(--pd-border-subtle, #e2e8f0);
+  }
+
+  .team-name {
+    color: var(--color-gray-700, #374151);
   }
 
   .running-count {
     color: var(--color-success, #059669);
     font-weight: var(--pd-font-weight-bold);
+    font-size: var(--pd-font-size-md);
   }
 
   .incident-count-badge {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: var(--pd-color-error-bg);
-    color: var(--pd-color-error-fg);
+    background: var(--pd-color-error-bg, #fef2f2);
+    color: var(--pd-color-error-fg, #dc2626);
+    border: 1px solid rgba(220, 38, 38, 0.2);
     font-weight: var(--pd-font-weight-bold);
-    padding: 2px 8px;
-    border-radius: var(--pd-radius-pill);
-    font-size: var(--pd-font-size-sm);
+    padding: 2px 10px;
+    border-radius: var(--pd-radius-pill, 9999px);
+    font-size: var(--pd-font-size-xs, 0.75rem);
   }
 
   .zero-count {
     color: var(--color-gray-400, #9ca3af);
   }
+
+  .link-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--color-primary, #2563eb);
+    font-weight: var(--pd-font-weight-semibold);
+    font-size: var(--pd-font-size-sm);
+    text-decoration: none;
+    transition: all 0.15s ease;
+
+    .action-icon {
+      width: 16px;
+      height: 16px;
+      transition: transform 0.15s ease;
+    }
+
+    &:hover {
+      color: var(--color-primary-dark, #1d4ed8);
+
+      .action-icon {
+        transform: translateX(3px);
+      }
+    }
+  }
+}
+/* ==========================================================================
+   Page Header Actions (fix nút Refresh + Deploy dính nhau)
+   ========================================================================== */
+.header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pd-space-sm, 0.75rem);
+
+  .btn {
+    flex: 0 0 auto;
+  }
 }
 
+/* ==========================================================================
+   Pagination Footer
+   ========================================================================== */
 .pagination-footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
   padding: var(--pd-space-md) var(--pd-space-lg);
   background: var(--color-gray-50, #f9fafb);
-  border-top: 1px solid var(--pd-border-subtle);
+  border-top: 1px solid var(--pd-border-subtle, #e5e7eb);
 }
 
 .pagination-info {
   font-size: var(--pd-font-size-sm);
-  color: var(--color-gray-500, #6b7280);
+  color: var(--color-gray-600, #4b5563);
 }
 
 .pagination-buttons {
   @include pd.cluster(var(--pd-space-xs));
+  align-items: center;
+
+  .pagination-current {
+    font-size: var(--pd-font-size-sm);
+    font-weight: var(--pd-font-weight-semibold);
+    color: var(--color-gray-700, #374151);
+    padding: 0 var(--pd-space-xs);
+  }
 }
+
+/* ==========================================================================
+   Buttons Global Styles
+   ========================================================================== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--pd-space-xs, 0.5rem);
+  height: 40px;
+  padding: 0 var(--pd-space-lg, 1rem);
+  border-radius: var(--pd-radius-md, 8px);
+  font-size: var(--pd-font-size-sm, 0.875rem);
+  font-weight: var(--pd-font-weight-semibold, 600);
+  cursor: pointer;
+  border: 1px solid transparent;
+  text-decoration: none;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+
+  .btn-icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  &.btn-primary {
+    background-color: var(--color-primary, #2563eb);
+    color: #ffffff;
+
+    &:hover:not(:disabled) {
+      background-color: var(--color-primary-dark, #1d4ed8);
+    }
+  }
+
+  &.btn-secondary {
+    background-color: var(--pd-color-bg-surface, #ffffff);
+    border-color: var(--pd-border-strong, #d1d5db);
+    color: var(--color-gray-700, #374151);
+
+    &:hover:not(:disabled) {
+      background-color: var(--color-gray-50, #f9fafb);
+      border-color: var(--color-gray-400, #9ca3af);
+    }
+  }
+
+  &.btn-ghost {
+    background-color: transparent;
+    color: var(--color-gray-600, #4b5563);
+
+    &:hover:not(:disabled) {
+      background-color: var(--color-gray-100, #f3f4f6);
+      color: var(--color-gray-900, #111827);
+    }
+  }
+
+  &.btn-sm {
+    height: 34px;
+    padding: 0 var(--pd-space-md, 0.75rem);
+    font-size: var(--pd-font-size-xs, 0.75rem);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+/* Utility Helpers */
+.text-right { text-align: right; }
+.text-center { text-align: center; }
+.font-medium { font-weight: var(--pd-font-weight-medium, 500); }
+.gap-2 { gap: var(--pd-space-xs, 0.5rem); }
+.flex-items-center { display: flex; align-items: center; }
 </file>
 
 <file path="src/app/features/process-definition/process-definition-list/component/process-definition-list.component.spec.ts">
@@ -12721,10 +13380,6 @@ describe('ProcessDefinitionListComponent', () => {
 <file path="src/app/features/process-definition/process-definition-list/component/process-definition-list.component.ts">
 import { selectProcessDefinitionListState } from '../store/process-definition-list.reducer';
 
-﻿/**
- * 📌 FEATURE LIÊN QUAN: US-002 (Xem danh sách các quy trình nghiệp vụ đã triển khai)
- * Business Rule: BR-002 (Scope theo team), BR-030 (Environment isolation)
- */
 import { Component, OnInit, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -12733,7 +13388,10 @@ import { Store } from '@ngrx/store';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ProcessDefinitionListActions } from '../store/process-definition-list.action';
 import { SharedCacheService } from '../../../../core/cache/shared-cache.service';
-import { ProcessDefinitionListItemResponse } from '../../models';
+import {
+    ProcessDefinitionListItemResponse,
+    ProcessDefinitionStatus,
+} from '../../models';
 import { PdPageHeaderComponent } from '../../share/ui/pd-page-header/pd-page-header.component';
 import { PdLoadingStateComponent } from '../../share/ui/pd-loading-state/pd-loading-state.component';
 import { PdErrorBannerComponent } from '../../share/ui/pd-error-banner/pd-error-banner.component';
@@ -12743,165 +13401,292 @@ import { PdStatusBadgeComponent } from '../../share/ui/pd-status-badge/pd-status
 import { PdTagPillComponent } from '../../share/ui/pd-tag-pill/pd-tag-pill.component';
 import { PdFormFieldComponent } from '../../share/ui/pd-form-field/pd-form-field.component';
 import { PdTeamSelectComponent } from '../../share/ui/pd-team-select/pd-team-select.component';
+import {
+    ProcessDefinitionListQuery,
+    ProcessDefinitionSortField,
+} from '../types/process-definition-list.interface';
+
 @Component({
-  selector: 'app-process-definition-list',
-  standalone: true,
-  imports: [
-    CommonModule,
-    FormsModule,
-    RouterLink,
-    TranslatePipe,
-    PdPageHeaderComponent,
-    PdLoadingStateComponent,
-    PdErrorBannerComponent,
-    PdEmptyStateComponent,
-    PdStatusBadgeComponent,
-    PdVersionBadgeComponent,
-    PdTagPillComponent,
-    PdFormFieldComponent,
-    PdTeamSelectComponent,
-  ],
-  templateUrl: './process-definition-list.component.html',
-  styleUrl: './process-definition-list.component.scss'
+    selector: 'app-process-definition-list',
+    standalone: true,
+    imports: [
+        CommonModule,
+        FormsModule,
+        RouterLink,
+        TranslatePipe,
+        PdPageHeaderComponent,
+        PdLoadingStateComponent,
+        PdErrorBannerComponent,
+        PdEmptyStateComponent,
+        PdStatusBadgeComponent,
+        PdVersionBadgeComponent,
+        PdTagPillComponent,
+        PdFormFieldComponent,
+        PdTeamSelectComponent,
+    ],
+    templateUrl: './process-definition-list.component.html',
+    styleUrl: './process-definition-list.component.scss'
 })
 export class ProcessDefinitionListComponent implements OnInit {
-  private readonly store = inject(Store);
-  protected readonly cache = inject(SharedCacheService);
+    private readonly store = inject(Store);
 
-  private readonly listState = this.store.selectSignal(selectProcessDefinitionListState);
+    protected readonly cache =
+        inject(SharedCacheService);
 
-  protected readonly items = computed<ProcessDefinitionListItemResponse[]>(() => this.listState()?.items || []);
-  protected readonly status = computed(() => this.listState()?.status || 'idle');
-  protected readonly pagination = computed(() => this.listState()?.pagination || null);
-  protected readonly filter = computed(() => this.listState()?.filter || {});
-  protected readonly error = computed(() => this.listState()?.error || null);
+    private readonly listState =
+        this.store.selectSignal(
+            selectProcessDefinitionListState
+        );
 
-  protected readonly searchTerm = signal('');
-  protected readonly statusFilter = signal('');
-  protected readonly teamFilter = signal('');
-  protected readonly selectedTags = signal<string[]>([]);
+    protected readonly items =
+        computed<ProcessDefinitionListItemResponse[]>(
+            () => this.listState().items
+        );
 
-  ngOnInit(): void {
-    this.cache.ensureTeams().subscribe();
-    this.cache.ensureTagsMaster().subscribe();
-    this.load();
-  }
+    protected readonly status =
+        computed(() => this.listState().status);
 
-  protected load(): void {
-    this.store.dispatch(ProcessDefinitionListActions.loadList({
-      filter: {
-        page: this.filter().page ?? 1,
-        pageSize: this.filter().pageSize ?? 20,
-        search: this.searchTerm() || undefined,
-        status: this.statusFilter() || undefined,
-        teamId: this.teamFilter() || undefined,
-        tags: this.selectedTags().length > 0 ? this.selectedTags() : undefined,
-        sortBy: 'createdAt',
-        sortDir: 'desc'
-      }
-    }));
-  }
+    protected readonly pagination =
+        computed(() => this.listState().pagination);
 
-  protected onTagToggle(tagName: string): void {
-    this.selectedTags.update(curr =>
-      curr.includes(tagName) ? curr.filter(t => t !== tagName) : [...curr, tagName]
-    );
-    this.store.dispatch(ProcessDefinitionListActions.setFilter({
-      filter: { tags: this.selectedTags(), page: 1 }
-    }));
-    this.load();
-  }
+    protected readonly filter =
+        computed(() => this.listState().filter);
 
-  protected onClearTags(): void {
-    this.selectedTags.set([]);
-    this.store.dispatch(ProcessDefinitionListActions.setFilter({
-      filter: { tags: undefined, page: 1 }
-    }));
-    this.load();
-  }
+    protected readonly error =
+        computed(() => this.listState().error);
 
-  protected onSearch(): void {
-    this.store.dispatch(ProcessDefinitionListActions.setFilter({
-      filter: { page: 1 }
-    }));
-    this.load();
-  }
+    protected readonly searchTerm = signal('');
+    protected readonly statusFilter =
+        signal<ProcessDefinitionStatus | ''>('');
 
-  protected onStatusChange(value: string): void {
-    this.statusFilter.set(value);
-    this.store.dispatch(ProcessDefinitionListActions.setFilter({ filter: { status: value || undefined, page: 1 } }));
-    this.load();
-  }
+    protected readonly teamFilter = signal('');
+    protected readonly selectedTags = signal<string[]>([]);
 
-  protected onTeamChange(value: string): void {
-    this.teamFilter.set(value);
-    this.store.dispatch(ProcessDefinitionListActions.setFilter({ filter: { teamId: value || undefined, page: 1 } }));
-    this.load();
-  }
+    ngOnInit(): void {
+        const current = this.filter();
 
-  protected onPageChange(page: number): void {
-    this.store.dispatch(ProcessDefinitionListActions.setPage({ page }));
-    this.load();
-  }
+        this.searchTerm.set(current.search ?? '');
+        this.statusFilter.set(current.status ?? '');
+        this.teamFilter.set(current.ownerTeamId ?? '');
+        this.selectedTags.set([...(current.tags ?? [])]);
 
-  protected onRefresh(): void {
-    this.store.dispatch(ProcessDefinitionListActions.refresh());
-    this.load();
-  }
+        this.cache.ensureTeams().subscribe();
+        this.cache.ensureTagsMaster().subscribe();
+
+        this.load({
+            ...current,
+            page: 1,
+        });
+    }
+
+    protected onSearch(): void {
+        this.load({
+            ...this.filter(),
+            page: 1,
+            search: this.normalizeText(
+                this.searchTerm()
+            ),
+            status: this.statusFilter() || undefined,
+            ownerTeamId:
+                this.teamFilter() || undefined,
+            tags: [...this.selectedTags()],
+        });
+    }
+
+    protected onStatusChange(
+        value: ProcessDefinitionStatus | ''
+    ): void {
+        this.statusFilter.set(value);
+        this.onSearch();
+    }
+
+    protected onTeamChange(value: string): void {
+        this.teamFilter.set(value);
+        this.onSearch();
+    }
+
+    protected onTagToggle(tag: string): void {
+        const normalized = tag.trim().toLowerCase();
+
+        this.selectedTags.update((current) =>
+            current.includes(normalized)
+                ? current.filter(
+                    (item) => item !== normalized
+                )
+                : [...current, normalized]
+        );
+
+        this.onSearch();
+    }
+
+    protected onClearTags(): void {
+        this.selectedTags.set([]);
+        this.onSearch();
+    }
+
+    protected onPageChange(page: number): void {
+        const pagination = this.pagination();
+        const totalPages = pagination?.totalPages;
+
+        if (
+            page < 1 ||
+            (
+                totalPages !== undefined &&
+                page > totalPages
+            )
+        ) {
+            return;
+        }
+
+        this.load({
+            ...this.filter(),
+            page,
+        });
+    }
+
+    protected onPageSizeChange(
+        pageSize: number
+    ): void {
+        this.load({
+            ...this.filter(),
+            page: 1,
+            pageSize,
+        });
+    }
+
+    protected onSort(
+        sortBy: ProcessDefinitionSortField
+    ): void {
+        const current = this.filter();
+
+        const sortDir =
+            current.sortBy === sortBy &&
+                current.sortDir === 'asc'
+                ? 'desc'
+                : 'asc';
+
+        this.load({
+            ...current,
+            page: 1,
+            sortBy,
+            sortDir,
+        });
+    }
+
+    protected onRefresh(): void {
+        this.store.dispatch(
+            ProcessDefinitionListActions.refresh()
+        );
+    }
+
+    protected onClearFilters(): void {
+        this.searchTerm.set('');
+        this.statusFilter.set('');
+        this.teamFilter.set('');
+        this.selectedTags.set([]);
+
+        this.load({
+            page: 1,
+            pageSize: this.filter().pageSize,
+            sortBy: 'createdAt',
+            sortDir: 'desc',
+        });
+    }
+
+    private load(
+        filter: ProcessDefinitionListQuery
+    ): void {
+        this.store.dispatch(
+            ProcessDefinitionListActions.loadList({
+                filter,
+            })
+        );
+    }
+
+    private normalizeText(
+        value: string
+    ): string | undefined {
+        const normalized = value.trim();
+        return normalized || undefined;
+    }
 }
 </file>
 
 <file path="src/app/features/process-definition/process-definition-list/store/process-definition-list.action.ts">
+import { createActionGroup, emptyProps, props } from '@ngrx/store';
 import { ApplicationError } from '../../../../core/http/http-error.util';
 import { Pagination } from '../../../../share/contracts/http';
-﻿import { createActionGroup, emptyProps, props } from '@ngrx/store';
 import { ProcessDefinitionListItemResponse } from '../../models';
-
-export interface ProcessDefinitionListFilter {
-  page?: number;
-  pageSize?: number;
-  status?: string;
-  teamId?: string;
-  search?: string;
-  tags?: string[];
-  sortBy?: string;
-  sortDir?: 'asc' | 'desc';
-}
+import {
+    ProcessDefinitionListQuery,
+    ProcessDefinitionSortDirection,
+    ProcessDefinitionSortField,
+} from '../types/process-definition-list.interface';
 
 export const ProcessDefinitionListActions = createActionGroup({
-  source: 'ProcessDefinitionList',
+    source: 'Process Definition List',
   events: {
-    // --- Load Danh sách (US-002) ---
-    'Load List': props<{ filter: ProcessDefinitionListFilter }>(),
-    'Load List Success': props<{ items: Array<ProcessDefinitionListItemResponse>; pagination: Pagination | null }>(),
-    'Load List Failure': props<{ error: ApplicationError }>(),
+      'Load List': props<{
+          filter: ProcessDefinitionListQuery;
+      }>(),
 
-    // --- Bộ lọc và phân trang ---
-    'Set Filter': props<{ filter: Partial<ProcessDefinitionListFilter> }>(),
+      'Load List Success': props<{
+          items: ProcessDefinitionListItemResponse[];
+          pagination: Pagination | null;
+      }>(),
+
+      'Load List Failure': props<{
+          error: ApplicationError;
+      }>(),
+
+      'Set Filter': props<{
+          filter: Partial<ProcessDefinitionListQuery>;
+      }>(),
+
     'Clear Filter': emptyProps(),
-    'Set Page': props<{ page: number }>(),
-    'Set Page Size': props<{ pageSize: number }>(),
-    'Set Search': props<{ search: string }>(),
-    'Set Sort': props<{ sortBy: string; sortDir: 'asc' | 'desc' }>(),
 
-    // --- Refresh & Reset ---
+      'Set Page': props<{
+          page: number;
+      }>(),
+
+      'Set Page Size': props<{
+          pageSize: number;
+      }>(),
+
+      'Set Search': props<{
+          search?: string;
+      }>(),
+
+      'Set Sort': props<{
+          sortBy: ProcessDefinitionSortField;
+          sortDir: ProcessDefinitionSortDirection;
+      }>(),
+
     'Refresh': emptyProps(),
+
     'Reset': emptyProps(),
   },
 });
 </file>
 
 <file path="src/app/features/process-definition/process-definition-list/store/process-definition-list.effect.ts">
-import { normalizeApiError } from '../../../../core/http/http-error.util';
-﻿import { inject, Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
 import { of } from 'rxjs';
-import { catchError, map, switchMap, withLatestFrom } from 'rxjs/operators';
-import { ProcessDefinitionListActions } from './process-definition-list.action';
+import {
+    catchError,
+    map,
+    switchMap,
+    withLatestFrom,
+} from 'rxjs/operators';
+
+import { EnvContextService } from '../../../../core/context/env-context.service';
+import { normalizeApiError } from '../../../../core/http/http-error.util';
 import { ProcessDefinitionService } from '../../services/process-definition.service';
 import { ProcessDefinitionListState } from '../types/process-definition-list.state';
-import { EnvContextService } from '../../../../core/context/env-context.service';
+import { ProcessDefinitionListActions } from './process-definition-list.action';
+import { selectProcessDefinitionListState } from './process-definition-list.reducer';
 
 @Injectable()
 export class ProcessDefinitionListEffects {
@@ -12910,178 +13695,246 @@ export class ProcessDefinitionListEffects {
   private readonly store = inject(Store);
   private readonly env = inject(EnvContextService);
 
-  loadList$ = createEffect(() =>
+    readonly loadList$ = createEffect(() =>
     this.actions$.pipe(
       ofType(ProcessDefinitionListActions.loadList),
       switchMap(({ filter }) =>
-        this.api.processDefinitionList(
-          this.env.current(),
-          filter.page ?? 1,
-          filter.pageSize ?? 20,
-          filter.status,
-          filter.teamId,
-          filter.search,
-          filter.tags,
-          filter.sortBy ?? 'createdAt',
-          filter.sortDir ?? 'desc',
-          'body',
-          false,
-          { httpHeaderAccept: 'application/json' as any }
-        ).pipe(
-          map((response) => ProcessDefinitionListActions.loadListSuccess({
-                items: response.data ?? [],
-                pagination: response.pagination ?? null,
-              })),
-          catchError((error) => of(ProcessDefinitionListActions.loadListFailure({ error:normalizeApiError(error)}))),
-        ),
-      ),
-    ),
+          this.api
+              .processDefinitionList(
+                  this.env.current(),
+              filter
+          )
+              .pipe(
+                  map((response) =>
+                      ProcessDefinitionListActions.loadListSuccess({
+                          items: response.data ?? [],
+                          pagination: response.pagination ?? null,
+                      })
+                  ),
+              catchError((error) =>
+                  of(
+                      ProcessDefinitionListActions.loadListFailure({
+                          error: normalizeApiError(error),
+                      })
+                  )
+              )
+          )
+      )
+    )
   );
 
-  refresh$ = createEffect(() =>
+    readonly refresh$ = createEffect(() =>
     this.actions$.pipe(
       ofType(ProcessDefinitionListActions.refresh),
-      withLatestFrom(this.store.select((s: any) => s.processDefinitionList as ProcessDefinitionListState)),
-      map(([_, state]) => ProcessDefinitionListActions.loadList({ filter: state.filter })),
-    ),
+        withLatestFrom(
+            this.store.select(selectProcessDefinitionListState)
+        ),
+        map(([, state]: [unknown, ProcessDefinitionListState]) =>
+            ProcessDefinitionListActions.loadList({
+                filter: state.filter,
+            })
+        )
+    )
   );
 }
 </file>
 
 <file path="src/app/features/process-definition/process-definition-list/store/process-definition-list.reducer.ts">
-import { createFeatureSelector } from '@ngrx/store';
-import { createReducer, on } from '@ngrx/store';
-import { ProcessDefinitionListState, initialProcessDefinitionListState } from '../types/process-definition-list.state';
+import {
+    createFeatureSelector,
+    createReducer,
+    on,
+} from '@ngrx/store';
+
+import {
+    initialProcessDefinitionListState,
+    ProcessDefinitionListState,
+} from '../types/process-definition-list.state';
+
 import { ProcessDefinitionListActions } from './process-definition-list.action';
 
 export const processDefinitionListReducer = createReducer(
   initialProcessDefinitionListState,
 
-  on(ProcessDefinitionListActions.loadList, (state, { filter }) => ({
-    ...state,
-    status: 'loading' as const,
-    error: null,
-    filter: { ...state.filter, ...filter },
-  })),
+    on(
+        ProcessDefinitionListActions.loadList,
+        (state, { filter }): ProcessDefinitionListState => ({
+            ...state,
+        status: 'loading',
+        error: null,
+          filter,
+      })
+  ),
 
-    on(ProcessDefinitionListActions.loadListSuccess, (state, { items, pagination }) => ({
-    ...state,
-    status: 'succeeded' as const,
-      items: items,
-      pagination: pagination,
-  })), 
+    on(
+        ProcessDefinitionListActions.loadListSuccess,
+        (state, { items, pagination }): ProcessDefinitionListState => ({
+            ...state,
+          status: 'succeeded',
+          items,
+          pagination,
+          error: null,
+      })
+  ),
 
-  on(ProcessDefinitionListActions.loadListFailure, (state, { error }) => ({
-    ...state,
-    status: 'failed' as const,
-    error,
-  })),
+    on(
+        ProcessDefinitionListActions.loadListFailure,
+        (state, { error }): ProcessDefinitionListState => ({
+            ...state,
+        status: 'failed',
+        error,
+      })
+  ),
 
-  on(ProcessDefinitionListActions.setFilter, (state, { filter }) => ({
-    ...state,
-    filter: { ...state.filter, ...filter, page: filter.page ?? 1 },
-  })),
+    on(
+        ProcessDefinitionListActions.setFilter,
+        (state, { filter }): ProcessDefinitionListState => ({
+            ...state,
+          filter: {
+              ...state.filter,
+              ...filter,
+              page: 1,
+          },
+      })
+  ),
 
-  on(ProcessDefinitionListActions.clearFilter, (state) => ({
-    ...state,
-    filter: initialProcessDefinitionListState.filter,
-  })),
+    on(
+        ProcessDefinitionListActions.clearFilter,
+        (state): ProcessDefinitionListState => ({
+            ...state,
+          filter: {
+              ...initialProcessDefinitionListState.filter,
+          },
+      })
+  ),
 
-  on(ProcessDefinitionListActions.setPage, (state, { page }) => ({
-    ...state,
-    filter: { ...state.filter, page },
-  })),
+    on(
+        ProcessDefinitionListActions.setPage,
+        (state, { page }): ProcessDefinitionListState => ({
+            ...state,
+          filter: {
+              ...state.filter,
+              page,
+          },
+      })
+  ),
 
-  on(ProcessDefinitionListActions.setPageSize, (state, { pageSize }) => ({
-    ...state,
-    filter: { ...state.filter, pageSize, page: 1 },
-  })),
+    on(
+        ProcessDefinitionListActions.setPageSize,
+        (state, { pageSize }): ProcessDefinitionListState => ({
+            ...state,
+          filter: {
+              ...state.filter,
+              pageSize,
+              page: 1,
+          },
+      })
+  ),
 
-  on(ProcessDefinitionListActions.setSearch, (state, { search }) => ({
-    ...state,
-    filter: { ...state.filter, search, page: 1 },
-  })),
+    on(
+        ProcessDefinitionListActions.setSearch,
+        (state, { search }): ProcessDefinitionListState => ({
+            ...state,
+          filter: {
+              ...state.filter,
+              search,
+              page: 1,
+          },
+      })
+  ),
 
-  on(ProcessDefinitionListActions.setSort, (state, { sortBy, sortDir }) => ({
-    ...state,
-    filter: { ...state.filter, sortBy, sortDir },
-  })),
+    on(
+        ProcessDefinitionListActions.setSort,
+        (state, { sortBy, sortDir }): ProcessDefinitionListState => ({
+            ...state,
+          filter: {
+              ...state.filter,
+              sortBy,
+              sortDir,
+              page: 1,
+          },
+      })
+  ),
 
-  on(ProcessDefinitionListActions.refresh, (state) => ({
-    ...state,
-    status: 'loading' as const,
-  })),
+    on(
+        ProcessDefinitionListActions.refresh,
+        (state): ProcessDefinitionListState => ({
+            ...state,
+          status: 'loading',
+          error: null,
+      })
+  ),
 
-  on(ProcessDefinitionListActions.reset, () => ({
-    ...initialProcessDefinitionListState,
-  })),
+    on(
+        ProcessDefinitionListActions.reset,
+        (): ProcessDefinitionListState => ({
+            ...initialProcessDefinitionListState,
+          filter: {
+              ...initialProcessDefinitionListState.filter,
+          },
+      })
+  )
 );
 
-export const selectProcessDefinitionListState = createFeatureSelector<ProcessDefinitionListState>('processDefinitionList');
+export const selectProcessDefinitionListState =
+    createFeatureSelector<ProcessDefinitionListState>(
+        'processDefinitionList'
+    );
 </file>
 
 <file path="src/app/features/process-definition/process-definition-list/types/process-definition-list.interface.ts">
-export const PROCESS_DEFINITION_STATUSES = [
-    'active',
-    'suspended',
-    'archived',
-] as const;
-
-export type ProcessDefinitionStatusFilter =
-    (typeof PROCESS_DEFINITION_STATUSES)[number];
-
-export const PROCESS_DEFINITION_SORT_FIELDS = [
-    'name',
-    'status',
-    'latestVersion',
-    'createdAt',
-    'updatedAt',
-] as const;
+import { ProcessDefinitionStatus } from '../../models';
 
 export type ProcessDefinitionSortField =
-    (typeof PROCESS_DEFINITION_SORT_FIELDS)[number];
+    | 'name'
+    | 'status'
+    | 'latestVersion'
+    | 'createdAt'
+    | 'updatedAt';
 
 export type ProcessDefinitionSortDirection =
     | 'asc'
     | 'desc';
 
-/**
- * Query contract gửi tới:
- * GET /api/v1/process-definitions
- */
 export interface ProcessDefinitionListQuery {
-    readonly page?: number;
-    readonly pageSize?: number;
-    readonly search?: string;
-    readonly status?: ProcessDefinitionStatusFilter;
-    readonly ownerTeamId?: string;
-    readonly tags?: readonly string[];
-    readonly sortBy?: ProcessDefinitionSortField;
-    readonly sortDir?: ProcessDefinitionSortDirection;
+    page: number;
+    pageSize: number;
+    search?: string;
+    status?: ProcessDefinitionStatus;
+    ownerTeamId?: string;
+    tags?: string[];
+    sortBy: ProcessDefinitionSortField;
+    sortDir: ProcessDefinitionSortDirection;
 }
 </file>
 
 <file path="src/app/features/process-definition/process-definition-list/types/process-definition-list.state.ts">
-import { OperationStatus } from '../../../../share/state/operation-status';
 import { ApplicationError } from '../../../../core/http/http-error.util';
-﻿import { ProcessDefinitionListItemResponse } from '../../models';
-import {Pagination} from '../../../../share/contracts/http';
-import { ProcessDefinitionListFilter } from '../store/process-definition-list.action';
+import { Pagination } from '../../../../share/contracts/http';
+import { OperationStatus } from '../../../../share/state/operation-status';
+import { ProcessDefinitionListItemResponse } from '../../models';
+import { ProcessDefinitionListQuery } from './process-definition-list.interface';
 
 export interface ProcessDefinitionListState {
-  status: OperationStatus;
+    status: OperationStatus;
   items: ProcessDefinitionListItemResponse[];
   pagination: Pagination | null;
-  filter: ProcessDefinitionListFilter;
-  error: ApplicationError | null;
+    filter: ProcessDefinitionListQuery;
+    error: ApplicationError | null;
 }
 
-export const initialProcessDefinitionListState: ProcessDefinitionListState = {
-  status: 'idle',
-  items: [],
-  pagination: null,
-  filter: { page: 1, pageSize: 20, sortBy: 'createdAt', sortDir: 'desc' },
-  error: null,
+export const initialProcessDefinitionListState:
+    ProcessDefinitionListState = {
+    status: 'idle',
+    items: [],
+    pagination: null,
+    filter: {
+        page: 1,
+        pageSize: 20,
+        sortBy: 'createdAt',
+        sortDir: 'desc',
+    },
+    error: null,
 };
 </file>
 
@@ -13091,245 +13944,257 @@ import { inject, Injectable } from '@angular/core';
 import { TypedHttpClient } from '../../../core/http/typed-http-client.service';
 import { BackgroundJobResponse } from '../../background-job/public-api';
 import { ArchiveProcessDefinitionRequest, ChangeOwnerRequest, DeployProcessDefinitionRequest, MigratePreflightRequest, MigrateProcessDefinitionRequest, SuspendProcessDefinitionRequest, UnarchiveProcessDefinitionRequest, UpdateMetadataRequest, ProcessDefinitionLookupResponse, ReferencedTopicResponse, MigratePreflightResponse, ProcessDefinitionDetailResponse, ProcessDefinitionExistsResponse, ProcessDefinitionResponse, ProcessDefinitionVersionResponse, ValidateBpmnResponse, VersionDiffResponse, ProcessDefinitionListItemResponse, TagsMasterResponse } from '../models';
+import { ProcessDefinitionListQuery } from '../process-definition-list/types/process-definition-list.interface';
 
 @Injectable({ providedIn: 'root' })
 export class ProcessDefinitionService {
-  private readonly http = inject(TypedHttpClient);
-  private readonly root = '/api/v1/process-definitions';
+    private readonly http = inject(TypedHttpClient);
+    private readonly root = '/api/v1/process-definitions';
 
-  private opts(
-    environment: string,
-    params?: Record<string, string | number | boolean | string[] | undefined>
-  ) {
-    return { environment, params };
-  }
+    private opts(
+        environment: string,
+        params?: Record<string, string | number | boolean | string[] | undefined>
+    ) {
+        return { environment, params };
+    }
 
-  processDefinitionActivate(env: string, id: string, ..._: unknown[]) {
-    return this.http.postJson<ApiResponse<ProcessDefinitionResponse>>(
-      `${this.root}/${encodeURIComponent(id)}/activate`,
-      {},
-      this.opts(env)
-    );
-  }
+    processDefinitionActivate(env: string, id: string, ..._: unknown[]) {
+        return this.http.postJson<ApiResponse<ProcessDefinitionResponse>>(
+            `${this.root}/${encodeURIComponent(id)}/activate`,
+            {},
+            this.opts(env)
+        );
+    }
 
-  processDefinitionArchive(
-    env: string,
-    id: string,
-    body: ArchiveProcessDefinitionRequest,
-    ..._: unknown[]
-  ) {
-    return this.http.postJson<
-      ApiResponse<ProcessDefinitionResponse>,
-      ArchiveProcessDefinitionRequest
-    >(`${this.root}/${encodeURIComponent(id)}/archive`, body, this.opts(env));
-  }
+    processDefinitionArchive(
+        env: string,
+        id: string,
+        body: ArchiveProcessDefinitionRequest,
+        ..._: unknown[]
+    ) {
+        return this.http.postJson<
+            ApiResponse<ProcessDefinitionResponse>,
+            ArchiveProcessDefinitionRequest
+        >(`${this.root}/${encodeURIComponent(id)}/archive`, body, this.opts(env));
+    }
 
-  processDefinitionChangeOwner(
-    env: string,
-    id: string,
-    body: ChangeOwnerRequest,
-    ..._: unknown[]
-  ) {
-    return this.http.putJson<
-      ApiResponse<ProcessDefinitionResponse>,
-      ChangeOwnerRequest
-    >(`${this.root}/${encodeURIComponent(id)}/owner`, body, this.opts(env));
-  }
+    processDefinitionChangeOwner(
+        env: string,
+        id: string,
+        body: ChangeOwnerRequest,
+        ..._: unknown[]
+    ) {
+        return this.http.putJson<
+            ApiResponse<ProcessDefinitionResponse>,
+            ChangeOwnerRequest
+        >(`${this.root}/${encodeURIComponent(id)}/owner`, body, this.opts(env));
+    }
 
-  processDefinitionCheckProcessKeyExists(
-    env: string,
-    processKey: string,
-    ..._: unknown[]
-  ) {
-    return this.http.getJson<ApiResponse<ProcessDefinitionExistsResponse>>(
-      '/api/v1/exists',
-      this.opts(env, { processKey })
-    );
-  }
+    processDefinitionCheckProcessKeyExists(
+        env: string,
+        processKey: string,
+        ..._: unknown[]
+    ) {
+        return this.http.getJson<ApiResponse<ProcessDefinitionExistsResponse>>(
+            '/api/v1/exists',
+            this.opts(env, { processKey })
+        );
+    }
 
-  processDefinitionDeploy(
-    env: string,
-    file: Blob,
-    request: DeployProcessDefinitionRequest,
-    ..._: unknown[]
-  ) {
-    const form = new FormData();
-    form.append('file', file);
-    form.append(
-      'request',
-      new Blob([JSON.stringify(request)], { type: 'application/json' })
-    );
-    return this.http.postFormData<ApiResponse<ProcessDefinitionResponse>>(
-      `${this.root}/deploy`,
-      form,
-      this.opts(env)
-    );
-  }
+    processDefinitionDeploy(
+        environment: string,
+        file: Blob,
+        request: DeployProcessDefinitionRequest,
+        ..._: unknown[]
+    ) {
+        const formData = new FormData();
 
-  processDefinitionDiffVersions(
-    env: string,
-    id: string,
-    fromVersion: number,
-    toVersion: number,
-    ..._: unknown[]
-  ) {
-    return this.http.getJson<ApiResponse<VersionDiffResponse>>(
-      `${this.root}/${encodeURIComponent(id)}/versions/diff`,
-      this.opts(env, { fromVersion, toVersion })
-    );
-  }
+        formData.append('file', file);
 
-  processDefinitionGetById(
-    env: string,
-    id: string,
-    includeBpmn?: boolean,
-    includeVersions?: boolean,
-    ..._: unknown[]
-  ) {
-    return this.http.getJson<ApiResponse<ProcessDefinitionDetailResponse>>(
-      `${this.root}/${encodeURIComponent(id)}`,
-      this.opts(env, { includeBpmn, includeVersions })
-    );
-  }
+        formData.append(
+            'request',
+            new Blob(
+                [JSON.stringify(request)],
+                { type: 'application/json' }
+            )
+        );
 
-  processDefinitionGetVersion(
-    env: string,
-    id: string,
-    versionNumber: number,
-    ..._: unknown[]
-  ) {
-    return this.http.getJson<ApiResponse<ProcessDefinitionVersionResponse>>(
-      `${this.root}/${encodeURIComponent(id)}/versions/${versionNumber}`,
-      this.opts(env)
-    );
-  }
+        return this.http.postFormData<
+            ApiResponse<ProcessDefinitionDetailResponse>
+        >(
+            `${this.root}/deploy`,
+            formData,
+            this.opts(environment)
+        );
+    }
 
-  processDefinitionList(
-    env: string,
-    page?: number,
-    pageSize?: number,
-    status?: string,
-    teamId?: string,
-    search?: string,
-    tags?: string[],
-    sortBy?: string,
-    sortDir?: string,
-    ..._: unknown[]
-  ) {
-    return this.http.getJson<PageResponse<ProcessDefinitionListItemResponse>>(
-      this.root,
-      this.opts(env, { page, pageSize, status, teamId, search, tags, sortBy, sortDir })
-    );
-  }
+    processDefinitionDiffVersions(
+        env: string,
+        id: string,
+        fromVersion: number,
+        toVersion: number,
+        ..._: unknown[]
+    ) {
+        return this.http.getJson<ApiResponse<VersionDiffResponse>>(
+            `${this.root}/${encodeURIComponent(id)}/versions/diff`,
+            this.opts(env, { fromVersion, toVersion })
+        );
+    }
 
-  processDefinitionListMasterTags(
-    env: string,
-    page?: number,
-    pageSize?: number,
-    search?: string,
-    ..._: unknown[]
-  ) {
-    return this.http.getJson<PageResponse<TagsMasterResponse>>(
-      '/api/v1/tags-master',
-      this.opts(env, { page, pageSize, search })
-    );
-  }
+    processDefinitionGetById(
+        env: string,
+        id: string,
+        includeBpmn?: boolean,
+        includeVersions?: boolean,
+        ..._: unknown[]
+    ) {
+        return this.http.getJson<ApiResponse<ProcessDefinitionDetailResponse>>(
+            `${this.root}/${encodeURIComponent(id)}`,
+            this.opts(env, { includeBpmn, includeVersions })
+        );
+    }
 
-  processDefinitionListReferencedTopics(env: string, id: string, ..._: unknown[]) {
-    return this.http.getJson<ApiResponse<Array<ReferencedTopicResponse>>>(
-      `${this.root}/${encodeURIComponent(id)}/topics`,
-      this.opts(env)
-    );
-  }
+    processDefinitionGetVersion(
+        env: string,
+        id: string,
+        versionNumber: number,
+        ..._: unknown[]
+    ) {
+        return this.http.getJson<ApiResponse<ProcessDefinitionVersionResponse>>(
+            `${this.root}/${encodeURIComponent(id)}/versions/${versionNumber}`,
+            this.opts(env)
+        );
+    }
 
-  processDefinitionLookupActiveDefinitions(
-    env: string,
-    processKey?: string,
-    ..._: unknown[]
-  ) {
-    return this.http.getJson<ApiResponse<Array<ProcessDefinitionLookupResponse>>>(
-      '/api/v1/lookup',
-      this.opts(env, { processKey })
-    );
-  }
+    processDefinitionList(
+        env: string,
+        query: ProcessDefinitionListQuery
+    ) {
+        return this.http.getJson<
+            PageResponse<ProcessDefinitionListItemResponse>
+        >(
+            this.root,
+            this.opts(env, {
+                page: query.page,
+                pageSize: query.pageSize,
+                search: query.search,
+                status: query.status,
+                ownerTeamId: query.ownerTeamId,
+                tags: query.tags,
+                sortBy: query.sortBy,
+                sortDir: query.sortDir,
+            })
+        );
+    }
 
-  processDefinitionMigrate(
-    env: string,
-    id: string,
-    body: MigrateProcessDefinitionRequest,
-    ..._: unknown[]
-  ) {
-    return this.http.postJson<
-      ApiResponse<BackgroundJobResponse>,
-      MigrateProcessDefinitionRequest
-    >(`${this.root}/${encodeURIComponent(id)}/migrate`, body, this.opts(env));
-  }
+    processDefinitionListMasterTags(
+        env: string,
+        page?: number,
+        pageSize?: number,
+        search?: string,
+        ..._: unknown[]
+    ) {
+        return this.http.getJson<PageResponse<TagsMasterResponse>>(
+            '/api/v1/tags-master',
+            this.opts(env, { page, pageSize, search })
+        );
+    }
 
-  processDefinitionMigratePreflight(
-    env: string,
-    id: string,
-    bpmnFile: Blob,
-    request: MigratePreflightRequest,
-    ..._: unknown[]
-  ) {
-    const form = new FormData();
-    form.append('bpmn_file', bpmnFile);
-    form.append(
-      'request',
-      new Blob([JSON.stringify(request)], { type: 'application/json' })
-    );
-    return this.http.postFormData<ApiResponse<MigratePreflightResponse>>(
-      `${this.root}/${encodeURIComponent(id)}/migrate/preflight`,
-      form,
-      this.opts(env)
-    );
-  }
+    processDefinitionListReferencedTopics(env: string, id: string, ..._: unknown[]) {
+        return this.http.getJson<ApiResponse<Array<ReferencedTopicResponse>>>(
+            `${this.root}/${encodeURIComponent(id)}/topics`,
+            this.opts(env)
+        );
+    }
 
-  processDefinitionSuspend(
-    env: string,
-    id: string,
-    body: SuspendProcessDefinitionRequest,
-    ..._: unknown[]
-  ) {
-    return this.http.postJson<
-      ApiResponse<ProcessDefinitionResponse>,
-      SuspendProcessDefinitionRequest
-    >(`${this.root}/${encodeURIComponent(id)}/suspend`, body, this.opts(env));
-  }
+    processDefinitionLookupActiveDefinitions(
+        env: string,
+        processKey?: string,
+        ..._: unknown[]
+    ) {
+        return this.http.getJson<ApiResponse<Array<ProcessDefinitionLookupResponse>>>(
+            '/api/v1/lookup',
+            this.opts(env, { processKey })
+        );
+    }
 
-  processDefinitionUnarchive(
-    env: string,
-    id: string,
-    body: UnarchiveProcessDefinitionRequest,
-    ..._: unknown[]
-  ) {
-    return this.http.postJson<
-      ApiResponse<ProcessDefinitionResponse>,
-      UnarchiveProcessDefinitionRequest
-    >(`${this.root}/${encodeURIComponent(id)}/unarchive`, body, this.opts(env));
-  }
+    processDefinitionMigrate(
+        env: string,
+        id: string,
+        body: MigrateProcessDefinitionRequest,
+        ..._: unknown[]
+    ) {
+        return this.http.postJson<
+            ApiResponse<BackgroundJobResponse>,
+            MigrateProcessDefinitionRequest
+        >(`${this.root}/${encodeURIComponent(id)}/migrate`, body, this.opts(env));
+    }
 
-  processDefinitionUpdateMetadata(
-    env: string,
-    id: string,
-    body: UpdateMetadataRequest,
-    ..._: unknown[]
-  ) {
-    return this.http.putJson<
-      ApiResponse<ProcessDefinitionResponse>,
-      UpdateMetadataRequest
-    >(`${this.root}/${encodeURIComponent(id)}/metadata`, body, this.opts(env));
-  }
+    processDefinitionMigratePreflight(
+        env: string,
+        id: string,
+        bpmnFile: Blob,
+        request: MigratePreflightRequest,
+        ..._: unknown[]
+    ) {
+        const form = new FormData();
+        form.append('bpmn_file', bpmnFile);
+        form.append(
+            'request',
+            new Blob([JSON.stringify(request)], { type: 'application/json' })
+        );
+        return this.http.postFormData<ApiResponse<MigratePreflightResponse>>(
+            `${this.root}/${encodeURIComponent(id)}/migrate/preflight`,
+            form,
+            this.opts(env)
+        );
+    }
 
-  processDefinitionValidate(env: string, file: Blob, ..._: unknown[]) {
-    const form = new FormData();
-    form.append('file', file);
-    return this.http.postFormData<ApiResponse<ValidateBpmnResponse>>(
-      `${this.root}/validate`,
-      form,
-      this.opts(env)
-    );
-  }
+    processDefinitionSuspend(
+        env: string,
+        id: string,
+        body: SuspendProcessDefinitionRequest,
+        ..._: unknown[]
+    ) {
+        return this.http.postJson<
+            ApiResponse<ProcessDefinitionResponse>,
+            SuspendProcessDefinitionRequest
+        >(`${this.root}/${encodeURIComponent(id)}/suspend`, body, this.opts(env));
+    }
+
+    processDefinitionUnarchive(
+        env: string,
+        id: string,
+        body: UnarchiveProcessDefinitionRequest,
+        ..._: unknown[]
+    ) {
+        return this.http.postJson<
+            ApiResponse<ProcessDefinitionResponse>,
+            UnarchiveProcessDefinitionRequest
+        >(`${this.root}/${encodeURIComponent(id)}/unarchive`, body, this.opts(env));
+    }
+
+    processDefinitionUpdateMetadata(
+        env: string,
+        id: string,
+        body: UpdateMetadataRequest,
+        ..._: unknown[]
+    ) {
+        return this.http.putJson<
+            ApiResponse<ProcessDefinitionResponse>,
+            UpdateMetadataRequest
+        >(`${this.root}/${encodeURIComponent(id)}/metadata`, body, this.opts(env));
+    }
+
+    processDefinitionValidate(env: string, file: Blob, ..._: unknown[]) {
+        const form = new FormData();
+        form.append('file', file);
+        return this.http.postFormData<ApiResponse<ValidateBpmnResponse>>(
+            `${this.root}/validate`,
+            form,
+            this.opts(env)
+        );
+    }
 }
 </file>
 
@@ -25730,343 +26595,354 @@ describe('ServiceDetailComponent', () => {
 <file path="src/app/features/service/service-detail/component/service-detail.component.ts">
 import { selectServiceDetailState } from '../store/service-detail.reducer';
 
-﻿import { Component, OnInit, OnDestroy, signal, computed, inject, effect } from '@angular/core'; import { CommonModule } from '@angular/common'; import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms'; import { ActivatedRoute, Router, RouterLink } from '@angular/router'; import { Store } from '@ngrx/store'; import { Subject } from 'rxjs'; import { finalize, takeUntil } from 'rxjs/operators';  import { ServiceDetailActions } from '../store/service-detail.action'; import { TopicService } from '../../../topic/services/topic.service';
+import { Component, OnInit, OnDestroy, signal, computed, inject, effect } from '@angular/core'; import { CommonModule } from '@angular/common'; import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms'; import { ActivatedRoute, Router, RouterLink } from '@angular/router'; import { Store } from '@ngrx/store'; import { Subject } from 'rxjs'; import { finalize, takeUntil } from 'rxjs/operators'; import { ServiceDetailActions } from '../store/service-detail.action'; import { TopicService } from '../../../topic/services/topic.service';
 import { ProcessDefinitionService } from '../../../process-definition/services/process-definition.service';
 import { EnvContextService } from '../../../../core/context/env-context.service';
 import { DateRelativePipe } from '../../../../share/pipes/date-relative.pipe';
 import { WorkerTableComponent } from '../../share/ui/worker-table/worker-table.component';
+import { ProcessDefinitionListQuery } from '../../../process-definition/process-definition-list/types/process-definition-list.interface';
+
 type ActiveTab = 'topics' | 'processes' | 'workers' | 'jobs' | 'health-checks';
 
 @Component({
-  selector: 'app-service-detail',
-  standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    RouterLink,
-    DateRelativePipe,
-    WorkerTableComponent
-  ],
-  templateUrl: './service-detail.component.html',
-  styleUrl: './service-detail.component.scss'
+    selector: 'app-service-detail',
+    standalone: true,
+    imports: [
+        CommonModule,
+        ReactiveFormsModule,
+        RouterLink,
+        DateRelativePipe,
+        WorkerTableComponent
+    ],
+    templateUrl: './service-detail.component.html',
+    styleUrl: './service-detail.component.scss'
 })
 export class ServiceDetailComponent implements OnInit, OnDestroy {
-  private readonly store = inject(Store);
-  private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
-  private readonly fb = inject(FormBuilder);
-  private readonly topicService = inject(TopicService);
-  private readonly processService = inject(ProcessDefinitionService);
-  protected readonly env = inject(EnvContextService);
-  private readonly destroy$ = new Subject<void>();
+    private readonly store = inject(Store);
+    private readonly route = inject(ActivatedRoute);
+    private readonly router = inject(Router);
+    private readonly fb = inject(FormBuilder);
+    private readonly topicService = inject(TopicService);
+    private readonly processService = inject(ProcessDefinitionService);
+    protected readonly env = inject(EnvContextService);
+    private readonly destroy$ = new Subject<void>();
 
-  protected serviceId!: string;
+    protected serviceId!: string;
 
-  protected readonly activeTab = signal<ActiveTab>('topics');
-  protected readonly showConfigModal = signal(false);
-  protected readonly showIssueCredModal = signal(false);
-  protected readonly showSecretModal = signal(false);
-  protected readonly showSuspendModal = signal(false);
-  protected readonly showUnregisterModal = signal(false);
-  protected readonly isSecretCopied = signal(false);
-  protected readonly showRevokeCredModal = signal(false);
-  protected readonly revokingCredId = signal<string | null>(null);
+    protected readonly activeTab = signal<ActiveTab>('topics');
+    protected readonly showConfigModal = signal(false);
+    protected readonly showIssueCredModal = signal(false);
+    protected readonly showSecretModal = signal(false);
+    protected readonly showSuspendModal = signal(false);
+    protected readonly showUnregisterModal = signal(false);
+    protected readonly isSecretCopied = signal(false);
+    protected readonly showRevokeCredModal = signal(false);
+    protected readonly revokingCredId = signal<string | null>(null);
 
-  protected readonly configForm: FormGroup;
-  protected readonly issueCredForm: FormGroup;
-  protected readonly suspendForm: FormGroup;
-  protected readonly unregisterForm: FormGroup;
-  protected readonly revokeCredForm: FormGroup;
+    protected readonly configForm: FormGroup;
+    protected readonly issueCredForm: FormGroup;
+    protected readonly suspendForm: FormGroup;
+    protected readonly unregisterForm: FormGroup;
+    protected readonly revokeCredForm: FormGroup;
 
-  protected readonly allTopics = signal<any[]>([]);
-  protected readonly allProcesses = signal<any[]>([]);
-  protected readonly selectedTopicIds = signal<Set<string>>(new Set());
-  protected readonly selectedProcessIds = signal<Set<string>>(new Set());
-  protected readonly topicsLoading = signal(false);
-  protected readonly processesLoading = signal(false);
+    protected readonly allTopics = signal<any[]>([]);
+    protected readonly allProcesses = signal<any[]>([]);
+    protected readonly selectedTopicIds = signal<Set<string>>(new Set());
+    protected readonly selectedProcessIds = signal<Set<string>>(new Set());
+    protected readonly topicsLoading = signal(false);
+    protected readonly processesLoading = signal(false);
 
-  private readonly state = this.store.selectSignal(selectServiceDetailState);
+    private readonly state = this.store.selectSignal(selectServiceDetailState);
 
-  protected readonly detail = computed(() => this.state()?.detail || null);
-  protected readonly status = computed(() => this.state()?.status || 'idle');
-  protected readonly actionStatus = computed(() => this.state()?.actionStatus || 'idle');
-  protected readonly actionError = computed(() => this.state()?.actionError || null);
-  protected readonly credential = computed(() => this.state()?.credential || null);
-  protected readonly healthCheckResult = computed(() => this.state()?.healthCheckResult || null);
+    protected readonly detail = computed(() => this.state()?.detail || null);
+    protected readonly status = computed(() => this.state()?.status || 'idle');
+    protected readonly actionStatus = computed(() => this.state()?.actionStatus || 'idle');
+    protected readonly actionError = computed(() => this.state()?.actionError || null);
+    protected readonly credential = computed(() => this.state()?.credential || null);
+    protected readonly healthCheckResult = computed(() => this.state()?.healthCheckResult || null);
 
-  protected readonly activeWorkers = computed(() => this.state()?.activeWorkers || []);
-  protected readonly lockedJobs = computed(() => this.state()?.lockedJobs || []);
-  protected readonly healthCheckHistory = computed(() => this.state()?.healthCheckHistory || []);
+    protected readonly activeWorkers = computed(() => this.state()?.activeWorkers || []);
+    protected readonly lockedJobs = computed(() => this.state()?.lockedJobs || []);
+    protected readonly healthCheckHistory = computed(() => this.state()?.healthCheckHistory || []);
 
-  protected readonly workersLoading = computed(() =>
-    this.state()?.workersStatus === 'loading'
-  );
-  protected readonly workersError = computed(() =>
-    this.state()?.workersError || null
-  );
-
-  protected readonly isLastCredential = computed(() =>
-    ((this.detail() as any)?.credentials?.length ?? 0) === 1
-  );
-
-  protected readonly hasLockedJobs = computed(() =>
-    (this.lockedJobs()?.length ?? 0) > 0
-  );
-
-  constructor() {
-    this.configForm = this.fb.group({
-      displayName: ['', Validators.required],
-      description: [''],
-      communicationMode: ['', Validators.required],
-      maxConcurrentTasks: [10, Validators.required],
-      maxTasksPerSecond: [5.0, Validators.required]
-    });
-
-    this.issueCredForm = this.fb.group({
-      credentialType: ['api_key', Validators.required],
-      expiresInDays: [90, [Validators.required, Validators.min(1)]],
-      revokeExisting: [true]
-    });
-
-    this.suspendForm = this.fb.group({
-      reason: ['', [Validators.required, Validators.minLength(10)]],
-      confirm: [false, Validators.requiredTrue]
-    });
-
-    this.unregisterForm = this.fb.group({
-      confirmId: ['', Validators.required],
-      reason: ['', [Validators.required, Validators.minLength(10)]],
-      confirm: [false, Validators.requiredTrue]
-    });
-
-    this.revokeCredForm = this.fb.group({
-      reason: ['', [Validators.required, Validators.minLength(10)]],
-      confirm: [false, Validators.requiredTrue]
-    });
-
-    // Effect 1: Sync config form khi detail load xong
-    effect(() => {
-      const d = this.detail();
-      if (d) {
-        this.configForm.patchValue({
-          displayName: (d as any).displayName,
-          description: (d as any).description,
-          communicationMode: (d as any).communicationMode,
-          maxConcurrentTasks: (d as any).maxConcurrentTasks,
-          maxTasksPerSecond: (d as any).maxTasksPerSecond
-        }, { emitEvent: false });
-
-        if ((d as any).permittedTopics) {
-          const ids = new Set<string>((d as any).permittedTopics.map((pt: any) => pt.topicId));
-          this.selectedTopicIds.set(ids);
-        }
-        if ((d as any).permittedProcesses) {
-          const ids = new Set<string>((d as any).permittedProcesses.map((pp: any) => pp.processDefinitionId));
-          this.selectedProcessIds.set(ids);
-        }
-      }
-    }, { allowSignalWrites: true });
-
-    // Effect 2: Auto show secret dialog khi có credential mới
-    effect(() => {
-      if (this.credential()) {
-        this.isSecretCopied.set(false);
-        this.showSecretModal.set(true);
-      }
-    }, { allowSignalWrites: true });
-
-    // Effect 3: Đóng modals khi action succeeded
-    effect(() => {
-      if (this.actionStatus() === 'succeeded') {
-        this.showConfigModal.set(false);
-        this.showIssueCredModal.set(false);
-        this.showSuspendModal.set(false);
-        this.showUnregisterModal.set(false);
-        this.showRevokeCredModal.set(false);
-      }
-    }, { allowSignalWrites: true });
-
-    // Effect 4: Auto-load workers khi user click vào tab Workers
-    effect(() => {
-      const tab = this.activeTab();
-      if (tab === 'workers' && this.serviceId) {
-        this.store.dispatch(
-          ServiceDetailActions.loadWorkersForService({ serviceId: this.serviceId })
-        );
-      }
-    });
-  }
-
-  ngOnInit(): void {
-    this.serviceId = this.route.snapshot.paramMap.get('id') || '';
-    if (this.serviceId) {
-      this.store.dispatch(ServiceDetailActions.loadDetail({ id: this.serviceId }));
-      this.loadAllTopics();
-      this.loadAllProcesses();
-    }
-  }
-
-  ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
-    this.store.dispatch(ServiceDetailActions.reset());
-  }
-
-  private loadAllTopics(): void {
-    this.topicsLoading.set(true);
-    this.topicService.list(1, 1000)
-      .pipe(finalize(() => this.topicsLoading.set(false)), takeUntil(this.destroy$))
-      .subscribe(res => this.allTopics.set(res.data || []));
-  }
-
-  private loadAllProcesses(): void {
-    this.processesLoading.set(true);
-    this.processService.processDefinitionList(this.env.current(), 1, 1000)
-      .pipe(finalize(() => this.processesLoading.set(false)), takeUntil(this.destroy$))
-      .subscribe(res => this.allProcesses.set(res.data || []));
-  }
-
-  protected toggleTopic(id: string): void {
-    this.selectedTopicIds.update(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
-  protected toggleProcess(id: string): void {
-    this.selectedProcessIds.update(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
-  protected onSaveTopicPermissions(): void {
-    this.store.dispatch(ServiceDetailActions.updateTopicPermissions({
-      id: this.serviceId,
-      request: { topicIds: Array.from(this.selectedTopicIds()) }
-    }));
-  }
-
-  protected onSaveProcessPermissions(): void {
-    this.store.dispatch(ServiceDetailActions.updateProcessPermissions({
-      id: this.serviceId,
-      request: { processDefinitionIds: Array.from(this.selectedProcessIds()) }
-    }));
-  }
-
-  protected onHealthCheck(): void {
-    this.store.dispatch(ServiceDetailActions.healthCheck({ id: this.serviceId }));
-  }
-
-  protected onRefreshWorkers(): void {
-    this.store.dispatch(
-      ServiceDetailActions.loadWorkersForService({ serviceId: this.serviceId })
+    protected readonly workersLoading = computed(() =>
+        this.state()?.workersStatus === 'loading'
     );
-  }
+    protected readonly workersError = computed(() =>
+        this.state()?.workersError || null
+    );
 
-  protected onViewJobsForWorker(workerId: string): void {
-    this.router.navigate(['/jobs'], {
-      queryParams: { workerInstanceId: workerId }
-    });
-  }
+    protected readonly isLastCredential = computed(() =>
+        ((this.detail() as any)?.credentials?.length ?? 0) === 1
+    );
 
-  protected openIssueCredModal(): void {
-    this.issueCredForm.reset({ credentialType: 'api_key', expiresInDays: 90, revokeExisting: true });
-    this.showIssueCredModal.set(true);
-  }
+    protected readonly hasLockedJobs = computed(() =>
+        (this.lockedJobs()?.length ?? 0) > 0
+    );
 
-  protected onIssueCredSubmit(): void {
-    if (this.issueCredForm.invalid) return;
-    this.store.dispatch(ServiceDetailActions.issueCredential({
-      id: this.serviceId,
-      request: this.issueCredForm.value
-    }));
-  }
+    constructor() {
+        this.configForm = this.fb.group({
+            displayName: ['', Validators.required],
+            description: [''],
+            communicationMode: ['', Validators.required],
+            maxConcurrentTasks: [10, Validators.required],
+            maxTasksPerSecond: [5.0, Validators.required]
+        });
 
-  protected openRevokeCredModal(credId: string): void {
-    this.revokingCredId.set(credId);
-    this.revokeCredForm.reset({ reason: '', confirm: false });
-    this.showRevokeCredModal.set(true);
-  }
+        this.issueCredForm = this.fb.group({
+            credentialType: ['api_key', Validators.required],
+            expiresInDays: [90, [Validators.required, Validators.min(1)]],
+            revokeExisting: [true]
+        });
 
-  protected onRevokeCredSubmit(): void {
-    if (this.revokeCredForm.invalid) return;
-    const credId = this.revokingCredId();
-    if (!credId) return;
+        this.suspendForm = this.fb.group({
+            reason: ['', [Validators.required, Validators.minLength(10)]],
+            confirm: [false, Validators.requiredTrue]
+        });
 
-    this.store.dispatch(ServiceDetailActions.revokeCredential({
-      id: this.serviceId,
-      credId,
-      reason: this.revokeCredForm.value.reason
-    }));
-  }
+        this.unregisterForm = this.fb.group({
+            confirmId: ['', Validators.required],
+            reason: ['', [Validators.required, Validators.minLength(10)]],
+            confirm: [false, Validators.requiredTrue]
+        });
 
-  protected openSuspendModal(): void {
-    this.suspendForm.reset({ reason: '', confirm: false });
-    this.showSuspendModal.set(true);
-  }
+        this.revokeCredForm = this.fb.group({
+            reason: ['', [Validators.required, Validators.minLength(10)]],
+            confirm: [false, Validators.requiredTrue]
+        });
 
-  protected onSuspendSubmit(): void {
-    if (this.suspendForm.invalid) return;
-    this.store.dispatch(ServiceDetailActions.suspendService({
-      id: this.serviceId,
-      reason: this.suspendForm.value.reason
-    }));
-  }
+        // Effect 1: Sync config form khi detail load xong
+        effect(() => {
+            const d = this.detail();
+            if (d) {
+                this.configForm.patchValue({
+                    displayName: (d as any).displayName,
+                    description: (d as any).description,
+                    communicationMode: (d as any).communicationMode,
+                    maxConcurrentTasks: (d as any).maxConcurrentTasks,
+                    maxTasksPerSecond: (d as any).maxTasksPerSecond
+                }, { emitEvent: false });
 
-  protected onActivate(): void {
-    this.store.dispatch(ServiceDetailActions.activateService({ id: this.serviceId }));
-  }
+                if ((d as any).permittedTopics) {
+                    const ids = new Set<string>((d as any).permittedTopics.map((pt: any) => pt.topicId));
+                    this.selectedTopicIds.set(ids);
+                }
+                if ((d as any).permittedProcesses) {
+                    const ids = new Set<string>((d as any).permittedProcesses.map((pp: any) => pp.processDefinitionId));
+                    this.selectedProcessIds.set(ids);
+                }
+            }
+        }, { allowSignalWrites: true });
 
-  protected onConfigSubmit(): void {
-    if (this.configForm.invalid) return;
-    this.store.dispatch(ServiceDetailActions.updateService({
-      id: this.serviceId,
-      request: this.configForm.value
-    }));
-  }
+        // Effect 2: Auto show secret dialog khi có credential mới
+        effect(() => {
+            if (this.credential()) {
+                this.isSecretCopied.set(false);
+                this.showSecretModal.set(true);
+            }
+        }, { allowSignalWrites: true });
 
-  protected openUnregisterModal(): void {
-    this.unregisterForm.reset({ confirmId: '', reason: '', confirm: false });
-    this.showUnregisterModal.set(true);
-  }
+        // Effect 3: Đóng modals khi action succeeded
+        effect(() => {
+            if (this.actionStatus() === 'succeeded') {
+                this.showConfigModal.set(false);
+                this.showIssueCredModal.set(false);
+                this.showSuspendModal.set(false);
+                this.showUnregisterModal.set(false);
+                this.showRevokeCredModal.set(false);
+            }
+        }, { allowSignalWrites: true });
 
-  protected onUnregisterSubmit(): void {
-    if (this.unregisterForm.invalid) return;
-    const inputId = this.unregisterForm.value.confirmId;
-
-    if (inputId !== (this.detail() as any)?.name) {
-      alert('Service ID mismatch');
-      return;
+        // Effect 4: Auto-load workers khi user click vào tab Workers
+        effect(() => {
+            const tab = this.activeTab();
+            if (tab === 'workers' && this.serviceId) {
+                this.store.dispatch(
+                    ServiceDetailActions.loadWorkersForService({ serviceId: this.serviceId })
+                );
+            }
+        });
     }
-    if (this.hasLockedJobs()) {
-      alert('Còn jobs đang locked. Không thể unregister.');
-      return;
+
+    ngOnInit(): void {
+        this.serviceId = this.route.snapshot.paramMap.get('id') || '';
+        if (this.serviceId) {
+            this.store.dispatch(ServiceDetailActions.loadDetail({ id: this.serviceId }));
+            this.loadAllTopics();
+            this.loadAllProcesses();
+        }
     }
 
-    this.store.dispatch(ServiceDetailActions.unregisterService({
-      id: this.serviceId,
-      reason: this.unregisterForm.value.reason,
-      confirmId: inputId
-    }));
+    ngOnDestroy(): void {
+        this.destroy$.next();
+        this.destroy$.complete();
+        this.store.dispatch(ServiceDetailActions.reset());
+    }
 
-    setTimeout(() => this.router.navigate(['/services']), 500);
-  }
+    private loadAllTopics(): void {
+        this.topicsLoading.set(true);
+        this.topicService.list(1, 1000)
+            .pipe(finalize(() => this.topicsLoading.set(false)), takeUntil(this.destroy$))
+            .subscribe(res => this.allTopics.set(res.data || []));
+    }
 
-  protected copySecret(text: string | null | undefined): void {
-    if (text) navigator.clipboard.writeText(text);
-  }
+    private loadAllProcesses(): void {
+        this.processesLoading.set(true);
+        const query: ProcessDefinitionListQuery = {
+            page: 1,
+            pageSize: 100,
+            sortBy: 'createdAt',
+            sortDir: 'desc',
+        };
 
-  protected getProgressClass(current: number, max: number): string {
-    const ratio = current / (max || 1);
-    if (ratio < 0.7) return 'progress-success';
-    if (ratio < 0.9) return 'progress-warning';
-    return 'progress-danger';
-  }
+        this.processService.processDefinitionList(
+            this.env.current(),
+            query
+        ).pipe(finalize(() => this.processesLoading.set(false)), takeUntil(this.destroy$))
+            .subscribe(res => this.allProcesses.set(res.data || []));
+    }
+
+    protected toggleTopic(id: string): void {
+        this.selectedTopicIds.update(prev => {
+            const next = new Set(prev);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            return next;
+        });
+    }
+
+    protected toggleProcess(id: string): void {
+        this.selectedProcessIds.update(prev => {
+            const next = new Set(prev);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            return next;
+        });
+    }
+
+    protected onSaveTopicPermissions(): void {
+        this.store.dispatch(ServiceDetailActions.updateTopicPermissions({
+            id: this.serviceId,
+            request: { topicIds: Array.from(this.selectedTopicIds()) }
+        }));
+    }
+
+    protected onSaveProcessPermissions(): void {
+        this.store.dispatch(ServiceDetailActions.updateProcessPermissions({
+            id: this.serviceId,
+            request: { processDefinitionIds: Array.from(this.selectedProcessIds()) }
+        }));
+    }
+
+    protected onHealthCheck(): void {
+        this.store.dispatch(ServiceDetailActions.healthCheck({ id: this.serviceId }));
+    }
+
+    protected onRefreshWorkers(): void {
+        this.store.dispatch(
+            ServiceDetailActions.loadWorkersForService({ serviceId: this.serviceId })
+        );
+    }
+
+    protected onViewJobsForWorker(workerId: string): void {
+        this.router.navigate(['/jobs'], {
+            queryParams: { workerInstanceId: workerId }
+        });
+    }
+
+    protected openIssueCredModal(): void {
+        this.issueCredForm.reset({ credentialType: 'api_key', expiresInDays: 90, revokeExisting: true });
+        this.showIssueCredModal.set(true);
+    }
+
+    protected onIssueCredSubmit(): void {
+        if (this.issueCredForm.invalid) return;
+        this.store.dispatch(ServiceDetailActions.issueCredential({
+            id: this.serviceId,
+            request: this.issueCredForm.value
+        }));
+    }
+
+    protected openRevokeCredModal(credId: string): void {
+        this.revokingCredId.set(credId);
+        this.revokeCredForm.reset({ reason: '', confirm: false });
+        this.showRevokeCredModal.set(true);
+    }
+
+    protected onRevokeCredSubmit(): void {
+        if (this.revokeCredForm.invalid) return;
+        const credId = this.revokingCredId();
+        if (!credId) return;
+
+        this.store.dispatch(ServiceDetailActions.revokeCredential({
+            id: this.serviceId,
+            credId,
+            reason: this.revokeCredForm.value.reason
+        }));
+    }
+
+    protected openSuspendModal(): void {
+        this.suspendForm.reset({ reason: '', confirm: false });
+        this.showSuspendModal.set(true);
+    }
+
+    protected onSuspendSubmit(): void {
+        if (this.suspendForm.invalid) return;
+        this.store.dispatch(ServiceDetailActions.suspendService({
+            id: this.serviceId,
+            reason: this.suspendForm.value.reason
+        }));
+    }
+
+    protected onActivate(): void {
+        this.store.dispatch(ServiceDetailActions.activateService({ id: this.serviceId }));
+    }
+
+    protected onConfigSubmit(): void {
+        if (this.configForm.invalid) return;
+        this.store.dispatch(ServiceDetailActions.updateService({
+            id: this.serviceId,
+            request: this.configForm.value
+        }));
+    }
+
+    protected openUnregisterModal(): void {
+        this.unregisterForm.reset({ confirmId: '', reason: '', confirm: false });
+        this.showUnregisterModal.set(true);
+    }
+
+    protected onUnregisterSubmit(): void {
+        if (this.unregisterForm.invalid) return;
+        const inputId = this.unregisterForm.value.confirmId;
+
+        if (inputId !== (this.detail() as any)?.name) {
+            alert('Service ID mismatch');
+            return;
+        }
+        if (this.hasLockedJobs()) {
+            alert('Còn jobs đang locked. Không thể unregister.');
+            return;
+        }
+
+        this.store.dispatch(ServiceDetailActions.unregisterService({
+            id: this.serviceId,
+            reason: this.unregisterForm.value.reason,
+            confirmId: inputId
+        }));
+
+        setTimeout(() => this.router.navigate(['/services']), 500);
+    }
+
+    protected copySecret(text: string | null | undefined): void {
+        if (text) navigator.clipboard.writeText(text);
+    }
+
+    protected getProgressClass(current: number, max: number): string {
+        const ratio = current / (max || 1);
+        if (ratio < 0.7) return 'progress-success';
+        if (ratio < 0.9) return 'progress-warning';
+        return 'progress-danger';
+    }
 }
 </file>
 
@@ -34838,24 +35714,25 @@ import { TopicResponse } from '../../../topic/models';
 import { EmptyStateComponent } from "../../../../share/ui/empty-state/empty-state.component";
 import { SkeletonComponent } from "../../../../share/ui/skeleton/skeleton.component";
 import { StatusBadgeComponent } from "../../../../share/ui/status-badge/status-badge.component";
+import { ProcessDefinitionListQuery } from '../../../process-definition/process-definition-list/types/process-definition-list.interface';
 
 export type ResourceType = "processes" | "services" | "topics";
 
 interface RowVM {
-  id: string;
-  title: string;
-  subtitle?: string;
-  meta?: string;
-  status?: string;
-  link: string;
+    id: string;
+    title: string;
+    subtitle?: string;
+    meta?: string;
+    status?: string;
+    link: string;
 }
 
 @Component({
-  selector: "app-team-owned-resources-tab",
-  standalone: true,
-  imports: [CommonModule, RouterLink, EmptyStateComponent, SkeletonComponent, StatusBadgeComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: "app-team-owned-resources-tab",
+    standalone: true,
+    imports: [CommonModule, RouterLink, EmptyStateComponent, SkeletonComponent, StatusBadgeComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     @if (loading()) {
       <div class="skeleton-list">
         @for (i of [1,2,3,4]; track i) {
@@ -34895,7 +35772,7 @@ interface RowVM {
       </ul>
     }
   `,
-  styles: [`
+    styles: [`
     :host { display: block; }
     .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
     .row {
@@ -34935,80 +35812,91 @@ interface RowVM {
   `]
 })
 export class TeamOwnedResourcesTabComponent implements OnInit {
-  private readonly processApi = inject(ProcessDefinitionService);
-  private readonly serviceApi = inject(IntegrationService);
-  private readonly topicApi = inject(TopicService);
-  private readonly env = inject(EnvContextService);
+    private readonly processApi = inject(ProcessDefinitionService);
+    private readonly serviceApi = inject(IntegrationService);
+    private readonly topicApi = inject(TopicService);
+    private readonly env = inject(EnvContextService);
 
-  readonly teamId = input.required<string>();
-  readonly type = input.required<ResourceType>();
+    readonly teamId = input.required<string>();
+    readonly type = input.required<ResourceType>();
 
-  protected readonly rows = signal<RowVM[]>([]);
-  protected readonly loading = signal(false);
+    protected readonly rows = signal<RowVM[]>([]);
+    protected readonly loading = signal(false);
 
-  ngOnInit(): void { this.load(); }
+    ngOnInit(): void { this.load(); }
 
-  private load(): void {
-    this.loading.set(true);
-    const id = this.teamId();
-    switch (this.type()) {
-      case "processes":
-        this.processApi.processDefinitionList(this.env.current(), 1, 100, undefined, id).subscribe({
-          next: res => {
-            this.rows.set((res.data ?? []).map((p: ProcessDefinitionListItemResponse) => ({
-              id: p.id ?? "",
-              title: p.name ?? "-",
-              subtitle: p.bpmnProcessId,
-              meta: "v" + (p.latestVersion ?? "?"),
-              status: p.status,
-              link: "/process-definitions/" + (p.id ?? "")
-            })));
-            this.loading.set(false);
-          },
-          error: () => this.loading.set(false)
-        });
-        break;
-      case "services":
-        this.serviceApi.integrationList(this.env.current(), 1, 100, undefined, id).subscribe({
-          next: res => {
-            this.rows.set((res.data ?? []).map((s: ServiceResponse) => ({
-              id: s.id ?? "",
-              title: s.displayName ?? s.name ?? "-",
-              subtitle: s.name,
-              meta: s.communicationMode,
-              status: s.connectionStatus,
-              link: "/services/" + (s.id ?? "")
-            })));
-            this.loading.set(false);
-          },
-          error: () => this.loading.set(false)
-        });
-        break;
-      case "topics":
-        this.topicApi.list(1, 100, undefined, id).subscribe({
-          next: res => {
-            this.rows.set((res.data ?? []).map((t: TopicResponse) => ({
-              id: t.id ?? "",
-              title: t.name ?? "-",
-              subtitle: t.description,
-              meta: (t.usedByProcessCount ?? 0) + " process",
-              link: "/topics"
-            })));
-            this.loading.set(false);
-          },
-          error: () => this.loading.set(false)
-        });
-        break;
+    private load(): void {
+        this.loading.set(true);
+        const id = this.teamId();
+        switch (this.type()) {
+            case "processes":
+                const query: ProcessDefinitionListQuery = {
+                    page: 1,
+                    pageSize: 100,
+                    ownerTeamId: id,
+                    sortBy: 'createdAt',
+                    sortDir: 'desc',
+                };
+
+                this.processApi.processDefinitionList(
+                    this.env.current(),
+                    query
+                ).subscribe({
+                    next: res => {
+                        this.rows.set((res.data ?? []).map((p: ProcessDefinitionListItemResponse) => ({
+                            id: p.id ?? "",
+                            title: p.name ?? "-",
+                            subtitle: p.bpmnProcessId,
+                            meta: "v" + (p.latestVersion ?? "?"),
+                            status: p.status,
+                            link: "/process-definitions/" + (p.id ?? "")
+                        })));
+                        this.loading.set(false);
+                    },
+                    error: () => this.loading.set(false)
+                });
+                break;
+            case "services":
+                this.serviceApi.integrationList(this.env.current(), 1, 100, undefined, id).subscribe({
+                    next: res => {
+                        this.rows.set((res.data ?? []).map((s: ServiceResponse) => ({
+                            id: s.id ?? "",
+                            title: s.displayName ?? s.name ?? "-",
+                            subtitle: s.name,
+                            meta: s.communicationMode,
+                            status: s.connectionStatus,
+                            link: "/services/" + (s.id ?? "")
+                        })));
+                        this.loading.set(false);
+                    },
+                    error: () => this.loading.set(false)
+                });
+                break;
+            case "topics":
+                this.topicApi.list(1, 100, undefined, id).subscribe({
+                    next: res => {
+                        this.rows.set((res.data ?? []).map((t: TopicResponse) => ({
+                            id: t.id ?? "",
+                            title: t.name ?? "-",
+                            subtitle: t.description,
+                            meta: (t.usedByProcessCount ?? 0) + " process",
+                            link: "/topics"
+                        })));
+                        this.loading.set(false);
+                    },
+                    error: () => this.loading.set(false)
+                });
+                break;
+        }
     }
-  }
 
-  protected statusVariant(status: string): "success" | "warning" | "danger" | "neutral" {
-    const s = (status || "").toLowerCase();
-    if (["active", "online", "running"].includes(s)) return "success";
-    if (["suspended", "offline"].includes(s)) return "warning";
-    if (["archived", "failed", "error"].includes(s)) return "danger";
-    return "neutral";
-  }
+    protected statusVariant(status: string): "success" | "warning" | "danger" | "neutral" {
+        const s = (status || "").toLowerCase();
+        if (["active", "online", "running"].includes(s)) return "success";
+        if (["suspended", "offline"].includes(s)) return "warning";
+        if (["archived", "failed", "error"].includes(s)) return "danger";
+        return "neutral";
+    }
 }
 </file>
 

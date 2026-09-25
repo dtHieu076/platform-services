@@ -1,13 +1,29 @@
 package com.workflowplatform.core.processdefinition.interfaces.rest.request;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
+import java.util.List;
 import java.util.UUID;
 
-/**
- * Request payload dạng JSON đi kèm Multipart File khi gọi API triển khai quy trình.
- */
 public record DeployProcessDefinitionRequest(
-        String deploySource,
-        String migrationPolicy,
+        @NotBlank(message = "name is required")
+        String name,
+        @NotNull(message = "ownerTeamId is required")
         UUID ownerTeamId,
-        String changeSummary
-) {}
+        String changeSummary,
+        @NotBlank(message = "migrationPolicy is required")
+        String migrationPolicy,
+        @NotBlank(message = "deploySource is required")
+        String deploySource,
+        @NotNull(message = "topicAssignments is required")
+        List<@Valid TopicServiceAssignmentRequest> topicAssignments
+        ) {
+
+    public DeployProcessDefinitionRequest {
+        topicAssignments = topicAssignments == null
+                ? List.of()
+                : List.copyOf(topicAssignments);
+    }
+}

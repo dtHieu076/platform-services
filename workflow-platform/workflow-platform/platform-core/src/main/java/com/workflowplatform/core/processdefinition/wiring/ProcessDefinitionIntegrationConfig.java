@@ -19,6 +19,10 @@ import com.workflowplatform.core.processdefinition.infrastructure.integration.To
 import com.workflowplatform.core.processinstance.infrastructure.persistence.repository.ProcessInstanceSpringDataRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import com.workflowplatform.core.processdefinition.application.port.out.ProcessTopicPort;
+import com.workflowplatform.core.processdefinition.infrastructure.persistence.repository.ProcessTopicReferenceSpringDataRepository;
+import com.workflowplatform.core.topic.application.port.out.TopicRepositoryPort;
+import com.workflowplatform.core.topic.infrastructure.processdefinition.ProcessDefinitionTopicAdapter;
 
 @Configuration
 public class ProcessDefinitionIntegrationConfig {
@@ -67,4 +71,15 @@ public class ProcessDefinitionIntegrationConfig {
     public BackgroundJobPort backgroundJobPort() {
         return new BackgroundJobAdapter();
     }
+
+    @Bean
+public ProcessTopicPort processTopicPort(
+        TopicRepositoryPort topics,
+        ProcessTopicReferenceSpringDataRepository references
+) {
+    return new ProcessDefinitionTopicAdapter(
+            topics,
+            references
+    );
+}
 }

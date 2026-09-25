@@ -2,9 +2,6 @@ package com.workflowplatform.core.processdefinition.application.port.out;
 
 import java.util.List;
 
-/**
- * Outbound Port: Contract for extracting structural information from BPMN XML files.
- */
 public interface BpmnParserPort {
 
     ParsedBpmn parse(String bpmnContent);
@@ -12,10 +9,27 @@ public interface BpmnParserPort {
     record ParsedBpmn(
             String bpmnProcessId,
             String processName,
-            List<String> referencedTopics
+            List<ParsedServiceTask> serviceTasks
     ) {
+
         public ParsedBpmn {
-            referencedTopics = (referencedTopics == null) ? List.of() : List.copyOf(referencedTopics);
+            serviceTasks = serviceTasks == null
+                    ? List.of()
+                    : List.copyOf(serviceTasks);
         }
+
+        public List<String> referencedTopics() {
+            return serviceTasks.stream()
+                    .map(ParsedServiceTask::topicName)
+                    .distinct()
+                    .toList();
+        }
+    }
+
+    record ParsedServiceTask(
+            String elementId,
+            String elementName,
+            String topicName
+            ) {
     }
 }

@@ -6,7 +6,7 @@ import com.workflowplatform.core.processdefinition.application.view.ValidateBpmn
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
-
+import com.workflowplatform.core.processdefinition.application.view.BpmnServiceTaskView;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -118,9 +118,32 @@ public final class XmlBpmnValidatorAdapter implements BpmnValidatorPort {
         }
 
         if (!errors.isEmpty()) {
-            return ValidateBpmnView.failure(processId, errors, warnings);
-        }
+    return ValidateBpmnView.failure(
+            processId,
+            errors,
+            warnings
+    );
+}
 
-        return ValidateBpmnView.success(processId, warnings);
+BpmnParserPort.ParsedBpmn parsedBpmn =
+        parser.parse(bpmnContent);
+
+List<BpmnServiceTaskView> serviceTasks =
+        parsedBpmn.serviceTasks()
+                .stream()
+                .map(task ->
+                        new BpmnServiceTaskView(
+                                task.elementId(),
+                                task.elementName(),
+                                task.topicName()
+                        )
+                )
+                .toList();
+
+return ValidateBpmnView.success(
+        processId,
+        warnings,
+        serviceTasks
+);
     }
 }

@@ -25,3 +25,7 @@ export * from './updateMetadataRequest';
 export * from './validateBpmnResponse';
 export * from './validationIssue';
 export * from './versionDiffResponse';
+export * from './assignableServiceOption';
+export * from './bpmnServiceTaskResponse';
+export * from './topicServiceAssignmentRequest';
+export * from './validateBpmnRequest';
