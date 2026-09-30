@@ -15,7 +15,6 @@ import java.util.Objects;
 import java.util.UUID;
 
 public final class DeleteTeamHandler implements DeleteTeamUseCase {
-
     private final TeamRepositoryPort teams;
     private final TeamOwnershipGuardPort ownership;
     private final TeamAuditPort audit;
@@ -24,14 +23,8 @@ public final class DeleteTeamHandler implements DeleteTeamUseCase {
     private final CachePort cachePort;
     private final Clock clock;
 
-    public DeleteTeamHandler(
-            TeamRepositoryPort teams,
-            TeamOwnershipGuardPort ownership,
-            TeamAuditPort audit,
-            CurrentActorPort actor,
-            TeamDeletePolicy policy,
-            CachePort cachePort,
-            Clock clock) {
+    public DeleteTeamHandler(TeamRepositoryPort teams, TeamOwnershipGuardPort ownership, TeamAuditPort audit, CurrentActorPort actor,
+            TeamDeletePolicy policy, CachePort cachePort, Clock clock) {
         this.teams = Objects.requireNonNull(teams, "teams");
         this.ownership = Objects.requireNonNull(ownership, "ownership");
         this.audit = Objects.requireNonNull(audit, "audit");
@@ -46,35 +39,18 @@ public final class DeleteTeamHandler implements DeleteTeamUseCase {
         Objects.requireNonNull(command, "command");
 
         // 1. Tải Aggregate từ CSDL
-        Team team = teams.findById(command.teamId())
-                .orElseThrow(() -> new BusinessException(
-                        ErrorCode.TEAM_NOT_FOUND_OR_DELETED,
-                        "Team không tồn tại hoặc đã bị xóa mềm trước đó."
-                ));
-
+        Team team = teams.findById(command.teamId()).orElseThrow(
+                () -> new BusinessException(ErrorCode.TEAM_NOT_FOUND_OR_DELETED, "Team không tồn tại hoặc đã bị xóa mềm trước đó."));
         if (team.deleted()) {
-            throw new BusinessException(
-                    ErrorCode.TEAM_ALREADY_DELETED,
-                    "Team đã kết thúc vòng đời."
-            );
+            throw new BusinessException(ErrorCode.TEAM_ALREADY_DELETED, "Team đã kết thúc vòng đời.");
         }
 
         // 2. Xác thực xác nhận nâng cao theo chuẩn BR-003 / BR-UR09-09
-        policy.validateHighRiskConfirmation(
-                command.reason(),
-                command.confirmRisk(),
-                command.slugConfirmation(),
-                team.name().value()
-        );
+        policy.validateHighRiskConfirmation(command.reason(), command.confirmRisk(), command.slugConfirmation(), team.name().value());
 
         // 3. Đối soát Orphan Guard (BR-UR09-06): Process Definition, Service, Topic
         TeamOwnershipSummaryView summary = ownership.summarize(command.teamId());
-        policy.validateOrphanGuard(
-                summary.processCount() > 0,
-                summary.serviceCount() > 0,
-                summary.topicCount() > 0
-        );
-
+        policy.validateOrphanGuard(summary.processCount() > 0, summary.serviceCount() > 0, summary.topicCount() > 0);
         Instant now = clock.instant();
 
         // 4. Cập nhật trạng thái Aggregate thành Deleted
@@ -87,7 +63,6 @@ public final class DeleteTeamHandler implements DeleteTeamUseCase {
         // 6. Ghi nhận Audit Log team.delete (BR-UR09-10)
         UUID actorId = actor.currentActorId();
         audit.teamDeleted(actorId, command.teamId(), team.name().value(), command.reason());
-
         return null;
     }
 }

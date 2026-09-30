@@ -16,13 +16,8 @@ import org.springframework.context.annotation.Configuration;
 public class IntegrationTransactionConfig {
 
     @Bean
-    public RegisterServiceUseCase registerServiceUseCase(
-            ServiceRepositoryPort services,
-            EnvironmentResolverPort environments,
-            TeamLookupPort teams,
-            ServiceRegistrationPolicy policy,
-            IntegrationAuditPort audit,
-            ServiceViewMapper mapper,
+    public RegisterServiceUseCase registerServiceUseCase(ServiceRepositoryPort services, EnvironmentResolverPort environments,
+                    TeamLookupPort teams, ServiceRegistrationPolicy policy, IntegrationAuditPort audit, ServiceViewMapper mapper,
             ClockPort clockPort) {
         return new TransactionalRegisterServiceUseCase(
                 new RegisterServiceHandler(services, environments, teams, policy, audit, mapper, clockPort));
@@ -37,7 +32,8 @@ public class IntegrationTransactionConfig {
     @Bean
     public ActivateServiceUseCase activateServiceUseCase(ServiceRepositoryPort services, EnvironmentResolverPort environments,
             ServiceLifecyclePolicy policy, ServiceViewMapper mapper, Clock integrationClock) {
-        return new TransactionalActivateServiceUseCase(new ActivateServiceHandler(services, environments, policy, mapper, integrationClock));
+        return new TransactionalActivateServiceUseCase(
+                new ActivateServiceHandler(services, environments, policy, mapper, integrationClock));
     }
 
     @Bean
@@ -56,22 +52,22 @@ public class IntegrationTransactionConfig {
     public GenerateServiceCredentialUseCase generateServiceCredentialUseCase(ServiceRepositoryPort services,
             ServiceCredentialRepositoryPort credentials, EnvironmentResolverPort environments, ApiKeyHashPort apiKeys,
             ServiceCredentialPolicy policy, Clock integrationClock) {
-        return new TransactionalGenerateServiceCredentialUseCase(new GenerateServiceCredentialHandler(
-                services, credentials, environments, apiKeys, policy, integrationClock));
+        return new TransactionalGenerateServiceCredentialUseCase(
+                new GenerateServiceCredentialHandler(services, credentials, environments, apiKeys, policy, integrationClock));
     }
 
     @Bean
     public ReplaceServiceProcessPermissionsUseCase replaceServiceProcessPermissionsUseCase(ServiceRepositoryPort services,
             ServiceProcessPermissionRepositoryPort permissions, EnvironmentResolverPort environments, ServicePermissionPolicy policy) {
-        return new TransactionalReplaceServiceProcessPermissionsUseCase(new ReplaceServiceProcessPermissionsHandler(
-                services, permissions, environments, policy));
+        return new TransactionalReplaceServiceProcessPermissionsUseCase(
+                new ReplaceServiceProcessPermissionsHandler(services, permissions, environments, policy));
     }
 
     @Bean
     public ReplaceServiceTopicPermissionsUseCase replaceServiceTopicPermissionsUseCase(ServiceRepositoryPort services,
             ServiceTopicPermissionRepositoryPort permissions, EnvironmentResolverPort environments, ServicePermissionPolicy policy) {
-        return new TransactionalReplaceServiceTopicPermissionsUseCase(new ReplaceServiceTopicPermissionsHandler(
-                services, permissions, environments, policy));
+        return new TransactionalReplaceServiceTopicPermissionsUseCase(
+                new ReplaceServiceTopicPermissionsHandler(services, permissions, environments, policy));
     }
 
     @Bean
@@ -108,5 +104,11 @@ public class IntegrationTransactionConfig {
     @Bean
     public ListServiceTopicPermissionsUseCase listServiceTopicPermissionsUseCase(ServiceTopicPermissionRepositoryPort permissions) {
         return new TransactionalListServiceTopicPermissionsUseCase(new ListServiceTopicPermissionsHandler(permissions));
+    }
+
+    @Bean
+    public CheckServiceAvailabilityUseCase checkServiceAvailabilityUseCase(EnvironmentResolverPort environments,
+            ServiceQueryPort services) {
+        return new TransactionalCheckServiceAvailabilityUseCase(new CheckServiceAvailabilityHandler(environments, services));
     }
 }

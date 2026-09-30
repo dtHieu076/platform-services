@@ -203,7 +203,7 @@ export class WorkerListComponent implements OnInit, OnDestroy {
 
         // Nạp danh sách services
         this.integrationService
-            .integrationList(this.env.current(), 1, 500)
+            .integrationLookupServices(this.env.current(), undefined, 100)
             .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: (res) => this.servicesList.set(res.data || []),

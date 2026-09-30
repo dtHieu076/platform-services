@@ -320,7 +320,7 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
         if (this.unregisterForm.invalid) return;
         const inputId = this.unregisterForm.value.confirmId;
 
-        if (inputId !== (this.detail() as any)?.name) {
+        if (inputId !== this.detail()?.service.serviceId) {
             alert('Service ID mismatch');
             return;
         }

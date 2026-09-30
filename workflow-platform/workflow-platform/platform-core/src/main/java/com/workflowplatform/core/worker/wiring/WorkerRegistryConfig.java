@@ -12,6 +12,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.core.RedisTemplate;
+import com.workflowplatform.core.integration.application.port.out.ServiceWorkerCountPort;
+import com.workflowplatform.core.worker.infrastructure.integration.IntegrationServiceWorkerCountAdapter;
 
 @Configuration
 public class WorkerRegistryConfig {
@@ -27,10 +29,8 @@ public class WorkerRegistryConfig {
 
     @Bean
     @ConditionalOnProperty(name = "worker.registry.provider", havingValue = "redis")
-    WorkerRegistryPort redisWorkerRegistryPort(
-            RedisTemplate<String, Object> redisTemplate,
-            WorkerRegistryEntryMapper mapper,
-            WorkerLeaseTtl ttl) {
+    WorkerRegistryPort redisWorkerRegistryPort(RedisTemplate<String, Object> redisTemplate, WorkerRegistryEntryMapper mapper,
+                    WorkerLeaseTtl ttl) {
         return new RedisWorkerRegistryAdapter(redisTemplate, mapper, ttl);
     }
 
@@ -38,5 +38,10 @@ public class WorkerRegistryConfig {
     @ConditionalOnProperty(name = "worker.registry.provider", havingValue = "memory", matchIfMissing = true)
     WorkerRegistryPort inMemoryWorkerRegistryPort(WorkerLeaseTtl ttl, Clock clock) {
         return new InMemoryWorkerRegistryAdapter(ttl, clock);
+    }
+
+    @Bean
+    ServiceWorkerCountPort integrationServiceWorkerCountPort(WorkerRegistryPort registry) {
+        return new IntegrationServiceWorkerCountAdapter(registry);
     }
 }

@@ -60,8 +60,8 @@ public final class ErrorHttpStatusMapper {
 
             case EMAIL_ALREADY_EXISTS,
                  PROCESS_KEY_OWNER_CONFLICT,
-                 SERVICE_NAME_EXISTS,
-                 INCIDENT_ALREADY_RESOLVED,
+                    SERVICE_ID_ALREADY_EXISTS,
+                         INCIDENT_ALREADY_RESOLVED,
                  PROCESS_ALREADY_SUSPENDED,
                  INSTANCE_ALREADY_ENDED,
                  INSTANCE_NOT_RUNNING,

@@ -1,2 +1,13 @@
-﻿// Định nghĩa DTO, Request/Response body đặc thù cho service-list tại đây
+﻿import {
+    ServiceConnectionStatus,
+    ServiceLifecycleStatus,
+} from '../../models';
 
+export interface ServiceListQuery {
+    page: number;
+    pageSize: number;
+    search?: string;
+    status?: ServiceLifecycleStatus;
+    ownerTeamId?: string;
+    connectionStatus?: ServiceConnectionStatus;
+}

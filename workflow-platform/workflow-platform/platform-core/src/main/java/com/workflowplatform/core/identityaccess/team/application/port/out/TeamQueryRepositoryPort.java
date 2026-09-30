@@ -6,6 +6,8 @@ import java.util.List;
 
 public interface TeamQueryRepositoryPort {
     TeamDetailView getDetail(GetTeamByIdQuery query);
-    TeamPageView list(ListTeamsQuery query);
+
+    TeamListView list(ListTeamsQuery query);
+
     List<TeamLookupView> lookup(LookupTeamsQuery query);
 }

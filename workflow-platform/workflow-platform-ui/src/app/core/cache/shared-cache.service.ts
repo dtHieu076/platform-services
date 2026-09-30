@@ -59,9 +59,26 @@ export class SharedCacheService {
         return this.ensure(
             this.teamsEntry,
             force,
-            () => this.teamApi.teamList(1, 1000).pipe(
-                map((response) => response.data ?? []),
-            ),
+            () =>
+                this.teamApi
+                    .teamList({
+                        page: 1,
+                        pageSize: 100,
+                        status: 'active',
+                        sortBy: 'displayName',
+                        sortDir: 'asc',
+                    })
+                    .pipe(
+                        map(response =>
+                            response.data.map(team => ({
+                                id: team.id,
+                                name: team.name,
+                                displayName: team.displayName,
+                                description: team.description ?? undefined,
+                                createdAt: team.createdAt,
+                            })),
+                        ),
+                    ),
         );
     }
 

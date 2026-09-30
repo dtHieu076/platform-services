@@ -1,0 +1,392 @@
+<section class="team-list">
+    <header class="page-header">
+        <div>
+            <h1>
+                {{ 'team.list.title' | translate }}
+            </h1>
+
+            <p>
+                {{ 'team.list.subtitle' | translate }}
+            </p>
+        </div>
+
+        <div class="header-actions">
+            <button type="button" class="secondary-button" [disabled]="
+            status() === 'loading'
+            || createStatus() === 'loading'
+        " (click)="refresh()">
+                {{ 'common.actions.refresh' | translate }}
+            </button>
+
+            <button type="button" class="primary-button" [disabled]="createStatus() === 'loading'"
+                (click)="openCreateModal()">
+                Tạo Team
+            </button>
+        </div>
+    </header>
+
+    <div class="toolbar">
+        <div class="search-control">
+            <input type="search" [ngModel]="searchTerm" (ngModelChange)="onSearchChange($event)" [placeholder]="
+          'team.list.searchPlaceholder'
+            | translate
+        " />
+
+            @if (searchTerm) {
+            <button type="button" class="secondary-button" (click)="clearSearch()">
+                {{ 'common.actions.clear' | translate }}
+            </button>
+            }
+        </div>
+
+        <div class="filter-controls">
+            <label class="filter-control">
+                <span>
+                    {{ 'team.list.filters.status' | translate }}
+                </span>
+
+                <select [ngModel]="filter().status" (ngModelChange)="onStatusChange($event)">
+                    <option value="active">
+                        {{ 'team.status.active' | translate }}
+                    </option>
+
+                    <option value="deleted">
+                        {{ 'team.status.deleted' | translate }}
+                    </option>
+
+                    <option value="all">
+                        {{ 'team.status.all' | translate }}
+                    </option>
+                </select>
+            </label>
+
+            <label class="filter-control">
+                <span>
+                    {{ 'team.list.filters.pageSize' | translate }}
+                </span>
+
+                <select [ngModel]="filter().pageSize" (ngModelChange)="onPageSizeChange($event)">
+                    <option [ngValue]="20">20</option>
+                    <option [ngValue]="50">50</option>
+                    <option [ngValue]="100">100</option>
+                </select>
+            </label>
+
+            <label class="filter-control">
+                <span>
+                    {{ 'team.list.filters.sortBy' | translate }}
+                </span>
+
+                <select [ngModel]="filter().sortBy" (ngModelChange)="onSortFieldChange($event)">
+                    <option value="name">
+                        {{ 'team.list.sort.name' | translate }}
+                    </option>
+
+                    <option value="displayName">
+                        {{ 'team.list.sort.displayName' | translate }}
+                    </option>
+
+                    <option value="createdAt">
+                        {{ 'team.list.sort.createdAt' | translate }}
+                    </option>
+
+                    <option value="updatedAt">
+                        {{ 'team.list.sort.updatedAt' | translate }}
+                    </option>
+                </select>
+            </label>
+
+            <label class="filter-control">
+                <span>
+                    {{ 'team.list.filters.sortDirection' | translate }}
+                </span>
+
+                <select [ngModel]="filter().sortDir" (ngModelChange)="onSortDirectionChange($event)">
+                    <option value="asc">
+                        {{ 'common.sort.ascending' | translate }}
+                    </option>
+
+                    <option value="desc">
+                        {{ 'common.sort.descending' | translate }}
+                    </option>
+                </select>
+            </label>
+        </div>
+    </div>
+
+    @if (
+    status() === 'loading'
+    && items().length === 0
+    ) {
+    <div class="state-card">
+        {{ 'common.status.loading' | translate }}
+    </div>
+    } @else if (status() === 'failed') {
+    <div class="state-card error">
+        <p>
+            {{
+            error()?.message
+            || ('common.errors.loadFailed' | translate)
+            }}
+        </p>
+
+        <button type="button" class="secondary-button" (click)="refresh()">
+            {{ 'common.actions.retry' | translate }}
+        </button>
+    </div>
+    } @else if (items().length === 0) {
+    <div class="state-card">
+        <h2>
+            {{ 'team.list.empty.title' | translate }}
+        </h2>
+
+        <p>
+            {{ 'team.list.empty.message' | translate }}
+        </p>
+    </div>
+    } @else {
+    @if (status() === 'loading') {
+    <div class="loading-notice">
+        {{ 'common.status.loading' | translate }}
+    </div>
+    }
+
+    <div class="team-grid">
+        @for (team of items(); track team.id) {
+        <article class="team-card" [class.deleted]="team.status === 'deleted'">
+
+            <div class="avatar">
+                {{
+                (
+                team.displayName
+                || team.name
+                || '?'
+                )
+                .charAt(0)
+                .toUpperCase()
+                }}
+            </div>
+
+            <div class="team-content">
+                <div class="team-heading">
+                    <h2>
+                        {{ team.displayName || team.name }}
+                    </h2>
+
+                    <span class="status-badge" [class.active]="team.status === 'active'"
+                        [class.deleted]="team.status === 'deleted'">
+                        {{ ('team.status.' + team.status) | translate }}
+                    </span>
+                </div>
+
+                <div class="team-name">
+                    &#64;{{ team.name }}
+                </div>
+
+                <p>
+                    {{ team.description || '-' }}
+                </p>
+
+                <div class="team-meta">
+                    <span>
+                        {{
+                        'team.list.updatedAt'
+                        | translate
+                        }}:
+                    </span>
+
+                    <time [attr.datetime]="team.updatedAt">
+                        {{
+                        team.updatedAt
+                        | date: 'dd/MM/yyyy HH:mm'
+                        }}
+                    </time>
+                </div>
+
+                @if (team.deletedAt) {
+                <div class="team-meta deleted-at">
+                    <span>
+                        {{
+                        'team.list.deletedAt'
+                        | translate
+                        }}:
+                    </span>
+
+                    <time [attr.datetime]="team.deletedAt">
+                        {{
+                        team.deletedAt
+                        | date: 'dd/MM/yyyy HH:mm'
+                        }}
+                    </time>
+                </div>
+                }
+            </div>
+        </article>
+        }
+    </div>
+
+    @if (pagination(); as page) {
+    <footer class="pagination">
+        <span>
+            {{
+            'team.list.pagination'
+            | translate: {
+            page: page.page,
+            total: page.totalPages,
+            count: page.totalItems
+            }
+            }}
+        </span>
+
+        <div class="pagination-actions">
+            <button type="button" class="pagination-button" [attr.aria-label]="'common.actions.previous' | translate"
+                [title]="'common.actions.previous' | translate" [disabled]="
+      !page.hasPrevious
+      || status() === 'loading'
+    " (click)="previousPage()">
+
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m15 18-6-6 6-6"></path>
+                </svg>
+            </button>
+
+            <button type="button" class="pagination-button" [attr.aria-label]="'common.actions.next' | translate"
+                [title]="'common.actions.next' | translate" [disabled]="
+      !page.hasNext
+      || status() === 'loading'
+    " (click)="nextPage()">
+
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m9 18 6-6-6-6"></path>
+                </svg>
+            </button>
+        </div>
+    </footer>
+    }
+    }
+
+    @if (createModalOpen()) {
+    <div class="modal-backdrop" role="presentation" (mousedown)="closeCreateModal()">
+        <section class="create-modal" role="dialog" aria-modal="true" aria-labelledby="create-team-title"
+            (mousedown)="$event.stopPropagation()">
+            <header class="create-modal__header">
+                <div>
+                    <h2 id="create-team-title">
+                        Tạo Team
+                    </h2>
+
+                    <p>
+                        Khởi tạo đơn vị tổ chức mới trong hệ thống.
+                    </p>
+                </div>
+
+                <button type="button" class="icon-button" aria-label="Đóng" [disabled]="createStatus() === 'loading'"
+                    (click)="closeCreateModal()">
+                    ×
+                </button>
+            </header>
+
+            <form class="create-form" [formGroup]="createForm" (ngSubmit)="submitCreate()" novalidate>
+                @if (formLevelError()) {
+                <div class="form-error" role="alert" aria-live="polite">
+                    {{ formLevelError() }}
+                </div>
+                }
+
+                <div class="form-field">
+                    <label for="team-display-name">
+                        Tên hiển thị
+                        <span aria-hidden="true">*</span>
+                    </label>
+
+                    <input id="team-display-name" type="text" formControlName="displayName" maxlength="120"
+                        autocomplete="off" [readonly]="createStatus() === 'loading'" [class.invalid]="
+                        isFieldInvalid('displayName')
+                    " [attr.aria-invalid]="
+                        isFieldInvalid('displayName')
+                    " [attr.aria-describedby]="
+                        isFieldInvalid('displayName')
+                            ? 'team-display-name-error'
+                            : null
+                    " />
+
+                    @if (fieldError('displayName')) {
+                    <p id="team-display-name-error" class="field-error" role="alert">
+                        {{ fieldError('displayName') }}
+                    </p>
+                    }
+                </div>
+
+                <div class="form-field">
+                    <label for="team-name">
+                        Mã định danh (slug)
+                    </label>
+
+                    <input id="team-name" type="text" formControlName="name" maxlength="64" autocomplete="off"
+                        placeholder="Để trống để hệ thống tự sinh" [readonly]="createStatus() === 'loading'"
+                        [class.invalid]="
+                        isFieldInvalid('name')
+                    " [attr.aria-invalid]="
+                        isFieldInvalid('name')
+                    " [attr.aria-describedby]="
+                        isFieldInvalid('name')
+                            ? 'team-name-error'
+                            : 'team-name-help'
+                    " />
+
+                    <p id="team-name-help" class="field-help">
+                        Chỉ dùng chữ thường, chữ số, dấu gạch ngang
+                        và dấu gạch dưới.
+                    </p>
+
+                    @if (fieldError('name')) {
+                    <p id="team-name-error" class="field-error" role="alert">
+                        {{ fieldError('name') }}
+                    </p>
+                    }
+                </div>
+
+                <div class="form-field">
+                    <label for="team-description">
+                        Mô tả
+                    </label>
+
+                    <textarea id="team-description" formControlName="description" maxlength="500" rows="4"
+                        [readonly]="createStatus() === 'loading'" [class.invalid]="
+                        isFieldInvalid('description')
+                    " [attr.aria-invalid]="
+                        isFieldInvalid('description')
+                    " [attr.aria-describedby]="
+                        isFieldInvalid('description')
+                            ? 'team-description-error'
+                            : null
+                    "></textarea>
+
+                    @if (fieldError('description')) {
+                    <p id="team-description-error" class="field-error" role="alert">
+                        {{ fieldError('description') }}
+                    </p>
+                    }
+                </div>
+
+                <footer class="create-modal__actions">
+                    <button type="button" class="secondary-button" [disabled]="createStatus() === 'loading'"
+                        (click)="closeCreateModal()">
+                        Hủy
+                    </button>
+
+                    <button type="submit" class="primary-button" [disabled]="createStatus() === 'loading'">
+                        @if (createStatus() === 'loading') {
+                        Đang tạo...
+                        } @else {
+                        Tạo Team
+                        }
+                    </button>
+                </footer>
+            </form>
+        </section>
+    </div>
+    }
+</section>

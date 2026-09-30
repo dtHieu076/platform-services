@@ -6,19 +6,28 @@ import java.util.UUID;
 
 public record ServiceResponse(
         UUID id,
-        UUID environmentId,
-        String name,
+        String serviceId,
         String displayName,
         String description,
         UUID ownerTeamId,
-        String status,
         String communicationMode,
-        String kafkaCommandTopic,
-        String kafkaResultTopic,
-        Integer maxConcurrentTasks,
-        BigDecimal maxTasksPerSecond,
-        Instant lastHeartbeatAt,
+        TransportConfiguration transportConfiguration,
+        LoadLimits loadLimits,
+        String lifecycleStatus,
         String connectionStatus,
         Instant createdAt,
         Instant updatedAt
-) {}
+) {
+
+    public record TransportConfiguration(
+            String commandTopic,
+            String resultTopic
+    ) {
+    }
+
+    public record LoadLimits(
+            Integer maxConcurrentTasks,
+            BigDecimal maxTasksPerSecond
+    ) {
+    }
+}

@@ -1,20 +1,27 @@
-import { PermittedTopic } from './permittedTopic';
-import { Stats } from './stats';
 import { CredentialResponse } from './credentialResponse';
+import { HealthCheckResponse } from './healthCheckResponse';
+import { ServiceResponse } from './serviceResponse';
 
-
-export interface ServiceDetailResponse { 
-    id?: string;
-    name?: string;
-    displayName?: string;
-    status?: string;
-    connectionStatus?: string;
-    communicationMode?: string;
-    maxConcurrentTasks?: number;
-    maxTasksPerSecond?: number;
-    activeJobsCount?: number;
-    permittedTopics?: Array<PermittedTopic>;
-    credentials?: Array<CredentialResponse>;
-    stats?: Stats;
+export interface ServiceProcessPermissionResponse {
+    id: string;
+    serviceId: string;
+    processDefinitionId: string;
+    grantedAt: string;
+    grantedBy: string | null;
 }
 
+export interface ServiceTopicPermissionResponse {
+    id: string;
+    serviceId: string;
+    topicName: string;
+    grantedAt: string;
+    grantedBy: string | null;
+}
+
+export interface ServiceDetailResponse {
+    service: ServiceResponse;
+    credentials: CredentialResponse[];
+    processPermissions: ServiceProcessPermissionResponse[];
+    topicPermissions: ServiceTopicPermissionResponse[];
+    recentHealthChecks: HealthCheckResponse[];
+}

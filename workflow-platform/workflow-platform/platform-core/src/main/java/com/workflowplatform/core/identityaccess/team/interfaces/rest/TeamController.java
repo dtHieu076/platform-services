@@ -36,16 +36,10 @@ public class TeamController {
     }
 
     @GetMapping
-    public ResponseEntity<ApiResponse<TeamPageResponse>> list(
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int pageSize,
-            @RequestParam(required = false) String search,
-            @RequestParam(defaultValue = "created_at") String sortBy,
-            @RequestParam(defaultValue = "DESC") String sortDirection,
-            @RequestParam(required = false) Boolean includeDeleted) {
-        var query = new ListTeamsQuery(page, pageSize, search, sortBy, sortDirection, includeDeleted);
+    public ResponseEntity<TeamListResponse> list(@ModelAttribute ListTeamsRequest request) {
+        var query = mapper.toQuery(request);
         var view = list.execute(query);
-        return ResponseEntity.ok(ApiResponse.success(mapper.toResponse(view)));
+        return ResponseEntity.ok(mapper.toResponse(view));
     }
 
     @GetMapping("/{id}")
@@ -55,27 +49,22 @@ public class TeamController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ApiResponse<TeamDetailResponse>> update(
-            @PathVariable UUID id,
-            @Valid @RequestBody UpdateTeamRequest request) {
+    public ResponseEntity<ApiResponse<TeamDetailResponse>> update(@PathVariable UUID id, @Valid @RequestBody UpdateTeamRequest request) {
         var command = mapper.toCommand(id, request);
         var view = update.execute(command);
         return ResponseEntity.ok(ApiResponse.success(mapper.toResponse(view)));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(
-            @PathVariable UUID id,
-            @Valid @RequestBody(required = false) DeleteTeamRequest request) {
+    public ResponseEntity<Void> delete(@PathVariable UUID id, @Valid @RequestBody(required = false) DeleteTeamRequest request) {
         var command = mapper.toCommand(id, request);
         delete.execute(command);
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/lookup")
-    public ResponseEntity<ApiResponse<List<TeamLookupResponse>>> lookup(
-            @RequestParam(required = false) String search,
-            @RequestParam(defaultValue = "20") int limit) {
+    public ResponseEntity<ApiResponse<List<TeamLookupResponse>>> lookup(@RequestParam(required = false) String search,
+                    @RequestParam(defaultValue = "20") int limit) {
         var views = lookup.execute(new LookupTeamsQuery(search, limit));
         return ResponseEntity.ok(ApiResponse.success(views.stream().map(mapper::toResponse).toList()));
     }

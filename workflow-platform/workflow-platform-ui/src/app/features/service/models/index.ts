@@ -13,3 +13,7 @@ export * from './updateProcessPermissionsRequest';
 export * from './updateServiceRequest';
 export * from './updateTopicPermissionsRequest';
 export * from './workerResponse';
+export * from './registerServiceRequest';
+export * from './serviceResponse';
+export * from './serviceDetailResponse';
+export * from './serviceListItemResponse';

@@ -203,3 +203,76 @@
     opacity: 1;
   }
 }
+.conn-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+
+    &.online {
+        color: #047857;
+        background: #ecfdf5;
+    }
+
+    &.offline {
+        color: #b91c1c;
+        background: #fef2f2;
+    }
+
+    &.unknown {
+        color: #4b5563;
+        background: #f3f4f6;
+    }
+}
+
+.error-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    color: #b91c1c;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+}
+
+.register-error {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 14px;
+    border: 1px solid var(--color-error);
+    border-radius: 8px;
+    background: var(--color-error-light);
+    color: var(--color-error);
+
+    strong {
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    span {
+        font-size: 12px;
+        line-height: 1.5;
+    }
+}
+
+.modal-close:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.form-indicator {
+    min-height: 16px;
+    font-size: 12px;
+    line-height: 1.35;
+}
+
+.full-width {
+    grid-column: 1 / -1;
+}

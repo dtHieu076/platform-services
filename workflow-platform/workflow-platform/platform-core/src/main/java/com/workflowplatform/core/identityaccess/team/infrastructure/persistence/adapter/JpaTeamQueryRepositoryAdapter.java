@@ -7,8 +7,6 @@ import com.workflowplatform.core.identityaccess.team.application.query.ListTeams
 import com.workflowplatform.core.identityaccess.team.application.query.LookupTeamsQuery;
 import com.workflowplatform.core.identityaccess.team.application.view.TeamDetailView;
 import com.workflowplatform.core.identityaccess.team.application.view.TeamLookupView;
-import com.workflowplatform.core.identityaccess.team.application.view.TeamPageView;
-import com.workflowplatform.core.identityaccess.team.application.view.TeamView;
 import com.workflowplatform.core.identityaccess.team.infrastructure.persistence.entity.TeamJpaEntity;
 import com.workflowplatform.core.identityaccess.team.infrastructure.persistence.repository.TeamSpringDataRepository;
 import com.workflowplatform.core.shared.application.error.BusinessException;
@@ -18,6 +16,13 @@ import java.util.Objects;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import com.workflowplatform.core.identityaccess.team.application.query.TeamSortDirection;
+import com.workflowplatform.core.identityaccess.team.application.query.TeamSortField;
+import com.workflowplatform.core.identityaccess.team.application.view.TeamFilterView;
+import com.workflowplatform.core.identityaccess.team.application.view.TeamListItemView;
+import com.workflowplatform.core.identityaccess.team.application.view.TeamListView;
+import com.workflowplatform.core.identityaccess.team.application.view.TeamPaginationView;
+import com.workflowplatform.core.identityaccess.team.application.view.TeamSortView;
 
 public final class JpaTeamQueryRepositoryAdapter implements TeamQueryRepositoryPort {
 
@@ -32,53 +37,34 @@ public final class JpaTeamQueryRepositoryAdapter implements TeamQueryRepositoryP
     @Override
     public TeamDetailView getDetail(GetTeamByIdQuery q) {
         TeamJpaEntity e = teams.findById(q.teamId())
-                .orElseThrow(() -> new BusinessException(
-                        ErrorCode.TEAM_NOT_FOUND_OR_DELETED,
-                        "Không tìm thấy hồ sơ Team yêu cầu."
-                ));
+                .orElseThrow(() -> new BusinessException(ErrorCode.TEAM_NOT_FOUND_OR_DELETED, "Không tìm thấy hồ sơ Team yêu cầu."));
 
-        return new TeamDetailView(
-                e.getId(),
-                e.getName(),
-                e.getDisplayName(),
-                e.getDescription(),
-                ownership.summarize(e.getId()),
-                e.getDeletedAt() != null,
-                e.getCreatedAt(),
-                e.getUpdatedAt()
-        );
+        return new TeamDetailView(e.getId(), e.getName(), e.getDisplayName(), e.getDescription(), ownership.summarize(e.getId()),
+                e.getDeletedAt() != null, e.getCreatedAt(), e.getUpdatedAt());
     }
 
     @Override
-    public TeamPageView list(ListTeamsQuery q) {
-        int pageIndex = Math.max(0, q.page() - 1);
-        int pageSize = q.pageSize() <= 0 ? 20 : Math.min(q.pageSize(), 100);
+    public TeamListView list(ListTeamsQuery query) {
+        Objects.requireNonNull(query, "query");
 
-        Sort.Direction direction = "ASC".equalsIgnoreCase(q.sortDirection()) ? Sort.Direction.ASC : Sort.Direction.DESC;
-        String sortProperty = "name".equalsIgnoreCase(q.sortBy()) ? "name" :
-                              "displayName".equalsIgnoreCase(q.sortBy()) ? "displayName" : "createdAt";
+        Sort sort = createSort(query.sortBy(), query.sortDir());
 
-        PageRequest pageRequest = PageRequest.of(pageIndex, pageSize, Sort.by(direction, sortProperty));
+        PageRequest pageRequest = PageRequest.of(query.page() - 1, query.pageSize(), sort);
 
-        Page<TeamJpaEntity> pageResult = teams.searchTeams(
-                q.search() == null || q.search().isBlank() ? null : q.search().trim(),
-                Boolean.TRUE.equals(q.includeDeleted()),
-                pageRequest
-        );
+        String search = query.search() == null ? "" : query.search().trim();
 
-        List<TeamView> items = pageResult.getContent().stream()
-                .map(e -> new TeamView(
-                        e.getId(),
-                        e.getName(),
-                        e.getDisplayName(),
-                        e.getDescription(),
-                        e.getDeletedAt() != null,
-                        e.getCreatedAt(),
-                        e.getUpdatedAt()
-                ))
-                .toList();
+        Page<TeamJpaEntity> pageResult = teams.listTeams(search, query.status().value(), pageRequest);
 
-        return new TeamPageView(items, pageResult.getTotalElements(), q.page(), pageSize);
+        List<TeamListItemView> items = pageResult.getContent().stream().map(this::toListItemView).toList();
+
+        TeamPaginationView pagination = new TeamPaginationView(pageResult.getNumber() + 1, pageResult.getSize(),
+                pageResult.getTotalElements(), pageResult.getTotalPages(), pageResult.hasPrevious(), pageResult.hasNext());
+
+        TeamSortView sortView = new TeamSortView(query.sortBy().value(), query.sortDir().value());
+
+        TeamFilterView filterView = new TeamFilterView(query.search(), query.status().value());
+
+        return new TeamListView(items, pagination, sortView, filterView);
     }
 
     @Override
@@ -86,14 +72,29 @@ public final class JpaTeamQueryRepositoryAdapter implements TeamQueryRepositoryP
         int limit = Math.max(1, Math.min(q.limit(), 50));
         PageRequest pageRequest = PageRequest.of(0, limit, Sort.by(Sort.Direction.ASC, "displayName"));
 
-        Page<TeamJpaEntity> pageResult = teams.searchTeams(
-                q.search() == null || q.search().isBlank() ? null : q.search().trim(),
-                false,
-                pageRequest
-        );
+        Page<TeamJpaEntity> pageResult = teams.searchTeams(q.search() == null || q.search().isBlank() ? null : q.search().trim(), false,
+                pageRequest);
 
-        return pageResult.getContent().stream()
-                .map(e -> new TeamLookupView(e.getId(), e.getName(), e.getDisplayName()))
-                .toList();
+        return pageResult.getContent().stream().map(e -> new TeamLookupView(e.getId(), e.getName(), e.getDisplayName())).toList();
+    }
+
+    private TeamListItemView toListItemView(TeamJpaEntity entity) {
+        String status = entity.getDeletedAt() == null ? "active" : "deleted";
+
+        return new TeamListItemView(entity.getId(), entity.getName(), entity.getDisplayName(), entity.getDescription(), status,
+                entity.getCreatedAt(), entity.getUpdatedAt(), entity.getDeletedAt());
+    }
+
+    private Sort createSort(TeamSortField sortField, TeamSortDirection sortDirection) {
+        String property = switch (sortField) {
+            case NAME -> "name";
+            case DISPLAY_NAME -> "displayName";
+            case CREATED_AT -> "createdAt";
+            case UPDATED_AT -> "updatedAt";
+        };
+
+        Sort.Direction direction = sortDirection == TeamSortDirection.ASC ? Sort.Direction.ASC : Sort.Direction.DESC;
+
+        return Sort.by(direction, property).and(Sort.by(Sort.Direction.ASC, "id"));
     }
 }

@@ -4,17 +4,26 @@ import com.workflowplatform.core.identityaccess.team.application.port.out.TeamRe
 import com.workflowplatform.core.identityaccess.team.domain.model.Team;
 import com.workflowplatform.core.identityaccess.team.infrastructure.persistence.mapper.TeamJpaMapper;
 import com.workflowplatform.core.identityaccess.team.infrastructure.persistence.repository.TeamSpringDataRepository;
+import com.workflowplatform.core.shared.application.error.BusinessException;
+import com.workflowplatform.core.shared.application.error.ErrorCode;
+
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.dao.DataIntegrityViolationException;
+
 public final class JpaTeamRepositoryAdapter implements TeamRepositoryPort {
+
+    private static final String TEAM_NAME_UNIQUE_CONSTRAINT = "uq_teams_name";
 
     private final TeamSpringDataRepository repo;
     private final TeamJpaMapper mapper;
 
     public JpaTeamRepositoryAdapter(TeamSpringDataRepository repo, TeamJpaMapper mapper) {
         this.repo = Objects.requireNonNull(repo, "repo");
+
         this.mapper = Objects.requireNonNull(mapper, "mapper");
     }
 
@@ -23,7 +32,8 @@ public final class JpaTeamRepositoryAdapter implements TeamRepositoryPort {
         if (name == null || name.isBlank()) {
             return false;
         }
-        return repo.existsByName(name.trim().toLowerCase(java.util.Locale.ROOT));
+
+        return repo.existsByName(normalizeName(name));
     }
 
     @Override
@@ -31,6 +41,7 @@ public final class JpaTeamRepositoryAdapter implements TeamRepositoryPort {
         if (teamId == null) {
             return Optional.empty();
         }
+
         return repo.findById(teamId).map(mapper::toDomain);
     }
 
@@ -39,12 +50,47 @@ public final class JpaTeamRepositoryAdapter implements TeamRepositoryPort {
         if (name == null || name.isBlank()) {
             return Optional.empty();
         }
-        return repo.findByName(name.trim().toLowerCase(java.util.Locale.ROOT)).map(mapper::toDomain);
+
+        return repo.findByName(normalizeName(name)).map(mapper::toDomain);
     }
 
     @Override
     public Team save(Team team) {
         Objects.requireNonNull(team, "team");
-        return mapper.toDomain(repo.save(mapper.toEntity(team)));
+
+        try {
+            var entity = mapper.toEntity(team);
+
+            var savedEntity = repo.saveAndFlush(entity);
+
+            return mapper.toDomain(savedEntity);
+        } catch (DataIntegrityViolationException exception) {
+            if (isTeamNameUniqueViolation(exception)) {
+                throw BusinessException.of(ErrorCode.TEAM_SLUG_ALREADY_EXISTS,
+                        "Mã slug định danh Team đã tồn tại trên hệ thống. " + "Vui lòng chọn slug khác.");
+            }
+
+            throw exception;
+        }
+    }
+
+    private String normalizeName(String name) {
+        return name.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private boolean isTeamNameUniqueViolation(Throwable throwable) {
+        Throwable current = throwable;
+
+        while (current != null) {
+            String message = current.getMessage();
+
+            if (message != null && message.toLowerCase(Locale.ROOT).contains(TEAM_NAME_UNIQUE_CONSTRAINT)) {
+                return true;
+            }
+
+            current = current.getCause();
+        }
+
+        return false;
     }
 }
