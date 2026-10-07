@@ -1,9 +1,27 @@
 {
-    "java.configuration.updateBuildConfiguration": "interactive",
-    "java.format.settings.url": ".vscode/eclipse-formatter.xml",
-    "java.format.settings.profile": "CustomProfile",
-    // Tự động format khi lưu file (Ctrl + S)
-    "editor.formatOnSave": true,
-    // Tự động dọn dẹp khoảng trắng dư thừa cuối dòng khi lưu
-    "files.trimTrailingWhitespace": true,
+  "java.configuration.updateBuildConfiguration": "interactive",
+
+  // 1. Bật tính năng tự động dọn dẹp & định dạng khi Save / Paste
+  "editor.formatOnSave": true,
+  "editor.formatOnPaste": true,
+  "files.trimTrailingWhitespace": true,
+
+  // 2. Prettier làm Formatter mặc định cho Frontend (HTML, TypeScript, CSS...)
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "prettier.printWidth": 100,
+
+  // 3. Cấu hình riêng cho HTML Angular
+  "[html]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+
+  // 4. Cấu hình riêng cho TypeScript Angular
+  "[typescript]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+
+  // 5. Định dạng Java chuẩn Google (Tự động ngắt & nối dòng bị vỡ từ AI)
+  "[java]": {
+    "editor.defaultFormatter": "josevseb.google-java-format-for-vs-code"
+  }
 }

@@ -5,7 +5,7 @@ import java.util.List;
 public record ServiceDetailResponse(
         ServiceResponse service,
         List<ServiceCredentialResponse> credentials,
-        List<ServiceProcessPermissionResponse> processPermissions,
-        List<ServiceTopicPermissionResponse> topicPermissions,
+        List<ServiceProcessParticipationResponse> processParticipations,
+        List<OrphanServiceTopicPermissionResponse> orphanTopicPermissions,
         List<ServiceHealthCheckResponse> recentHealthChecks
 ) {}

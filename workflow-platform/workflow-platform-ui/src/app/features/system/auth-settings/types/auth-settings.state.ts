@@ -1,6 +1,6 @@
 import { OperationStatus } from '../../../../share/state/operation-status';
 import { ApplicationError } from '../../../../core/http/http-error.util';
-﻿import { SsoTestConnectionResponse } from '../../../auth/models/index';
+﻿import { SsoTestConnectionResponse } from '../../../audit/auth/models/index';
 
 export interface AuthSettingsState {
   status: OperationStatus;

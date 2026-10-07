@@ -1,8 +1,9 @@
-export interface ActiveElement { 
-    elementInstanceKey?: number;
-    elementId?: string;
-    elementName?: string;
-    elementType?: string;
-    enteredAt?: string;
+export interface ActiveElement {
+  elementInstanceKey?: number;
+  elementId?: string;
+  elementName?: string;
+  elementType?: string;
+  state?: string;
+  enteredAt?: string;
+  exitedAt?: string;
 }
-

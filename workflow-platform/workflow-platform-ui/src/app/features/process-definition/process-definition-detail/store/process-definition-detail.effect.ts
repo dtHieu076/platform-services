@@ -1,5 +1,5 @@
 import { normalizeApiError } from '../../../../core/http/http-error.util';
-﻿import { inject, Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
 import { of } from 'rxjs';
@@ -24,25 +24,23 @@ export class ProcessDefinitionDetailEffects {
     [ProcessDefinitionDetailActions.archiveSuccess.type]: 'Đã lưu trữ quy trình',
     [ProcessDefinitionDetailActions.unarchiveSuccess.type]: 'Đã khôi phục quy trình',
     [ProcessDefinitionDetailActions.changeOwnerSuccess.type]: 'Đã chuyển team quản lý',
-    [ProcessDefinitionDetailActions.updateMetadataSuccess.type]: 'Đã cập nhật metadata'
+    [ProcessDefinitionDetailActions.updateMetadataSuccess.type]: 'Đã cập nhật metadata',
   };
 
   loadDetail$ = createEffect(() =>
     this.actions$.pipe(
       ofType(ProcessDefinitionDetailActions.loadDetail),
-      switchMap(({ id, includeBpmn, includeVersions }) =>
-        this.api.processDefinitionGetById(
-          this.env.current(),
-          id,
-          includeBpmn ?? false,
-          includeVersions ?? false,
-          'body',
-          false,
-          { httpHeaderAccept: 'application/json' as any }
-        ).pipe(
-          map((r) => ProcessDefinitionDetailActions.loadDetailSuccess({ response: r.data! })),
-          catchError((error) => of(ProcessDefinitionDetailActions.loadDetailFailure({ error:normalizeApiError(error)}))),
-        ),
+      switchMap(({ id }) =>
+        this.api
+          .processDefinitionGetById(this.env.current(), id, 'body', false, {
+            httpHeaderAccept: 'application/json' as any,
+          })
+          .pipe(
+            map((r) => ProcessDefinitionDetailActions.loadDetailSuccess({ response: r.data! })),
+            catchError((error) =>
+              of(ProcessDefinitionDetailActions.loadDetailFailure({ error: normalizeApiError(error) })),
+            ),
+          ),
       ),
     ),
   );
@@ -60,22 +58,21 @@ export class ProcessDefinitionDetailEffects {
     this.actions$.pipe(
       ofType(ProcessDefinitionDetailActions.loadVersionXml),
       switchMap(({ id, versionNumber }) =>
-        this.api.processDefinitionGetVersion(
-          this.env.current(),
-          id,
-          versionNumber,
-          'body',
-          false,
-          { httpHeaderAccept: 'application/json' as any }
-        ).pipe(
-          map((r) =>
-            ProcessDefinitionDetailActions.loadVersionXmlSuccess({
-              versionNumber,
-              bpmnXml: r.data?.bpmnContent ?? '',
-            }),
+        this.api
+          .processDefinitionGetVersion(this.env.current(), id, versionNumber, 'body', false, {
+            httpHeaderAccept: 'application/json' as any,
+          })
+          .pipe(
+            map((r) =>
+              ProcessDefinitionDetailActions.loadVersionXmlSuccess({
+                versionNumber,
+                bpmnXml: r.data?.bpmnContent ?? '',
+              }),
+            ),
+            catchError((error) =>
+              of(ProcessDefinitionDetailActions.loadVersionXmlFailure({ error: normalizeApiError(error) })),
+            ),
           ),
-          catchError((error) => of(ProcessDefinitionDetailActions.loadVersionXmlFailure({ error:normalizeApiError(error)}))),
-        ),
       ),
     ),
   );
@@ -88,26 +85,26 @@ export class ProcessDefinitionDetailEffects {
       map(({ response }) =>
         ProcessDefinitionDetailActions.loadVersionXml({
           id: response.id!,
-          versionNumber: response.latestVersion!
-        })
-      )
-    )
+          versionNumber: response.latestVersion!,
+        }),
+      ),
+    ),
   );
 
   loadReferencedTopics$ = createEffect(() =>
     this.actions$.pipe(
       ofType(ProcessDefinitionDetailActions.loadReferencedTopics),
       switchMap(({ id }) =>
-        this.api.processDefinitionListReferencedTopics(
-          this.env.current(),
-          id,
-          'body',
-          false,
-          { httpHeaderAccept: 'application/json' as any }
-        ).pipe(
-          map((r) => ProcessDefinitionDetailActions.loadReferencedTopicsSuccess({ response: r.data! })),
-          catchError((error) => of(ProcessDefinitionDetailActions.loadReferencedTopicsFailure({ error:normalizeApiError(error)}))),
-        ),
+        this.api
+          .processDefinitionListReferencedTopics(this.env.current(), id, 'body', false, {
+            httpHeaderAccept: 'application/json' as any,
+          })
+          .pipe(
+            map((r) => ProcessDefinitionDetailActions.loadReferencedTopicsSuccess({ response: r.data! })),
+            catchError((error) =>
+              of(ProcessDefinitionDetailActions.loadReferencedTopicsFailure({ error: normalizeApiError(error) })),
+            ),
+          ),
       ),
     ),
   );
@@ -116,17 +113,16 @@ export class ProcessDefinitionDetailEffects {
     this.actions$.pipe(
       ofType(ProcessDefinitionDetailActions.suspend),
       switchMap(({ id, request }) =>
-        this.api.processDefinitionSuspend(
-          this.env.current(),
-          id,
-          request,
-          'body',
-          false,
-          { httpHeaderAccept: 'application/json' as any }
-        ).pipe(
-          map((r) => ProcessDefinitionDetailActions.suspendSuccess({ response: r.data! })),
-          catchError((error) => of(ProcessDefinitionDetailActions.suspendFailure({ error:normalizeApiError(error)}))),
-        ),
+        this.api
+          .processDefinitionSuspend(this.env.current(), id, request, 'body', false, {
+            httpHeaderAccept: 'application/json' as any,
+          })
+          .pipe(
+            map((r) => ProcessDefinitionDetailActions.suspendSuccess({ response: r.data! })),
+            catchError((error) =>
+              of(ProcessDefinitionDetailActions.suspendFailure({ error: normalizeApiError(error) })),
+            ),
+          ),
       ),
     ),
   );
@@ -135,16 +131,16 @@ export class ProcessDefinitionDetailEffects {
     this.actions$.pipe(
       ofType(ProcessDefinitionDetailActions.activate),
       switchMap(({ id }) =>
-        this.api.processDefinitionActivate(
-          this.env.current(),
-          id,
-          'body',
-          false,
-          { httpHeaderAccept: 'application/json' as any }
-        ).pipe(
-          map((r) => ProcessDefinitionDetailActions.activateSuccess({ response: r.data! })),
-          catchError((error) => of(ProcessDefinitionDetailActions.activateFailure({ error:normalizeApiError(error)}))),
-        ),
+        this.api
+          .processDefinitionActivate(this.env.current(), id, 'body', false, {
+            httpHeaderAccept: 'application/json' as any,
+          })
+          .pipe(
+            map((r) => ProcessDefinitionDetailActions.activateSuccess({ response: r.data! })),
+            catchError((error) =>
+              of(ProcessDefinitionDetailActions.activateFailure({ error: normalizeApiError(error) })),
+            ),
+          ),
       ),
     ),
   );
@@ -153,17 +149,16 @@ export class ProcessDefinitionDetailEffects {
     this.actions$.pipe(
       ofType(ProcessDefinitionDetailActions.archive),
       switchMap(({ id, request }) =>
-        this.api.processDefinitionArchive(
-          this.env.current(),
-          id,
-          request,
-          'body',
-          false,
-          { httpHeaderAccept: 'application/json' as any }
-        ).pipe(
-          map((r) => ProcessDefinitionDetailActions.archiveSuccess({ response: r.data! })),
-          catchError((error) => of(ProcessDefinitionDetailActions.archiveFailure({ error:normalizeApiError(error)}))),
-        ),
+        this.api
+          .processDefinitionArchive(this.env.current(), id, request, 'body', false, {
+            httpHeaderAccept: 'application/json' as any,
+          })
+          .pipe(
+            map((r) => ProcessDefinitionDetailActions.archiveSuccess({ response: r.data! })),
+            catchError((error) =>
+              of(ProcessDefinitionDetailActions.archiveFailure({ error: normalizeApiError(error) })),
+            ),
+          ),
       ),
     ),
   );
@@ -172,17 +167,16 @@ export class ProcessDefinitionDetailEffects {
     this.actions$.pipe(
       ofType(ProcessDefinitionDetailActions.unarchive),
       switchMap(({ id, request }) =>
-        this.api.processDefinitionUnarchive(
-          this.env.current(),
-          id,
-          request,
-          'body',
-          false,
-          { httpHeaderAccept: 'application/json' as any }
-        ).pipe(
-          map((r) => ProcessDefinitionDetailActions.unarchiveSuccess({ response: r.data! })),
-          catchError((error) => of(ProcessDefinitionDetailActions.unarchiveFailure({ error:normalizeApiError(error)}))),
-        ),
+        this.api
+          .processDefinitionUnarchive(this.env.current(), id, request, 'body', false, {
+            httpHeaderAccept: 'application/json' as any,
+          })
+          .pipe(
+            map((r) => ProcessDefinitionDetailActions.unarchiveSuccess({ response: r.data! })),
+            catchError((error) =>
+              of(ProcessDefinitionDetailActions.unarchiveFailure({ error: normalizeApiError(error) })),
+            ),
+          ),
       ),
     ),
   );
@@ -191,17 +185,16 @@ export class ProcessDefinitionDetailEffects {
     this.actions$.pipe(
       ofType(ProcessDefinitionDetailActions.changeOwner),
       switchMap(({ id, request }) =>
-        this.api.processDefinitionChangeOwner(
-          this.env.current(),
-          id,
-          request,
-          'body',
-          false,
-          { httpHeaderAccept: 'application/json' as any }
-        ).pipe(
-          map((r) => ProcessDefinitionDetailActions.changeOwnerSuccess({ response: r.data! })),
-          catchError((error) => of(ProcessDefinitionDetailActions.changeOwnerFailure({ error:normalizeApiError(error)}))),
-        ),
+        this.api
+          .processDefinitionChangeOwner(this.env.current(), id, request, 'body', false, {
+            httpHeaderAccept: 'application/json' as any,
+          })
+          .pipe(
+            map((r) => ProcessDefinitionDetailActions.changeOwnerSuccess({ response: r.data! })),
+            catchError((error) =>
+              of(ProcessDefinitionDetailActions.changeOwnerFailure({ error: normalizeApiError(error) })),
+            ),
+          ),
       ),
     ),
   );
@@ -210,18 +203,16 @@ export class ProcessDefinitionDetailEffects {
     this.actions$.pipe(
       ofType(ProcessDefinitionDetailActions.loadDiff),
       switchMap(({ id, fromVersion, toVersion }) =>
-        this.api.processDefinitionDiffVersions(
-          this.env.current(),
-          id,
-          fromVersion,
-          toVersion,
-          'body',
-          false,
-          { httpHeaderAccept: 'application/json' as any }
-        ).pipe(
-          map((r) => ProcessDefinitionDetailActions.loadDiffSuccess({ response: r.data! })),
-          catchError((error) => of(ProcessDefinitionDetailActions.loadDiffFailure({ error:normalizeApiError(error)}))),
-        ),
+        this.api
+          .processDefinitionDiffVersions(this.env.current(), id, fromVersion, toVersion, 'body', false, {
+            httpHeaderAccept: 'application/json' as any,
+          })
+          .pipe(
+            map((r) => ProcessDefinitionDetailActions.loadDiffSuccess({ response: r.data! })),
+            catchError((error) =>
+              of(ProcessDefinitionDetailActions.loadDiffFailure({ error: normalizeApiError(error) })),
+            ),
+          ),
       ),
     ),
   );
@@ -230,17 +221,16 @@ export class ProcessDefinitionDetailEffects {
     this.actions$.pipe(
       ofType(ProcessDefinitionDetailActions.migrateInstances),
       switchMap(({ id, request }) =>
-        this.api.processDefinitionMigrate(
-          this.env.current(),
-          id,
-          request,
-          'body',
-          false,
-          { httpHeaderAccept: 'application/json' as any }
-        ).pipe(
-          map((r) => ProcessDefinitionDetailActions.migrateInstancesSuccess({ response: r.data! })),
-          catchError((error) => of(ProcessDefinitionDetailActions.migrateInstancesFailure({ error:normalizeApiError(error)}))),
-        ),
+        this.api
+          .processDefinitionMigrate(this.env.current(), id, request, 'body', false, {
+            httpHeaderAccept: 'application/json' as any,
+          })
+          .pipe(
+            map((r) => ProcessDefinitionDetailActions.migrateInstancesSuccess({ response: r.data! })),
+            catchError((error) =>
+              of(ProcessDefinitionDetailActions.migrateInstancesFailure({ error: normalizeApiError(error) })),
+            ),
+          ),
       ),
     ),
   );
@@ -249,17 +239,16 @@ export class ProcessDefinitionDetailEffects {
     this.actions$.pipe(
       ofType(ProcessDefinitionDetailActions.updateMetadata),
       switchMap(({ id, request }) =>
-        this.api.processDefinitionUpdateMetadata(
-          this.env.current(),
-          id,
-          request,
-          'body',
-          false,
-          { httpHeaderAccept: 'application/json' as any }
-        ).pipe(
-          map((r) => ProcessDefinitionDetailActions.updateMetadataSuccess({ response: r.data! })),
-          catchError((error) => of(ProcessDefinitionDetailActions.updateMetadataFailure({ error:normalizeApiError(error)}))),
-        ),
+        this.api
+          .processDefinitionUpdateMetadata(this.env.current(), id, request, 'body', false, {
+            httpHeaderAccept: 'application/json' as any,
+          })
+          .pipe(
+            map((r) => ProcessDefinitionDetailActions.updateMetadataSuccess({ response: r.data! })),
+            catchError((error) =>
+              of(ProcessDefinitionDetailActions.updateMetadataFailure({ error: normalizeApiError(error) })),
+            ),
+          ),
       ),
     ),
   );
@@ -279,53 +268,57 @@ export class ProcessDefinitionDetailEffects {
   );
 
   // Suspend action has its own toast due to suspendedInstanceCount dependency (GAP-04)
-  toastSuspendSuccess$ = createEffect(() =>
-    this.actions$.pipe(
-      ofType(ProcessDefinitionDetailActions.suspendSuccess),
-      tap(({ response }) => {
-        const count = response.suspendedInstanceCount ?? 0;
-        this.toast.success(
-          count > 0
-            ? `Đã tạm ngưng quy trình và ${count} instance đang chạy`
-            : 'Đã tạm ngưng quy trình'
-        );
-      })
-    ), { dispatch: false }
+  toastSuspendSuccess$ = createEffect(
+    () =>
+      this.actions$.pipe(
+        ofType(ProcessDefinitionDetailActions.suspendSuccess),
+        tap(({ response }) => {
+          const count = response.suspendedInstanceCount ?? 0;
+          this.toast.success(
+            count > 0 ? `Đã tạm ngưng quy trình và ${count} instance đang chạy` : 'Đã tạm ngưng quy trình',
+          );
+        }),
+      ),
+    { dispatch: false },
   );
 
   // Toast notifications for other successful actions
-  toastOtherSuccess$ = createEffect(() =>
-    this.actions$.pipe(
-      ofType(
-        ProcessDefinitionDetailActions.activateSuccess,
-        ProcessDefinitionDetailActions.archiveSuccess,
-        ProcessDefinitionDetailActions.unarchiveSuccess,
-        ProcessDefinitionDetailActions.changeOwnerSuccess,
-        ProcessDefinitionDetailActions.updateMetadataSuccess
+  toastOtherSuccess$ = createEffect(
+    () =>
+      this.actions$.pipe(
+        ofType(
+          ProcessDefinitionDetailActions.activateSuccess,
+          ProcessDefinitionDetailActions.archiveSuccess,
+          ProcessDefinitionDetailActions.unarchiveSuccess,
+          ProcessDefinitionDetailActions.changeOwnerSuccess,
+          ProcessDefinitionDetailActions.updateMetadataSuccess,
+        ),
+        tap((action) => {
+          const msg = this.SUCCESS_MESSAGES[action.type] ?? 'Thao tác thành công';
+          this.toast.success(msg);
+        }),
       ),
-      tap(action => {
-        const msg = this.SUCCESS_MESSAGES[action.type] ?? 'Thao tác thành công';
-        this.toast.success(msg);
-      })
-    ), { dispatch: false }
+    { dispatch: false },
   );
 
   // Toast notifications for failed actions syncing errors from backend
-  toastFailure$ = createEffect(() =>
-    this.actions$.pipe(
-      ofType(
-        ProcessDefinitionDetailActions.suspendFailure,
-        ProcessDefinitionDetailActions.activateFailure,
-        ProcessDefinitionDetailActions.archiveFailure,
-        ProcessDefinitionDetailActions.unarchiveFailure,
-        ProcessDefinitionDetailActions.changeOwnerFailure,
-        ProcessDefinitionDetailActions.updateMetadataFailure,
-        ProcessDefinitionDetailActions.migrateInstancesFailure
+  toastFailure$ = createEffect(
+    () =>
+      this.actions$.pipe(
+        ofType(
+          ProcessDefinitionDetailActions.suspendFailure,
+          ProcessDefinitionDetailActions.activateFailure,
+          ProcessDefinitionDetailActions.archiveFailure,
+          ProcessDefinitionDetailActions.unarchiveFailure,
+          ProcessDefinitionDetailActions.changeOwnerFailure,
+          ProcessDefinitionDetailActions.updateMetadataFailure,
+          ProcessDefinitionDetailActions.migrateInstancesFailure,
+        ),
+        tap(({ error }) => {
+          const msg = error?.message || 'Thao tác thất bại';
+          this.toast.error(msg);
+        }),
       ),
-      tap(({ error }) => {
-        const msg = error?.message || 'Thao tác thất bại';
-        this.toast.error(msg);
-      })
-    ), { dispatch: false }
+    { dispatch: false },
   );
 }

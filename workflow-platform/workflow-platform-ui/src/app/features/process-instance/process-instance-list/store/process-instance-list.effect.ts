@@ -1,31 +1,24 @@
 import { normalizeApiError } from '../../../../core/http/http-error.util';
-﻿import { inject, Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { Action, Store } from '@ngrx/store';
 import { Observable, of, timer, EMPTY } from 'rxjs';
-import {
-  catchError,
-  concatMap,
-  filter,
-  map,
-  switchMap,
-  takeUntil,
-  withLatestFrom,
-} from 'rxjs/operators';
+import { catchError, concatMap, filter, map, switchMap, takeUntil, withLatestFrom } from 'rxjs/operators';
 
-import {
-  ProcessInstanceListActions,
-  ProcessInstanceListFilter,
-} from './process-instance-list.action';
+import { ProcessInstanceListActions, ProcessInstanceListFilter, ServiceOption } from './process-instance-list.action';
 import { ProcessInstanceService } from '../../services/process-instance.service';
 import { EnvContextService } from '../../../../core/context/env-context.service';
 import { ProcessInstanceListState } from '../types/process-instance-list.state';
+import { ProcessDefinitionService } from '../../../process-definition/public-api';
+import { IntegrationService } from '../../../service/public-api';
 
 @Injectable()
 export class ProcessInstanceListEffects {
   private actions$ = inject(Actions);
   private store = inject(Store<{ processInstanceList: ProcessInstanceListState }>);
   private processInstanceService = inject(ProcessInstanceService);
+  private readonly processDefinitionService = inject(ProcessDefinitionService);
+  private readonly integrationService = inject(IntegrationService);
   private env = inject(EnvContextService);
 
   // ==========================================================================
@@ -49,21 +42,19 @@ export class ProcessInstanceListEffects {
             f.startedBefore,
             f.hasIncident,
             f.sortBy ?? 'startTime',
-            f.sortDir ?? 'desc'
+            f.sortDir ?? 'desc',
           )
           .pipe(
             map((response) =>
               ProcessInstanceListActions.loadListSuccess({
                 items: response.data ?? [],
                 pagination: response.pagination ?? null,
-              })
+              }),
             ),
-            catchError((error) =>
-              of(ProcessInstanceListActions.loadListFailure({ error:normalizeApiError(error)}))
-            )
-          )
-      )
-    )
+            catchError((error) => of(ProcessInstanceListActions.loadListFailure({ error: normalizeApiError(error) }))),
+          ),
+      ),
+    ),
   );
 
   // US-012: Refresh — dispatch lại Load List với lastFilter đang lưu
@@ -72,7 +63,7 @@ export class ProcessInstanceListEffects {
       ofType(ProcessInstanceListActions.refreshList),
       withLatestFrom(
         this.store.select((s) => s.processInstanceList?.lastFilter),
-        this.store.select((s) => s.processInstanceList?.controls)
+        this.store.select((s) => s.processInstanceList?.controls),
       ),
       map(([_, lastFilter, controls]) => {
         const f: ProcessInstanceListFilter = {
@@ -83,8 +74,8 @@ export class ProcessInstanceListEffects {
           sortDir: controls?.sortDir ?? 'desc',
         };
         return ProcessInstanceListActions.loadList({ filter: f });
-      })
-    )
+      }),
+    ),
   );
 
   // Change Page / PageSize / Sort → dispatch loadList theo controls + lastFilter
@@ -93,10 +84,10 @@ export class ProcessInstanceListEffects {
       ofType(
         ProcessInstanceListActions.changePage,
         ProcessInstanceListActions.changePageSize,
-        ProcessInstanceListActions.changeSort
+        ProcessInstanceListActions.changeSort,
       ),
-      map(() => ProcessInstanceListActions.refreshList())
-    )
+      map(() => ProcessInstanceListActions.refreshList()),
+    ),
   );
 
   // Apply Filter — controls đã bị reducer reset về page=1; effect dispatch Load List
@@ -113,8 +104,8 @@ export class ProcessInstanceListEffects {
           sortDir: controls?.sortDir ?? 'desc',
         };
         return ProcessInstanceListActions.loadList({ filter: merged });
-      })
-    )
+      }),
+    ),
   );
 
   // Reset Filter — controls đã bị reducer reset; effect dispatch load với filter mặc định
@@ -130,117 +121,73 @@ export class ProcessInstanceListEffects {
             sortBy: 'startTime',
             sortDir: 'desc',
           },
-        })
-      )
-    )
+        }),
+      ),
+    ),
   );
 
-  // ==========================================================================
-  // Lookup: Active Process Definitions (autocomplete processKey)
-  // ==========================================================================
-  // ASSUMED-CONTRACT
-  //   API cần bổ sung: GET /api/v1/process-definitions?status=active
-  //   Chức năng      : Trả về danh sách process definition đang active thuộc scope caller
-  //   DTO trả về     : ProcessDefinitionOption[] {
-  //                       processDefinitionId: string;
-  //                       processKey: string;
-  //                       processName: string;
-  //                       latestVersion: number;
-  //                       ownerTeamName?: string;
-  //                    }
-  //   Service method : processDefinitionService.listActive(xEnvironment) => Observable<ApiResponse<ProcessDefinitionOption[]>>
-  loadActiveProcessDefinitions$ = createEffect(() =>
+  readonly loadActiveProcessDefinitions$ = createEffect(() =>
     this.actions$.pipe(
       ofType(ProcessInstanceListActions.loadActiveProcessDefinitions),
-      switchMap(() => {
-        const call$ = (this.processInstanceService as any).processDefinitionLookupActiveDefinitions(
-          this.env.current()
-        ) as Observable<{ data?: any[] }>;
-
-        return call$.pipe(
-          map((response): Action =>
-            ProcessInstanceListActions.loadActiveProcessDefinitionsSuccess({
-              items: response?.data ?? [],
-            })
-          ),
-          catchError(
-            (error): Observable<Action> =>
+      switchMap(() =>
+        this.processDefinitionService
+          .processDefinitionList(this.env.current(), {
+            page: 1,
+            pageSize: 100,
+            status: 'active',
+            sortBy: 'name',
+            sortDir: 'asc',
+          })
+          .pipe(
+            map((response): Action =>
+              ProcessInstanceListActions.loadActiveProcessDefinitionsSuccess({
+                items: (response.data ?? []).map((item) => ({
+                  processDefinitionId: item.id,
+                  processKey: item.bpmnProcessId,
+                  processName: item.name,
+                  latestVersion: item.latestVersion,
+                  ownerTeamName: item.ownerTeamName ?? undefined,
+                })),
+              }),
+            ),
+            catchError((error): Observable<Action> =>
               of(
                 ProcessInstanceListActions.loadActiveProcessDefinitionsFailure({
-                  error:normalizeApiError(error),
-                })
-              )
-          )
-        );
-      })
-    )
+                  error: normalizeApiError(error),
+                }),
+              ),
+            ),
+          ),
+      ),
+    ),
   );
 
-  // ==========================================================================
-  // Lookup: Active Services (dropdown filter startedByService)
-  // ==========================================================================
-  // ASSUMED-CONTRACT
-  //   API cần bổ sung: GET /api/v1/services?status=active
-  //   Chức năng      : Trả về danh sách service vệ tinh đang active
-  //   DTO trả về     : ServiceOption[] { serviceId, serviceName, displayName? }
-  //   Service method : serviceService.listActive(xEnvironment) => Observable<ApiResponse<ServiceOption[]>>
-  loadActiveServices$ = createEffect(() =>
+  readonly loadActiveServices$ = createEffect(() =>
     this.actions$.pipe(
       ofType(ProcessInstanceListActions.loadActiveServices),
-      switchMap(() => {
-        const call$ = (this.processInstanceService as any).integrationLookupActiveServices(
-          this.env.current()
-        ) as Observable<{ data?: any[] }>;
-
-        return call$.pipe(
+      switchMap(() =>
+        this.integrationService.integrationLookupServices(this.env.current(), undefined, 100).pipe(
           map((response): Action =>
             ProcessInstanceListActions.loadActiveServicesSuccess({
-              items: response?.data ?? [],
-            })
+              items: (response.data ?? [])
+                .filter((service) => service.status === 'active' || service.status === 'inactive')
+                .map((service): ServiceOption => ({
+                  serviceId: service.id,
+                  serviceName: service.name,
+                  displayName: service.displayName?.trim() || service.name,
+                })),
+            }),
           ),
-          catchError(
-            (error): Observable<Action> =>
-              of(ProcessInstanceListActions.loadActiveServicesFailure({ error:normalizeApiError(error)}))
-          )
-        );
-      })
-    )
-  );
-
-  // ==========================================================================
-  // Lookup: Check Process Key Exists (US-011 MỚI — blur validate)
-  // ==========================================================================
-  // ASSUMED-CONTRACT
-  //   API cần bổ sung: GET /api/v1/process-definitions/exists?processKey={key}
-  //   Chức năng      : Trả về boolean processKey có tồn tại + thuộc scope caller
-  //   DTO trả về     : { processKey: string; exists: boolean }
-  //   Service method : processDefinitionService.checkExists(xEnvironment, processKey)
-  //                     => Observable<ApiResponse<{ processKey: string; exists: boolean }>>
-  checkProcessKeyExists$ = createEffect(() =>
-    this.actions$.pipe(
-      ofType(ProcessInstanceListActions.checkProcessKeyExists),
-      switchMap(({ processKey }) => {
-        const call$ = (this.processInstanceService as any).checkProcessKeyExists(
-          this.env.current(),
-          processKey
-        ) as Observable<{ data?: { processKey: string; exists: boolean } }>;
-
-        return call$.pipe(
-          map((response): Action =>
-            ProcessInstanceListActions.checkProcessKeyExistsSuccess({
-              processKey,
-              exists: response?.data?.exists ?? false,
-            })
+          catchError((error): Observable<Action> =>
+            of(
+              ProcessInstanceListActions.loadActiveServicesFailure({
+                error: normalizeApiError(error),
+              }),
+            ),
           ),
-          catchError(
-            (error): Observable<Action> =>
-              of(
-                ProcessInstanceListActions.checkProcessKeyExistsFailure({ error:normalizeApiError(error)})
-              )
-          )
-        );
-      })
-    )
+        ),
+      ),
+    ),
   );
 
   // ==========================================================================
@@ -250,25 +197,26 @@ export class ProcessInstanceListEffects {
     this.actions$.pipe(
       ofType(ProcessInstanceListActions.startInstance),
       switchMap(({ request }) =>
-        this.processInstanceService.processInstanceStart(this.env.current(), request).pipe(map((response: any) =>
+        this.processInstanceService.processInstanceStart(this.env.current(), request).pipe(
+          map((response: any) =>
             ProcessInstanceListActions.startInstanceSuccess({
               response: response.data!,
-            })
+            }),
           ),
           catchError((error) =>
-            of(ProcessInstanceListActions.startInstanceFailure({ error:normalizeApiError(error)}))
-          )
-        )
-      )
-    )
+            of(ProcessInstanceListActions.startInstanceFailure({ error: normalizeApiError(error) })),
+          ),
+        ),
+      ),
+    ),
   );
 
   // Sau Start thành công → tự động refresh danh sách
   startInstanceSuccessRefresh$ = createEffect(() =>
     this.actions$.pipe(
       ofType(ProcessInstanceListActions.startInstanceSuccess),
-      map(() => ProcessInstanceListActions.refreshList())
-    )
+      map(() => ProcessInstanceListActions.refreshList()),
+    ),
   );
 
   // ==========================================================================
@@ -286,28 +234,26 @@ export class ProcessInstanceListEffects {
     this.actions$.pipe(
       ofType(ProcessInstanceListActions.previewBulkTerminateMatchCount),
       switchMap(({ filter: f }) => {
-        const call$ = (this.processInstanceService as any).previewBulkTerminate(
-          this.env.current(),
-          { filter: f }
-        ) as Observable<{ data?: { matchedCount: number } }>;
+        const call$ = (this.processInstanceService as any).previewBulkTerminate(this.env.current(), {
+          filter: f,
+        }) as Observable<{ data?: { matchedCount: number } }>;
 
         return call$.pipe(
           map((response): Action =>
             ProcessInstanceListActions.previewBulkTerminateMatchCountSuccess({
               matchedCount: response?.data?.matchedCount ?? 0,
-            })
+            }),
           ),
-          catchError(
-            (error): Observable<Action> =>
-              of(
-                ProcessInstanceListActions.previewBulkTerminateMatchCountFailure({
-                  error:normalizeApiError(error),
-                })
-              )
-          )
+          catchError((error): Observable<Action> =>
+            of(
+              ProcessInstanceListActions.previewBulkTerminateMatchCountFailure({
+                error: normalizeApiError(error),
+              }),
+            ),
+          ),
         );
-      })
-    )
+      }),
+    ),
   );
 
   // ==========================================================================
@@ -336,10 +282,12 @@ export class ProcessInstanceListEffects {
     this.actions$.pipe(
       ofType(ProcessInstanceListActions.bulkTerminate),
       switchMap(({ filter: f, reason, confirm, matchedCount }) => {
-        const call$ = (this.processInstanceService as any).bulkTerminate(
-          this.env.current(),
-          { filter: f, reason, confirm, matchedCount }
-        ) as Observable<{
+        const call$ = (this.processInstanceService as any).bulkTerminate(this.env.current(), {
+          filter: f,
+          reason,
+          confirm,
+          matchedCount,
+        }) as Observable<{
           data?: {
             mode: 'sync' | 'async';
             matchedCount: number;
@@ -369,21 +317,20 @@ export class ProcessInstanceListEffects {
               failedCount: d.failedCount ?? 0,
             });
           }),
-          catchError(
-            (error): Observable<Action> =>
-              of(ProcessInstanceListActions.bulkTerminateFailure({ error:normalizeApiError(error)}))
-          )
+          catchError((error): Observable<Action> =>
+            of(ProcessInstanceListActions.bulkTerminateFailure({ error: normalizeApiError(error) })),
+          ),
         );
-      })
-    )
+      }),
+    ),
   );
 
   // Sau Bulk Terminate sync → refresh list
   bulkTerminateSyncRefresh$ = createEffect(() =>
     this.actions$.pipe(
       ofType(ProcessInstanceListActions.bulkTerminateSyncSuccess),
-      map(() => ProcessInstanceListActions.refreshList())
-    )
+      map(() => ProcessInstanceListActions.refreshList()),
+    ),
   );
 
   // Sau Bulk Terminate async → tự động mở Tracking Modal + bắt đầu polling
@@ -396,8 +343,8 @@ export class ProcessInstanceListEffects {
           backgroundJobId,
           intervalMs: 5000,
         }),
-      ])
-    )
+      ]),
+    ),
   );
 
   // ==========================================================================
@@ -412,16 +359,14 @@ export class ProcessInstanceListEffects {
             this.actions$.pipe(
               ofType(
                 ProcessInstanceListActions.stopPollingBackgroundJob,
-                ProcessInstanceListActions.closeBulkTrackingModal
-              )
-            )
+                ProcessInstanceListActions.closeBulkTrackingModal,
+              ),
+            ),
           ),
-          map(() =>
-            ProcessInstanceListActions.pollBackgroundJob({ backgroundJobId })
-          )
-        )
-      )
-    )
+          map(() => ProcessInstanceListActions.pollBackgroundJob({ backgroundJobId })),
+        ),
+      ),
+    ),
   );
 
   // ASSUMED-CONTRACT
@@ -447,7 +392,7 @@ export class ProcessInstanceListEffects {
       switchMap(({ backgroundJobId }) => {
         const call$ = (this.processInstanceService as any).getBackgroundJob(
           this.env.current(),
-          backgroundJobId
+          backgroundJobId,
         ) as Observable<{
           data?: {
             id: string;
@@ -478,27 +423,24 @@ export class ProcessInstanceListEffects {
               errorMessage: d.errorMessage,
             });
           }),
-          catchError(
-            (error): Observable<Action> =>
-              of(ProcessInstanceListActions.pollBackgroundJobFailure({ error:normalizeApiError(error)}))
-          )
+          catchError((error): Observable<Action> =>
+            of(ProcessInstanceListActions.pollBackgroundJobFailure({ error: normalizeApiError(error) })),
+          ),
         );
-      })
-    )
+      }),
+    ),
   );
 
   // Khi job kết thúc (completed/failed) → dừng polling + refresh list
   stopPollingWhenJobEnded$ = createEffect(() =>
     this.actions$.pipe(
       ofType(ProcessInstanceListActions.pollBackgroundJobSuccess),
-      filter(
-        ({ status }) => status === 'completed' || status === 'failed'
-      ),
+      filter(({ status }) => status === 'completed' || status === 'failed'),
       concatMap(() => [
         ProcessInstanceListActions.stopPollingBackgroundJob(),
         ProcessInstanceListActions.refreshList(),
-      ])
-    )
+      ]),
+    ),
   );
 
   // ==========================================================================
@@ -518,7 +460,7 @@ export class ProcessInstanceListEffects {
       switchMap(({ backgroundJobId }) => {
         const call$ = (this.processInstanceService as any).downloadBackgroundJobLog(
           this.env.current(),
-          backgroundJobId
+          backgroundJobId,
         ) as Observable<Blob>;
 
         return call$.pipe(
@@ -529,13 +471,12 @@ export class ProcessInstanceListEffects {
               fileName,
             });
           }),
-          catchError(
-            (error): Observable<Action> =>
-              of(ProcessInstanceListActions.downloadBulkJobLogFailure({ error:normalizeApiError(error)}))
-          )
+          catchError((error): Observable<Action> =>
+            of(ProcessInstanceListActions.downloadBulkJobLogFailure({ error: normalizeApiError(error) })),
+          ),
         );
-      })
-    )
+      }),
+    ),
   );
 
   // ==========================================================================
@@ -552,10 +493,7 @@ export class ProcessInstanceListEffects {
     this.actions$.pipe(
       ofType(ProcessInstanceListActions.exportListCSV),
       switchMap(({ filter: f }) => {
-        const call$ = (this.processInstanceService as any).exportListCsv(
-          this.env.current(),
-          f
-        ) as Observable<Blob>;
+        const call$ = (this.processInstanceService as any).exportListCsv(this.env.current(), f) as Observable<Blob>;
 
         return call$.pipe(
           map((blob): Action => {
@@ -563,13 +501,12 @@ export class ProcessInstanceListEffects {
             this.triggerBlobDownload(blob, fileName);
             return ProcessInstanceListActions.exportListCSVSuccess({ fileName });
           }),
-          catchError(
-            (error): Observable<Action> =>
-              of(ProcessInstanceListActions.exportListCSVFailure({ error:normalizeApiError(error)}))
-          )
+          catchError((error): Observable<Action> =>
+            of(ProcessInstanceListActions.exportListCSVFailure({ error: normalizeApiError(error) })),
+          ),
         );
-      })
-    )
+      }),
+    ),
   );
 
   // ==========================================================================

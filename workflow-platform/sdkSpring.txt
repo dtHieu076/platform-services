@@ -1,0 +1,1179 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+src/
+  main/
+    java/
+      com/
+        workflowplatform/
+          sdk/
+            spring/
+              autoconfigure/
+                WorkflowPlatformAutoConfiguration.java
+                WorkflowPlatformProperties.java
+              logging/
+                MdcCorrelationInterceptor.java
+              tracing/
+                OpenTelemetryIntegration.java
+                TracingHttpInterceptor.java
+              validation/
+                JakartaValidatorAdapter.java
+              worker/
+                JobWorkerBeanPostProcessor.java
+                JobWorkerLifecycle.java
+                JobWorkerMethodMetadata.java
+                JobWorkerRegistry.java
+    resources/
+      META-INF/
+        spring/
+          org.springframework.boot.autoconfigure.AutoConfiguration.imports
+pom.xml
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="src/main/java/com/workflowplatform/sdk/spring/autoconfigure/WorkflowPlatformAutoConfiguration.java">
+package com.workflowplatform.sdk.spring.autoconfigure;
+
+import com.workflowplatform.sdk.api.POJOValidator;
+import com.workflowplatform.sdk.client.WorkflowPlatformClient;
+import com.workflowplatform.sdk.client.WorkflowPlatformConfig;
+import com.workflowplatform.sdk.spring.logging.MdcCorrelationInterceptor;
+import com.workflowplatform.sdk.spring.worker.JobWorkerBeanPostProcessor;
+import com.workflowplatform.sdk.spring.worker.JobWorkerLifecycle;
+import com.workflowplatform.sdk.spring.worker.JobWorkerRegistry;
+import com.workflowplatform.sdk.transport.HttpInterceptor;
+import com.workflowplatform.sdk.transport.retry.RetryPolicy;
+import com.workflowplatform.sdk.worker.config.JobSourceMode;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+import java.util.List;
+
+@AutoConfiguration
+@EnableConfigurationProperties(WorkflowPlatformProperties.class)
+@ConditionalOnProperty(prefix = "workflow-platform", name = "url")
+public class WorkflowPlatformAutoConfiguration {
+
+    @Bean
+    @ConditionalOnMissingBean
+    public WorkflowPlatformConfig workflowPlatformConfig(WorkflowPlatformProperties props) {
+        // Step 1: Enforce mandatory API Key validation.
+        if (props.getApiKey() == null || props.getApiKey().isBlank()) {
+            throw new IllegalStateException(
+                    "workflow-platform.api-key is required when workflow-platform.url is set.");
+        }
+        
+        // Step 2: Build the core SDK RetryPolicy from properties.
+        RetryPolicy retryPolicy = RetryPolicy.builder()
+                .maxAttempts(props.getRetry().getMaxAttempts())
+                .initialBackoff(props.getRetry().getInitialBackoff())
+                .multiplier(props.getRetry().getMultiplier())
+                .maxBackoff(props.getRetry().getMaxBackoff())
+                .jitter(props.getRetry().getJitter())
+                .build();
+                
+        // Step 3: Map properties and return final config bean.
+        return WorkflowPlatformConfig.builder()
+                .url(props.getUrl())
+                .apiVersion(props.getApiVersion())
+                .apiKey(props.getApiKey())
+                .environment(props.getEnvironment())
+                .defaultTimeout(props.getDefaultTimeout())
+                .longPollTimeout(props.getLongPollTimeout())
+                .retryPolicy(retryPolicy)
+                .mode(JobSourceMode.fromString(props.getMode()))
+                .build();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public WorkflowPlatformClient workflowPlatformClient(
+            WorkflowPlatformConfig config,
+            List<HttpInterceptor> interceptors) {
+        return new WorkflowPlatformClient(config, interceptors);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public JobWorkerRegistry jobWorkerRegistry() {
+        return new JobWorkerRegistry();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public static JobWorkerBeanPostProcessor jobWorkerBeanPostProcessor(
+            JobWorkerRegistry registry) {
+        return new JobWorkerBeanPostProcessor(registry);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public JobWorkerLifecycle jobWorkerLifecycle(JobWorkerRegistry registry,
+            WorkflowPlatformClient client,
+            WorkflowPlatformProperties properties) {
+        return new JobWorkerLifecycle(registry, client, properties);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public MdcCorrelationInterceptor mdcCorrelationInterceptor() {
+        return MdcCorrelationInterceptor.create();
+    }
+
+    // -----------------------------------------------------------------
+    // NESTED CONFIGURATIONS: Safely isolates optional class references
+    // to prevent NoClassDefFoundError during class-loading.
+    // -----------------------------------------------------------------
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "jakarta.validation.Validator")
+    public static class JakartaValidationConfiguration {
+
+        @Bean
+        @ConditionalOnMissingBean
+        public com.workflowplatform.sdk.spring.validation.JakartaValidatorAdapter jakartaValidatorAdapter(
+                jakarta.validation.Validator validator) {
+            return new com.workflowplatform.sdk.spring.validation.JakartaValidatorAdapter(validator);
+        }
+
+        @Bean
+        @ConditionalOnMissingBean(POJOValidator.class)
+        public POJOValidator pojoValidator(com.workflowplatform.sdk.spring.validation.JakartaValidatorAdapter adapter) {
+            return adapter::validate;
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "io.opentelemetry.api.OpenTelemetry")
+    public static class OpenTelemetryTracingConfiguration {
+
+        @Bean
+        @ConditionalOnMissingBean
+        public com.workflowplatform.sdk.spring.tracing.OpenTelemetryIntegration openTelemetryIntegration(
+                io.opentelemetry.api.OpenTelemetry openTelemetry) {
+            return new com.workflowplatform.sdk.spring.tracing.OpenTelemetryIntegration(openTelemetry);
+        }
+
+        @Bean(name = "tracingHttpInterceptor")
+        @ConditionalOnMissingBean(name = "tracingHttpInterceptor")
+        public HttpInterceptor tracingHttpInterceptor(com.workflowplatform.sdk.spring.tracing.OpenTelemetryIntegration otel) {
+            return new com.workflowplatform.sdk.spring.tracing.TracingHttpInterceptor(otel);
+        }
+    }
+}
+</file>
+
+<file path="src/main/java/com/workflowplatform/sdk/spring/autoconfigure/WorkflowPlatformProperties.java">
+package com.workflowplatform.sdk.spring.autoconfigure;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+import java.time.Duration;
+
+@ConfigurationProperties(prefix = "workflow-platform")
+public class WorkflowPlatformProperties {
+
+    private String url;
+    private String apiVersion = "v1";
+    private String apiKey;
+    private String environment = "dev";
+    private Duration defaultTimeout = Duration.ofSeconds(10);
+    private Duration longPollTimeout = Duration.ofSeconds(30);
+    private final Worker worker = new Worker();
+    private final Retry retry = new Retry();
+    private String mode = "http-long-poll";
+
+    // -----------------------------------------------------------------
+    // Getters / Setters
+    // -----------------------------------------------------------------
+
+    public String getUrl() {
+        return url;
+    }
+
+    public void setUrl(String url) {
+        this.url = url;
+    }
+
+    public String getApiVersion() {
+        return apiVersion;
+    }
+
+    public void setApiVersion(String apiVersion) {
+        this.apiVersion = apiVersion;
+    }
+
+    public String getApiKey() {
+        return apiKey;
+    }
+
+    public void setApiKey(String apiKey) {
+        this.apiKey = apiKey;
+    }
+
+    public String getEnvironment() {
+        return environment;
+    }
+
+    public void setEnvironment(String environment) {
+        this.environment = environment;
+    }
+
+    public Duration getDefaultTimeout() {
+        return defaultTimeout;
+    }
+
+    public void setDefaultTimeout(Duration defaultTimeout) {
+        this.defaultTimeout = defaultTimeout;
+    }
+
+    public Duration getLongPollTimeout() {
+        return longPollTimeout;
+    }
+
+    public void setLongPollTimeout(Duration longPollTimeout) {
+        this.longPollTimeout = longPollTimeout;
+    }
+
+    public Worker getWorker() {
+        return worker;
+    }
+
+    public Retry getRetry() {
+        return retry;
+    }
+
+    public String getMode() {
+        return mode;
+    }
+
+    public void setMode(String mode) {
+        this.mode = mode;
+    }
+
+    // -----------------------------------------------------------------
+    // Nested worker identity configuration
+    // -----------------------------------------------------------------
+
+    public static class Worker {
+        private String serviceName;
+        private String podName;
+        private String version;
+        private String zone;
+
+        public String getServiceName() {
+            return serviceName;
+        }
+
+        public void setServiceName(String serviceName) {
+            this.serviceName = serviceName;
+        }
+
+        public String getPodName() {
+            return podName;
+        }
+
+        public void setPodName(String podName) {
+            this.podName = podName;
+        }
+
+        public String getVersion() {
+            return version;
+        }
+
+        public void setVersion(String version) {
+            this.version = version;
+        }
+
+        public String getZone() {
+            return zone;
+        }
+
+        public void setZone(String zone) {
+            this.zone = zone;
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // Nested retry configuration
+    // -----------------------------------------------------------------
+
+    public static class Retry {
+
+        private int maxAttempts = 3;
+        private Duration initialBackoff = Duration.ofMillis(500);
+        private double multiplier = 2.0;
+        private Duration maxBackoff = Duration.ofSeconds(30);
+        private double jitter = 0.2;
+
+        public int getMaxAttempts() {
+            return maxAttempts;
+        }
+
+        public void setMaxAttempts(int maxAttempts) {
+            this.maxAttempts = maxAttempts;
+        }
+
+        public Duration getInitialBackoff() {
+            return initialBackoff;
+        }
+
+        public void setInitialBackoff(Duration v) {
+            this.initialBackoff = v;
+        }
+
+        public double getMultiplier() {
+            return multiplier;
+        }
+
+        public void setMultiplier(double multiplier) {
+            this.multiplier = multiplier;
+        }
+
+        public Duration getMaxBackoff() {
+            return maxBackoff;
+        }
+
+        public void setMaxBackoff(Duration v) {
+            this.maxBackoff = v;
+        }
+
+        public double getJitter() {
+            return jitter;
+        }
+
+        public void setJitter(double jitter) {
+            this.jitter = jitter;
+        }
+    }
+}
+</file>
+
+<file path="src/main/java/com/workflowplatform/sdk/spring/logging/MdcCorrelationInterceptor.java">
+package com.workflowplatform.sdk.spring.logging;
+
+import com.workflowplatform.sdk.api.CorrelationContext;
+
+import org.slf4j.MDC;
+
+/**
+ * Bridge from {@link CorrelationContext} (framework-free, in {@code api/})
+ * to SLF4J's {@link MDC} so log pattern layouts can render the current
+ * correlation id under {@link CorrelationContext#MDC_KEY} (US-069, US-070).
+ *
+ * <p>
+ * The bridge is deliberately a lightweight utility: {@code api/}
+ * cannot depend on SLF4J (Vòng 1 zero-framework rule), so this class
+ * is the single point where the two worlds meet.
+ *
+ * <p>
+ * <b>Usage inside the SDK.</b> The {@code JobDispatcher} (Vòng 6
+ * Phần 2) calls {@link #enter()} right after opening the correlation
+ * scope for a job, and {@link #exit()} in the matching {@code finally}
+ * block. This keeps the MDC entry in perfect sync with the
+ * ThreadLocal-backed correlation context.
+ *
+ * <p>
+ * <b>Usage from application code.</b> Application code rarely needs
+ * to call this class directly — a {@code %X{sdk.correlationId}} token
+ * in the Logback pattern automatically renders whatever the SDK has
+ * bound. Advanced consumers (e.g. a custom Servlet filter that wants
+ * to reuse the same MDC key) may call {@link #enter()} / {@link #exit()}
+ * around their own scopes.
+ *
+ * <p>
+ * Registered as a Spring bean by
+ * {@code PlatformAutoConfiguration} so consumers can override with
+ * {@code @ConditionalOnMissingBean}; the utility methods themselves
+ * are {@code static} and safe to call whether the bean exists or not.
+ */
+public final class MdcCorrelationInterceptor {
+
+    private MdcCorrelationInterceptor() {
+        // Utility — instantiated only so Spring can hold a bean of this
+        // type for override/replace semantics.
+    }
+
+    /**
+     * Bean-factory hook used by {@code PlatformAutoConfiguration}.
+     * Returning a fresh instance avoids leaking state between test
+     * contexts.
+     */
+    public static MdcCorrelationInterceptor create() {
+        return new MdcCorrelationInterceptor();
+    }
+
+    // -----------------------------------------------------------------
+    // Enter / Exit
+    // -----------------------------------------------------------------
+
+    /**
+     * Copies the current {@link CorrelationContext} value (if any) into
+     * MDC under {@link CorrelationContext#MDC_KEY}. Idempotent — safe
+     * to call more than once, will simply overwrite with the current
+     * value.
+     */
+    public static void enter() {
+        String cid = CorrelationContext.current();
+        if (cid != null) {
+            MDC.put(CorrelationContext.MDC_KEY, cid);
+        } else {
+            MDC.remove(CorrelationContext.MDC_KEY);
+        }
+    }
+
+    /**
+     * Removes the MDC entry. Call from a {@code finally} block that
+     * matches every {@link #enter()}.
+     */
+    public static void exit() {
+        MDC.remove(CorrelationContext.MDC_KEY);
+    }
+}
+</file>
+
+<file path="src/main/java/com/workflowplatform/sdk/spring/tracing/OpenTelemetryIntegration.java">
+package com.workflowplatform.sdk.spring.tracing;
+
+import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanContext;
+import io.opentelemetry.api.trace.Tracer;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.propagation.TextMapGetter;
+import io.opentelemetry.context.propagation.TextMapSetter;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * Adapter that opts the SDK into OpenTelemetry distributed tracing
+ * when the OpenTelemetry API is present on the classpath (US-070).
+ *
+ * <p>
+ * The API-only artifact ({@code io.opentelemetry:opentelemetry-api})
+ * is enough to compile against — the actual SDK implementation is
+ * provided by whichever OpenTelemetry SDK the consumer chose (typically
+ * autoconfigured by their Spring Boot starter or the Java agent).
+ *
+ * <p>
+ * <b>Two roles:</b>
+ * <ol>
+ * <li><b>Extract</b> — read a W3C {@code traceparent} header from
+ * inbound context (used by {@code JobDispatcher} to continue an
+ * existing trace when the Job carries one);</li>
+ * <li><b>Inject</b> — write a {@code traceparent} header into
+ * outbound requests (used by {@link TracingHttpInterceptor}).</li>
+ * </ol>
+ *
+ * <p>
+ * All operations are no-ops when the SDK is running with a
+ * {@link OpenTelemetry#noop() no-op OpenTelemetry} instance, so the
+ * SDK still works fine in test environments that don't wire a real
+ * tracer.
+ */
+public final class OpenTelemetryIntegration {
+
+    private static final Logger LOG = LoggerFactory.getLogger(OpenTelemetryIntegration.class);
+
+    /** Instrumentation library name used when opening SDK-owned spans. */
+    public static final String TRACER_NAME = "com.workflowplatform.sdk";
+
+    private final OpenTelemetry openTelemetry;
+    private final Tracer tracer;
+
+    public OpenTelemetryIntegration(OpenTelemetry openTelemetry) {
+        this.openTelemetry = Objects.requireNonNull(openTelemetry, "openTelemetry must not be null");
+        this.tracer = openTelemetry.getTracer(TRACER_NAME);
+        LOG.debug("OpenTelemetryIntegration initialized (provider: {})",
+                openTelemetry.getClass().getSimpleName());
+    }
+
+    public OpenTelemetry getOpenTelemetry() {
+        return openTelemetry;
+    }
+
+    public Tracer getTracer() {
+        return tracer;
+    }
+
+    // -----------------------------------------------------------------
+    // Inject — used by TracingHttpInterceptor
+    // -----------------------------------------------------------------
+
+    /**
+     * Injects the currently-active span's context into the given
+     * mutable header map, using the W3C {@code traceparent} /
+     * {@code tracestate} format. No-op if no span is active.
+     */
+    public void inject(Map<String, String> headers) {
+        openTelemetry.getPropagators()
+                .getTextMapPropagator()
+                .inject(Context.current(), headers, MAP_SETTER);
+    }
+
+    // -----------------------------------------------------------------
+    // Extract — used by JobDispatcher (future enhancement)
+    // -----------------------------------------------------------------
+
+    /**
+     * Extracts a span context from the given header map, returning the
+     * {@link Context} to make current before invoking the handler.
+     * Returns the root context when no {@code traceparent} is present.
+     */
+    public Context extract(Map<String, String> headers) {
+        return openTelemetry.getPropagators()
+                .getTextMapPropagator()
+                .extract(Context.current(), headers, MAP_GETTER);
+    }
+
+    /** Returns the trace id of the active span, or null if none. */
+    public String currentTraceId() {
+        SpanContext ctx = Span.current().getSpanContext();
+        return ctx.isValid() ? ctx.getTraceId() : null;
+    }
+
+    // -----------------------------------------------------------------
+    // TextMap adapters
+    // -----------------------------------------------------------------
+
+    private static final TextMapSetter<Map<String, String>> MAP_SETTER = (carrier, key, value) -> {
+        if (carrier != null) {
+            carrier.put(key, value);
+        }
+    };
+
+    private static final TextMapGetter<Map<String, String>> MAP_GETTER = new TextMapGetter<>() {
+        @Override
+        public Iterable<String> keys(Map<String, String> carrier) {
+            return carrier == null ? java.util.Collections.emptyList() : carrier.keySet();
+        }
+
+        @Override
+        public String get(Map<String, String> carrier, String key) {
+            return carrier == null ? null : carrier.get(key);
+        }
+    };
+}
+</file>
+
+<file path="src/main/java/com/workflowplatform/sdk/spring/tracing/TracingHttpInterceptor.java">
+package com.workflowplatform.sdk.spring.tracing;
+
+import com.workflowplatform.sdk.transport.HttpInterceptor;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.net.http.HttpRequest;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * SDK {@link HttpInterceptor} that injects the current OpenTelemetry
+ * span context into every outbound HTTP request as W3C
+ * {@code traceparent} / {@code tracestate} headers (US-070 Scenario 7).
+ *
+ * <p>
+ * Registered as a Spring bean whenever OpenTelemetry is on the
+ * classpath. The SDK's {@code HttpClient} composes any beans of type
+ * {@link HttpInterceptor} into its own interceptor chain, so no
+ * further wiring is required from the developer.
+ *
+ * <p>
+ * The interceptor is a thin adapter — the actual header math lives
+ * in {@link OpenTelemetryIntegration}, which mirrors the code path used
+ * by the extract side (JobDispatcher). Keeping them in one place
+ * prevents the two directions from drifting.
+ */
+public final class TracingHttpInterceptor implements HttpInterceptor {
+
+    private static final Logger LOG = LoggerFactory.getLogger(TracingHttpInterceptor.class);
+
+    private final OpenTelemetryIntegration otel;
+
+    public TracingHttpInterceptor(OpenTelemetryIntegration otel) {
+        this.otel = Objects.requireNonNull(otel, "otel must not be null");
+    }
+
+    @Override
+    public void beforeSend(HttpRequest.Builder requestBuilder) {
+        Map<String, String> headers = new HashMap<>(4);
+        otel.inject(headers);
+        if (headers.isEmpty()) {
+            return; // No active span — nothing to propagate.
+        }
+        headers.forEach(requestBuilder::header);
+        if (LOG.isTraceEnabled()) {
+            LOG.trace("Injected trace headers: {}", headers.keySet());
+        }
+    }
+}
+</file>
+
+<file path="src/main/java/com/workflowplatform/sdk/spring/validation/JakartaValidatorAdapter.java">
+package com.workflowplatform.sdk.spring.validation;
+
+import com.workflowplatform.sdk.api.exception.VariableValidationException;
+
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * Adapter that runs Jakarta Bean Validation on POJOs resolved by the
+ * SDK's {@code VariablesResolver} when the parameter also carries
+ * {@code @Valid} (US-062 Scenario 5).
+ *
+ * <p>
+ * The SDK's core {@code api/} package is deliberately free of any
+ * validation dependency (Vòng 1 rule). This adapter lives in
+ * {@code platform-sdk-spring} because Jakarta Validation is only ever
+ * present alongside a Spring Boot starter chain in practice.
+ *
+ * <p>
+ * <b>How it plugs in.</b> {@code VariablesResolver} accepts an
+ * optional {@code POJOValidator} SPI (an interface defined in
+ * {@code api/}). At auto-configuration time, this adapter is registered
+ * as the concrete implementation of that SPI whenever
+ * {@code jakarta.validation.Validator} is available on the classpath.
+ *
+ * <p>
+ * Violation summaries are handed to
+ * {@link VariableValidationException} as plain strings so the exception
+ * itself stays free of the Jakarta Validation types — matching the
+ * shape declared in Vòng 1 Phần 1.
+ */
+public final class JakartaValidatorAdapter {
+
+    private static final Logger LOG = LoggerFactory.getLogger(JakartaValidatorAdapter.class);
+
+    private final Validator validator;
+
+    public JakartaValidatorAdapter(Validator validator) {
+        this.validator = Objects.requireNonNull(validator, "validator must not be null");
+        LOG.debug("JakartaValidatorAdapter initialized with validator {}",
+                validator.getClass().getSimpleName());
+    }
+
+    /**
+     * Runs validation on the given POJO. Returns silently on success;
+     * throws {@link VariableValidationException} on any violation.
+     *
+     * @param pojo        the deserialized {@code @Variables} value
+     * @param handlerName qualified handler name for the exception message
+     * @param jobKey      the Zeebe job key for the exception message
+     */
+    public void validate(Object pojo, String handlerName, Long jobKey) {
+        if (pojo == null) {
+            return;
+        }
+        Set<ConstraintViolation<Object>> violations = validator.validate(pojo);
+        if (violations.isEmpty()) {
+            return;
+        }
+        List<String> messages = violations.stream()
+                .map(JakartaValidatorAdapter::formatViolation)
+                .collect(Collectors.toList());
+        throw new VariableValidationException(
+                pojo.getClass(),
+                messages,
+                handlerName,
+                jobKey,
+                "Validation failed on " + pojo.getClass().getSimpleName()
+                        + " for handler " + (handlerName != null ? handlerName : "<unknown>")
+                        + " on job " + jobKey
+                        + " (" + violations.size() + " violation(s))");
+    }
+
+    // -----------------------------------------------------------------
+    // Internals
+    // -----------------------------------------------------------------
+
+    private static String formatViolation(ConstraintViolation<?> v) {
+        String path = v.getPropertyPath() != null ? v.getPropertyPath().toString() : "<root>";
+        Object invalidValue = v.getInvalidValue();
+        String received = invalidValue == null ? "null" : "'" + invalidValue + "'";
+        return path + ": " + v.getMessage() + " (received: " + received + ")";
+    }
+}
+</file>
+
+<file path="src/main/java/com/workflowplatform/sdk/spring/worker/JobWorkerBeanPostProcessor.java">
+package com.workflowplatform.sdk.spring.worker;
+
+import com.workflowplatform.sdk.annotation.JobWorker;
+
+import org.springframework.beans.BeansException;
+import org.springframework.beans.factory.config.BeanPostProcessor;
+import org.springframework.core.annotation.AnnotationUtils;
+import org.springframework.util.ReflectionUtils;
+
+import java.lang.reflect.Method;
+
+/**
+ * Spring {@link BeanPostProcessor} that scans every bean for
+ * {@code @JobWorker}-annotated methods and registers them into the
+ * {@link JobWorkerRegistry} (US-054).
+ *
+ * <p>
+ * Runs during context bootstrap on {@link #postProcessAfterInitialization
+ * postProcessAfterInitialization}, so the bean is fully populated by
+ * the time we look at its methods.
+ *
+ * <p>
+ * The scan is intentionally conservative:
+ * <ul>
+ * <li>public methods only — {@code @JobWorker} on a private method is
+ * a signature error;</li>
+ * <li>Spring-style annotation resolution ({@link AnnotationUtils}) so
+ * meta-annotations (e.g. developer-created stereotypes) still
+ * trigger registration.</li>
+ * </ul>
+ *
+ * <p>
+ * Signature validation itself lives in {@code HandlerMethodInvoker}
+ * (Vòng 6 Phần 3); this processor only records "found one" and lets
+ * the invoker fail-fast later when {@link JobWorkerLifecycle} builds
+ * the workers.
+ */
+public final class JobWorkerBeanPostProcessor implements BeanPostProcessor {
+
+    private final JobWorkerRegistry registry;
+
+    public JobWorkerBeanPostProcessor(JobWorkerRegistry registry) {
+        this.registry = registry;
+    }
+
+    @Override
+    public Object postProcessAfterInitialization(Object bean, String beanName)
+            throws BeansException {
+
+        Class<?> targetClass = org.springframework.aop.support.AopUtils.getTargetClass(bean);
+        ReflectionUtils.doWithMethods(targetClass, method -> {
+            JobWorker annotation = AnnotationUtils.findAnnotation(method, JobWorker.class);
+            if (annotation == null) {
+                return;
+            }
+            if (!java.lang.reflect.Modifier.isPublic(method.getModifiers())) {
+                throw new IllegalStateException(
+                        "@JobWorker method " + targetClass.getSimpleName()
+                                + "." + method.getName() + " must be public. "
+                                + "Private/protected methods are not permitted "
+                                + "because they cannot be invoked reflectively "
+                                + "through Spring's proxy chain.");
+            }
+            registry.register(new JobWorkerMethodMetadata(bean, method, annotation));
+        });
+
+        return bean;
+    }
+}
+</file>
+
+<file path="src/main/java/com/workflowplatform/sdk/spring/worker/JobWorkerLifecycle.java">
+package com.workflowplatform.sdk.spring.worker;
+
+import com.workflowplatform.sdk.spring.autoconfigure.WorkflowPlatformProperties;
+import com.workflowplatform.sdk.annotation.JobWorker;
+import com.workflowplatform.sdk.client.WorkflowPlatformClient;
+import com.workflowplatform.sdk.worker.JobWorkerBuilder;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import org.springframework.context.SmartLifecycle;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public final class JobWorkerLifecycle implements SmartLifecycle {
+
+    private static final Logger LOG = LoggerFactory.getLogger(JobWorkerLifecycle.class);
+
+    private static final int PHASE = Integer.MAX_VALUE - 100;
+
+    private final JobWorkerRegistry registry;
+    private final WorkflowPlatformClient client;
+    private final WorkflowPlatformProperties properties;
+
+    private final List<com.workflowplatform.sdk.worker.JobWorker> runningWorkers = new ArrayList<>();
+    private volatile boolean running = false;
+
+    public JobWorkerLifecycle(JobWorkerRegistry registry,
+            WorkflowPlatformClient client,
+            WorkflowPlatformProperties properties) {
+        this.registry = registry;
+        this.client = client;
+        this.properties = properties;
+    }
+
+    // -----------------------------------------------------------------
+    // SmartLifecycle: startup
+    // -----------------------------------------------------------------
+
+    @Override
+    public void start() {
+        if (running) {
+            return;
+        }
+        int total = registry.size();
+        if (total == 0) {
+            LOG.info("No @JobWorker methods discovered — nothing to start.");
+            running = true;
+            return;
+        }
+        LOG.info("Starting {} @JobWorker(s)...", total);
+
+        for (JobWorkerMethodMetadata metadata : registry.getAll()) {
+            try {
+                com.workflowplatform.sdk.worker.JobWorker worker = buildWorker(metadata);
+                runningWorkers.add(worker);
+            } catch (RuntimeException ex) {
+                LOG.error("Failed to start @JobWorker {}", metadata.qualifiedName(), ex);
+                stopStartedWorkers();
+                throw ex;
+            }
+        }
+        running = true;
+        LOG.info("All {} @JobWorker(s) started.", total);
+    }
+
+    private com.workflowplatform.sdk.worker.JobWorker buildWorker(JobWorkerMethodMetadata metadata) {
+        JobWorker annotation = metadata.getAnnotation();
+        JobWorkerBuilder builder = client.newJobWorker()
+                .topic(annotation.topic())
+                .maxJobsActive(annotation.maxJobsActive())
+                .jobTimeoutMs(annotation.jobTimeoutMs())
+                .handlerMethod(metadata.getBean(), metadata.getMethod());
+
+        if (!annotation.workerId().isEmpty()) {
+            builder.workerId(annotation.workerId());
+        }
+
+        // Vòng 8 Lượt 1: forward identity hints from configuration.
+        WorkflowPlatformProperties.Worker w = properties.getWorker();
+        if (w.getServiceName() != null && !w.getServiceName().isBlank()) {
+            builder.serviceName(w.getServiceName());
+        }
+        if (w.getPodName() != null && !w.getPodName().isBlank()) {
+            builder.podName(w.getPodName());
+        }
+        if (w.getVersion() != null && !w.getVersion().isBlank()) {
+            builder.version(w.getVersion());
+        }
+        if (w.getZone() != null && !w.getZone().isBlank()) {
+            builder.zone(w.getZone());
+        }
+
+        return builder.open();
+    }
+
+    // -----------------------------------------------------------------
+    // SmartLifecycle: shutdown
+    // -----------------------------------------------------------------
+
+    @Override
+    public void stop() {
+        stopInternal();
+    }
+
+    @Override
+    public void stop(Runnable callback) {
+        try {
+            stopInternal();
+        } finally {
+            callback.run();
+        }
+    }
+
+    private void stopInternal() {
+        if (!running) {
+            return;
+        }
+        LOG.info("Stopping {} @JobWorker(s)...", runningWorkers.size());
+        for (com.workflowplatform.sdk.worker.JobWorker worker : runningWorkers) {
+            try {
+                worker.close();
+            } catch (RuntimeException ex) {
+                LOG.warn("Error closing worker (continuing with the rest)", ex);
+            }
+        }
+        runningWorkers.clear();
+        running = false;
+        LOG.info("All @JobWorker(s) stopped.");
+    }
+
+    private void stopStartedWorkers() {
+        for (com.workflowplatform.sdk.worker.JobWorker worker : runningWorkers) {
+            try {
+                worker.close();
+            } catch (RuntimeException ex) {
+                LOG.warn("Error closing partially-started worker", ex);
+            }
+        }
+        runningWorkers.clear();
+    }
+
+    // -----------------------------------------------------------------
+    // SmartLifecycle contract
+    // -----------------------------------------------------------------
+
+    @Override
+    public boolean isRunning() {
+        return running;
+    }
+
+    @Override
+    public int getPhase() {
+        return PHASE;
+    }
+
+    @Override
+    public boolean isAutoStartup() {
+        return true;
+    }
+}
+</file>
+
+<file path="src/main/java/com/workflowplatform/sdk/spring/worker/JobWorkerMethodMetadata.java">
+package com.workflowplatform.sdk.spring.worker;
+
+import com.workflowplatform.sdk.annotation.JobWorker;
+
+import java.lang.reflect.Method;
+import java.util.Objects;
+
+public final class JobWorkerMethodMetadata {
+
+    private final Object bean;
+    private final Method method;
+    private final JobWorker annotation;
+
+    public JobWorkerMethodMetadata(Object bean, Method method, JobWorker annotation) {
+        this.bean = Objects.requireNonNull(bean, "bean must not be null");
+        this.method = Objects.requireNonNull(method, "method must not be null");
+        this.annotation = Objects.requireNonNull(annotation, "annotation must not be null");
+    }
+
+    public Object getBean() {
+        return bean;
+    }
+
+    public Method getMethod() {
+        return method;
+    }
+
+    public JobWorker getAnnotation() {
+        return annotation;
+    }
+
+    /**
+     * Returns {@code ClassName.methodName} for logging and error
+     * messages.
+     */
+    public String qualifiedName() {
+        return method.getDeclaringClass().getSimpleName() + "." + method.getName();
+    }
+
+    @Override
+    public String toString() {
+        return "JobWorkerMethodMetadata[" + qualifiedName()
+                + ", topic=" + annotation.topic() + "]";
+    }
+}
+</file>
+
+<file path="src/main/java/com/workflowplatform/sdk/spring/worker/JobWorkerRegistry.java">
+package com.workflowplatform.sdk.spring.worker;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+
+public final class JobWorkerRegistry {
+
+    private static final Logger LOG = LoggerFactory.getLogger(JobWorkerRegistry.class);
+
+    private final List<JobWorkerMethodMetadata> methods = new ArrayList<>();
+    private final Set<String> claimedTopics = new HashSet<>();
+
+    public void register(JobWorkerMethodMetadata metadata) {
+        String topic = metadata.getAnnotation().topic();
+        if (!claimedTopics.add(topic)) {
+            String previous = findPreviousHandlerForTopic(topic);
+            throw new IllegalStateException(
+                    "Duplicate @JobWorker(topic=\"" + topic + "\"): "
+                            + metadata.qualifiedName()
+                            + " conflicts with " + previous
+                            + ". Each topic must have exactly one handler.");
+        }
+        methods.add(metadata);
+        LOG.info("Registered @JobWorker method {} on topic '{}'",
+                metadata.qualifiedName(), topic);
+    }
+
+    /** Snapshot of every registered method, in registration order. */
+    public List<JobWorkerMethodMetadata> getAll() {
+        return Collections.unmodifiableList(new ArrayList<>(methods));
+    }
+
+    public int size() {
+        return methods.size();
+    }
+
+    // -----------------------------------------------------------------
+    // Internals
+    // -----------------------------------------------------------------
+
+    private String findPreviousHandlerForTopic(String topic) {
+        for (JobWorkerMethodMetadata m : methods) {
+            if (topic.equals(m.getAnnotation().topic())) {
+                return m.qualifiedName();
+            }
+        }
+        return "<unknown>";
+    }
+}
+</file>
+
+<file path="src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports">
+com.workflowplatform.sdk.spring.autoconfigure.WorkflowPlatformAutoConfiguration
+</file>
+
+<file path="pom.xml">
+<?xml version="1.0" encoding="UTF-8"?>
+<project 
+  
+  
+  xmlns="http://maven.apache.org/POM/4.0.0"
+         
+  
+  
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+                             http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    
+<groupId>com.workflowplatform</groupId>
+    <artifactId>workflow-platform</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+  </parent>
+  <artifactId>platform-sdk-spring</artifactId>
+  <packaging>jar</packaging>
+  <name>platform-sdk-spring</name>
+  <description>
+        Spring Boot auto-configuration for platform-sdk — lets any Spring
+        Boot satellite service inject a ready-made WorkflowPlatformClient
+        bean and auto-register @JobWorker methods via application.yml.
+    </description>
+  <dependencies>
+    <!-- Core SDK — provides api/, dto/, transport/, client/, worker/ -->
+    <dependency>
+      
+<groupId>com.workflowplatform</groupId>
+      <artifactId>platform-sdk</artifactId>
+    </dependency>
+    <!-- Spring Boot autoconfigure -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-autoconfigure</artifactId>
+    </dependency>
+    <!-- Configuration processor for IDE hints on platform.* properties -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-configuration-processor</artifactId>
+      <optional>true</optional>
+    </dependency>
+    <!-- Test -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- Optional: Bean Validation support -->
+    <dependency>
+      <groupId>jakarta.validation</groupId>
+      <artifactId>jakarta.validation-api</artifactId>
+      <optional>true</optional>
+    </dependency>
+    <dependency>
+      <groupId>org.hibernate.validator</groupId>
+      <artifactId>hibernate-validator</artifactId>
+      <optional>true</optional>
+    </dependency>
+    <!-- Optional: OpenTelemetry support -->
+    <dependency>
+      <groupId>io.opentelemetry</groupId>
+      <artifactId>opentelemetry-api</artifactId>
+      <optional>true</optional>
+    </dependency>
+  </dependencies>
+</project>
+</file>
+
+</files>

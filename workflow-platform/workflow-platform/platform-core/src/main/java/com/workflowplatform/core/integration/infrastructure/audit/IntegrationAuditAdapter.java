@@ -181,4 +181,7 @@ public final class IntegrationAuditAdapter implements IntegrationAuditPort {
                 null
         ));
     }
+
+    @Override public void topicPermissionGranted(UUID actorId, UUID environmentId, UUID serviceId, UUID permissionId, UUID topicId, String topicName) { auditLogWriter.write(AppendAuditLogCommand.forUserAction(actorId,"service.topic_permission_grant","service_topic_permission",permissionId.toString(),topicName,null,Map.of("environmentId",environmentId,"serviceId",serviceId,"topicId",topicId,"status","active"),"Topic permission granted",null,null)); }
+    @Override public void topicPermissionRevoked(UUID actorId, UUID environmentId, UUID serviceId, UUID permissionId, UUID topicId, String topicName) { auditLogWriter.write(AppendAuditLogCommand.forUserAction(actorId,"service.topic_permission_revoke","service_topic_permission",permissionId.toString(),topicName,Map.of("status","active"),Map.of("environmentId",environmentId,"serviceId",serviceId,"topicId",topicId,"status","revoked"),"Topic permission revoked",null,null)); }
 }

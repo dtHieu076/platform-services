@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project 
+<project
   xmlns="http://maven.apache.org/POM/4.0.0"
-         
+
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
-  
+
 <groupId>com.workflowplatform</groupId>
   <artifactId>workflow-platform</artifactId>
   <version>1.0.0-SNAPSHOT</version>
@@ -35,6 +35,19 @@
     <junit.version>5.11.0</junit.version>
     <mockito.version>5.13.0</mockito.version>
   </properties>
+
+  <distributionManagement>
+        <snapshotRepository>
+            <id>nexus-snapshots</id>
+            <name>Nexus Snapshots</name>
+            <url>http://localhost:8090/repository/maven-snapshots/</url>
+        </snapshotRepository>
+        <repository>
+            <id>nexus-releases</id>
+            <name>Nexus Releases</name>
+            <url>http://localhost:8090/repository/maven-releases/</url>
+        </repository>
+    </distributionManagement>
   <dependencyManagement>
     <dependencies>
       <!-- Spring Boot BOM -->
@@ -47,13 +60,13 @@
       </dependency>
       <!-- Internal modules -->
       <dependency>
-        
+
 <groupId>com.workflowplatform</groupId>
         <artifactId>platform-sdk</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
-        
+
 <groupId>com.workflowplatform</groupId>
         <artifactId>platform-sdk-spring</artifactId>
         <version>${project.version}</version>

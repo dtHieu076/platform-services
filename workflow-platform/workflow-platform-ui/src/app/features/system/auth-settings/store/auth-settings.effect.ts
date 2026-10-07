@@ -1,10 +1,10 @@
 import { normalizeApiError } from '../../../../core/http/http-error.util';
-﻿import { Injectable } from "@angular/core"; 
-import { Actions, createEffect, ofType } from "@ngrx/effects"; 
-import { of } from "rxjs"; 
-import { catchError, map, switchMap } from "rxjs/operators"; 
-import { AuthSettingsActions } from "./auth-settings.action"; 
-import { AuthService } from "../../../auth/services/auth.service";
+﻿import { Injectable } from '@angular/core';
+ import { Actions, createEffect, ofType } from '@ngrx/effects';
+ import { of } from 'rxjs';
+ import { catchError, map, switchMap } from 'rxjs/operators';
+ import { AuthSettingsActions } from './auth-settings.action';
+import { AuthService } from '../../../audit/auth/services/auth.service';
 
 @Injectable()
 export class AuthSettingsEffects {

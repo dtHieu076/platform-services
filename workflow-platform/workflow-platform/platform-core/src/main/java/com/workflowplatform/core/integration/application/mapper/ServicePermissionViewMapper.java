@@ -7,25 +7,24 @@ import com.workflowplatform.core.integration.domain.model.ServiceTopicPermission
 
 public final class ServicePermissionViewMapper {
 
-    public ServiceProcessPermissionView toView(ServiceProcessPermission permission) {
-        return new ServiceProcessPermissionView(
-                permission.id(),
-                permission.serviceId(),
-                permission.processDefinitionId(),
-                permission.grantedAt(),
-                permission.grantedBy()
-        );
-    }
+  public ServiceProcessPermissionView toView(ServiceProcessPermission permission) {
+    return new ServiceProcessPermissionView(
+        permission.id(),
+        permission.serviceId(),
+        permission.processDefinitionId(),
+        permission.grantedAt(),
+        permission.grantedBy());
+  }
 
-    public ServiceTopicPermissionView toView(ServiceTopicPermission permission) {
-        return new ServiceTopicPermissionView(
-                permission.id(),
-                permission.serviceId(),
-                permission.topicId(),
-                permission.topicName().value(),
-                permission.grantedAt(),
-                permission.grantedBy(),
-                permission.revokedAt()
-        );
-    }
+  public ServiceTopicPermissionView toView(ServiceTopicPermission permission) {
+    return new ServiceTopicPermissionView(
+        permission.id(),
+        permission.serviceId(),
+        permission.topicId(),
+        permission.topicName().value(),
+        permission.grantedAt(),
+        permission.grantedBy(),
+        permission.revokedAt(),
+        permission.revokedBy());
+  }
 }

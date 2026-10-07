@@ -14,11 +14,12 @@ spring:
     username: ${DB_USERNAME:workflow_platform}
     password: ${DB_PASSWORD:changeme}
     hikari:
-      maximum-pool-size: ${DB_POOL_MAX_SIZE:20}
-      minimum-idle: ${DB_POOL_MIN_IDLE:5}
-      connection-timeout: 30000
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:30}
+      minimum-idle: ${DB_POOL_MIN_IDLE:10}
+      connection-timeout: 5000
       idle-timeout: 600000
       max-lifetime: 1800000
+      pool-name: PlatformCoreHikari
 
   jackson:
     property-naming-strategy: LOWER_CAMEL_CASE
@@ -72,6 +73,10 @@ platform:
     plaintext: ${ZEEBE_PLAINTEXT:true}
     webhook-secret: ${ZEEBE_WEBHOOK_SECRET:changeme_webhook_secret_default}
 
+  zeebe-export:
+    ingest:
+      queue-high-watermark: ${ZEEBE_EXPORT_QUEUE_HIGH_WATERMARK:500}
+
   reports:
     output-dir: ${REPORTS_OUTPUT_DIR:/tmp/platform-reports}
 
@@ -108,6 +113,11 @@ logging:
   level:
     root: INFO
     com.workflowplatform.core: INFO
+    com.workflowplatform.core.platform.workflowengine.zeebe.export: DEBUG
+    com.workflowplatform.core.processinstance.infrastructure.zeebeexport: DEBUG
+    com.workflowplatform.core.job.infrastructure.zeebeexport: DEBUG
+    com.workflowplatform.core.incident.infrastructure.zeebeexport: DEBUG
+    com.workflowplatform.core.usertask.infrastructure.zeebeexport: DEBUG
 
 worker:
   registry:

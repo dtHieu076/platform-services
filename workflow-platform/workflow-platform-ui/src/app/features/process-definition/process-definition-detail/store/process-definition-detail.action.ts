@@ -6,8 +6,8 @@ import { BackgroundJobResponse } from '../../../background-job/public-api';
 export const ProcessDefinitionDetailActions = createActionGroup({
   source: 'ProcessDefinitionDetail',
   events: {
-    // --- Load Chi tiết Quy trình (US-003) ---
-    'Load Detail': props<{ id: string; includeBpmn?: boolean; includeVersions?: boolean }>(),
+    // --- Load Chi tiết Quy trình (US-003) ----
+    'Load Detail': props<{ id: string }>(),
     'Load Detail Success': props<{ response: ProcessDefinitionDetailResponse }>(),
     'Load Detail Failure': props<{ error: ApplicationError }>(),
     'Refresh Detail': emptyProps(),
@@ -24,22 +24,22 @@ export const ProcessDefinitionDetailActions = createActionGroup({
     'Load Referenced Topics Failure': props<{ error: ApplicationError }>(),
 
     // --- Tạm ngưng hoạt động (US-005) ---
-    'Suspend': props<{ id: string; request: SuspendProcessDefinitionRequest }>(),
+    Suspend: props<{ id: string; request: SuspendProcessDefinitionRequest }>(),
     'Suspend Success': props<{ response: ProcessDefinitionResponse }>(),
     'Suspend Failure': props<{ error: ApplicationError }>(),
 
     // --- Tái kích hoạt hoạt động (US-E1-012) ---
-    'Activate': props<{ id: string }>(),
+    Activate: props<{ id: string }>(),
     'Activate Success': props<{ response: ProcessDefinitionResponse }>(),
     'Activate Failure': props<{ error: ApplicationError }>(),
 
     // --- Lưu trữ (US-007) ---
-    'Archive': props<{ id: string; request: ArchiveProcessDefinitionRequest }>(),
+    Archive: props<{ id: string; request: ArchiveProcessDefinitionRequest }>(),
     'Archive Success': props<{ response: ProcessDefinitionResponse }>(),
     'Archive Failure': props<{ error: ApplicationError }>(),
 
     // --- Khôi phục giải cứu (US-E1-014) ---
-    'Unarchive': props<{ id: string; request: UnarchiveProcessDefinitionRequest }>(),
+    Unarchive: props<{ id: string; request: UnarchiveProcessDefinitionRequest }>(),
     'Unarchive Success': props<{ response: ProcessDefinitionResponse }>(),
     'Unarchive Failure': props<{ error: ApplicationError }>(),
 
@@ -68,6 +68,6 @@ export const ProcessDefinitionDetailActions = createActionGroup({
     // --- Dọn dẹp lỗi và reset state ---
     'Clear Action Error': emptyProps(),
     'Clear Load Error': emptyProps(),
-    'Reset': emptyProps(),
+    Reset: emptyProps(),
   },
 });

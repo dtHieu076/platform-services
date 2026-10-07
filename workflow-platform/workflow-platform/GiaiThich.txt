@@ -1,242 +1,280 @@
+Bước 1: Zeebe broker TỰ tạo job
+        (khi process token chạy tới Service Task)
+        → Job nằm trong Zeebe state, state = CREATED
+        → Ghi record JOB/CREATED vào log
 
-2. 
-                                      HTTP Request
-                                           |
-                  +------------------------+-------------------------+
-                  |                                                  |
-                  v                                                  v
-        [Admin UI / User request]                         [Satellite Service request]
-                  |                                                  |
-                  | Authorization: Bearer <JWT>                      | X-Api-Key: <api-key>
-                  v                                                  v
-      security/jwt/JwtAuthenticationFilter             security/apikey/ApiKeyAuthenticationFilter
-            [IMPLEMENTATION]                                      [IMPLEMENTATION]
-                  |                                                  |
-                  | uses                                             | uses
-                  v                                                  v
-      security/jwt/JwtService                         security/apikey/ApiKeyPrincipalResolver
-            [INTERFACE]                                           [INTERFACE]
-                  |                                                  |
-                  v                                                  v
-      security/jwt/JwtServiceImpl                    security/apikey/ApiKeyPrincipalResolverImpl
-            [IMPLEMENTATION]                                      [IMPLEMENTATION]
-                  |                                                  |
-                  | creates Authentication                           | resolves service principal
-                  v                                                  v
- UsernamePasswordAuthenticationToken                 security/context/CurrentServicePrincipal
- with principal = subject/String                     or service principal object
-                  |                                                  |
-                  +------------------------+-------------------------+
-                                           |
-                                           v
-                    SecurityContextHolder.getContext().setAuthentication(...)
-                                           |
-                                           v
-                               Spring Security runtime context
+Bước 2: Exporter đọc log → POST batch → Core
+        → Core ghi shadow DB (jobs table, status = pending)
+        ← ĐÂY LÀ QUAN SÁT, KHÔNG PHẢI TRIGGER
 
-feature khác gọi ActorContextPort
-Feature khác / Use case khác
-(Other feature / other use case)
-        |
-        | gọi interface
-        | calls interface
-        v
-shared/application/security/ActorContextPort
-[INTERFACE]
-        |
-        | Spring inject implementation
-        | Spring injects implementation
-        v
-platform/security/context/SpringSecurityActorContextAdapter
-[IMPLEMENTATION]
-        |
-        | gọi Spring Security runtime storage
-        | calls Spring Security runtime storage
-        v
-SecurityContextHolder.getContext()
-        |
-        v
-SecurityContext
-        |
-        | getAuthentication()
-        v
-Authentication
-        |
-        | getPrincipal()
-        v
-principal
-        |
-        +-- nếu principal instanceof SecurityActorPrincipal
-        |   if principal instanceof SecurityActorPrincipal
-        |       |
-        |       | actorPrincipal()
-        |       v
-        |   shared/application/security/ActorPrincipal
-        |
-        +-- nếu principal instanceof ActorPrincipal
-        |   if principal instanceof ActorPrincipal
-        |       |
-        |       v
-        |   shared/application/security/ActorPrincipal
-        |
-        +-- ngược lại
-            otherwise
-                |
-                v
-            Optional.empty()
+Bước 3: Worker gọi fetch
+        → Core gọi Zeebe ActivateJobs
+        → Zeebe LOCK job (deadline = now + jobTimeoutMs)
+        → Zeebe ghi record JOB/ACTIVATED
+        → Trả payload về worker
+        ← ĐÂY MỚI LÀ LÚC LOCK
+
+Bước 4: Exporter đọc record JOB/ACTIVATED → Core
+        → Shadow DB cập nhật status = locked
 
 
-feature khác gọi EnvironmentContextPort
-Feature khác / Use case khác
-(Other feature / other use case)
-        |
-        | gọi interface
-        | calls interface
-        v
-shared/application/context/EnvironmentContextPort
-[INTERFACE]
-        |
-        | Spring inject implementation
-        | Spring injects implementation
-        v
-platform/security/context/SpringSecurityEnvironmentContextAdapter
-[IMPLEMENTATION]
-        |
-        | gọi ActorContextPort, KHÔNG gọi SecurityContextHolder trực tiếp
-        | calls ActorContextPort, does NOT call SecurityContextHolder directly
-        v
-shared/application/security/ActorContextPort
-[INTERFACE]
-        |
-        | Spring inject implementation
-        | Spring injects implementation
-        v
-platform/security/context/SpringSecurityActorContextAdapter
-[IMPLEMENTATION]
-        |
-        | gọi Spring Security runtime storage
-        | calls Spring Security runtime storage
-        v
-SecurityContextHolder.getContext()
-        |
-        v
-SecurityContext
-        |
-        | getAuthentication()
-        v
-Authentication
-        |
-        | getPrincipal()
-        v
-principal
-        |
-        | map principal -> ActorPrincipal
-        v
-shared/application/security/ActorPrincipal
-        |
-        | optionalEnvironmentId()
-        v
-Optional<UUID>
-        |
-        | map(EnvironmentId::of)
-        v
-shared/domain/valueobject/EnvironmentId
+# Xác nhận và phân tích chính xác điểm nghẽn
 
+## 1. Xác nhận: đúng, root cause nằm ở đó
 
+Worker gọi fetch liên tục → Core gọi Zeebe liên tục. Nhưng câu hỏi "kết nối bị chiếm đoạn nào" cần trả lời chính xác vì **không phải 1 chỗ — mà là 4 tầng tài nguyên hữu hạn bị chiếm đồng thời**.
 
+---
 
----------------------------------------------------------------------------------------------
+## 2. Chuỗi blocking chính xác theo code
 
-Dưới đây là sơ đồ ASCII mô tả nguyên lý xử lý của `RedisRateLimitAdapter`:
+Khi 1 worker gọi fetch, đây là chuỗi blocking từ ngoài vào trong:
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                        Bắt đầu evaluate()                       │
-└───────────────────────────────┬─────────────────────────────────┘
-                                │
-                                ▼
-┌─────────────────────────────────────────────────────────────────┐
-│ 1. Validate input:                                              │
-│    - key  → RedisRateLimitKey.of(key)  (thêm namespace)         │
-│    - limit → requireLimit(limit)        (phải > 0)              │
-│    - window → requireWindow(window)     (Duration dương)         │
-│    - windowMillis = positiveMillis(window)                      │
-└───────────────────────────────┬─────────────────────────────────┘
-                                │
-                                ▼
-┌─────────────────────────────────────────────────────────────────┐
-│ 2. Thực thi Lua script (nguyên tử trên Redis):                  │
-│    KEYS[1] = redisKey, ARGV[1] = windowMillis                   │
-│                                                                 │
-│    +-------------------------+                                   │
-│    │  local count = INCR     │  ← tăng count lên 1              │
-│    │  if count == 1 then     │                                   │
-│    │     PEXPIRE key, ttl    │  ← lần đầu, đặt TTL              │
-│    │  end                    │                                   │
-│    │  local ttl = PTTL key   │  ← lấy TTL còn lại (ms)          │
-│    │  return {count, ttl}    │                                   │
-│    +-------------------------+                                   │
-└───────────────────────────────┬─────────────────────────────────┘
-                                │
-                                ▼
-┌─────────────────────────────────────────────────────────────────┐
-│ 3. Kiểm tra kết quả script:                                     │
-│    - result phải có ≥ 2 phần tử                                  │
-│    - TTL < 0 → ném IllegalStateException                        │
-│    - Đọc count, ttlMillis từ result                             │
-└───────────────────────────────┬─────────────────────────────────┘
-                                │
-                                ▼
-┌─────────────────────────────────────────────────────────────────┐
-│ 4. Tính resetAt = now + ttlMillis                               │
-│    (chuyển TTL tương đối thành thời điểm tuyệt đối)              │
-└───────────────────────────────┬─────────────────────────────────┘
-                                │
-                                ▼
-                         ┌──────┴──────┐
-                         │ count <=    │
-                         │ requiredLimit?│
-                         └──────┬──────┘
-                         Có    │     Không
-                ┌──────────────▼──┐  ┌─────────────────────────────┐
-                │ 5. ALLOWED      │  │ 6. DENIED                   │
-                │ remaining =     │  │ retryAfter = ttlMillis      │
-                │ limit - count   │  │ (thời gian chờ đến hết TTL) │
-                │ (≥ 0)           │  │                             │
-                └─────────────────┘  └─────────────────────────────┘
+[Worker thread]                         ← Thread của worker
+    │
+    ├─ HttpLongPollJobSource.oneIteration()
+    │     response = fetch(capacity)     ← BLOCK tại đây
+    │
+    ├─ HttpClient.sendOnce()
+    │     delegate.send(request, ...)    ← BLOCK chờ HTTP response
+    │
+    ═══════════════════════════════════  ← TCP connection Worker→Core
+    │
+[Tomcat thread trên Core]                ← Thread của Core (max 200)
+    │
+    ├─ JobGatewayController.fetchJobs()
+    │     fetchJobs.execute(...)         ← BLOCK tại đây
+    │
+    ├─ FetchJobsHandler.execute()
+    │     authentication.authenticate()  ← DB query
+    │     rateLimit.check()              ← Redis
+    │     workers.findActive()           ← Redis/DB
+    │     authorization.evaluate...()    ← DB query
+    │     jobs.fetch(...)                ← BLOCK sâu hơn
+    │
+    ├─ ZeebeJobCommandAdapter.activateInParallel()
+    │     CompletableFuture.supplyAsync() → ForkJoinPool.commonPool()
+    │     CompletableFuture.allOf().join() ← BLOCK Tomcat thread
+    │
+[ForkJoinPool thread]                    ← Shared pool, size = CPU - 1
+    │
+    ├─ send().join()                     ← BLOCK chờ gRPC response
+    │
+    ═══════════════════════════════════  ← gRPC stream Core→Zeebe
+    │
+[Zeebe Gateway thread]
+    │
+    └─ ActivateJobsRequest               ← Xử lý
+         ↓
+[Zeebe Broker]
+    └─ Search job state, lock job
 ```
 
-### Giải thích ngắn gọn từng bước:
+**Có 4 tầng tài nguyên hữu hạn, mỗi tầng đều có thể bị chiếm hết:**
 
-1. **Validate input**  
-   - Chuyển `key` thành Redis key có namespace để tránh xung đột.  
-   - Kiểm tra `limit` và `window` hợp lệ.  
-   - Chuyển `window` sang millisecond (phải ≥ 1 ms).
+| Tầng | Tài nguyên | Kích thước | Code tham chiếu |
+|------|-----------|-----------|-----------------|
+| 1 | Worker thread | 1/worker | `HttpLongPollJobSource` |
+| 2 | **Tomcat thread pool** | **200 (mặc định)** | Spring Boot |
+| 3 | **ForkJoinPool.commonPool** | **CPU - 1 (3-16)** | `activateInParallel` |
+| 4 | gRPC executor của Zeebe client | ~CPU | `ZeebeClient` internal |
+| 5 | Zeebe broker | throughput | n/a |
 
-2. **Thực thi Lua script**  
-   - Script chạy nguyên tử trên Redis:  
-     - `INCR` tăng count lên 1.  
-     - Nếu đây là lần đầu (`count == 1`), đặt TTL cho key bằng `windowMillis`.  
-     - `PTTL` lấy TTL còn lại (ms).  
-   - Trả về mảng `[count, ttl]`.  
-   - Việc dùng Lua đảm bảo không có race condition giữa các request cùng key.
+---
 
-3. **Kiểm tra kết quả**  
-   - Đảm bảo script trả về đầy đủ dữ liệu.  
-   - TTL âm (ví dụ key không tồn tại) được coi là lỗi.
+## 3. Từng tầng bị chiếm như thế nào
 
-4. **Tính resetAt**  
-   - `resetAt = now + ttlMillis`: thời điểm key hết hạn (khi window kết thúc).  
-   - Dùng `clock` để test dễ dàng.
+### Tầng 1 — Worker thread (không nghẽn)
 
-5. **Ra quyết định ALLOWED**  
-   - Khi `count ≤ limit`: còn `remaining = limit - count` lượt.  
-   - Trả về `RateLimitDecision.allowed(...)`.
+Mỗi worker chỉ có **1 thread fetch** (vòng lặp tuần tự trong `run()`). Không phải vấn đề.
 
-6. **Ra quyết định DENIED**  
-   - Khi `count > limit`: từ chối.  
-   - `retryAfter = ttlMillis` (ms còn lại của window hiện tại).  
-   - Trả về `RateLimitDecision.denied(...)`.
+### Tầng 2 — Tomcat thread pool trên Core (nghẽn đầu tiên)
 
-Sơ đồ trên thể hiện đầy đủ luồng xử lý của adapter, nhấn mạnh tính nguyên tử của Lua script và cách chuyển đổi giữa TTL tương đối và thời điểm reset tuyệt đối.
+Mỗi fetch request của worker **chiếm 1 Tomcat thread** cho **toàn bộ** thời gian xử lý:
 
+```
+auth + rate-limit + worker lookup + permission check + ActivateJobs + response
+```
+
+Với N=500 workers, mỗi worker poll 1 lần/s, giả sử phân bố đều → **~500 request/s**, mỗi request giữ thread ~100-500ms → **50-250 Tomcat thread đồng thời**.
+
+Nhưng vì các worker không phối hợp, chúng có thể **dồn vào cùng thời điểm** → 500 request đồng thời → **vượt 200** → 300 request bị queue ở TCP accept queue → worker thấy **connection timeout**.
+
+**Đây thường là điểm chết đầu tiên.** Spring Boot mặc định `server.tomcat.threads.max=200`, `server.tomcat.accept-count=100`. Không cấu hình trong `application.yml` của bạn → đang dùng mặc định.
+
+### Tầng 3 — ForkJoinPool.commonPool (nghẽn thứ hai)
+
+```java
+CompletableFuture.supplyAsync(() -> {
+    zeebeClient.newActivateJobsCommand()...send().join();
+});
+```
+
+`supplyAsync` không có executor → dùng **`ForkJoinPool.commonPool()`**. Pool này:
+- Có kích thước = `Runtime.availableProcessors() - 1`.
+- **Chia sẻ toàn JVM** — mọi code dùng parallel stream, CompletableFuture... đều dùng chung.
+- Trên container 4 CPU → **3 threads**.
+
+Với M topics/worker:
+
+- N=500 worker × M=5 topics = **2500 task** cần chạy
+- Pool chỉ có 3 thread → **mỗi thread chạy ~833 task tuần tự**
+
+Nếu 1 gRPC call mất 50ms → tổng 41 giây cho 1 request. **Vượt timeout của worker (35s)**.
+
+### Tầng 4 — gRPC channel của Zeebe client
+
+Zeebe client dùng **1 channel gRPC duy nhất** (HTTP/2 multiplex). Channel này có giới hạn `maxConcurrentRequests`. Khi 2500 stream được mở đồng thời → vượt ngưỡng → **request bị queue trong gRPC layer**.
+
+TCP connection không bị "đầy" (HTTP/2 multiplex nhiều stream trên 1 TCP), nhưng **gRPC internal queue** đầy → client thấy như "connection không phản hồi".
+
+### Tầng 5 — Zeebe broker
+
+Nếu 2500 ActivateJobs đến cùng lúc, Zeebe Gateway phải:
+- Parse 2500 request
+- Cho mỗi request, broker search job state theo `type`
+- Nếu không có job → trả empty ngay (nhanh)
+- Nếu có → lock + serialize record → ghi log
+
+2500 empty search vẫn tốn CPU. Nhưng đây thường là tầng **cuối cùng** bị nghẽn, vì các tầng trên đã chặn bớt.
+
+---
+
+## 4. "Đứt kết nối" và "timeout" thực chất là gì
+
+Khi bạn thấy log worker báo `SocketTimeoutException`, `ConnectException`, `connection reset` — **không phải cáp mạng đứt**. Đó là:
+
+### `SocketTimeoutException` trên worker
+
+Worker đã set timeout:
+```java
+LongPollingSupport.effectiveTimeout(longPollBaseTimeout, longPollMs)
+// = max(configuredTimeout, min(longPollMs, 60s) + 5s)
+```
+
+Với `longPollMs=30s` → worker chờ tối đa **35s**.
+
+Nhưng Core mất:
+- Auth + rate-limit + DB: 50-200ms
+- Queue vào FJP: 0-40s (tuỳ tải)
+- gRPC: 50-500ms
+
+→ **Tổng có thể > 35s** → worker timeout.
+
+### `ConnectException` / `connection reset`
+
+Hai nguồn:
+
+1. **Tomcat accept queue đầy** → kernel từ chối TCP SYN → worker nhận `ConnectException`. Đây là triệu chứng của tầng 2.
+
+2. **Keep-alive connection bị server đóng**. Tomcat có `server.tomcat.connection-timeout` và `keepAliveTimeout`. Nếu worker giữ connection idle lâu (giữa 2 lần fetch), Tomcat có thể đóng → worker lần sau phải mở connection mới. Nếu Core đang tải cao, TCP handshake có thể bị queue.
+
+### "Kết nối mạng đầy"
+
+Không phải bandwidth đầy, mà là:
+- **TCP connection table** đầy ở Core (nhiều connection vào từ worker)
+- **Accept queue** đầy
+- **Thread pool** đầy
+- **gRPC stream limit** đầy
+
+---
+
+## 5. Vì sao vấn đề trầm trọng hơn khi N tăng — phân tích định lượng
+
+Giả sử:
+- N = 200 workers
+- M = 5 topics/worker
+- Poll interval T = 1s
+- Mỗi gRPC call = 30ms
+- Mỗi DB query = 5ms
+
+**Request/s đến Core:** 200 / 1s = **200 req/s**
+
+**Với mỗi request, Core phải làm:**
+- 3 DB query = 15ms
+- 1 Redis lookup = 2ms
+- 5 gRPC calls (qua FJP) = 5 × 30ms / 3 threads = **50ms** (nếu FJP rảnh)
+- Tổng: **~70ms/request** khi rảnh
+
+**Tomcat thread cần đồng thời:** 200 × 0.07 = **14 threads** — OK, chưa nghẽn.
+
+**Tăng N lên 500:**
+- 500 req/s
+- Tomcat concurrent: 500 × 0.07 = **35 threads** — vẫn OK.
+
+**Nhưng nếu Zeebe chậm (say 200ms/gRPC):**
+- Mỗi request: 5 × 200 / 3 = **333ms**
+- Tomcat concurrent: 500 × 0.333 = **166 threads** — gần chạm 200.
+
+**Zeebe chậm hơn (500ms/gRPC):**
+- Mỗi request: 5 × 500 / 3 = **833ms**
+- Tomcat concurrent: 500 × 0.833 = **416 threads** — **vượt 200** → reject.
+
+**Đây là hiệu ứng domino:** Zeebe chậm một chút → FJP queue → Tomcat thread giữ lâu → Tomcat đầy → worker connect fail → worker retry ngay → tăng tải → sập.
+
+---
+
+## 6. Vòng xoáy tử thần (death spiral)
+
+```
+Worker poll 1s/lần
+    ↓
+Core nhận 200-500 req/s
+    ↓
+FJP.commonPool chỉ 3 thread
+    ↓
+Mỗi request mất 50-500ms
+    ↓
+Tomcat thread bị giữ lâu
+    ↓
+Tomcat pool cạn (200)
+    ↓
+Worker nhận timeout/connect error
+    ↓
+RetryPolicy/ReconnectStrategy kích hoạt
+    ↓
+Worker gọi lại NGAY (vì circuit chưa mở)
+    ↓
+Tải Core tăng gấp đôi
+    ↓
+Sập hoàn toàn
+```
+
+Điểm chí tử: **RetryPolicy và CircuitBreaker mặc định không đủ nhạy** để chặn vòng xoáy. `CircuitBreaker.failureThreshold=20` — cần 20 lần fail liên tiếp mới mở. Trong khi đó worker có thể gọi 1 lần/s → 20s sau mới bảo vệ được.
+
+---
+
+## 7. Trả lời trực tiếp câu hỏi
+
+> lỗi có phải nằm ở đoạn worker liên tục gọi api fetch làm core gọi zeebe liên tục à?
+
+**Đúng.** Nhưng chính xác hơn: worker gọi fetch với **tần suất cao cố định 1 req/s**, và mỗi fetch kích hoạt **M gRPC calls song song trên một thread pool chỉ có 3 thread**. Tổ hợp này tạo ra 4 tầng tài nguyên bị chiếm đồng thời.
+
+> kết nối bị chiếm đoạn nào?
+
+Theo thứ tự nghẽn thực tế:
+
+1. **ForkJoinPool.commonPool** (3-16 thread) — bị chiếm bởi M gRPC task/request, queue dài.
+2. **Tomcat thread pool** (200) — bị chiếm bởi toàn bộ thời gian xử lý 1 fetch, bao gồm cả chờ FJP.
+3. **Tomcat accept queue** (100) — bị chiếm khi tầng 2 đầy, biểu hiện là `ConnectException`.
+4. **gRPC channel queue** của Zeebe client — bị chiếm khi tầng 1 đẩy 2500 stream cùng lúc.
+
+**Kết nối TCP Worker→Core thực chất không "đầy"** (chỉ N connection keep-alive). Cái bị đầy là **thread pool và queue bên trong Core**. Triệu chứng từ worker nhìn vào tưởng là "mạng đứt", nhưng thực chất là **thread starvation** trên Core.
+
+---
+
+## 8. Hệ quả cho giải pháp
+
+Vì nghẽn nằm ở **Core** (không phải đường truyền), giải pháp hiệu quả nhất là **giảm số request đến Core** và **giảm thời gian 1 request chiếm thread**:
+
+| Giải pháp | Tác động | Tầng sửa |
+|-----------|----------|----------|
+| Adaptive backoff ở worker (1s → 5-30s khi idle) | Giảm 80-95% req/s | Worker |
+| Giới hạn concurrency bằng bounded executor thay FJP | FJP không còn exhaust | Core |
+| Fix long-poll thực sự blocking | Giảm req/s mà không tăng latency | Core |
+| Tăng `server.tomcat.threads.max` | Chịu tải cao hơn | Core config |
+| Sửa `NoopActiveJobRegistryAdapter` extend deadline | Giảm re-fetch do timeout | Core |
+| Cache permission check theo workerId (Redis 60s) | Giảm DB load | Core |
+
+Bạn muốn tôi đi sâu vào giải pháp nào? Tôi có thể viết code cụ thể cho `HttpLongPollJobSource` với adaptive backoff, hoặc thiết kế bounded executor cho `activateInParallel`.

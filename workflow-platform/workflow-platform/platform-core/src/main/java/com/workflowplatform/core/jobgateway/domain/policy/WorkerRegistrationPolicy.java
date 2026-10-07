@@ -4,9 +4,9 @@ import com.workflowplatform.core.jobgateway.domain.valueobject.TopicName;
 import java.util.List;
 
 public final class WorkerRegistrationPolicy {
-    public void validateTopics(List<TopicName> topics) {
-        if (topics == null || topics.isEmpty()) {
-            throw new IllegalArgumentException("at least one topic is required");
-        }
+  public void validateTopics(List<TopicName> topics) {
+    if (topics == null || topics.isEmpty()) {
+      throw new IllegalArgumentException("at least one topic is required");
     }
+  }
 }

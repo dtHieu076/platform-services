@@ -44,10 +44,13 @@
         <label class="field-label">Trạng thái</label>
         <div class="chip-group">
           @for (opt of STATUS_OPTIONS; track opt.value) {
-          <button type="button" class="chip" [class.chip-active]="isStatusChecked(opt.value)"
-            (click)="toggleStatus(opt.value)">
-            {{ opt.label }}
-          </button>
+            <button
+              type="button"
+              class="chip"
+              [class.chip-active]="isStatusChecked(opt.value)"
+              (click)="toggleStatus(opt.value)">
+              {{ opt.label }}
+            </button>
           }
         </div>
       </div>
@@ -55,11 +58,17 @@
       <!-- Process Key (autocomplete + datalist) -->
       <div class="filter-field">
         <label class="field-label">Process Key</label>
-        <input type="text" class="field-input" placeholder="ví dụ: order-fulfillment" list="processKeysDatalist"
-          [ngModel]="processKeyFilter()" (ngModelChange)="processKeyFilter.set($event)" (keyup.enter)="applyFilter()" />
+        <input
+          type="text"
+          class="field-input"
+          placeholder="ví dụ: order-fulfillment"
+          list="processKeysDatalist"
+          [ngModel]="processKeyFilter()"
+          (ngModelChange)="processKeyFilter.set($event)"
+          (keyup.enter)="applyFilter()" />
         <datalist id="processKeysDatalist">
           @for (pd of processDefinitions(); track pd.processDefinitionId) {
-          <option [value]="pd.processKey">{{ pd.processName }}</option>
+            <option [value]="pd.processKey">{{ pd.processName }}</option>
           }
         </datalist>
       </div>
@@ -67,18 +76,25 @@
       <!-- Business Key -->
       <div class="filter-field">
         <label class="field-label">Business Key</label>
-        <input type="text" class="field-input" placeholder="ví dụ: ORDER-100239" [ngModel]="businessKeyFilter()"
-          (ngModelChange)="businessKeyFilter.set($event)" (keyup.enter)="applyFilter()" />
+        <input
+          type="text"
+          class="field-input"
+          placeholder="ví dụ: ORDER-100239"
+          [ngModel]="businessKeyFilter()"
+          (ngModelChange)="businessKeyFilter.set($event)"
+          (keyup.enter)="applyFilter()" />
       </div>
 
       <!-- Started by Service -->
       <div class="filter-field">
         <label class="field-label">Khởi tạo bởi Service</label>
-        <select class="field-select" [ngModel]="startedByServiceIdFilter()"
+        <select
+          class="field-select"
+          [ngModel]="startedByServiceIdFilter()"
           (ngModelChange)="startedByServiceIdFilter.set($event)">
           <option value="">Tất cả services</option>
           @for (svc of services(); track svc.serviceId) {
-          <option [value]="svc.serviceId">{{ svc.displayName || svc.serviceName }}</option>
+            <option [value]="svc.serviceId">{{ svc.displayName || svc.serviceName }}</option>
           }
         </select>
       </div>
@@ -86,12 +102,18 @@
       <!-- Date range -->
       <div class="filter-field">
         <label class="field-label">Từ ngày</label>
-        <input type="datetime-local" class="field-input" [ngModel]="startedAfterFilter()"
+        <input
+          type="datetime-local"
+          class="field-input"
+          [ngModel]="startedAfterFilter()"
           (ngModelChange)="startedAfterFilter.set($event)" />
       </div>
       <div class="filter-field">
         <label class="field-label">Đến ngày</label>
-        <input type="datetime-local" class="field-input" [ngModel]="startedBeforeFilter()"
+        <input
+          type="datetime-local"
+          class="field-input"
+          [ngModel]="startedBeforeFilter()"
           (ngModelChange)="startedBeforeFilter.set($event)" />
       </div>
 
@@ -112,141 +134,148 @@
 
   <!-- ============ Loading ============ -->
   @if (listStatus() === 'loading') {
-  <div class="loading-state">
-    <div class="spinner"></div>
-    <p>Đang tải danh sách instances...</p>
-  </div>
+    <div class="loading-state">
+      <div class="spinner"></div>
+      <p>Đang tải danh sách instances...</p>
+    </div>
   }
 
   <!-- ============ Error ============ -->
   @if (listStatus() === 'failed') {
-  <div class="error-banner">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-      <path d="M12 9v2m0 4h.01M4.93 4.93l14.14 14.14" />
-    </svg>
-    <div>
-      <strong>Không tải được danh sách</strong>
-      <p class="error-text">{{ listError()?.message || 'Vui lòng thử lại' }}</p>
+    <div class="error-banner">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 9v2m0 4h.01M4.93 4.93l14.14 14.14" />
+      </svg>
+      <div>
+        <strong>Không tải được danh sách</strong>
+        <p class="error-text">{{ listError()?.message || 'Vui lòng thử lại' }}</p>
+      </div>
+      <button (click)="onRefresh()" class="btn btn-secondary btn-sm">Thử lại</button>
     </div>
-    <button (click)="onRefresh()" class="btn btn-secondary btn-sm">Thử lại</button>
-  </div>
   }
 
   <!-- ============ Empty ============ -->
   @if (listStatus() === 'succeeded' && items().length === 0) {
-  <div class="empty-state">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-      <path
-        d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-    </svg>
-    <h3>Chưa có instance nào</h3>
-    <p>Bắt đầu bằng cách khởi tạo một quy trình mới</p>
-    <button (click)="openStartModal()" class="btn btn-primary">Khởi tạo ngay</button>
-  </div>
+    <div class="empty-state">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path
+          d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+      </svg>
+      <h3>Chưa có instance nào</h3>
+      <p>Bắt đầu bằng cách khởi tạo một quy trình mới</p>
+      <button (click)="openStartModal()" class="btn btn-primary">Khởi tạo ngay</button>
+    </div>
   }
 
   <!-- ============ Table ============ -->
   @if (listStatus() === 'succeeded' && items().length > 0) {
-  <div class="table-card">
-    <div class="table-wrapper">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>ID</th>
-            <th>Quy trình</th>
-            <th>Business Key</th>
-            <th>Version</th>
-            <th>Trạng thái</th>
-            <th>Sự cố</th>
-            <th class="sortable" (click)="onSort('startTime')">
-              Bắt đầu
-              @if (sortBy() === 'startTime') {
-              <span>{{ sortDir() === 'asc' ? '↑' : '↓' }}</span>
+    <div class="table-card">
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Quy trình</th>
+              <th>Business Key</th>
+              <th>Version</th>
+              <th>Trạng thái</th>
+              <th>Sự cố</th>
+              <th class="sortable" (click)="onSort('startTime')">
+                Bắt đầu
+                @if (sortBy() === 'startTime') {
+                  <span>{{ sortDir() === 'asc' ? '↑' : '↓' }}</span>
+                }
+              </th>
+              <th>Khởi tạo bởi</th>
+              <th class="text-right sticky-right">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of items(); track item.id) {
+              <tr>
+                <td>
+                  <span class="id-badge" [title]="item.id">{{ item.id?.slice(0, 8) }}...</span>
+                </td>
+                <td>
+                  <div class="process-info">
+                    <span class="process-name">{{ item.processName || item.processKey }}</span>
+                    <span class="process-key">{{ item.processKey }}</span>
+                  </div>
+                </td>
+                <td>
+                  @if (item.businessKey) {
+                    <span class="id-badge">{{ item.businessKey }}</span>
+                  } @else {
+                    <span class="dim">—</span>
+                  }
+                </td>
+                <td>
+                  <span class="version-badge">v{{ item.processVersion }}</span>
+                </td>
+                <td>
+                  <span class="status-badge" [class]="'status-badge-' + statusVariant(item.status || '')">
+                    {{ statusLabel(item.status || '') }}
+                  </span>
+                </td>
+                <td>
+                  @if ((item.openIncidentCount || 0) > 0) {
+                    <span class="incident-count">{{ item.openIncidentCount }}</span>
+                  } @else {
+                    <span class="dim">0</span>
+                  }
+                </td>
+                <td class="date-cell">{{ item.startTime | dateRelative }}</td>
+                <td>
+                  <span class="dim-text">{{ item.startedByName || item.startedByType || '—' }}</span>
+                </td>
+                <td class="text-right sticky-right">
+                  <a [routerLink]="['/process-instances', item.id]" class="link-action">
+                    Chi tiết
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M9 5l7 7-7 7" />
+                    </svg>
+                  </a>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination -->
+      @if (pagination(); as p) {
+        <div class="pagination-footer">
+          <div class="pagination-info">Trang {{ p.page }} / {{ p.totalPages }} · Tổng {{ p.totalItems }} instance</div>
+
+          <div class="pagination-page-size">
+            <label>Hiển thị</label>
+            <select
+              [ngModel]="pageSize()"
+              (ngModelChange)="onPageSizeChange($event)"
+              class="field-select field-select-sm">
+              @for (opt of PAGE_SIZE_OPTIONS; track opt) {
+                <option [ngValue]="opt">{{ opt }}</option>
               }
-            </th>
-            <th>Khởi tạo bởi</th>
-            <th class="text-right sticky-right">Thao tác</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (item of items(); track item.id) {
-          <tr>
-            <td>
-              <span class="id-badge" [title]="item.id">{{ item.id?.slice(0, 8) }}...</span>
-            </td>
-            <td>
-              <div class="process-info">
-                <span class="process-name">{{ item.processName || item.processKey }}</span>
-                <span class="process-key">{{ item.processKey }}</span>
-              </div>
-            </td>
-            <td>
-              @if (item.businessKey) {
-              <span class="id-badge">{{ item.businessKey }}</span>
-              } @else {
-              <span class="dim">—</span>
-              }
-            </td>
-            <td><span class="version-badge">v{{ item.processVersion }}</span></td>
-            <td>
-              <span class="status-badge" [class]="'status-badge-' + statusVariant(item.status || '')">
-                {{ statusLabel(item.status || '') }}
-              </span>
-            </td>
-            <td>
-              @if ((item.openIncidentCount || 0) > 0) {
-              <span class="incident-count">{{ item.openIncidentCount }}</span>
-              } @else {
-              <span class="dim">0</span>
-              }
-            </td>
-            <td class="date-cell">{{ item.startTime | dateRelative }}</td>
-            <td>
-              <span class="dim-text">{{ item.startedByName || item.startedByType || '—' }}</span>
-            </td>
-            <td class="text-right sticky-right">
-              <a [routerLink]="['/process-instances', item.id]" class="link-action">
-                Chi tiết
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M9 5l7 7-7 7" />
-                </svg>
-              </a>
-            </td>
-          </tr>
-          }
-        </tbody>
-      </table>
+            </select>
+          </div>
+
+          <div class="pagination-controls">
+            <button
+              class="btn btn-secondary btn-sm"
+              [disabled]="(p.page ?? 1) <= 1"
+              (click)="onPageChange((p.page ?? 1) - 1)">
+              ← Trước
+            </button>
+            <button
+              class="btn btn-secondary btn-sm"
+              [disabled]="(p.page ?? 1) >= (p.totalPages ?? 1)"
+              (click)="onPageChange((p.page ?? 1) + 1)">
+              Sau →
+            </button>
+          </div>
+        </div>
+      }
     </div>
-
-    <!-- Pagination -->
-    @if (pagination(); as p) {
-    <div class="pagination-footer">
-      <div class="pagination-info">
-        Trang {{ p.page }} / {{ p.totalPages }} · Tổng {{ p.totalItems }} instance
-      </div>
-
-      <div class="pagination-page-size">
-        <label>Hiển thị</label>
-        <select [ngModel]="pageSize()" (ngModelChange)="onPageSizeChange($event)" class="field-select field-select-sm">
-          @for (opt of PAGE_SIZE_OPTIONS; track opt) {
-          <option [ngValue]="opt">{{ opt }}</option>
-          }
-        </select>
-      </div>
-
-      <div class="pagination-controls">
-        <button class="btn btn-secondary btn-sm" [disabled]="(p.page ?? 1) <= 1"
-          (click)="onPageChange((p.page ?? 1) - 1)">
-          ← Trước
-        </button>
-        <button class="btn btn-secondary btn-sm" [disabled]="(p.page ?? 1) >= (p.totalPages ?? 1)"
-          (click)="onPageChange((p.page ?? 1) + 1)">
-          Sau →
-        </button>
-      </div>
-    </div>
-    }
-  </div>
   }
 </div>
 
@@ -254,297 +283,319 @@
 <!-- Modal: Start Instance (US-011) -->
 <!-- ============================================================ -->
 @if (showStartModal()) {
-<div class="modal-overlay" (click)="closeStartModal()">
-  <div class="modal" (click)="$event.stopPropagation()">
-    <div class="modal-header">
-      <h2>Khởi tạo Process Instance</h2>
-      <button (click)="closeStartModal()" class="modal-close" aria-label="Close">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M6 18L18 6M6 6l12 12" />
-        </svg>
-      </button>
-    </div>
-
-    <form [formGroup]="startForm" (ngSubmit)="onStartInstance()" class="modal-body">
-      <!-- Error banner khi backend trả lỗi -->
-      @if (startActionStatus() === 'failed') {
-      <div class="state-card state-error">
-        <div class="state-icon">
+  <div class="modal-overlay" (click)="closeStartModal()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>Khởi tạo Process Instance</h2>
+        <button (click)="closeStartModal()" class="modal-close" aria-label="Close">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M12 9v2m0 4h.01" />
+            <path d="M6 18L18 6M6 6l12 12" />
           </svg>
-        </div>
-        <div>
-          <p class="state-title">Khởi tạo thất bại</p>
-          <p class="state-desc">
-            {{ startActionError()?.message || 'Vui lòng kiểm tra lại thông tin và thử lại.' }}
-          </p>
-        </div>
-      </div>
-      }
-
-      <div class="form-field">
-        <label class="field-label">Process Key <span class="required">*</span></label>
-        <input type="text" formControlName="processKey" list="startProcessKeysDatalist"
-          placeholder="ví dụ: order-fulfillment" class="field-input" (blur)="onStartProcessKeyBlur()" />
-        <datalist id="startProcessKeysDatalist">
-          @for (pd of processDefinitions(); track pd.processDefinitionId) {
-          <option [value]="pd.processKey">
-            {{ pd.processName }} · v{{ pd.latestVersion }}
-          </option>
-          }
-        </datalist>
-        @if (startProcessKeyNotFound()) {
-        <p class="error-text">Process Key không tồn tại hoặc không thuộc scope của bạn</p>
-        }
-      </div>
-
-      <div class="form-field">
-        <label class="field-label">Business Key</label>
-        <input type="text" formControlName="businessKey" placeholder="ví dụ: ORDER-100239" class="field-input" />
-        <p class="hint-text">
-          ℹ️ Business Key sẽ tự động được inject vào variables với key <code>"businessKey"</code>.
-        </p>
-      </div>
-
-      <div class="form-field">
-        <label class="field-label">Biến khởi tạo (JSON)</label>
-        <textarea formControlName="variablesJson" rows="6" placeholder='{"orderId": "123"}'
-          class="field-textarea mono"></textarea>
-
-        <div class="size-hint" [class.size-hint-danger]="variablesSizeBytes() > 1024 * 1024">
-          {{ variablesSizeBytes() }} B / 1 MB
-        </div>
-
-        @if (startForm.get('variablesJson')?.errors?.['invalidJson']) {
-        <p class="error-text">Định dạng JSON không hợp lệ</p>
-        } @if (startForm.get('variablesJson')?.errors?.['maxSize']) {
-        <p class="error-text">Variables vượt quá giới hạn 1MB</p>
-        }
-      </div>
-
-      <div class="modal-actions">
-        <button type="button" (click)="closeStartModal()" class="btn btn-secondary">Hủy</button>
-        <button type="submit" [disabled]="
-            startForm.invalid ||
-            startActionStatus() === 'loading' ||
-            startProcessKeyNotFound()
-          " class="btn btn-primary">
-          @if (startActionStatus() === 'loading') {
-          <div class="btn-spinner"></div>
-          } @else {
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M13 10V3L4 14h7v7l9-11h-7z" />
-          </svg>
-          } Bắt đầu
         </button>
       </div>
-    </form>
+
+      <form [formGroup]="startForm" (ngSubmit)="onStartInstance()" class="modal-body">
+        <!-- Error banner khi backend trả lỗi -->
+        @if (startActionStatus() === 'failed') {
+          <div class="state-card state-error">
+            <div class="state-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 9v2m0 4h.01" />
+              </svg>
+            </div>
+            <div>
+              <p class="state-title">Khởi tạo thất bại</p>
+              <p class="state-desc">
+                {{ startActionError()?.message || 'Vui lòng kiểm tra lại thông tin và thử lại.' }}
+              </p>
+            </div>
+          </div>
+        }
+
+        <div class="form-field">
+          <label class="field-label">
+            Process Key
+            <span class="required">*</span>
+          </label>
+          <input
+            type="text"
+            formControlName="processKey"
+            list="startProcessKeysDatalist"
+            placeholder="ví dụ: order-fulfillment"
+            class="field-input" />
+          <datalist id="startProcessKeysDatalist">
+            @for (pd of processDefinitions(); track pd.processDefinitionId) {
+              <option [value]="pd.processKey">{{ pd.processName }} · v{{ pd.latestVersion }}</option>
+            }
+          </datalist>
+        </div>
+
+        <div class="form-field">
+          <label class="field-label">Business Key</label>
+          <input type="text" formControlName="businessKey" placeholder="ví dụ: ORDER-100239" class="field-input" />
+          <p class="hint-text">
+            ℹ️ Business Key sẽ tự động được inject vào variables với key
+            <code>"businessKey"</code>
+            .
+          </p>
+        </div>
+
+        <div class="form-field">
+          <label class="field-label">Biến khởi tạo (JSON)</label>
+          <textarea
+            formControlName="variablesJson"
+            rows="6"
+            placeholder='{"orderId": "123"}'
+            class="field-textarea mono"></textarea>
+
+          <div class="size-hint" [class.size-hint-danger]="variablesSizeBytes() > 1024 * 1024">
+            {{ variablesSizeBytes() }} B / 1 MB
+          </div>
+
+          @if (startForm.get('variablesJson')?.errors?.['invalidJson']) {
+            <p class="error-text">Định dạng JSON không hợp lệ</p>
+          }
+          @if (startForm.get('variablesJson')?.errors?.['maxSize']) {
+            <p class="error-text">Variables vượt quá giới hạn 1MB</p>
+          }
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" (click)="closeStartModal()" class="btn btn-secondary">Hủy</button>
+          <button
+            type="submit"
+            [disabled]="startForm.invalid || startActionStatus() === 'loading'"
+            class="btn btn-primary">
+            @if (startActionStatus() === 'loading') {
+              <div class="btn-spinner"></div>
+            } @else {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+            }
+            Bắt đầu
+          </button>
+        </div>
+      </form>
+    </div>
   </div>
-</div>
 }
 
 <!-- ============================================================ -->
 <!-- Modal: Bulk Terminate (US-015 Mở rộng) -->
 <!-- ============================================================ -->
 @if (showBulkTerminateModal()) {
-<div class="modal-overlay" (click)="closeBulkTerminateModal()">
-  <div class="modal" (click)="$event.stopPropagation()">
-    <div class="modal-header">
-      <h2 class="text-danger">⚠️ Hủy hàng loạt Instance</h2>
-      <button (click)="closeBulkTerminateModal()" class="modal-close" aria-label="Close">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M6 18L18 6M6 6l12 12" />
-        </svg>
-      </button>
-    </div>
-
-    <form [formGroup]="bulkTerminateForm" (ngSubmit)="onBulkTerminate()" class="modal-body">
-      <div class="state-card state-error">
-        <div class="state-icon">
+  <div class="modal-overlay" (click)="closeBulkTerminateModal()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2 class="text-danger">⚠️ Hủy hàng loạt Instance</h2>
+        <button (click)="closeBulkTerminateModal()" class="modal-close" aria-label="Close">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M12 9v2m0 4h.01M4.93 4.93l14.14 14.14" />
+            <path d="M6 18L18 6M6 6l12 12" />
           </svg>
-        </div>
-        <div>
-          <p class="state-title">Thao tác không thể hoàn tác</p>
-          <p class="state-desc">
-            Sẽ hủy TẤT CẢ instance khớp với filter hiện tại. Instance khớp &gt; 100 sẽ chạy async ở
-            background.
-          </p>
-        </div>
+        </button>
       </div>
 
-      <!-- Matched count preview -->
-      <div class="matched-preview">
-        @if (bulkPreviewStatus() === 'loading') {
-        <div class="preview-loading">
-          <div class="btn-spinner"></div>
-          <span>Đang đếm số instance khớp filter...</span>
+      <form [formGroup]="bulkTerminateForm" (ngSubmit)="onBulkTerminate()" class="modal-body">
+        <div class="state-card state-error">
+          <div class="state-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 9v2m0 4h.01M4.93 4.93l14.14 14.14" />
+            </svg>
+          </div>
+          <div>
+            <p class="state-title">Thao tác không thể hoàn tác</p>
+            <p class="state-desc">
+              Sẽ hủy TẤT CẢ instance khớp với filter hiện tại. Instance khớp &gt; 100 sẽ chạy async ở background.
+            </p>
+          </div>
         </div>
-        } @else if (bulkPreviewStatus() === 'succeeded') {
-        <div class="preview-count">
-          <span class="preview-count-number">{{ bulkMatchedCount() }}</span>
-          <span>instance khớp filter sẽ bị hủy</span>
-        </div>
-        @if ((bulkMatchedCount() ?? 0) >= 10000) {
-        <p class="warning-text">
-          ⚠️ Phát hiện &gt; 10.000 instance khớp filter, chỉ xử lý 10.000 instance đầu tiên.
-        </p>
-        } } @else if (bulkPreviewStatus() === 'failed') {
-        <p class="error-text">Không đếm được số instance khớp filter. Vui lòng thử lại.</p>
-        }
-      </div>
 
-      <!-- Sync result banner -->
-      @if (bulkSyncResult(); as r) {
-      <div class="state-card state-success">
-        <div class="state-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M5 13l4 4L19 7" />
-          </svg>
-        </div>
-        <div>
-          <p class="state-title">Đã hủy {{ r.affectedCount }} / {{ r.matchedCount }} instance</p>
-          @if (r.failedCount > 0) {
-          <p class="state-desc">Có {{ r.failedCount }} instance thất bại</p>
+        <!-- Matched count preview -->
+        <div class="matched-preview">
+          @if (bulkPreviewStatus() === 'loading') {
+            <div class="preview-loading">
+              <div class="btn-spinner"></div>
+              <span>Đang đếm số instance khớp filter...</span>
+            </div>
+          } @else if (bulkPreviewStatus() === 'succeeded') {
+            <div class="preview-count">
+              <span class="preview-count-number">{{ bulkMatchedCount() }}</span>
+              <span>instance khớp filter sẽ bị hủy</span>
+            </div>
+            @if ((bulkMatchedCount() ?? 0) >= 10000) {
+              <p class="warning-text">
+                ⚠️ Phát hiện &gt; 10.000 instance khớp filter, chỉ xử lý 10.000 instance đầu tiên.
+              </p>
+            }
+          } @else if (bulkPreviewStatus() === 'failed') {
+            <p class="error-text">Không đếm được số instance khớp filter. Vui lòng thử lại.</p>
           }
         </div>
-      </div>
-      }
 
-      <!-- Error banner -->
-      @if (bulkActionStatus() === 'failed') {
-      <div class="state-card state-error">
-        <div class="state-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M12 9v2m0 4h.01" />
-          </svg>
-        </div>
-        <div>
-          <p class="state-title">Hủy hàng loạt thất bại</p>
-          <p class="state-desc">{{ bulkActionError()?.message || 'Vui lòng thử lại' }}</p>
-        </div>
-      </div>
-      }
-
-      <div class="form-field">
-        <label class="field-label">Lý do hủy <span class="required">*</span></label>
-        <textarea formControlName="reason" rows="3" class="field-textarea"
-          placeholder="Nhập lý do (tối thiểu 10 ký tự)..."></textarea>
-      </div>
-
-      <div class="form-field">
-        <label class="check-label">
-          <input type="checkbox" formControlName="confirm" />
-          <span>
-            Tôi hiểu rằng đây là thao tác rủi ro cao và không thể hoàn tác.
-          </span>
-        </label>
-      </div>
-
-      <div class="form-field">
-        <label class="field-label">
-          Gõ lại số lượng instance cần hủy <span class="required">*</span>
-        </label>
-        <input type="number" formControlName="confirmedCount" class="field-input"
-          [placeholder]="'VD: ' + (bulkMatchedCount() ?? 0)" />
-        @if (bulkTerminateForm.get('confirmedCount')?.value && bulkConfirmedCountMismatch()) {
-        <p class="error-text">Số lượng không khớp</p>
+        <!-- Sync result banner -->
+        @if (bulkSyncResult(); as r) {
+          <div class="state-card state-success">
+            <div class="state-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M5 13l4 4L19 7" />
+              </svg>
+            </div>
+            <div>
+              <p class="state-title">Đã hủy {{ r.affectedCount }} / {{ r.matchedCount }} instance</p>
+              @if (r.failedCount > 0) {
+                <p class="state-desc">Có {{ r.failedCount }} instance thất bại</p>
+              }
+            </div>
+          </div>
         }
-      </div>
 
-      <div class="modal-actions">
-        <button type="button" (click)="closeBulkTerminateModal()" class="btn btn-secondary">
-          Hủy bỏ
-        </button>
-        <button type="submit" [disabled]="
-            bulkTerminateForm.invalid ||
-            bulkActionStatus() === 'loading' ||
-            bulkConfirmedCountMismatch() ||
-            bulkPreviewStatus() !== 'succeeded'
-          " class="btn btn-danger">
-          @if (bulkActionStatus() === 'loading') {
-          <div class="btn-spinner"></div>
-          } Xác nhận hủy hàng loạt
-        </button>
-      </div>
-    </form>
+        <!-- Error banner -->
+        @if (bulkActionStatus() === 'failed') {
+          <div class="state-card state-error">
+            <div class="state-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 9v2m0 4h.01" />
+              </svg>
+            </div>
+            <div>
+              <p class="state-title">Hủy hàng loạt thất bại</p>
+              <p class="state-desc">{{ bulkActionError()?.message || 'Vui lòng thử lại' }}</p>
+            </div>
+          </div>
+        }
+
+        <div class="form-field">
+          <label class="field-label">
+            Lý do hủy
+            <span class="required">*</span>
+          </label>
+          <textarea
+            formControlName="reason"
+            rows="3"
+            class="field-textarea"
+            placeholder="Nhập lý do (tối thiểu 10 ký tự)..."></textarea>
+        </div>
+
+        <div class="form-field">
+          <label class="check-label">
+            <input type="checkbox" formControlName="confirm" />
+            <span>Tôi hiểu rằng đây là thao tác rủi ro cao và không thể hoàn tác.</span>
+          </label>
+        </div>
+
+        <div class="form-field">
+          <label class="field-label">
+            Gõ lại số lượng instance cần hủy
+            <span class="required">*</span>
+          </label>
+          <input
+            type="number"
+            formControlName="confirmedCount"
+            class="field-input"
+            [placeholder]="'VD: ' + (bulkMatchedCount() ?? 0)" />
+          @if (bulkTerminateForm.get('confirmedCount')?.value && bulkConfirmedCountMismatch()) {
+            <p class="error-text">Số lượng không khớp</p>
+          }
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" (click)="closeBulkTerminateModal()" class="btn btn-secondary">Hủy bỏ</button>
+          <button
+            type="submit"
+            [disabled]="
+              bulkTerminateForm.invalid ||
+              bulkActionStatus() === 'loading' ||
+              bulkConfirmedCountMismatch() ||
+              bulkPreviewStatus() !== 'succeeded'
+            "
+            class="btn btn-danger">
+            @if (bulkActionStatus() === 'loading') {
+              <div class="btn-spinner"></div>
+            }
+            Xác nhận hủy hàng loạt
+          </button>
+        </div>
+      </form>
+    </div>
   </div>
-</div>
 }
 
 <!-- ============================================================ -->
 <!-- Modal: Bulk Tracking (async — US-015 MR/S2) -->
 <!-- ============================================================ -->
 @if (showTrackingModal()) {
-<div class="modal-overlay">
-  <div class="modal">
-    <div class="modal-header">
-      <h2>⏳ Theo dõi tiến trình hủy hàng loạt</h2>
-      @if (trackingJobEnded()) {
-      <button (click)="closeTrackingModal()" class="modal-close" aria-label="Close">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M6 18L18 6M6 6l12 12" />
-        </svg>
-      </button>
-      }
-    </div>
-
-    <div class="modal-body">
-      <div class="tracking-meta">
-        <div class="tracking-meta-item">
-          <span class="meta-label">Trạng thái</span>
-          <span class="meta-value">{{ trackingUi()?.jobStatus || '—' }}</span>
-        </div>
-        <div class="tracking-meta-item">
-          <span class="meta-label">Tổng khớp</span>
-          <span class="meta-value">{{ trackingUi()?.matchedCount ?? 0 }}</span>
-        </div>
-        <div class="tracking-meta-item">
-          <span class="meta-label">Thành công</span>
-          <span class="meta-value success">{{ trackingUi()?.affectedCount ?? 0 }}</span>
-        </div>
-        <div class="tracking-meta-item">
-          <span class="meta-label">Thất bại</span>
-          <span class="meta-value danger">{{ trackingUi()?.failedCount ?? 0 }}</span>
-        </div>
+  <div class="modal-overlay">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>⏳ Theo dõi tiến trình hủy hàng loạt</h2>
+        @if (trackingJobEnded()) {
+          <button (click)="closeTrackingModal()" class="modal-close" aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        }
       </div>
 
-      <div class="progress-wrapper">
-        <div class="progress-track">
-          <div class="progress-bar" [style.width.%]="trackingProgress()"></div>
+      <div class="modal-body">
+        <div class="tracking-meta">
+          <div class="tracking-meta-item">
+            <span class="meta-label">Trạng thái</span>
+            <span class="meta-value">{{ trackingUi()?.jobStatus || '—' }}</span>
+          </div>
+          <div class="tracking-meta-item">
+            <span class="meta-label">Tổng khớp</span>
+            <span class="meta-value">{{ trackingUi()?.matchedCount ?? 0 }}</span>
+          </div>
+          <div class="tracking-meta-item">
+            <span class="meta-label">Thành công</span>
+            <span class="meta-value success">{{ trackingUi()?.affectedCount ?? 0 }}</span>
+          </div>
+          <div class="tracking-meta-item">
+            <span class="meta-label">Thất bại</span>
+            <span class="meta-value danger">{{ trackingUi()?.failedCount ?? 0 }}</span>
+          </div>
         </div>
-        <div class="progress-text">{{ trackingProgress() }}%</div>
-      </div>
 
-      @if (trackingUi()?.errorMessage) {
-      <div class="state-card state-error">
-        <div class="state-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M12 9v2m0 4h.01" />
-          </svg>
+        <div class="progress-wrapper">
+          <div class="progress-track">
+            <div class="progress-bar" [style.width.%]="trackingProgress()"></div>
+          </div>
+          <div class="progress-text">{{ trackingProgress() }}%</div>
         </div>
-        <div>
-          <p class="state-title">Có lỗi trong quá trình xử lý</p>
-          <p class="state-desc">{{ trackingUi()?.errorMessage }}</p>
+
+        @if (trackingUi()?.errorMessage) {
+          <div class="state-card state-error">
+            <div class="state-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 9v2m0 4h.01" />
+              </svg>
+            </div>
+            <div>
+              <p class="state-title">Có lỗi trong quá trình xử lý</p>
+              <p class="state-desc">{{ trackingUi()?.errorMessage }}</p>
+            </div>
+          </div>
+        }
+
+        <div class="modal-actions">
+          <button
+            type="button"
+            (click)="onDownloadBulkLog()"
+            [disabled]="!trackingJobEnded() || trackingUi()?.downloadLogStatus === 'loading'"
+            class="btn btn-secondary">
+            @if (trackingUi()?.downloadLogStatus === 'loading') {
+              <div class="btn-spinner"></div>
+            }
+            Tải log chi tiết
+          </button>
+
+          <button type="button" (click)="closeTrackingModal()" [disabled]="!trackingJobEnded()" class="btn btn-primary">
+            Đóng
+          </button>
         </div>
-      </div>
-      }
-
-      <div class="modal-actions">
-        <button type="button" (click)="onDownloadBulkLog()"
-          [disabled]="!trackingJobEnded() || trackingUi()?.downloadLogStatus === 'loading'" class="btn btn-secondary">
-          @if (trackingUi()?.downloadLogStatus === 'loading') {
-          <div class="btn-spinner"></div>
-          } Tải log chi tiết
-        </button>
-
-        <button type="button" (click)="closeTrackingModal()" [disabled]="!trackingJobEnded()" class="btn btn-primary">
-          Đóng
-        </button>
       </div>
     </div>
   </div>
-</div>
 }

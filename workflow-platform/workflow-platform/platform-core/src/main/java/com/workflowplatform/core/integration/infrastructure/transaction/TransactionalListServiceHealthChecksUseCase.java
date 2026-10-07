@@ -7,8 +7,15 @@ import java.util.List;
 import org.springframework.transaction.annotation.Transactional;
 
 public class TransactionalListServiceHealthChecksUseCase implements ListServiceHealthChecksUseCase {
-    private final ListServiceHealthChecksUseCase delegate;
-    public TransactionalListServiceHealthChecksUseCase(ListServiceHealthChecksUseCase delegate) { this.delegate = delegate; }
-    @Override @Transactional(readOnly = true)
-    public List<ServiceHealthCheckView> execute(ListServiceHealthChecksQuery query) { return delegate.execute(query); }
+  private final ListServiceHealthChecksUseCase delegate;
+
+  public TransactionalListServiceHealthChecksUseCase(ListServiceHealthChecksUseCase delegate) {
+    this.delegate = delegate;
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public List<ServiceHealthCheckView> execute(ListServiceHealthChecksQuery query) {
+    return delegate.execute(query);
+  }
 }

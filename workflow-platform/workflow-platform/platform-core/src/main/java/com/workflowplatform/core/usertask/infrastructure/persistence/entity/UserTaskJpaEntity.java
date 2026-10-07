@@ -18,60 +18,71 @@ import org.hibernate.type.SqlTypes;
 @Entity
 @Table(name = "user_tasks")
 public class UserTaskJpaEntity extends BaseEntity {
-    @Column(name = "environment_id")
-    private UUID environmentId;
+  @Column(name = "environment_id")
+  private UUID environmentId;
 
-    @Column(name = "zeebe_user_task_key")
-    private Long zeebeUserTaskKey;
+  @Column(name = "zeebe_user_task_key")
+  private Long zeebeUserTaskKey;
 
-    @Column(name = "process_instance_id")
-    private UUID processInstanceId;
+  @Column(name = "process_instance_id")
+  private UUID processInstanceId;
 
-    @Column(name = "element_instance_key")
-    private Long elementInstanceKey;
+  @Column(name = "element_instance_key")
+  private Long elementInstanceKey;
 
-    @Column(name = "bpmn_element_id")
-    private String bpmnElementId;
+  @Column(name = "bpmn_element_id")
+  private String bpmnElementId;
 
-    @Column(name = "bpmn_process_id")
-    private String bpmnProcessId;
+  @Column(name = "bpmn_process_id")
+  private String bpmnProcessId;
 
-    @Column(name = "state")
-    private String state;
+  @Column(name = "state")
+  private String state;
 
-    @Column(name = "assignee")
-    private String assignee;
+  @Column(name = "assignee")
+  private String assignee;
 
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "candidate_groups", columnDefinition = "jsonb")
-    private List<String> candidateGroups;
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(name = "candidate_groups", columnDefinition = "jsonb")
+  private List<String> candidateGroups;
 
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "candidate_users", columnDefinition = "jsonb")
-    private List<String> candidateUsers;
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(name = "candidate_users", columnDefinition = "jsonb")
+  private List<String> candidateUsers;
 
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "variables", columnDefinition = "jsonb")
-    private Map<String, Object> variables;
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(name = "variables", columnDefinition = "jsonb")
+  private Map<String, Object> variables;
 
-    @Column(name = "form_key")
-    private String formKey;
+  @Column(name = "form_key")
+  private String formKey;
 
-    @Column(name = "priority")
-    private Integer priority;
+  @Column(name = "priority")
+  private Integer priority;
 
-    @Column(name = "due_date")
-    private Instant dueDate;
+  @Column(name = "due_date")
+  private Instant dueDate;
 
-    @Column(name = "follow_up_date")
-    private Instant followUpDate;
+  @Column(name = "follow_up_date")
+  private Instant followUpDate;
 
-    @Column(name = "claimed_at")
-    private Instant claimedAt;
+  @Column(name = "claimed_at")
+  private Instant claimedAt;
 
-    @Column(name = "completed_at")
-    private Instant completedAt;
+  @Column(name = "completed_at")
+  private Instant completedAt;
 
-    @Column(name = "created_at")
-    private Instant createdAt;
+  @Column(name = "created_at")
+  private Instant createdAt;
+
+  @Column(name = "position", nullable = false)
+  private long position;
+
+  public long getPosition() {
+    return position;
+  }
+
+  public void setPosition(long position) {
+    this.position = position;
+  }
 }

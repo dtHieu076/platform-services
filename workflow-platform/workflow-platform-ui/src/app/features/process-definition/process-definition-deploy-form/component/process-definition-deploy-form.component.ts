@@ -1,50 +1,27 @@
 import { CommonModule } from '@angular/common';
-
-import {
-  Component,
-  OnInit,
-  computed,
-  effect,
-  inject,
-  signal
-} from '@angular/core';
-
-import {
-  FormBuilder,
-  FormGroup,
-  ReactiveFormsModule,
-  Validators
-} from '@angular/forms';
-
+import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
+import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
-
 import { Store } from '@ngrx/store';
-
 import { TranslatePipe } from '@ngx-translate/core';
-
 import { SharedCacheService } from '../../../../core/cache/shared-cache.service';
-
 import {
   AssignableServiceOption,
   BpmnServiceTaskResponse,
   DeployProcessDefinitionRequest,
-  TopicServiceAssignmentRequest
+  TopicServiceAssignmentRequest,
 } from '../../models';
-
 import { PdBackLinkComponent } from '../../share/ui/pd-back-link/pd-back-link.component';
 import { PdBpmnViewerPanelComponent } from '../../share/ui/pd-bpmn-viewer-panel/pd-bpmn-viewer-panel.component';
 import { PdFormFieldComponent } from '../../share/ui/pd-form-field/pd-form-field.component';
 import { PdPageHeaderComponent } from '../../share/ui/pd-page-header/pd-page-header.component';
 import { PdStateCardComponent } from '../../share/ui/pd-state-card/pd-state-card.component';
 import { PdTeamSelectComponent } from '../../share/ui/pd-team-select/pd-team-select.component';
-
 import {
   ProcessDefinitionDeployFormActions,
-  VersionMigrationPolicy
+  VersionMigrationPolicy,
 } from '../store/process-definition-deploy-form.action';
-
 import { selectProcessDefinitionDeployFormState } from '../store/process-definition-deploy-form.reducer';
-
 import { DetectedTopic } from '../types/process-definition-deploy-form.interface';
 
 @Component({
@@ -61,14 +38,13 @@ import { DetectedTopic } from '../types/process-definition-deploy-form.interface
     PdStateCardComponent,
     PdFormFieldComponent,
     PdTeamSelectComponent,
-    PdBpmnViewerPanelComponent
+    PdBpmnViewerPanelComponent,
   ],
 
   templateUrl: './process-definition-deploy-form.component.html',
-  styleUrl: './process-definition-deploy-form.component.scss'
+  styleUrl: './process-definition-deploy-form.component.scss',
 })
 export class ProcessDefinitionDeployFormComponent implements OnInit {
-
   private readonly store = inject(Store);
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
@@ -119,19 +95,19 @@ export class ProcessDefinitionDeployFormComponent implements OnInit {
 
     return Array.from(topics.entries()).map(([topicName, serviceTasksForTopic]) => ({
       topicName,
-      serviceTasks: serviceTasksForTopic
+      serviceTasks: serviceTasksForTopic,
     }));
   });
 
   protected readonly hasUnassignedTopic = computed(() =>
-    this.detectedTopics().some(topic => !this.topicAssignments()[topic.topicName])
+    this.detectedTopics().some((topic) => !this.topicAssignments()[topic.topicName]),
   );
 
   constructor() {
     this.deployForm = this.fb.group({
       name: ['', [Validators.required, Validators.maxLength(120)]],
       ownerTeamId: ['', Validators.required],
-      changeSummary: ['', Validators.maxLength(255)]
+      changeSummary: ['', Validators.maxLength(255)],
     });
 
     effect(() => {
@@ -144,18 +120,15 @@ export class ProcessDefinitionDeployFormComponent implements OnInit {
       this.deployForm.patchValue(
         {
           name: process.name ?? '',
-          ownerTeamId: process.ownerTeamId ?? ''
+          ownerTeamId: process.ownerTeamId ?? '',
         },
-        { emitEvent: false }
+        { emitEvent: false },
       );
 
       this.deployForm.get('name')?.disable({ emitEvent: false });
       this.deployForm.get('ownerTeamId')?.disable({ emitEvent: false });
 
-      this.deployForm.get('changeSummary')?.setValidators([
-        Validators.required,
-        Validators.maxLength(255)
-      ]);
+      this.deployForm.get('changeSummary')?.setValidators([Validators.required, Validators.maxLength(255)]);
 
       this.deployForm.get('changeSummary')?.updateValueAndValidity({ emitEvent: false });
     });
@@ -171,9 +144,7 @@ export class ProcessDefinitionDeployFormComponent implements OnInit {
     if (processDefinitionId) {
       this.forProcessId.set(processDefinitionId);
 
-      this.store.dispatch(
-        ProcessDefinitionDeployFormActions.loadParentProcess({ id: processDefinitionId })
-      );
+      this.store.dispatch(ProcessDefinitionDeployFormActions.loadParentProcess({ id: processDefinitionId }));
     }
   }
 
@@ -235,8 +206,8 @@ export class ProcessDefinitionDeployFormComponent implements OnInit {
       this.store.dispatch(
         ProcessDefinitionDeployFormActions.loadPreflightCheck({
           id: this.forProcessId()!,
-          file
-        })
+          file,
+        }),
       );
     }
   }
@@ -263,8 +234,8 @@ export class ProcessDefinitionDeployFormComponent implements OnInit {
       this.store.dispatch(
         ProcessDefinitionDeployFormActions.loadPreflightCheck({
           id: this.forProcessId()!,
-          file: this.selectedFile
-        })
+          file: this.selectedFile,
+        }),
       );
 
       return;
@@ -279,14 +250,19 @@ export class ProcessDefinitionDeployFormComponent implements OnInit {
 
     if (!serviceId) {
       this.store.dispatch(
-        ProcessDefinitionDeployFormActions.clearTopicServiceAssignment({ topicName })
+        ProcessDefinitionDeployFormActions.clearTopicServiceAssignment({
+          topicName,
+        }),
       );
 
       return;
     }
 
     this.store.dispatch(
-      ProcessDefinitionDeployFormActions.setTopicServiceAssignment({ topicName, serviceId })
+      ProcessDefinitionDeployFormActions.setTopicServiceAssignment({
+        topicName,
+        serviceId,
+      }),
     );
   }
 
@@ -305,9 +281,9 @@ export class ProcessDefinitionDeployFormComponent implements OnInit {
 
     const formValue = this.deployForm.getRawValue();
 
-    const assignments: TopicServiceAssignmentRequest[] = this.detectedTopics().map(topic => ({
+    const assignments: TopicServiceAssignmentRequest[] = this.detectedTopics().map((topic) => ({
       topicName: topic.topicName,
-      primaryServiceId: this.topicAssignments()[topic.topicName]!
+      primaryServiceId: this.topicAssignments()[topic.topicName]!,
     }));
 
     const request: DeployProcessDefinitionRequest = {
@@ -316,7 +292,7 @@ export class ProcessDefinitionDeployFormComponent implements OnInit {
       changeSummary: formValue.changeSummary?.trim() || undefined,
       migrationPolicy: this.migrationPolicy(),
       deploySource: 'MANUAL',
-      topicAssignments: assignments
+      topicAssignments: assignments,
     };
 
     if (this.isNewVersionMode() && this.forProcessId()) {
@@ -325,8 +301,8 @@ export class ProcessDefinitionDeployFormComponent implements OnInit {
           processDefinitionId: this.forProcessId()!,
           file: this.selectedFile,
           request,
-          migrationPolicy: this.migrationPolicy()
-        })
+          migrationPolicy: this.migrationPolicy(),
+        }),
       );
 
       return;
@@ -335,29 +311,39 @@ export class ProcessDefinitionDeployFormComponent implements OnInit {
     this.store.dispatch(
       ProcessDefinitionDeployFormActions.deploy({
         file: this.selectedFile,
-        request
-      })
+        request,
+      }),
     );
   }
 
   protected isDeployDisabled(): boolean {
     const validateResult = this.validateResult();
 
-    const invalidValidation = this.validateStatus() !== 'succeeded' || !validateResult?.valid;
-    const servicesLoading = this.assignableServicesStatus() === 'loading';
-    const servicesFailed = this.assignableServicesStatus() === 'failed';
-    const preflightFailed =
-      this.migrationPolicy() === 'MIGRATE' && this.preflightResult()?.compatible === false;
+    const invalidForm = this.deployForm.invalid;
+    const missingFile = !this.selectedFile;
 
-    return (
-      this.deployForm.invalid ||
-      !this.selectedFile ||
+    const invalidValidation = this.validateStatus() !== 'succeeded' || !validateResult?.valid;
+
+    const servicesLoading = this.assignableServicesStatus() === 'loading';
+
+    const servicesFailed = this.assignableServicesStatus() === 'failed';
+
+    const hasUnassignedTopic = this.hasUnassignedTopic();
+
+    const preflightFailed = this.migrationPolicy() === 'MIGRATE' && this.preflightResult()?.compatible === false;
+
+    const deployLoading = this.deployStatus() === 'loading';
+
+    const disabled =
+      invalidForm ||
+      missingFile ||
       invalidValidation ||
       servicesLoading ||
       servicesFailed ||
-      this.hasUnassignedTopic() ||
+      hasUnassignedTopic ||
       preflightFailed ||
-      this.deployStatus() === 'loading'
-    );
+      deployLoading;
+
+    return disabled;
   }
 }

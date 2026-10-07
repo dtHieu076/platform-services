@@ -1,40 +1,23 @@
 import { ApplicationError } from '../../../../core/http/http-error.util';
-﻿import { createActionGroup, emptyProps, props } from '@ngrx/store';
+import { createActionGroup, emptyProps, props } from '@ngrx/store';
 import { ProcessInstanceHistoryResponse } from '../../models';
-import {Pagination} from '../../../../share/contracts/http';
+import { Pagination } from '../../../../share/contracts/http';
 
 // ============================================================================
 // PAYLOAD TYPES
 // ============================================================================
 
 // US-016/S2: filter chip trên timeline
-export type ProcessInstanceHistoryFilter =
-  | 'all'
-  | 'elements'
-  | 'variables'
-  | 'incidents'
-  | 'admin';
+export type ProcessInstanceHistoryFilter = 'all' | 'elements' | 'variables' | 'incidents' | 'admin';
 
 // Section identifier dùng chung cho pagination API (US-016/S3 MỚI)
-export type ProcessInstanceHistorySection =
-  | 'elements'
-  | 'variables'
-  | 'incidents'
-  | 'admin';
+export type ProcessInstanceHistorySection = 'elements' | 'variables' | 'incidents' | 'admin';
 
 // Kiểu item cho từng section (re-export từ HistoryResponse cho tiện dùng)
-export type ElementHistoryItem = NonNullable<
-  ProcessInstanceHistoryResponse['elementHistory']
->[number];
-export type VariableHistoryItem = NonNullable<
-  ProcessInstanceHistoryResponse['variableHistory']
->[number];
-export type IncidentHistoryItem = NonNullable<
-  ProcessInstanceHistoryResponse['incidentHistory']
->[number];
-export type AdminActionItem = NonNullable<
-  ProcessInstanceHistoryResponse['adminActions']
->[number];
+export type ElementHistoryItem = NonNullable<ProcessInstanceHistoryResponse['elementHistory']>[number];
+export type VariableHistoryItem = NonNullable<ProcessInstanceHistoryResponse['variableHistory']>[number];
+export type IncidentHistoryItem = NonNullable<ProcessInstanceHistoryResponse['incidentHistory']>[number];
+export type AdminActionItem = NonNullable<ProcessInstanceHistoryResponse['adminActions']>[number];
 
 // US-016/S4 MỚI: item token move được merge vào Admin Actions
 export interface TokenMoveItem {
@@ -74,7 +57,7 @@ export const ProcessInstanceHistoryActions = createActionGroup({
     }>(),
     'Load Element History Success': props<{
       items: ElementHistoryItem[];
-      pagination: Pagination;
+      pagination: Pagination | null;
     }>(),
     'Load Element History Failure': props<{ error: ApplicationError }>(),
 
@@ -87,7 +70,7 @@ export const ProcessInstanceHistoryActions = createActionGroup({
     }>(),
     'Load Variable History Success': props<{
       items: VariableHistoryItem[];
-      pagination: Pagination;
+      pagination: Pagination | null;
     }>(),
     'Load Variable History Failure': props<{ error: ApplicationError }>(),
 
@@ -100,7 +83,7 @@ export const ProcessInstanceHistoryActions = createActionGroup({
     }>(),
     'Load Incident History Success': props<{
       items: IncidentHistoryItem[];
-      pagination: Pagination;
+      pagination: Pagination | null;
     }>(),
     'Load Incident History Failure': props<{ error: ApplicationError }>(),
 
@@ -113,7 +96,7 @@ export const ProcessInstanceHistoryActions = createActionGroup({
     }>(),
     'Load Admin Actions Success': props<{
       items: AdminActionItem[];
-      pagination: Pagination;
+      pagination: Pagination | null;
     }>(),
     'Load Admin Actions Failure': props<{ error: ApplicationError }>(),
 
@@ -141,6 +124,6 @@ export const ProcessInstanceHistoryActions = createActionGroup({
     // ------------------------------------------------------------------------
     // Reset state
     // ------------------------------------------------------------------------
-    'Reset': emptyProps(),
+    Reset: emptyProps(),
   },
 });

@@ -1,18 +1,13 @@
 import { ApplicationError } from '../../../../core/http/http-error.util';
-﻿import { createActionGroup, emptyProps, props } from '@ngrx/store';
-import { ProcessInstanceDetailResponse, ProcessInstanceResponse } from '../../models';
+import { createActionGroup, emptyProps, props } from '@ngrx/store';
+import { ProcessInstanceDetailResponse, ProcessInstanceResponse, ElementHistoryItem } from '../../models';
 
 // ============================================================================
 // PAYLOAD TYPES
 // ============================================================================
 
-// Tab trên màn hình chi tiết (5 tab, thêm "diagram" — US-013 MỚI)
-export type ProcessInstanceDetailTab =
-  | 'overview'
-  | 'variables'
-  | 'jobs'
-  | 'incidents'
-  | 'diagram';
+// Tab trên màn hình chi tiết (6 tab)
+export type ProcessInstanceDetailTab = 'overview' | 'timeline' | 'variables' | 'jobs' | 'incidents' | 'diagram';
 
 // US-020 MR: payload của Summary API cho polling auto-refresh
 export interface ProcessInstanceSummary {
@@ -23,11 +18,10 @@ export interface ProcessInstanceSummary {
   endTime?: string;
 }
 
-// US-018 MỚI + US-019 MR: option cho dropdown "Đến Element ID"
 export interface BpmnElementOption {
   elementId: string;
-  elementName?: string;
-  elementType: string; // task | gateway | event ...
+  elementName?: string | null;
+  elementType: string;
 }
 
 // ============================================================================
@@ -88,11 +82,11 @@ export const ProcessInstanceDetailActions = createActionGroup({
     // ------------------------------------------------------------------------
     // US-014: Suspend / Resume (KHÔNG cần confirm 2 bước theo BR-013)
     // ------------------------------------------------------------------------
-    'Suspend': props<{ id: string }>(),
+    Suspend: props<{ id: string }>(),
     'Suspend Success': props<{ response: ProcessInstanceResponse }>(),
     'Suspend Failure': props<{ error: ApplicationError }>(),
 
-    'Resume': props<{ id: string }>(),
+    Resume: props<{ id: string }>(),
     'Resume Success': props<{ response: ProcessInstanceResponse }>(),
     'Resume Failure': props<{ error: ApplicationError }>(),
 
@@ -105,7 +99,7 @@ export const ProcessInstanceDetailActions = createActionGroup({
     'Close Terminate Modal': emptyProps(),
 
     // US-015/S5 MỚI: bắt buộc confirmedInstanceId khớp instance.id
-    'Terminate': props<{
+    Terminate: props<{
       id: string;
       reason: string;
       notifyActiveWorkers?: boolean;
@@ -172,8 +166,20 @@ export const ProcessInstanceDetailActions = createActionGroup({
     'Reset Move Token Action': emptyProps(),
 
     // ------------------------------------------------------------------------
+    // Element history cho Inspector
+    // ------------------------------------------------------------------------
+    'Load Element History': props<{ instanceId: string }>(),
+    'Load Element History Success': props<{ elements: ElementHistoryItem[] }>(),
+    'Load Element History Failure': props<{ error: ApplicationError }>(),
+
+    // ------------------------------------------------------------------------
+    // Chọn/bỏ chọn node trên sơ đồ
+    // ------------------------------------------------------------------------
+    'Select Diagram Element': props<{ elementId: string | null }>(),
+
+    // ------------------------------------------------------------------------
     // Reset state
     // ------------------------------------------------------------------------
-    'Reset': emptyProps(),
+    Reset: emptyProps(),
   },
 });

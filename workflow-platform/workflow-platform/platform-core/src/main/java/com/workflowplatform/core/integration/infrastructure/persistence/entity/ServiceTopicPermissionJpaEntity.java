@@ -35,4 +35,6 @@ public class ServiceTopicPermissionJpaEntity {
 
     @Column(name = "revoked_at")
     private Instant revokedAt;
+    @Column(name = "revoked_by")
+    private UUID revokedBy;
 }

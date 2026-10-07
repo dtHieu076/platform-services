@@ -1,3 +1,16 @@
 package com.workflowplatform.core.processinstance.application.query;
 
-public record GetProcessInstanceDetailQuery(java.util.UUID environmentId, java.util.UUID processInstanceId, boolean includeVariables, boolean includeActiveElements) {}
+import java.util.Set;
+import java.util.UUID;
+
+public record GetProcessInstanceDetailQuery(
+    UUID environmentId,
+    UUID processInstanceId,
+    boolean includeVariables,
+    boolean includeActiveElements,
+    Set<UUID> scopeTeamIds,
+    boolean isPlatformAdmin) {
+  public GetProcessInstanceDetailQuery {
+    scopeTeamIds = scopeTeamIds == null ? Set.of() : Set.copyOf(scopeTeamIds);
+  }
+}

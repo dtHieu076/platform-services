@@ -1,3 +1,6 @@
 package com.workflowplatform.core.processinstance.interfaces.rest.response;
 
-public record ProcessInstanceVariableResponse(String variableName, Object value, Long scopeElementInstanceKey, java.time.Instant updatedAt) {}
+import java.time.Instant;
+
+public record ProcessInstanceVariableResponse(
+    String variableName, Object currentValue, Long scopeElementInstanceKey, Instant updatedAt) {}

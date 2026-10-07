@@ -1,6 +1,6 @@
 import { OperationStatus } from '../../../../share/state/operation-status';
 import { ApplicationError } from '../../../../core/http/http-error.util';
-﻿import { ProcessDefinitionDetailResponse, VersionDiffResponse, ReferencedTopicResponse } from '../../models';
+import { ProcessDefinitionDetailResponse, VersionDiffResponse, ReferencedTopicResponse } from '../../models';
 import { BackgroundJobResponse } from '../../../background-job/public-api';
 
 export interface ProcessDefinitionDetailState {
@@ -8,7 +8,7 @@ export interface ProcessDefinitionDetailState {
   detail: ProcessDefinitionDetailResponse | null;
   error: ApplicationError | null;
 
-  lastLoadParams: { id: string; includeBpmn: boolean; includeVersions: boolean } | null;
+  lastLoadParams: { id: string } | null;
 
   actionStatus: OperationStatus;
   actionError: ApplicationError | null;

@@ -1,4 +1,4 @@
-﻿.service-detail-container {
+.service-detail-container {
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -206,7 +206,6 @@
   margin-bottom: 16px;
 }
 
-
 .form-actions-panel {
   display: flex;
   justify-content: flex-end;
@@ -253,6 +252,26 @@
       color: var(--color-primary);
       font-weight: 600;
     }
+  }
+
+  .btn-copy-success {
+    border-color: var(--color-success);
+    background: var(--color-success-light);
+    color: var(--color-success);
+  }
+
+  .copy-feedback {
+    display: block;
+    margin-top: 6px;
+    font-size: 12px;
+  }
+
+  .copy-feedback-success {
+    color: var(--color-success);
+  }
+
+  .copy-feedback-error {
+    color: var(--color-error);
   }
 
   // Bổ sung style cho state-card (nếu chưa có trong global styles)
@@ -308,5 +327,120 @@
       border-bottom-color: var(--color-primary);
     }
   }
-
+}
+// Phase 5: topic permission read model
+.topic-permission-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.grant-controls {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+}
+.grant-controls .permission-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.permission-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.process-card {
+  background: #fff;
+  border: 1px solid var(--color-gray-200);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.process-card__header {
+  padding: 16px 20px;
+  background: var(--color-gray-50);
+  border-bottom: 1px solid var(--color-gray-200);
+}
+.process-card__header h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.process-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--color-gray-500);
+  font-size: 12px;
+}
+.process-card__topics {
+  display: flex;
+  flex-direction: column;
+}
+.topic-permission-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--color-gray-100);
+}
+.topic-permission-row:last-child {
+  border-bottom: 0;
+}
+.topic-permission-row__main {
+  min-width: 0;
+  flex: 1;
+}
+.topic-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.worker-badge {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.worker-badge.online {
+  color: #047857;
+  background: #ecfdf5;
+}
+.worker-badge.offline {
+  color: #b91c1c;
+  background: #fef2f2;
+}
+.worker-badge.unknown {
+  color: #4b5563;
+  background: #f3f4f6;
+}
+.service-task-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.service-task-chip {
+  padding: 4px 8px;
+  border: 1px solid var(--color-gray-200);
+  border-radius: 6px;
+  background: var(--color-gray-50);
+  font-family: monospace;
+  font-size: 11px;
+}
+.orphan-panel {
+  border-color: #f59e0b;
+}
+.topic-permission-row.orphan {
+  background: #fffbeb;
+}
+@media (max-width: 720px) {
+  .grant-controls {
+    grid-template-columns: 1fr;
+  }
+  .topic-permission-row {
+    flex-direction: column;
+  }
+  .topic-permission-row .btn {
+    align-self: flex-start;
+  }
 }

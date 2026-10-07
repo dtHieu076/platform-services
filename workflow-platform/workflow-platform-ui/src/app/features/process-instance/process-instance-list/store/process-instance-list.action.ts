@@ -1,6 +1,6 @@
 import { ApplicationError } from '../../../../core/http/http-error.util';
 import { Pagination } from '../../../../share/contracts/http';
-﻿import { createActionGroup, emptyProps, props } from '@ngrx/store';
+import { createActionGroup, emptyProps, props } from '@ngrx/store';
 import { ProcessInstanceResponse, StartProcessInstanceRequest, ProcessInstanceListItemResponse } from '../../models';
 
 // ============================================================================
@@ -80,11 +80,6 @@ export const ProcessInstanceListActions = createActionGroup({
     'Load Active Services': emptyProps(),
     'Load Active Services Success': props<{ items: ServiceOption[] }>(),
     'Load Active Services Failure': props<{ error: ApplicationError }>(),
-
-    // US-011 MỚI: blur validate processKey có tồn tại
-    'Check Process Key Exists': props<{ processKey: string }>(),
-    'Check Process Key Exists Success': props<{ processKey: string; exists: boolean }>(),
-    'Check Process Key Exists Failure': props<{ error: ApplicationError }>(),
 
     // ------------------------------------------------------------------------
     // US-011: Start Instance
@@ -168,6 +163,6 @@ export const ProcessInstanceListActions = createActionGroup({
     // ------------------------------------------------------------------------
     // Reset state
     // ------------------------------------------------------------------------
-    'Reset': emptyProps(),
+    Reset: emptyProps(),
   },
 });

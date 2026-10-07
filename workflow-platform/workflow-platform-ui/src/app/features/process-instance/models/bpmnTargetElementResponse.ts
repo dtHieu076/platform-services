@@ -1,6 +1,5 @@
-export interface BpmnTargetElementResponse { 
-    elementId?: string;
-    elementName?: string;
-    elementType?: string;
+export interface BpmnTargetElementResponse {
+  elementId: string;
+  elementName?: string | null;
+  elementType: string;
 }
-

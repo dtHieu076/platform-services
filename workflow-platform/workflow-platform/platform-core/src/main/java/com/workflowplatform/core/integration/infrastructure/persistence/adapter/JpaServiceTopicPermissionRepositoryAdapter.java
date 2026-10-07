@@ -107,6 +107,20 @@ public final class JpaServiceTopicPermissionRepositoryAdapter implements Service
     }
 
     @Override
+    public java.util.Optional<ServiceTopicPermissionView> findActiveById(UUID serviceId, UUID permissionId) {
+        Objects.requireNonNull(serviceId, "serviceId is required");
+        Objects.requireNonNull(permissionId, "permissionId is required");
+        return repository.findByIdAndServiceIdAndRevokedAtIsNull(permissionId, serviceId).map(mapper::toView);
+    }
+    @Override
+    public void revoke(UUID serviceId, UUID permissionId, UUID actorId) {
+        var entity = repository.findByIdAndServiceIdAndRevokedAtIsNull(permissionId, serviceId).orElseThrow();
+        entity.setRevokedAt(clock.instant());
+        entity.setRevokedBy(Objects.requireNonNull(actorId, "actorId is required"));
+        repository.save(entity);
+    }
+
+    @Override
     public List<ServiceTopicPermissionView> list(UUID serviceId) {
         Objects.requireNonNull(serviceId, "serviceId is required");
 

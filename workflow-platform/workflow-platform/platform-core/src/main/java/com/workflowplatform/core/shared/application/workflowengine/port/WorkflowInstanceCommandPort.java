@@ -5,8 +5,14 @@ import com.workflowplatform.core.shared.application.workflowengine.command.Start
 import com.workflowplatform.core.shared.application.workflowengine.model.WorkflowInstanceReference;
 import com.workflowplatform.core.shared.application.workflowengine.result.WorkflowStartResult;
 
+/**
+ * Triển khai ở {@link
+ * com.workflowplatform.core.platform.workflowengine.zeebe.instance.ZeebeWorkflowInstanceAdapter}
+ */
 public interface WorkflowInstanceCommandPort {
-    WorkflowStartResult start(StartWorkflowCommand command);
-    void cancel(WorkflowInstanceReference instance);
-    void modify(ModifyWorkflowInstanceCommand command);
+  WorkflowStartResult start(StartWorkflowCommand command);
+
+  void cancel(WorkflowInstanceReference instance);
+
+  void modify(ModifyWorkflowInstanceCommand command);
 }

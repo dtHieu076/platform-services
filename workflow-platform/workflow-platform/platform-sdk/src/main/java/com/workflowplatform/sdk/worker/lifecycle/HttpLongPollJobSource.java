@@ -14,237 +14,420 @@ import com.workflowplatform.sdk.dto.job.FetchJobsResponse;
 import com.workflowplatform.sdk.worker.config.WorkerConfig;
 import com.workflowplatform.sdk.worker.resilience.CircuitBreaker;
 import com.workflowplatform.sdk.worker.resilience.ReconnectStrategy;
-
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.time.Duration;
-import java.util.List;
-import java.util.Objects;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Consumer;
-
-/**
- * {@link JobSource} implementation using Zeebe-style HTTP long-polling
- * against the Platform's {@code /sdk/jobs/fetch} endpoint (Vòng 8 Lượt 2).
- *
- * <p>
- * This class is the refactor of the previous {@code FetchLoop} — the
- * loop body, backpressure check, circuit-breaker guard and reconnect
- * strategy are unchanged; the only structural difference is that
- * activated jobs are now handed to an external {@link Consumer}
- * (typically {@code JobDispatcher::dispatch}) instead of being pushed
- * into a directly-owned dispatcher. This keeps the source concern
- * ("how do we receive Jobs?") separate from the dispatcher concern
- * ("what do we do with each Job?").
- *
- * <p>
- * Runs on a dedicated non-daemon thread. Each iteration:
- * <ol>
- * <li>Consults {@link ThreadPoolManager#availableCapacity()} — if 0,
- * skips the fetch entirely (US-068 backpressure);</li>
- * <li>Consults {@link CircuitBreaker#beforeAttempt()} — if OPEN,
- * waits and retries;</li>
- * <li>Issues a long-polling {@code fetch} to the Platform;</li>
- * <li>On success, invokes the {@code onJobReceived} callback once
- * per returned Job;</li>
- * <li>On failure, records it against {@link ReconnectStrategy}/
- * {@link CircuitBreaker} and backs off.</li>
- * </ol>
- *
- * <p>
- * The loop only exits when {@link #stop()} is called or when an
- * unrecoverable auth failure is observed.
- */
 public final class HttpLongPollJobSource implements JobSource, Runnable {
 
-    private static final Logger LOG = LoggerFactory.getLogger(HttpLongPollJobSource.class);
+  private static final Logger LOG = LoggerFactory.getLogger(HttpLongPollJobSource.class);
 
-    private final WorkerConfig config;
-    private final JobOperations jobOps;
-    private final ThreadPoolManager pool;
-    private final ReconnectStrategy reconnect;
-    private final CircuitBreaker circuit;
-    private final VariableConverter variableConverter;
+  private final WorkerConfig config;
+  private final JobOperations jobOps;
+  private final ThreadPoolManager pool;
+  private final ReconnectStrategy reconnect;
+  private final CircuitBreaker circuit;
+  private final VariableConverter variableConverter;
+  private final AtomicBoolean running = new AtomicBoolean(false);
 
-    private final AtomicBoolean running = new AtomicBoolean(false);
-    private volatile Thread loopThread;
-    private volatile Consumer<Job> onJobReceived;
+  private volatile Thread loopThread;
+  private volatile Consumer<Job> onJobReceived;
 
-    public HttpLongPollJobSource(WorkerConfig config,
-            JobOperations jobOps,
-            ThreadPoolManager pool,
-            ReconnectStrategy reconnect,
-            CircuitBreaker circuit,
-            VariableConverter variableConverter) {
-        this.config = Objects.requireNonNull(config);
-        this.jobOps = Objects.requireNonNull(jobOps);
-        this.pool = Objects.requireNonNull(pool);
-        this.reconnect = Objects.requireNonNull(reconnect);
-        this.circuit = Objects.requireNonNull(circuit);
-        this.variableConverter = Objects.requireNonNull(variableConverter);
+  public HttpLongPollJobSource(
+      WorkerConfig config,
+      JobOperations jobOps,
+      ThreadPoolManager pool,
+      ReconnectStrategy reconnect,
+      CircuitBreaker circuit,
+      VariableConverter variableConverter) {
+
+    this.config = Objects.requireNonNull(config);
+    this.jobOps = Objects.requireNonNull(jobOps);
+    this.pool = Objects.requireNonNull(pool);
+    this.reconnect = Objects.requireNonNull(reconnect);
+    this.circuit = Objects.requireNonNull(circuit);
+    this.variableConverter = Objects.requireNonNull(variableConverter);
+  }
+
+  // -----------------------------------------------------------------
+  // JobSource
+  // -----------------------------------------------------------------
+
+  @Override
+  public void start(Consumer<Job> onJobReceived) {
+    this.onJobReceived = Objects.requireNonNull(onJobReceived, "onJobReceived must not be null");
+
+    if (!running.compareAndSet(false, true)) {
+      LOG.debug(
+          "job_source_start_skipped workerId={} reason=already_running", config.getWorkerId());
+      return;
     }
 
-    // -----------------------------------------------------------------
-    // JobSource
-    // -----------------------------------------------------------------
+    loopThread = new Thread(this, "sdk-fetch-" + config.getWorkerId());
+    loopThread.setDaemon(false);
+    loopThread.start();
 
-    @Override
-    public void start(Consumer<Job> onJobReceived) {
-        this.onJobReceived = Objects.requireNonNull(onJobReceived, "onJobReceived must not be null");
-        if (!running.compareAndSet(false, true)) {
-            return;
-        }
-        loopThread = new Thread(this, "sdk-fetch-" + config.getWorkerId());
-        loopThread.setDaemon(false);
-        loopThread.start();
-        LOG.info("worker={} — HTTP long-poll source started (topics={}, maxJobsActive={})",
-                config.getWorkerId(), config.getTopics(), config.getMaxJobsActive());
+    LOG.info(
+        "job_source_started workerId={} topics={} maxJobsActive={}"
+            + " jobTimeoutMs={} longPollTimeoutMs={} pollIntervalMs={}",
+        config.getWorkerId(),
+        config.getTopics(),
+        config.getMaxJobsActive(),
+        config.getJobTimeoutMs(),
+        config.getLongPollTimeout().toMillis(),
+        config.getPollInterval().toMillis());
+  }
+
+  @Override
+  public void stop() {
+    boolean wasRunning = running.getAndSet(false);
+
+    LOG.info(
+        "job_source_stop_requested workerId={} wasRunning={} threadName={}",
+        config.getWorkerId(),
+        wasRunning,
+        loopThread == null ? null : loopThread.getName());
+  }
+
+  @Override
+  public boolean awaitStop(Duration timeout) throws InterruptedException {
+    Thread thread = loopThread;
+
+    if (thread == null) {
+      return true;
     }
 
-    @Override
-    public void stop() {
+    long startedAtNanos = System.nanoTime();
+    thread.join(timeout.toMillis());
+
+    boolean stopped = !thread.isAlive();
+    long elapsedMs = elapsedMillis(startedAtNanos);
+
+    LOG.info(
+        "job_source_await_stop_finished workerId={} stopped={}" + " timeoutMs={} elapsedMs={}",
+        config.getWorkerId(),
+        stopped,
+        timeout.toMillis(),
+        elapsedMs);
+
+    return stopped;
+  }
+
+  @Override
+  public boolean isRunning() {
+    return running.get();
+  }
+
+  // -----------------------------------------------------------------
+  // Fetch loop
+  // -----------------------------------------------------------------
+
+  @Override
+  public void run() {
+    LOG.info(
+        "job_source_loop_entered workerId={} threadName={}",
+        config.getWorkerId(),
+        Thread.currentThread().getName());
+
+    while (running.get()) {
+      try {
+        oneIteration();
+      } catch (PlatformAuthException authException) {
+        LOG.error(
+            "job_fetch_authentication_failed workerId={}"
+                + " action=stop_fetch_loop errorType={} errorMessage={}",
+            config.getWorkerId(),
+            authException.getClass().getSimpleName(),
+            authException.getMessage(),
+            authException);
+
         running.set(false);
-        LOG.info("worker={} — HTTP long-poll source stop requested", config.getWorkerId());
+      } catch (Throwable throwable) {
+        LOG.error(
+            "job_fetch_iteration_unexpected_failure workerId={}"
+                + " errorType={} errorMessage={} nextDelayMs={}",
+            config.getWorkerId(),
+            throwable.getClass().getSimpleName(),
+            throwable.getMessage(),
+            safeDurationMillis(config.getPollInterval()),
+            throwable);
+
+        sleepUninterruptibly(config.getPollInterval());
+      }
     }
 
-    @Override
-    public boolean awaitStop(Duration timeout) throws InterruptedException {
-        Thread t = loopThread;
-        if (t == null) {
-            return true;
-        }
-        t.join(timeout.toMillis());
-        return !t.isAlive();
+    LOG.info(
+        "job_source_loop_exited workerId={} threadName={} interrupted={}",
+        config.getWorkerId(),
+        Thread.currentThread().getName(),
+        Thread.currentThread().isInterrupted());
+  }
+
+  private void oneIteration() throws PlatformAuthException {
+    int capacity = pool.availableCapacity();
+
+    if (capacity == 0) {
+      LOG.debug(
+          "job_fetch_skipped workerId={} reason=thread_pool_saturated"
+              + " activeJobs={} maxJobsActive={} nextDelayMs={}",
+          config.getWorkerId(),
+          pool.getActiveJobs(),
+          pool.getMaxJobsActive(),
+          safeDurationMillis(config.getPollInterval()));
+
+      sleepUninterruptibly(config.getPollInterval());
+      return;
     }
 
-    @Override
-    public boolean isRunning() {
-        return running.get();
+    try {
+      circuit.beforeAttempt();
+    } catch (CircuitOpenException exception) {
+      LOG.debug(
+          "job_fetch_skipped workerId={} reason=circuit_open"
+              + " retryAfter={} nextDelayFloorMs={}",
+          config.getWorkerId(),
+          exception.getRetryAfter(),
+          safeDurationMillis(config.getPollInterval()));
+
+      sleepUntilOr(exception.getRetryAfter().toEpochMilli(), config.getPollInterval());
+
+      return;
     }
 
-    // -----------------------------------------------------------------
-    // The loop
-    // -----------------------------------------------------------------
+    FetchJobsResponse response;
+    long fetchStartedAtNanos = System.nanoTime();
 
-    @Override
-    public void run() {
-        while (running.get()) {
-            try {
-                oneIteration();
-            } catch (PlatformAuthException authEx) {
-                LOG.error("worker={} — authentication failed; stopping fetch loop. "
-                        + "Contact platform admin to re-issue credentials.",
-                        config.getWorkerId(), authEx);
-                running.set(false);
-            } catch (Throwable t) {
-                LOG.error("worker={} — unexpected error in fetch loop iteration",
-                        config.getWorkerId(), t);
-                sleepUninterruptibly(config.getPollInterval());
-            }
-        }
-        LOG.info("worker={} — HTTP long-poll source exited", config.getWorkerId());
+    try {
+      response = fetch(capacity);
+
+      LOG.debug(
+          "job_fetch_request_succeeded workerId={} capacity={}" + " elapsedMs={}",
+          config.getWorkerId(),
+          capacity,
+          elapsedMillis(fetchStartedAtNanos));
+    } catch (PlatformAuthException authException) {
+      LOG.error(
+          "job_fetch_request_failed workerId={} capacity={}"
+              + " elapsedMs={} errorType={} errorMessage={}",
+          config.getWorkerId(),
+          capacity,
+          elapsedMillis(fetchStartedAtNanos),
+          authException.getClass().getSimpleName(),
+          authException.getMessage(),
+          authException);
+
+      throw authException;
+    } catch (PlatformException platformException) {
+      reconnect.recordFailure();
+      circuit.recordFailure();
+
+      Duration backoff = reconnect.nextBackoff();
+
+      LOG.warn(
+          "job_fetch_request_failed workerId={} capacity={}"
+              + " elapsedMs={} httpStatus={} errorCode={}"
+              + " errorType={} errorMessage={} nextBackoffMs={}",
+          config.getWorkerId(),
+          capacity,
+          elapsedMillis(fetchStartedAtNanos),
+          platformException.getHttpStatus(),
+          platformException.getErrorCode(),
+          platformException.getClass().getSimpleName(),
+          platformException.getMessage(),
+          safeDurationMillis(backoff),
+          platformException);
+
+      sleepUninterruptibly(backoff);
+      return;
     }
 
-    private void oneIteration() throws PlatformAuthException {
-        // Step 1: Backpressure — do we have room for any more jobs?
-        int capacity = pool.availableCapacity();
-        if (capacity == 0) {
-            LOG.debug("worker={} — thread pool saturated ({}/{}), skipping fetch",
-                    config.getWorkerId(), pool.getActiveJobs(), pool.getMaxJobsActive());
-            sleepUninterruptibly(config.getPollInterval());
-            return;
-        }
+    reconnect.recordSuccess();
+    circuit.recordSuccess();
 
-        // Step 2: Circuit breaker
-        try {
-            circuit.beforeAttempt();
-        } catch (CircuitOpenException ex) {
-            LOG.debug("worker={} — circuit open, next probe at {}",
-                    config.getWorkerId(), ex.getRetryAfter());
-            sleepUntilOr(ex.getRetryAfter().toEpochMilli(), config.getPollInterval());
-            return;
-        }
+    List<ActivatedJob> jobs = response == null ? null : response.getJobs();
 
-        // Step 3: Fetch
-        FetchJobsResponse response;
-        try {
-            response = fetch(capacity);
-        } catch (PlatformAuthException authEx) {
-            throw authEx;
-        } catch (PlatformException ex) {
-            reconnect.recordFailure();
-            circuit.recordFailure();
-            sleepUninterruptibly(reconnect.nextBackoff());
-            return;
-        }
-        reconnect.recordSuccess();
-        circuit.recordSuccess();
+    if (jobs == null || jobs.isEmpty()) {
+      LOG.debug(
+          "job_fetch_empty workerId={} capacity={}" + " nextPollDelayMs={}",
+          config.getWorkerId(),
+          capacity,
+          safeDurationMillis(config.getPollInterval()));
 
-        // Step 4: Dispatch each job via callback
-        List<ActivatedJob> jobs = response.getJobs();
-        if (jobs == null || jobs.isEmpty()) {
-            return;
-        }
-        LOG.debug("worker={} — fetched {} job(s)", config.getWorkerId(), jobs.size());
-        for (ActivatedJob activated : jobs) {
-            onJobReceived.accept(toJob(activated));
-        }
+      sleepUninterruptibly(config.getPollInterval());
+      return;
     }
 
-    private FetchJobsResponse fetch(int capacity) {
-        int askFor = Math.min(capacity, config.getMaxJobsActive());
-        FetchJobsRequest request = FetchJobsRequest.builder()
-                .workerId(config.getWorkerId())
-                .topicNames(config.getTopics())
-                .maxJobs(askFor)
-                .jobTimeoutMs((int) config.getJobTimeoutMs())
-                .longPollMs((int) config.getLongPollTimeout().toMillis())
-                .build();
-        return jobOps.fetch(request);
+    LOG.info(
+        "job_fetch_received workerId={} fetchedCount={}"
+            + " availableCapacity={} activePoolJobs={}",
+        config.getWorkerId(),
+        jobs.size(),
+        capacity,
+        pool.getActiveJobs());
+
+    for (ActivatedJob activated : jobs) {
+      logActivatedJob(activated);
+
+      Job job = toJob(activated);
+
+      LOG.debug(
+          "job_dispatch_callback_invoking workerId={} jobKey={}"
+              + " topic={} processInstanceId={} elementId={}",
+          config.getWorkerId(),
+          job.getJobKey().asLong(),
+          job.getTopicName(),
+          job.getProcessInstanceId(),
+          job.getElementId());
+
+      onJobReceived.accept(job);
+    }
+  }
+
+  private FetchJobsResponse fetch(int capacity) {
+    int askFor = Math.min(capacity, config.getMaxJobsActive());
+
+    FetchJobsRequest request =
+        FetchJobsRequest.builder()
+            .workerId(config.getWorkerId())
+            .topicNames(config.getTopics())
+            .maxJobs(askFor)
+            .jobTimeoutMs((int) config.getJobTimeoutMs())
+            .longPollMs((int) config.getLongPollTimeout().toMillis())
+            .build();
+
+    LOG.debug(
+        "job_fetch_request_started workerId={} topics={}"
+            + " requestedMaxJobs={} availableCapacity={}"
+            + " jobTimeoutMs={} longPollMs={}",
+        config.getWorkerId(),
+        config.getTopics(),
+        askFor,
+        capacity,
+        config.getJobTimeoutMs(),
+        config.getLongPollTimeout().toMillis());
+
+    return jobOps.fetch(request);
+  }
+
+  private void logActivatedJob(ActivatedJob activated) {
+    if (activated == null) {
+      LOG.warn("job_activated_invalid workerId={} reason=null_job", config.getWorkerId());
+      return;
     }
 
-    private Job toJob(ActivatedJob a) {
-        String correlationId = null;
-        if (a.getVariables() != null) {
-            Object v = a.getVariables().get("correlationId");
-            correlationId = v == null ? null : v.toString();
-        }
-        return Job.builder()
-                .jobKey(JobKey.of(a.getJobKey()))
-                .topicName(a.getTopicName())
-                .processInstanceId(a.getProcessInstanceId())
-                .processKey(a.getProcessKey())
-                .elementId(a.getElementId())
-                .elementName(a.getElementName())
-                .elementInstanceKey(a.getElementInstanceKey())
-                .variables(a.getVariables())
-                .deadline(a.getDeadline())
-                .retryCount(a.getRetryCount())
-                .correlationId(correlationId)
-                .converter(variableConverter)
-                .build();
+    Instant now = Instant.now();
+    Instant deadline = activated.getDeadline();
+
+    LOG.info(
+        "job_activated workerId={} jobKey={} topic={}"
+            + " processInstanceId={} processKey={}"
+            + " elementId={} elementInstanceKey={}"
+            + " deadline={} remainingLockMs={} retryCount={}"
+            + " variableCount={} variableNames={}",
+        config.getWorkerId(),
+        activated.getJobKey(),
+        activated.getTopicName(),
+        activated.getProcessInstanceId(),
+        activated.getProcessKey(),
+        activated.getElementId(),
+        activated.getElementInstanceKey(),
+        deadline,
+        remainingLockMillis(deadline, now),
+        activated.getRetryCount(),
+        variableCount(activated.getVariables()),
+        variableNames(activated.getVariables()));
+  }
+
+  private Job toJob(ActivatedJob activated) {
+    String correlationId = null;
+
+    if (activated.getVariables() != null) {
+      Object value = activated.getVariables().get("correlationId");
+      correlationId = value == null ? null : value.toString();
     }
 
-    // -----------------------------------------------------------------
-    // Sleep helpers
-    // -----------------------------------------------------------------
+    return Job.builder()
+        .jobKey(JobKey.of(activated.getJobKey()))
+        .topicName(activated.getTopicName())
+        .processInstanceId(activated.getProcessInstanceId())
+        .processKey(activated.getProcessKey())
+        .elementId(activated.getElementId())
+        .elementName(activated.getElementName())
+        .elementInstanceKey(activated.getElementInstanceKey())
+        .variables(activated.getVariables())
+        .deadline(activated.getDeadline())
+        .retryCount(activated.getRetryCount())
+        .correlationId(correlationId)
+        .converter(variableConverter)
+        .build();
+  }
 
-    private void sleepUninterruptibly(Duration duration) {
-        if (duration == null || duration.isZero() || duration.isNegative()) {
-            return;
-        }
-        try {
-            Thread.sleep(duration.toMillis());
-        } catch (InterruptedException ie) {
-            Thread.currentThread().interrupt();
-            running.set(false);
-        }
+  // -----------------------------------------------------------------
+  // Sleep helpers
+  // -----------------------------------------------------------------
+
+  private void sleepUninterruptibly(Duration duration) {
+    if (duration == null || duration.isZero() || duration.isNegative()) {
+      return;
     }
 
-    private void sleepUntilOr(long epochMillisTarget, Duration fallbackFloor) {
-        long now = System.currentTimeMillis();
-        long wait = Math.max(fallbackFloor.toMillis(), epochMillisTarget - now);
-        sleepUninterruptibly(Duration.ofMillis(wait));
+    try {
+      Thread.sleep(duration.toMillis());
+    } catch (InterruptedException interruptedException) {
+      Thread.currentThread().interrupt();
+      running.set(false);
+
+      LOG.debug(
+          "job_source_sleep_interrupted workerId={} requestedSleepMs={}",
+          config.getWorkerId(),
+          duration.toMillis());
     }
+  }
+
+  private void sleepUntilOr(long epochMillisTarget, Duration fallbackFloor) {
+    long now = System.currentTimeMillis();
+    long wait = Math.max(fallbackFloor.toMillis(), epochMillisTarget - now);
+
+    sleepUninterruptibly(Duration.ofMillis(wait));
+  }
+
+  // -----------------------------------------------------------------
+  // Diagnostic helpers
+  // -----------------------------------------------------------------
+
+  private static long elapsedMillis(long startedAtNanos) {
+    return (System.nanoTime() - startedAtNanos) / 1_000_000L;
+  }
+
+  private static long remainingLockMillis(Instant deadline, Instant now) {
+    if (deadline == null) {
+      return -1L;
+    }
+
+    return deadline.toEpochMilli() - now.toEpochMilli();
+  }
+
+  private static int variableCount(Map<String, Object> variables) {
+    return variables == null ? 0 : variables.size();
+  }
+
+  private static Set<String> variableNames(Map<String, Object> variables) {
+    if (variables == null || variables.isEmpty()) {
+      return Set.of();
+    }
+
+    return new TreeSet<>(variables.keySet());
+  }
+
+  private static long safeDurationMillis(Duration duration) {
+    return duration == null ? -1L : duration.toMillis();
+  }
 }

@@ -6,53 +6,53 @@ import com.workflowplatform.core.identityaccess.authentication.infrastructure.pe
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Adapter triển khai RevokedTokenRepositoryPort quản lý việc ghi và kiểm tra blacklist token trong CSDL.
+ * Adapter triển khai RevokedTokenRepositoryPort quản lý việc ghi và kiểm tra blacklist token trong
+ * CSDL.
  */
-public final class JpaRevokedTokenRepositoryAdapter implements RevokedTokenRepositoryPort {
+public class JpaRevokedTokenRepositoryAdapter implements RevokedTokenRepositoryPort {
 
-    private final RevokedTokenSpringDataRepository repository;
+  private final RevokedTokenSpringDataRepository repository;
 
-    public JpaRevokedTokenRepositoryAdapter(RevokedTokenSpringDataRepository repository) {
-        this.repository = Objects.requireNonNull(repository, "repository");
+  public JpaRevokedTokenRepositoryAdapter(RevokedTokenSpringDataRepository repository) {
+    this.repository = Objects.requireNonNull(repository, "repository");
+  }
+
+  @Override
+  public boolean isRevoked(String tokenHash) {
+    if (tokenHash == null || tokenHash.isBlank()) {
+      return false;
+    }
+    return repository.existsByTokenHash(tokenHash.trim());
+  }
+
+  @Override
+  @Transactional
+  public void revoke(
+      String tokenHash, String jti, UUID userId, Instant expiresAt, Instant revokedAt) {
+    if (tokenHash == null || tokenHash.isBlank()) {
+      return;
     }
 
-    @Override
-    public boolean isRevoked(String tokenHash) {
-        if (tokenHash == null || tokenHash.isBlank()) {
-            return false;
-        }
-        return repository.existsByTokenHash(tokenHash.trim());
+    RevokedTokenJpaEntity entity = new RevokedTokenJpaEntity();
+    entity.setId(UUID.randomUUID());
+    entity.setTokenHash(tokenHash.trim());
+    entity.setJti(jti);
+    entity.setUserId(userId);
+    entity.setExpiryAt(expiresAt == null ? revokedAt.plusSeconds(28800) : expiresAt);
+    entity.setRevokedAt(revokedAt);
+
+    repository.save(entity);
+  }
+
+  @Override
+  @Transactional
+  public int deleteExpired(Instant now) {
+    if (now == null) {
+      return 0;
     }
-
-    @Override
-    public void revoke(
-            String tokenHash,
-            String jti,
-            UUID userId,
-            Instant expiresAt,
-            Instant revokedAt) {
-        if (tokenHash == null || tokenHash.isBlank()) {
-            return;
-        }
-
-        RevokedTokenJpaEntity entity = new RevokedTokenJpaEntity();
-        entity.setId(UUID.randomUUID());
-        entity.setTokenHash(tokenHash.trim());
-        entity.setJti(jti);
-        entity.setUserId(userId);
-        entity.setExpiryAt(expiresAt == null ? revokedAt.plusSeconds(28800) : expiresAt);
-        entity.setRevokedAt(revokedAt);
-
-        repository.save(entity);
-    }
-
-    @Override
-    public int deleteExpired(Instant now) {
-        if (now == null) {
-            return 0;
-        }
-        return repository.deleteByExpiryAtBefore(now);
-    }
+    return repository.deleteByExpiryAtBefore(now);
+  }
 }

@@ -1,0 +1,154 @@
+<aside class="inspector" [class.inspector--collapsed]="collapsed()">
+  <header class="inspector__header">
+    <h3 class="inspector__title">Chi tiết node</h3>
+
+    <div class="inspector__header-actions">
+      @if (collapsible) {
+        <button
+          type="button"
+          class="inspector__toggle"
+          (click)="toggleCollapse()"
+          [attr.aria-label]="collapsed() ? 'Mở rộng' : 'Thu gọn'"
+          [title]="collapsed() ? 'Mở rộng' : 'Thu gọn'">
+          {{ collapsed() ? '◀' : '▶' }}
+        </button>
+      }
+
+      @if (element && !collapsed()) {
+        <button
+          type="button"
+          class="inspector__close"
+          (click)="close.emit()"
+          aria-label="Đóng">×</button>
+      }
+    </div>
+  </header>
+
+  @if (collapsed()) {
+    <div
+      class="inspector__collapsed-strip"
+      (click)="toggleCollapse()"
+      role="button"
+      tabindex="0"
+      title="Mở chi tiết node">
+      <span class="inspector__collapsed-icon">📋</span>
+      <span class="inspector__collapsed-label">Chi tiết</span>
+    </div>
+  } @else {
+
+    @if (loading && !element) {
+      <div class="inspector__loading">
+        <div class="inspector__spinner"></div>
+        <span>Đang tải dữ liệu node...</span>
+      </div>
+    } @else if (!element) {
+      <div class="inspector__empty">
+        <div class="inspector__empty-icon">🖱️</div>
+        <p class="inspector__empty-title">Chưa chọn node</p>
+        <p class="inspector__empty-desc">Click vào một node trên sơ đồ để xem chi tiết.</p>
+      </div>
+    } @else {
+      <div class="inspector__body">
+
+        <!-- Ident -->
+        <div class="inspector__ident">
+          <h4 class="inspector__element-name">
+            {{ element.elementName || element.elementId }}
+          </h4>
+          <div class="inspector__badges">
+            <span class="badge badge-type">{{ element.elementType }}</span>
+            <span class="badge" [class]="'badge-state-' + element.state">{{ element.state }}</span>
+          </div>
+          <code class="inspector__element-id">{{ element.elementId }}</code>
+        </div>
+
+        <!-- Runtime -->
+        <section class="inspector__section">
+          <h5 class="inspector__section-title">Runtime</h5>
+          <dl class="inspector__dl">
+            <dt>Service xử lý</dt>
+            <dd>{{ element.assigneeServiceName || '—' }}</dd>
+
+            <dt>Worker instance</dt>
+            <dd>
+              @if (element.workerInstanceId) {
+                <code>{{ element.workerInstanceId }}</code>
+              } @else { — }
+            </dd>
+
+            <dt>Thời gian xử lý</dt>
+            <dd><strong>{{ formatDuration(element.durationMs) }}</strong></dd>
+
+            <dt>Bắt đầu</dt>
+            <dd>{{ element.enteredAt | date:'dd/MM/yyyy HH:mm:ss' }}</dd>
+
+            <dt>Kết thúc</dt>
+            <dd>
+              @if (element.exitedAt) {
+                {{ element.exitedAt | date:'dd/MM/yyyy HH:mm:ss' }}
+              } @else { — }
+            </dd>
+          </dl>
+        </section>
+
+        <!-- Input variables -->
+        @if (element.inputVariables) {
+          <section class="inspector__section">
+            <h5 class="inspector__section-title">Input variables</h5>
+            <pre class="inspector__code">{{ prettyJson(element.inputVariables) }}</pre>
+          </section>
+        }
+
+        <!-- Output variables -->
+        @if (element.outputVariables) {
+          <section class="inspector__section">
+            <h5 class="inspector__section-title">Output variables</h5>
+            <pre class="inspector__code">{{ prettyJson(element.outputVariables) }}</pre>
+          </section>
+        }
+
+        <!-- Related job -->
+        @if (element.relatedJob; as job) {
+          <section class="inspector__section">
+            <h5 class="inspector__section-title">Job liên quan</h5>
+            <dl class="inspector__dl">
+              <dt>Job key</dt>
+              <dd><code>{{ job.zeebeJobKey }}</code></dd>
+
+              <dt>Trạng thái</dt>
+              <dd>{{ job.status }}</dd>
+
+              <dt>Thời gian xử lý</dt>
+              <dd>{{ formatDuration(job.processingDurationMs) }}</dd>
+            </dl>
+
+            @if (job.errorMessage) {
+              <pre class="inspector__code inspector__code--error">{{ job.errorMessage }}</pre>
+            }
+          </section>
+        }
+
+        <!-- Related incidents -->
+        @if (element.relatedIncidentIds && element.relatedIncidentIds.length > 0) {
+          <section class="inspector__section">
+            <h5 class="inspector__section-title">Sự cố liên quan</h5>
+            <ul class="inspector__list">
+              @for (id of element.relatedIncidentIds; track id) {
+                <li>
+                  <a [routerLink]="['/incidents', id]"><code>{{ id }}</code></a>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+
+        <!-- Actions -->
+        <div class="inspector__actions">
+          <button type="button" class="btn btn-secondary" (click)="viewInTimeline.emit()">
+            Xem trong Timeline →
+          </button>
+        </div>
+      </div>
+    }
+  }
+</aside>

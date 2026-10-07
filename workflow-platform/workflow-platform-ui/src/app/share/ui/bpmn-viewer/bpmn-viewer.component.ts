@@ -1,168 +1,442 @@
 import {
-    Component, ChangeDetectionStrategy, ElementRef,
-    input, viewChild, OnDestroy, effect
+  Component,
+  ChangeDetectionStrategy,
+  DestroyRef,
+  ElementRef,
+  HostListener,
+  afterNextRender,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+  OnDestroy,
 } from '@angular/core';
 import BpmnNavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
 
 @Component({
-    selector: 'app-bpmn-viewer',
-    standalone: true,
-    changeDetection: ChangeDetectionStrategy.OnPush,
-    template: `
-    <div class="bpmn-wrapper">
+  selector: 'app-bpmn-viewer',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div #wrapper class="bpmn-wrapper" [class.bpmn-wrapper--fullscreen]="isFullscreen()">
       <div #canvas class="bpmn-canvas"></div>
+
       <div class="bpmn-controls">
-        <button type="button" (click)="zoomIn()" title="Phóng to">+</button>
-        <button type="button" (click)="zoomOut()" title="Thu nhỏ">−</button>
-        <button type="button" (click)="fitViewport()" title="Vừa khung">⤢</button>
+        @if (fullscreenEnabled() && canUseFullscreen()) {
+          <button
+            type="button"
+            (click)="toggleFullscreen()"
+            [title]="isFullscreen() ? 'Thoát toàn màn hình' : 'Xem toàn màn hình'"
+            [attr.aria-label]="isFullscreen() ? 'Thoát toàn màn hình' : 'Xem toàn màn hình'">
+            @if (isFullscreen()) {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                <path d="M8 3v5H3M16 3v5h5M8 21v-5H3M16 21v-5h5" />
+              </svg>
+            } @else {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                <path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5" />
+              </svg>
+            }
+          </button>
+        }
+        <button type="button" (click)="zoomIn()" title="Phóng to" aria-label="Phóng to">+</button>
+        <button type="button" (click)="zoomOut()" title="Thu nhỏ" aria-label="Thu nhỏ">−</button>
+        <button type="button" (click)="fitViewport()" title="Vừa khung" aria-label="Vừa khung">⤢</button>
       </div>
+
       @if (errorMessage) {
         <div class="bpmn-error">{{ errorMessage }}</div>
       }
     </div>
   `,
-    styles: [`
-    :host { display: block; width: 100%; height: 100%; min-height: 400px; }
-    .bpmn-wrapper {
-      position: relative; width: 100%; height: 100%;
-      min-height: 400px; background: #fafafa;
-      border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden;
-    }
-    .bpmn-canvas { width: 100%; height: 100%; min-height: 400px; }
-    .bpmn-controls {
-      position: absolute; bottom: 12px; right: 12px;
-      display: flex; gap: 4px; background: white;
-      padding: 4px; border-radius: 8px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
-      z-index: 10;
-    }
-    .bpmn-controls button {
-      width: 32px; height: 32px; border: 1px solid #e5e7eb;
-      background: white; border-radius: 6px; cursor: pointer;
-      font-size: 16px; font-weight: 600; color: #4b5563;
-      display: flex; align-items: center; justify-content: center;
-    }
-    .bpmn-controls button:hover { background: #f3f4f6; color: #111827; }
-    .bpmn-error {
-      position: absolute; top: 50%; left: 50%;
-      transform: translate(-50%, -50%);
-      padding: 12px 20px; background: #fef2f2;
-      border: 1px solid #fecaca; border-radius: 8px;
-      color: #dc2626; font-size: 13px; max-width: 80%;
-      text-align: center;
-    }
+  styles: [
+    `
+      :host {
+        display: block;
+        width: 100%;
+        height: 100%;
+        min-height: 400px;
+      }
 
-    ::ng-deep .highlight-active .djs-visual > rect,
-    ::ng-deep .highlight-active .djs-visual > circle,
-    ::ng-deep .highlight-active .djs-visual > polygon {
-      stroke: var(--color-success, #059669) !important;
-      stroke-width: 3px !important;
-      fill: #ecfdf5 !important;
-    }
-  `]
+      .bpmn-wrapper {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        min-height: 400px;
+        background: #fafafa;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .bpmn-canvas {
+        width: 100%;
+        height: 100%;
+        min-height: 400px;
+        flex: 1;
+      }
+
+      /* Fullscreen: phủ toàn bộ viewport */
+      .bpmn-wrapper--fullscreen,
+      .bpmn-wrapper:fullscreen {
+        width: 100vw;
+        height: 100vh;
+        min-height: 100vh;
+        border-radius: 0;
+        border: 0;
+        background: #ffffff;
+      }
+      .bpmn-wrapper--fullscreen .bpmn-canvas,
+      .bpmn-wrapper:fullscreen .bpmn-canvas {
+        min-height: 0;
+      }
+
+      .bpmn-controls {
+        position: absolute;
+        bottom: 12px;
+        right: 12px;
+        display: flex;
+        gap: 4px;
+        background: white;
+        padding: 4px;
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+        z-index: 10;
+      }
+      .bpmn-controls button {
+        width: 32px;
+        height: 32px;
+        border: 1px solid #e5e7eb;
+        background: white;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 16px;
+        font-weight: 600;
+        color: #4b5563;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.15s;
+      }
+      .bpmn-controls button:hover {
+        background: #f3f4f6;
+        color: #111827;
+      }
+      .bpmn-error {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        padding: 12px 20px;
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        border-radius: 8px;
+        color: #dc2626;
+        font-size: 13px;
+        max-width: 80%;
+        text-align: center;
+      }
+
+      /* Node đang active — xanh lá */
+      ::ng-deep .highlight-active .djs-visual > rect,
+      ::ng-deep .highlight-active .djs-visual > circle,
+      ::ng-deep .highlight-active .djs-visual > polygon {
+        stroke: var(--color-success, #059669) !important;
+        stroke-width: 3px !important;
+        fill: #ecfdf5 !important;
+      }
+
+      /* Node đang xem trong Inspector — xanh dương */
+      ::ng-deep .highlight-selected .djs-visual > rect,
+      ::ng-deep .highlight-selected .djs-visual > circle,
+      ::ng-deep .highlight-selected .djs-visual > polygon {
+        stroke: #2563eb !important;
+        stroke-width: 3px !important;
+        fill: #dbeafe !important;
+      }
+    `,
+  ],
 })
 export class BpmnViewerComponent implements OnDestroy {
-    readonly xml = input<string>('');
-    // 1. Nhận thêm danh sách các Element ID đang chạy từ Component cha
-    readonly activeElementIds = input<string[]>([]);
-    readonly canvasRef = viewChild.required<ElementRef<HTMLDivElement>>('canvas');
+  private readonly destroyRef = inject(DestroyRef);
 
-    private viewer: any = null;
-    private appliedMarkerIds: string[] = [];
-    private isImported = false;
-    protected errorMessage = '';
+  readonly xml = input<string>('');
+  readonly activeElementIds = input<string[]>([]);
+  readonly selectedElementId = input<string | null>(null);
+  readonly fullscreenEnabled = input<boolean>(true);
 
-    constructor() {
-        // Effect 1: Khởi tạo viewer và import XML mỗi khi xml đổi
-        effect(async () => {
-            const el = this.canvasRef().nativeElement;
-            const xml = this.xml();
-            if (!el || !xml) return;
+  readonly elementClick = output<string>();
+  readonly elementHover = output<{ elementId: string; x: number; y: number } | null>();
 
-            if (!this.viewer) {
-                this.viewer = new BpmnNavigatedViewer({ container: el });
-            }
+  readonly canvasRef = viewChild.required<ElementRef<HTMLDivElement>>('canvas');
+  private readonly wrapperRef = viewChild.required<ElementRef<HTMLDivElement>>('wrapper');
 
-            try {
-                this.errorMessage = '';
-                this.isImported = false;
-                this.appliedMarkerIds = [];
-                await this.viewer.importXML(xml);
-                this.isImported = true;
-                this.fitViewport();
+  private viewer: any = null;
+  private eventBusRegistered = false;
+  private appliedActiveIds: string[] = [];
+  private appliedSelectedIds: string[] = [];
+  private isImported = false;
+  protected errorMessage = '';
 
-                // 2. Vẽ các điểm highlight sau khi import XML thành công
-                this.highlightActiveNodes();
-            } catch (err: any) {
-                this.errorMessage = 'Không thể render BPMN diagram: ' + (err?.message || String(err));
-            }
-        });
+  protected readonly isFullscreen = signal(false);
+  protected readonly canUseFullscreen = signal(false);
+  readonly fullscreenChange = output<boolean>();
 
-        // 3. Theo dõi sự thay đổi của activeElementIds để cập nhật lại các điểm highlight
-        effect(() => {
-            // Đăng ký dependency vào signal
-            this.activeElementIds();
-            if (this.isImported) {
-                this.highlightActiveNodes();
-            }
-        });
+  constructor() {
+    // Effect 1: import XML + đăng ký click handler
+    effect(async () => {
+      const el = this.canvasRef().nativeElement;
+      const xml = this.xml();
+      if (!el || !xml) return;
+
+      if (!this.viewer) {
+        this.viewer = new BpmnNavigatedViewer({ container: el });
+      }
+
+      try {
+        this.errorMessage = '';
+        this.isImported = false;
+        this.appliedActiveIds = [];
+        this.appliedSelectedIds = [];
+
+        const cleanedXml = this.stripProcessName(xml);
+
+        await this.viewer.importXML(cleanedXml);
+        this.isImported = true;
+
+        this.registerElementClickHandler();
+        this.fitViewport();
+
+        this.highlightActiveNodes();
+        this.highlightSelectedNode();
+      } catch (err: any) {
+        this.errorMessage = 'Không thể render BPMN diagram: ' + (err?.message || String(err));
+      }
+    });
+
+    // Effect 2: active element đổi
+    effect(() => {
+      this.activeElementIds();
+      if (this.isImported) this.highlightActiveNodes();
+    });
+
+    // Effect 3: selected element đổi
+    effect(() => {
+      this.selectedElementId();
+      if (this.isImported) this.highlightSelectedNode();
+    });
+
+    // Fullscreen support detection + listener
+    afterNextRender(() => {
+      this.canUseFullscreen.set(document.fullscreenEnabled === true);
+      document.addEventListener('fullscreenchange', this.onFullscreenChange);
+      this.destroyRef.onDestroy(() => {
+        document.removeEventListener('fullscreenchange', this.onFullscreenChange);
+      });
+    });
+  }
+
+  /**
+   * Xoá attribute `name` khỏi tất cả thẻ <bpmn:process> trong XML.
+   *
+   * Lý do: khi <bpmn:process> có attribute `name`, bpmn-js tự render
+   * bullet + tên process (ví dụ "• Order Fulfillment") rời rạc bên dưới
+   * diagram. Attribute này không cần thiết cho việc visualize luồng,
+   * nên tước trước khi import để tránh bị render.
+   *
+   * Dùng DOMParser/XMLSerializer để an toàn với:
+   *  - Attribute xuống dòng
+   *  - Entity escape
+   *  - Nhiều thẻ <bpmn:process>
+   *  - Namespace prefix khác (bpmn2:, bpmn:, v.v.)
+   */
+  private stripProcessName(xml: string): string {
+    try {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(xml, 'application/xml');
+
+      // DOMParser có thể trả về <parsererror> nếu XML hỏng → để effect
+      // tự ném lỗi cho catch block xử lý như bình thường.
+      if (doc.querySelector('parsererror')) {
+        return xml;
+      }
+
+      const BPMN_NS = 'http://www.omg.org/spec/BPMN/20100524/MODEL';
+      const processEls = doc.getElementsByTagNameNS(BPMN_NS, 'process');
+
+      for (let i = 0; i < processEls.length; i++) {
+        processEls[i].removeAttribute('name');
+      }
+
+      return new XMLSerializer().serializeToString(doc);
+    } catch (err) {
+      console.warn('Không tước được process name khỏi XML', err);
+      return xml;
+    }
+  }
+
+  private onFullscreenChange = (): void => {
+    const wrapper = this.wrapperRef().nativeElement;
+    const wasFullscreen = this.isFullscreen();
+    const isNowFullscreen = document.fullscreenElement === wrapper;
+
+    this.isFullscreen.set(isNowFullscreen);
+    this.fullscreenChange.emit(isNowFullscreen);
+
+    if (wasFullscreen && !isNowFullscreen) {
+      // Reset viewport sau khi thoát fullscreen (2 frame để DOM ổn định)
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => this.resetViewport());
+      });
+    }
+  };
+
+  private registerElementClickHandler(): void {
+    if (this.eventBusRegistered || !this.viewer) return;
+    try {
+      const eventBus = this.viewer.get('eventBus');
+
+      eventBus.on('element.click', (event: any) => {
+        const element = event?.element;
+        if (!element?.id) return;
+        if (element.type === 'bpmn:Process' || element.type === 'bpmn:Definitions') return;
+        if (element.labelTarget) return;
+        this.elementClick.emit(element.id);
+      });
+
+      // MỚI: hover
+      eventBus.on('element.hover', (event: any) => {
+        const element = event?.element;
+        if (!element?.id) return;
+        if (element.type === 'bpmn:Process' || element.type === 'bpmn:Definitions') return;
+        if (element.labelTarget) return;
+
+        // Lấy vị trí con trỏ tương đối với wrapper
+        const wrapper = this.wrapperRef().nativeElement;
+        const rect = wrapper.getBoundingClientRect();
+        const originalEvent = event?.originalEvent as MouseEvent | undefined;
+        const x = originalEvent ? originalEvent.clientX - rect.left : 0;
+        const y = originalEvent ? originalEvent.clientY - rect.top : 0;
+
+        this.elementHover.emit({ elementId: element.id, x, y });
+      });
+
+      eventBus.on('element.out', () => {
+        this.elementHover.emit(null);
+      });
+
+      this.eventBusRegistered = true;
+    } catch (e) {
+      console.warn('Không đăng ký được element handler', e);
+    }
+  }
+
+  private highlightActiveNodes(): void {
+    if (!this.viewer) return;
+    let canvas: any;
+    try {
+      canvas = this.viewer.get('canvas');
+    } catch {
+      return;
     }
 
-    public resetViewport(): void {
-        const canvas = this.viewer?.get('canvas') as {
-            resized?: () => void;
-            zoom: (level: number | 'fit-viewport') => void;
-        } | undefined;
+    const ids = this.activeElementIds() || [];
 
-        if (!canvas) {
-            return;
+    this.appliedActiveIds.forEach((id) => {
+      try {
+        canvas.removeMarker(id, 'highlight-active');
+      } catch {}
+    });
+    this.appliedActiveIds = [];
+
+    ids.forEach((id) => {
+      if (!id) return;
+      try {
+        canvas.addMarker(id, 'highlight-active');
+        this.appliedActiveIds.push(id);
+      } catch (e) {
+        console.warn(`Không thể highlight active element "${id}"`, e);
+      }
+    });
+  }
+
+  private highlightSelectedNode(): void {
+    if (!this.viewer) return;
+    let canvas: any;
+    try {
+      canvas = this.viewer.get('canvas');
+    } catch {
+      return;
+    }
+
+    this.appliedSelectedIds.forEach((id) => {
+      try {
+        canvas.removeMarker(id, 'highlight-selected');
+      } catch {}
+    });
+    this.appliedSelectedIds = [];
+
+    const id = this.selectedElementId();
+    if (!id) return;
+
+    try {
+      canvas.addMarker(id, 'highlight-selected');
+      this.appliedSelectedIds.push(id);
+    } catch (e) {
+      console.warn(`Không thể highlight selected element "${id}"`, e);
+    }
+  }
+
+  public resetViewport(): void {
+    const canvas = this.viewer?.get('canvas') as
+      | {
+          resized?: () => void;
+          zoom: (level: number | 'fit-viewport') => void;
         }
+      | undefined;
+    if (!canvas) return;
+    canvas.resized?.();
+    canvas.zoom('fit-viewport');
+  }
 
-        // Báo cho canvas biết kích thước container vừa thay đổi trước khi tính lại zoom.
-        canvas.resized?.();
-        canvas.zoom('fit-viewport');
+  protected async toggleFullscreen(): Promise<void> {
+    const wrapper = this.wrapperRef().nativeElement;
+    try {
+      if (document.fullscreenElement === wrapper) {
+        await document.exitFullscreen();
+        return;
+      }
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      }
+      await wrapper.requestFullscreen({ navigationUI: 'hide' });
+    } catch (err) {
+      console.error('Không thể bật/tắt toàn màn hình', err);
     }
+  }
 
-    private highlightActiveNodes(): void {
-        if (!this.viewer) return;
-
-        let canvas: any;
-        try {
-            canvas = this.viewer.get('canvas');
-        } catch {
-            return;
-        }
-
-        const activeIds = this.activeElementIds() || [];
-
-        // Xóa các marker đã áp dụng trước đó
-        this.appliedMarkerIds.forEach(id => {
-            try {
-                canvas.removeMarker(id, 'highlight-active');
-            } catch {
-                // bỏ qua nếu element không tồn tại
-            }
-        });
-        this.appliedMarkerIds = [];
-
-        // Thêm marker mới
-        activeIds.forEach(id => {
-            if (!id) return;
-            try {
-                canvas.addMarker(id, 'highlight-active');
-                this.appliedMarkerIds.push(id);
-            } catch (e) {
-                console.warn(`Không thể highlight element "${id}" trên sơ đồ`, e);
-            }
-        });
+  @HostListener('document:keydown.escape')
+  protected onEscape(): void {
+    if (this.isFullscreen()) {
+      void document.exitFullscreen();
     }
+  }
 
-    zoomIn(): void { this.viewer?.get('zoomScroll')?.stepZoom(1); }
-    zoomOut(): void { this.viewer?.get('zoomScroll')?.stepZoom(-1); }
-    fitViewport(): void { this.viewer?.get('canvas')?.zoom('fit-viewport'); }
+  zoomIn(): void {
+    this.viewer?.get('zoomScroll')?.stepZoom(1);
+  }
+  zoomOut(): void {
+    this.viewer?.get('zoomScroll')?.stepZoom(-1);
+  }
+  fitViewport(): void {
+    this.viewer?.get('canvas')?.zoom('fit-viewport');
+  }
 
-    ngOnDestroy(): void {
-        this.viewer?.destroy();
-        this.viewer = null;
-    }
+  ngOnDestroy(): void {
+    this.viewer?.destroy();
+    this.viewer = null;
+  }
 }

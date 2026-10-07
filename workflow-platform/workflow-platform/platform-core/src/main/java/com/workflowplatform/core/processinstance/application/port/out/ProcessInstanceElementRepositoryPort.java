@@ -4,7 +4,11 @@ import com.workflowplatform.core.processinstance.domain.model.ProcessInstanceEle
 import java.util.*;
 
 public interface ProcessInstanceElementRepositoryPort {
-    List<ProcessInstanceElement> findByProcessInstanceId(UUID processInstanceId);
-    List<ProcessInstanceElement> findActiveByProcessInstanceId(UUID processInstanceId);
-    ProcessInstanceElement save(ProcessInstanceElement element);
+  List<ProcessInstanceElement> findByProcessInstanceId(UUID processInstanceId);
+
+  List<ProcessInstanceElement> findActiveByProcessInstanceId(UUID processInstanceId);
+
+  Optional<ProcessInstanceElement> findByElementInstanceKey(Long elementInstanceKey);
+
+  ProcessInstanceElement save(ProcessInstanceElement element);
 }

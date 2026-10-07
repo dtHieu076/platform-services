@@ -4,7 +4,7 @@ import { CommonModule } from "@angular/common";
 import { Store } from "@ngrx/store";
 import { SidebarComponent } from "./share/components/sidebar/sidebar.component";
 import { TopbarComponent } from "./share/components/topbar/topbar.component";
-import { selectIsLoggedIn } from "./features/auth/store/auth.reducer";
+import { selectIsLoggedIn } from './features/audit/auth/store/auth.reducer';
 
 @Component({
     selector: "app-root",

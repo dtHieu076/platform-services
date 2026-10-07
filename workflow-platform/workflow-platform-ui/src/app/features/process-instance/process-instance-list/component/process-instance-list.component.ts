@@ -1,12 +1,4 @@
-﻿import {
-  Component,
-  OnInit,
-  OnDestroy,
-  signal,
-  computed,
-  inject,
-  effect,
-} from '@angular/core';
+﻿import { Component, OnInit, OnDestroy, signal, computed, inject, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
   FormsModule,
@@ -21,42 +13,31 @@ import { RouterLink } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { debounceTime, distinctUntilChanged, filter, Subject, takeUntil } from 'rxjs';
 
-import {
-  ProcessInstanceListActions,
-  ProcessInstanceListFilter,
-} from '../store/process-instance-list.action';
+import { ProcessInstanceListActions, ProcessInstanceListFilter } from '../store/process-instance-list.action';
 import { ProcessInstanceListState } from '../types/process-instance-list.state';
 import { ProcessInstanceListItemResponse } from '../../models';
 import { DateRelativePipe } from '../../../../share/pipes/date-relative.pipe';
+import { toUtcIsoOrUndefined } from '../../../../core/utils/datetime.util';
 
 type StatusFilter = 'running' | 'suspended' | 'completed' | 'terminated' | 'incident';
 
 @Component({
   selector: 'app-process-instance-list',
   standalone: true,
-  imports: [
-    CommonModule,
-    FormsModule,
-    ReactiveFormsModule,
-    RouterLink,
-    DateRelativePipe,
-  ],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, DateRelativePipe],
   templateUrl: './process-instance-list.component.html',
   styleUrl: './process-instance-list.component.scss',
 })
 export class ProcessInstanceListComponent implements OnInit, OnDestroy {
   private readonly store = inject(Store<{ processInstanceList: ProcessInstanceListState }>);
   private readonly fb = inject(FormBuilder);
-  private readonly destroy$ = new Subject<void>();
 
   private readonly listState = this.store.selectSignal((s) => s.processInstanceList);
 
   // ==========================================================================
   // View selectors
   // ==========================================================================
-  protected readonly items = computed<ProcessInstanceListItemResponse[]>(
-    () => this.listState()?.list?.items || []
-  );
+  protected readonly items = computed<ProcessInstanceListItemResponse[]>(() => this.listState()?.list?.items || []);
   protected readonly listStatus = computed(() => this.listState()?.list?.status || 'idle');
   protected readonly listError = computed(() => this.listState()?.list?.error);
   protected readonly pagination = computed(() => this.listState()?.list?.pagination || null);
@@ -68,13 +49,8 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy {
   protected readonly sortDir = computed(() => this.controls()?.sortDir ?? 'desc');
 
   // Lookup
-  protected readonly processDefinitions = computed(
-    () => this.listState()?.lookup?.processDefinitions ?? []
-  );
+  protected readonly processDefinitions = computed(() => this.listState()?.lookup?.processDefinitions ?? []);
   protected readonly services = computed(() => this.listState()?.lookup?.services ?? []);
-  protected readonly processKeyExistsCache = computed(
-    () => this.listState()?.lookup?.processKeyExistsCache ?? {}
-  );
 
   // Start Instance modal
   protected readonly startUi = computed(() => this.listState()?.startInstance);
@@ -108,9 +84,6 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy {
   protected readonly startedAfterFilter = signal<string>('');
   protected readonly startedBeforeFilter = signal<string>('');
   protected readonly hasIncidentFilter = signal<boolean>(false);
-
-  // Trigger blur validate processKey (US-011 MỚI)
-  private readonly startProcessKeyBlur$ = new Subject<string>();
 
   // ==========================================================================
   // Forms
@@ -147,29 +120,12 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy {
   // Lifecycle
   // ==========================================================================
   ngOnInit(): void {
-    // Load list + lookup ban đầu
     this.applyFilter();
     this.store.dispatch(ProcessInstanceListActions.loadActiveProcessDefinitions());
     this.store.dispatch(ProcessInstanceListActions.loadActiveServices());
-
-    // Blur processKey trong Start Modal → check tồn tại
-    this.startProcessKeyBlur$
-      .pipe(
-        debounceTime(300),
-        distinctUntilChanged(),
-        filter((v) => !!v && v.length > 0),
-        takeUntil(this.destroy$)
-      )
-      .subscribe((processKey) => {
-        this.store.dispatch(
-          ProcessInstanceListActions.checkProcessKeyExists({ processKey })
-        );
-      });
   }
 
   ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
     this.store.dispatch(ProcessInstanceListActions.reset());
   }
 
@@ -184,8 +140,8 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy {
       processKey: this.processKeyFilter() || undefined,
       businessKey: this.businessKeyFilter() || undefined,
       startedByServiceId: this.startedByServiceIdFilter() || undefined,
-      startedAfter: this.startedAfterFilter() || undefined,
-      startedBefore: this.startedBeforeFilter() || undefined,
+      startedAfter: toUtcIsoOrUndefined(this.startedAfterFilter()),
+      startedBefore: toUtcIsoOrUndefined(this.startedBeforeFilter()),
       hasIncident: this.hasIncidentFilter() || undefined,
       sortBy: this.sortBy(),
       sortDir: this.sortDir(),
@@ -194,9 +150,7 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy {
   }
 
   protected applyFilter(): void {
-    this.store.dispatch(
-      ProcessInstanceListActions.applyFilter({ filter: this.buildFilter() })
-    );
+    this.store.dispatch(ProcessInstanceListActions.applyFilter({ filter: this.buildFilter() }));
   }
 
   protected resetFilter(): void {
@@ -225,11 +179,8 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy {
   protected onSort(column: string): void {
     const currentBy = this.sortBy();
     const currentDir = this.sortDir();
-    const nextDir: 'asc' | 'desc' =
-      currentBy === column && currentDir === 'desc' ? 'asc' : 'desc';
-    this.store.dispatch(
-      ProcessInstanceListActions.changeSort({ sortBy: column, sortDir: nextDir })
-    );
+    const nextDir: 'asc' | 'desc' = currentBy === column && currentDir === 'desc' ? 'asc' : 'desc';
+    this.store.dispatch(ProcessInstanceListActions.changeSort({ sortBy: column, sortDir: nextDir }));
   }
 
   protected toggleStatus(value: StatusFilter): void {
@@ -257,22 +208,8 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy {
     this.store.dispatch(ProcessInstanceListActions.closeStartModal());
   }
 
-  protected onStartProcessKeyBlur(): void {
-    const v = this.startForm.get('processKey')?.value ?? '';
-    if (v) this.startProcessKeyBlur$.next(v);
-  }
-
-  protected startProcessKeyNotFound(): boolean {
-    const v = this.startForm.get('processKey')?.value ?? '';
-    if (!v) return false;
-    const cache = this.processKeyExistsCache();
-    return cache[v] === false;
-  }
-
   protected onStartInstance(): void {
     if (this.startForm.invalid) return;
-    // Nếu đã check và processKey không tồn tại → chặn submit
-    if (this.startProcessKeyNotFound()) return;
 
     const v = this.startForm.value;
     let variables: Record<string, any> = {};
@@ -289,7 +226,7 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy {
           businessKey: v.businessKey || undefined,
           variables,
         },
-      })
+      }),
     );
   }
 
@@ -308,7 +245,7 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy {
     this.store.dispatch(
       ProcessInstanceListActions.previewBulkTerminateMatchCount({
         filter: this.buildFilter(),
-      })
+      }),
     );
   }
 
@@ -336,7 +273,7 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy {
         reason: v.reason,
         confirm: true,
         matchedCount: matched,
-      })
+      }),
     );
   }
 
@@ -350,26 +287,20 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy {
   protected onDownloadBulkLog(): void {
     const id = this.trackingUi()?.backgroundJobId;
     if (!id) return;
-    this.store.dispatch(
-      ProcessInstanceListActions.downloadBulkJobLog({ backgroundJobId: id })
-    );
+    this.store.dispatch(ProcessInstanceListActions.downloadBulkJobLog({ backgroundJobId: id }));
   }
 
   // ==========================================================================
   // Export CSV
   // ==========================================================================
   protected onExportCSV(): void {
-    this.store.dispatch(
-      ProcessInstanceListActions.exportListCSV({ filter: this.buildFilter() })
-    );
+    this.store.dispatch(ProcessInstanceListActions.exportListCSV({ filter: this.buildFilter() }));
   }
 
   // ==========================================================================
   // Helpers
   // ==========================================================================
-  protected statusVariant(
-    status: string
-  ): 'success' | 'warning' | 'danger' | 'info' | 'neutral' {
+  protected statusVariant(status: string): 'success' | 'warning' | 'danger' | 'info' | 'neutral' {
     switch (status) {
       case 'running':
         return 'success';

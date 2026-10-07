@@ -3,7 +3,7 @@ import { CommonModule } from "@angular/common";
 import { Store } from "@ngrx/store";
 import { TranslatePipe } from "@ngx-translate/core";
 import { LanguageSwitcherComponent } from "../language-switcher/language-switcher.component";
-import { AuthActions } from "../../../features/auth/store/auth.action";
+import { AuthActions } from '../../../features/audit/auth/store/auth.action';
 
 @Component({
   selector: "app-topbar",

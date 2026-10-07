@@ -28,57 +28,102 @@ import com.workflowplatform.core.jobgateway.interfaces.rest.response.ThrowBpmnEr
 import java.util.List;
 
 public final class JobGatewayRestMapper {
-    public RegisterWorkerCommand toCommand(String apiKey, String environment, RegisterWorkerRequest r) {
-        return new RegisterWorkerCommand(apiKey, environment, r.workerId(), r.topicNames(), r.maxJobs(), r.jobTimeoutMs(), r.metadata());
-    }
+  public RegisterWorkerCommand toCommand(
+      String apiKey, String environment, RegisterWorkerRequest r) {
+    return new RegisterWorkerCommand(
+        apiKey,
+        environment,
+        r.workerId(),
+        r.topicNames(),
+        r.maxJobs(),
+        r.jobTimeoutMs(),
+        r.metadata());
+  }
 
-    public FetchJobsCommand toFetchCommand(String apiKey, String environment, String workerId, List<String> topicNames,
-            Integer maxJobs, Long jobTimeoutMs, Long longPollMs) {
-        return new FetchJobsCommand(apiKey, environment, workerId, topicNames, maxJobs, jobTimeoutMs, longPollMs);
-    }
+  public FetchJobsCommand toFetchCommand(
+      String apiKey,
+      String environment,
+      String workerId,
+      List<String> topicNames,
+      Integer maxJobs,
+      Long jobTimeoutMs,
+      Long longPollMs) {
+    return new FetchJobsCommand(
+        apiKey, environment, workerId, topicNames, maxJobs, jobTimeoutMs, longPollMs);
+  }
 
-    public CompleteJobCommand toCommand(String apiKey, String environment, Long jobKey, CompleteJobRequest r) {
-        return new CompleteJobCommand(apiKey, environment, jobKey, r.workerId(), r.variables());
-    }
+  public CompleteJobCommand toCommand(
+      String apiKey, String environment, Long jobKey, CompleteJobRequest r) {
+    return new CompleteJobCommand(apiKey, environment, jobKey, r.workerId(), r.variables());
+  }
 
-    public FailJobCommand toCommand(String apiKey, String environment, Long jobKey, FailJobRequest r) {
-        return new FailJobCommand(apiKey, environment, jobKey, r.workerId(), r.errorMessage(), r.errorDetails(), r.retryBackoffMs());
-    }
+  public FailJobCommand toCommand(
+      String apiKey, String environment, Long jobKey, FailJobRequest r) {
+    return new FailJobCommand(
+        apiKey,
+        environment,
+        jobKey,
+        r.workerId(),
+        r.errorMessage(),
+        r.errorDetails(),
+        r.retryBackoffMs());
+  }
 
-    public ThrowBpmnErrorCommand toCommand(String apiKey, String environment, Long jobKey, ThrowBpmnErrorRequest r) {
-        return new ThrowBpmnErrorCommand(apiKey, environment, jobKey, r.workerId(), r.errorCode(), r.errorMessage(), r.variables());
-    }
+  public ThrowBpmnErrorCommand toCommand(
+      String apiKey, String environment, Long jobKey, ThrowBpmnErrorRequest r) {
+    return new ThrowBpmnErrorCommand(
+        apiKey, environment, jobKey, r.workerId(), r.errorCode(), r.errorMessage(), r.variables());
+  }
 
-    public HeartbeatCommand toCommand(String apiKey, String environment, HeartbeatRequest r) {
-        return new HeartbeatCommand(apiKey, environment, r.workerId(), r.activeJobKeys(), r.metadata());
-    }
+  public HeartbeatCommand toCommand(String apiKey, String environment, HeartbeatRequest r) {
+    return new HeartbeatCommand(apiKey, environment, r.workerId(), r.activeJobKeys(), r.metadata());
+  }
 
-    public RegisterWorkerResponse toResponse(RegisterWorkerView v) {
-        return new RegisterWorkerResponse(v.workerId(), v.serviceId(), v.serviceName(), v.grantedTopics(), v.rejectedTopics(), v.registeredAt());
-    }
+  public RegisterWorkerResponse toResponse(RegisterWorkerView v) {
+    return new RegisterWorkerResponse(
+        v.workerId(),
+        v.serviceId(),
+        v.serviceName(),
+        v.grantedTopics(),
+        v.rejectedTopics().stream()
+            .map(rt -> new RegisterWorkerResponse.RejectedTopic(rt.topicName(), rt.reason()))
+            .toList(),
+        v.registeredAt());
+  }
 
-    public FetchJobsResponse toResponse(FetchJobsView v) {
-        return new FetchJobsResponse(v.jobs().stream().map(this::toResponse).toList(), v.fetchedCount());
-    }
+  public FetchJobsResponse toResponse(FetchJobsView v) {
+    return new FetchJobsResponse(
+        v.jobs().stream().map(this::toResponse).toList(), v.fetchedCount());
+  }
 
-    public ActivatedJobResponse toResponse(ActivatedJobView v) {
-        return new ActivatedJobResponse(v.jobKey(), v.topicName(), v.processInstanceId(), v.processKey(), v.elementId(),
-                v.elementName(), v.variables(), v.deadline(), v.retryCount());
-    }
+  public ActivatedJobResponse toResponse(ActivatedJobView v) {
+    return new ActivatedJobResponse(
+        v.jobKey(),
+        v.topicName(),
+        v.processInstanceId(),
+        v.processKey(),
+        v.elementId(),
+        v.elementName(),
+        v.variables(),
+        v.deadline(),
+        v.retryCount());
+  }
 
-    public CompleteJobResponse toResponse(CompleteJobView v) {
-        return new CompleteJobResponse(v.jobKey(), v.status(), v.completedAt());
-    }
+  public CompleteJobResponse toResponse(CompleteJobView v) {
+    return new CompleteJobResponse(v.jobKey(), v.status(), v.completedAt());
+  }
 
-    public FailJobResponse toResponse(FailJobView v) {
-        return new FailJobResponse(v.jobKey(), v.status(), v.retryRemaining(), v.incidentCreated(), v.incidentId());
-    }
+  public FailJobResponse toResponse(FailJobView v) {
+    return new FailJobResponse(
+        v.jobKey(), v.status(), v.retryRemaining(), v.incidentCreated(), v.incidentId());
+  }
 
-    public ThrowBpmnErrorResponse toResponse(ThrowBpmnErrorView v) {
-        return new ThrowBpmnErrorResponse(v.jobKey(), v.status(), v.errorCode(), v.thrownAt());
-    }
+  public ThrowBpmnErrorResponse toResponse(ThrowBpmnErrorView v) {
+    return new ThrowBpmnErrorResponse(v.jobKey(), v.status(), v.errorCode(), v.thrownAt());
+  }
 
-    public HeartbeatResponse toResponse(HeartbeatView v) {
-        return new HeartbeatResponse(v.acknowledged(), v.extendedDeadlinesCount(), v.serverTimestamp(), v.requiresReregister());
-    }
+  public HeartbeatResponse toResponse(HeartbeatView v) {
+    return new HeartbeatResponse(
+        v.acknowledged(), v.extendedDeadlinesCount(), v.serverTimestamp(), v.requiresReregister());
+  }
 }

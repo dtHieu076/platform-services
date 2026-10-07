@@ -1,3 +1,18 @@
 package com.workflowplatform.core.processinstance.interfaces.rest.response;
 
-public record ProcessInstanceHistoryResponse(java.util.UUID instanceId, String processKey, String businessKey, java.time.Instant startTime, java.time.Instant endTime, String status, java.util.List<ProcessInstanceElementResponse> elementHistory, java.util.List<ProcessInstanceVariableResponse> variableHistory, java.util.List<ProcessInstanceIncidentResponse> incidentHistory, java.util.List<String> adminActions) {}
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+public record ProcessInstanceHistoryResponse(
+    UUID instanceId,
+    String processKey,
+    String businessKey,
+    Instant startTime,
+    Instant endTime,
+    String status,
+    List<ElementHistoryResponse> elementHistory,
+    List<VariableHistoryResponse> variableHistory,
+    List<IncidentHistoryResponse> incidentHistory,
+    List<AdminActionItemResponse> adminActions,
+    boolean truncated) {}

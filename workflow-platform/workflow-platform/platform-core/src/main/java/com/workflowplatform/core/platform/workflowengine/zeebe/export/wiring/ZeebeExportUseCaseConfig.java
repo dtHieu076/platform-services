@@ -19,10 +19,43 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class ZeebeExportUseCaseConfig {
-    @Bean ZeebeExportedRecordMapper zeebeExportedRecordMapper() { return new ZeebeExportedRecordMapper(); }
-    @Bean ZeebeExportSignaturePolicy zeebeExportSignaturePolicy() { return new ZeebeExportSignaturePolicy(); }
-    @Bean ZeebeExportRecordTypePolicy zeebeExportRecordTypePolicy() { return new ZeebeExportRecordTypePolicy(); }
-    @Bean ZeebeExportDedupPolicy zeebeExportDedupPolicy() { return new ZeebeExportDedupPolicy(); }
-    @Bean IngestZeebeRecordBatchUseCase ingestZeebeRecordBatchUseCase(ObjectMapper objectMapper, ZeebeExportSignaturePort signaturePort, ZeebeExportSignaturePolicy signaturePolicy, ZeebeExportedRecordMapper mapper, ZeebeExportQueuePort queue) { return new IngestZeebeRecordBatchHandler(objectMapper, signaturePort, signaturePolicy, mapper, queue); }
-    @Bean ProcessZeebeExportedRecordUseCase processZeebeExportedRecordUseCase(ZeebeExportRecordTypePolicy policy, ZeebeExportDedupPort dedup, ZeebeExportDispatcherPort dispatcher, ZeebeExportDeadLetterPort deadLetter) { return new ProcessZeebeExportedRecordHandler(policy, dedup, dispatcher, deadLetter); }
+  @Bean
+  ZeebeExportedRecordMapper zeebeExportedRecordMapper() {
+    return new ZeebeExportedRecordMapper();
+  }
+
+  @Bean
+  ZeebeExportSignaturePolicy zeebeExportSignaturePolicy() {
+    return new ZeebeExportSignaturePolicy();
+  }
+
+  @Bean
+  ZeebeExportRecordTypePolicy zeebeExportRecordTypePolicy() {
+    return new ZeebeExportRecordTypePolicy();
+  }
+
+  @Bean
+  ZeebeExportDedupPolicy zeebeExportDedupPolicy() {
+    return new ZeebeExportDedupPolicy();
+  }
+
+  @Bean
+  IngestZeebeRecordBatchUseCase ingestZeebeRecordBatchUseCase(
+      ObjectMapper objectMapper,
+      ZeebeExportSignaturePort signaturePort,
+      ZeebeExportSignaturePolicy signaturePolicy,
+      ZeebeExportedRecordMapper mapper,
+      ZeebeExportQueuePort queue) {
+    return new IngestZeebeRecordBatchHandler(
+        objectMapper, signaturePort, signaturePolicy, mapper, queue);
+  }
+
+  @Bean
+  ProcessZeebeExportedRecordUseCase processZeebeExportedRecordUseCase(
+      ZeebeExportRecordTypePolicy policy,
+      ZeebeExportDedupPort dedup,
+      ZeebeExportDispatcherPort dispatcher,
+      ZeebeExportDeadLetterPort deadLetter) {
+    return new ProcessZeebeExportedRecordHandler(policy, dedup, dispatcher, deadLetter);
+  }
 }

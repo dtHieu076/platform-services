@@ -1,0 +1,46 @@
+package com.fraud_service_demo;
+
+import com.workflowplatform.sdk.annotation.JobWorker;
+import com.workflowplatform.sdk.annotation.Variable;
+import com.workflowplatform.sdk.api.Job;
+import com.workflowplatform.sdk.api.JobResult;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.util.Map;
+
+@Component
+public class FraudHandler {
+
+    private static final Logger LOG = LoggerFactory.getLogger(FraudHandler.class);
+    private static final BigDecimal FRAUD_THRESHOLD = new BigDecimal("10000000"); // 10 triệu
+
+    @JobWorker(topic = "fraud-check", maxJobsActive = 5, jobTimeoutMs = 30_000L)
+    public JobResult handle(
+            Job job,
+            @Variable("orderId") String orderId,
+            @Variable("customerId") String customerId,
+            @Variable("amount") BigDecimal amount) {
+
+        LOG.info("[FRAUD] Start: jobKey={} orderId={} customerId={} amount={}",
+                job.getJobKey().asLong(), orderId, customerId, amount);
+
+        sleep(500);
+
+        boolean fraudPassed = amount.compareTo(FRAUD_THRESHOLD) <= 0;
+        int fraudScore = fraudPassed ? 10 : 90;
+
+        LOG.info("[FRAUD] Result: orderId={} fraudPassed={} fraudScore={}",
+                orderId, fraudPassed, fraudScore);
+
+        return JobResult.complete(Map.of(
+                "fraudPassed", fraudPassed,
+                "fraudScore", fraudScore));
+    }
+
+    private void sleep(long millis) {
+        try { Thread.sleep(millis); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+    }
+}

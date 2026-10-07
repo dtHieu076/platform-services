@@ -1,7 +1,7 @@
-export interface OpenIncidentItem { 
-    incidentId?: string;
-    incidentType?: string;
-    incidentMessage?: string;
-    createdAt?: string;
+export interface OpenIncidentItem {
+  incidentId?: string;
+  incidentType?: string;
+  incidentMessage?: string;
+  status?: string;
+  createdAt?: string;
 }
-

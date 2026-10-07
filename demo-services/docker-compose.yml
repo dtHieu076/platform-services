@@ -1,0 +1,96 @@
+services:
+
+  payment-service:
+    build:
+      context: .
+      dockerfile: payment-service-demo/Dockerfile
+      args:
+        SERVICE_DIR: payment-service-demo
+      extra_hosts:
+        - "host.docker.internal:host-gateway"
+    image: demo/payment-service:1.0.0
+    container_name: payment-service
+    ports:
+      - "8081:8081"
+    environment:
+      SERVER_PORT: 8081
+      WORKFLOW_PLATFORM_URL: http://host.docker.internal:8080
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  fraud-service:
+    build:
+      context: .
+      dockerfile: fraud-service-demo/Dockerfile
+      args:
+        SERVICE_DIR: fraud-service-demo
+      extra_hosts:
+        - "host.docker.internal:host-gateway"
+    image: demo/fraud-service:1.0.0
+    container_name: fraud-service
+    ports:
+      - "8082:8082"
+    environment:
+      SERVER_PORT: 8082
+      WORKFLOW_PLATFORM_URL: http://host.docker.internal:8080
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  inventory-service:
+    build:
+      context: .
+      dockerfile: inventory-service-demo/Dockerfile
+      args:
+        SERVICE_DIR: inventory-service-demo
+      extra_hosts:
+        - "host.docker.internal:host-gateway"
+    image: demo/inventory-service:1.0.0
+    container_name: inventory-service
+    ports:
+      - "8083:8083"
+    environment:
+      SERVER_PORT: 8083
+      WORKFLOW_PLATFORM_URL: http://host.docker.internal:8080
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  shipping-service:
+    build:
+      context: .
+      dockerfile: shipping-service-demo/Dockerfile
+      args:
+        SERVICE_DIR: shipping-service-demo
+      extra_hosts:
+        - "host.docker.internal:host-gateway"
+    image: demo/shipping-service:1.0.0
+    container_name: shipping-service
+    ports:
+      - "8084:8084"
+    environment:
+      SERVER_PORT: 8084
+      WORKFLOW_PLATFORM_URL: http://host.docker.internal:8080
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: notification-service-demo/Dockerfile
+      args:
+        SERVICE_DIR: notification-service-demo
+      extra_hosts:
+        - "host.docker.internal:host-gateway"
+    image: demo/notification-service:1.0.0
+    container_name: notification-service
+    ports:
+      - "8085:8085"
+    environment:
+      SERVER_PORT: 8085
+      WORKFLOW_PLATFORM_URL: http://host.docker.internal:8080
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped

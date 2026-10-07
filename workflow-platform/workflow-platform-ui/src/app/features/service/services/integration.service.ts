@@ -17,7 +17,8 @@ import {
     ServiceResponse,
     UpdateProcessPermissionsRequest,
     UpdateServiceRequest,
-    UpdateTopicPermissionsRequest
+    GrantServiceTopicPermissionRequest,
+    ServiceTopicPermissionResponse
 } from '../models';
 
 @Injectable({ providedIn: 'root' })
@@ -171,25 +172,37 @@ export class IntegrationService {
         ..._: unknown[]
     ) {
         return this.http.putJson<ApiResponse<Record<string, unknown>>, UpdateProcessPermissionsRequest>(
-            `${this.root}/${encodeURIComponent(id)}/process-permissions`,
+            `${this.root}/${encodeURIComponent(id)}/permissions/processes`,
             body,
             this.options(environment)
         );
     }
 
-    integrationUpdateTopicPermissions(
-        environment: string,
-        id: string,
-        body: UpdateTopicPermissionsRequest,
-        ..._: unknown[]
-    ) {
-        return this.http.putJson<ApiResponse<Record<string, unknown>>, UpdateTopicPermissionsRequest>(
-            `${this.root}/${encodeURIComponent(id)}/topic-permissions`,
-            body,
-            this.options(environment)
-        );
-    }
-
+      integrationGrantTopicPermission(
+          environment: string,
+          id: string,
+          topicId: string
+      ) {
+          const body: GrantServiceTopicPermissionRequest = { topicId };
+          return this.http.postJson<
+              ApiResponse<ServiceTopicPermissionResponse>,
+              GrantServiceTopicPermissionRequest
+          >(
+              `${this.root}/${encodeURIComponent(id)}/permissions/topics`,
+              body,
+              this.options(environment)
+          );
+      }
+      integrationRevokeTopicPermission(
+          environment: string,
+          id: string,
+          permissionId: string
+      ) {
+          return this.http.deleteJson<void>(
+              `${this.root}/${encodeURIComponent(id)}/permissions/topics/${encodeURIComponent(permissionId)}`,
+              this.options(environment)
+          );
+      }
     integrationCheckAvailability(
         environment: string,
         serviceId: string

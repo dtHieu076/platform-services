@@ -22,3 +22,4 @@ export * from './terminateProcessInstanceRequest';
 export * from './updateVariableRequest';
 export * from './variableHistoryItem';
 export * from './variableItem';
+export * from './timelineEvent';

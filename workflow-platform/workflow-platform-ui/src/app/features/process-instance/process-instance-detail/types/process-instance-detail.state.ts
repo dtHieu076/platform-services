@@ -1,6 +1,6 @@
 import { OperationStatus } from '../../../../share/state/operation-status';
 import { ApplicationError } from '../../../../core/http/http-error.util';
-﻿import { ProcessInstanceDetailResponse } from '../../models';
+import { ProcessInstanceDetailResponse, ElementHistoryItem } from '../../models';
 import {
   ProcessInstanceDetailTab,
   ProcessInstanceSummary,
@@ -84,6 +84,12 @@ export interface MoveTokenUiState {
   actionError: ApplicationError | null;
 }
 
+export interface ElementHistoryState {
+  status: OperationStatus;
+  elements: ElementHistoryItem[];
+  error: ApplicationError | null;
+}
+
 // ============================================================================
 // ROOT STATE
 // ============================================================================
@@ -100,6 +106,10 @@ export interface ProcessInstanceDetailState {
   terminate: TerminateUiState;
   updateVariable: UpdateVariableUiState;
   moveToken: MoveTokenUiState;
+
+  // NEW
+  elementHistory: ElementHistoryState;
+  selectedElementId: string | null;
 }
 
 // ============================================================================
@@ -166,4 +176,11 @@ export const initialProcessInstanceDetailState: ProcessInstanceDetailState = {
     actionStatus: 'idle',
     actionError: null,
   },
+
+  elementHistory: {
+    status: 'idle',
+    elements: [],
+    error: null,
+  },
+  selectedElementId: null,
 };

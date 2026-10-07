@@ -1,10 +1,6 @@
 import { ApplicationError } from '../../../../core/http/http-error.util';
 
-import {
-  createActionGroup,
-  emptyProps,
-  props
-} from '@ngrx/store';
+import { createActionGroup, emptyProps, props } from '@ngrx/store';
 
 import {
   AssignableServiceOption,
@@ -12,7 +8,7 @@ import {
   MigratePreflightResponse,
   ProcessDefinitionDetailResponse,
   ProcessDefinitionMigrationPolicy,
-  ValidateBpmnResponse
+  ValidateBpmnResponse,
 } from '../../models';
 
 export type VersionMigrationPolicy = ProcessDefinitionMigrationPolicy;
@@ -26,7 +22,7 @@ export const ProcessDefinitionDeployFormActions = createActionGroup({
     'Clear File': emptyProps(),
 
     // BPMN validation
-    'Validate': props<{ file: File }>(),
+    Validate: props<{ file: File }>(),
     'Validate Success': props<{ response: ValidateBpmnResponse }>(),
     'Validate Failure': props<{ error: ApplicationError }>(),
     'Reset Validate': emptyProps(),
@@ -43,7 +39,7 @@ export const ProcessDefinitionDeployFormActions = createActionGroup({
     'Reset Topic Assignments': emptyProps(),
 
     // Deploy new Process Definition
-    'Deploy': props<{ file: File; request: DeployProcessDefinitionRequest }>(),
+    Deploy: props<{ file: File; request: DeployProcessDefinitionRequest }>(),
     'Deploy Success': props<{ response: ProcessDefinitionDetailResponse }>(),
     'Deploy Failure': props<{ error: ApplicationError }>(),
 
@@ -77,6 +73,6 @@ export const ProcessDefinitionDeployFormActions = createActionGroup({
 
     // Configuration state
     'Set Migration Policy': props<{ policy: VersionMigrationPolicy }>(),
-    'Reset': emptyProps()
-  }
+    Reset: emptyProps(),
+  },
 });

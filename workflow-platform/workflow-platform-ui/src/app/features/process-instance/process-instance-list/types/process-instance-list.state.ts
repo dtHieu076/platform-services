@@ -1,7 +1,7 @@
 import { OperationStatus } from '../../../../share/state/operation-status';
 import { ApplicationError } from '../../../../core/http/http-error.util';
-﻿import { ProcessInstanceListItemResponse } from '../../models';
-import {Pagination} from '../../../../share/contracts/http';
+import { ProcessInstanceListItemResponse } from '../../models';
+import { Pagination } from '../../../../share/contracts/http';
 import {
   ProcessInstanceListFilter,
   ProcessDefinitionOption,
@@ -24,27 +24,22 @@ export interface ListLoadState {
 /** Điều khiển pagination & sort ở FE (US-012/S1, S7) */
 export interface ListControls {
   currentPage: number;
-  pageSize: number;   // 10 | 20 | 50 | 100
+  pageSize: number; // 10 | 20 | 50 | 100
   sortBy: string;
   sortDir: 'asc' | 'desc';
 }
 
 /** Dữ liệu phụ trợ cho autocomplete / filter dropdown */
 export interface ListLookupState {
-  // US-011 MỚI + US-012: autocomplete processKey
+  // US-011 + US-012: autocomplete processKey
   processDefinitions: ProcessDefinitionOption[];
   processDefinitionsStatus: OperationStatus;
   processDefinitionsError: ApplicationError | null;
 
-  // US-012/S5 MỚI: dropdown Service
+  // US-012/S5: dropdown Service
   services: ServiceOption[];
   servicesStatus: OperationStatus;
   servicesError: ApplicationError | null;
-
-  // US-011 MỚI: cache kết quả check tồn tại processKey theo blur
-  processKeyExistsCache: Record<string, boolean>;
-  processKeyExistsCheckingKey: string | null;
-  processKeyExistsError: ApplicationError | null;
 }
 
 /** Trạng thái modal Start Instance (US-011) */
@@ -88,7 +83,7 @@ export interface BulkTrackingUiState {
   matchedCount: number;
   affectedCount: number;
   failedCount: number;
-  progress: number;              // 0..100
+  progress: number; // 0..100
   errorMessage: string | null;
   pollError: ApplicationError | null;
 
@@ -148,10 +143,6 @@ export const initialProcessInstanceListState: ProcessInstanceListState = {
     services: [],
     servicesStatus: 'idle',
     servicesError: null,
-
-    processKeyExistsCache: {},
-    processKeyExistsCheckingKey: null,
-    processKeyExistsError: null,
   },
 
   startInstance: {

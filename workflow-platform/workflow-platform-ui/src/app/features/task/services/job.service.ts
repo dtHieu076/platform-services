@@ -46,9 +46,8 @@ export class JobService {
   }
 
   getById(id: string) {
-    return this.http.getJson<ApiResponse<JobResponse>>(
-      `${this.root}/${encodeURIComponent(id)}`,
-      { environment: this.env.current() },
-    );
+    return this.http.getJson<ApiResponse<JobResponse>>(`${this.root}/${encodeURIComponent(id)}`, {
+      environment: this.env.current(),
+    });
   }
 }

@@ -1,0 +1,74 @@
+<div class="timeline-container">
+  <div class="timeline-toolbar">
+    <div class="filter-group">
+      @for (opt of FILTER_OPTIONS; track opt.value) {
+        <button
+          type="button"
+          class="chip"
+          [class.active]="filterCategory() === opt.value"
+          (click)="onSetFilter(opt.value)">
+          {{ opt.label }}
+        </button>
+      }
+    </div>
+
+    <label class="toggle-errors">
+      <input type="checkbox" [checked]="onlyErrors()" (change)="onToggleOnlyErrors()" />
+      <span>Chỉ lỗi</span>
+    </label>
+
+    <input
+      type="text"
+      class="search-input"
+      placeholder="Tìm kiếm..."
+      [ngModel]="searchQuery()"
+      (ngModelChange)="onSearchChange($event)" />
+
+    <button type="button" class="btn-refresh" (click)="reload()">Làm mới</button>
+  </div>
+
+  @if (status() === 'loading') {
+    <div class="timeline-loading">
+      <div class="spinner"></div>
+      <span>Đang tải timeline...</span>
+    </div>
+  }
+
+  @if (status() === 'failed') {
+    <div class="timeline-error">
+      <span>{{ error()?.message || 'Không tải được timeline' }}</span>
+      <button type="button" (click)="reload()">Thử lại</button>
+    </div>
+  }
+
+  @if (status() === 'succeeded' && events().length === 0) {
+    <div class="timeline-empty">Không có sự kiện nào khớp điều kiện</div>
+  }
+
+  @if (status() === 'succeeded' && events().length > 0) {
+    <div class="timeline-list">
+      @for (event of events(); track event.id) {
+        <app-timeline-entry
+          [event]="event"
+          [expanded]="expandedEventIds().has(event.id)"
+          (toggleExpand)="onToggleExpand(event.id)"
+          (showOnDiagram)="onShowOnDiagram($event)"
+          (viewIncident)="onViewIncident($event)"
+          (viewJob)="onViewJob($event)" />
+      }
+
+      @if (hasMore()) {
+        <div class="load-more">
+          <button type="button" class="btn-load-more" [disabled]="loadingMore()" (click)="onLoadMore()">
+            @if (loadingMore()) {
+              <span class="spinner-sm"></span>
+              Đang tải...
+            } @else {
+              Tải thêm
+            }
+          </button>
+        </div>
+      }
+    </div>
+  }
+</div>

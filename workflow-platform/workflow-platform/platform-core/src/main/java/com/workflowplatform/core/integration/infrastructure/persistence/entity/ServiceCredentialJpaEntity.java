@@ -15,44 +15,38 @@ import lombok.Setter;
 @Table(name = "service_credentials")
 public class ServiceCredentialJpaEntity {
 
-    @Id
-    private UUID id;
+  @Id private UUID id;
 
-    @Column(name = "service_id", nullable = false)
-    private UUID serviceId;
+  @Column(name = "service_id", nullable = false)
+  private UUID serviceId;
 
-    @Column(name = "credential_type", nullable = false, length = 50)
-    private String credentialType;
+  @Column(name = "credential_type", nullable = false, length = 50)
+  private String credentialType;
 
-    @Column(name = "label")
-    private String label;
+  @Column(name = "label")
+  private String label;
 
-    @Column(
-            name = "api_key_prefix",
-            nullable = false,
-            unique = true,
-            length = 255
-    )
-    private String apiKeyPrefix;
+  @Column(name = "api_key_prefix", nullable = false, unique = true, length = 255)
+  private String apiKeyPrefix;
 
-    @Column(name = "secret_hash", nullable = false, length = 255)
-    private String secretHash;
+  @Column(name = "secret_reference", nullable = false, length = 64)
+  private String secretReference;
 
-    @Column(name = "status", nullable = false, length = 50)
-    private String status;
+  @Column(name = "status", nullable = false, length = 50)
+  private String status;
 
-    @Column(name = "issued_at", nullable = false)
-    private Instant issuedAt;
+  @Column(name = "issued_at", nullable = false)
+  private Instant issuedAt;
 
-    @Column(name = "expires_at")
-    private Instant expiresAt;
+  @Column(name = "expires_at")
+  private Instant expiresAt;
 
-    @Column(name = "revoked_at")
-    private Instant revokedAt;
+  @Column(name = "revoked_at")
+  private Instant revokedAt;
 
-    @Column(name = "issued_by")
-    private UUID issuedBy;
+  @Column(name = "issued_by")
+  private UUID issuedBy;
 
-    @Column(name = "revoked_by")
-    private UUID revokedBy;
+  @Column(name = "revoked_by")
+  private UUID revokedBy;
 }

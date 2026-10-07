@@ -4,6 +4,10 @@ import com.workflowplatform.core.processinstance.domain.model.ProcessInstanceVar
 import java.util.*;
 
 public interface ProcessInstanceVariableRepositoryPort {
-    List<ProcessInstanceVariable> findByProcessInstanceId(UUID processInstanceId);
-    ProcessInstanceVariable save(ProcessInstanceVariable variable);
+  List<ProcessInstanceVariable> findByProcessInstanceId(UUID processInstanceId);
+
+  Optional<ProcessInstanceVariable> findByNameAndScope(
+      UUID processInstanceId, String name, Long scopeElementInstanceKey);
+
+  ProcessInstanceVariable save(ProcessInstanceVariable variable);
 }

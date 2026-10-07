@@ -37,7 +37,8 @@ public final class ServiceTopicPermissionJpaMapper {
                 entity.getTopicName(),
                 entity.getGrantedAt(),
                 entity.getGrantedBy(),
-                entity.getRevokedAt()
+                entity.getRevokedAt(),
+                entity.getRevokedBy()
         );
     }
 }

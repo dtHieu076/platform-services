@@ -1,20 +1,19 @@
 import { createFeatureSelector } from '@ngrx/store';
 import { createReducer, on } from '@ngrx/store';
-import { ProcessDefinitionDetailState, initialProcessDefinitionDetailState } from '../types/process-definition-detail.state';
+import {
+  ProcessDefinitionDetailState,
+  initialProcessDefinitionDetailState,
+} from '../types/process-definition-detail.state';
 import { ProcessDefinitionDetailActions } from './process-definition-detail.action';
 
 export const processDefinitionDetailReducer = createReducer(
   initialProcessDefinitionDetailState,
 
-  on(ProcessDefinitionDetailActions.loadDetail, (state, { id, includeBpmn, includeVersions }) => ({
+  on(ProcessDefinitionDetailActions.loadDetail, (state, { id }) => ({
     ...state,
     status: 'loading' as const,
     error: null,
-    lastLoadParams: {
-      id,
-      includeBpmn: includeBpmn ?? false,
-      includeVersions: includeVersions ?? false,
-    },
+    lastLoadParams: { id },
   })),
 
   on(ProcessDefinitionDetailActions.refreshDetail, (state) => ({
@@ -110,12 +109,12 @@ export const processDefinitionDetailReducer = createReducer(
       actionStatus: 'succeeded' as const,
       detail: state.detail
         ? {
-          ...state.detail,
-          status: response.status ?? state.detail.status,
-          ownerTeamId: response.ownerTeamId ?? state.detail.ownerTeamId,
-          ownerTeamName: response.ownerTeamName ?? state.detail.ownerTeamName,
-          tags: response.tags ?? state.detail.tags,
-        }
+            ...state.detail,
+            status: response.status ?? state.detail.status,
+            ownerTeamId: response.ownerTeamId ?? state.detail.ownerTeamId,
+            ownerTeamName: response.ownerTeamName ?? state.detail.ownerTeamName,
+            tags: response.tags ?? state.detail.tags,
+          }
         : null,
     }),
   ),
@@ -199,4 +198,5 @@ export const processDefinitionDetailReducer = createReducer(
   on(ProcessDefinitionDetailActions.reset, () => ({ ...initialProcessDefinitionDetailState })),
 );
 
-export const selectProcessDefinitionDetailState = createFeatureSelector<ProcessDefinitionDetailState>('processDefinitionDetail');
+export const selectProcessDefinitionDetailState =
+  createFeatureSelector<ProcessDefinitionDetailState>('processDefinitionDetail');

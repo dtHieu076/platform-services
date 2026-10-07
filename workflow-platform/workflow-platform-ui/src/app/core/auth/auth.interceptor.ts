@@ -8,7 +8,7 @@ import { inject } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { catchError, switchMap, throwError } from 'rxjs';
 
-import { AuthActions } from '../../features/auth/store/auth.action';
+import { AuthActions } from '../../features/audit/auth/store/auth.action';
 import { EnvContextService } from '../context/env-context.service';
 import { AuthNavigationService } from './auth-navigation.service';
 import { AuthSessionCoordinatorService } from './auth-session-coordinator.service';

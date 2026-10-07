@@ -9,22 +9,15 @@ import java.lang.annotation.Target;
 @Target(ElementType.PARAMETER)
 public @interface Variables {
 
-    /**
-     * Nested key path within the variable map. Empty string (default)
-     * means "deserialize the whole map into the POJO".
-     *
-     * <p>
-     * Only single-level lookups are supported in the MVP; a value of
-     * {@code "customer.address"} is treated as the literal top-level
-     * key {@code "customer.address"}, not as {@code customer → address}.
-     * Nested-path traversal is a V2 enhancement.
-     */
-    String path() default "";
+  /**
+   * Đường dẫn khóa (key path) trong map biến. Mặc định "" sẽ deserialize toàn bộ map vào POJO. Lưu
+   * ý: Hiện tại chỉ hỗ trợ truy xuất 1 cấp (ví dụ "customer.address" là tên key trực tiếp).
+   */
+  String path() default "";
 
-    /**
-     * Whether the path (or root map) must resolve to a non-null value.
-     * Default true. When false, a missing path yields a null POJO
-     * parameter.
-     */
-    boolean required() default true;
+  /**
+   * Quy định đường dẫn (hoặc root map) có bắt buộc khác null hay không. Mặc định là true. Nếu
+   * false, trường hợp thiếu dữ liệu sẽ trả về POJO null.
+   */
+  boolean required() default true;
 }

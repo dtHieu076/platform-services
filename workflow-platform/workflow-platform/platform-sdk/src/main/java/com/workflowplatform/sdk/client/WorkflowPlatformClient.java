@@ -25,80 +25,81 @@ import java.util.Objects;
 
 public final class WorkflowPlatformClient {
 
-    private final HttpClient http;
+  private final HttpClient http;
 
-    private final WorkerOperations workerOps;
-    private final JobOperations jobOps;
-    private final HeartbeatOperations heartbeatOps;
-    private final ProcessInstanceOperations processInstanceOps;
-    private final MessageOperations messageOps;
-    private final SignalOperations signalOps;
-    private final UserTaskOperations userTaskOps;
-    private final VariableConverter variableConverter;
-    private final JobSourceMode mode;
+  private final WorkerOperations workerOps;
+  private final JobOperations jobOps;
+  private final HeartbeatOperations heartbeatOps;
+  private final ProcessInstanceOperations processInstanceOps;
+  private final MessageOperations messageOps;
+  private final SignalOperations signalOps;
+  private final UserTaskOperations userTaskOps;
+  private final VariableConverter variableConverter;
+  private final JobSourceMode mode;
 
-    public WorkflowPlatformClient(WorkflowPlatformConfig config) {
-        this(config, List.of());
-    }
+  public WorkflowPlatformClient(WorkflowPlatformConfig config) {
+    this(config, List.of());
+  }
 
-    public WorkflowPlatformClient(WorkflowPlatformConfig config, List<HttpInterceptor> interceptors) {
-        Objects.requireNonNull(config, "config must not be null");
-        Objects.requireNonNull(interceptors, "interceptors must not be null");
+  public WorkflowPlatformClient(WorkflowPlatformConfig config, List<HttpInterceptor> interceptors) {
+    Objects.requireNonNull(config, "config must not be null");
+    Objects.requireNonNull(interceptors, "interceptors must not be null");
 
-        this.http = HttpClient.builder()
-                .baseUrl(config.getUrl())
-                .apiVersion(config.getApiVersion())
-                .apiKey(config.getApiKey())
-                .environment(config.getEnvironment())
-                .defaultTimeout(config.getDefaultTimeout())
-                .retryPolicy(config.getRetryPolicy())
-                .interceptors(interceptors)
-                .build();
+    this.http =
+        HttpClient.builder()
+            .baseUrl(config.getUrl())
+            .apiVersion(config.getApiVersion())
+            .apiKey(config.getApiKey())
+            .environment(config.getEnvironment())
+            .defaultTimeout(config.getDefaultTimeout())
+            .retryPolicy(config.getRetryPolicy())
+            .interceptors(interceptors)
+            .build();
 
-        this.workerOps = WorkerOperationsFactory.create(http);
-        this.jobOps = JobOperationsFactory.create(http, config.getLongPollTimeout());
-        this.heartbeatOps = HeartbeatOperationsFactory.create(http);
-        this.processInstanceOps = ProcessInstanceOperationsFactory.create(http);
-        this.messageOps = MessageOperationsFactory.create(http);
-        this.signalOps = SignalOperationsFactory.create(http);
-        this.userTaskOps = UserTaskOperationsFactory.create(http);
-        this.variableConverter = new JacksonVariableConverter();
-        this.mode = config.getMode();
-    }
+    this.workerOps = WorkerOperationsFactory.create(http);
+    this.jobOps = JobOperationsFactory.create(http, config.getLongPollTimeout());
+    this.heartbeatOps = HeartbeatOperationsFactory.create(http);
+    this.processInstanceOps = ProcessInstanceOperationsFactory.create(http);
+    this.messageOps = MessageOperationsFactory.create(http);
+    this.signalOps = SignalOperationsFactory.create(http);
+    this.userTaskOps = UserTaskOperationsFactory.create(http);
+    this.variableConverter = new JacksonVariableConverter();
+    this.mode = config.getMode();
+  }
 
-    public WorkerOperations worker() {
-        return workerOps;
-    }
+  public WorkerOperations worker() {
+    return workerOps;
+  }
 
-    public JobOperations job() {
-        return jobOps;
-    }
+  public JobOperations job() {
+    return jobOps;
+  }
 
-    public HeartbeatOperations heartbeat() {
-        return heartbeatOps;
-    }
+  public HeartbeatOperations heartbeat() {
+    return heartbeatOps;
+  }
 
-    public ProcessInstanceOperations processInstance() {
-        return processInstanceOps;
-    }
+  public ProcessInstanceOperations processInstance() {
+    return processInstanceOps;
+  }
 
-    public MessageOperations message() {
-        return messageOps;
-    }
+  public MessageOperations message() {
+    return messageOps;
+  }
 
-    public SignalOperations signal() {
-        return signalOps;
-    }
+  public SignalOperations signal() {
+    return signalOps;
+  }
 
-    public UserTaskOperations userTask() {
-        return userTaskOps;
-    }
+  public UserTaskOperations userTask() {
+    return userTaskOps;
+  }
 
-    public HttpClient getHttpClient() {
-        return http;
-    }
+  public HttpClient getHttpClient() {
+    return http;
+  }
 
-    public JobWorkerBuilder newJobWorker() {
-        return new JobWorkerBuilder(jobOps, heartbeatOps, variableConverter, mode);
-    }
+  public JobWorkerBuilder newJobWorker() {
+    return new JobWorkerBuilder(jobOps, heartbeatOps, workerOps, variableConverter, mode);
+  }
 }

@@ -11,21 +11,17 @@ export const processInstanceDetailReducer = createReducer(
   // ==========================================================================
   // US-013: Load Detail
   // ==========================================================================
-  on(
-    ProcessInstanceDetailActions.loadDetail,
-    (state, { id, includeVariables, includeActiveElements }) => ({
-      ...state,
-      load: {
-        ...state.load,
-        status: 'loading' as const,
-        error: null,
-        currentId: id,
-        includeVariables: includeVariables ?? state.load.includeVariables,
-        includeActiveElements:
-          includeActiveElements ?? state.load.includeActiveElements,
-      },
-    })
-  ),
+  on(ProcessInstanceDetailActions.loadDetail, (state, { id, includeVariables, includeActiveElements }) => ({
+    ...state,
+    load: {
+      ...state.load,
+      status: 'loading' as const,
+      error: null,
+      currentId: id,
+      includeVariables: includeVariables ?? state.load.includeVariables,
+      includeActiveElements: includeActiveElements ?? state.load.includeActiveElements,
+    },
+  })),
 
   on(ProcessInstanceDetailActions.loadDetailSuccess, (state, { response }) => ({
     ...state,
@@ -57,18 +53,15 @@ export const processInstanceDetailReducer = createReducer(
   // ==========================================================================
   // US-020 MR: Auto-refresh Summary Polling
   // ==========================================================================
-  on(
-    ProcessInstanceDetailActions.startSummaryPolling,
-    (state, { intervalMs }) => ({
-      ...state,
-      summaryPolling: {
-        ...state.summaryPolling,
-        polling: true,
-        intervalMs,
-        lastError: null,
-      },
-    })
-  ),
+  on(ProcessInstanceDetailActions.startSummaryPolling, (state, { intervalMs }) => ({
+    ...state,
+    summaryPolling: {
+      ...state.summaryPolling,
+      polling: true,
+      intervalMs,
+      lastError: null,
+    },
+  })),
 
   on(ProcessInstanceDetailActions.stopSummaryPolling, (state) => ({
     ...state,
@@ -77,18 +70,16 @@ export const processInstanceDetailReducer = createReducer(
 
   on(ProcessInstanceDetailActions.pollSummary, (state) => state),
 
-  on(
-    ProcessInstanceDetailActions.pollSummarySuccess,
-    (state, { summary }) => ({
-      ...state,
-      summaryPolling: {
-        ...state.summaryPolling,
-        lastSummary: summary,
-        lastError: null,
-      },
-      // Cập nhật status trên detail hiện có (giữ counts do detail hiển thị theo mảng dữ liệu chi tiết)
-      load: state.load.detail
-        ? {
+  on(ProcessInstanceDetailActions.pollSummarySuccess, (state, { summary }) => ({
+    ...state,
+    summaryPolling: {
+      ...state.summaryPolling,
+      lastSummary: summary,
+      lastError: null,
+    },
+    // Cập nhật status trên detail hiện có (giữ counts do detail hiển thị theo mảng dữ liệu chi tiết)
+    load: state.load.detail
+      ? {
           ...state.load,
           detail: {
             ...state.load.detail,
@@ -96,9 +87,8 @@ export const processInstanceDetailReducer = createReducer(
             endTime: summary.endTime ?? state.load.detail.endTime,
           },
         }
-        : state.load,
-    })
-  ),
+      : state.load,
+  })),
 
   on(ProcessInstanceDetailActions.pollSummaryFailure, (state, { error }) => ({
     ...state,
@@ -109,13 +99,10 @@ export const processInstanceDetailReducer = createReducer(
   on(ProcessInstanceDetailActions.summaryDetectedChange, (state) => state),
 
   // US-020/S2: cập nhật tabHidden — effect sẽ start/stop polling tương ứng
-  on(
-    ProcessInstanceDetailActions.tabVisibilityChanged,
-    (state, { hidden }) => ({
-      ...state,
-      summaryPolling: { ...state.summaryPolling, tabHidden: hidden },
-    })
-  ),
+  on(ProcessInstanceDetailActions.tabVisibilityChanged, (state, { hidden }) => ({
+    ...state,
+    summaryPolling: { ...state.summaryPolling, tabHidden: hidden },
+  })),
 
   // ==========================================================================
   // US-019 MR: BPMN Diagram
@@ -140,17 +127,14 @@ export const processInstanceDetailReducer = createReducer(
     bpmn: { ...state.bpmn, status: 'failed' as const, error },
   })),
 
-  on(
-    ProcessInstanceDetailActions.selectBPMNElement,
-    (state, { elementId, elementName }) => ({
-      ...state,
-      bpmn: {
-        ...state.bpmn,
-        selectedElementId: elementId,
-        selectedElementName: elementName ?? null,
-      },
-    })
-  ),
+  on(ProcessInstanceDetailActions.selectBPMNElement, (state, { elementId, elementName }) => ({
+    ...state,
+    bpmn: {
+      ...state.bpmn,
+      selectedElementId: elementId,
+      selectedElementName: elementName ?? null,
+    },
+  })),
 
   // ==========================================================================
   // US-014: Suspend / Resume
@@ -174,9 +158,9 @@ export const processInstanceDetailReducer = createReducer(
     // Patch nhanh status trên detail để UI phản hồi tức thì (sẽ được Refresh Detail đồng bộ ngay sau)
     load: state.load.detail
       ? {
-        ...state.load,
-        detail: { ...state.load.detail, status: response.status },
-      }
+          ...state.load,
+          detail: { ...state.load.detail, status: response.status },
+        }
       : state.load,
   })),
 
@@ -207,9 +191,9 @@ export const processInstanceDetailReducer = createReducer(
     },
     load: state.load.detail
       ? {
-        ...state.load,
-        detail: { ...state.load.detail, status: response.status },
-      }
+          ...state.load,
+          detail: { ...state.load.detail, status: response.status },
+        }
       : state.load,
   })),
 
@@ -266,9 +250,9 @@ export const processInstanceDetailReducer = createReducer(
     },
     load: state.load.detail
       ? {
-        ...state.load,
-        detail: { ...state.load.detail, status: response.status },
-      }
+          ...state.load,
+          detail: { ...state.load.detail, status: response.status },
+        }
       : state.load,
   })),
 
@@ -304,7 +288,7 @@ export const processInstanceDetailReducer = createReducer(
         prefillScopeElementInstanceKey: scopeElementInstanceKey ?? null,
         prefillVariableType: variableType ?? null,
       },
-    })
+    }),
   ),
 
   on(ProcessInstanceDetailActions.closeUpdateVariableModal, (state) => ({
@@ -330,17 +314,14 @@ export const processInstanceDetailReducer = createReducer(
     },
   })),
 
-  on(
-    ProcessInstanceDetailActions.updateVariableFailure,
-    (state, { error }) => ({
-      ...state,
-      updateVariable: {
-        ...state.updateVariable,
-        actionStatus: 'failed' as const,
-        actionError: error,
-      },
-    })
-  ),
+  on(ProcessInstanceDetailActions.updateVariableFailure, (state, { error }) => ({
+    ...state,
+    updateVariable: {
+      ...state.updateVariable,
+      actionStatus: 'failed' as const,
+      actionError: error,
+    },
+  })),
 
   on(ProcessInstanceDetailActions.resetUpdateVariableAction, (state) => ({
     ...state,
@@ -365,7 +346,7 @@ export const processInstanceDetailReducer = createReducer(
         prefillFromElementId: fromElementId,
         prefillToElementId: toElementId ?? null,
       },
-    })
+    }),
   ),
 
   on(ProcessInstanceDetailActions.closeMoveTokenModal, (state) => ({
@@ -382,29 +363,23 @@ export const processInstanceDetailReducer = createReducer(
     },
   })),
 
-  on(
-    ProcessInstanceDetailActions.loadMovableTargetElementsSuccess,
-    (state, { elements }) => ({
-      ...state,
-      moveToken: {
-        ...state.moveToken,
-        targetElements: elements,
-        targetElementsStatus: 'succeeded' as const,
-      },
-    })
-  ),
+  on(ProcessInstanceDetailActions.loadMovableTargetElementsSuccess, (state, { elements }) => ({
+    ...state,
+    moveToken: {
+      ...state.moveToken,
+      targetElements: elements,
+      targetElementsStatus: 'succeeded' as const,
+    },
+  })),
 
-  on(
-    ProcessInstanceDetailActions.loadMovableTargetElementsFailure,
-    (state, { error }) => ({
-      ...state,
-      moveToken: {
-        ...state.moveToken,
-        targetElementsStatus: 'failed' as const,
-        targetElementsError: error,
-      },
-    })
-  ),
+  on(ProcessInstanceDetailActions.loadMovableTargetElementsFailure, (state, { error }) => ({
+    ...state,
+    moveToken: {
+      ...state.moveToken,
+      targetElementsStatus: 'failed' as const,
+      targetElementsError: error,
+    },
+  })),
 
   on(ProcessInstanceDetailActions.moveToken, (state) => ({
     ...state,
@@ -447,5 +422,40 @@ export const processInstanceDetailReducer = createReducer(
   // ==========================================================================
   on(ProcessInstanceDetailActions.reset, () => ({
     ...initialProcessInstanceDetailState,
-  }))
+  })),
+
+  // ==========================================================================
+  // Element History (dùng cho Inspector)
+  // ==========================================================================
+  on(ProcessInstanceDetailActions.loadElementHistory, (state) => ({
+    ...state,
+    elementHistory: {
+      ...state.elementHistory,
+      status: 'loading' as const,
+      error: null,
+    },
+  })),
+
+  on(ProcessInstanceDetailActions.loadElementHistorySuccess, (state, { elements }) => ({
+    ...state,
+    elementHistory: {
+      status: 'succeeded' as const,
+      elements,
+      error: null,
+    },
+  })),
+
+  on(ProcessInstanceDetailActions.loadElementHistoryFailure, (state, { error }) => ({
+    ...state,
+    elementHistory: {
+      ...state.elementHistory,
+      status: 'failed' as const,
+      error,
+    },
+  })),
+
+  on(ProcessInstanceDetailActions.selectDiagramElement, (state, { elementId }) => ({
+    ...state,
+    selectedElementId: elementId,
+  })),
 );

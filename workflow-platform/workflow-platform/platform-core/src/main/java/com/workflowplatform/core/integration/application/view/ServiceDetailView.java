@@ -5,13 +5,14 @@ import java.util.List;
 public record ServiceDetailView(
         ServiceView service,
         List<ServiceCredentialView> credentials,
-        List<ServiceProcessPermissionView> processPermissions,
-        List<ServiceTopicPermissionView> topicPermissions,
-        List<ServiceHealthCheckView> recentHealthChecks) {
+        List<ServiceProcessParticipationView> processParticipations,
+        List<OrphanServiceTopicPermissionView> orphanTopicPermissions,
+        List<ServiceHealthCheckView> recentHealthChecks
+) {
     public ServiceDetailView {
         credentials = credentials == null ? List.of() : List.copyOf(credentials);
-        processPermissions = processPermissions == null ? List.of() : List.copyOf(processPermissions);
-        topicPermissions = topicPermissions == null ? List.of() : List.copyOf(topicPermissions);
+        processParticipations = processParticipations == null ? List.of() : List.copyOf(processParticipations);
+        orphanTopicPermissions = orphanTopicPermissions == null ? List.of() : List.copyOf(orphanTopicPermissions);
         recentHealthChecks = recentHealthChecks == null ? List.of() : List.copyOf(recentHealthChecks);
     }
 }

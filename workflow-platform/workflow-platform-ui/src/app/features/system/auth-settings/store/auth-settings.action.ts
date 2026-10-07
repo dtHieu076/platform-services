@@ -1,5 +1,6 @@
 import { ApplicationError } from '../../../../core/http/http-error.util';
-﻿import { createActionGroup, emptyProps, props } from "@ngrx/store"; import { SsoConfigRequest, SsoTestConnectionResponse } from '../../../auth/models/index';
+﻿import { createActionGroup, emptyProps, props } from '@ngrx/store';
+ import { SsoConfigRequest, SsoTestConnectionResponse } from '../../../audit/auth/models/index';
 
 export const AuthSettingsActions = createActionGroup({
   source: "AuthSettings",

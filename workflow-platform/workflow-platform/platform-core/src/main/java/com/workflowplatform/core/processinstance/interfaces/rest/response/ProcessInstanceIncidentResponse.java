@@ -1,3 +1,11 @@
 package com.workflowplatform.core.processinstance.interfaces.rest.response;
 
-public record ProcessInstanceIncidentResponse(java.util.UUID incidentId, String errorType, String errorMessage, String status, java.time.Instant createdAt) {}
+import java.time.Instant;
+import java.util.UUID;
+
+public record ProcessInstanceIncidentResponse(
+    UUID incidentId,
+    String incidentType,
+    String incidentMessage,
+    String status,
+    Instant createdAt) {}

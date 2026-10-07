@@ -8,5 +8,11 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class ZeebeExportWorkerConfig {
-    @Bean ZeebeExportRecordWorker zeebeExportRecordWorker(ZeebeExportQueuePort queue, ProcessZeebeExportedRecordUseCase processor) { return new ZeebeExportRecordWorker(queue, processor); }
+
+  @Bean(initMethod = "start", destroyMethod = "stop")
+  ZeebeExportRecordWorker zeebeExportRecordWorker(
+      ZeebeExportQueuePort queue, ProcessZeebeExportedRecordUseCase processor) {
+
+    return new ZeebeExportRecordWorker(queue, processor);
+  }
 }

@@ -1,8 +1,5 @@
 ﻿import { createReducer, on } from '@ngrx/store';
-import {
-  ProcessInstanceListState,
-  initialProcessInstanceListState,
-} from '../types/process-instance-list.state';
+import { ProcessInstanceListState, initialProcessInstanceListState } from '../types/process-instance-list.state';
 import { ProcessInstanceListActions } from './process-instance-list.action';
 
 export const processInstanceListReducer = createReducer(
@@ -33,7 +30,7 @@ export const processInstanceListReducer = createReducer(
       pagination: pagination,
       error: null,
     },
-  })), 
+  })),
 
   on(ProcessInstanceListActions.loadListFailure, (state, { error }) => ({
     ...state,
@@ -85,29 +82,23 @@ export const processInstanceListReducer = createReducer(
     },
   })),
 
-  on(
-    ProcessInstanceListActions.loadActiveProcessDefinitionsSuccess,
-    (state, { items }) => ({
-      ...state,
-      lookup: {
-        ...state.lookup,
-        processDefinitions: items,
-        processDefinitionsStatus: 'succeeded' as const,
-      },
-    })
-  ),
+  on(ProcessInstanceListActions.loadActiveProcessDefinitionsSuccess, (state, { items }) => ({
+    ...state,
+    lookup: {
+      ...state.lookup,
+      processDefinitions: items,
+      processDefinitionsStatus: 'succeeded' as const,
+    },
+  })),
 
-  on(
-    ProcessInstanceListActions.loadActiveProcessDefinitionsFailure,
-    (state, { error }) => ({
-      ...state,
-      lookup: {
-        ...state.lookup,
-        processDefinitionsStatus: 'failed' as const,
-        processDefinitionsError: error,
-      },
-    })
-  ),
+  on(ProcessInstanceListActions.loadActiveProcessDefinitionsFailure, (state, { error }) => ({
+    ...state,
+    lookup: {
+      ...state.lookup,
+      processDefinitionsStatus: 'failed' as const,
+      processDefinitionsError: error,
+    },
+  })),
 
   // ==========================================================================
   // Lookup: Active Services
@@ -138,48 +129,6 @@ export const processInstanceListReducer = createReducer(
       servicesError: error,
     },
   })),
-
-  // ==========================================================================
-  // Lookup: Check Process Key Exists
-  // ==========================================================================
-  on(
-    ProcessInstanceListActions.checkProcessKeyExists,
-    (state, { processKey }) => ({
-      ...state,
-      lookup: {
-        ...state.lookup,
-        processKeyExistsCheckingKey: processKey,
-        processKeyExistsError: null,
-      },
-    })
-  ),
-
-  on(
-    ProcessInstanceListActions.checkProcessKeyExistsSuccess,
-    (state, { processKey, exists }) => ({
-      ...state,
-      lookup: {
-        ...state.lookup,
-        processKeyExistsCheckingKey: null,
-        processKeyExistsCache: {
-          ...state.lookup.processKeyExistsCache,
-          exists,
-        },
-      },
-    })
-  ),
-
-  on(
-    ProcessInstanceListActions.checkProcessKeyExistsFailure,
-    (state, { error }) => ({
-      ...state,
-      lookup: {
-        ...state.lookup,
-        processKeyExistsCheckingKey: null,
-        processKeyExistsError: error,
-      },
-    })
-  ),
 
   // ==========================================================================
   // US-011: Start Instance
@@ -215,7 +164,7 @@ export const processInstanceListReducer = createReducer(
       ...state.startInstance,
       actionStatus: 'succeeded' as const,
       modalOpen: false,
-      lastCreatedInstanceId: response.instanceId ?? null,
+      lastCreatedInstanceId: response.id ?? null,
     },
   })),
 
@@ -263,29 +212,23 @@ export const processInstanceListReducer = createReducer(
     },
   })),
 
-  on(
-    ProcessInstanceListActions.previewBulkTerminateMatchCountSuccess,
-    (state, { matchedCount }) => ({
-      ...state,
-      bulkTerminate: {
-        ...state.bulkTerminate,
-        previewStatus: 'succeeded' as const,
-        previewMatchedCount: matchedCount,
-      },
-    })
-  ),
+  on(ProcessInstanceListActions.previewBulkTerminateMatchCountSuccess, (state, { matchedCount }) => ({
+    ...state,
+    bulkTerminate: {
+      ...state.bulkTerminate,
+      previewStatus: 'succeeded' as const,
+      previewMatchedCount: matchedCount,
+    },
+  })),
 
-  on(
-    ProcessInstanceListActions.previewBulkTerminateMatchCountFailure,
-    (state, { error }) => ({
-      ...state,
-      bulkTerminate: {
-        ...state.bulkTerminate,
-        previewStatus: 'failed' as const,
-        previewError: error,
-      },
-    })
-  ),
+  on(ProcessInstanceListActions.previewBulkTerminateMatchCountFailure, (state, { error }) => ({
+    ...state,
+    bulkTerminate: {
+      ...state.bulkTerminate,
+      previewStatus: 'failed' as const,
+      previewError: error,
+    },
+  })),
 
   on(ProcessInstanceListActions.bulkTerminate, (state) => ({
     ...state,
@@ -298,31 +241,25 @@ export const processInstanceListReducer = createReducer(
     },
   })),
 
-  on(
-    ProcessInstanceListActions.bulkTerminateSyncSuccess,
-    (state, { matchedCount, affectedCount, failedCount }) => ({
-      ...state,
-      bulkTerminate: {
-        ...state.bulkTerminate,
-        actionStatus: 'succeeded' as const,
-        syncResult: { matchedCount, affectedCount, failedCount },
-      },
-    })
-  ),
+  on(ProcessInstanceListActions.bulkTerminateSyncSuccess, (state, { matchedCount, affectedCount, failedCount }) => ({
+    ...state,
+    bulkTerminate: {
+      ...state.bulkTerminate,
+      actionStatus: 'succeeded' as const,
+      syncResult: { matchedCount, affectedCount, failedCount },
+    },
+  })),
 
-  on(
-    ProcessInstanceListActions.bulkTerminateAsyncAccepted,
-    (state, { matchedCount, backgroundJobId }) => ({
-      ...state,
-      bulkTerminate: {
-        ...state.bulkTerminate,
-        actionStatus: 'succeeded' as const,
-        modalOpen: false,
-        asyncBackgroundJobId: backgroundJobId,
-        previewMatchedCount: matchedCount,
-      },
-    })
-  ),
+  on(ProcessInstanceListActions.bulkTerminateAsyncAccepted, (state, { matchedCount, backgroundJobId }) => ({
+    ...state,
+    bulkTerminate: {
+      ...state.bulkTerminate,
+      actionStatus: 'succeeded' as const,
+      modalOpen: false,
+      asyncBackgroundJobId: backgroundJobId,
+      previewMatchedCount: matchedCount,
+    },
+  })),
 
   on(ProcessInstanceListActions.bulkTerminateFailure, (state, { error }) => ({
     ...state,
@@ -346,17 +283,14 @@ export const processInstanceListReducer = createReducer(
   // ==========================================================================
   // US-015 MR/S2: Bulk Tracking Modal
   // ==========================================================================
-  on(
-    ProcessInstanceListActions.openBulkTrackingModal,
-    (state, { backgroundJobId }) => ({
-      ...state,
-      bulkTracking: {
-        ...initialProcessInstanceListState.bulkTracking,
-        modalOpen: true,
-        backgroundJobId,
-      },
-    })
-  ),
+  on(ProcessInstanceListActions.openBulkTrackingModal, (state, { backgroundJobId }) => ({
+    ...state,
+    bulkTracking: {
+      ...initialProcessInstanceListState.bulkTracking,
+      modalOpen: true,
+      backgroundJobId,
+    },
+  })),
 
   on(ProcessInstanceListActions.closeBulkTrackingModal, (state) => ({
     ...state,
@@ -379,26 +313,20 @@ export const processInstanceListReducer = createReducer(
 
   on(ProcessInstanceListActions.pollBackgroundJob, (state) => state),
 
-  on(
-    ProcessInstanceListActions.pollBackgroundJobSuccess,
-    (state, payload) => ({
-      ...state,
-      bulkTracking: {
-        ...state.bulkTracking,
-        jobStatus: payload.status,
-        matchedCount: payload.matchedCount,
-        affectedCount: payload.affectedCount,
-        failedCount: payload.failedCount,
-        progress: payload.progress,
-        errorMessage: payload.errorMessage ?? null,
-        pollError: null,
-        polling:
-          payload.status === 'completed' || payload.status === 'failed'
-            ? false
-            : state.bulkTracking.polling,
-      },
-    })
-  ),
+  on(ProcessInstanceListActions.pollBackgroundJobSuccess, (state, payload) => ({
+    ...state,
+    bulkTracking: {
+      ...state.bulkTracking,
+      jobStatus: payload.status,
+      matchedCount: payload.matchedCount,
+      affectedCount: payload.affectedCount,
+      failedCount: payload.failedCount,
+      progress: payload.progress,
+      errorMessage: payload.errorMessage ?? null,
+      pollError: null,
+      polling: payload.status === 'completed' || payload.status === 'failed' ? false : state.bulkTracking.polling,
+    },
+  })),
 
   on(ProcessInstanceListActions.pollBackgroundJobFailure, (state, { error }) => ({
     ...state,
@@ -422,17 +350,14 @@ export const processInstanceListReducer = createReducer(
     },
   })),
 
-  on(
-    ProcessInstanceListActions.downloadBulkJobLogFailure,
-    (state, { error }) => ({
-      ...state,
-      bulkTracking: {
-        ...state.bulkTracking,
-        downloadLogStatus: 'failed' as const,
-        downloadLogError: error,
-      },
-    })
-  ),
+  on(ProcessInstanceListActions.downloadBulkJobLogFailure, (state, { error }) => ({
+    ...state,
+    bulkTracking: {
+      ...state.bulkTracking,
+      downloadLogStatus: 'failed' as const,
+      downloadLogError: error,
+    },
+  })),
 
   // ==========================================================================
   // Export CSV
@@ -442,17 +367,14 @@ export const processInstanceListReducer = createReducer(
     exportCsv: { ...state.exportCsv, status: 'loading' as const, error: null },
   })),
 
-  on(
-    ProcessInstanceListActions.exportListCSVSuccess,
-    (state, { fileName }) => ({
-      ...state,
-      exportCsv: {
-        ...state.exportCsv,
-        status: 'succeeded' as const,
-        lastFileName: fileName,
-      },
-    })
-  ),
+  on(ProcessInstanceListActions.exportListCSVSuccess, (state, { fileName }) => ({
+    ...state,
+    exportCsv: {
+      ...state.exportCsv,
+      status: 'succeeded' as const,
+      lastFileName: fileName,
+    },
+  })),
 
   on(ProcessInstanceListActions.exportListCSVFailure, (state, { error }) => ({
     ...state,
@@ -464,5 +386,5 @@ export const processInstanceListReducer = createReducer(
   // ==========================================================================
   on(ProcessInstanceListActions.reset, () => ({
     ...initialProcessInstanceListState,
-  }))
+  })),
 );

@@ -6,17 +6,16 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** Creates the Zeebe SDK client independently from workflow-engine capability adapters. */
 @Configuration
-@ConditionalOnProperty(
-        name = "workflow.engine.type",
-        havingValue = "zeebe",
-        matchIfMissing = true)
+@ConditionalOnProperty(name = "workflow.engine.type", havingValue = "zeebe", matchIfMissing = true)
 public class ZeebeClientConfiguration {
 
-    @Bean
-    @ConditionalOnMissingBean(ZeebeClient.class)
-    ZeebeClient zeebeClient() {
-        return ZeebeClient.newClientBuilder().build();
-    }
+  @Bean
+  @ConditionalOnMissingBean(ZeebeClient.class)
+  ZeebeClient zeebeClient() {
+    return ZeebeClient.newClientBuilder()
+        .usePlaintext()
+        .maxMessageSize(64 * 1024 * 1024) // 64 MB
+        .build();
+  }
 }

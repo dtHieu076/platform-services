@@ -3,7 +3,7 @@ import { CanActivateFn } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { map } from 'rxjs';
 
-import { AuthActions } from '../../features/auth/store/auth.action';
+import { AuthActions } from '../../features/audit/auth/store/auth.action';
 import { AuthNavigationService } from './auth-navigation.service';
 import { AuthSessionCoordinatorService } from './auth-session-coordinator.service';
 import { UserSessionService } from './user-session.service';

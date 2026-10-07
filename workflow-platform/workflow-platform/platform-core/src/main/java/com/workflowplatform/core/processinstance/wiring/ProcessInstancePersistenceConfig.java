@@ -1,5 +1,10 @@
 package com.workflowplatform.core.processinstance.wiring;
 
+import com.workflowplatform.core.identityaccess.user.infrastructure.persistence.repository.UserSpringDataRepository;
+import com.workflowplatform.core.incident.infrastructure.persistence.repository.IncidentSpringDataRepository;
+import com.workflowplatform.core.integration.infrastructure.persistence.repository.ServiceSpringDataRepository;
+import com.workflowplatform.core.job.infrastructure.persistence.repository.JobSpringDataRepository;
+import com.workflowplatform.core.processdefinition.infrastructure.persistence.repository.ProcessDefinitionSpringDataRepository;
 import com.workflowplatform.core.processinstance.application.port.out.*;
 import com.workflowplatform.core.processinstance.infrastructure.persistence.adapter.*;
 import com.workflowplatform.core.processinstance.infrastructure.persistence.mapper.*;
@@ -8,55 +13,85 @@ import org.springframework.context.annotation.*;
 
 @Configuration
 public class ProcessInstancePersistenceConfig {
-    @Bean
-    ProcessInstanceJpaMapper processInstanceJpaMapper() {
-        return new ProcessInstanceJpaMapper();
-    }
 
-    @Bean
-    ProcessInstanceElementJpaMapper processInstanceElementJpaMapper() {
-        return new ProcessInstanceElementJpaMapper();
-    }
+  // ----------------------------------------------------------------
+  // Mappers
+  // ----------------------------------------------------------------
 
-    @Bean
-    ProcessInstanceVariableJpaMapper processInstanceVariableJpaMapper() {
-        return new ProcessInstanceVariableJpaMapper();
-    }
+  @Bean
+  ProcessInstanceJpaMapper processInstanceJpaMapper() {
+    return new ProcessInstanceJpaMapper();
+  }
 
-    @Bean
-    InstanceTokenMoveJpaMapper instanceTokenMoveJpaMapper() {
-        return new InstanceTokenMoveJpaMapper();
-    }
+  @Bean
+  ProcessInstanceElementJpaMapper processInstanceElementJpaMapper() {
+    return new ProcessInstanceElementJpaMapper();
+  }
 
-    @Bean
-    ProcessInstanceRepositoryPort processInstanceRepositoryPort(ProcessInstanceSpringDataRepository r,
-            ProcessInstanceJpaMapper m) {
-        return new JpaProcessInstanceRepositoryAdapter(r, m);
-    }
+  @Bean
+  ProcessInstanceVariableJpaMapper processInstanceVariableJpaMapper() {
+    return new ProcessInstanceVariableJpaMapper();
+  }
 
-    @Bean
-    ProcessInstanceElementRepositoryPort processInstanceElementRepositoryPort() {
-        return new JpaProcessInstanceElementRepositoryAdapter();
-    }
+  @Bean
+  InstanceTokenMoveJpaMapper instanceTokenMoveJpaMapper() {
+    return new InstanceTokenMoveJpaMapper();
+  }
 
-    @Bean
-    ProcessInstanceVariableRepositoryPort processInstanceVariableRepositoryPort() {
-        return new JpaProcessInstanceVariableRepositoryAdapter();
-    }
+  // ----------------------------------------------------------------
+  // Adapters
+  // ----------------------------------------------------------------
 
-    @Bean
-    InstanceTokenMoveRepositoryPort instanceTokenMoveRepositoryPort() {
-        return new JpaInstanceTokenMoveRepositoryAdapter();
-    }
+  @Bean
+  ProcessInstanceRepositoryPort processInstanceRepositoryPort(
+      ProcessInstanceSpringDataRepository r, ProcessInstanceJpaMapper m) {
+    return new JpaProcessInstanceRepositoryAdapter(r, m);
+  }
 
-    @Bean
-    ProcessInstanceQueryPort processInstanceQueryPort(ProcessInstanceSpringDataRepository r, IncidentQueryPort i,
-            JobQueryPort j) {
-        return new JpaProcessInstanceQueryAdapter(r, i, j);
-    }
+  @Bean
+  ProcessInstanceElementRepositoryPort processInstanceElementRepositoryPort(
+      ProcessInstanceElementSpringDataRepository r, ProcessInstanceElementJpaMapper m) {
+    return new JpaProcessInstanceElementRepositoryAdapter(r, m);
+  }
 
-    @Bean
-    ProcessInstanceHistoryQueryPort processInstanceHistoryQueryPort() {
-        return new JpaProcessInstanceHistoryQueryAdapter();
-    }
+  @Bean
+  ProcessInstanceVariableRepositoryPort processInstanceVariableRepositoryPort(
+      ProcessInstanceVariableSpringDataRepository r, ProcessInstanceVariableJpaMapper m) {
+    return new JpaProcessInstanceVariableRepositoryAdapter(r, m);
+  }
+
+  @Bean
+  InstanceTokenMoveRepositoryPort instanceTokenMoveRepositoryPort() {
+    return new JpaInstanceTokenMoveRepositoryAdapter();
+  }
+
+  // ----------------------------------------------------------------
+  // Query ports
+  // ----------------------------------------------------------------
+
+  @Bean
+  ProcessInstanceQueryPort processInstanceQueryPort(
+      ProcessInstanceSpringDataRepository repo,
+      IncidentQueryPort incidents,
+      JobQueryPort jobs,
+      ProcessDefinitionSpringDataRepository processDefinitions,
+      UserSpringDataRepository users,
+      ServiceSpringDataRepository services,
+      ProcessInstanceElementRepositoryPort elements,
+      ProcessInstanceVariableRepositoryPort variables) {
+    return new JpaProcessInstanceQueryAdapter(
+        repo, incidents, jobs, processDefinitions, users, services, elements, variables);
+  }
+
+  @Bean
+  ProcessInstanceHistoryQueryPort processInstanceHistoryQueryPort(
+      ProcessInstanceSpringDataRepository instances,
+      ProcessInstanceElementSpringDataRepository elements,
+      ProcessInstanceVariableSpringDataRepository variables,
+      JobSpringDataRepository jobs,
+      IncidentSpringDataRepository incidents,
+      ProcessDefinitionSpringDataRepository processDefinitions) {
+    return new JpaProcessInstanceHistoryQueryAdapter(
+        instances, elements, variables, jobs, incidents, processDefinitions);
+  }
 }

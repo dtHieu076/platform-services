@@ -34,7 +34,6 @@
 }
 
 @keyframes pulse {
-
   0%,
   100% {
     opacity: 1;
@@ -962,4 +961,205 @@ code {
   color: var(--color-gray-500);
   background: var(--color-gray-50);
   border-radius: 6px;
+}
+
+.var-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+}
+
+.var-group {
+  border: 1px solid var(--color-gray-200);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.var-group-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  background: var(--color-gray-50);
+  font-size: 12px;
+  color: var(--color-gray-600);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.var-count {
+  background: var(--color-gray-200);
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.jobs-filter {
+  display: flex;
+  gap: 6px;
+
+  .chip {
+    padding: 4px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--color-gray-200);
+    background: white;
+    font-size: 12px;
+    cursor: pointer;
+
+    &.active {
+      background: var(--color-primary);
+      color: white;
+      border-color: var(--color-primary);
+    }
+  }
+}
+
+/* ===== Tab Diagram: layout 2 cột ===== */
+.diagram-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 16px;
+  align-items: start;
+  padding: 16px;
+}
+
+.diagram-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.diagram-inspector {
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 80px);
+  min-width: 0;
+}
+
+@media (max-width: 1024px) {
+  .diagram-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .diagram-inspector {
+    position: static;
+    max-height: none;
+  }
+}
+
+/* Chip active đang được chọn */
+.active-element-chip--selected {
+  background: #dbeafe !important;
+  border-color: #2563eb !important;
+}
+
+/* ==========================================================================
+   Tab Diagram: layout mặc định (không fullscreen)
+   ========================================================================== */
+.diagram-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 16px;
+  align-items: start;
+  padding: 16px;
+
+  /* Bắt buộc: làm reference cho inspector position:absolute khi fullscreen */
+  position: relative;
+}
+
+.diagram-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.diagram-inspector {
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 80px);
+  min-width: 0;
+}
+
+/* ==========================================================================
+   Fullscreen: canvas tràn viền + inspector thành floating panel
+   ========================================================================== */
+.diagram-layout--fullscreen,
+.diagram-layout:fullscreen {
+  /* Tràn toàn viewport */
+  width: 100vw;
+  height: 100vh;
+  padding: 0;
+  box-sizing: border-box;
+  background: #ffffff;
+
+  /* Một cột duy nhất: canvas chiếm hết */
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+  gap: 0;
+  align-items: stretch;
+
+  .diagram-main {
+    height: 100%;
+    min-height: 0;
+    gap: 0;
+    overflow: hidden;
+  }
+
+  /* Bpmn container full height, không padding */
+  .bpmn-container {
+    flex: 1;
+    min-height: 0;
+    padding: 0;
+    border-radius: 0;
+  }
+
+  .bpmn-container app-bpmn-viewer {
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* Inspector: floating ở góc phải, KHÔNG chiếm cột grid */
+  .diagram-inspector {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+
+    /* Kích thước tối đa: 360px rộng, không vượt viewport */
+    width: 360px;
+    max-width: calc(100vw - 32px);
+    max-height: calc(100vh - 32px);
+
+    /* Nổi trên canvas, có shadow rõ */
+    z-index: 50;
+    box-shadow:
+      0 20px 40px rgba(15, 23, 42, 0.18),
+      0 4px 12px rgba(15, 23, 42, 0.08);
+    border-radius: 10px;
+    overflow: hidden;
+    background: #ffffff;
+
+    /* Không cho stretch theo grid nữa */
+    position: absolute !important;
+    top: 16px !important;
+    right: 16px !important;
+    bottom: auto !important;
+    left: auto !important;
+  }
+}
+
+/* ==========================================================================
+   Fullscreen trên mobile/tablet: vẫn cho canvas tràn, inspector float full width
+   ========================================================================== */
+@media (max-width: 768px) {
+  .diagram-layout--fullscreen .diagram-inspector,
+  .diagram-layout:fullscreen .diagram-inspector {
+    left: 16px;
+    right: 16px;
+    width: auto;
+    max-width: none;
+  }
 }

@@ -1,32 +1,50 @@
 ﻿import {
   Component,
+  DestroyRef,
+  HostListener,
+  Injector,
   OnInit,
   OnDestroy,
-  signal,
   computed,
-  inject,
   effect,
-  Injector,
+  inject,
+  signal,
+  viewChild,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
+  AbstractControl,
   FormBuilder,
   FormGroup,
-  Validators,
-  AbstractControl,
-  ValidationErrors,
-  ReactiveFormsModule,
   FormsModule,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
 } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { Subject } from 'rxjs';
 
-import { ProcessInstanceDetailActions } from '../store/process-instance-detail.action';
-import { ProcessInstanceDetailState } from '../types/process-instance-detail.state';
-import { ProcessInstanceDetailTab } from '../store/process-instance-detail.action';
+// ---------------------------------------------------------------------------
+// App imports
+// ---------------------------------------------------------------------------
+import { FEATURE_FLAGS } from '../../../../core/feature-flags/feature-flag.token';
 import { DateRelativePipe } from '../../../../share/pipes/date-relative.pipe';
 import { BpmnViewerComponent } from '../../../../share/ui/bpmn-viewer/bpmn-viewer.component';
+
+import { JobService } from '../../../task/services/job.service';
+
+import { ActiveElement, ElementHistoryItem, VariableItem } from '../../models';
+import { JobResponse } from '../../models/jobResponse';
+
+import { ProcessInstanceDetailActions, ProcessInstanceDetailTab } from '../store/process-instance-detail.action';
+import { ProcessInstanceDetailState } from '../types/process-instance-detail.state';
+
+import { LinkToDiagramService } from '../timeline/link-to-diagram.service';
+import { TimelineComponent } from '../timeline/component/timeline.component';
+
+import { ElementHoverTooltipComponent } from './element-inspector/element-hover-tooltip.component';
+import { ElementInspectorComponent } from './element-inspector/element-inspector.component';
 
 @Component({
   selector: 'app-process-instance-detail',
@@ -38,99 +56,111 @@ import { BpmnViewerComponent } from '../../../../share/ui/bpmn-viewer/bpmn-viewe
     RouterLink,
     DateRelativePipe,
     BpmnViewerComponent,
+    TimelineComponent,
+    ElementInspectorComponent,
+    ElementHoverTooltipComponent,
   ],
   templateUrl: './process-instance-detail.component.html',
   styleUrl: './process-instance-detail.component.scss',
 })
 export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
+  // ==========================================================================
+  // 1. DEPENDENCY INJECTION
+  // ==========================================================================
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly store = inject(
-    Store<{ processInstanceDetail: ProcessInstanceDetailState }>
-  );
+  private readonly store = inject(Store<{ processInstanceDetail: ProcessInstanceDetailState }>);
   private readonly fb = inject(FormBuilder);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
+
+  private readonly flags = inject(FEATURE_FLAGS);
+  private readonly linkToDiagram = inject(LinkToDiagramService);
+  private readonly jobService = inject(JobService);
+
+  /** Tham chiếu viewer để reset viewport khi thoát fullscreen. */
+  private readonly bpmnViewerRef = viewChild(BpmnViewerComponent);
+
+  /** Dùng để hủy subscription không thuộc Angular lifecycle. */
   private readonly destroy$ = new Subject<void>();
 
-  private readonly detailState = this.store.selectSignal(
-    (s) => s.processInstanceDetail
-  );
+  /** Root state slice của trang. */
+  private readonly detailState = this.store.selectSignal((s) => s.processInstanceDetail);
 
   // ==========================================================================
-  // View selectors
+  // 2. LOCAL UI STATE (signals)
+  // ==========================================================================
+  protected readonly instanceId = signal<string>('');
+
+  /** Fullscreen của vùng Diagram (bao gồm cả diagram + inspector). */
+  protected readonly isBpmnFullscreen = signal(false);
+
+  /** Element đang hover trên canvas. */
+  protected readonly hoveredElementId = signal<string | null>(null);
+  protected readonly hoverPosition = signal({ x: 0, y: 0 });
+
+  /** Bộ lọc Jobs (active | history). */
+  protected readonly jobsFilter = signal<'active' | 'history'>('active');
+  protected readonly jobsHistoryStatus = signal<'idle' | 'loading' | 'succeeded' | 'failed'>('idle');
+  protected readonly jobsHistory = signal<JobResponse[]>([]);
+
+  // ==========================================================================
+  // 3. STORE SELECTORS — Load / Detail / Error
   // ==========================================================================
   protected readonly load = computed(() => this.detailState()?.load);
   protected readonly status = computed(() => this.load()?.status || 'idle');
   protected readonly detail = computed(() => this.load()?.detail);
   protected readonly loadError = computed(() => this.load()?.error);
 
-  protected readonly activeTab = computed(
-    () => this.detailState()?.activeTab || 'overview'
-  );
+  protected readonly activeTab = computed(() => this.detailState()?.activeTab || 'overview');
 
-  // Suspend/Resume
-  protected readonly suspendResumeUi = computed(
-    () => this.detailState()?.suspendResume
-  );
-  protected readonly suspendResumeStatus = computed(
-    () => this.suspendResumeUi()?.actionStatus || 'idle'
-  );
-  protected readonly suspendResumeError = computed(
-    () => this.suspendResumeUi()?.actionError
-  );
+  // ==========================================================================
+  // 4. STORE SELECTORS — Feature flags
+  // ==========================================================================
+  protected readonly timelineEnabled = this.flags.timelineEnabled;
 
-  // Terminate
+  // ==========================================================================
+  // 5. STORE SELECTORS — Suspend / Resume
+  // ==========================================================================
+  protected readonly suspendResumeUi = computed(() => this.detailState()?.suspendResume);
+  protected readonly suspendResumeStatus = computed(() => this.suspendResumeUi()?.actionStatus || 'idle');
+  protected readonly suspendResumeError = computed(() => this.suspendResumeUi()?.actionError);
+
+  // ==========================================================================
+  // 6. STORE SELECTORS — Terminate
+  // ==========================================================================
   protected readonly terminateUi = computed(() => this.detailState()?.terminate);
-  protected readonly showTerminateModal = computed(
-    () => !!this.terminateUi()?.modalOpen
-  );
-  protected readonly terminateStatus = computed(
-    () => this.terminateUi()?.actionStatus || 'idle'
-  );
-  protected readonly terminateError = computed(
-    () => this.terminateUi()?.actionError
-  );
+  protected readonly showTerminateModal = computed(() => !!this.terminateUi()?.modalOpen);
+  protected readonly terminateStatus = computed(() => this.terminateUi()?.actionStatus || 'idle');
+  protected readonly terminateError = computed(() => this.terminateUi()?.actionError);
 
-  // Update Variable
-  protected readonly updateVarUi = computed(
-    () => this.detailState()?.updateVariable
-  );
-  protected readonly showUpdateVarModal = computed(
-    () => !!this.updateVarUi()?.modalOpen
-  );
-  protected readonly updateVarStatus = computed(
-    () => this.updateVarUi()?.actionStatus || 'idle'
-  );
-  protected readonly updateVarError = computed(
-    () => this.updateVarUi()?.actionError
-  );
+  // ==========================================================================
+  // 7. STORE SELECTORS — Update Variable
+  // ==========================================================================
+  protected readonly updateVarUi = computed(() => this.detailState()?.updateVariable);
+  protected readonly showUpdateVarModal = computed(() => !!this.updateVarUi()?.modalOpen);
+  protected readonly updateVarStatus = computed(() => this.updateVarUi()?.actionStatus || 'idle');
+  protected readonly updateVarError = computed(() => this.updateVarUi()?.actionError);
 
-  // Move Token
+  // ==========================================================================
+  // 8. STORE SELECTORS — Move Token
+  // ==========================================================================
   protected readonly moveTokenUi = computed(() => this.detailState()?.moveToken);
-  protected readonly showMoveTokenModal = computed(
-    () => !!this.moveTokenUi()?.modalOpen
-  );
-  protected readonly moveTokenStatus = computed(
-    () => this.moveTokenUi()?.actionStatus || 'idle'
-  );
-  protected readonly moveTokenError = computed(
-    () => this.moveTokenUi()?.actionError
-  );
-  protected readonly targetElements = computed(
-    () => this.moveTokenUi()?.targetElements ?? []
-  );
-  protected readonly targetElementsStatus = computed(
-    () => this.moveTokenUi()?.targetElementsStatus ?? 'idle'
-  );
+  protected readonly showMoveTokenModal = computed(() => !!this.moveTokenUi()?.modalOpen);
+  protected readonly moveTokenStatus = computed(() => this.moveTokenUi()?.actionStatus || 'idle');
+  protected readonly moveTokenError = computed(() => this.moveTokenUi()?.actionError);
+  protected readonly targetElements = computed(() => this.moveTokenUi()?.targetElements ?? []);
+  protected readonly targetElementsStatus = computed(() => this.moveTokenUi()?.targetElementsStatus ?? 'idle');
 
-  // BPMN
+  // ==========================================================================
+  // 9. STORE SELECTORS — BPMN Diagram
+  // ==========================================================================
   protected readonly bpmnUi = computed(() => this.detailState()?.bpmn);
-  protected readonly bpmnStatus = computed(
-    () => this.bpmnUi()?.status || 'idle'
-  );
+  protected readonly bpmnStatus = computed(() => this.bpmnUi()?.status || 'idle');
   protected readonly bpmnXml = computed(() => this.bpmnUi()?.xml);
   protected readonly bpmnError = computed(() => this.bpmnUi()?.error);
 
+  /** XML dạng string để render trong <details> fallback. */
   protected readonly bpmnXmlAsString = computed<string>(() => {
     const raw = this.bpmnXml();
     if (!raw) return '';
@@ -138,48 +168,50 @@ export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
     return '[Không thể hiển thị: định dạng không phải string]';
   });
 
-  // Danh sách ID các phần tử đang active để truyền vào <app-bpmn-viewer [activeElementIds]="...">
+  /** Danh sách element ID đang active → truyền vào BpmnViewer để highlight. */
   protected readonly activeElementIds = computed<string[]>(() => {
     const d = this.detail();
     if (!d) return [];
-    const list =
-      (d as any).activeElements ?? (d as any).active_elements ?? [];
-    return list
-      .map((el: any) => el?.elementId ?? el?.element_id)
-      .filter((id: any): id is string => !!id);
+    const list = (d as any).activeElements ?? (d as any).active_elements ?? [];
+    return list.map((el: any) => el?.elementId ?? el?.element_id).filter((id: any): id is string => !!id);
   });
 
-  // Summary polling
-  protected readonly pollingUi = computed(
-    () => this.detailState()?.summaryPolling
-  );
+  // ==========================================================================
+  // 10. STORE SELECTORS — Element History / Inspector
+  // ==========================================================================
+  protected readonly elementHistoryStatus = computed(() => this.detailState()?.elementHistory?.status ?? 'idle');
+
+  protected readonly selectedElementId = computed(() => this.detailState()?.selectedElementId ?? null);
+
+  protected readonly selectedElementDetail = computed<ElementHistoryItem | null>(() => {
+    const id = this.selectedElementId();
+    if (!id) return null;
+    return this.detailState()?.elementHistory?.elements?.find((el: ElementHistoryItem) => el.elementId === id) ?? null;
+  });
+
+  protected readonly hoveredElement = computed(() => {
+    const id = this.hoveredElementId();
+    if (!id) return null;
+    return this.detailState()?.elementHistory?.elements?.find((el: ElementHistoryItem) => el.elementId === id) ?? null;
+  });
+
+  // ==========================================================================
+  // 11. STORE SELECTORS — Summary polling
+  // ==========================================================================
+  protected readonly pollingUi = computed(() => this.detailState()?.summaryPolling);
   protected readonly isPolling = computed(() => !!this.pollingUi()?.polling);
   protected readonly lastSummary = computed(() => this.pollingUi()?.lastSummary);
 
   // ==========================================================================
-  // Local state
-  // ==========================================================================
-  protected readonly instanceId = signal<string>('');
-
-  // ==========================================================================
-  // Forms
+  // 12. FORMS
   // ==========================================================================
   protected readonly terminateForm: FormGroup;
   protected readonly updateVarForm: FormGroup;
   protected readonly moveTokenForm: FormGroup;
 
   // ==========================================================================
-  // Tab visibility handler
+  // 13. CONSTRUCTOR — init forms + register reactive effects
   // ==========================================================================
-  private readonly onVisibilityChange = () => {
-    if (typeof document === 'undefined') return;
-    this.store.dispatch(
-      ProcessInstanceDetailActions.tabVisibilityChanged({
-        hidden: document.hidden,
-      })
-    );
-  };
-
   constructor() {
     this.terminateForm = this.fb.group({
       reason: ['', [Validators.required, Validators.minLength(10)]],
@@ -208,7 +240,13 @@ export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
       confirmedInstanceId: ['', Validators.required],
     });
 
-    // Reactive prefill khi mở modal Update Variable
+    this.registerModalPrefillEffects();
+    this.registerTimelineLinkEffect();
+  }
+
+  /** Effect khởi tạo giá trị form mỗi khi mở modal tương ứng. */
+  private registerModalPrefillEffects(): void {
+    // Update Variable
     effect(() => {
       const ui = this.updateVarUi();
       if (ui?.modalOpen) {
@@ -222,12 +260,12 @@ export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
             confirmedInstanceId: '',
             variableType: ui.prefillVariableType,
           },
-          { emitEvent: false }
+          { emitEvent: false },
         );
       }
     });
 
-    // Reactive prefill khi mở modal Move Token
+    // Move Token
     effect(() => {
       const ui = this.moveTokenUi();
       if (ui?.modalOpen) {
@@ -241,12 +279,12 @@ export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
             confirmChecked: false,
             confirmedInstanceId: '',
           },
-          { emitEvent: false }
+          { emitEvent: false },
         );
       }
     });
 
-    // Reactive reset form Terminate khi mở modal
+    // Terminate
     effect(() => {
       if (this.terminateUi()?.modalOpen) {
         this.terminateForm.reset({
@@ -259,8 +297,25 @@ export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Effect lắng nghe yêu cầu highlight element từ Timeline → chuyển sang tab Diagram. */
+  private registerTimelineLinkEffect(): void {
+    effect(
+      () => {
+        const key = this.linkToDiagram.consume();
+        if (key != null) {
+          this.setActiveTab('diagram');
+          const el = this.detail()?.activeElements?.find((e: ActiveElement) => e.elementInstanceKey === key);
+          if (el?.elementId) {
+            this.store.dispatch(ProcessInstanceDetailActions.selectDiagramElement({ elementId: el.elementId }));
+          }
+        }
+      },
+      { allowSignalWrites: true },
+    );
+  }
+
   // ==========================================================================
-  // Lifecycle
+  // 14. LIFECYCLE
   // ==========================================================================
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id') || '';
@@ -271,11 +326,12 @@ export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
         id,
         includeVariables: true,
         includeActiveElements: true,
-      })
+      }),
     );
 
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', this.onVisibilityChange);
+      document.addEventListener('fullscreenchange', this.onDocFullscreenChange);
     }
   }
 
@@ -285,6 +341,7 @@ export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
 
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.onVisibilityChange);
+      document.removeEventListener('fullscreenchange', this.onDocFullscreenChange);
     }
 
     this.store.dispatch(ProcessInstanceDetailActions.stopSummaryPolling());
@@ -292,7 +349,82 @@ export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
   }
 
   // ==========================================================================
-  // Load / Retry
+  // 15. GLOBAL DOCUMENT LISTENERS
+  // ==========================================================================
+  private readonly onVisibilityChange = (): void => {
+    if (typeof document === 'undefined') return;
+    this.store.dispatch(
+      ProcessInstanceDetailActions.tabVisibilityChanged({
+        hidden: document.hidden,
+      }),
+    );
+  };
+
+  /**
+   * Lắng nghe sự kiện fullscreen của browser để:
+   *  - Cập nhật signal `isBpmnFullscreen` cho template.
+   *  - Reset viewport BPMN khi vừa thoát fullscreen (kích thước container thay đổi).
+   */
+  private readonly onDocFullscreenChange = (): void => {
+    const isFs = !!document.fullscreenElement;
+    const wasFs = this.isBpmnFullscreen();
+    this.isBpmnFullscreen.set(isFs);
+
+    if (wasFs && !isFs) {
+      // Chờ 2 frame để DOM ổn định sau khi thoát fullscreen.
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          this.bpmnViewerRef()?.resetViewport();
+        });
+      });
+    }
+  };
+
+  /** Nhấn ESC để thoát fullscreen (an toàn khi CDK Dialog không capture được). */
+  @HostListener('document:keydown.escape')
+  protected onEscapeFullscreen(): void {
+    if (typeof document === 'undefined') return;
+    if (this.isBpmnFullscreen() && document.fullscreenElement) {
+      void document.exitFullscreen();
+    }
+  }
+
+  // ==========================================================================
+  // 16. FULLSCREEN — Diagram (bao gồm cả inspector)
+  // ==========================================================================
+
+  /**
+   * Bật / tắt fullscreen cho vùng `.diagram-layout`.
+   *
+   * Lý do request fullscreen trên `.diagram-layout` (thay vì trên element BPMN):
+   * Fullscreen API chỉ hiển thị subtree của element được request. Nếu chỉ
+   * request trên `app-bpmn-viewer`, thì `app-element-inspector` (sibling nằm
+   * ngoài subtree) sẽ bị ẩn → mất panel "Chi tiết node".
+   */
+  protected async toggleDiagramFullscreen(): Promise<void> {
+    if (typeof document === 'undefined') return;
+
+    const layoutEl = document.querySelector<HTMLElement>('.diagram-layout');
+    if (!layoutEl) return;
+
+    try {
+      if (document.fullscreenElement === layoutEl) {
+        await document.exitFullscreen();
+        return;
+      }
+
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      }
+
+      await layoutEl.requestFullscreen({ navigationUI: 'hide' });
+    } catch (err) {
+      console.error('Không thể bật/tắt toàn màn hình diagram', err);
+    }
+  }
+
+  // ==========================================================================
+  // 17. LOAD / RETRY
   // ==========================================================================
   protected onRetry(): void {
     this.store.dispatch(ProcessInstanceDetailActions.retryLoadDetail());
@@ -303,29 +435,25 @@ export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
   }
 
   // ==========================================================================
-  // Tab navigation
+  // 18. TAB NAVIGATION
   // ==========================================================================
   protected setActiveTab(tab: ProcessInstanceDetailTab): void {
     this.store.dispatch(ProcessInstanceDetailActions.setActiveTab({ tab }));
   }
 
   // ==========================================================================
-  // US-014: Suspend / Resume
+  // 19. SUSPEND / RESUME  (US-014)
   // ==========================================================================
   protected onSuspend(): void {
-    this.store.dispatch(
-      ProcessInstanceDetailActions.suspend({ id: this.instanceId() })
-    );
+    this.store.dispatch(ProcessInstanceDetailActions.suspend({ id: this.instanceId() }));
   }
 
   protected onResume(): void {
-    this.store.dispatch(
-      ProcessInstanceDetailActions.resume({ id: this.instanceId() })
-    );
+    this.store.dispatch(ProcessInstanceDetailActions.resume({ id: this.instanceId() }));
   }
 
   // ==========================================================================
-  // US-015: Terminate
+  // 20. TERMINATE  (US-015)
   // ==========================================================================
   protected openTerminateModal(): void {
     this.store.dispatch(ProcessInstanceDetailActions.openTerminateModal());
@@ -351,24 +479,20 @@ export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
         reason: v.reason,
         notifyActiveWorkers: v.notifyActiveWorkers,
         confirmedInstanceId: v.confirmedInstanceId,
-      })
+      }),
     );
   }
 
   // ==========================================================================
-  // US-017: Update Variable
+  // 21. UPDATE VARIABLE  (US-017)
   // ==========================================================================
-  protected openUpdateVarModal(
-    variableName?: string,
-    scopeElementInstanceKey?: number,
-    variableType?: string
-  ): void {
+  protected openUpdateVarModal(variableName?: string, scopeElementInstanceKey?: number, variableType?: string): void {
     this.store.dispatch(
       ProcessInstanceDetailActions.openUpdateVariableModal({
         variableName,
         scopeElementInstanceKey,
         variableType,
-      })
+      }),
     );
   }
 
@@ -403,24 +527,20 @@ export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
         confirm: true,
         confirmedInstanceId: v.confirmedInstanceId,
         variableType: v.variableType || undefined,
-      })
+      }),
     );
   }
 
   // ==========================================================================
-  // US-018: Move Token
+  // 22. MOVE TOKEN  (US-018)
   // ==========================================================================
-  protected openMoveTokenModal(
-    fromElementInstanceKey: number,
-    fromElementId: string,
-    toElementId?: string
-  ): void {
+  protected openMoveTokenModal(fromElementInstanceKey: number, fromElementId: string, toElementId?: string): void {
     this.store.dispatch(
       ProcessInstanceDetailActions.openMoveTokenModal({
         fromElementInstanceKey,
         fromElementId,
         toElementId,
-      })
+      }),
     );
   }
 
@@ -448,21 +568,71 @@ export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
         reason: v.reason,
         confirm: true,
         confirmedInstanceId: v.confirmedInstanceId,
-      })
+      }),
     );
   }
 
   // ==========================================================================
-  // US-019 MR: BPMN Diagram
+  // 23. DIAGRAM / BPMN / INSPECTOR  (US-019 MR)
   // ==========================================================================
   protected onSelectBpmnElement(elementId: string, elementName?: string): void {
-    this.store.dispatch(
-      ProcessInstanceDetailActions.selectBPMNElement({ elementId, elementName })
-    );
+    this.store.dispatch(ProcessInstanceDetailActions.selectBPMNElement({ elementId, elementName }));
+  }
+
+  protected onBpmnElementClick(elementId: string): void {
+    this.store.dispatch(ProcessInstanceDetailActions.selectDiagramElement({ elementId }));
+  }
+
+  protected onCloseInspector(): void {
+    this.store.dispatch(ProcessInstanceDetailActions.selectDiagramElement({ elementId: null }));
+  }
+
+  protected onViewInTimeline(): void {
+    if (!this.selectedElementId()) return;
+    this.setActiveTab('timeline');
+    // (tuỳ chọn) có thể dispatch thêm action scroll tới row tương ứng trong Timeline.
+  }
+
+  protected onElementHover(event: { elementId: string; x: number; y: number } | null): void {
+    if (!event) {
+      this.hoveredElementId.set(null);
+      return;
+    }
+    this.hoveredElementId.set(event.elementId);
+    this.hoverPosition.set({ x: event.x, y: event.y });
   }
 
   // ==========================================================================
-  // Guards for action bar visibility (BR-013)
+  // 24. JOBS FILTER  (tab Jobs)
+  // ==========================================================================
+  protected onJobsFilterChange(filter: 'active' | 'history'): void {
+    this.jobsFilter.set(filter);
+    if (filter === 'active') return;
+
+    const id = this.instanceId();
+    if (!id) return;
+
+    this.jobsHistoryStatus.set('loading');
+    this.jobService
+      .list({
+        processInstanceId: id,
+        status: ['completed', 'failed', 'cancelled'],
+        page: 1,
+        pageSize: 100,
+      })
+      .subscribe({
+        next: (res) => {
+          this.jobsHistory.set(res.data ?? []);
+          this.jobsHistoryStatus.set('succeeded');
+        },
+        error: () => {
+          this.jobsHistoryStatus.set('failed');
+        },
+      });
+  }
+
+  // ==========================================================================
+  // 25. GUARDS FOR ACTION BAR VISIBILITY  (BR-013)
   // ==========================================================================
   protected canSuspend(): boolean {
     return this.detail()?.status === 'running';
@@ -487,11 +657,9 @@ export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
   }
 
   // ==========================================================================
-  // Helpers
+  // 26. HELPERS — display formatting
   // ==========================================================================
-  protected statusVariant(
-    status: string
-  ): 'success' | 'warning' | 'danger' | 'info' | 'neutral' {
+  protected statusVariant(status: string): 'success' | 'warning' | 'danger' | 'info' | 'neutral' {
     switch (status) {
       case 'running':
         return 'success';
@@ -530,15 +698,37 @@ export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
     return String(value);
   }
 
-  // Tương thích với định dạng snake_case lẫn camelCase
+  // Tương thích với định dạng snake_case lẫn camelCase.
   protected isElementActive(elementId: string): boolean {
     const d: any = this.detail();
     const activeElements = d?.active_elements || d?.activeElements;
-    return !!activeElements?.some(
-      (el: any) => (el.element_id || el.elementId) === elementId
-    );
+    return !!activeElements?.some((el: any) => (el.element_id || el.elementId) === elementId);
   }
 
+  /**
+   * Nhóm biến theo scope element instance.
+   * Biến không có scope (instance-level) gom vào group scopeKey = null.
+   */
+  protected groupVariablesByScope(): Array<{
+    scopeKey: number | null;
+    variables: VariableItem[];
+  }> {
+    const vars = this.detail()?.variables ?? [];
+    const groups = new Map<number | null, VariableItem[]>();
+    for (const v of vars) {
+      const key = v.scopeElementInstanceKey ?? null;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(v);
+    }
+    return Array.from(groups.entries()).map(([scopeKey, variables]) => ({
+      scopeKey,
+      variables,
+    }));
+  }
+
+  // ==========================================================================
+  // 27. VALIDATORS
+  // ==========================================================================
   private jsonValidator(control: AbstractControl): ValidationErrors | null {
     if (!control.value) return null;
     try {

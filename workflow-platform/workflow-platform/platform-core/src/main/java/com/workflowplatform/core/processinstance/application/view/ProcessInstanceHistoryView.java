@@ -1,3 +1,26 @@
 package com.workflowplatform.core.processinstance.application.view;
 
-public record ProcessInstanceHistoryView(java.util.UUID instanceId, String processKey, String businessKey, java.time.Instant startTime, java.time.Instant endTime, String status, java.util.List<ProcessInstanceElementView> elementHistory, java.util.List<ProcessInstanceVariableView> variableHistory, java.util.List<ProcessInstanceIncidentView> incidentHistory, java.util.List<String> adminActions) {}
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+public record ProcessInstanceHistoryView(
+    UUID instanceId,
+    String processKey,
+    String businessKey,
+    Instant startTime,
+    Instant endTime,
+    String status,
+    List<ElementHistoryView> elementHistory,
+    List<VariableHistoryView> variableHistory,
+    List<IncidentHistoryView> incidentHistory,
+    List<AdminActionItemView> adminActions,
+    boolean truncated) {
+
+  public ProcessInstanceHistoryView {
+    elementHistory = elementHistory == null ? List.of() : List.copyOf(elementHistory);
+    variableHistory = variableHistory == null ? List.of() : List.copyOf(variableHistory);
+    incidentHistory = incidentHistory == null ? List.of() : List.copyOf(incidentHistory);
+    adminActions = adminActions == null ? List.of() : List.copyOf(adminActions);
+  }
+}

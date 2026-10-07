@@ -1,6 +1,6 @@
 import { selectProcessDefinitionDetailState } from '../store/process-definition-detail.reducer';
 
-﻿import { Component, OnInit, OnDestroy, signal, computed, inject, effect } from '@angular/core';
+import { Component, OnInit, OnDestroy, signal, computed, inject, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -11,7 +11,7 @@ import { ProcessDefinitionDetailActions } from '../store/process-definition-deta
 import { SharedCacheService } from '../../../../core/cache/shared-cache.service';
 import { ConfirmDialogService } from '../../../../share/ui/confirm-dialog/confirm-dialog.service';
 import { BpmnViewerComponent } from '../../../../share/ui/bpmn-viewer/bpmn-viewer.component';
-import { ProcessDefinitionVersionResponse } from '../../models';
+import { ProcessDefinitionVersionResponse, ProcessDefinitionVersionSummaryResponse } from '../../models';
 import { ToastService } from '../../../../share/ui/toast/toast.service';
 import { BackgroundJobProgressModalComponent } from '../../../background-job/public-api';
 import { ClickOutsideDirective } from '../../../../share/directives/click-outside.directive';
@@ -30,8 +30,14 @@ import { PdMetadataModalComponent, PdMetadataSubmit } from '../modals/pd-metadat
 import { PdOwnerModalComponent, PdOwnerSubmit } from '../modals/pd-owner-modal/pd-owner-modal.component';
 import { PdSuspendModalComponent, PdSuspendSubmit } from '../modals/pd-suspend-modal/pd-suspend-modal.component';
 import { PdArchiveModalComponent, PdArchiveSubmit } from '../modals/pd-archive-modal/pd-archive-modal.component';
-import { PdForceArchiveModalComponent, PdForceArchiveSubmit } from '../modals/pd-force-archive-modal/pd-force-archive-modal.component';
-import { PdUnarchiveModalComponent, PdUnarchiveSubmit } from '../modals/pd-unarchive-modal/pd-unarchive-modal.component';
+import {
+  PdForceArchiveModalComponent,
+  PdForceArchiveSubmit,
+} from '../modals/pd-force-archive-modal/pd-force-archive-modal.component';
+import {
+  PdUnarchiveModalComponent,
+  PdUnarchiveSubmit,
+} from '../modals/pd-unarchive-modal/pd-unarchive-modal.component';
 import { PdDiffModalComponent, PdDiffSubmit } from '../modals/pd-diff-modal/pd-diff-modal.component';
 import { PdVersionViewerModalComponent } from '../modals/pd-version-viewer-modal/pd-version-viewer-modal.component';
 import { PdMigrateModalComponent, PdMigrateSubmit } from '../modals/pd-migrate-modal/pd-migrate-modal.component';
@@ -65,10 +71,9 @@ type TabKey = 'versions' | 'topics';
     PdDiffModalComponent,
     PdMigrateModalComponent,
     PdVersionViewerModalComponent,
-
   ],
   templateUrl: './process-definition-detail.component.html',
-  styleUrl: './process-definition-detail.component.scss'
+  styleUrl: './process-definition-detail.component.scss',
 })
 export class ProcessDefinitionDetailComponent implements OnInit, OnDestroy {
   private readonly store = inject(Store);
@@ -117,47 +122,52 @@ export class ProcessDefinitionDetailComponent implements OnInit, OnDestroy {
 
   constructor() {
     // Auto sync forms on state updates
-    effect(() => {
-      const d = this.detail();
-      if (d) {
-        if (this.canvasVersionNumber() === null && d.latestVersion) {
-          this.canvasVersionNumber.set(d.latestVersion);
+    effect(
+      () => {
+        const d = this.detail();
+        if (d) {
+          if (this.canvasVersionNumber() === null && d.latestVersion) {
+            this.canvasVersionNumber.set(d.latestVersion);
+          }
         }
-      }
-    }, { allowSignalWrites: true });
+      },
+      { allowSignalWrites: true },
+    );
 
     // Close modals on write success
-    effect(() => {
-      if (this.actionStatus() === 'succeeded') {
-        this.showMetadataModal.set(false);
-        this.showOwnerModal.set(false);
-        this.showDiffModal.set(false);
-        this.showUnarchiveModal.set(false);
-        this.showSuspendModal.set(false);
-        this.showForceArchiveModal.set(false);
-        this.showArchiveModal.set(false);
-      }
-    }, { allowSignalWrites: true });
+    effect(
+      () => {
+        if (this.actionStatus() === 'succeeded') {
+          this.showMetadataModal.set(false);
+          this.showOwnerModal.set(false);
+          this.showDiffModal.set(false);
+          this.showUnarchiveModal.set(false);
+          this.showSuspendModal.set(false);
+          this.showForceArchiveModal.set(false);
+          this.showArchiveModal.set(false);
+        }
+      },
+      { allowSignalWrites: true },
+    );
 
     // Auto-open BackgroundJobProgress modal upon successful migration result triggers
-    effect(() => {
-      const result = this.migrationResult();
-      if (this.migrationStatus() === 'succeeded' && result?.id) {
-        this.activeJobId.set(result.id);
-        this.showJobProgressModal.set(true);
-        this.showMigrateModal.set(false);
-      }
-    }, { allowSignalWrites: true });
+    effect(
+      () => {
+        const result = this.migrationResult();
+        if (this.migrationStatus() === 'succeeded' && result?.id) {
+          this.activeJobId.set(result.id);
+          this.showJobProgressModal.set(true);
+          this.showMigrateModal.set(false);
+        }
+      },
+      { allowSignalWrites: true },
+    );
   }
 
   ngOnInit(): void {
     this.processId = this.route.snapshot.paramMap.get('id') || '';
     if (this.processId) {
-      this.store.dispatch(ProcessDefinitionDetailActions.loadDetail({
-        id: this.processId,
-        includeBpmn: true,
-        includeVersions: true
-      }));
+      this.store.dispatch(ProcessDefinitionDetailActions.loadDetail({ id: this.processId }));
       this.store.dispatch(ProcessDefinitionDetailActions.loadReferencedTopics({ id: this.processId }));
       this.cache.ensureTeams().subscribe();
     }
@@ -168,22 +178,26 @@ export class ProcessDefinitionDetailComponent implements OnInit, OnDestroy {
   }
 
   // Update canvasVersionNumber to swap directly on the main UI instead of opening a modal
-  protected viewVersionXml(v: ProcessDefinitionVersionResponse): void {
+  protected viewVersionXml(v: { versionNumber: number | undefined }): void {
     if (v.versionNumber == null) return;
     this.canvasVersionNumber.set(v.versionNumber);
     if (!this.versionXmlMap()[v.versionNumber]) {
-      this.store.dispatch(ProcessDefinitionDetailActions.loadVersionXml({
-        id: this.processId,
-        versionNumber: v.versionNumber
-      }));
+      this.store.dispatch(
+        ProcessDefinitionDetailActions.loadVersionXml({
+          id: this.processId,
+          versionNumber: v.versionNumber,
+        }),
+      );
     }
   }
 
   protected async onActivate(): Promise<void> {
-    const ok = await firstValueFrom(this.confirm.confirm({
-      title: this.translate.instant('processDefinition.confirm.activate.title'),
-      message: this.translate.instant('processDefinition.confirm.activate.message')
-    }));
+    const ok = await firstValueFrom(
+      this.confirm.confirm({
+        title: this.translate.instant('processDefinition.confirm.activate.title'),
+        message: this.translate.instant('processDefinition.confirm.activate.message'),
+      }),
+    );
     if (!ok) return;
     this.store.dispatch(ProcessDefinitionDetailActions.activate({ id: this.processId }));
   }
@@ -198,66 +212,82 @@ export class ProcessDefinitionDetailComponent implements OnInit, OnDestroy {
   }
 
   protected onSaveMetadata(payload: PdMetadataSubmit): void {
-    this.store.dispatch(ProcessDefinitionDetailActions.updateMetadata({
-      id: this.processId,
-      request: { description: payload.description, tags: [...payload.tags] },
-    }));
+    this.store.dispatch(
+      ProcessDefinitionDetailActions.updateMetadata({
+        id: this.processId,
+        request: { description: payload.description, tags: [...payload.tags] },
+      }),
+    );
   }
 
   protected onSaveOwner(payload: PdOwnerSubmit): void {
-    this.store.dispatch(ProcessDefinitionDetailActions.changeOwner({
-      id: this.processId,
-      request: { ownerTeamId: payload.ownerTeamId },
-    }));
+    this.store.dispatch(
+      ProcessDefinitionDetailActions.changeOwner({
+        id: this.processId,
+        request: { ownerTeamId: payload.ownerTeamId },
+      }),
+    );
   }
 
   protected onSuspendSubmit(payload: PdSuspendSubmit): void {
-    this.store.dispatch(ProcessDefinitionDetailActions.suspend({
-      id: this.processId,
-      request: {
-        suspendRunningInstances: payload.suspendRunningInstances,
-        reason: payload.reason,
-      },
-    }));
+    this.store.dispatch(
+      ProcessDefinitionDetailActions.suspend({
+        id: this.processId,
+        request: {
+          suspendRunningInstances: payload.suspendRunningInstances,
+          reason: payload.reason,
+        },
+      }),
+    );
   }
 
   protected onArchiveSubmit(payload: PdArchiveSubmit): void {
-    this.store.dispatch(ProcessDefinitionDetailActions.archive({
-      id: this.processId,
-      request: { reason: payload.reason, force: false },
-    }));
+    this.store.dispatch(
+      ProcessDefinitionDetailActions.archive({
+        id: this.processId,
+        request: { reason: payload.reason, force: false },
+      }),
+    );
   }
 
   protected onForceArchiveSubmit(payload: PdForceArchiveSubmit): void {
-    this.store.dispatch(ProcessDefinitionDetailActions.archive({
-      id: this.processId,
-      request: { reason: payload.reason, force: true },
-    }));
+    this.store.dispatch(
+      ProcessDefinitionDetailActions.archive({
+        id: this.processId,
+        request: { reason: payload.reason, force: true },
+      }),
+    );
   }
 
   protected onUnarchiveSubmit(payload: PdUnarchiveSubmit): void {
-    this.store.dispatch(ProcessDefinitionDetailActions.unarchive({
-      id: this.processId,
-      request: payload,
-    }));
+    this.store.dispatch(
+      ProcessDefinitionDetailActions.unarchive({
+        id: this.processId,
+        request: payload,
+      }),
+    );
   }
 
   protected onDiffSubmit(payload: PdDiffSubmit): void {
-    this.store.dispatch(ProcessDefinitionDetailActions.loadDiff({
-      id: this.processId,
-      fromVersion: payload.fromVersion,
-      toVersion: payload.toVersion,
-    }));
+    this.store.dispatch(
+      ProcessDefinitionDetailActions.loadDiff({
+        id: this.processId,
+        fromVersion: payload.fromVersion,
+        toVersion: payload.toVersion,
+      }),
+    );
   }
 
   protected onMigrateSubmit(payload: PdMigrateSubmit): void {
-    this.store.dispatch(ProcessDefinitionDetailActions.migrateInstances({
-      id: this.processId,
-      request: {
-        targetVersion: payload.targetVersion,
-        elementMapping: [],
-      },
-    }));
+    this.store.dispatch(
+      ProcessDefinitionDetailActions.migrateInstances({
+        id: this.processId,
+        request: {
+          targetVersion: payload.targetVersion,
+          elementMapping: [],
+        },
+      }),
+    );
   }
 
   protected onCloseJobProgress(): void {

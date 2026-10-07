@@ -1,19 +1,20 @@
-import { VariableHistoryItem } from './variableHistoryItem';
 import { AdminActionItem } from './adminActionItem';
 import { ElementHistoryItem } from './elementHistoryItem';
 import { IncidentHistoryItem } from './incidentHistoryItem';
+import { VariableHistoryItem } from './variableHistoryItem';
 
+export interface ProcessInstanceHistoryResponse {
+  instanceId: string;
+  processKey: string;
+  businessKey: string | null;
+  startTime: string;
+  endTime: string | null;
+  status: string;
 
-export interface ProcessInstanceHistoryResponse { 
-    instanceId?: string;
-    processKey?: string;
-    businessKey?: string;
-    startTime?: string;
-    endTime?: string;
-    status?: string;
-    elementHistory?: Array<ElementHistoryItem>;
-    variableHistory?: Array<VariableHistoryItem>;
-    incidentHistory?: Array<IncidentHistoryItem>;
-    adminActions?: Array<AdminActionItem>;
+  elementHistory: ElementHistoryItem[];
+  variableHistory: VariableHistoryItem[];
+  incidentHistory: IncidentHistoryItem[];
+  adminActions: AdminActionItem[];
+
+  truncated: boolean;
 }
-
