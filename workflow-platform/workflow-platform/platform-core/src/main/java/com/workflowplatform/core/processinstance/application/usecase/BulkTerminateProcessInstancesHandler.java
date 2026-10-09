@@ -5,9 +5,21 @@ import com.workflowplatform.core.processinstance.application.port.in.BulkTermina
 import com.workflowplatform.core.processinstance.application.port.out.BackgroundJobPort;
 import com.workflowplatform.core.processinstance.application.view.BulkTerminateResultView;
 import com.workflowplatform.core.processinstance.domain.policy.BulkTerminateProcessInstancePolicy;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class BulkTerminateProcessInstancesHandler implements BulkTerminateProcessInstancesUseCase {
- private final BackgroundJobPort jobs; private final BulkTerminateProcessInstancePolicy policy;
- public BulkTerminateProcessInstancesHandler(BackgroundJobPort jobs, BulkTerminateProcessInstancePolicy policy) { this.jobs=jobs; this.policy=policy; }
- public BulkTerminateResultView execute(BulkTerminateProcessInstancesCommand input) { policy.validate(0, Boolean.TRUE.equals(input.confirm()), input.reason()); var jobId=jobs.enqueueBulkTerminate(input.environmentId(), input.reason(), input.actorId()); return new BulkTerminateResultView("async", 0, null, jobId); }
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class BulkTerminateProcessInstancesHandler implements BulkTerminateProcessInstancesUseCase {
+
+  private final BackgroundJobPort jobs;
+  private final BulkTerminateProcessInstancePolicy policy;
+
+  public BulkTerminateResultView execute(BulkTerminateProcessInstancesCommand input) {
+    policy.validate(0, Boolean.TRUE.equals(input.confirm()), input.reason());
+    var jobId = jobs.enqueueBulkTerminate(input.environmentId(), input.reason(), input.actorId());
+    return new BulkTerminateResultView("async", 0, null, jobId);
+  }
 }

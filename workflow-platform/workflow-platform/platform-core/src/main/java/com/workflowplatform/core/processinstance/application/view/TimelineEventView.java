@@ -6,7 +6,6 @@ import java.util.UUID;
 
 public record TimelineEventView(
     UUID id,
-    UUID processInstanceId,
     Instant occurredAt,
     String eventType,
     String source,

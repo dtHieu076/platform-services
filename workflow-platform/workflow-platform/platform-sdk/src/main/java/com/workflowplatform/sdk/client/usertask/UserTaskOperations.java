@@ -7,13 +7,14 @@ import java.util.List;
 
 public interface UserTaskOperations {
 
-    UserTaskResponse getByZeebeKey(long userTaskKey);
+  UserTaskResponse getByZeebeKey(long userTaskKey);
 
-    List<UserTaskResponse> list(String assignee, String candidateGroup, String bpmnProcessId, String state);
+  List<UserTaskResponse> list(
+      String assignee, String candidateGroup, String bpmnProcessId, String state);
 
-    UserTaskResponse claim(long userTaskKey, AssignUserTaskRequest request);
+  UserTaskResponse claim(long userTaskKey, AssignUserTaskRequest request);
 
-    UserTaskResponse unclaim(long userTaskKey, AssignUserTaskRequest request);
+  UserTaskResponse unclaim(long userTaskKey, AssignUserTaskRequest request);
 
-    UserTaskResponse complete(long userTaskKey, CompleteUserTaskRequest request);
+  UserTaskResponse complete(long userTaskKey, CompleteUserTaskRequest request);
 }

@@ -5,22 +5,18 @@ import com.workflowplatform.core.processinstance.domain.model.ProcessInstanceVar
 import com.workflowplatform.core.processinstance.infrastructure.persistence.mapper.ProcessInstanceVariableJpaMapper;
 import com.workflowplatform.core.processinstance.infrastructure.persistence.repository.ProcessInstanceVariableSpringDataRepository;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Repository;
 
-public final class JpaProcessInstanceVariableRepositoryAdapter
+@Repository
+@RequiredArgsConstructor
+public class JpaProcessInstanceVariableRepositoryAdapter
     implements ProcessInstanceVariableRepositoryPort {
 
   private final ProcessInstanceVariableSpringDataRepository repository;
   private final ProcessInstanceVariableJpaMapper mapper;
-
-  public JpaProcessInstanceVariableRepositoryAdapter(
-      ProcessInstanceVariableSpringDataRepository repository,
-      ProcessInstanceVariableJpaMapper mapper) {
-    this.repository = Objects.requireNonNull(repository, "repository");
-    this.mapper = Objects.requireNonNull(mapper, "mapper");
-  }
 
   @Override
   public List<ProcessInstanceVariable> findByProcessInstanceId(UUID processInstanceId) {

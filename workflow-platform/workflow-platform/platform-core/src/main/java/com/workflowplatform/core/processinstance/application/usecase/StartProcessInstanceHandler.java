@@ -21,13 +21,21 @@ import com.workflowplatform.core.processinstance.domain.valueobject.TimelineEven
 import com.workflowplatform.core.shared.application.error.BusinessException;
 import com.workflowplatform.core.shared.application.error.ErrorCode;
 import com.workflowplatform.core.shared.application.security.ActorPrincipal;
+
+import lombok.RequiredArgsConstructor;
+
 import java.time.Clock;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class StartProcessInstanceHandler implements StartProcessInstanceUseCase {
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class StartProcessInstanceHandler implements StartProcessInstanceUseCase {
 
   private static final long MAX_VARIABLES_SIZE_BYTES = 1024L * 1024L;
   private static final String BUSINESS_KEY_VARIABLE = "businessKey";
@@ -43,32 +51,6 @@ public final class StartProcessInstanceHandler implements StartProcessInstanceUs
   private final ObjectMapper objectMapper;
   private final ServiceProcessPermissionPort serviceProcessPermissions;
   private final ProcessInstanceTimelineAppendPort timeline;
-
-  public StartProcessInstanceHandler(
-      ProcessDefinitionLookupPort definitions,
-      ZeebeProcessInstanceCommandPort zeebe,
-      ProcessInstanceRepositoryPort instances,
-      AuditLogPort audit,
-      CurrentActorPort currentActor,
-      StartProcessInstancePolicy policy,
-      ProcessInstanceViewMapper mapper,
-      Clock clock,
-      ObjectMapper objectMapper,
-      ServiceProcessPermissionPort serviceProcessPermissions,
-      ProcessInstanceTimelineAppendPort timeline) {
-    this.definitions = Objects.requireNonNull(definitions, "definitions");
-    this.zeebe = Objects.requireNonNull(zeebe, "zeebe");
-    this.instances = Objects.requireNonNull(instances, "instances");
-    this.audit = Objects.requireNonNull(audit, "audit");
-    this.currentActor = Objects.requireNonNull(currentActor, "currentActor");
-    this.policy = Objects.requireNonNull(policy, "policy");
-    this.mapper = Objects.requireNonNull(mapper, "mapper");
-    this.clock = Objects.requireNonNull(clock, "clock");
-    this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper");
-    this.serviceProcessPermissions =
-        Objects.requireNonNull(serviceProcessPermissions, "serviceProcessPermissions");
-    this.timeline = Objects.requireNonNull(timeline, "timeline");
-  }
 
   @Override
   public ProcessInstanceView execute(StartProcessInstanceCommand input) {

@@ -13,15 +13,14 @@ import com.workflowplatform.core.shared.application.error.ErrorCode;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Handler điều phối Use Case tạm ngưng định nghĩa quy trình: 1. Đọc Aggregate ProcessDefinition. 2.
- * Kiểm tra Policy (không được archived, chưa bị suspend, độ dài lý do). 3. Nếu chọn
- * suspendRunningInstances -> gọi ProcessInstanceBulkActionPort 4. Chuyển trạng thái Aggregate sang
- * SUSPENDED và lưu lại. 5. Ghi Audit Log hành vi process.suspend (BR-004).
- */
+@Service
+@Transactional
+@RequiredArgsConstructor
 public final class SuspendProcessDefinitionHandler implements SuspendProcessDefinitionUseCase {
 
   private final ProcessDefinitionRepositoryPort definitions;
@@ -35,31 +34,6 @@ public final class SuspendProcessDefinitionHandler implements SuspendProcessDefi
   private final ProcessDefinitionVersionViewMapper versionMapper;
   private final TeamLookupPort teams;
   private final Clock clock;
-
-  public SuspendProcessDefinitionHandler(
-      ProcessDefinitionRepositoryPort definitions,
-      ProcessDefinitionVersionRepositoryPort versions,
-      ProcessTagRepositoryPort tags,
-      ProcessInstanceCounterPort counters,
-      ProcessInstanceBulkActionPort bulkActions,
-      ProcessDefinitionAuditPort audit,
-      ProcessSuspendPolicy policy,
-      ProcessDefinitionViewMapper mapper,
-      ProcessDefinitionVersionViewMapper versionMapper,
-      TeamLookupPort teams,
-      Clock clock) {
-    this.definitions = Objects.requireNonNull(definitions, "definitions");
-    this.versions = Objects.requireNonNull(versions, "versions");
-    this.tags = Objects.requireNonNull(tags, "tags");
-    this.counters = Objects.requireNonNull(counters, "counters");
-    this.bulkActions = Objects.requireNonNull(bulkActions, "bulkActions");
-    this.audit = Objects.requireNonNull(audit, "audit");
-    this.policy = Objects.requireNonNull(policy, "policy");
-    this.mapper = Objects.requireNonNull(mapper, "mapper");
-    this.versionMapper = Objects.requireNonNull(versionMapper, "versionMapper");
-    this.teams = Objects.requireNonNull(teams, "teams");
-    this.clock = Objects.requireNonNull(clock, "clock");
-  }
 
   @Override
   public ProcessDefinitionDetailView execute(SuspendProcessDefinitionCommand input) {

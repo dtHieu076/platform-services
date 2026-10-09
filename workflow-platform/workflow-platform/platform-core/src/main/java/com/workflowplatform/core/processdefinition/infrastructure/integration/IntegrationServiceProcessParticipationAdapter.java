@@ -11,65 +11,61 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
+@Component
+@RequiredArgsConstructor
 public final class IntegrationServiceProcessParticipationAdapter
-        implements ServiceProcessParticipationPort {
-    private final ProcessDefinitionSpringDataRepository definitions;
-    private final ProcessDefinitionVersionSpringDataRepository versions;
-    private final ProcessTopicReferenceSpringDataRepository references;
-    private final TeamLookupPort teams;
+    implements ServiceProcessParticipationPort {
 
-    public IntegrationServiceProcessParticipationAdapter(
-            ProcessDefinitionSpringDataRepository definitions,
-            ProcessDefinitionVersionSpringDataRepository versions,
-            ProcessTopicReferenceSpringDataRepository references,
-            TeamLookupPort teams
-    ) {
-        this.definitions = Objects.requireNonNull(definitions, "definitions");
-        this.versions = Objects.requireNonNull(versions, "versions");
-        this.references = Objects.requireNonNull(references, "references");
-        this.teams = Objects.requireNonNull(teams, "teams");
+  private final ProcessDefinitionSpringDataRepository definitions;
+  private final ProcessDefinitionVersionSpringDataRepository versions;
+  private final ProcessTopicReferenceSpringDataRepository references;
+  private final TeamLookupPort teams;
+
+  @Override
+  public List<ServiceProcessReferenceView> findLatestReferences(
+      UUID environmentId, Collection<UUID> topicIds) {
+    Objects.requireNonNull(environmentId, "environmentId");
+    if (topicIds == null || topicIds.isEmpty()) {
+      return List.of();
     }
-
-    @Override
-    public List<ServiceProcessReferenceView> findLatestReferences(
-            UUID environmentId,
-            Collection<UUID> topicIds
-    ) {
-        Objects.requireNonNull(environmentId, "environmentId");
-        if (topicIds == null || topicIds.isEmpty()) {
-            return List.of();
-        }
-        Set<UUID> requestedTopicIds = Set.copyOf(topicIds);
-        return definitions.findAll().stream()
-                .filter(definition -> environmentId.equals(definition.getEnvironmentId()))
-                .flatMap(definition -> versions
-                        .findByProcessDefinitionIdAndVersionNumber(
-                                definition.getId(),
-                                definition.getLatestVersion()
-                        )
-                        .stream()
-                        .flatMap(version -> references
-                                .findByProcessDefinitionVersionIdOrderByElementIdAsc(version.getId())
+    Set<UUID> requestedTopicIds = Set.copyOf(topicIds);
+    return definitions.findAll().stream()
+        .filter(definition -> environmentId.equals(definition.getEnvironmentId()))
+        .flatMap(
+            definition ->
+                versions
+                    .findByProcessDefinitionIdAndVersionNumber(
+                        definition.getId(), definition.getLatestVersion())
+                    .stream()
+                    .flatMap(
+                        version ->
+                            references
+                                .findByProcessDefinitionVersionIdOrderByElementIdAsc(
+                                    version.getId())
                                 .stream()
-                                .filter(reference -> requestedTopicIds.contains(reference.getTopicId()))
-                                .map(reference -> new ServiceProcessReferenceView(
-                                        definition.getId(),
-                                        definition.getBpmnProcessId(),
-                                        definition.getName(),
-                                        definition.getStatus(),
-                                        definition.getOwnerTeamId(),
-                                        definition.getOwnerTeamId() == null
+                                .filter(
+                                    reference -> requestedTopicIds.contains(reference.getTopicId()))
+                                .map(
+                                    reference ->
+                                        new ServiceProcessReferenceView(
+                                            definition.getId(),
+                                            definition.getBpmnProcessId(),
+                                            definition.getName(),
+                                            definition.getStatus(),
+                                            definition.getOwnerTeamId(),
+                                            definition.getOwnerTeamId() == null
                                                 ? null
-                                                : teams.findSummary(definition.getOwnerTeamId())
-                                                        .map(summary -> summary.displayName())
-                                                        .orElse(null),
-                                        definition.getLatestVersion(),
-                                        reference.getTopicId(),
-                                        reference.getElementId(),
-                                        reference.getElementName()
-                                ))))
-                .toList();
-    }
+                                                : teams
+                                                    .findSummary(definition.getOwnerTeamId())
+                                                    .map(summary -> summary.displayName())
+                                                    .orElse(null),
+                                            definition.getLatestVersion(),
+                                            reference.getTopicId(),
+                                            reference.getElementId(),
+                                            reference.getElementName()))))
+        .toList();
+  }
 }
-

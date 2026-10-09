@@ -4,10 +4,9 @@ import com.workflowplatform.sdk.transport.HttpClient;
 
 public final class MessageOperationsFactory {
 
-    private MessageOperationsFactory() {
-    }
+  private MessageOperationsFactory() {}
 
-    public static MessageOperations create(HttpClient http) {
-        return new MessageOperationsImpl(http);
-    }
+  public static MessageOperations create(HttpClient http) {
+    return new MessageOperationsImpl(http);
+  }
 }

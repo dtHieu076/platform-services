@@ -1,18 +1,19 @@
 package com.workflowplatform.sdk.spring.worker;
 
-import com.workflowplatform.sdk.spring.autoconfigure.WorkflowPlatformProperties;
 import com.workflowplatform.sdk.annotation.JobWorker;
 import com.workflowplatform.sdk.client.WorkflowPlatformClient;
+import com.workflowplatform.sdk.spring.autoconfigure.WorkflowPlatformProperties;
 import com.workflowplatform.sdk.worker.JobWorkerBuilder;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-import org.springframework.context.SmartLifecycle;
-
 import java.util.ArrayList;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.SmartLifecycle;
 
+/**
+ * Đây là orchestrator. Nó implements SmartLifecycle — interface mà Spring gọi tự động khi context
+ * khởi động/tắt.
+ */
 public final class JobWorkerLifecycle implements SmartLifecycle {
 
     private static final Logger LOG = LoggerFactory.getLogger(JobWorkerLifecycle.class);

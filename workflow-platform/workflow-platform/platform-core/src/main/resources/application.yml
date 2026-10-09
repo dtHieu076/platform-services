@@ -68,7 +68,16 @@ springdoc:
   default-consumes-media-type: application/json
 
 platform:
+  worker-ws:
+    enabled: true
+    fetch-executor-size: ${WS_FETCH_EXECUTOR_SIZE:16}
+    ping-interval-ms: ${WS_PING_INTERVAL_MS:30000}
+    session-idle-timeout-ms: ${WS_SESSION_IDLE_TIMEOUT_MS:90000}
+    shutdown-grace-period-ms: ${WS_SHUTDOWN_GRACE_MS:25000}
+
   zeebe:
+    activate-executor-size: ${ZEEBE_ACTIVATE_EXECUTOR_SIZE:16}
+    job-extend-timeout-ms: ${ZEEBE_JOB_EXTEND_TIMEOUT_MS:300000}
     grpc-address: ${ZEEBE_GRPC_ADDRESS:localhost:26500}
     plaintext: ${ZEEBE_PLAINTEXT:true}
     webhook-secret: ${ZEEBE_WEBHOOK_SECRET:changeme_webhook_secret_default}

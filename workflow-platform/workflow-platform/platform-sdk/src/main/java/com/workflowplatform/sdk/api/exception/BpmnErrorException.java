@@ -5,91 +5,61 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Signals a business-level BPMN error thrown intentionally by a handler
- * (US-047, US-057).
+ * Lỗi nghiệp vụ BPMN do handler cố ý throw.
  *
- * <p>
- * <b>This is NOT a failure.</b> It is a legitimate business outcome
- * that the BPMN diagram is designed to handle via an Error Boundary Event:
- * <ul>
- * <li>a payment gateway declining a card,</li>
- * <li>an insufficient balance,</li>
- * <li>a KYC check refusing the customer,</li>
- * <li>...</li>
- * </ul>
+ * <p>Đây KHÔNG phải là thất bại, mà là một kết quả nghiệp vụ hợp lệ mà BPMN đã thiết kế sẵn để xử
+ * lý qua Error Boundary Event: thẻ bị từ chối, số dư không đủ, KYC fail...
  *
- * <p>
- * When a handler throws this exception, the SDK framework auto-dispatches
- * {@code throwBpmnError(errorCode, message, variables)} to the Platform,
- * which forwards it to Zeebe's {@code ThrowErrorCommand}. The engine then
- * routes the token along the matching error boundary path instead of
- * treating the job as failed.
+ * <p>Khi handler throw exception này, SDK tự dispatch {@code throwBpmnError(errorCode, message,
+ * variables)} sang Platform, Platform chuyển thành Zeebe {@code ThrowErrorCommand}. Engine sẽ đưa
+ * token đi theo nhánh error boundary tương ứng thay vì coi job là thất bại.
  *
- * <p>
- * <b>Important:</b> {@code errorCode} MUST match an error declared in
- * the deployed BPMN. The Platform rejects unknown codes to prevent
- * handlers from creating out-of-model flow paths (see BR-019).
+ * <p>Lưu ý: {@code errorCode} PHẢI khớp với error đã khai báo trong BPMN đã deploy. Platform từ
+ * chối các code lạ để tránh handler tạo ra luồng đi ngoài mô hình (BR-019).
  *
- * <p>
- * <b>Design note:</b> this class intentionally does NOT extend
- * {@link PlatformException}. A generic {@code catch (PlatformException)}
- * clause must not accidentally swallow business errors.
+ * <p>Cố ý KHÔNG extend {@link PlatformException} để một {@code catch (PlatformException)} chung
+ * không vô tình nuốt mất lỗi nghiệp vụ.
  */
 public final class BpmnErrorException extends RuntimeException {
 
-    private static final long serialVersionUID = 1L;
+  private static final long serialVersionUID = 1L;
 
-    private final String errorCode;
-    private final Map<String, Object> variables;
+  private final String errorCode;
+  private final Map<String, Object> variables;
 
-    /**
-     * Constructs a BPMN error with an error code and message.
-     *
-     * @param errorCode the BPMN error code declared in the process
-     *                  definition (e.g. "PAYMENT_DECLINED"); must not be null
-     * @param message   human-readable description of the business error;
-     *                  may be null
-     */
-    public BpmnErrorException(String errorCode, String message) {
-        this(errorCode, message, null);
-    }
+  // --- Constructor ---
 
-    /**
-     * Constructs a BPMN error with an error code, message, and additional
-     * variables that will be merged into the process instance before the
-     * error boundary event fires.
-     *
-     * @param errorCode the BPMN error code; must not be null
-     * @param message   human-readable description; may be null
-     * @param variables optional variables to attach to the error;
-     *                  null becomes an empty map
-     */
-    public BpmnErrorException(String errorCode, String message, Map<String, Object> variables) {
-        super(message);
-        this.errorCode = Objects.requireNonNull(errorCode, "errorCode must not be null");
-        this.variables = variables == null
-                ? Collections.emptyMap()
-                : Collections.unmodifiableMap(variables);
-    }
+  public BpmnErrorException(String errorCode, String message) {
+    this(errorCode, message, null);
+  }
 
-    /** Returns the BPMN error code (never null). */
-    public String getErrorCode() {
-        return errorCode;
-    }
+  public BpmnErrorException(String errorCode, String message, Map<String, Object> variables) {
+    super(message);
+    this.errorCode = Objects.requireNonNull(errorCode, "errorCode must not be null");
+    this.variables =
+        variables == null ? Collections.emptyMap() : Collections.unmodifiableMap(variables);
+  }
 
-    /**
-     * Returns the variables to attach to the BPMN error event
-     * (never null, may be empty and is always immutable).
-     */
-    public Map<String, Object> getVariables() {
-        return variables;
-    }
+  // --- Getter ---
 
-    @Override
-    public String toString() {
-        return "BpmnErrorException[errorCode=" + errorCode
-                + ", message=" + getMessage()
-                + ", variableCount=" + variables.size()
-                + "]";
-    }
+  /** Mã lỗi BPMN (không null). */
+  public String getErrorCode() {
+    return errorCode;
+  }
+
+  /** Biến gắn kèm error event (không null, có thể rỗng, immutable). */
+  public Map<String, Object> getVariables() {
+    return variables;
+  }
+
+  @Override
+  public String toString() {
+    return "BpmnErrorException[errorCode="
+        + errorCode
+        + ", message="
+        + getMessage()
+        + ", variableCount="
+        + variables.size()
+        + "]";
+  }
 }

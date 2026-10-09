@@ -1,19 +1,15 @@
 package com.workflowplatform.sdk.worker.lifecycle;
 
-import com.workflowplatform.sdk.api.CorrelationContext;
-import com.workflowplatform.sdk.api.Job;
-import com.workflowplatform.sdk.api.JobHandler;
-import com.workflowplatform.sdk.api.JobResult;
 import com.workflowplatform.sdk.api.exception.BpmnErrorException;
 import com.workflowplatform.sdk.api.exception.HandlerMappingException;
-import com.workflowplatform.sdk.api.exception.PlatformException;
+import com.workflowplatform.sdk.api.handler.JobHandler;
+import com.workflowplatform.sdk.api.model.Job;
 import com.workflowplatform.sdk.api.result.BpmnErrorResult;
 import com.workflowplatform.sdk.api.result.CompleteResult;
 import com.workflowplatform.sdk.api.result.FailResult;
-import com.workflowplatform.sdk.client.job.JobOperations;
-import com.workflowplatform.sdk.dto.job.CompleteJobRequest;
-import com.workflowplatform.sdk.dto.job.FailJobRequest;
-import com.workflowplatform.sdk.dto.job.ThrowBpmnErrorRequest;
+import com.workflowplatform.sdk.api.result.JobResult;
+import com.workflowplatform.sdk.api.transport.CorrelationContext;
+import com.workflowplatform.sdk.api.transport.JobStream;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
@@ -24,11 +20,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Runs a single {@link Job} through its owning {@link JobHandler} and dispatches the resulting
- * outcome to the Platform.
- *
- * <p>The dispatcher tracks active job keys so the heartbeat loop can report in-flight jobs to the
- * Platform.
+ * Trái tim của runtime. Nhận Job từ stream → submit vào ThreadPoolManager → invoke handler → route
+ * JobResult → gọi jobStream.reportXxx(...). Track activeJobKeys (Set<Long>) cho heartbeat. Catch
+ * BpmnErrorException → chuyển thành BpmnErrorResult. Catch HandlerMappingException → fail với
+ * retries=0. Catch RuntimeException khác → fail với stack trace.
  */
 public final class JobDispatcher {
 
@@ -36,16 +31,15 @@ public final class JobDispatcher {
 
   private final String workerId;
   private final JobHandler handler;
-  private final JobOperations jobOps;
+  private final JobStream jobStream;
   private final ThreadPoolManager pool;
   private final Set<Long> activeJobKeys = ConcurrentHashMap.newKeySet();
 
   public JobDispatcher(
-      String workerId, JobHandler handler, JobOperations jobOps, ThreadPoolManager pool) {
-
+      String workerId, JobHandler handler, JobStream jobStream, ThreadPoolManager pool) {
     this.workerId = Objects.requireNonNull(workerId, "workerId must not be null");
     this.handler = Objects.requireNonNull(handler, "handler must not be null");
-    this.jobOps = Objects.requireNonNull(jobOps, "jobOps must not be null");
+    this.jobStream = Objects.requireNonNull(jobStream, "jobStream must not be null");
     this.pool = Objects.requireNonNull(pool, "pool must not be null");
   }
 
@@ -180,11 +174,13 @@ public final class JobDispatcher {
       boolean removed = activeJobKeys.remove(jobKey);
       pool.jobFinished();
 
+      jobStream.reportCapacity(pool.availableCapacity());
+
       LOG.info(
           "job_processing_finished workerId={} jobKey={} topic={}"
               + " totalElapsedMs={} deadline={}"
               + " remainingLockMs={} removedFromActiveSet={}"
-              + " activeJobCount={}",
+              + " activeJobCount={} reportedCapacity={}",
           workerId,
           jobKey,
           job.getTopicName(),
@@ -192,7 +188,8 @@ public final class JobDispatcher {
           job.getDeadline(),
           remainingLockMillis(job.getDeadline(), Instant.now()),
           removed,
-          activeJobKeys.size());
+          activeJobKeys.size(),
+          pool.availableCapacity());
     }
   }
 
@@ -302,14 +299,12 @@ public final class JobDispatcher {
           elapsedMillis(reportStartedAtNanos),
           job.getDeadline(),
           remainingLockMillis(job.getDeadline(), Instant.now()));
-    } catch (PlatformException exception) {
+    } catch (RuntimeException exception) {
       LOG.error(
           "job_result_report_failed workerId={} jobKey={} topic={}"
               + " resultType={} elapsedMs={}"
               + " deadline={} remainingLockMs={}"
-              + " httpStatus={} errorCode={}"
-              + " errorType={} errorMessage={}"
-              + " activeJobCount={}",
+              + " errorType={} errorMessage={} activeJobCount={}",
           workerId,
           jobKey,
           job.getTopicName(),
@@ -317,8 +312,6 @@ public final class JobDispatcher {
           elapsedMillis(reportStartedAtNanos),
           job.getDeadline(),
           remainingLockMillis(job.getDeadline(), Instant.now()),
-          exception.getHttpStatus(),
-          exception.getErrorCode(),
           exception.getClass().getSimpleName(),
           exception.getMessage(),
           activeJobKeys.size(),
@@ -328,67 +321,43 @@ public final class JobDispatcher {
 
   private void reportComplete(long jobKey, CompleteResult result) {
     Map<String, Object> variables = result.getVariables();
-
     LOG.debug(
-        "job_complete_request workerId={} jobKey={}" + " variableCount={} variableNames={}",
+        "job_complete_request workerId={} jobKey={} variableCount={} variableNames={}",
         workerId,
         jobKey,
         variableCount(variables),
         variableNames(variables));
-
-    jobOps.complete(
-        jobKey, CompleteJobRequest.builder().workerId(workerId).variables(variables).build());
+    jobStream.reportComplete(jobKey, variables);
   }
 
   private void reportFail(long jobKey, FailResult result) {
     Long backoffMs = result.getRetryBackoff() == null ? null : result.getRetryBackoff().toMillis();
-
     LOG.debug(
         "job_fail_request workerId={} jobKey={} retryBackoffMs={}", workerId, jobKey, backoffMs);
-
-    jobOps.fail(
-        jobKey,
-        FailJobRequest.builder()
-            .workerId(workerId)
-            .errorMessage(result.getErrorMessage())
-            .errorDetails(result.getErrorDetails())
-            .retryBackoffMs(backoffMs)
-            .build());
+    jobStream.reportFail(jobKey, result.getErrorMessage(), result.getErrorDetails(), backoffMs);
   }
 
   private void reportBpmnError(long jobKey, BpmnErrorResult result) {
     LOG.debug(
-        "job_bpmn_error_request workerId={} jobKey={}"
-            + " errorCode={} variableCount={} variableNames={}",
+        "job_bpmn_error_request workerId={} jobKey={} errorCode={} variableCount={}"
+            + " variableNames={}",
         workerId,
         jobKey,
         result.getErrorCode(),
         variableCount(result.getVariables()),
         variableNames(result.getVariables()));
-
-    jobOps.throwBpmnError(
-        jobKey,
-        ThrowBpmnErrorRequest.builder()
-            .workerId(workerId)
-            .errorCode(result.getErrorCode())
-            .errorMessage(result.getErrorMessage())
-            .variables(result.getVariables())
-            .build());
+    jobStream.reportBpmnError(
+        jobKey, result.getErrorCode(), result.getErrorMessage(), result.getVariables());
   }
 
   private void reportUnknownResult(long jobKey, JobResult result) {
     LOG.error(
-        "job_result_unknown workerId={} jobKey={}" + " resultClass={} action=report_fail",
+        "job_result_unknown workerId={} jobKey={} resultClass={} action=report_fail",
         workerId,
         jobKey,
         result.getClass().getName());
-
-    jobOps.fail(
-        jobKey,
-        FailJobRequest.builder()
-            .workerId(workerId)
-            .errorMessage("Unknown JobResult subtype: " + result.getClass().getName())
-            .build());
+    jobStream.reportFail(
+        jobKey, "Unknown JobResult subtype: " + result.getClass().getName(), null, null);
   }
 
   // -----------------------------------------------------------------

@@ -1,9 +1,15 @@
 package com.workflowplatform.core.processinstance.infrastructure.persistence.entity;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
+import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -13,7 +19,10 @@ import org.hibernate.type.SqlTypes;
     uniqueConstraints =
         @UniqueConstraint(
             columnNames = {"process_instance_id", "variable_name", "scope_element_instance_key"}))
+@Getter
+@Setter
 public class ProcessInstanceVariableJpaEntity {
+
   @Id private UUID id;
 
   @Column(name = "process_instance_id", nullable = false)
@@ -34,60 +43,4 @@ public class ProcessInstanceVariableJpaEntity {
 
   @Column(name = "position", nullable = false)
   private long position;
-
-  public long getPosition() {
-    return position;
-  }
-
-  public void setPosition(long position) {
-    this.position = position;
-  }
-
-  public UUID getId() {
-    return id;
-  }
-
-  public void setId(UUID id) {
-    this.id = id;
-  }
-
-  public UUID getProcessInstanceId() {
-    return processInstanceId;
-  }
-
-  public void setProcessInstanceId(UUID processInstanceId) {
-    this.processInstanceId = processInstanceId;
-  }
-
-  public String getVariableName() {
-    return variableName;
-  }
-
-  public void setVariableName(String variableName) {
-    this.variableName = variableName;
-  }
-
-  public Long getScopeElementInstanceKey() {
-    return scopeElementInstanceKey;
-  }
-
-  public void setScopeElementInstanceKey(Long scopeElementInstanceKey) {
-    this.scopeElementInstanceKey = scopeElementInstanceKey;
-  }
-
-  public Map<String, Object> getValue() {
-    return value;
-  }
-
-  public void setValue(Map<String, Object> value) {
-    this.value = value;
-  }
-
-  public Instant getUpdatedAt() {
-    return updatedAt;
-  }
-
-  public void setUpdatedAt(Instant updatedAt) {
-    this.updatedAt = updatedAt;
-  }
 }

@@ -4,8 +4,12 @@ import com.workflowplatform.core.processinstance.domain.model.ProcessInstanceVar
 import com.workflowplatform.core.processinstance.domain.valueobject.*;
 import com.workflowplatform.core.processinstance.infrastructure.persistence.entity.ProcessInstanceVariableJpaEntity;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
-public final class ProcessInstanceVariableJpaMapper {
+@Component
+@RequiredArgsConstructor
+public class ProcessInstanceVariableJpaMapper {
 
   public ProcessInstanceVariable toDomain(ProcessInstanceVariableJpaEntity e) {
     if (e == null) return null;

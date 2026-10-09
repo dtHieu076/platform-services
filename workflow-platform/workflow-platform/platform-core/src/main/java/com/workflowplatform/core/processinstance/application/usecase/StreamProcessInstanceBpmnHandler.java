@@ -8,17 +8,17 @@ import com.workflowplatform.core.processinstance.domain.model.ProcessInstance;
 import com.workflowplatform.core.shared.application.error.BusinessException;
 import com.workflowplatform.core.shared.application.error.ErrorCode;
 import java.util.Objects;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class StreamProcessInstanceBpmnHandler implements StreamProcessInstanceBpmnUseCase {
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class StreamProcessInstanceBpmnHandler implements StreamProcessInstanceBpmnUseCase {
 
   private final ProcessInstanceRepositoryPort instances;
   private final ProcessDefinitionBpmnPort bpmn;
-
-  public StreamProcessInstanceBpmnHandler(
-      ProcessInstanceRepositoryPort instances, ProcessDefinitionBpmnPort bpmn) {
-    this.instances = Objects.requireNonNull(instances, "instances");
-    this.bpmn = Objects.requireNonNull(bpmn, "bpmn");
-  }
 
   @Override
   public String execute(StreamProcessInstanceBpmnQuery input) {

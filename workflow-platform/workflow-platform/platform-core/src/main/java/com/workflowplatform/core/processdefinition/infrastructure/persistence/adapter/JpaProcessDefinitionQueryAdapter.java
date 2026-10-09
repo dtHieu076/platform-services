@@ -8,15 +8,14 @@ import com.workflowplatform.core.processdefinition.infrastructure.persistence.sp
 import com.workflowplatform.core.shared.application.error.BusinessException;
 import com.workflowplatform.core.shared.application.error.ErrorCode;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Repository;
 
-/**
- * Adapter triển khai ProcessDefinitionQueryPort: Xử lý truy vấn chi tiết, bảo vệ phạm vi Scoped
- * RBAC, lấy counters từ Shadow DB và tải BPMN XML.
- */
+@Repository
+@RequiredArgsConstructor
 public final class JpaProcessDefinitionQueryAdapter implements ProcessDefinitionQueryPort {
 
   private final ProcessDefinitionSpringDataRepository definitions;
@@ -24,19 +23,6 @@ public final class JpaProcessDefinitionQueryAdapter implements ProcessDefinition
   private final ProcessTagRepositoryPort tags;
   private final ProcessInstanceCounterPort counters;
   private final TeamLookupPort teams;
-
-  public JpaProcessDefinitionQueryAdapter(
-      ProcessDefinitionSpringDataRepository definitions,
-      ProcessDefinitionVersionRepositoryPort versions,
-      ProcessTagRepositoryPort tags,
-      ProcessInstanceCounterPort counters,
-      TeamLookupPort teams) {
-    this.definitions = Objects.requireNonNull(definitions, "definitions");
-    this.versions = Objects.requireNonNull(versions, "versions");
-    this.tags = Objects.requireNonNull(tags, "tags");
-    this.counters = Objects.requireNonNull(counters, "counters");
-    this.teams = Objects.requireNonNull(teams, "teams");
-  }
 
   @Override
   public ProcessDefinitionPageView list(ListProcessDefinitionsQuery query) {

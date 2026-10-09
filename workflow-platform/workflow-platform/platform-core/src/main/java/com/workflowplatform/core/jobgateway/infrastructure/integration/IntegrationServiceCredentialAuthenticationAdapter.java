@@ -11,19 +11,16 @@ import com.workflowplatform.core.shared.application.error.ErrorCode;
 import com.workflowplatform.core.systemconfig.application.port.in.EnvironmentResolver;
 import java.util.Objects;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
+@Component
+@RequiredArgsConstructor
 public final class IntegrationServiceCredentialAuthenticationAdapter
     implements ServiceCredentialAuthenticationPort {
 
   private final ServiceApiKeyAuthenticationPort apiKeyAuthentication;
   private final EnvironmentResolver environments;
-
-  public IntegrationServiceCredentialAuthenticationAdapter(
-      ServiceApiKeyAuthenticationPort apiKeyAuthentication, EnvironmentResolver environments) {
-    this.apiKeyAuthentication =
-        Objects.requireNonNull(apiKeyAuthentication, "apiKeyAuthentication");
-    this.environments = Objects.requireNonNull(environments, "environments");
-  }
 
   @Override
   public ServicePrincipal authenticate(ApiKey apiKey, String environment) {

@@ -1,8 +1,0 @@
-package com.workflowplatform.core.processinstance.infrastructure.transaction;
-
-import com.workflowplatform.core.processinstance.application.port.in.SyncProcessInstanceVariableRecordUseCase;
-import com.workflowplatform.core.processinstance.application.command.SyncProcessInstanceVariableRecordCommand;
-import com.workflowplatform.core.processinstance.application.view.ProcessInstanceVariableView;
-import org.springframework.transaction.annotation.Transactional;
-
-public class TransactionalSyncProcessInstanceVariableRecordUseCase implements SyncProcessInstanceVariableRecordUseCase { private final SyncProcessInstanceVariableRecordUseCase delegate; public TransactionalSyncProcessInstanceVariableRecordUseCase(SyncProcessInstanceVariableRecordUseCase delegate){this.delegate=delegate;} @Transactional public ProcessInstanceVariableView execute(SyncProcessInstanceVariableRecordCommand input){return delegate.execute(input);} }

@@ -8,22 +8,20 @@ import com.workflowplatform.core.processinstance.domain.model.ProcessInstance;
 import com.workflowplatform.core.processinstance.domain.valueobject.ProcessInstanceStatus;
 import java.time.Instant;
 import java.util.Objects;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Đồng bộ lifecycle (status / endTime) của process instance. Trả về null nếu instance chưa có trong
- * shadow DB (bỏ qua record).
- */
-public final class SyncProcessInstanceRecordHandler implements SyncProcessInstanceRecordUseCase {
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class SyncProcessInstanceRecordHandler implements SyncProcessInstanceRecordUseCase {
 
   private static final Logger LOG = LoggerFactory.getLogger(SyncProcessInstanceRecordHandler.class);
 
   private final ProcessInstanceRepositoryPort instances;
-
-  public SyncProcessInstanceRecordHandler(ProcessInstanceRepositoryPort instances) {
-    this.instances = Objects.requireNonNull(instances, "instances");
-  }
 
   @Override
   public ProcessInstanceView execute(SyncProcessInstanceRecordCommand input) {

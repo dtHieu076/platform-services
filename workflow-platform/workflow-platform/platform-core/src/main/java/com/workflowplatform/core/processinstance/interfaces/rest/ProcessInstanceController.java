@@ -3,21 +3,19 @@ package com.workflowplatform.core.processinstance.interfaces.rest;
 import com.workflowplatform.core.processinstance.application.command.*;
 import com.workflowplatform.core.processinstance.application.port.in.*;
 import com.workflowplatform.core.processinstance.application.query.*;
+import com.workflowplatform.core.processinstance.application.view.ProcessInstanceDetailView;
+import com.workflowplatform.core.processinstance.application.view.ProcessInstanceHistoryView;
+import com.workflowplatform.core.processinstance.application.view.ProcessInstanceListItemView;
 import com.workflowplatform.core.processinstance.application.view.ProcessInstancePageView;
+import com.workflowplatform.core.processinstance.application.view.ProcessInstanceSummaryView;
+import com.workflowplatform.core.processinstance.application.view.ProcessInstanceTimelineView;
 import com.workflowplatform.core.processinstance.application.view.ProcessInstanceView;
 import com.workflowplatform.core.processinstance.interfaces.rest.mapper.ProcessInstanceDetailRestMapper;
 import com.workflowplatform.core.processinstance.interfaces.rest.mapper.ProcessInstanceHistoryRestMapper;
-import com.workflowplatform.core.processinstance.interfaces.rest.mapper.ProcessInstanceResponseRestMapper;
 import com.workflowplatform.core.processinstance.interfaces.rest.mapper.ProcessInstanceRestMapper;
 import com.workflowplatform.core.processinstance.interfaces.rest.mapper.ProcessInstanceSummaryRestMapper;
 import com.workflowplatform.core.processinstance.interfaces.rest.mapper.ProcessInstanceTimelineRestMapper;
 import com.workflowplatform.core.processinstance.interfaces.rest.request.*;
-import com.workflowplatform.core.processinstance.interfaces.rest.response.ProcessInstanceDetailResponse;
-import com.workflowplatform.core.processinstance.interfaces.rest.response.ProcessInstanceHistoryResponse;
-import com.workflowplatform.core.processinstance.interfaces.rest.response.ProcessInstanceListItemResponse;
-import com.workflowplatform.core.processinstance.interfaces.rest.response.ProcessInstanceResponse;
-import com.workflowplatform.core.processinstance.interfaces.rest.response.ProcessInstanceSummaryResponse;
-import com.workflowplatform.core.processinstance.interfaces.rest.response.ProcessInstanceTimelineResponse;
 import com.workflowplatform.core.shared.application.security.ActorContextPort;
 import com.workflowplatform.core.shared.application.security.ActorPrincipal;
 import com.workflowplatform.core.shared.interfaces.rest.response.ApiResponse;
@@ -25,10 +23,12 @@ import com.workflowplatform.core.shared.interfaces.rest.response.PageResponse;
 import com.workflowplatform.core.systemconfig.application.port.in.EnvironmentResolver;
 import java.time.Instant;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
+@RequiredArgsConstructor
 @RequestMapping("/api/v1/process-instances")
 public class ProcessInstanceController {
   private final StartProcessInstanceUseCase start;
@@ -51,61 +51,11 @@ public class ProcessInstanceController {
   private final StreamProcessInstanceBpmnUseCase bpmn;
   private final ProcessInstanceDetailRestMapper detailMapper;
   private final ProcessInstanceSummaryRestMapper summaryMapper;
-  private final ProcessInstanceResponseRestMapper responseMapper;
   private final GetProcessInstanceTimelineUseCase timeline;
   private final ProcessInstanceTimelineRestMapper timelineMapper;
 
-  public ProcessInstanceController(
-      StartProcessInstanceUseCase start,
-      ListProcessInstancesUseCase list,
-      GetProcessInstanceDetailUseCase detail,
-      SuspendProcessInstanceUseCase suspend,
-      ResumeProcessInstanceUseCase resume,
-      TerminateProcessInstanceUseCase terminate,
-      PreviewBulkTerminateProcessInstancesUseCase previewBulk,
-      BulkTerminateProcessInstancesUseCase bulk,
-      GetProcessInstanceHistoryUseCase history,
-      ProcessInstanceHistoryRestMapper historyMapper,
-      UpdateProcessInstanceVariableUseCase variable,
-      MoveProcessInstanceTokenUseCase move,
-      ListBpmnTargetElementsUseCase targets,
-      GetProcessInstanceSummaryUseCase summary,
-      StreamProcessInstanceBpmnUseCase bpmn,
-      EnvironmentResolver environmentResolver,
-      ActorContextPort actorContext,
-      ProcessInstanceRestMapper mapper,
-      ProcessInstanceDetailRestMapper detailMapper,
-      ProcessInstanceSummaryRestMapper summaryMapper,
-      ProcessInstanceResponseRestMapper responseMapper,
-      GetProcessInstanceTimelineUseCase timeline,
-      ProcessInstanceTimelineRestMapper timelineMapper) {
-    this.start = start;
-    this.list = list;
-    this.detail = detail;
-    this.suspend = suspend;
-    this.resume = resume;
-    this.terminate = terminate;
-    this.previewBulk = previewBulk;
-    this.bulk = bulk;
-    this.history = history;
-    this.historyMapper = historyMapper;
-    this.variable = variable;
-    this.move = move;
-    this.targets = targets;
-    this.summary = summary;
-    this.bpmn = bpmn;
-    this.environmentResolver = environmentResolver;
-    this.actorContext = actorContext;
-    this.mapper = mapper;
-    this.detailMapper = detailMapper;
-    this.summaryMapper = summaryMapper;
-    this.responseMapper = responseMapper;
-    this.timeline = timeline;
-    this.timelineMapper = timelineMapper;
-  }
-
   @PostMapping
-  public ResponseEntity<ApiResponse<ProcessInstanceResponse>> start(
+  public ResponseEntity<ApiResponse<ProcessInstanceView>> start(
       @RequestHeader("X-Environment") String environment,
       @RequestBody StartProcessInstanceRequest r) {
 
@@ -120,12 +70,11 @@ public class ProcessInstanceController {
                 r.businessKey(),
                 r.callerReference()));
 
-    return ResponseEntity.status(HttpStatus.CREATED)
-        .body(ApiResponse.success(responseMapper.toResponse(view)));
+    return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(view));
   }
 
   @GetMapping
-  public ResponseEntity<PageResponse<ProcessInstanceListItemResponse>> list(
+  public ResponseEntity<PageResponse<ProcessInstanceListItemView>> list(
       @RequestHeader("X-Environment") String environment,
       @ModelAttribute ListProcessInstancesRequest request) {
 
@@ -139,7 +88,7 @@ public class ProcessInstanceController {
   }
 
   @GetMapping("/{id}")
-  public ResponseEntity<ApiResponse<ProcessInstanceDetailResponse>> detail(
+  public ResponseEntity<ApiResponse<ProcessInstanceDetailView>> detail(
       @RequestHeader("X-Environment") String environment,
       @PathVariable UUID id,
       @RequestParam(defaultValue = "true") boolean includeVariables,
@@ -153,11 +102,11 @@ public class ProcessInstanceController {
 
     var view = detail.execute(query);
 
-    return ResponseEntity.ok(ApiResponse.success(detailMapper.toResponse(view)));
+    return ResponseEntity.ok(ApiResponse.success(view));
   }
 
   @GetMapping("/{id}/summary")
-  public ResponseEntity<ApiResponse<ProcessInstanceSummaryResponse>> summary(
+  public ResponseEntity<ApiResponse<ProcessInstanceSummaryView>> summary(
       @RequestHeader("X-Environment") String environment, @PathVariable UUID id) {
 
     UUID environmentId = environmentResolver.resolve(environment);
@@ -166,7 +115,7 @@ public class ProcessInstanceController {
     var query = summaryMapper.toQuery(environmentId, id, actor);
     var view = summary.execute(query);
 
-    return ResponseEntity.ok(ApiResponse.success(summaryMapper.toResponse(view)));
+    return ResponseEntity.ok(ApiResponse.success(view));
   }
 
   @GetMapping(value = "/{id}/bpmn", produces = MediaType.APPLICATION_XML_VALUE)
@@ -257,7 +206,7 @@ public class ProcessInstanceController {
   }
 
   @GetMapping("/{id}/history")
-  public ResponseEntity<ApiResponse<ProcessInstanceHistoryResponse>> history(
+  public ResponseEntity<ApiResponse<ProcessInstanceHistoryView>> history(
       @RequestHeader("X-Environment") String environment, @PathVariable UUID id) {
     UUID environmentId = environmentResolver.resolve(environment);
     ActorPrincipal actor = actorContext.requireCurrentActor();
@@ -265,11 +214,11 @@ public class ProcessInstanceController {
     var query = historyMapper.toQuery(environmentId, id, actor);
     var view = history.execute(query);
 
-    return ResponseEntity.ok(ApiResponse.success(historyMapper.toResponse(view)));
+    return ResponseEntity.ok(ApiResponse.success(view));
   }
 
   @GetMapping("/{id}/timeline")
-  public ResponseEntity<ApiResponse<ProcessInstanceTimelineResponse>> timeline(
+  public ResponseEntity<ApiResponse<ProcessInstanceTimelineView>> timeline(
       @RequestHeader("X-Environment") String environment,
       @PathVariable UUID id,
       @RequestParam(required = false) Instant from,
@@ -286,7 +235,7 @@ public class ProcessInstanceController {
 
     var view = timeline.execute(query);
 
-    return ResponseEntity.ok(ApiResponse.success(timelineMapper.toResponse(view)));
+    return ResponseEntity.ok(ApiResponse.success(view));
   }
 
   @PutMapping("/{id}/variables")

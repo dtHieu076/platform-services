@@ -10,7 +10,13 @@ import com.workflowplatform.core.processdefinition.application.view.ProcessDefin
 import com.workflowplatform.core.processdefinition.domain.policy.ProcessOwnerPolicy;
 import java.time.Clock;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+@Service
+@Transactional
+@RequiredArgsConstructor
 public final class ChangeProcessOwnerHandler implements ChangeProcessOwnerUseCase {
 
   private final ProcessDefinitionRepositoryPort definitions;
@@ -19,21 +25,6 @@ public final class ChangeProcessOwnerHandler implements ChangeProcessOwnerUseCas
   private final ProcessOwnerPolicy policy;
   private final ProcessDefinitionViewMapper mapper;
   private final Clock clock;
-
-  public ChangeProcessOwnerHandler(
-      ProcessDefinitionRepositoryPort definitions,
-      TeamLookupPort teams,
-      ProcessDefinitionAuditPort audit,
-      ProcessOwnerPolicy policy,
-      ProcessDefinitionViewMapper mapper,
-      Clock clock) {
-    this.definitions = definitions;
-    this.teams = teams;
-    this.audit = audit;
-    this.policy = policy;
-    this.mapper = mapper;
-    this.clock = clock;
-  }
 
   @Override
   public ProcessDefinitionDetailView execute(ChangeProcessOwnerCommand input) {

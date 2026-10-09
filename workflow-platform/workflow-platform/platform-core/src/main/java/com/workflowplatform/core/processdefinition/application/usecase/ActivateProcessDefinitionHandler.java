@@ -13,14 +13,14 @@ import com.workflowplatform.core.shared.application.error.ErrorCode;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Handler điều phối Use Case kích hoạt lại quy trình: 1. Đọc Aggregate ProcessDefinition. 2. Kiểm
- * tra Policy (không được archived, không phải đang active). 3. Chuyển trạng thái Aggregate sang
- * ACTIVE và lưu lại. 4. Ghi Audit Log hành vi process.activate.
- */
+@Service
+@Transactional
+@RequiredArgsConstructor
 public final class ActivateProcessDefinitionHandler implements ActivateProcessDefinitionUseCase {
 
   private final ProcessDefinitionRepositoryPort definitions;
@@ -33,29 +33,6 @@ public final class ActivateProcessDefinitionHandler implements ActivateProcessDe
   private final ProcessDefinitionVersionViewMapper versionMapper;
   private final TeamLookupPort teams;
   private final Clock clock;
-
-  public ActivateProcessDefinitionHandler(
-      ProcessDefinitionRepositoryPort definitions,
-      ProcessDefinitionVersionRepositoryPort versions,
-      ProcessTagRepositoryPort tags,
-      ProcessInstanceCounterPort counters,
-      ProcessDefinitionAuditPort audit,
-      ProcessActivatePolicy policy,
-      ProcessDefinitionViewMapper mapper,
-      ProcessDefinitionVersionViewMapper versionMapper,
-      TeamLookupPort teams,
-      Clock clock) {
-    this.definitions = Objects.requireNonNull(definitions, "definitions");
-    this.versions = Objects.requireNonNull(versions, "versions");
-    this.tags = Objects.requireNonNull(tags, "tags");
-    this.counters = Objects.requireNonNull(counters, "counters");
-    this.audit = Objects.requireNonNull(audit, "audit");
-    this.policy = Objects.requireNonNull(policy, "policy");
-    this.mapper = Objects.requireNonNull(mapper, "mapper");
-    this.versionMapper = Objects.requireNonNull(versionMapper, "versionMapper");
-    this.teams = Objects.requireNonNull(teams, "teams");
-    this.clock = Objects.requireNonNull(clock, "clock");
-  }
 
   @Override
   public ProcessDefinitionDetailView execute(ActivateProcessDefinitionCommand input) {

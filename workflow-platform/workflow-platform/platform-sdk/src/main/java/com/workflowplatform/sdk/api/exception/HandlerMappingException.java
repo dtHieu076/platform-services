@@ -1,38 +1,27 @@
 package com.workflowplatform.sdk.api.exception;
 
 /**
- * Base class for errors raised when the SDK framework fails to resolve
- * a handler method's arguments before invoking the handler
- * (US-055, US-061, US-062).
+ * Base class cho lỗi khi SDK không resolve được argument của handler method trước khi gọi handler
  *
- * <p>
- * All mapping errors share these properties:
- * <ul>
- * <li><b>Fail-fast:</b> the handler method is NEVER called when this
- * is thrown (see BR-039).</li>
- * <li><b>No retry:</b> the framework auto-dispatches
- * {@code fail()} with {@code retries=0} because retrying will
- * always produce the same mapping error.</li>
- * <li><b>Actionable message:</b> subclasses MUST include enough
- * context in the message so the operator/developer can fix the
- * root cause (handler name, parameter name, received value,
- * expected type, ...).</li>
- * </ul>
+ * <p>Mọi lỗi mapping đều có chung các đặc điểm: fail-fast (handler KHÔNG bao giờ được gọi); không
+ * retry (framework tự dispatch {@code fail()} với {@code retries=0} vì retry sẽ luôn cho cùng lỗi);
+ * và message phải đủ ngữ cảnh để operator/developer sửa được gốc rễ (tên handler, tên parameter,
+ * giá trị nhận được, kiểu mong đợi...).
  *
- * <p>
- * This class is intentionally abstract — always throw a concrete
- * subclass ({@link MissingVariableException}, {@link VariableTypeException},
- * {@link VariableValidationException}) so callers can react by type.
+ * <p>Cố ý để abstract — luôn throw subclass cụ thể ({@link MissingVariableException}, {@link
+ * VariableTypeException}, {@link VariableValidationException}) để caller bắt theo đúng loại.
  */
 public abstract class HandlerMappingException extends RuntimeException {
 
-    private static final long serialVersionUID = 1L;
+  private static final long serialVersionUID = 1L;
 
-    protected HandlerMappingException(String message) {
-        super(message);
-    }
+  // --- Constructor ---
 
-    protected HandlerMappingException(String message, Throwable cause) {
-        super(message, cause);
-    }
+  protected HandlerMappingException(String message) {
+    super(message);
+  }
+
+  protected HandlerMappingException(String message, Throwable cause) {
+    super(message, cause);
+  }
 }

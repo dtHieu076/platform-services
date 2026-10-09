@@ -4,7 +4,6 @@ import com.workflowplatform.core.processinstance.application.query.ListProcessIn
 import com.workflowplatform.core.processinstance.application.view.ProcessInstanceListItemView;
 import com.workflowplatform.core.processinstance.application.view.ProcessInstancePageView;
 import com.workflowplatform.core.processinstance.interfaces.rest.request.ListProcessInstancesRequest;
-import com.workflowplatform.core.processinstance.interfaces.rest.response.ProcessInstanceListItemResponse;
 import com.workflowplatform.core.shared.application.error.BusinessException;
 import com.workflowplatform.core.shared.application.error.ErrorCode;
 import com.workflowplatform.core.shared.application.security.ActorPrincipal;
@@ -16,14 +15,10 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.stereotype.Component;
 
-/**
- * Map giữa REST request/response và application layer cho tính năng list process instances.
- *
- * <p>Toàn bộ validation allowlist (status, sortBy, sortDir, pageSize) và normalize (trim,
- * lowercase) được tập trung tại đây — không rò rỉ vào controller hoặc use case.
- */
-public final class ProcessInstanceRestMapper {
+@Component
+public class ProcessInstanceRestMapper {
 
   private static final int DEFAULT_PAGE = ListProcessInstancesRequest.DEFAULT_PAGE;
   private static final int DEFAULT_PAGE_SIZE = ListProcessInstancesRequest.DEFAULT_PAGE_SIZE;
@@ -93,32 +88,8 @@ public final class ProcessInstanceRestMapper {
         actor.isPlatformAdmin());
   }
 
-  public ProcessInstanceListItemResponse toResponse(ProcessInstanceListItemView view) {
-    Objects.requireNonNull(view, "view is required");
-    return new ProcessInstanceListItemResponse(
-        view.id(),
-        view.zeebeProcessInstanceKey(),
-        view.processDefinitionId(),
-        view.processKey(),
-        view.processName(),
-        view.processVersion(),
-        view.businessKey(),
-        view.status(),
-        view.startedByType(),
-        view.startedByName(),
-        view.openIncidentCount(),
-        view.startTime(),
-        view.endTime());
-  }
-
-  public PageResponse<ProcessInstanceListItemResponse> toPageResponse(
-      ProcessInstancePageView view) {
-    Objects.requireNonNull(view, "view is required");
-    return PageResponse.of(
-        view.items().stream().map(this::toResponse).toList(),
-        view.page(),
-        view.pageSize(),
-        view.totalItems());
+  public PageResponse<ProcessInstanceListItemView> toPageResponse(ProcessInstancePageView view) {
+    return PageResponse.of(view.items(), view.page(), view.pageSize(), view.totalItems());
   }
 
   private List<String> normalizeStatuses(List<String> raw) {

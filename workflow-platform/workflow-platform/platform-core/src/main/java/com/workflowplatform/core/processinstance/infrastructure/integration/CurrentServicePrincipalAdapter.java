@@ -1,5 +1,14 @@
 package com.workflowplatform.core.processinstance.infrastructure.integration;
 
 import com.workflowplatform.core.processinstance.application.port.out.CurrentServicePrincipalPort;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
-public final class CurrentServicePrincipalAdapter implements CurrentServicePrincipalPort { public java.util.UUID currentServiceId(){return null;} }
+@Component
+@RequiredArgsConstructor
+public class CurrentServicePrincipalAdapter implements CurrentServicePrincipalPort {
+  public UUID currentServiceId() {
+    return null;
+  }
+}

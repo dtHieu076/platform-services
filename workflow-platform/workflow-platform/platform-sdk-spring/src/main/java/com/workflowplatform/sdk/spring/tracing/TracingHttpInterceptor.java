@@ -1,52 +1,43 @@
 package com.workflowplatform.sdk.spring.tracing;
 
 import com.workflowplatform.sdk.transport.HttpInterceptor;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.net.http.HttpRequest;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
- * SDK {@link HttpInterceptor} that injects the current OpenTelemetry
- * span context into every outbound HTTP request as W3C
- * {@code traceparent} / {@code tracestate} headers (US-070 Scenario 7).
+ * HttpInterceptor của SDK, inject span context OpenTelemetry hiện tại vào mọi request HTTP đi ra
+ * dưới dạng header W3C {@code traceparent} / {@code tracestate}.
  *
- * <p>
- * Registered as a Spring bean whenever OpenTelemetry is on the
- * classpath. The SDK's {@code HttpClient} composes any beans of type
- * {@link HttpInterceptor} into its own interceptor chain, so no
- * further wiring is required from the developer.
+ * <p>Được đăng ký tự động như Spring bean khi OpenTelemetry có trên classpath. HttpClient của SDK
+ * tự gom mọi bean kiểu {@link HttpInterceptor} vào chain của nó, developer không cần wire gì thêm.
  *
- * <p>
- * The interceptor is a thin adapter — the actual header math lives
- * in {@link OpenTelemetryIntegration}, which mirrors the code path used
- * by the extract side (JobDispatcher). Keeping them in one place
- * prevents the two directions from drifting.
+ * <p>Class này chỉ là adapter mỏng — logic tính header nằm ở {@link OpenTelemetryIntegration}, dùng
+ * chung code path với phía extract của JobDispatcher, để hai chiều không bị lệch nhau.
  */
 public final class TracingHttpInterceptor implements HttpInterceptor {
 
-    private static final Logger LOG = LoggerFactory.getLogger(TracingHttpInterceptor.class);
+  private static final Logger LOG = LoggerFactory.getLogger(TracingHttpInterceptor.class);
 
-    private final OpenTelemetryIntegration otel;
+  private final OpenTelemetryIntegration otel;
 
-    public TracingHttpInterceptor(OpenTelemetryIntegration otel) {
-        this.otel = Objects.requireNonNull(otel, "otel must not be null");
+  public TracingHttpInterceptor(OpenTelemetryIntegration otel) {
+    this.otel = Objects.requireNonNull(otel, "otel must not be null");
+  }
+
+  @Override
+  public void beforeSend(HttpRequest.Builder requestBuilder) {
+    Map<String, String> headers = new HashMap<>(4);
+    otel.inject(headers);
+    if (headers.isEmpty()) {
+      return;
     }
-
-    @Override
-    public void beforeSend(HttpRequest.Builder requestBuilder) {
-        Map<String, String> headers = new HashMap<>(4);
-        otel.inject(headers);
-        if (headers.isEmpty()) {
-            return; // No active span — nothing to propagate.
-        }
-        headers.forEach(requestBuilder::header);
-        if (LOG.isTraceEnabled()) {
-            LOG.trace("Injected trace headers: {}", headers.keySet());
-        }
+    headers.forEach(requestBuilder::header);
+    if (LOG.isTraceEnabled()) {
+      LOG.trace("Injected trace headers: {}", headers.keySet());
     }
+  }
 }

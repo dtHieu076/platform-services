@@ -5,7 +5,9 @@ import com.workflowplatform.core.processdefinition.application.view.ProcessDefin
 import com.workflowplatform.core.processdefinition.application.view.ProcessDefinitionView;
 import com.workflowplatform.core.processdefinition.domain.model.ProcessDefinition;
 import java.util.List;
+import org.springframework.stereotype.Component;
 
+@Component
 public final class ProcessDefinitionViewMapper {
 
   public ProcessDefinitionView toView(

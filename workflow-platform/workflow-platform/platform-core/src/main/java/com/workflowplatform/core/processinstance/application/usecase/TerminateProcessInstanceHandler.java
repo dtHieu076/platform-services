@@ -11,8 +11,14 @@ import com.workflowplatform.core.processinstance.domain.valueobject.TimelineEven
 import com.workflowplatform.core.processinstance.domain.valueobject.TimelineEventType;
 import com.workflowplatform.core.shared.application.port.out.ClockPort;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class TerminateProcessInstanceHandler implements TerminateProcessInstanceUseCase {
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class TerminateProcessInstanceHandler implements TerminateProcessInstanceUseCase {
   private final ProcessInstanceRepositoryPort repo;
   private final ZeebeProcessInstanceCommandPort zeebe;
   private final AuditLogPort audit;
@@ -20,23 +26,6 @@ public final class TerminateProcessInstanceHandler implements TerminateProcessIn
   private final ProcessInstanceViewMapper mapper;
   private final ClockPort clock;
   private final ProcessInstanceTimelineAppendPort timeline;
-
-  public TerminateProcessInstanceHandler(
-      ProcessInstanceRepositoryPort repo,
-      ZeebeProcessInstanceCommandPort zeebe,
-      AuditLogPort audit,
-      TerminateProcessInstancePolicy policy,
-      ProcessInstanceViewMapper mapper,
-      ClockPort clock,
-      ProcessInstanceTimelineAppendPort timeline) {
-    this.repo = repo;
-    this.zeebe = zeebe;
-    this.audit = audit;
-    this.policy = policy;
-    this.mapper = mapper;
-    this.timeline = timeline;
-    this.clock = clock;
-  }
 
   public ProcessInstanceView execute(TerminateProcessInstanceCommand input) {
     var current =

@@ -13,6 +13,7 @@ import com.workflowplatform.core.jobgateway.domain.valueobject.TopicName;
 import com.workflowplatform.core.platform.workflowengine.zeebe.error.ZeebeExceptionTranslator;
 import io.camunda.zeebe.client.ZeebeClient;
 import io.camunda.zeebe.client.api.response.ActivateJobsResponse;
+import jakarta.annotation.PreDestroy;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -25,10 +26,16 @@ import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
 
-/** Adapter gọi Zeebe Gateway cho các thao tác Job lifecycle. */
+@Component
 public final class ZeebeJobCommandAdapter implements JobCommandPort {
 
   private static final Logger LOG = LoggerFactory.getLogger(ZeebeJobCommandAdapter.class);
@@ -37,18 +44,46 @@ public final class ZeebeJobCommandAdapter implements JobCommandPort {
   private final ZeebeExceptionTranslator exceptions;
   private final ProcessInstanceLookupPort processInstances;
   private final Clock clock;
+  private final ExecutorService activateExecutor;
 
   public ZeebeJobCommandAdapter(
       ZeebeClient zeebeClient,
       ZeebeExceptionTranslator exceptions,
       ProcessInstanceLookupPort processInstances,
-      Clock clock) {
+      Clock clock,
+      @Value("${platform.zeebe.activate-executor-size:16}") int activatePoolSize) {
+    this.zeebeClient = zeebeClient;
+    this.exceptions = exceptions;
+    this.processInstances = processInstances;
+    this.clock = clock;
+    this.activateExecutor =
+        Executors.newFixedThreadPool(
+            activatePoolSize,
+            new ThreadFactory() {
+              private final AtomicInteger counter = new AtomicInteger(1);
 
-    this.zeebeClient = Objects.requireNonNull(zeebeClient, "zeebeClient");
-    this.exceptions = Objects.requireNonNull(exceptions, "exceptions");
-    this.processInstances = Objects.requireNonNull(processInstances, "processInstances");
-    this.clock = Objects.requireNonNull(clock, "clock");
+              @Override
+              public Thread newThread(Runnable r) {
+                Thread t = new Thread(r, "zeebe-activate-" + counter.getAndIncrement());
+                t.setDaemon(true);
+                return t;
+              }
+            });
+    LOG.info("zeebe_activate_executor_initialized poolSize={}", activatePoolSize);
   }
+
+  // -----------------------------------------------------------------
+  // Lifecycle
+  // -----------------------------------------------------------------
+
+  @PreDestroy
+  void shutdownExecutor() {
+    activateExecutor.shutdownNow();
+  }
+
+  // =================================================================
+  // Public API — JobCommandPort
+  // =================================================================
 
   // -----------------------------------------------------------------
   // Fetch
@@ -107,6 +142,8 @@ public final class ZeebeJobCommandAdapter implements JobCommandPort {
     }
   }
 
+  // --- fetch private helpers ---
+
   private List<ActivatedJob> activateInParallel(
       List<TopicName> topicNames,
       MaxJobs maxJobs,
@@ -114,9 +151,7 @@ public final class ZeebeJobCommandAdapter implements JobCommandPort {
       LongPollTimeout longPollTimeout) {
 
     int perTopicBudget = Math.max(1, maxJobs.value() / topicNames.size());
-
     Duration lockDuration = Duration.ofMillis(jobTimeout.millis());
-
     Duration requestTimeout = Duration.ofMillis(longPollTimeout.millis());
 
     List<CompletableFuture<ActivateJobsResponse>> futures = new ArrayList<>(topicNames.size());
@@ -168,7 +203,8 @@ public final class ZeebeJobCommandAdapter implements JobCommandPort {
 
                   throw exception;
                 }
-              });
+              },
+              activateExecutor);
 
       futures.add(future);
     }
@@ -184,7 +220,6 @@ public final class ZeebeJobCommandAdapter implements JobCommandPort {
 
     for (int index = 0; index < futures.size(); index++) {
       CompletableFuture<ActivateJobsResponse> future = futures.get(index);
-
       TopicName topicName = topicNames.get(index);
 
       if (future.isCompletedExceptionally() || future.isCancelled()) {
@@ -204,7 +239,6 @@ public final class ZeebeJobCommandAdapter implements JobCommandPort {
       }
 
       for (io.camunda.zeebe.client.api.response.ActivatedJob zeebeJob : response.getJobs()) {
-
         ActivatedJob mapped = mapToDomain(zeebeJob);
         result.add(mapped);
 
@@ -397,15 +431,6 @@ public final class ZeebeJobCommandAdapter implements JobCommandPort {
     }
   }
 
-  private static String combineErrorMessage(String message, String details) {
-
-    if (details == null || details.isBlank()) {
-      return message;
-    }
-
-    return message + "\n---\n" + details;
-  }
-
   // -----------------------------------------------------------------
   // Throw BPMN error
   // -----------------------------------------------------------------
@@ -471,40 +496,49 @@ public final class ZeebeJobCommandAdapter implements JobCommandPort {
     }
   }
 
-  // -----------------------------------------------------------------
-  // Diagnostic helpers
-  // -----------------------------------------------------------------
+  // =================================================================
+  // Shared private helpers
+  // =================================================================
+
+  // --- message composition ---
+
+  private static String combineErrorMessage(String message, String details) {
+    if (details == null || details.isBlank()) {
+      return message;
+    }
+    return message + "\n---\n" + details;
+  }
+
+  // --- diagnostics ---
 
   private static List<String> topicValues(List<TopicName> topicNames) {
-
     if (topicNames == null || topicNames.isEmpty()) {
       return List.of();
     }
-
     return topicNames.stream().filter(Objects::nonNull).map(TopicName::value).sorted().toList();
   }
 
   private static Set<String> variableNames(Map<String, Object> variables) {
-
     if (variables == null || variables.isEmpty()) {
       return Set.of();
     }
-
     return new TreeSet<>(variables.keySet());
   }
 
   private static long remainingLockMillis(Instant deadline, Instant now) {
-
     if (deadline == null) {
       return -1L;
     }
-
     return deadline.toEpochMilli() - now.toEpochMilli();
   }
+
+  // --- timing ---
 
   private static long elapsedMillis(long startedAtNanos) {
     return (System.nanoTime() - startedAtNanos) / 1_000_000L;
   }
+
+  // --- exception diagnostics ---
 
   private static String causeChain(Throwable throwable) {
     if (throwable == null) {
@@ -517,7 +551,6 @@ public final class ZeebeJobCommandAdapter implements JobCommandPort {
 
     while (current != null && depth < 10) {
       causes.add(current.getClass().getName() + ": " + safeMessage(current));
-
       current = current.getCause();
       depth++;
     }
@@ -527,11 +560,9 @@ public final class ZeebeJobCommandAdapter implements JobCommandPort {
 
   private static String safeMessage(Throwable throwable) {
     String message = throwable.getMessage();
-
     if (message == null || message.isBlank()) {
       return throwable.getClass().getSimpleName();
     }
-
     return message;
   }
 }

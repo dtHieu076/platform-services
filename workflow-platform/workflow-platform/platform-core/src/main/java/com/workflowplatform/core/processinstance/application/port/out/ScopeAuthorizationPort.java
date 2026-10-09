@@ -1,5 +1,9 @@
 package com.workflowplatform.core.processinstance.application.port.out;
 
+import java.util.UUID;
+
 public interface ScopeAuthorizationPort {
-    boolean canRead(java.util.UUID processInstanceId); boolean canWrite(java.util.UUID processInstanceId);
+  boolean canRead(UUID processInstanceId);
+
+  boolean canWrite(UUID processInstanceId);
 }

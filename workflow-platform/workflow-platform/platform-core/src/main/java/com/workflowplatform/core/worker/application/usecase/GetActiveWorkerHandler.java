@@ -7,18 +7,20 @@ import com.workflowplatform.core.worker.application.query.GetActiveWorkerQuery;
 import com.workflowplatform.core.worker.application.view.ActiveWorkerView;
 import com.workflowplatform.core.worker.domain.valueobject.WorkerId;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+@Service
+@Transactional
+@RequiredArgsConstructor
 public final class GetActiveWorkerHandler implements GetActiveWorkerUseCase {
-    private final WorkerRegistryPort registry;
-    private final WorkerViewMapper mapper;
 
-    public GetActiveWorkerHandler(WorkerRegistryPort registry, WorkerViewMapper mapper) {
-        this.registry = registry;
-        this.mapper = mapper;
-    }
+  private final WorkerRegistryPort registry;
+  private final WorkerViewMapper mapper;
 
-    @Override
-    public Optional<ActiveWorkerView> execute(GetActiveWorkerQuery query) {
-        return registry.findActiveById(WorkerId.of(query.workerId())).map(mapper::toActiveView);
-    }
+  @Override
+  public Optional<ActiveWorkerView> execute(GetActiveWorkerQuery query) {
+    return registry.findActiveById(WorkerId.of(query.workerId())).map(mapper::toActiveView);
+  }
 }

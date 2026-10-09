@@ -10,29 +10,20 @@ import com.workflowplatform.core.processinstance.domain.valueobject.TimelineEven
 import com.workflowplatform.core.processinstance.domain.valueobject.TimelineEventType;
 import com.workflowplatform.core.shared.application.port.out.ClockPort;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class MoveProcessInstanceTokenHandler implements MoveProcessInstanceTokenUseCase {
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class MoveProcessInstanceTokenHandler implements MoveProcessInstanceTokenUseCase {
   private final ProcessInstanceRepositoryPort repo;
   private final ZeebeProcessInstanceModificationPort zeebe;
   private final AuditLogPort audit;
   private final TokenMovePolicy policy;
   private final ClockPort clock;
   private final ProcessInstanceTimelineAppendPort timeline;
-
-  public MoveProcessInstanceTokenHandler(
-      ProcessInstanceRepositoryPort repo,
-      ZeebeProcessInstanceModificationPort zeebe,
-      AuditLogPort audit,
-      TokenMovePolicy policy,
-      ClockPort clock,
-      ProcessInstanceTimelineAppendPort timeline) {
-    this.repo = repo;
-    this.zeebe = zeebe;
-    this.audit = audit;
-    this.policy = policy;
-    this.clock = clock;
-    this.timeline = timeline;
-  }
 
   public MoveTokenView execute(MoveProcessInstanceTokenCommand input) {
     var instance =

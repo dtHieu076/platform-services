@@ -4,10 +4,9 @@ import com.workflowplatform.sdk.transport.HttpClient;
 
 public final class ProcessInstanceOperationsFactory {
 
-    private ProcessInstanceOperationsFactory() {
-    }
+  private ProcessInstanceOperationsFactory() {}
 
-    public static ProcessInstanceOperations create(HttpClient http) {
-        return new ProcessInstanceOperationsImpl(http);
-    }
+  public static ProcessInstanceOperations create(HttpClient http) {
+    return new ProcessInstanceOperationsImpl(http);
+  }
 }

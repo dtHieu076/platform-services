@@ -3,26 +3,16 @@ package com.workflowplatform.sdk.api.exception;
 import java.util.Objects;
 
 /**
- * Thrown by the SDK's argument resolver when a variable exists on the
- * job payload but its value cannot be converted to the type expected by
- * the handler parameter (US-055, US-061).
+ * Lỗi do argument resolver throw khi biến có trên job nhưng không convert được sang kiểu mà handler
+ * parameter mong đợi.
  *
- * <p>
- * Common causes:
- * <ul>
- * <li>A String value where a numeric type is expected (e.g. "abc" →
- * BigDecimal);</li>
- * <li>An enum value that does not match any declared constant;</li>
- * <li>A JSON object shape that does not match the target POJO.</li>
- * </ul>
+ * <p>Nguyên nhân thường gặp: giá trị String ở chỗ cần số (ví dụ "abc" → BigDecimal); enum không
+ * khớp hằng nào đã khai báo; shape JSON không khớp POJO đích.
  *
- * <p>
- * <b>Not retryable</b> — the framework auto-dispatches
- * {@code fail()} with {@code retries=0}.
+ * <p>KHÔNG retry — framework tự dispatch {@code fail()} với {@code retries=0}.
  *
- * <p>
- * Example message:
- * 
+ * <p>Ví dụ message:
+ *
  * <pre>
  * Cannot convert variable 'amount' to BigDecimal.
  *   Handler:  PaymentHandler.handle
@@ -33,63 +23,59 @@ import java.util.Objects;
  */
 public final class VariableTypeException extends HandlerMappingException {
 
-    private static final long serialVersionUID = 1L;
+  private static final long serialVersionUID = 1L;
 
-    private final String variableName;
-    private final Object receivedValue;
-    private final Class<?> expectedType;
-    private final String handlerName;
-    private final Long jobKey;
+  private final String variableName;
+  private final Object receivedValue;
+  private final Class<?> expectedType;
+  private final String handlerName;
+  private final Long jobKey;
 
-    public VariableTypeException(
-            String variableName,
-            Object receivedValue,
-            Class<?> expectedType,
-            String handlerName,
-            Long jobKey,
-            String message,
-            Throwable cause) {
-        super(message, cause);
-        this.variableName = Objects.requireNonNull(variableName, "variableName must not be null");
-        this.receivedValue = receivedValue;
-        this.expectedType = Objects.requireNonNull(expectedType, "expectedType must not be null");
-        this.handlerName = handlerName;
-        this.jobKey = jobKey;
-    }
+  public VariableTypeException(
+      String variableName,
+      Object receivedValue,
+      Class<?> expectedType,
+      String handlerName,
+      Long jobKey,
+      String message,
+      Throwable cause) {
+    super(message, cause);
+    this.variableName = Objects.requireNonNull(variableName, "variableName must not be null");
+    this.receivedValue = receivedValue;
+    this.expectedType = Objects.requireNonNull(expectedType, "expectedType must not be null");
+    this.handlerName = handlerName;
+    this.jobKey = jobKey;
+  }
 
-    /** Returns the variable name that failed conversion. */
-    public String getVariableName() {
-        return variableName;
-    }
+  // --- Getter ---
 
-    /** Returns the raw value that was received (may be null). */
-    public Object getReceivedValue() {
-        return receivedValue;
-    }
+  /** Tên biến bị convert lỗi. */
+  public String getVariableName() {
+    return variableName;
+  }
 
-    /**
-     * Returns the class name of the received value, or "null" if the value was
-     * null.
-     */
-    public String getReceivedTypeName() {
-        return receivedValue == null ? "null" : receivedValue.getClass().getName();
-    }
+  /** Giá trị thô nhận được (có thể null). */
+  public Object getReceivedValue() {
+    return receivedValue;
+  }
 
-    /** Returns the type the handler expected. */
-    public Class<?> getExpectedType() {
-        return expectedType;
-    }
+  /** Tên class của giá trị nhận được, "null" nếu giá trị là null. */
+  public String getReceivedTypeName() {
+    return receivedValue == null ? "null" : receivedValue.getClass().getName();
+  }
 
-    /** Returns the qualified name of the handler method, or null if unknown. */
-    public String getHandlerName() {
-        return handlerName;
-    }
+  /** Kiểu mà handler mong đợi. */
+  public Class<?> getExpectedType() {
+    return expectedType;
+  }
 
-    /**
-     * Returns the Zeebe job key, or null if the exception was raised outside a job
-     * dispatch context.
-     */
-    public Long getJobKey() {
-        return jobKey;
-    }
+  /** Tên đầy đủ của handler method, null nếu không biết. */
+  public String getHandlerName() {
+    return handlerName;
+  }
+
+  /** Job key của Zeebe, null nếu exception được raise ngoài ngữ cảnh dispatch job. */
+  public Long getJobKey() {
+    return jobKey;
+  }
 }

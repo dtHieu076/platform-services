@@ -3,7 +3,9 @@ package com.workflowplatform.core.processdefinition.application.mapper;
 import com.workflowplatform.core.processdefinition.application.view.ProcessDefinitionVersionSummaryView;
 import com.workflowplatform.core.processdefinition.application.view.ProcessDefinitionVersionView;
 import com.workflowplatform.core.processdefinition.domain.model.ProcessDefinitionVersion;
+import org.springframework.stereotype.Component;
 
+@Component
 public final class ProcessDefinitionVersionViewMapper {
 
   /** Full view (kèm bpmnContent khi includeBpmnContent = true). Dùng cho C2 (Get Version). */

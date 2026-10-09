@@ -5,14 +5,16 @@ import com.workflowplatform.core.processinstance.application.port.out.ProcessIns
 import com.workflowplatform.core.processinstance.application.query.GetProcessInstanceTimelineQuery;
 import com.workflowplatform.core.processinstance.application.view.ProcessInstanceTimelineView;
 import java.util.Objects;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class GetProcessInstanceTimelineHandler implements GetProcessInstanceTimelineUseCase {
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class GetProcessInstanceTimelineHandler implements GetProcessInstanceTimelineUseCase {
 
   private final ProcessInstanceTimelineQueryPort queries;
-
-  public GetProcessInstanceTimelineHandler(ProcessInstanceTimelineQueryPort queries) {
-    this.queries = Objects.requireNonNull(queries, "queries");
-  }
 
   @Override
   public ProcessInstanceTimelineView execute(GetProcessInstanceTimelineQuery input) {

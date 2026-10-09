@@ -1,18 +1,16 @@
 package com.workflowplatform.core.processinstance.interfaces.rest.mapper;
 
 import com.workflowplatform.core.processinstance.application.query.GetProcessInstanceTimelineQuery;
-import com.workflowplatform.core.processinstance.application.view.ProcessInstanceTimelineView;
-import com.workflowplatform.core.processinstance.application.view.TimelineEventView;
-import com.workflowplatform.core.processinstance.interfaces.rest.response.ProcessInstanceTimelineResponse;
-import com.workflowplatform.core.processinstance.interfaces.rest.response.TimelineEventResponse;
 import com.workflowplatform.core.shared.application.security.ActorPrincipal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.stereotype.Component;
 
-public final class ProcessInstanceTimelineRestMapper {
+@Component
+public class ProcessInstanceTimelineRestMapper {
 
   public GetProcessInstanceTimelineQuery toQuery(
       UUID environmentId,
@@ -40,40 +38,5 @@ public final class ProcessInstanceTimelineRestMapper {
         pageSize,
         actor.teamScopeIds(),
         actor.isPlatformAdmin());
-  }
-
-  public ProcessInstanceTimelineResponse toResponse(ProcessInstanceTimelineView v) {
-    return new ProcessInstanceTimelineResponse(
-        v.instanceId(),
-        v.items().stream().map(this::toResponse).toList(),
-        v.totalItems(),
-        v.page(),
-        v.pageSize());
-  }
-
-  public TimelineEventResponse toResponse(TimelineEventView v) {
-    return new TimelineEventResponse(
-        v.id(),
-        v.occurredAt(),
-        v.eventType(),
-        v.source(),
-        v.actorType(),
-        v.actorId(),
-        v.workerInstanceId(),
-        v.workerServiceId(),
-        v.workerServiceName(),
-        v.elementId(),
-        v.elementName(),
-        v.elementInstanceKey(),
-        v.jobKey(),
-        v.topicName(),
-        v.variablesReceived(),
-        v.variablesEmitted(),
-        v.errorCode(),
-        v.errorMessage(),
-        v.durationMs(),
-        v.correlationId(),
-        v.requestId(),
-        v.metadata());
   }
 }

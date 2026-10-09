@@ -4,19 +4,17 @@ import com.workflowplatform.core.processdefinition.application.port.in.ListProce
 import com.workflowplatform.core.processdefinition.application.port.out.ProcessDefinitionQueryPort;
 import com.workflowplatform.core.processdefinition.application.query.ListProcessDefinitionsQuery;
 import com.workflowplatform.core.processdefinition.application.view.ProcessDefinitionPageView;
-
 import java.util.Objects;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Handler điều phối Use Case tra cứu danh sách Process Definition.
- */
+@Service
+@Transactional(readOnly = true)
+@RequiredArgsConstructor
 public final class ListProcessDefinitionsHandler implements ListProcessDefinitionsUseCase {
 
-    private final ProcessDefinitionQueryPort queries;
-
-    public ListProcessDefinitionsHandler(ProcessDefinitionQueryPort queries) {
-        this.queries = Objects.requireNonNull(queries, "queries");
-    }
+  private final ProcessDefinitionQueryPort queries;
 
     @Override
     public ProcessDefinitionPageView execute(ListProcessDefinitionsQuery input) {

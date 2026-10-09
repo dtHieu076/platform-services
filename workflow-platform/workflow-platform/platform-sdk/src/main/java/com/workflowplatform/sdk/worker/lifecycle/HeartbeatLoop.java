@@ -1,10 +1,6 @@
 package com.workflowplatform.sdk.worker.lifecycle;
 
-import com.workflowplatform.sdk.api.exception.PlatformAuthException;
-import com.workflowplatform.sdk.api.exception.PlatformException;
-import com.workflowplatform.sdk.client.heartbeat.HeartbeatOperations;
-import com.workflowplatform.sdk.dto.heartbeat.HeartbeatRequest;
-import com.workflowplatform.sdk.dto.heartbeat.HeartbeatResponse;
+import com.workflowplatform.sdk.api.transport.JobStream;
 import com.workflowplatform.sdk.worker.config.WorkerConfig;
 import com.workflowplatform.sdk.worker.resilience.CircuitBreaker;
 import java.time.Duration;
@@ -22,11 +18,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Sends periodic heartbeats to the Platform.
- *
- * <p>The active-job list is supplied by {@link JobDispatcher}. The heartbeat response is logged as
- * the Platform-reported result only. It must not be interpreted as proof that Zeebe extended a job
- * lock unless the Platform adapter actually performs that operation.
+ * Scheduled executor chạy mỗi 30s. Mỗi tick: lấy dispatcher.getActiveJobKeys() → gọi
+ * jobStream.reportHeartbeat(keys). Log lỗi không throw.
  */
 public final class HeartbeatLoop {
 
@@ -35,7 +28,7 @@ public final class HeartbeatLoop {
   public static final Duration DEFAULT_INTERVAL = Duration.ofSeconds(30);
 
   private final WorkerConfig config;
-  private final HeartbeatOperations heartbeatOps;
+  private final JobStream jobStream;
   private final JobDispatcher dispatcher;
   private final CircuitBreaker circuit;
   private final Duration interval;
@@ -45,27 +38,21 @@ public final class HeartbeatLoop {
   private ScheduledFuture<?> future;
 
   public HeartbeatLoop(
-      WorkerConfig config,
-      HeartbeatOperations heartbeatOps,
-      JobDispatcher dispatcher,
-      CircuitBreaker circuit) {
-
-    this(config, heartbeatOps, dispatcher, circuit, DEFAULT_INTERVAL);
+      WorkerConfig config, JobStream jobStream, JobDispatcher dispatcher, CircuitBreaker circuit) {
+    this(config, jobStream, dispatcher, circuit, DEFAULT_INTERVAL);
   }
 
   public HeartbeatLoop(
       WorkerConfig config,
-      HeartbeatOperations heartbeatOps,
+      JobStream jobStream,
       JobDispatcher dispatcher,
       CircuitBreaker circuit,
       Duration interval) {
-
-    this.config = Objects.requireNonNull(config);
-    this.heartbeatOps = Objects.requireNonNull(heartbeatOps);
-    this.dispatcher = Objects.requireNonNull(dispatcher);
-    this.circuit = Objects.requireNonNull(circuit);
-    this.interval = Objects.requireNonNull(interval);
-
+    this.config = Objects.requireNonNull(config, "config");
+    this.jobStream = Objects.requireNonNull(jobStream, "jobStream");
+    this.dispatcher = Objects.requireNonNull(dispatcher, "dispatcher");
+    this.circuit = Objects.requireNonNull(circuit, "circuit");
+    this.interval = Objects.requireNonNull(interval, "interval");
     if (interval.isNegative() || interval.isZero()) {
       throw new IllegalArgumentException("interval must be positive");
     }
@@ -169,124 +156,26 @@ public final class HeartbeatLoop {
     List<Long> activeJobKeys = sortedJobKeys(activeSnapshot);
     long startedAtNanos = System.nanoTime();
 
-    LOG.info(
-        "heartbeat_request_started workerId={} activeJobCount={}"
-            + " activeJobKeys={} intervalMs={} jobTimeoutMs={}",
-        config.getWorkerId(),
-        activeJobKeys.size(),
-        activeJobKeys,
-        interval.toMillis(),
-        config.getJobTimeoutMs());
-
     try {
-      HeartbeatRequest request =
-          HeartbeatRequest.builder()
-              .workerId(config.getWorkerId())
-              .activeJobKeys(activeJobKeys)
-              .build();
-
-      HeartbeatResponse response = heartbeatOps.send(request);
+      jobStream.reportHeartbeat(activeJobKeys);
       circuit.recordSuccess();
-
-      if (response == null) {
-        LOG.error(
-            "heartbeat_response_invalid workerId={}"
-                + " activeJobCount={} activeJobKeys={}"
-                + " elapsedMs={} reason=null_response",
-            config.getWorkerId(),
-            activeJobKeys.size(),
-            activeJobKeys,
-            elapsedMillis(startedAtNanos));
-
-        circuit.recordFailure();
-        return;
-      }
-
-      Integer extendedCount = response.getExtendedDeadlinesCount();
-
       LOG.info(
-          "heartbeat_request_succeeded workerId={}"
-              + " activeJobCount={} activeJobKeys={}"
-              + " acknowledged={} platformReportedExtendedCount={}"
-              + " requiresReregister={} serverTimestamp={}"
-              + " elapsedMs={}",
+          "heartbeat_sent workerId={} activeJobCount={} activeJobKeys={} elapsedMs={}",
           config.getWorkerId(),
           activeJobKeys.size(),
           activeJobKeys,
-          response.getAcknowledged(),
-          extendedCount,
-          response.getRequiresReregister(),
-          response.getServerTimestamp(),
           elapsedMillis(startedAtNanos));
-
-      if (!activeJobKeys.isEmpty()
-          && (extendedCount == null || extendedCount.intValue() != activeJobKeys.size())) {
-
-        LOG.warn(
-            "heartbeat_deadline_extension_count_mismatch workerId={}"
-                + " requestedCount={} platformReportedExtendedCount={}"
-                + " activeJobKeys={}",
-            config.getWorkerId(),
-            activeJobKeys.size(),
-            extendedCount,
-            activeJobKeys);
-      }
-
-      if (Boolean.TRUE.equals(response.getRequiresReregister())) {
-        LOG.warn(
-            "heartbeat_reregistration_required workerId={}" + " activeJobCount={} activeJobKeys={}",
-            config.getWorkerId(),
-            activeJobKeys.size(),
-            activeJobKeys);
-      }
-    } catch (PlatformAuthException authException) {
-      LOG.error(
-          "heartbeat_request_failed workerId={}"
-              + " activeJobCount={} activeJobKeys={}"
-              + " elapsedMs={} httpStatus={} errorCode={}"
-              + " errorType={} errorMessage={}",
-          config.getWorkerId(),
-          activeJobKeys.size(),
-          activeJobKeys,
-          elapsedMillis(startedAtNanos),
-          authException.getHttpStatus(),
-          authException.getErrorCode(),
-          authException.getClass().getSimpleName(),
-          authException.getMessage(),
-          authException);
-
+    } catch (RuntimeException e) {
       circuit.recordFailure();
-    } catch (PlatformException platformException) {
       LOG.warn(
-          "heartbeat_request_failed workerId={}"
-              + " activeJobCount={} activeJobKeys={}"
-              + " elapsedMs={} httpStatus={} errorCode={}"
-              + " errorType={} errorMessage={}",
+          "heartbeat_failed workerId={} activeJobCount={} elapsedMs={} errorType={}"
+              + " errorMessage={}",
           config.getWorkerId(),
           activeJobKeys.size(),
-          activeJobKeys,
           elapsedMillis(startedAtNanos),
-          platformException.getHttpStatus(),
-          platformException.getErrorCode(),
-          platformException.getClass().getSimpleName(),
-          platformException.getMessage(),
-          platformException);
-
-      circuit.recordFailure();
-    } catch (RuntimeException runtimeException) {
-      LOG.error(
-          "heartbeat_tick_unexpected_failure workerId={}"
-              + " activeJobCount={} activeJobKeys={}"
-              + " elapsedMs={} errorType={} errorMessage={}",
-          config.getWorkerId(),
-          activeJobKeys.size(),
-          activeJobKeys,
-          elapsedMillis(startedAtNanos),
-          runtimeException.getClass().getSimpleName(),
-          runtimeException.getMessage(),
-          runtimeException);
-
-      circuit.recordFailure();
+          e.getClass().getSimpleName(),
+          e.getMessage(),
+          e);
     }
   }
 

@@ -14,21 +14,22 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class SyncProcessInstanceVariableRecordHandler
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class SyncProcessInstanceVariableRecordHandler
     implements SyncProcessInstanceVariableRecordUseCase {
 
   private static final Logger LOG =
       LoggerFactory.getLogger(SyncProcessInstanceVariableRecordHandler.class);
 
   private final ProcessInstanceVariableRepositoryPort variables;
-
-  public SyncProcessInstanceVariableRecordHandler(ProcessInstanceVariableRepositoryPort variables) {
-
-    this.variables = Objects.requireNonNull(variables, "variables");
-  }
 
   @Override
   public ProcessInstanceVariableView execute(SyncProcessInstanceVariableRecordCommand input) {

@@ -15,7 +15,11 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
+@Component
+@RequiredArgsConstructor
 public final class IntegrationServiceWorkerAuthorizationAdapter
     implements ServiceWorkerAuthorizationPort {
 
@@ -23,12 +27,6 @@ public final class IntegrationServiceWorkerAuthorizationAdapter
 
   private final ServiceTopicPermissionRepositoryPort permissions;
   private final TopicRepositoryPort topics;
-
-  public IntegrationServiceWorkerAuthorizationAdapter(
-      ServiceTopicPermissionRepositoryPort permissions, TopicRepositoryPort topics) {
-    this.permissions = Objects.requireNonNull(permissions, "permissions");
-    this.topics = Objects.requireNonNull(topics, "topics");
-  }
 
   @Override
   public List<WorkerTopicGrant> evaluateTopicGrants(

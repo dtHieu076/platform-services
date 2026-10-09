@@ -4,9 +4,9 @@ import com.workflowplatform.sdk.transport.HttpClient;
 
 public final class UserTaskOperationsFactory {
 
-    private UserTaskOperationsFactory() {}
+  private UserTaskOperationsFactory() {}
 
-    public static UserTaskOperations create(HttpClient http) {
-        return new UserTaskOperationsImpl(http);
-    }
+  public static UserTaskOperations create(HttpClient http) {
+    return new UserTaskOperationsImpl(http);
+  }
 }

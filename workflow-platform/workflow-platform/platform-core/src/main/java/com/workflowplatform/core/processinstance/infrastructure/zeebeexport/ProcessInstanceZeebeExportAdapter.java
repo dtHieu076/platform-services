@@ -20,10 +20,14 @@ import com.workflowplatform.core.processinstance.domain.valueobject.TimelineEven
 import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
 
-public final class ProcessInstanceZeebeExportAdapter implements ZeebeExportRecordHandler {
+@Component
+@RequiredArgsConstructor
+public class ProcessInstanceZeebeExportAdapter implements ZeebeExportRecordHandler {
 
   private static final Logger LOG =
       LoggerFactory.getLogger(ProcessInstanceZeebeExportAdapter.class);
@@ -46,22 +50,6 @@ public final class ProcessInstanceZeebeExportAdapter implements ZeebeExportRecor
   private final SyncProcessInstanceVariableRecordUseCase variableSync;
   private final ObjectMapper objectMapper;
   private final ProcessInstanceTimelineAppendPort timeline;
-
-  public ProcessInstanceZeebeExportAdapter(
-      ProcessInstanceRepositoryPort instances,
-      SyncProcessInstanceRecordUseCase instanceSync,
-      SyncProcessInstanceElementRecordUseCase elementSync,
-      SyncProcessInstanceVariableRecordUseCase variableSync,
-      ObjectMapper objectMapper,
-      ProcessInstanceTimelineAppendPort timeline) {
-
-    this.instances = Objects.requireNonNull(instances, "instances");
-    this.instanceSync = Objects.requireNonNull(instanceSync, "instanceSync");
-    this.elementSync = Objects.requireNonNull(elementSync, "elementSync");
-    this.variableSync = Objects.requireNonNull(variableSync, "variableSync");
-    this.timeline = Objects.requireNonNull(timeline, "timeline");
-    this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper");
-  }
 
   @Override
   public String valueType() {

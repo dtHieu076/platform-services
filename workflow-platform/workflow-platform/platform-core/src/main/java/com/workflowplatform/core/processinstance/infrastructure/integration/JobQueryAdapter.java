@@ -5,18 +5,17 @@ import com.workflowplatform.core.job.infrastructure.persistence.repository.JobSp
 import com.workflowplatform.core.processinstance.application.port.out.JobQueryPort;
 import com.workflowplatform.core.processinstance.application.view.ProcessInstanceJobView;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
-public final class JobQueryAdapter implements JobQueryPort {
+@Component
+@RequiredArgsConstructor
+public class JobQueryAdapter implements JobQueryPort {
 
   private static final List<String> ACTIVE_STATUSES = List.of("pending", "locked");
 
   private final JobSpringDataRepository repository;
-
-  public JobQueryAdapter(JobSpringDataRepository repository) {
-    this.repository = Objects.requireNonNull(repository, "repository");
-  }
 
   @Override
   public List<ProcessInstanceJobView> activeJobs(UUID processInstanceId) {

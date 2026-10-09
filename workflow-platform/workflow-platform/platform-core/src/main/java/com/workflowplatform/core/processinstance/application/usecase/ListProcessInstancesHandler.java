@@ -4,5 +4,17 @@ import com.workflowplatform.core.processinstance.application.port.in.ListProcess
 import com.workflowplatform.core.processinstance.application.port.out.ProcessInstanceQueryPort;
 import com.workflowplatform.core.processinstance.application.query.ListProcessInstancesQuery;
 import com.workflowplatform.core.processinstance.application.view.ProcessInstancePageView;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class ListProcessInstancesHandler implements ListProcessInstancesUseCase { private final ProcessInstanceQueryPort query; public ListProcessInstancesHandler(ProcessInstanceQueryPort query) { this.query=query; } public ProcessInstancePageView execute(ListProcessInstancesQuery input) { return query.list(input); } }
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class ListProcessInstancesHandler implements ListProcessInstancesUseCase {
+  private final ProcessInstanceQueryPort query;
+
+  public ProcessInstancePageView execute(ListProcessInstancesQuery input) {
+    return query.list(input);
+  }
+}

@@ -7,19 +7,16 @@ import com.workflowplatform.core.processinstance.infrastructure.persistence.mapp
 import com.workflowplatform.core.processinstance.infrastructure.persistence.repository.ProcessInstanceTimelineEventSpringDataRepository;
 import java.util.Objects;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Repository;
 
-public final class JpaProcessInstanceTimelineAppendAdapter
+@Repository
+@RequiredArgsConstructor
+public class JpaProcessInstanceTimelineAppendAdapter
     implements ProcessInstanceTimelineAppendPort {
 
   private final ProcessInstanceTimelineEventSpringDataRepository repository;
   private final ProcessInstanceTimelineEventJpaMapper mapper;
-
-  public JpaProcessInstanceTimelineAppendAdapter(
-      ProcessInstanceTimelineEventSpringDataRepository repository,
-      ProcessInstanceTimelineEventJpaMapper mapper) {
-    this.repository = Objects.requireNonNull(repository, "repository");
-    this.mapper = Objects.requireNonNull(mapper, "mapper");
-  }
 
   @Override
   public UUID append(AppendTimelineEventCommand command) {

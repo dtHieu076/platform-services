@@ -20,12 +20,16 @@ import com.workflowplatform.core.shared.application.error.BusinessException;
 import com.workflowplatform.core.shared.application.error.ErrorCode;
 import java.util.*;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Repository;
 
-public final class JpaProcessInstanceQueryAdapter implements ProcessInstanceQueryPort {
+@Repository
+@RequiredArgsConstructor
+public class JpaProcessInstanceQueryAdapter implements ProcessInstanceQueryPort {
   private final ProcessInstanceSpringDataRepository repo;
   private final IncidentQueryPort incidents;
   private final JobQueryPort jobs;
@@ -34,25 +38,6 @@ public final class JpaProcessInstanceQueryAdapter implements ProcessInstanceQuer
   private final ServiceSpringDataRepository services;
   private final ProcessInstanceElementRepositoryPort elements;
   private final ProcessInstanceVariableRepositoryPort variables;
-
-  public JpaProcessInstanceQueryAdapter(
-      ProcessInstanceSpringDataRepository repo,
-      IncidentQueryPort incidents,
-      JobQueryPort jobs,
-      ProcessDefinitionSpringDataRepository processDefinitions,
-      UserSpringDataRepository users,
-      ServiceSpringDataRepository services,
-      ProcessInstanceElementRepositoryPort elements,
-      ProcessInstanceVariableRepositoryPort variables) {
-    this.repo = Objects.requireNonNull(repo, "repo");
-    this.incidents = Objects.requireNonNull(incidents, "incidents");
-    this.jobs = Objects.requireNonNull(jobs, "jobs");
-    this.processDefinitions = Objects.requireNonNull(processDefinitions, "processDefinitions");
-    this.users = Objects.requireNonNull(users, "users");
-    this.services = Objects.requireNonNull(services, "services");
-    this.elements = Objects.requireNonNull(elements, "elements");
-    this.variables = Objects.requireNonNull(variables, "variables");
-  }
 
   @Override
   public ProcessInstancePageView list(ListProcessInstancesQuery q) {

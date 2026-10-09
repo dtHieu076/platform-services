@@ -1,92 +1,78 @@
 package com.workflowplatform.sdk.spring.validation;
 
 import com.workflowplatform.sdk.api.exception.VariableValidationException;
-
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
- * Adapter that runs Jakarta Bean Validation on POJOs resolved by the
- * SDK's {@code VariablesResolver} when the parameter also carries
- * {@code @Valid} (US-062 Scenario 5).
+ * Adapter nối Jakarta Bean Validation với SPI POJOValidator của SDK.
  *
- * <p>
- * The SDK's core {@code api/} package is deliberately free of any
- * validation dependency (Vòng 1 rule). This adapter lives in
- * {@code platform-sdk-spring} because Jakarta Validation is only ever
- * present alongside a Spring Boot starter chain in practice.
- *
- * <p>
- * <b>How it plugs in.</b> {@code VariablesResolver} accepts an
- * optional {@code POJOValidator} SPI (an interface defined in
- * {@code api/}). At auto-configuration time, this adapter is registered
- * as the concrete implementation of that SPI whenever
- * {@code jakarta.validation.Validator} is available on the classpath.
- *
- * <p>
- * Violation summaries are handed to
- * {@link VariableValidationException} as plain strings so the exception
- * itself stays free of the Jakarta Validation types — matching the
- * shape declared in Vòng 1 Phần 1.
+ * <p>Bối cảnh: SDK core trong worker/argument/VariablesResolver cần validate POJO sau khi
+ * deserialize, nhưng api/ phải zero-dependency. Giải pháp: định nghĩa SPI POJOValidator trong api/,
+ * còn implementation thật nằm ở spring/ — class này.
  */
 public final class JakartaValidatorAdapter {
 
-    private static final Logger LOG = LoggerFactory.getLogger(JakartaValidatorAdapter.class);
+  private static final Logger LOG = LoggerFactory.getLogger(JakartaValidatorAdapter.class);
 
-    private final Validator validator;
+  private final Validator validator;
 
-    public JakartaValidatorAdapter(Validator validator) {
-        this.validator = Objects.requireNonNull(validator, "validator must not be null");
-        LOG.debug("JakartaValidatorAdapter initialized with validator {}",
-                validator.getClass().getSimpleName());
+  public JakartaValidatorAdapter(Validator validator) {
+    this.validator = Objects.requireNonNull(validator, "validator must not be null");
+    LOG.debug(
+        "JakartaValidatorAdapter initialized with validator {}",
+        validator.getClass().getSimpleName());
+  }
+
+  /**
+   * Chạy validation trên POJO. Thành công thì return im lặng; có violation thì throw {@link
+   * VariableValidationException}.
+   *
+   * @param pojo giá trị @Variables đã deserialize
+   * @param handlerName tên handler đầy đủ, dùng cho message exception
+   * @param jobKey job key của Zeebe, dùng cho message exception
+   */
+  public void validate(Object pojo, String handlerName, Long jobKey) {
+    if (pojo == null) {
+      return;
     }
-
-    /**
-     * Runs validation on the given POJO. Returns silently on success;
-     * throws {@link VariableValidationException} on any violation.
-     *
-     * @param pojo        the deserialized {@code @Variables} value
-     * @param handlerName qualified handler name for the exception message
-     * @param jobKey      the Zeebe job key for the exception message
-     */
-    public void validate(Object pojo, String handlerName, Long jobKey) {
-        if (pojo == null) {
-            return;
-        }
-        Set<ConstraintViolation<Object>> violations = validator.validate(pojo);
-        if (violations.isEmpty()) {
-            return;
-        }
-        List<String> messages = violations.stream()
-                .map(JakartaValidatorAdapter::formatViolation)
-                .collect(Collectors.toList());
-        throw new VariableValidationException(
-                pojo.getClass(),
-                messages,
-                handlerName,
-                jobKey,
-                "Validation failed on " + pojo.getClass().getSimpleName()
-                        + " for handler " + (handlerName != null ? handlerName : "<unknown>")
-                        + " on job " + jobKey
-                        + " (" + violations.size() + " violation(s))");
+    Set<ConstraintViolation<Object>> violations = validator.validate(pojo);
+    if (violations.isEmpty()) {
+      return;
     }
+    List<String> messages =
+        violations.stream()
+            .map(JakartaValidatorAdapter::formatViolation)
+            .collect(Collectors.toList());
+    throw new VariableValidationException(
+        pojo.getClass(),
+        messages,
+        handlerName,
+        jobKey,
+        "Validation failed on "
+            + pojo.getClass().getSimpleName()
+            + " for handler "
+            + (handlerName != null ? handlerName : "<unknown>")
+            + " on job "
+            + jobKey
+            + " ("
+            + violations.size()
+            + " violation(s))");
+  }
 
-    // -----------------------------------------------------------------
-    // Internals
-    // -----------------------------------------------------------------
+  // --- Nội bộ ---
 
-    private static String formatViolation(ConstraintViolation<?> v) {
-        String path = v.getPropertyPath() != null ? v.getPropertyPath().toString() : "<root>";
-        Object invalidValue = v.getInvalidValue();
-        String received = invalidValue == null ? "null" : "'" + invalidValue + "'";
-        return path + ": " + v.getMessage() + " (received: " + received + ")";
-    }
+  /** Format violation thành {@code "path: message (received: 'value')"} để message dễ đọc. */
+  private static String formatViolation(ConstraintViolation<?> v) {
+    String path = v.getPropertyPath() != null ? v.getPropertyPath().toString() : "<root>";
+    Object invalidValue = v.getInvalidValue();
+    String received = invalidValue == null ? "null" : "'" + invalidValue + "'";
+    return path + ": " + v.getMessage() + " (received: " + received + ")";
+  }
 }

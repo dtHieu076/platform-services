@@ -19,37 +19,41 @@ import com.workflowplatform.core.worker.domain.valueobject.WorkerMetadata;
 import com.workflowplatform.core.worker.domain.valueobject.WorkerRegisteredAt;
 import java.time.Instant;
 import java.util.Objects;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+@Service
+@Transactional
+@RequiredArgsConstructor
 public final class RegisterWorkerHandler implements RegisterWorkerUseCase {
-    private final WorkerRegistryPort registry;
-    private final WorkerRegistrationPolicy policy;
-    private final WorkerViewMapper mapper;
 
-    public RegisterWorkerHandler(WorkerRegistryPort registry, WorkerRegistrationPolicy policy, WorkerViewMapper mapper) {
-        this.registry = registry;
-        this.policy = policy;
-        this.mapper = mapper;
-    }
+  private final WorkerRegistryPort registry;
+  private final WorkerRegistrationPolicy policy;
+  private final WorkerViewMapper mapper;
 
-    @Override
-    public ActiveWorkerView execute(RegisterWorkerCommand command) {
-        Objects.requireNonNull(command, "command");
-        WorkerId workerId = WorkerId.of(command.workerId());
-        ServiceId serviceId = ServiceId.of(command.serviceId());
-        EnvironmentId environmentId = EnvironmentId.of(command.environmentId());
-        registry.findActiveById(workerId).ifPresent(existing -> policy.requireSameOwner(existing, serviceId, environmentId));
-        Instant registeredAt = Objects.requireNonNull(command.registeredAt(), "registeredAt");
-        Worker worker = new Worker(
-                workerId,
-                serviceId,
-                environmentId,
-                ServiceName.of(command.serviceName()),
-                GrantedTopics.of(command.grantedTopics()),
-                MaxJobs.of(command.maxJobs()),
-                JobTimeoutMs.of(command.jobTimeoutMs()),
-                WorkerRegisteredAt.of(registeredAt),
-                WorkerMetadata.of(command.metadata()),
-                LastHeartbeat.of(registeredAt));
-        return mapper.toActiveView(registry.register(worker));
-    }
+  @Override
+  public ActiveWorkerView execute(RegisterWorkerCommand command) {
+    Objects.requireNonNull(command, "command");
+    WorkerId workerId = WorkerId.of(command.workerId());
+    ServiceId serviceId = ServiceId.of(command.serviceId());
+    EnvironmentId environmentId = EnvironmentId.of(command.environmentId());
+    registry
+        .findActiveById(workerId)
+        .ifPresent(existing -> policy.requireSameOwner(existing, serviceId, environmentId));
+    Instant registeredAt = Objects.requireNonNull(command.registeredAt(), "registeredAt");
+    Worker worker =
+        new Worker(
+            workerId,
+            serviceId,
+            environmentId,
+            ServiceName.of(command.serviceName()),
+            GrantedTopics.of(command.grantedTopics()),
+            MaxJobs.of(command.maxJobs()),
+            JobTimeoutMs.of(command.jobTimeoutMs()),
+            WorkerRegisteredAt.of(registeredAt),
+            WorkerMetadata.of(command.metadata()),
+            LastHeartbeat.of(registeredAt));
+    return mapper.toActiveView(registry.register(worker));
+  }
 }

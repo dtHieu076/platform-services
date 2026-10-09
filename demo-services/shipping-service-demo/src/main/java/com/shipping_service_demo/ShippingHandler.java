@@ -2,8 +2,9 @@ package com.shipping_service_demo;
 
 import com.workflowplatform.sdk.annotation.JobWorker;
 import com.workflowplatform.sdk.annotation.Variable;
-import com.workflowplatform.sdk.api.Job;
-import com.workflowplatform.sdk.api.JobResult;
+import com.workflowplatform.sdk.api.model.Job;
+import com.workflowplatform.sdk.api.result.JobResult;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;

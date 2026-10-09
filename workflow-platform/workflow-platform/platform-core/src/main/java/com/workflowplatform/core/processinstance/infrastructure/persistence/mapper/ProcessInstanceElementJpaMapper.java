@@ -3,8 +3,12 @@ package com.workflowplatform.core.processinstance.infrastructure.persistence.map
 import com.workflowplatform.core.processinstance.domain.model.ProcessInstanceElement;
 import com.workflowplatform.core.processinstance.domain.valueobject.*;
 import com.workflowplatform.core.processinstance.infrastructure.persistence.entity.ProcessInstanceElementJpaEntity;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
-public final class ProcessInstanceElementJpaMapper {
+@Component
+@RequiredArgsConstructor
+public class ProcessInstanceElementJpaMapper {
 
   public ProcessInstanceElement toDomain(ProcessInstanceElementJpaEntity e) {
     if (e == null) return null;

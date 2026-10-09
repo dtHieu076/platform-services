@@ -1,21 +1,19 @@
 package com.workflowplatform.core.platform.time;
 
+import com.workflowplatform.core.shared.application.port.out.ClockPort;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.Objects;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
-import com.workflowplatform.core.shared.application.port.out.ClockPort;
-
-/** JVM-backed implementation of the common business clock. */
+@Component
+@RequiredArgsConstructor
 public final class SystemClockAdapter implements ClockPort {
-    private final Clock clock;
 
-    public SystemClockAdapter(Clock clock) {
-        this.clock = Objects.requireNonNull(clock, "clock");
-    }
+  private final Clock clock;
 
-    @Override
-    public Instant now() {
-        return clock.instant();
-    }
+  @Override
+  public Instant now() {
+    return clock.instant();
+  }
 }

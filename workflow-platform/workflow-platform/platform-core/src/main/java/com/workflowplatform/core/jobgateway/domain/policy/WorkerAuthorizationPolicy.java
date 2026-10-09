@@ -4,7 +4,9 @@ import com.workflowplatform.core.jobgateway.domain.model.WorkerTopicGrant;
 import com.workflowplatform.core.shared.application.error.BusinessException;
 import com.workflowplatform.core.shared.application.error.ErrorCode;
 import java.util.List;
+import org.springframework.stereotype.Component;
 
+@Component
 public final class WorkerAuthorizationPolicy {
 
   public void requireAtLeastOneGrantedTopic(List<WorkerTopicGrant> grants) {

@@ -16,8 +16,12 @@ import com.workflowplatform.core.shared.application.error.ErrorCode;
 import java.time.Duration;
 import java.util.*;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Repository;
 
-public final class JpaProcessInstanceHistoryQueryAdapter
+@Repository
+@RequiredArgsConstructor
+public class JpaProcessInstanceHistoryQueryAdapter
     implements ProcessInstanceHistoryQueryPort {
 
   private static final int ELEMENT_CAP = 1000;
@@ -30,21 +34,6 @@ public final class JpaProcessInstanceHistoryQueryAdapter
   private final JobSpringDataRepository jobs;
   private final IncidentSpringDataRepository incidents;
   private final ProcessDefinitionSpringDataRepository processDefinitions;
-
-  public JpaProcessInstanceHistoryQueryAdapter(
-      ProcessInstanceSpringDataRepository instances,
-      ProcessInstanceElementSpringDataRepository elements,
-      ProcessInstanceVariableSpringDataRepository variables,
-      JobSpringDataRepository jobs,
-      IncidentSpringDataRepository incidents,
-      ProcessDefinitionSpringDataRepository processDefinitions) {
-    this.instances = instances;
-    this.elements = elements;
-    this.variables = variables;
-    this.jobs = jobs;
-    this.incidents = incidents;
-    this.processDefinitions = processDefinitions;
-  }
 
   @Override
   public ProcessInstanceHistoryView history(GetProcessInstanceHistoryQuery q) {

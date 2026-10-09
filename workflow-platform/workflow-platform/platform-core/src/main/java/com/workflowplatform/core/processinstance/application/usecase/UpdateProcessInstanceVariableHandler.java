@@ -10,8 +10,14 @@ import com.workflowplatform.core.processinstance.domain.valueobject.TimelineEven
 import com.workflowplatform.core.processinstance.domain.valueobject.TimelineEventType;
 import com.workflowplatform.core.shared.application.port.out.ClockPort;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class UpdateProcessInstanceVariableHandler
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class UpdateProcessInstanceVariableHandler
     implements UpdateProcessInstanceVariableUseCase {
   private final ProcessInstanceRepositoryPort repo;
   private final ZeebeProcessInstanceCommandPort zeebe;
@@ -19,21 +25,6 @@ public final class UpdateProcessInstanceVariableHandler
   private final VariableOverridePolicy policy;
   private final ClockPort clock;
   private final ProcessInstanceTimelineAppendPort timeline;
-
-  public UpdateProcessInstanceVariableHandler(
-      ProcessInstanceRepositoryPort repo,
-      ZeebeProcessInstanceCommandPort zeebe,
-      AuditLogPort audit,
-      VariableOverridePolicy policy,
-      ClockPort clock,
-      ProcessInstanceTimelineAppendPort timeline) {
-    this.repo = repo;
-    this.zeebe = zeebe;
-    this.audit = audit;
-    this.policy = policy;
-    this.clock = clock;
-    this.timeline = timeline;
-  }
 
   public VariableOverrideView execute(UpdateProcessInstanceVariableCommand input) {
     var instance =

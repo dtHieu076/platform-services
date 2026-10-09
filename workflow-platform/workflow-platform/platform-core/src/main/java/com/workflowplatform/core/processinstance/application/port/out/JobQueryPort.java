@@ -1,5 +1,8 @@
 package com.workflowplatform.core.processinstance.application.port.out;
 
+import com.workflowplatform.core.processinstance.application.view.ProcessInstanceJobView;
+import java.util.List;
+
 public interface JobQueryPort {
-    java.util.List<com.workflowplatform.core.processinstance.application.view.ProcessInstanceJobView> activeJobs(java.util.UUID processInstanceId);
+  List<ProcessInstanceJobView> activeJobs(java.util.UUID processInstanceId);
 }

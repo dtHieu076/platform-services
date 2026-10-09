@@ -5,19 +5,17 @@ import com.workflowplatform.core.incident.infrastructure.persistence.repository.
 import com.workflowplatform.core.processinstance.application.port.out.IncidentQueryPort;
 import com.workflowplatform.core.processinstance.application.view.ProcessInstanceIncidentView;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
-/** Adapter đọc incident từ JPA repository (module incident). Chỉ lấy incident có status='open'. */
-public final class IncidentQueryAdapter implements IncidentQueryPort {
+@Component
+@RequiredArgsConstructor
+public class IncidentQueryAdapter implements IncidentQueryPort {
 
   private static final String OPEN_STATUS = "open";
 
   private final IncidentSpringDataRepository repository;
-
-  public IncidentQueryAdapter(IncidentSpringDataRepository repository) {
-    this.repository = Objects.requireNonNull(repository, "repository");
-  }
 
   @Override
   public List<ProcessInstanceIncidentView> openIncidents(UUID processInstanceId) {

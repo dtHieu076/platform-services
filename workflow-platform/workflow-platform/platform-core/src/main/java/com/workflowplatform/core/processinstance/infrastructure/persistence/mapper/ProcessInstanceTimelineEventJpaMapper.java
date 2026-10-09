@@ -4,8 +4,12 @@ import com.workflowplatform.core.processinstance.application.command.AppendTimel
 import com.workflowplatform.core.processinstance.application.view.TimelineEventView;
 import com.workflowplatform.core.processinstance.infrastructure.persistence.entity.ProcessInstanceTimelineEventJpaEntity;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
-public final class ProcessInstanceTimelineEventJpaMapper {
+@Component
+@RequiredArgsConstructor
+public class ProcessInstanceTimelineEventJpaMapper {
 
   public ProcessInstanceTimelineEventJpaEntity toEntity(AppendTimelineEventCommand c) {
     ProcessInstanceTimelineEventJpaEntity e = new ProcessInstanceTimelineEventJpaEntity();
@@ -40,7 +44,6 @@ public final class ProcessInstanceTimelineEventJpaMapper {
   public TimelineEventView toView(ProcessInstanceTimelineEventJpaEntity e) {
     return new TimelineEventView(
         e.getId(),
-        e.getProcessInstanceId(),
         e.getOccurredAt(),
         e.getEventType(),
         e.getSource(),

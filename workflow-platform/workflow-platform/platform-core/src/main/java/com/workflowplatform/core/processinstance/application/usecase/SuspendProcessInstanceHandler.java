@@ -10,26 +10,19 @@ import com.workflowplatform.core.processinstance.domain.valueobject.TimelineEven
 import com.workflowplatform.core.processinstance.domain.valueobject.TimelineEventType;
 import com.workflowplatform.core.shared.application.port.out.ClockPort;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class SuspendProcessInstanceHandler implements SuspendProcessInstanceUseCase {
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class SuspendProcessInstanceHandler implements SuspendProcessInstanceUseCase {
   private final ProcessInstanceRepositoryPort repo;
   private final AuditLogPort audit;
   private final ProcessInstanceViewMapper mapper;
   private final ProcessInstanceTimelineAppendPort timeline;
   private final ClockPort clock;
-
-  public SuspendProcessInstanceHandler(
-      ProcessInstanceRepositoryPort repo,
-      AuditLogPort audit,
-      ProcessInstanceViewMapper mapper,
-      ProcessInstanceTimelineAppendPort timeline,
-      ClockPort clock) {
-    this.repo = repo;
-    this.audit = audit;
-    this.mapper = mapper;
-    this.timeline = timeline;
-    this.clock = clock;
-  }
 
   public ProcessInstanceView execute(SuspendProcessInstanceCommand input) {
     var saved =

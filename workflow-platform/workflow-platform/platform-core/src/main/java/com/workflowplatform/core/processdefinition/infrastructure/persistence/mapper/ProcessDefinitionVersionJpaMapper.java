@@ -3,7 +3,6 @@ package com.workflowplatform.core.processdefinition.infrastructure.persistence.m
 import com.workflowplatform.core.processdefinition.domain.model.ProcessDefinitionVersion;
 import com.workflowplatform.core.processdefinition.domain.valueobject.*;
 import com.workflowplatform.core.processdefinition.infrastructure.persistence.entity.ProcessDefinitionVersionJpaEntity;
-import java.util.UUID;
 
 public final class ProcessDefinitionVersionJpaMapper {
     public ProcessDefinitionVersion toDomain(ProcessDefinitionVersionJpaEntity e) {

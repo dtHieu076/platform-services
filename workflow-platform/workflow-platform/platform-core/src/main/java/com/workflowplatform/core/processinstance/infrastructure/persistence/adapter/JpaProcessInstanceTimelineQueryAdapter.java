@@ -9,24 +9,20 @@ import com.workflowplatform.core.processinstance.infrastructure.persistence.repo
 import jakarta.persistence.criteria.Predicate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Repository;
 
-public final class JpaProcessInstanceTimelineQueryAdapter
+@Repository
+@RequiredArgsConstructor
+public class JpaProcessInstanceTimelineQueryAdapter
     implements ProcessInstanceTimelineQueryPort {
 
   private final ProcessInstanceTimelineEventSpringDataRepository repository;
   private final ProcessInstanceTimelineEventJpaMapper mapper;
-
-  public JpaProcessInstanceTimelineQueryAdapter(
-      ProcessInstanceTimelineEventSpringDataRepository repository,
-      ProcessInstanceTimelineEventJpaMapper mapper) {
-    this.repository = Objects.requireNonNull(repository, "repository");
-    this.mapper = Objects.requireNonNull(mapper, "mapper");
-  }
 
   @Override
   public ProcessInstanceTimelineView query(GetProcessInstanceTimelineQuery q) {

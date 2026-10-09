@@ -2,8 +2,12 @@ package com.workflowplatform.core.processinstance.infrastructure.persistence.map
 
 import com.workflowplatform.core.processinstance.domain.model.ProcessInstance;
 import com.workflowplatform.core.processinstance.infrastructure.persistence.entity.ProcessInstanceJpaEntity;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
-public final class ProcessInstanceJpaMapper {
+@Component
+@RequiredArgsConstructor
+public class ProcessInstanceJpaMapper {
   public ProcessInstance toDomain(ProcessInstanceJpaEntity e) {
     return ProcessInstance.reconstitute(e.getId(), e.getEnvironmentId(), e.getProcessDefinitionId(), e.getProcessVersion(), e.getProcessKey(), e.getBusinessKey(), e.getZeebeProcessInstanceKey(), e.getStatus(), e.getStartedByType(), e.getStartedByUserId(), e.getStartedByServiceId(), e.getStartTime(), e.getEndTime(), e.getTerminateReason(), e.getVariables());
   }

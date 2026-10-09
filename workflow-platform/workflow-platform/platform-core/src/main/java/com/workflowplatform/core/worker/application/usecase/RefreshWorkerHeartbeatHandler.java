@@ -11,41 +11,42 @@ import com.workflowplatform.core.worker.domain.valueobject.ServiceId;
 import com.workflowplatform.core.worker.domain.valueobject.WorkerId;
 import com.workflowplatform.core.worker.domain.valueobject.WorkerMetadata;
 import java.util.Objects;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+@Service
+@Transactional
+@RequiredArgsConstructor
 public final class RefreshWorkerHeartbeatHandler implements RefreshWorkerHeartbeatUseCase {
 
-    private final WorkerRegistryPort registry;
-    private final WorkerHeartbeatPolicy policy;
+  private final WorkerRegistryPort registry;
+  private final WorkerHeartbeatPolicy policy;
 
-    public RefreshWorkerHeartbeatHandler(WorkerRegistryPort registry, WorkerHeartbeatPolicy policy) {
-        this.registry = registry;
-        this.policy = policy;
+  @Override
+  public WorkerHeartbeatView execute(RefreshWorkerHeartbeatCommand command) {
+    Objects.requireNonNull(command, "command");
+    WorkerId workerId = WorkerId.of(command.workerId());
+    ServiceId serviceId = ServiceId.of(command.serviceId());
+    EnvironmentId environmentId = EnvironmentId.of(command.environmentId());
+
+    var existing = registry.findActiveById(workerId);
+    if (existing.isEmpty()) {
+      return WorkerHeartbeatView.notRegistered();
     }
 
-    @Override
-    public WorkerHeartbeatView execute(RefreshWorkerHeartbeatCommand command) {
-        Objects.requireNonNull(command, "command");
-        WorkerId workerId = WorkerId.of(command.workerId());
-        ServiceId serviceId = ServiceId.of(command.serviceId());
-        EnvironmentId environmentId = EnvironmentId.of(command.environmentId());
+    policy.requireOwner(existing.get(), serviceId, environmentId);
 
-        var existing = registry.findActiveById(workerId);
-        if (existing.isEmpty()) {
-            return WorkerHeartbeatView.notRegistered();
-        }
+    var refreshed =
+        registry.refreshHeartbeat(
+            workerId,
+            serviceId,
+            environmentId,
+            LastHeartbeat.of(Objects.requireNonNull(command.heartbeatAt(), "heartbeatAt")),
+            WorkerMetadata.of(command.metadata()));
 
-        policy.requireOwner(existing.get(), serviceId, environmentId);
-
-        var refreshed = registry.refreshHeartbeat(
-                workerId,
-                serviceId,
-                environmentId,
-                LastHeartbeat.of(Objects.requireNonNull(command.heartbeatAt(), "heartbeatAt")),
-                WorkerMetadata.of(command.metadata())
-        );
-
-        return refreshed
-                .map(worker -> WorkerHeartbeatView.acknowledged(worker.lastHeartbeat().value()))
-                .orElseGet(WorkerHeartbeatView::notRegistered);
-    }
+    return refreshed
+        .map(worker -> WorkerHeartbeatView.acknowledged(worker.lastHeartbeat().value()))
+        .orElseGet(WorkerHeartbeatView::notRegistered);
+  }
 }

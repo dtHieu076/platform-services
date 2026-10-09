@@ -8,20 +8,22 @@ import com.workflowplatform.core.processinstance.domain.model.ProcessInstanceEle
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class SyncProcessInstanceElementRecordHandler
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class SyncProcessInstanceElementRecordHandler
     implements SyncProcessInstanceElementRecordUseCase {
 
   private static final Logger LOG =
       LoggerFactory.getLogger(SyncProcessInstanceElementRecordHandler.class);
 
   private final ProcessInstanceElementRepositoryPort elements;
-
-  public SyncProcessInstanceElementRecordHandler(ProcessInstanceElementRepositoryPort elements) {
-    this.elements = Objects.requireNonNull(elements, "elements");
-  }
 
   @Override
   public ProcessInstanceElementView execute(SyncProcessInstanceElementRecordCommand input) {

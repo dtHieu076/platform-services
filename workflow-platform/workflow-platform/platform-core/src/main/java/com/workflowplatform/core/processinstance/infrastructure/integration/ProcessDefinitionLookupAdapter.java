@@ -6,16 +6,16 @@ import com.workflowplatform.core.shared.application.error.BusinessException;
 import com.workflowplatform.core.shared.application.error.ErrorCode;
 import java.util.Objects;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
-public final class ProcessDefinitionLookupAdapter implements ProcessDefinitionLookupPort {
+@Component
+@RequiredArgsConstructor
+public class ProcessDefinitionLookupAdapter implements ProcessDefinitionLookupPort {
 
   private static final String ACTIVE_STATUS = "active";
 
   private final ProcessDefinitionSpringDataRepository repository;
-
-  public ProcessDefinitionLookupAdapter(ProcessDefinitionSpringDataRepository repository) {
-    this.repository = Objects.requireNonNull(repository, "repository");
-  }
 
   @Override
   public DefinitionInfo requireActiveByProcessKey(UUID environmentId, String processKey) {

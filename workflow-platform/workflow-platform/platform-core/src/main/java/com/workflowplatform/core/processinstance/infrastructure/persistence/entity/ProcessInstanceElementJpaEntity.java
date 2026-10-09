@@ -6,9 +6,13 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import lombok.Getter;
+import lombok.Setter;
 
 @Entity
 @Table(name = "process_instance_elements")
+@Getter
+@Setter
 public class ProcessInstanceElementJpaEntity {
 
   @Id private UUID id;
@@ -39,84 +43,4 @@ public class ProcessInstanceElementJpaEntity {
 
   @Column(name = "completed_at")
   private Instant completedAt;
-
-  public UUID getId() {
-    return id;
-  }
-
-  public void setId(UUID id) {
-    this.id = id;
-  }
-
-  public UUID getProcessInstanceId() {
-    return processInstanceId;
-  }
-
-  public void setProcessInstanceId(UUID processInstanceId) {
-    this.processInstanceId = processInstanceId;
-  }
-
-  public Long getElementInstanceKey() {
-    return elementInstanceKey;
-  }
-
-  public void setElementInstanceKey(Long elementInstanceKey) {
-    this.elementInstanceKey = elementInstanceKey;
-  }
-
-  public String getElementId() {
-    return elementId;
-  }
-
-  public void setElementId(String elementId) {
-    this.elementId = elementId;
-  }
-
-  public String getElementName() {
-    return elementName;
-  }
-
-  public void setElementName(String elementName) {
-    this.elementName = elementName;
-  }
-
-  public String getElementType() {
-    return elementType;
-  }
-
-  public void setElementType(String elementType) {
-    this.elementType = elementType;
-  }
-
-  public String getState() {
-    return state;
-  }
-
-  public void setState(String state) {
-    this.state = state;
-  }
-
-  public long getPosition() {
-    return position;
-  }
-
-  public void setPosition(long position) {
-    this.position = position;
-  }
-
-  public Instant getActivatedAt() {
-    return activatedAt;
-  }
-
-  public void setActivatedAt(Instant activatedAt) {
-    this.activatedAt = activatedAt;
-  }
-
-  public Instant getCompletedAt() {
-    return completedAt;
-  }
-
-  public void setCompletedAt(Instant completedAt) {
-    this.completedAt = completedAt;
-  }
 }

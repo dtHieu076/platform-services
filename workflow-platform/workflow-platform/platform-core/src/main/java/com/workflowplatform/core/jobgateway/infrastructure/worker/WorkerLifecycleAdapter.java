@@ -14,64 +14,64 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
+@Component
+@RequiredArgsConstructor
 public final class WorkerLifecycleAdapter implements WorkerLifecyclePort {
-    private final RegisterWorkerUseCase register;
-    private final RefreshWorkerHeartbeatUseCase heartbeat;
-    private final GetActiveWorkerUseCase getActive;
+  private final RegisterWorkerUseCase register;
+  private final RefreshWorkerHeartbeatUseCase heartbeat;
+  private final GetActiveWorkerUseCase getActive;
 
-    public WorkerLifecycleAdapter(
-            RegisterWorkerUseCase register,
-            RefreshWorkerHeartbeatUseCase heartbeat,
-            GetActiveWorkerUseCase getActive) {
-        this.register = register;
-        this.heartbeat = heartbeat;
-        this.getActive = getActive;
-    }
-
-    @Override
-    public ActiveWorker register(WorkerRegistration registration) {
-        var principal = registration.servicePrincipal();
-        ActiveWorkerView view = register.execute(new RegisterWorkerCommand(
+  @Override
+  public ActiveWorker register(WorkerRegistration registration) {
+    var principal = registration.servicePrincipal();
+    ActiveWorkerView view =
+        register.execute(
+            new RegisterWorkerCommand(
                 registration.workerId().value(),
                 principal.serviceId().value(),
                 principal.environmentId(),
                 principal.serviceName(),
                 registration.topicGrants().stream()
-                        .filter(WorkerTopicGrant::granted)
-                        .map(grant -> grant.topicName().value())
-                        .toList(),
+                    .filter(WorkerTopicGrant::granted)
+                    .map(grant -> grant.topicName().value())
+                    .toList(),
                 registration.maxJobs().value(),
                 registration.jobTimeout().millis(),
                 registration.metadata(),
                 registration.registeredAt()));
-        return toActiveWorker(view);
-    }
+    return toActiveWorker(view);
+  }
 
-    @Override
-    public Optional<ActiveWorker> findActive(String workerId) {
-        return getActive.execute(new GetActiveWorkerQuery(workerId)).map(this::toActiveWorker);
-    }
+  @Override
+  public Optional<ActiveWorker> findActive(String workerId) {
+    return getActive.execute(new GetActiveWorkerQuery(workerId)).map(this::toActiveWorker);
+  }
 
-    @Override
-    public HeartbeatResult heartbeat(
-            String workerId,
-            UUID serviceId,
-            UUID environmentId,
-            Map<String, Object> metadata,
-            Instant heartbeatAt) {
-        var result = heartbeat.execute(new RefreshWorkerHeartbeatCommand(
+  @Override
+  public HeartbeatResult heartbeat(
+      String workerId,
+      UUID serviceId,
+      UUID environmentId,
+      Map<String, Object> metadata,
+      Instant heartbeatAt) {
+    var result =
+        heartbeat.execute(
+            new RefreshWorkerHeartbeatCommand(
                 workerId, serviceId, environmentId, metadata, heartbeatAt));
-        return new HeartbeatResult(result.acknowledged(), result.requiresReregister(), result.lastHeartbeat());
-    }
+    return new HeartbeatResult(
+        result.acknowledged(), result.requiresReregister(), result.lastHeartbeat());
+  }
 
-    private ActiveWorker toActiveWorker(ActiveWorkerView view) {
-        return new ActiveWorker(
-                view.workerId(),
-                view.serviceId(),
-                view.environmentId(),
-                view.grantedTopics(),
-                view.registeredAt(),
-                view.lastHeartbeat());
-    }
+  private ActiveWorker toActiveWorker(ActiveWorkerView view) {
+    return new ActiveWorker(
+        view.workerId(),
+        view.serviceId(),
+        view.environmentId(),
+        view.grantedTopics(),
+        view.registeredAt(),
+        view.lastHeartbeat());
+  }
 }

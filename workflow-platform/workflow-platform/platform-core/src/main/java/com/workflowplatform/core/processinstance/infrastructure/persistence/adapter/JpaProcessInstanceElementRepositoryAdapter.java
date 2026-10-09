@@ -5,22 +5,18 @@ import com.workflowplatform.core.processinstance.domain.model.ProcessInstanceEle
 import com.workflowplatform.core.processinstance.infrastructure.persistence.mapper.ProcessInstanceElementJpaMapper;
 import com.workflowplatform.core.processinstance.infrastructure.persistence.repository.ProcessInstanceElementSpringDataRepository;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Repository;
 
-public final class JpaProcessInstanceElementRepositoryAdapter
+@Repository
+@RequiredArgsConstructor
+public class JpaProcessInstanceElementRepositoryAdapter
     implements ProcessInstanceElementRepositoryPort {
 
   private final ProcessInstanceElementSpringDataRepository repository;
   private final ProcessInstanceElementJpaMapper mapper;
-
-  public JpaProcessInstanceElementRepositoryAdapter(
-      ProcessInstanceElementSpringDataRepository repository,
-      ProcessInstanceElementJpaMapper mapper) {
-    this.repository = Objects.requireNonNull(repository, "repository");
-    this.mapper = Objects.requireNonNull(mapper, "mapper");
-  }
 
   @Override
   public List<ProcessInstanceElement> findByProcessInstanceId(UUID processInstanceId) {

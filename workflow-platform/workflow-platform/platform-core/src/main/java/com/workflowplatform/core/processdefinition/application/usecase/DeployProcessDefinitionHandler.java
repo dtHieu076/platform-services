@@ -28,7 +28,13 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+@Service
+@Transactional
+@RequiredArgsConstructor
 public final class DeployProcessDefinitionHandler implements DeployProcessDefinitionUseCase {
 
   private final ProcessDefinitionRepositoryPort processDefinitionRepositoryPort;
@@ -45,47 +51,6 @@ public final class DeployProcessDefinitionHandler implements DeployProcessDefini
   private final ProcessDefinitionVersionViewMapper processDefinitionVersionViewMapper;
   private final TeamLookupPort teamLookupPort;
   private final Clock clock;
-
-  public DeployProcessDefinitionHandler(
-      ProcessDefinitionRepositoryPort processDefinitionRepositoryPort,
-      ProcessDefinitionVersionRepositoryPort processDefinitionVersionRepositoryPort,
-      BpmnParserPort bpmnParserPort,
-      BpmnValidatorPort bpmnValidatorPort,
-      BpmnHashPort bpmnHashPort,
-      ProcessDefinitionDeploymentPort processDefinitionDeploymentPort,
-      ProcessTopicPort processTopicPort,
-      ServiceTopicGrantPort serviceTopicGrantPort,
-      ProcessDefinitionAuditPort processDefinitionAuditPort,
-      ProcessDeploymentPolicy processDeploymentPolicy,
-      ProcessDefinitionViewMapper processDefinitionViewMapper,
-      ProcessDefinitionVersionViewMapper processDefinitionVersionViewMapper,
-      TeamLookupPort teamLookupPort,
-      Clock clock) {
-    this.processDefinitionRepositoryPort =
-        Objects.requireNonNull(processDefinitionRepositoryPort, "processDefinitionRepositoryPort");
-    this.processDefinitionVersionRepositoryPort =
-        Objects.requireNonNull(
-            processDefinitionVersionRepositoryPort, "processDefinitionVersionRepositoryPort");
-    this.bpmnParserPort = Objects.requireNonNull(bpmnParserPort, "bpmnParserPort");
-    this.bpmnValidatorPort = Objects.requireNonNull(bpmnValidatorPort, "bpmnValidatorPort");
-    this.bpmnHashPort = Objects.requireNonNull(bpmnHashPort, "bpmnHashPort");
-    this.processDefinitionDeploymentPort =
-        Objects.requireNonNull(processDefinitionDeploymentPort, "processDefinitionDeploymentPort");
-    this.processTopicPort = Objects.requireNonNull(processTopicPort, "processTopicPort");
-    this.serviceTopicGrantPort =
-        Objects.requireNonNull(serviceTopicGrantPort, "serviceTopicGrantPort");
-    this.processDefinitionAuditPort =
-        Objects.requireNonNull(processDefinitionAuditPort, "processDefinitionAuditPort");
-    this.processDeploymentPolicy =
-        Objects.requireNonNull(processDeploymentPolicy, "processDeploymentPolicy");
-    this.processDefinitionViewMapper =
-        Objects.requireNonNull(processDefinitionViewMapper, "processDefinitionViewMapper");
-    this.processDefinitionVersionViewMapper =
-        Objects.requireNonNull(
-            processDefinitionVersionViewMapper, "processDefinitionVersionViewMapper");
-    this.teamLookupPort = Objects.requireNonNull(teamLookupPort, "teamLookupPort");
-    this.clock = Objects.requireNonNull(clock, "clock");
-  }
 
   @Override
   public ProcessDefinitionDetailView execute(DeployProcessDefinitionCommand command) {

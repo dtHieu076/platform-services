@@ -1,36 +1,12 @@
 package com.workflowplatform.sdk.client;
 
 import com.workflowplatform.sdk.transport.retry.RetryPolicy;
-import com.workflowplatform.sdk.worker.config.JobSourceMode;
 import java.time.Duration;
 import java.util.Objects;
 
 /**
- * Immutable configuration for a {@link WorkflowPlatformClient}.
- *
- * <p>Built once at application startup, typically from environment variables or Spring Boot
- * properties (see the {@code platform-sdk-spring} auto-configuration in Vòng 7).
- *
- * <p>URL structure follows the "base URL + API version" pattern chosen for the SDK: the {@link
- * #getUrl()} carries the host, and {@link #getApiVersion()} is composed by the SDK's request
- * builder into {@code {url}/api/{apiVersion}/...}. Consumers therefore never need to hard-code the
- * {@code /api/v1/} prefix.
- *
- * <p>Example:
- *
- * <pre>
- * WorkflowPlatformConfig config = WorkflowPlatformConfig.builder()
- *         .url("https://api.example.com")
- *         .apiVersion("v1")
- *         .apiKey("svc_xxx.rawSecret")
- *         .environment("production")
- *         .defaultTimeout(Duration.ofSeconds(10))
- *         .longPollTimeout(Duration.ofSeconds(30))
- *         .retryPolicy(RetryPolicy.defaultPolicy())
- *         .build();
- *
- * WorkflowPlatformClient client = new WorkflowPlatformClient(config);
- * </pre>
+ * mmutable config. Chứa URL, API key, environment, timeout, retry policy, các WS tuning param. Có
+ * deriveWsUrl() chuyển http(s)://host → ws(s)://host/api/v1/sdk/workers/ws.
  */
 public final class WorkflowPlatformConfig {
 
@@ -39,26 +15,26 @@ public final class WorkflowPlatformConfig {
   private final String apiKey;
   private final String environment;
   private final Duration defaultTimeout;
-  private final Duration longPollTimeout;
   private final RetryPolicy retryPolicy;
-  private final JobSourceMode mode;
+  private final Duration wsHeartbeatInterval;
+  private final Duration wsReconnectInitialDelay;
+  private final Duration wsReconnectMaxDelay;
+  private final Duration wsPingTimeout;
 
   private WorkflowPlatformConfig(Builder b) {
     this.url = Objects.requireNonNull(b.url, "url must not be null");
     this.apiVersion = Objects.requireNonNull(b.apiVersion, "apiVersion must not be null");
-    this.apiKey = b.apiKey; // may be null for anonymous health probes
+    this.apiKey = b.apiKey;
     this.environment = Objects.requireNonNull(b.environment, "environment must not be null");
     this.defaultTimeout =
         Objects.requireNonNull(b.defaultTimeout, "defaultTimeout must not be null");
-    this.longPollTimeout =
-        Objects.requireNonNull(b.longPollTimeout, "longPollTimeout must not be null");
     this.retryPolicy = Objects.requireNonNull(b.retryPolicy, "retryPolicy must not be null");
-    this.mode = Objects.requireNonNull(b.mode, "mode must not be null");
+    this.wsHeartbeatInterval = Objects.requireNonNull(b.wsHeartbeatInterval);
+    this.wsReconnectInitialDelay = Objects.requireNonNull(b.wsReconnectInitialDelay);
+    this.wsReconnectMaxDelay = Objects.requireNonNull(b.wsReconnectMaxDelay);
+    this.wsPingTimeout = Objects.requireNonNull(b.wsPingTimeout);
     if (defaultTimeout.isNegative() || defaultTimeout.isZero()) {
       throw new IllegalArgumentException("defaultTimeout must be positive");
-    }
-    if (longPollTimeout.isNegative() || longPollTimeout.isZero()) {
-      throw new IllegalArgumentException("longPollTimeout must be positive");
     }
   }
 
@@ -90,16 +66,24 @@ public final class WorkflowPlatformConfig {
     return defaultTimeout;
   }
 
-  public Duration getLongPollTimeout() {
-    return longPollTimeout;
-  }
-
   public RetryPolicy getRetryPolicy() {
     return retryPolicy;
   }
 
-  public JobSourceMode getMode() {
-    return mode;
+  public Duration getWsHeartbeatInterval() {
+    return wsHeartbeatInterval;
+  }
+
+  public Duration getWsReconnectInitialDelay() {
+    return wsReconnectInitialDelay;
+  }
+
+  public Duration getWsReconnectMaxDelay() {
+    return wsReconnectMaxDelay;
+  }
+
+  public Duration getWsPingTimeout() {
+    return wsPingTimeout;
   }
 
   // -----------------------------------------------------------------
@@ -113,9 +97,11 @@ public final class WorkflowPlatformConfig {
     private String apiKey;
     private String environment = "dev";
     private Duration defaultTimeout = Duration.ofSeconds(10);
-    private Duration longPollTimeout = Duration.ofSeconds(30);
     private RetryPolicy retryPolicy = RetryPolicy.defaultPolicy();
-    private JobSourceMode mode = JobSourceMode.HTTP_LONG_POLL;
+    private Duration wsHeartbeatInterval = Duration.ofSeconds(30);
+    private Duration wsReconnectInitialDelay = Duration.ofSeconds(1);
+    private Duration wsReconnectMaxDelay = Duration.ofSeconds(30);
+    private Duration wsPingTimeout = Duration.ofSeconds(10);
 
     private Builder() {}
 
@@ -144,23 +130,48 @@ public final class WorkflowPlatformConfig {
       return this;
     }
 
-    public Builder longPollTimeout(Duration longPollTimeout) {
-      this.longPollTimeout = longPollTimeout;
-      return this;
-    }
-
     public Builder retryPolicy(RetryPolicy retryPolicy) {
       this.retryPolicy = retryPolicy;
       return this;
     }
 
-    public Builder mode(JobSourceMode mode) {
-      this.mode = mode;
+    public Builder wsHeartbeatInterval(Duration v) {
+      this.wsHeartbeatInterval = v;
+      return this;
+    }
+
+    public Builder wsReconnectInitialDelay(Duration v) {
+      this.wsReconnectInitialDelay = v;
+      return this;
+    }
+
+    public Builder wsReconnectMaxDelay(Duration v) {
+      this.wsReconnectMaxDelay = v;
+      return this;
+    }
+
+    public Builder wsPingTimeout(Duration v) {
+      this.wsPingTimeout = v;
       return this;
     }
 
     public WorkflowPlatformConfig build() {
       return new WorkflowPlatformConfig(this);
     }
+  }
+
+  public String deriveWsUrl() {
+    String wsScheme;
+    if (url.startsWith("https://")) wsScheme = "wss://";
+    else if (url.startsWith("http://")) wsScheme = "ws://";
+    else
+      throw new IllegalStateException(
+          "Cannot derive WebSocket URL from base URL: "
+              + url
+              + " (expected http:// or https:// prefix)");
+
+    String stripped = url.replaceFirst("^https?://", "");
+    if (stripped.endsWith("/")) stripped = stripped.substring(0, stripped.length() - 1);
+    return wsScheme + stripped + "/api/" + apiVersion + "/sdk/workers/ws";
   }
 }

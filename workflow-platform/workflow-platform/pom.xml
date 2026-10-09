@@ -1,53 +1,43 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project
-  xmlns="http://maven.apache.org/POM/4.0.0"
-
-  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
-<groupId>com.workflowplatform</groupId>
+  <groupId>com.workflowplatform</groupId>
   <artifactId>workflow-platform</artifactId>
   <version>1.0.0-SNAPSHOT</version>
   <packaging>pom</packaging>
   <name>Workflow Platform</name>
   <description>Camunda 8 / Zeebe based Workflow Platform — core service + client SDK</description>
+
   <modules>
     <module>platform-core</module>
     <module>platform-sdk</module>
     <module>platform-sdk-spring</module>
     <module>zeebe-webhook-exporter</module>
   </modules>
+
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <maven.compiler.source>21</maven.compiler.source>
     <maven.compiler.target>21</maven.compiler.target>
     <java.version>21</java.version>
+
     <!-- Core stack -->
     <spring-boot.version>3.3.4</spring-boot.version>
     <zeebe-client.version>8.5.4</zeebe-client.version>
     <postgresql.version>42.7.4</postgresql.version>
     <flyway.version>10.17.3</flyway.version>
     <jjwt.version>0.11.5</jjwt.version>
+
     <!-- Shared -->
-    <lombok.version>1.18.34</lombok.version>
+    <lombok.version>1.18.36</lombok.version>
     <jackson.version>2.17.2</jackson.version>
     <junit.version>5.11.0</junit.version>
     <mockito.version>5.13.0</mockito.version>
   </properties>
 
-  <distributionManagement>
-        <snapshotRepository>
-            <id>nexus-snapshots</id>
-            <name>Nexus Snapshots</name>
-            <url>http://localhost:8090/repository/maven-snapshots/</url>
-        </snapshotRepository>
-        <repository>
-            <id>nexus-releases</id>
-            <name>Nexus Releases</name>
-            <url>http://localhost:8090/repository/maven-releases/</url>
-        </repository>
-    </distributionManagement>
   <dependencyManagement>
     <dependencies>
       <!-- Spring Boot BOM -->
@@ -58,25 +48,26 @@
         <type>pom</type>
         <scope>import</scope>
       </dependency>
+
       <!-- Internal modules -->
       <dependency>
-
-<groupId>com.workflowplatform</groupId>
+        <groupId>com.workflowplatform</groupId>
         <artifactId>platform-sdk</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
-
-<groupId>com.workflowplatform</groupId>
+        <groupId>com.workflowplatform</groupId>
         <artifactId>platform-sdk-spring</artifactId>
         <version>${project.version}</version>
       </dependency>
+
       <!-- Zeebe -->
       <dependency>
         <groupId>io.camunda</groupId>
         <artifactId>zeebe-client-java</artifactId>
         <version>${zeebe-client.version}</version>
       </dependency>
+
       <!-- DB -->
       <dependency>
         <groupId>org.postgresql</groupId>
@@ -93,7 +84,8 @@
         <artifactId>flyway-database-postgresql</artifactId>
         <version>${flyway.version}</version>
       </dependency>
-      <!-- Jackson (shared version across core + sdk) -->
+
+      <!-- Jackson -->
       <dependency>
         <groupId>com.fasterxml.jackson.core</groupId>
         <artifactId>jackson-databind</artifactId>
@@ -104,7 +96,8 @@
         <artifactId>jackson-datatype-jsr310</artifactId>
         <version>${jackson.version}</version>
       </dependency>
-      <!-- JJWT (JSON Web Token) -->
+
+      <!-- JJWT -->
       <dependency>
         <groupId>io.jsonwebtoken</groupId>
         <artifactId>jjwt-api</artifactId>
@@ -122,12 +115,14 @@
         <version>${jjwt.version}</version>
         <scope>runtime</scope>
       </dependency>
+
       <!-- Lombok -->
       <dependency>
         <groupId>org.projectlombok</groupId>
         <artifactId>lombok</artifactId>
         <version>${lombok.version}</version>
       </dependency>
+
       <!-- Test -->
       <dependency>
         <groupId>org.junit.jupiter</groupId>
@@ -143,6 +138,7 @@
       </dependency>
     </dependencies>
   </dependencyManagement>
+
   <build>
     <pluginManagement>
       <plugins>

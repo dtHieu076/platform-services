@@ -4,18 +4,17 @@ import com.workflowplatform.core.auditlog.application.command.AppendAuditLogComm
 import com.workflowplatform.core.auditlog.application.port.in.AuditLogWriter;
 import com.workflowplatform.core.processinstance.application.port.out.AuditLogPort;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
-public final class AuditLogAdapter implements AuditLogPort {
+@Component
+@RequiredArgsConstructor
+public class AuditLogAdapter implements AuditLogPort {
 
   private static final String RESOURCE_TYPE = "process_instance";
 
   private final AuditLogWriter auditLogWriter;
-
-  public AuditLogAdapter(AuditLogWriter auditLogWriter) {
-    this.auditLogWriter = Objects.requireNonNull(auditLogWriter, "auditLogWriter");
-  }
 
   @Override
   public void record(

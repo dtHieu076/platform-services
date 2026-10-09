@@ -2,16 +2,15 @@ package com.workflowplatform.core.processinstance.infrastructure.integration;
 
 import com.workflowplatform.core.processdefinition.application.port.out.ProcessDefinitionVersionRepositoryPort;
 import com.workflowplatform.core.processinstance.application.port.out.ProcessDefinitionBpmnPort;
-import java.util.Objects;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
-public final class ProcessDefinitionBpmnAdapter implements ProcessDefinitionBpmnPort {
+@Component
+@RequiredArgsConstructor
+public class ProcessDefinitionBpmnAdapter implements ProcessDefinitionBpmnPort {
 
   private final ProcessDefinitionVersionRepositoryPort versions;
-
-  public ProcessDefinitionBpmnAdapter(ProcessDefinitionVersionRepositoryPort versions) {
-    this.versions = Objects.requireNonNull(versions, "versions");
-  }
 
   @Override
   public String getBpmnXml(UUID processDefinitionId, int version) {

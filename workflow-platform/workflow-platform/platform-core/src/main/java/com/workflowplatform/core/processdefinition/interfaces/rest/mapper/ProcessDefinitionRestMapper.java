@@ -2,9 +2,9 @@ package com.workflowplatform.core.processdefinition.interfaces.rest.mapper;
 
 import com.workflowplatform.core.processdefinition.application.command.*;
 import com.workflowplatform.core.processdefinition.application.query.ListProcessDefinitionsQuery;
-import com.workflowplatform.core.processdefinition.application.view.*;
+import com.workflowplatform.core.processdefinition.application.view.ProcessDefinitionPageView;
+import com.workflowplatform.core.processdefinition.application.view.ProcessDefinitionView;
 import com.workflowplatform.core.processdefinition.interfaces.rest.request.*;
-import com.workflowplatform.core.processdefinition.interfaces.rest.response.*;
 import com.workflowplatform.core.shared.application.error.BusinessException;
 import com.workflowplatform.core.shared.application.error.ErrorCode;
 import com.workflowplatform.core.shared.application.security.ActorPrincipal;
@@ -14,7 +14,9 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.stereotype.Component;
 
+@Component
 public final class ProcessDefinitionRestMapper {
 
   private static final int DEFAULT_PAGE = 1;
@@ -97,86 +99,6 @@ public final class ProcessDefinitionRestMapper {
         id, r.targetVersion(), r.confirmed(), r.reason(), actorId);
   }
 
-  public ValidateBpmnResponse toResponse(ValidateBpmnView view) {
-    List<BpmnServiceTaskResponse> serviceTasks =
-        view.serviceTasks().stream()
-            .map(
-                task ->
-                    new BpmnServiceTaskResponse(
-                        task.elementId(), task.elementName(), task.topicName()))
-            .toList();
-
-    return new ValidateBpmnResponse(
-        view.valid(), view.bpmnProcessId(), view.errors(), view.warnings(), serviceTasks);
-  }
-
-  public ProcessDefinitionVersionResponse toResponse(ProcessDefinitionVersionView v) {
-    return new ProcessDefinitionVersionResponse(
-        v.versionNumber(),
-        v.zeebeDeploymentKey(),
-        v.zeebeProcessDefinitionKey(),
-        v.deploySource(),
-        v.deployedBy(),
-        v.deployedByName(),
-        v.deployedAt(),
-        v.changeSummary(),
-        v.bpmnContent());
-  }
-
-  public ProcessDefinitionDetailResponse toResponse(ProcessDefinitionDetailView v) {
-    return new ProcessDefinitionDetailResponse(
-        v.id(),
-        v.bpmnProcessId(),
-        v.name(),
-        v.description(),
-        v.status(),
-        v.latestVersion(),
-        v.ownerTeamId(),
-        v.ownerTeamName(),
-        v.tags(),
-        new ProcessDefinitionDetailResponse.ProcessInstanceStats(
-            v.instanceStats().running(),
-            v.instanceStats().suspended(),
-            v.instanceStats().incident(),
-            v.instanceStats().completed()),
-        v.versions().stream().map(this::toResponse).toList(),
-        v.createdAt(),
-        v.updatedAt(),
-        v.archivedAt(),
-        v.archivedReason());
-  }
-
-  public ProcessDefinitionVersionSummaryResponse toResponse(ProcessDefinitionVersionSummaryView v) {
-    return new ProcessDefinitionVersionSummaryResponse(
-        v.versionNumber(),
-        v.zeebeDeploymentKey(),
-        v.zeebeProcessDefinitionKey(),
-        v.deploySource(),
-        v.deployedBy(),
-        v.deployedByName(),
-        v.deployedAt(),
-        v.changeSummary());
-  }
-
-  public PageResponse<ProcessDefinitionResponse> toPageResponse(ProcessDefinitionPageView view) {
-    Objects.requireNonNull(view, "view is required");
-
-    return PageResponse.of(
-        view.items().stream().map(this::toResponse).toList(),
-        view.page(),
-        view.pageSize(),
-        view.totalItems());
-  }
-
-  public ProcessDefinitionLookupResponse toResponse(ProcessDefinitionLookupView v) {
-    return new ProcessDefinitionLookupResponse(
-        v.processDefinitionId(),
-        v.processKey(),
-        v.processName(),
-        v.latestVersion(),
-        v.ownerTeamName());
-  }
-
   public ListProcessDefinitionsQuery toQuery(
       UUID environmentId, ListProcessDefinitionsRequest request, ActorPrincipal actor) {
     Objects.requireNonNull(environmentId, "environmentId is required");
@@ -232,25 +154,6 @@ public final class ProcessDefinitionRestMapper {
         actor.isPlatformAdmin());
   }
 
-  public ProcessDefinitionResponse toResponse(ProcessDefinitionView view) {
-    Objects.requireNonNull(view, "view is required");
-
-    return new ProcessDefinitionResponse(
-        view.id(),
-        view.bpmnProcessId(),
-        view.name(),
-        view.description(),
-        view.status(),
-        view.latestVersion(),
-        view.ownerTeamId(),
-        view.ownerTeamName(),
-        view.tags() == null ? List.of() : List.copyOf(view.tags()),
-        view.runningInstanceCount(),
-        view.openIncidentCount(),
-        view.createdAt(),
-        view.updatedAt());
-  }
-
   private String normalizeNullable(String value) {
     if (value == null || value.isBlank()) {
       return null;
@@ -286,5 +189,10 @@ public final class ProcessDefinitionRestMapper {
 
   private BusinessException validationError(String message) {
     return BusinessException.of(ErrorCode.VALIDATION_ERROR, message);
+  }
+
+  public PageResponse<ProcessDefinitionView> toPageResponse(ProcessDefinitionPageView view) {
+    Objects.requireNonNull(view, "view is required");
+    return PageResponse.of(view.items(), view.page(), view.pageSize(), view.totalItems());
   }
 }

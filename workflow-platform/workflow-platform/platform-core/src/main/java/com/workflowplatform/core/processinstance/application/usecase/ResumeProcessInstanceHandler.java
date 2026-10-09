@@ -9,26 +9,19 @@ import com.workflowplatform.core.processinstance.application.view.ProcessInstanc
 import com.workflowplatform.core.processinstance.domain.valueobject.TimelineEventSource;
 import com.workflowplatform.core.processinstance.domain.valueobject.TimelineEventType;
 import com.workflowplatform.core.shared.application.port.out.ClockPort;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class ResumeProcessInstanceHandler implements ResumeProcessInstanceUseCase {
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class ResumeProcessInstanceHandler implements ResumeProcessInstanceUseCase {
   private final ProcessInstanceRepositoryPort repo;
   private final AuditLogPort audit;
   private final ProcessInstanceViewMapper mapper;
   private final ProcessInstanceTimelineAppendPort timeline;
   private final ClockPort clock;
-
-  public ResumeProcessInstanceHandler(
-      ProcessInstanceRepositoryPort repo,
-      AuditLogPort audit,
-      ProcessInstanceViewMapper mapper,
-      ProcessInstanceTimelineAppendPort timeline,
-      ClockPort clock) {
-    this.repo = repo;
-    this.audit = audit;
-    this.mapper = mapper;
-    this.timeline = timeline;
-    this.clock = clock;
-  }
 
   public ProcessInstanceView execute(ResumeProcessInstanceCommand input) {
     var saved =

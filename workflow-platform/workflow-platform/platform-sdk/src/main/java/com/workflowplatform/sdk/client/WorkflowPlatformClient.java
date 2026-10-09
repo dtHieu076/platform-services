@@ -1,10 +1,6 @@
 package com.workflowplatform.sdk.client;
 
-import com.workflowplatform.sdk.api.VariableConverter;
-import com.workflowplatform.sdk.client.heartbeat.HeartbeatOperations;
-import com.workflowplatform.sdk.client.heartbeat.HeartbeatOperationsFactory;
-import com.workflowplatform.sdk.client.job.JobOperations;
-import com.workflowplatform.sdk.client.job.JobOperationsFactory;
+import com.workflowplatform.sdk.api.transport.VariableConverter;
 import com.workflowplatform.sdk.client.message.MessageOperations;
 import com.workflowplatform.sdk.client.message.MessageOperationsFactory;
 import com.workflowplatform.sdk.client.process.ProcessInstanceOperations;
@@ -13,36 +9,34 @@ import com.workflowplatform.sdk.client.signal.SignalOperations;
 import com.workflowplatform.sdk.client.signal.SignalOperationsFactory;
 import com.workflowplatform.sdk.client.usertask.UserTaskOperations;
 import com.workflowplatform.sdk.client.usertask.UserTaskOperationsFactory;
-import com.workflowplatform.sdk.client.worker.WorkerOperations;
-import com.workflowplatform.sdk.client.worker.WorkerOperationsFactory;
 import com.workflowplatform.sdk.transport.HttpClient;
 import com.workflowplatform.sdk.transport.HttpInterceptor;
 import com.workflowplatform.sdk.transport.serialization.JacksonVariableConverter;
 import com.workflowplatform.sdk.worker.JobWorkerBuilder;
-import com.workflowplatform.sdk.worker.config.JobSourceMode;
 import java.util.List;
 import java.util.Objects;
 
+/**
+ * Entry point chính. Khởi tạo HttpClient, tạo sẵn các operations. Cung cấp newJobWorker() để tạo
+ * worker builder.
+ */
 public final class WorkflowPlatformClient {
 
   private final HttpClient http;
+  private final WorkflowPlatformConfig config;
+  private final VariableConverter variableConverter;
 
-  private final WorkerOperations workerOps;
-  private final JobOperations jobOps;
-  private final HeartbeatOperations heartbeatOps;
-  private final ProcessInstanceOperations processInstanceOps;
   private final MessageOperations messageOps;
   private final SignalOperations signalOps;
+  private final ProcessInstanceOperations processInstanceOps;
   private final UserTaskOperations userTaskOps;
-  private final VariableConverter variableConverter;
-  private final JobSourceMode mode;
 
   public WorkflowPlatformClient(WorkflowPlatformConfig config) {
     this(config, List.of());
   }
 
   public WorkflowPlatformClient(WorkflowPlatformConfig config, List<HttpInterceptor> interceptors) {
-    Objects.requireNonNull(config, "config must not be null");
+    this.config = Objects.requireNonNull(config, "config must not be null");
     Objects.requireNonNull(interceptors, "interceptors must not be null");
 
     this.http =
@@ -56,31 +50,11 @@ public final class WorkflowPlatformClient {
             .interceptors(interceptors)
             .build();
 
-    this.workerOps = WorkerOperationsFactory.create(http);
-    this.jobOps = JobOperationsFactory.create(http, config.getLongPollTimeout());
-    this.heartbeatOps = HeartbeatOperationsFactory.create(http);
-    this.processInstanceOps = ProcessInstanceOperationsFactory.create(http);
     this.messageOps = MessageOperationsFactory.create(http);
     this.signalOps = SignalOperationsFactory.create(http);
+    this.processInstanceOps = ProcessInstanceOperationsFactory.create(http);
     this.userTaskOps = UserTaskOperationsFactory.create(http);
     this.variableConverter = new JacksonVariableConverter();
-    this.mode = config.getMode();
-  }
-
-  public WorkerOperations worker() {
-    return workerOps;
-  }
-
-  public JobOperations job() {
-    return jobOps;
-  }
-
-  public HeartbeatOperations heartbeat() {
-    return heartbeatOps;
-  }
-
-  public ProcessInstanceOperations processInstance() {
-    return processInstanceOps;
   }
 
   public MessageOperations message() {
@@ -89,6 +63,10 @@ public final class WorkflowPlatformClient {
 
   public SignalOperations signal() {
     return signalOps;
+  }
+
+  public ProcessInstanceOperations processInstance() {
+    return processInstanceOps;
   }
 
   public UserTaskOperations userTask() {
@@ -100,6 +78,6 @@ public final class WorkflowPlatformClient {
   }
 
   public JobWorkerBuilder newJobWorker() {
-    return new JobWorkerBuilder(jobOps, heartbeatOps, workerOps, variableConverter, mode);
+    return new JobWorkerBuilder(config, variableConverter);
   }
 }

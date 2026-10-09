@@ -176,10 +176,14 @@ src/
                 HttpLongPollJobSource.java
                 JobDispatcher.java
                 ThreadPoolManager.java
+                WebSocketJobSource.java
               resilience/
                 BackoffPolicy.java
                 CircuitBreaker.java
                 ReconnectStrategy.java
+              ws/
+                WsMessage.java
+                WsMessageSerializer.java
               JobWorker.java
               JobWorkerBuilder.java
 pom.xml
@@ -196,76 +200,17 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-/**
- * Marks a method as a Job handler that will be auto-registered by the
- * SDK when the Spring Boot integration scans the application context
- * (US-054).
- *
- * <p>
- * Example:
- * 
- * <pre>
- *   {@literal @}Component
- *   public class PaymentHandler {
- *
- *       {@literal @}JobWorker(topic = "payment-process")
- *       public JobResult handle(Job job) {
- *           return JobResult.complete();
- *       }
- *   }
- * </pre>
- *
- * <p>
- * <b>Method signature contract:</b>
- * <ul>
- * <li>Return type MUST be {@code JobResult} (or a subclass thereof).</li>
- * <li>Parameters may combine, in any order:
- * <ul>
- * <li>a single {@code Job} parameter — auto-injected;</li>
- * <li>any number of {@code @Variable} parameters — resolved per US-061;</li>
- * <li>at most one {@code @Variables} parameter — resolved per US-062.</li>
- * </ul>
- * </li>
- * <li>The method may throw {@code BpmnErrorException} to signal a
- * business-level BPMN error; any other exception is treated as a
- * technical failure and dispatched via {@code fail()}.</li>
- * </ul>
- *
- * <p>
- * This annotation is intentionally NOT called {@code @JobHandler} to
- * avoid clashing with the {@code JobHandler} functional interface used
- * by the imperative Builder API. See the Vòng 1 kickoff decision.
- */
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.METHOD)
 public @interface JobWorker {
 
-    /**
-     * The Zeebe topic (job type) this handler subscribes to. Must
-     * exactly match the {@code zeebe:taskDefinition type} declared on
-     * the corresponding BPMN Service Task.
-     */
-    String topic();
+  String topic();
 
-    /**
-     * Maximum number of jobs of this topic that can be processed
-     * concurrently by the worker's thread pool. Corresponds to
-     * {@code WorkerConfig.maxJobsActive}.
-     */
-    int maxJobsActive() default 10;
+  int maxJobsActive() default 10;
 
-    /**
-     * How long the Platform should lock each activated job, in
-     * milliseconds. When the handler runs longer than this, the SDK's
-     * heartbeat loop extends the deadline (US-048).
-     */
-    long jobTimeoutMs() default 300_000L;
+  long jobTimeoutMs() default 300_000L;
 
-    /**
-     * Optional stable identifier for the worker. When left blank
-     * (default), the SDK generates a UUID-based id at startup.
-     */
-    String workerId() default "";
+  String workerId() default "";
 }
 </file>
 
@@ -277,65 +222,24 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-/**
- * Injects a single Job variable into a handler-method parameter (US-061).
- *
- * <p>
- * Example:
- * 
- * <pre>
- *   {@literal @}JobWorker(topic = "payment-process")
- *   public JobResult handle(
- *       {@literal @}Variable("orderId") String orderId,
- *       {@literal @}Variable("amount") BigDecimal amount,
- *       {@literal @}Variable(value = "currency", defaultValue = "VND") String currency,
- *       {@literal @}Variable(value = "note", required = false) String note
- *   ) {
- *       // ...
- *   }
- * </pre>
- *
- * <p>
- * <b>Resolution rules:</b>
- * <ul>
- * <li>The variable is looked up by {@link #value()} in
- * {@code job.getVariables()};</li>
- * <li>if absent and {@link #required()} is true (default), the
- * framework throws {@code MissingVariableException} without ever
- * calling the handler (BR-039);</li>
- * <li>if absent and {@link #defaultValue()} is non-empty, the default
- * string is coerced into the parameter type;</li>
- * <li>if present but not directly assignable to the parameter type,
- * the SDK's {@code VariableConverter} attempts a type coercion —
- * failure throws {@code VariableTypeException}.</li>
- * </ul>
- */
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.PARAMETER)
 public @interface Variable {
 
-    /** The variable key to look up on the Job. Required. */
-    String value();
+  /** Tên khóa (key) của biến trong Job (Bắt buộc). */
+  String value();
 
-    /**
-     * Whether the variable must be present on the Job. Default true.
-     * Ignored when {@link #defaultValue()} is non-empty (a default
-     * makes the parameter effectively optional).
-     */
-    boolean required() default true;
+  /**
+   * Quy định biến có bắt buộc phải tồn tại trong Job hay không. Mặc định là true. Bị bỏ qua nếu
+   * defaultValue được thiết lập.
+   */
+  boolean required() default true;
 
-    /**
-     * Optional default value, applied when the variable is missing from
-     * the Job. Passed through the {@code VariableConverter} so a string
-     * like {@code "0"} coerces into an {@code Integer} correctly.
-     *
-     * <p>
-     * Empty string ({@code ""}) means "no default set" rather than
-     * "the empty string is the default". If you genuinely want an empty
-     * string default, mark the parameter {@code required = false} and
-     * assign inside the method body.
-     */
-    String defaultValue() default "";
+  /**
+   * Giá trị mặc định dạng chuỗi (sẽ tự động ép kiểu sang kiểu dữ liệu của tham số). Chuỗi rỗng ""
+   * nghĩa là không có giá trị mặc định.
+   */
+  String defaultValue() default "";
 }
 </file>
 
@@ -351,24 +255,17 @@ import java.lang.annotation.Target;
 @Target(ElementType.PARAMETER)
 public @interface Variables {
 
-    /**
-     * Nested key path within the variable map. Empty string (default)
-     * means "deserialize the whole map into the POJO".
-     *
-     * <p>
-     * Only single-level lookups are supported in the MVP; a value of
-     * {@code "customer.address"} is treated as the literal top-level
-     * key {@code "customer.address"}, not as {@code customer → address}.
-     * Nested-path traversal is a V2 enhancement.
-     */
-    String path() default "";
+  /**
+   * Đường dẫn khóa (key path) trong map biến. Mặc định "" sẽ deserialize toàn bộ map vào POJO. Lưu
+   * ý: Hiện tại chỉ hỗ trợ truy xuất 1 cấp (ví dụ "customer.address" là tên key trực tiếp).
+   */
+  String path() default "";
 
-    /**
-     * Whether the path (or root map) must resolve to a non-null value.
-     * Default true. When false, a missing path yields a null POJO
-     * parameter.
-     */
-    boolean required() default true;
+  /**
+   * Quy định đường dẫn (hoặc root map) có bắt buộc khác null hay không. Mặc định là true. Nếu
+   * false, trường hợp thiếu dữ liệu sẽ trả về POJO null.
+   */
+  boolean required() default true;
 }
 </file>
 
@@ -1380,241 +1277,141 @@ package com.workflowplatform.sdk.api;
 import java.util.UUID;
 
 /**
- * Thread-local storage for the correlation ID that ties together every
- * log line, HTTP call, and Zeebe command triggered while handling a
- * single logical business flow (US-070).
+ * Lưu trữ ThreadLocal cho Correlation ID — mã định danh xuyên suốt mọi log line, HTTP call và Zeebe
+ * command trong một luồng nghiệp vụ (US-070).
  *
- * <p>
- * The SDK reads {@link #current()} in three places:
- * <ul>
- * <li>outbound HTTP calls to the Platform automatically attach it as
- * the {@code X-Correlation-Id} header, letting operators join
- * SDK-side and Platform-side logs;</li>
- * <li>the built-in fetch loop stamps it on every incoming Job via
- * {@link Job#getCorrelationId()} so handlers can propagate it
- * into downstream service calls;</li>
- * <li>outbound {@code CompleteJobRequest}s automatically merge it
- * into the variables map under the key {@code "correlationId"} so
- * the next BPMN step inherits it (US-070 Scenario 5).</li>
- * </ul>
+ * <p>SDK đọc {@link #current()} ở 3 nơi: - HTTP call ra Platform: tự gắn header X-Correlation-Id. -
+ * Vòng lặp fetch job: gắn vào mỗi Job qua Job#getCorrelationId(). - CompleteJobRequest: tự merge
+ * vào biến với key "correlationId" để bước BPMN tiếp theo kế thừa (US-070 Scenario 5).
  *
- * <p>
- * <b>Correct usage (ALWAYS use try-with-resources):</b>
- * 
- * <pre>
- * try (var scope = CorrelationContext.set("abc-xyz-123")) {
- *     // Every log/http/complete call in this block carries "abc-xyz-123".
- *     handleJob(job);
- * }
- * // Auto-cleared here — even on exception.
- * </pre>
+ * <p>Cách dùng ĐÚNG — luôn dùng try-with-resources: try (var scope =
+ * CorrelationContext.set("abc-xyz-123")) { handleJob(job); } // Tự động xoá khi ra khỏi block, kể
+ * cả khi có exception.
  *
- * <p>
- * <b>Never do this:</b>
- * 
- * <pre>
- * CorrelationContext.set("abc-xyz-123"); // returned Scope not stored
- * handleJob(job);
- * // Missing close() — leaks into the next job on this pooled thread.
- * </pre>
+ * <p>Cách dùng SAI — quên close() sẽ rò rỉ sang job kế tiếp trên thread pool.
  *
- * <p>
- * <b>Propagating across thread boundaries.</b> ThreadLocal values are
- * NOT inherited by executor threads. Capture the current value on the
- * caller thread and re-establish it on the worker thread:
- * 
- * <pre>
- * String captured = CorrelationContext.current();
- * executor.submit(() -&gt; {
- *     try (var scope = CorrelationContext.set(captured)) {
- *         doWork();
- *     }
- * });
- * </pre>
+ * <p>Truyền giá trị qua thread khác: ThreadLocal KHÔNG tự kế thừa. Phải capture giá trị ở thread
+ * gọi rồi set lại ở thread worker.
  *
- * <p>
- * This class is intentionally free of any logging-framework dependency
- * (no SLF4J MDC). A separate adapter in {@code platform-sdk-spring}
- * mirrors the current value into MDC under the key
- * {@code "sdk.correlationId"} so log patterns can render it.
+ * <p>Không phụ thuộc logging framework (không dùng SLF4J MDC). Adapter trong platform-sdk-spring sẽ
+ * mirror sang MDC với key "sdk.correlationId".
  *
- * <p>
- * Not instantiable.
+ * <p>Class này không thể khởi tạo instance.
  */
 public final class CorrelationContext {
 
-    /**
-     * MDC key mirrored by the platform-sdk-spring integration. Exposed as
-     * a constant so the adapter and any downstream logger appender agree
-     * on the exact string.
-     */
-    public static final String MDC_KEY = "sdk.correlationId";
+  /** Key MDC được adapter platform-sdk-spring mirror sang. */
+  public static final String MDC_KEY = "sdk.correlationId";
 
-    /**
-     * HTTP header name used by the SDK's HTTP client to propagate the
-     * current value to the Platform and by the Platform to echo it back.
-     * Kept consistent with the header written by the backend
-     * {@code CorrelationIdFilter}.
-     */
-    public static final String HEADER_NAME = "X-Correlation-Id";
+  /** Tên HTTP header để propagate correlation ID sang Platform. */
+  public static final String HEADER_NAME = "X-Correlation-Id";
 
-    private static final ThreadLocal<String> HOLDER = new ThreadLocal<>();
+  // ThreadLocal giữ giá trị correlation ID cho thread hiện tại.
+  private static final ThreadLocal<String> HOLDER = new ThreadLocal<>();
 
-    private CorrelationContext() {
-        // No instances.
+  private CorrelationContext() {
+    // Không cho tạo instance.
+  }
+
+  // -----------------------------------------------------------------
+  // Đọc giá trị
+  // -----------------------------------------------------------------
+
+  /** Trả về correlation ID hiện tại của thread, hoặc null nếu chưa set. */
+  public static String current() {
+    return HOLDER.get();
+  }
+
+  /** Trả về correlation ID hiện tại, nếu không có thì trả về fallback. */
+  public static String currentOr(String fallback) {
+    String value = HOLDER.get();
+    return value != null ? value : fallback;
+  }
+
+  // -----------------------------------------------------------------
+  // Ghi giá trị (có scope)
+  // -----------------------------------------------------------------
+
+  /**
+   * Gán correlation ID vào thread hiện tại, trả về Scope BẮT BUỘC phải close() để khôi phục giá trị
+   * trước đó.
+   *
+   * <p>Hỗ trợ lồng nhau (nested): đóng scope trong sẽ khôi phục giá trị của scope ngoài.
+   *
+   * @param correlationId giá trị mới; có thể null
+   * @return Scope cần close; KHÔNG được bỏ qua giá trị trả về
+   */
+  public static Scope set(String correlationId) {
+    String previous = HOLDER.get(); // lưu giá trị cũ
+    HOLDER.set(correlationId); // gán giá trị mới
+    return new Scope(previous); // trả về scope để khôi phục sau
+  }
+
+  /**
+   * Đảm bảo có correlation ID trên thread hiện tại. Nếu đã có → giữ nguyên, trả về scope no-op. Nếu
+   * chưa có → sinh UUID mới và gán.
+   */
+  public static Scope setIfAbsent() {
+    return setIfAbsent(UUID.randomUUID().toString());
+  }
+
+  /** Đảm bảo có correlation ID; nếu chưa có thì dùng giá trị fallback. */
+  public static Scope setIfAbsent(String fallback) {
+    String existing = HOLDER.get();
+    if (existing != null) {
+      // Đã có sẵn → scope no-op, close() sẽ khôi phục đúng giá trị này.
+      return new Scope(existing);
+    }
+    HOLDER.set(fallback);
+    return new Scope(null);
+  }
+
+  // -----------------------------------------------------------------
+  // Helper chỉ dùng cho test
+  // -----------------------------------------------------------------
+
+  /**
+   * Xoá correlation ID khỏi thread hiện tại. KHÔNG gọi trong production — chỉ dùng cho unit test để
+   * đảm bảo trạng thái sạch trước mỗi test.
+   */
+  public static void clearForTesting() {
+    HOLDER.remove();
+  }
+
+  // -----------------------------------------------------------------
+  // Scope — handle khôi phục giá trị cũ
+  // -----------------------------------------------------------------
+
+  /**
+   * Handle trả về bởi {@link #set(String)}, khôi phục correlation ID trước đó khi close().
+   *
+   * <p>Lưu ý: - KHÔNG thread-safe: phải close trên đúng thread đã mở scope. - Có thể close nhiều
+   * lần — lần sau là no-op.
+   */
+  public static final class Scope implements AutoCloseable {
+
+    private final String previous; // giá trị cần khôi phục khi close
+    private boolean closed; // cờ chống close trùng lặp
+
+    Scope(String previous) {
+      this.previous = previous;
+      this.closed = false;
     }
 
-    // -----------------------------------------------------------------
-    // Read
-    // -----------------------------------------------------------------
-
-    /**
-     * Returns the correlation ID currently bound to this thread, or
-     * {@code null} if none has been set.
-     */
-    public static String current() {
-        return HOLDER.get();
+    /** Khôi phục giá trị cũ. Idempotent (gọi nhiều lần vẫn an toàn). */
+    @Override
+    public void close() {
+      if (closed) {
+        return; // đã close rồi → bỏ qua
+      }
+      closed = true;
+      if (previous == null) {
+        HOLDER.remove(); // trước đó chưa có gì → xoá hẳn
+      } else {
+        HOLDER.set(previous); // khôi phục giá trị trước đó
+      }
     }
-
-    /**
-     * Returns the current correlation ID if present, otherwise the given
-     * fallback. Useful when the caller wants a defaulted value without
-     * writing an explicit null-check.
-     */
-    public static String currentOr(String fallback) {
-        String value = HOLDER.get();
-        return value != null ? value : fallback;
-    }
-
-    // -----------------------------------------------------------------
-    // Write (scoped)
-    // -----------------------------------------------------------------
-
-    /**
-     * Binds the given correlation ID to the current thread and returns a
-     * {@link Scope} that MUST be closed to restore the previous value.
-     *
-     * <p>
-     * Nested calls are supported: closing an inner scope restores the
-     * value that was current when that scope was opened, not the initial
-     * empty state.
-     *
-     * <pre>
-     * try (var outer = CorrelationContext.set("outer")) {
-     *     // current() == "outer"
-     *     try (var inner = CorrelationContext.set("inner")) {
-     *         // current() == "inner"
-     *     }
-     *     // current() == "outer"
-     * }
-     * // current() == null (or whatever was set before "outer")
-     * </pre>
-     *
-     * @param correlationId new value; may be null to explicitly bind a
-     *                      null value in this scope (rarely useful, but
-     *                      supported for symmetry)
-     * @return a closeable scope; NEVER discard the return value
-     */
-    public static Scope set(String correlationId) {
-        String previous = HOLDER.get();
-        HOLDER.set(correlationId);
-        return new Scope(previous);
-    }
-
-    /**
-     * Ensures a correlation ID is bound on the current thread. If one is
-     * already set, keeps it and returns a no-op scope. Otherwise binds a
-     * freshly-generated UUID.
-     *
-     * <p>
-     * Handy when the SDK dispatches a job whose Zeebe record already
-     * carried a correlation ID versus one that did not.
-     *
-     * @return a closeable scope; NEVER discard the return value
-     */
-    public static Scope setIfAbsent() {
-        return setIfAbsent(UUID.randomUUID().toString());
-    }
-
-    /**
-     * Ensures a correlation ID is bound on the current thread. If one is
-     * already set, keeps it. Otherwise binds the given value.
-     *
-     * @param fallback value to bind when nothing is currently bound; may
-     *                 be null
-     * @return a closeable scope; NEVER discard the return value
-     */
-    public static Scope setIfAbsent(String fallback) {
-        String existing = HOLDER.get();
-        if (existing != null) {
-            // Already set — return a no-op scope that restores the same value.
-            return new Scope(existing);
-        }
-        HOLDER.set(fallback);
-        return new Scope(null);
-    }
-
-    // -----------------------------------------------------------------
-    // Test-only helper
-    // -----------------------------------------------------------------
-
-    /**
-     * Removes any correlation ID bound to the current thread.
-     *
-     * <p>
-     * <b>Do not call this from production code.</b> Production callers
-     * should always use {@link #set(String)} with try-with-resources; the
-     * {@link Scope#close()} method is responsible for cleanup. This method
-     * exists solely so unit tests can guarantee a clean starting state
-     * regardless of what the previous test left behind.
-     */
-    public static void clearForTesting() {
-        HOLDER.remove();
-    }
-
-    // -----------------------------------------------------------------
-    // Scope
-    // -----------------------------------------------------------------
-
-    /**
-     * Handle returned by {@link CorrelationContext#set(String)} that
-     * restores the previous correlation ID when closed.
-     *
-     * <p>
-     * Instances are NOT thread-safe: each {@code Scope} must be closed
-     * on the same thread that opened it. Passing one across threads is a
-     * bug.
-     *
-     * <p>
-     * Safe to close more than once; subsequent calls are a no-op.
-     */
-    public static final class Scope implements AutoCloseable {
-
-        private final String previous;
-        private boolean closed;
-
-        Scope(String previous) {
-            this.previous = previous;
-            this.closed = false;
-        }
-
-        /**
-         * Restores the correlation ID that was current when this scope
-         * was opened. Idempotent.
-         */
-        @Override
-        public void close() {
-            if (closed) {
-                return;
-            }
-            closed = true;
-            if (previous == null) {
-                HOLDER.remove();
-            } else {
-                HOLDER.set(previous);
-            }
-        }
-    }
+  }
 }
 </file>
 
@@ -2460,60 +2257,36 @@ public abstract class JobResult {
 package com.workflowplatform.sdk.api;
 
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
-/**
- * Strategy interface for the mechanism by which the SDK receives Jobs
- * from the Workflow Platform (Vòng 8 Lượt 2).
- *
- * <p>
- * The SDK ships with one implementation:
- * <ul>
- * <li>{@code HttpLongPollJobSource} — Zeebe-style long-poll over HTTP
- * (the default; matches every SDK version up to Vòng 8 Lượt 1).</li>
- * </ul>
- *
- * <p>
- * Lifecycle contract:
- * <ol>
- * <li>Call {@link #start(Consumer)} once, supplying a callback that
- * is invoked exactly once per Job received.</li>
- * <li>The source runs on its own thread(s) — {@code start} returns
- * immediately.</li>
- * <li>Call {@link #stop()} to request an orderly exit.</li>
- * <li>Call {@link #awaitStop(Duration)} to block until the source
- * thread(s) have actually exited.</li>
- * </ol>
- *
- * <p>
- * Implementations MUST be safe to call {@link #stop()} more than once.
- */
 public interface JobSource {
 
-    /**
-     * Begins delivering Jobs to the given callback. Non-blocking:
-     * spawns background threads and returns immediately. Idempotent —
-     * a second call while already running is a no-op.
-     *
-     * @param onJobReceived callback to receive each Job; never null
-     */
-    void start(Consumer<Job> onJobReceived);
+  void start(Consumer<Job> onJobReceived);
 
-    /**
-     * Signals the source to exit at the next cycle boundary. Non-blocking.
-     * Idempotent.
-     */
-    void stop();
+  void stop();
 
-    /**
-     * Waits up to the given duration for the source thread(s) to exit.
-     *
-     * @return {@code true} if the source exited within the deadline
-     */
-    boolean awaitStop(Duration timeout) throws InterruptedException;
+  boolean awaitStop(Duration timeout) throws InterruptedException;
 
-    /** Returns whether the source is currently active. */
-    boolean isRunning();
+  boolean isRunning();
+
+  // ============================================================
+  // Reporting — HTTP mode: delegate REST  |  WS mode: send message
+  // Default no-op để HttpLongPollJobSource không cần override
+  // ============================================================
+
+  default void reportCapacity(int availableSlots) {}
+
+  default void reportComplete(long jobKey, Map<String, Object> variables) {}
+
+  default void reportFail(
+      long jobKey, String errorMessage, String errorDetails, Long retryBackoffMs) {}
+
+  default void reportBpmnError(
+      long jobKey, String errorCode, String errorMessage, Map<String, Object> variables) {}
+
+  default void reportHeartbeat(List<Long> activeJobKeys) {}
 }
 </file>
 
@@ -4023,14 +3796,18 @@ public final class WorkflowPlatformClient {
   private final UserTaskOperations userTaskOps;
   private final VariableConverter variableConverter;
   private final JobSourceMode mode;
+  private final WorkflowPlatformConfig config;
 
   public WorkflowPlatformClient(WorkflowPlatformConfig config) {
     this(config, List.of());
   }
 
   public WorkflowPlatformClient(WorkflowPlatformConfig config, List<HttpInterceptor> interceptors) {
+
     Objects.requireNonNull(config, "config must not be null");
     Objects.requireNonNull(interceptors, "interceptors must not be null");
+
+    this.config = config;
 
     this.http =
         HttpClient.builder()
@@ -4087,7 +3864,16 @@ public final class WorkflowPlatformClient {
   }
 
   public JobWorkerBuilder newJobWorker() {
-    return new JobWorkerBuilder(jobOps, heartbeatOps, workerOps, variableConverter, mode);
+    return new JobWorkerBuilder(
+        jobOps,
+        heartbeatOps,
+        workerOps,
+        variableConverter,
+        config.getMode(),
+        config.getUrl(),
+        config.getApiVersion(),
+        config.getApiKey(),
+        config.getEnvironment());
   }
 }
 </file>
@@ -4100,33 +3886,6 @@ import com.workflowplatform.sdk.worker.config.JobSourceMode;
 import java.time.Duration;
 import java.util.Objects;
 
-/**
- * Immutable configuration for a {@link WorkflowPlatformClient}.
- *
- * <p>Built once at application startup, typically from environment variables or Spring Boot
- * properties (see the {@code platform-sdk-spring} auto-configuration in Vòng 7).
- *
- * <p>URL structure follows the "base URL + API version" pattern chosen for the SDK: the {@link
- * #getUrl()} carries the host, and {@link #getApiVersion()} is composed by the SDK's request
- * builder into {@code {url}/api/{apiVersion}/...}. Consumers therefore never need to hard-code the
- * {@code /api/v1/} prefix.
- *
- * <p>Example:
- *
- * <pre>
- * WorkflowPlatformConfig config = WorkflowPlatformConfig.builder()
- *         .url("https://api.example.com")
- *         .apiVersion("v1")
- *         .apiKey("svc_xxx.rawSecret")
- *         .environment("production")
- *         .defaultTimeout(Duration.ofSeconds(10))
- *         .longPollTimeout(Duration.ofSeconds(30))
- *         .retryPolicy(RetryPolicy.defaultPolicy())
- *         .build();
- *
- * WorkflowPlatformClient client = new WorkflowPlatformClient(config);
- * </pre>
- */
 public final class WorkflowPlatformConfig {
 
   private final String url;
@@ -4137,6 +3896,10 @@ public final class WorkflowPlatformConfig {
   private final Duration longPollTimeout;
   private final RetryPolicy retryPolicy;
   private final JobSourceMode mode;
+  private final Duration wsHeartbeatInterval;
+  private final Duration wsReconnectInitialDelay;
+  private final Duration wsReconnectMaxDelay;
+  private final Duration wsPingTimeout;
 
   private WorkflowPlatformConfig(Builder b) {
     this.url = Objects.requireNonNull(b.url, "url must not be null");
@@ -4149,6 +3912,11 @@ public final class WorkflowPlatformConfig {
         Objects.requireNonNull(b.longPollTimeout, "longPollTimeout must not be null");
     this.retryPolicy = Objects.requireNonNull(b.retryPolicy, "retryPolicy must not be null");
     this.mode = Objects.requireNonNull(b.mode, "mode must not be null");
+    this.wsHeartbeatInterval = Objects.requireNonNull(b.wsHeartbeatInterval, "wsHeartbeatInterval");
+    this.wsReconnectInitialDelay =
+        Objects.requireNonNull(b.wsReconnectInitialDelay, "wsReconnectInitialDelay");
+    this.wsReconnectMaxDelay = Objects.requireNonNull(b.wsReconnectMaxDelay, "wsReconnectMaxDelay");
+    this.wsPingTimeout = Objects.requireNonNull(b.wsPingTimeout, "wsPingTimeout");
     if (defaultTimeout.isNegative() || defaultTimeout.isZero()) {
       throw new IllegalArgumentException("defaultTimeout must be positive");
     }
@@ -4197,6 +3965,22 @@ public final class WorkflowPlatformConfig {
     return mode;
   }
 
+  public Duration getWsHeartbeatInterval() {
+    return wsHeartbeatInterval;
+  }
+
+  public Duration getWsReconnectInitialDelay() {
+    return wsReconnectInitialDelay;
+  }
+
+  public Duration getWsReconnectMaxDelay() {
+    return wsReconnectMaxDelay;
+  }
+
+  public Duration getWsPingTimeout() {
+    return wsPingTimeout;
+  }
+
   // -----------------------------------------------------------------
   // Builder
   // -----------------------------------------------------------------
@@ -4211,6 +3995,10 @@ public final class WorkflowPlatformConfig {
     private Duration longPollTimeout = Duration.ofSeconds(30);
     private RetryPolicy retryPolicy = RetryPolicy.defaultPolicy();
     private JobSourceMode mode = JobSourceMode.HTTP_LONG_POLL;
+    private Duration wsHeartbeatInterval = Duration.ofSeconds(30);
+    private Duration wsReconnectInitialDelay = Duration.ofSeconds(1);
+    private Duration wsReconnectMaxDelay = Duration.ofSeconds(30);
+    private Duration wsPingTimeout = Duration.ofSeconds(10);
 
     private Builder() {}
 
@@ -4251,6 +4039,26 @@ public final class WorkflowPlatformConfig {
 
     public Builder mode(JobSourceMode mode) {
       this.mode = mode;
+      return this;
+    }
+
+    public Builder wsHeartbeatInterval(Duration v) {
+      this.wsHeartbeatInterval = v;
+      return this;
+    }
+
+    public Builder wsReconnectInitialDelay(Duration v) {
+      this.wsReconnectInitialDelay = v;
+      return this;
+    }
+
+    public Builder wsReconnectMaxDelay(Duration v) {
+      this.wsReconnectMaxDelay = v;
+      return this;
+    }
+
+    public Builder wsPingTimeout(Duration v) {
+      this.wsPingTimeout = v;
       return this;
     }
 
@@ -8459,22 +8267,20 @@ public final class VariablesResolver implements ArgumentResolver {
 <file path="src/main/java/com/workflowplatform/sdk/worker/config/JobSourceMode.java">
 package com.workflowplatform.sdk.worker.config;
 
-/**
- * Transport mode by which the SDK receives Jobs from the Platform.
- */
+import java.util.Locale;
+
 public enum JobSourceMode {
+  HTTP_LONG_POLL,
+  WEBSOCKET;
 
-    /**
-     * Zeebe-style long-poll over HTTP.
-     */
-    HTTP_LONG_POLL;
-
-    /**
-     * Parses a mode string from configuration.
-     */
-    public static JobSourceMode fromString(String raw) {
-        return HTTP_LONG_POLL;
+  public static JobSourceMode fromString(String raw) {
+    if (raw == null || raw.isBlank()) return HTTP_LONG_POLL;
+    try {
+      return valueOf(raw.trim().toUpperCase(Locale.ROOT).replace('-', '_'));
+    } catch (IllegalArgumentException e) {
+      return HTTP_LONG_POLL;
     }
+  }
 }
 </file>
 
@@ -9141,18 +8947,12 @@ public final class GracefulShutdown {
 <file path="src/main/java/com/workflowplatform/sdk/worker/lifecycle/HeartbeatLoop.java">
 package com.workflowplatform.sdk.worker.lifecycle;
 
-import com.workflowplatform.sdk.api.exception.PlatformAuthException;
-import com.workflowplatform.sdk.api.exception.PlatformException;
-import com.workflowplatform.sdk.client.heartbeat.HeartbeatOperations;
-import com.workflowplatform.sdk.dto.heartbeat.HeartbeatRequest;
-import com.workflowplatform.sdk.dto.heartbeat.HeartbeatResponse;
+import com.workflowplatform.sdk.api.JobSource;
 import com.workflowplatform.sdk.worker.config.WorkerConfig;
 import com.workflowplatform.sdk.worker.resilience.CircuitBreaker;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -9161,165 +8961,193 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
- * Sends periodic heartbeats to the Platform (US-048).
+ * Sends periodic heartbeats to the Platform.
  *
- * <p>
- * Serves two purposes on every tick:
- * <ol>
- * <li>refresh the worker's TTL in the Platform's Redis registry so
- * the connection status stays "online";</li>
- * <li>ask the Platform to extend the lock deadline of every job
- * currently being processed by the local thread pool. The set of
- * active job keys is sourced from {@link JobDispatcher}.</li>
- * </ol>
- *
- * <p>
- * Failures are logged and swallowed — a single missed heartbeat is
- * not fatal. Repeated failures are surfaced by
- * {@link CircuitBreaker#recordFailure()} shared with {@link FetchLoop}.
- *
- * <p>
- * Runs on a single-threaded {@link ScheduledExecutorService}; safe
- * to concurrently call {@link #start()} / {@link #stop()} once each.
+ * <p>The active-job list is supplied by {@link JobDispatcher}. The heartbeat response is logged as
+ * the Platform-reported result only. It must not be interpreted as proof that Zeebe extended a job
+ * lock unless the Platform adapter actually performs that operation.
  */
 public final class HeartbeatLoop {
 
-    private static final Logger LOG = LoggerFactory.getLogger(HeartbeatLoop.class);
+  private static final Logger LOG = LoggerFactory.getLogger(HeartbeatLoop.class);
 
-    /** Default heartbeat interval — matches the platform's 60s TTL / 2. */
-    public static final Duration DEFAULT_INTERVAL = Duration.ofSeconds(30);
+  public static final Duration DEFAULT_INTERVAL = Duration.ofSeconds(30);
 
-    private final WorkerConfig config;
-    private final HeartbeatOperations heartbeatOps;
-    private final JobDispatcher dispatcher;
-    private final CircuitBreaker circuit;
-    private final Duration interval;
+  private final WorkerConfig config;
+  private final JobSource jobSource;
+  private final JobDispatcher dispatcher;
+  private final CircuitBreaker circuit;
+  private final Duration interval;
+  private final AtomicBoolean running = new AtomicBoolean(false);
 
-    private final AtomicBoolean running = new AtomicBoolean(false);
-    private ScheduledExecutorService scheduler;
-    private ScheduledFuture<?> future;
+  private ScheduledExecutorService scheduler;
+  private ScheduledFuture<?> future;
 
-    public HeartbeatLoop(WorkerConfig config,
-            HeartbeatOperations heartbeatOps,
-            JobDispatcher dispatcher,
-            CircuitBreaker circuit) {
-        this(config, heartbeatOps, dispatcher, circuit, DEFAULT_INTERVAL);
+  public HeartbeatLoop(
+      WorkerConfig config, JobSource jobSource, JobDispatcher dispatcher, CircuitBreaker circuit) {
+    this(config, jobSource, dispatcher, circuit, DEFAULT_INTERVAL);
+  }
+
+  public HeartbeatLoop(
+      WorkerConfig config,
+      JobSource jobSource,
+      JobDispatcher dispatcher,
+      CircuitBreaker circuit,
+      Duration interval) {
+    this.config = Objects.requireNonNull(config, "config");
+    this.jobSource = Objects.requireNonNull(jobSource, "jobSource");
+    this.dispatcher = Objects.requireNonNull(dispatcher, "dispatcher");
+    this.circuit = Objects.requireNonNull(circuit, "circuit");
+    this.interval = Objects.requireNonNull(interval, "interval");
+    if (interval.isNegative() || interval.isZero()) {
+      throw new IllegalArgumentException("interval must be positive");
+    }
+  }
+
+  // -----------------------------------------------------------------
+  // Lifecycle
+  // -----------------------------------------------------------------
+
+  public void start() {
+    if (!running.compareAndSet(false, true)) {
+      LOG.debug(
+          "heartbeat_loop_start_skipped workerId={}" + " reason=already_running",
+          config.getWorkerId());
+      return;
     }
 
-    public HeartbeatLoop(WorkerConfig config,
-            HeartbeatOperations heartbeatOps,
-            JobDispatcher dispatcher,
-            CircuitBreaker circuit,
-            Duration interval) {
-        this.config = Objects.requireNonNull(config);
-        this.heartbeatOps = Objects.requireNonNull(heartbeatOps);
-        this.dispatcher = Objects.requireNonNull(dispatcher);
-        this.circuit = Objects.requireNonNull(circuit);
-        this.interval = Objects.requireNonNull(interval);
-        if (interval.isNegative() || interval.isZero()) {
-            throw new IllegalArgumentException("interval must be positive");
-        }
+    scheduler =
+        Executors.newSingleThreadScheduledExecutor(
+            runnable -> {
+              Thread thread = new Thread(runnable, "sdk-heartbeat-" + config.getWorkerId());
+
+              thread.setDaemon(false);
+              return thread;
+            });
+
+    future =
+        scheduler.scheduleAtFixedRate(
+            this::tick, interval.toMillis(), interval.toMillis(), TimeUnit.MILLISECONDS);
+
+    LOG.info(
+        "heartbeat_loop_started workerId={} intervalMs={}" + " jobTimeoutMs={} firstTickDelayMs={}",
+        config.getWorkerId(),
+        interval.toMillis(),
+        config.getJobTimeoutMs(),
+        interval.toMillis());
+
+    if (interval.toMillis() >= config.getJobTimeoutMs()) {
+      LOG.warn(
+          "heartbeat_schedule_risk workerId={}"
+              + " heartbeatIntervalMs={} jobTimeoutMs={}"
+              + " reason=first_tick_not_before_job_timeout",
+          config.getWorkerId(),
+          interval.toMillis(),
+          config.getJobTimeoutMs());
+    }
+  }
+
+  public void stop() {
+    if (!running.compareAndSet(true, false)) {
+      LOG.debug(
+          "heartbeat_loop_stop_skipped workerId={}" + " reason=not_running", config.getWorkerId());
+      return;
     }
 
-    // -----------------------------------------------------------------
-    // Lifecycle
-    // -----------------------------------------------------------------
+    LOG.info(
+        "heartbeat_loop_stop_requested workerId={}" + " activeJobCount={} activeJobKeys={}",
+        config.getWorkerId(),
+        dispatcher.getActiveJobKeys().size(),
+        sortedJobKeys(dispatcher.getActiveJobKeys()));
 
-    /**
-     * Starts scheduling heartbeats. First tick fires after {@code interval},
-     * subsequent ticks every {@code interval} thereafter. Idempotent.
-     */
-    public void start() {
-        if (!running.compareAndSet(false, true)) {
-            return;
-        }
-        scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread t = new Thread(r, "sdk-heartbeat-" + config.getWorkerId());
-            t.setDaemon(false);
-            return t;
-        });
-        future = scheduler.scheduleAtFixedRate(
-                this::tick,
-                interval.toMillis(),
-                interval.toMillis(),
-                TimeUnit.MILLISECONDS);
-        LOG.info("worker={} — heartbeat loop started (interval={})",
-                config.getWorkerId(), interval);
+    if (future != null) {
+      future.cancel(false);
     }
 
-    /**
-     * Signals the loop to stop and shuts down the scheduler. Blocks up
-     * to 5 seconds waiting for the currently-running tick (if any) to
-     * finish.
-     */
-    public void stop() {
-        if (!running.compareAndSet(true, false)) {
-            return;
+    if (scheduler != null) {
+      scheduler.shutdown();
+
+      try {
+        if (!scheduler.awaitTermination(5, TimeUnit.SECONDS)) {
+          LOG.warn(
+              "heartbeat_loop_force_shutdown workerId={}" + " reason=termination_timeout",
+              config.getWorkerId());
+
+          scheduler.shutdownNow();
         }
-        LOG.info("worker={} — heartbeat loop stop requested", config.getWorkerId());
-        if (future != null) {
-            future.cancel(false);
-        }
-        if (scheduler != null) {
-            scheduler.shutdown();
-            try {
-                if (!scheduler.awaitTermination(5, TimeUnit.SECONDS)) {
-                    scheduler.shutdownNow();
-                }
-            } catch (InterruptedException ie) {
-                Thread.currentThread().interrupt();
-                scheduler.shutdownNow();
-            }
-        }
+      } catch (InterruptedException interruptedException) {
+        Thread.currentThread().interrupt();
+        scheduler.shutdownNow();
+
+        LOG.warn(
+            "heartbeat_loop_stop_interrupted workerId={}",
+            config.getWorkerId(),
+            interruptedException);
+      }
     }
 
-    public boolean isRunning() {
-        return running.get();
+    LOG.info("heartbeat_loop_stopped workerId={}", config.getWorkerId());
+  }
+
+  public boolean isRunning() {
+    return running.get();
+  }
+
+  // -----------------------------------------------------------------
+  // Tick
+  // -----------------------------------------------------------------
+
+  private void tick() {
+    Set<Long> activeSnapshot = dispatcher.getActiveJobKeys();
+    List<Long> activeJobKeys = sortedJobKeys(activeSnapshot);
+    long startedAtNanos = System.nanoTime();
+
+    try {
+      jobSource.reportHeartbeat(activeJobKeys);
+      circuit.recordSuccess();
+      LOG.info(
+          "heartbeat_sent workerId={} activeJobCount={} activeJobKeys={} elapsedMs={}",
+          config.getWorkerId(),
+          activeJobKeys.size(),
+          activeJobKeys,
+          elapsedMillis(startedAtNanos));
+    } catch (RuntimeException e) {
+      circuit.recordFailure();
+      LOG.warn(
+          "heartbeat_failed workerId={} activeJobCount={} elapsedMs={} errorType={}"
+              + " errorMessage={}",
+          config.getWorkerId(),
+          activeJobKeys.size(),
+          elapsedMillis(startedAtNanos),
+          e.getClass().getSimpleName(),
+          e.getMessage(),
+          e);
+    }
+  }
+
+  // -----------------------------------------------------------------
+  // Diagnostic helpers
+  // -----------------------------------------------------------------
+
+  private static List<Long> sortedJobKeys(Set<Long> jobKeys) {
+    if (jobKeys == null || jobKeys.isEmpty()) {
+      return List.of();
     }
 
-    // -----------------------------------------------------------------
-    // The tick
-    // -----------------------------------------------------------------
+    List<Long> sorted = new ArrayList<>(jobKeys);
+    sorted.removeIf(Objects::isNull);
+    Collections.sort(sorted);
 
-    private void tick() {
-        Set<Long> active = dispatcher.getActiveJobKeys();
-        try {
-            HeartbeatRequest request = HeartbeatRequest.builder()
-                    .workerId(config.getWorkerId())
-                    .activeJobKeys(List.copyOf(active))
-                    .build();
-            HeartbeatResponse response = heartbeatOps.send(request);
-            circuit.recordSuccess();
+    return List.copyOf(sorted);
+  }
 
-            if (Boolean.TRUE.equals(response.getRequiresReregister())) {
-                LOG.warn("worker={} — Platform indicates re-registration required "
-                        + "(worker registry TTL expired). Fetch loop will re-register on next fetch.",
-                        config.getWorkerId());
-            }
-            LOG.debug("worker={} — heartbeat OK (activeJobs={}, extended={})",
-                    config.getWorkerId(),
-                    active.size(),
-                    response.getExtendedDeadlinesCount());
-
-        } catch (PlatformAuthException authEx) {
-            // Auth failure is terminal for the fetch loop too. Don't
-            // touch running here — FetchLoop's own error path handles it.
-            LOG.error("worker={} — heartbeat authentication failed", config.getWorkerId(), authEx);
-            circuit.recordFailure();
-
-        } catch (PlatformException ex) {
-            LOG.warn("worker={} — heartbeat failed: {}", config.getWorkerId(), ex.getMessage());
-            circuit.recordFailure();
-
-        } catch (RuntimeException ex) {
-            // Defensive: never let a thrown exception kill the scheduled
-            // task (scheduleAtFixedRate silently stops on uncaught throws).
-            LOG.error("worker={} — unexpected error in heartbeat tick", config.getWorkerId(), ex);
-            circuit.recordFailure();
-        }
-    }
+  private static long elapsedMillis(long startedAtNanos) {
+    return (System.nanoTime() - startedAtNanos) / 1_000_000L;
+  }
 }
 </file>
 
@@ -9341,8 +9169,12 @@ import com.workflowplatform.sdk.worker.config.WorkerConfig;
 import com.workflowplatform.sdk.worker.resilience.CircuitBreaker;
 import com.workflowplatform.sdk.worker.resilience.ReconnectStrategy;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import org.slf4j.Logger;
@@ -9358,8 +9190,8 @@ public final class HttpLongPollJobSource implements JobSource, Runnable {
   private final ReconnectStrategy reconnect;
   private final CircuitBreaker circuit;
   private final VariableConverter variableConverter;
-
   private final AtomicBoolean running = new AtomicBoolean(false);
+
   private volatile Thread loopThread;
   private volatile Consumer<Job> onJobReceived;
 
@@ -9370,6 +9202,7 @@ public final class HttpLongPollJobSource implements JobSource, Runnable {
       ReconnectStrategy reconnect,
       CircuitBreaker circuit,
       VariableConverter variableConverter) {
+
     this.config = Objects.requireNonNull(config);
     this.jobOps = Objects.requireNonNull(jobOps);
     this.pool = Objects.requireNonNull(pool);
@@ -9385,33 +9218,61 @@ public final class HttpLongPollJobSource implements JobSource, Runnable {
   @Override
   public void start(Consumer<Job> onJobReceived) {
     this.onJobReceived = Objects.requireNonNull(onJobReceived, "onJobReceived must not be null");
+
     if (!running.compareAndSet(false, true)) {
+      LOG.debug(
+          "job_source_start_skipped workerId={} reason=already_running", config.getWorkerId());
       return;
     }
+
     loopThread = new Thread(this, "sdk-fetch-" + config.getWorkerId());
     loopThread.setDaemon(false);
     loopThread.start();
+
     LOG.info(
-        "worker={} — HTTP long-poll source started (topics={}, maxJobsActive={})",
+        "job_source_started workerId={} topics={} maxJobsActive={}"
+            + " jobTimeoutMs={} longPollTimeoutMs={} pollIntervalMs={}",
         config.getWorkerId(),
         config.getTopics(),
-        config.getMaxJobsActive());
+        config.getMaxJobsActive(),
+        config.getJobTimeoutMs(),
+        config.getLongPollTimeout().toMillis(),
+        config.getPollInterval().toMillis());
   }
 
   @Override
   public void stop() {
-    running.set(false);
-    LOG.info("worker={} — HTTP long-poll source stop requested", config.getWorkerId());
+    boolean wasRunning = running.getAndSet(false);
+
+    LOG.info(
+        "job_source_stop_requested workerId={} wasRunning={} threadName={}",
+        config.getWorkerId(),
+        wasRunning,
+        loopThread == null ? null : loopThread.getName());
   }
 
   @Override
   public boolean awaitStop(Duration timeout) throws InterruptedException {
-    Thread t = loopThread;
-    if (t == null) {
+    Thread thread = loopThread;
+
+    if (thread == null) {
       return true;
     }
-    t.join(timeout.toMillis());
-    return !t.isAlive();
+
+    long startedAtNanos = System.nanoTime();
+    thread.join(timeout.toMillis());
+
+    boolean stopped = !thread.isAlive();
+    long elapsedMs = elapsedMillis(startedAtNanos);
+
+    LOG.info(
+        "job_source_await_stop_finished workerId={} stopped={}" + " timeoutMs={} elapsedMs={}",
+        config.getWorkerId(),
+        stopped,
+        timeout.toMillis(),
+        elapsedMs);
+
+    return stopped;
   }
 
   @Override
@@ -9419,89 +9280,210 @@ public final class HttpLongPollJobSource implements JobSource, Runnable {
     return running.get();
   }
 
+  @Override
+  public void reportComplete(long jobKey, java.util.Map<String, Object> variables) {
+    jobOps.complete(
+        jobKey,
+        com.workflowplatform.sdk.dto.job.CompleteJobRequest.builder()
+            .workerId(config.getWorkerId())
+            .variables(variables)
+            .build());
+  }
+
+  @Override
+  public void reportFail(
+      long jobKey, String errorMessage, String errorDetails, Long retryBackoffMs) {
+    jobOps.fail(
+        jobKey,
+        com.workflowplatform.sdk.dto.job.FailJobRequest.builder()
+            .workerId(config.getWorkerId())
+            .errorMessage(errorMessage)
+            .errorDetails(errorDetails)
+            .retryBackoffMs(retryBackoffMs)
+            .build());
+  }
+
+  @Override
+  public void reportBpmnError(
+      long jobKey, String errorCode, String errorMessage, java.util.Map<String, Object> variables) {
+    jobOps.throwBpmnError(
+        jobKey,
+        com.workflowplatform.sdk.dto.job.ThrowBpmnErrorRequest.builder()
+            .workerId(config.getWorkerId())
+            .errorCode(errorCode)
+            .errorMessage(errorMessage)
+            .variables(variables)
+            .build());
+  }
+
   // -----------------------------------------------------------------
-  // The loop
+  // Fetch loop
   // -----------------------------------------------------------------
 
   @Override
   public void run() {
+    LOG.info(
+        "job_source_loop_entered workerId={} threadName={}",
+        config.getWorkerId(),
+        Thread.currentThread().getName());
+
     while (running.get()) {
       try {
         oneIteration();
-      } catch (PlatformAuthException authEx) {
+      } catch (PlatformAuthException authException) {
         LOG.error(
-            "worker={} — authentication failed; stopping fetch loop. "
-                + "Contact platform admin to re-issue credentials.",
+            "job_fetch_authentication_failed workerId={}"
+                + " action=stop_fetch_loop errorType={} errorMessage={}",
             config.getWorkerId(),
-            authEx);
+            authException.getClass().getSimpleName(),
+            authException.getMessage(),
+            authException);
+
         running.set(false);
-      } catch (Throwable t) {
-        LOG.error("worker={} — unexpected error in fetch loop iteration", config.getWorkerId(), t);
+      } catch (Throwable throwable) {
+        LOG.error(
+            "job_fetch_iteration_unexpected_failure workerId={}"
+                + " errorType={} errorMessage={} nextDelayMs={}",
+            config.getWorkerId(),
+            throwable.getClass().getSimpleName(),
+            throwable.getMessage(),
+            safeDurationMillis(config.getPollInterval()),
+            throwable);
+
         sleepUninterruptibly(config.getPollInterval());
       }
     }
-    LOG.info("worker={} — HTTP long-poll source exited", config.getWorkerId());
+
+    LOG.info(
+        "job_source_loop_exited workerId={} threadName={} interrupted={}",
+        config.getWorkerId(),
+        Thread.currentThread().getName(),
+        Thread.currentThread().isInterrupted());
   }
 
   private void oneIteration() throws PlatformAuthException {
-    // Step 1: Backpressure — do we have room for any more jobs?
     int capacity = pool.availableCapacity();
+
     if (capacity == 0) {
       LOG.debug(
-          "worker={} — thread pool saturated ({}/{}), skipping fetch",
+          "job_fetch_skipped workerId={} reason=thread_pool_saturated"
+              + " activeJobs={} maxJobsActive={} nextDelayMs={}",
           config.getWorkerId(),
           pool.getActiveJobs(),
-          pool.getMaxJobsActive());
+          pool.getMaxJobsActive(),
+          safeDurationMillis(config.getPollInterval()));
+
       sleepUninterruptibly(config.getPollInterval());
       return;
     }
 
-    // Step 2: Circuit breaker
     try {
       circuit.beforeAttempt();
-    } catch (CircuitOpenException ex) {
+    } catch (CircuitOpenException exception) {
       LOG.debug(
-          "worker={} — circuit open, next probe at {}", config.getWorkerId(), ex.getRetryAfter());
-      sleepUntilOr(ex.getRetryAfter().toEpochMilli(), config.getPollInterval());
+          "job_fetch_skipped workerId={} reason=circuit_open"
+              + " retryAfter={} nextDelayFloorMs={}",
+          config.getWorkerId(),
+          exception.getRetryAfter(),
+          safeDurationMillis(config.getPollInterval()));
+
+      sleepUntilOr(exception.getRetryAfter().toEpochMilli(), config.getPollInterval());
+
       return;
     }
 
-    // Step 3: Fetch
     FetchJobsResponse response;
+    long fetchStartedAtNanos = System.nanoTime();
+
     try {
       response = fetch(capacity);
-    } catch (PlatformAuthException authEx) {
-      throw authEx;
-    } catch (PlatformException ex) {
+
+      LOG.debug(
+          "job_fetch_request_succeeded workerId={} capacity={}" + " elapsedMs={}",
+          config.getWorkerId(),
+          capacity,
+          elapsedMillis(fetchStartedAtNanos));
+    } catch (PlatformAuthException authException) {
+      LOG.error(
+          "job_fetch_request_failed workerId={} capacity={}"
+              + " elapsedMs={} errorType={} errorMessage={}",
+          config.getWorkerId(),
+          capacity,
+          elapsedMillis(fetchStartedAtNanos),
+          authException.getClass().getSimpleName(),
+          authException.getMessage(),
+          authException);
+
+      throw authException;
+    } catch (PlatformException platformException) {
       reconnect.recordFailure();
       circuit.recordFailure();
-      sleepUninterruptibly(reconnect.nextBackoff());
+
+      Duration backoff = reconnect.nextBackoff();
+
+      LOG.warn(
+          "job_fetch_request_failed workerId={} capacity={}"
+              + " elapsedMs={} httpStatus={} errorCode={}"
+              + " errorType={} errorMessage={} nextBackoffMs={}",
+          config.getWorkerId(),
+          capacity,
+          elapsedMillis(fetchStartedAtNanos),
+          platformException.getHttpStatus(),
+          platformException.getErrorCode(),
+          platformException.getClass().getSimpleName(),
+          platformException.getMessage(),
+          safeDurationMillis(backoff),
+          platformException);
+
+      sleepUninterruptibly(backoff);
       return;
     }
+
     reconnect.recordSuccess();
     circuit.recordSuccess();
 
-    // Step 4: Dispatch each job via callback
-    List<ActivatedJob> jobs = response.getJobs();
+    List<ActivatedJob> jobs = response == null ? null : response.getJobs();
+
     if (jobs == null || jobs.isEmpty()) {
-      // Không có job: sleep pollInterval trước khi fetch lần kế tiếp.
-      //
-      // Lý do: long-poll phía Platform có thể trả về sớm (khi tắt
-      // long-poll, khi Platform chưa hỗ trợ long-poll thật, hoặc khi
-      // long-poll window ngắn hơn interval kỳ vọng). Nếu không sleep
-      // ở đây, SDK sẽ hammering Platform liên tục (~30ms/request khi
-      // backend trả empty ngay), gây tốn tài nguyên vô ích.
+      LOG.debug(
+          "job_fetch_empty workerId={} capacity={}" + " nextPollDelayMs={}",
+          config.getWorkerId(),
+          capacity,
+          safeDurationMillis(config.getPollInterval()));
+
       sleepUninterruptibly(config.getPollInterval());
       return;
     }
-    LOG.debug("worker={} — fetched {} job(s)", config.getWorkerId(), jobs.size());
+
+    LOG.info(
+        "job_fetch_received workerId={} fetchedCount={}"
+            + " availableCapacity={} activePoolJobs={}",
+        config.getWorkerId(),
+        jobs.size(),
+        capacity,
+        pool.getActiveJobs());
+
     for (ActivatedJob activated : jobs) {
-      onJobReceived.accept(toJob(activated));
+      logActivatedJob(activated);
+
+      Job job = toJob(activated);
+
+      LOG.debug(
+          "job_dispatch_callback_invoking workerId={} jobKey={}"
+              + " topic={} processInstanceId={} elementId={}",
+          config.getWorkerId(),
+          job.getJobKey().asLong(),
+          job.getTopicName(),
+          job.getProcessInstanceId(),
+          job.getElementId());
+
+      onJobReceived.accept(job);
     }
   }
 
   private FetchJobsResponse fetch(int capacity) {
     int askFor = Math.min(capacity, config.getMaxJobsActive());
+
     FetchJobsRequest request =
         FetchJobsRequest.builder()
             .workerId(config.getWorkerId())
@@ -9510,26 +9492,69 @@ public final class HttpLongPollJobSource implements JobSource, Runnable {
             .jobTimeoutMs((int) config.getJobTimeoutMs())
             .longPollMs((int) config.getLongPollTimeout().toMillis())
             .build();
+
+    LOG.debug(
+        "job_fetch_request_started workerId={} topics={}"
+            + " requestedMaxJobs={} availableCapacity={}"
+            + " jobTimeoutMs={} longPollMs={}",
+        config.getWorkerId(),
+        config.getTopics(),
+        askFor,
+        capacity,
+        config.getJobTimeoutMs(),
+        config.getLongPollTimeout().toMillis());
+
     return jobOps.fetch(request);
   }
 
-  private Job toJob(ActivatedJob a) {
-    String correlationId = null;
-    if (a.getVariables() != null) {
-      Object v = a.getVariables().get("correlationId");
-      correlationId = v == null ? null : v.toString();
+  private void logActivatedJob(ActivatedJob activated) {
+    if (activated == null) {
+      LOG.warn("job_activated_invalid workerId={} reason=null_job", config.getWorkerId());
+      return;
     }
+
+    Instant now = Instant.now();
+    Instant deadline = activated.getDeadline();
+
+    LOG.info(
+        "job_activated workerId={} jobKey={} topic={}"
+            + " processInstanceId={} processKey={}"
+            + " elementId={} elementInstanceKey={}"
+            + " deadline={} remainingLockMs={} retryCount={}"
+            + " variableCount={} variableNames={}",
+        config.getWorkerId(),
+        activated.getJobKey(),
+        activated.getTopicName(),
+        activated.getProcessInstanceId(),
+        activated.getProcessKey(),
+        activated.getElementId(),
+        activated.getElementInstanceKey(),
+        deadline,
+        remainingLockMillis(deadline, now),
+        activated.getRetryCount(),
+        variableCount(activated.getVariables()),
+        variableNames(activated.getVariables()));
+  }
+
+  private Job toJob(ActivatedJob activated) {
+    String correlationId = null;
+
+    if (activated.getVariables() != null) {
+      Object value = activated.getVariables().get("correlationId");
+      correlationId = value == null ? null : value.toString();
+    }
+
     return Job.builder()
-        .jobKey(JobKey.of(a.getJobKey()))
-        .topicName(a.getTopicName())
-        .processInstanceId(a.getProcessInstanceId())
-        .processKey(a.getProcessKey())
-        .elementId(a.getElementId())
-        .elementName(a.getElementName())
-        .elementInstanceKey(a.getElementInstanceKey())
-        .variables(a.getVariables())
-        .deadline(a.getDeadline())
-        .retryCount(a.getRetryCount())
+        .jobKey(JobKey.of(activated.getJobKey()))
+        .topicName(activated.getTopicName())
+        .processInstanceId(activated.getProcessInstanceId())
+        .processKey(activated.getProcessKey())
+        .elementId(activated.getElementId())
+        .elementName(activated.getElementName())
+        .elementInstanceKey(activated.getElementInstanceKey())
+        .variables(activated.getVariables())
+        .deadline(activated.getDeadline())
+        .retryCount(activated.getRetryCount())
         .correlationId(correlationId)
         .converter(variableConverter)
         .build();
@@ -9543,18 +9568,57 @@ public final class HttpLongPollJobSource implements JobSource, Runnable {
     if (duration == null || duration.isZero() || duration.isNegative()) {
       return;
     }
+
     try {
       Thread.sleep(duration.toMillis());
-    } catch (InterruptedException ie) {
+    } catch (InterruptedException interruptedException) {
       Thread.currentThread().interrupt();
       running.set(false);
+
+      LOG.debug(
+          "job_source_sleep_interrupted workerId={} requestedSleepMs={}",
+          config.getWorkerId(),
+          duration.toMillis());
     }
   }
 
   private void sleepUntilOr(long epochMillisTarget, Duration fallbackFloor) {
     long now = System.currentTimeMillis();
     long wait = Math.max(fallbackFloor.toMillis(), epochMillisTarget - now);
+
     sleepUninterruptibly(Duration.ofMillis(wait));
+  }
+
+  // -----------------------------------------------------------------
+  // Diagnostic helpers
+  // -----------------------------------------------------------------
+
+  private static long elapsedMillis(long startedAtNanos) {
+    return (System.nanoTime() - startedAtNanos) / 1_000_000L;
+  }
+
+  private static long remainingLockMillis(Instant deadline, Instant now) {
+    if (deadline == null) {
+      return -1L;
+    }
+
+    return deadline.toEpochMilli() - now.toEpochMilli();
+  }
+
+  private static int variableCount(Map<String, Object> variables) {
+    return variables == null ? 0 : variables.size();
+  }
+
+  private static Set<String> variableNames(Map<String, Object> variables) {
+    if (variables == null || variables.isEmpty()) {
+      return Set.of();
+    }
+
+    return new TreeSet<>(variables.keySet());
+  }
+
+  private static long safeDurationMillis(Duration duration) {
+    return duration == null ? -1L : duration.toMillis();
   }
 }
 </file>
@@ -9566,242 +9630,425 @@ import com.workflowplatform.sdk.api.CorrelationContext;
 import com.workflowplatform.sdk.api.Job;
 import com.workflowplatform.sdk.api.JobHandler;
 import com.workflowplatform.sdk.api.JobResult;
+import com.workflowplatform.sdk.api.JobSource;
 import com.workflowplatform.sdk.api.exception.BpmnErrorException;
 import com.workflowplatform.sdk.api.exception.HandlerMappingException;
-import com.workflowplatform.sdk.api.exception.PlatformException;
 import com.workflowplatform.sdk.api.result.BpmnErrorResult;
 import com.workflowplatform.sdk.api.result.CompleteResult;
 import com.workflowplatform.sdk.api.result.FailResult;
-import com.workflowplatform.sdk.client.job.JobOperations;
-import com.workflowplatform.sdk.dto.job.CompleteJobRequest;
-import com.workflowplatform.sdk.dto.job.FailJobRequest;
-import com.workflowplatform.sdk.dto.job.ThrowBpmnErrorRequest;
-
+import java.time.Instant;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.Objects;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-
 /**
- * Runs a single {@link Job} through its owning {@link JobHandler} and
- * dispatches the resulting outcome to the Platform (US-045, US-046,
- * US-047, US-056).
+ * Runs a single {@link Job} through its owning {@link JobHandler} and dispatches the resulting
+ * outcome to the Platform.
  *
- * <p>
- * The dispatcher is stateless per invocation but stateful at the
- * worker level — it tracks the set of job keys currently locked by
- * this worker in {@link #getActiveJobKeys()} so that {@link HeartbeatLoop}
- * can ask the Platform to extend their deadlines (US-048).
- *
- * <p>
- * <b>Exception routing (US-056):</b>
- * <ul>
- * <li>{@link BpmnErrorException} → {@code throwBpmnError} — business
- * outcome, no incident;</li>
- * <li>{@link HandlerMappingException} → {@code fail(retries=0)} — the
- * job payload is malformed and retrying will not help;</li>
- * <li>any other {@link RuntimeException} → {@code fail} with the topic's
- * default retry policy — the framework assumes a transient
- * technical failure and defers to the topic's retry configuration;</li>
- * <li>anything raised by the reporting call itself (e.g. HTTP failure
- * while sending {@code complete}) is logged and swallowed — the
- * fetch loop must not stop just because reporting one job hit a
- * glitch; the Platform will re-issue the job after the lock
- * expires.</li>
- * </ul>
- *
- * <p>
- * Thread-safe: instances are shared by every worker thread.
+ * <p>The dispatcher tracks active job keys so the heartbeat loop can report in-flight jobs to the
+ * Platform.
  */
 public final class JobDispatcher {
 
-    private static final Logger LOG = LoggerFactory.getLogger(JobDispatcher.class);
+  private static final Logger LOG = LoggerFactory.getLogger(JobDispatcher.class);
 
-    private final String workerId;
-    private final JobHandler handler;
-    private final JobOperations jobOps;
-    private final ThreadPoolManager pool;
-    private final Set<Long> activeJobKeys = ConcurrentHashMap.newKeySet();
+  private final String workerId;
+  private final JobHandler handler;
+  private final JobSource jobSource;
+  private final ThreadPoolManager pool;
+  private final Set<Long> activeJobKeys = ConcurrentHashMap.newKeySet();
 
-    public JobDispatcher(String workerId,
-            JobHandler handler,
-            JobOperations jobOps,
-            ThreadPoolManager pool) {
-        this.workerId = Objects.requireNonNull(workerId, "workerId must not be null");
-        this.handler = Objects.requireNonNull(handler, "handler must not be null");
-        this.jobOps = Objects.requireNonNull(jobOps, "jobOps must not be null");
-        this.pool = Objects.requireNonNull(pool, "pool must not be null");
+  public JobDispatcher(
+      String workerId, JobHandler handler, JobSource jobSource, ThreadPoolManager pool) {
+    this.workerId = Objects.requireNonNull(workerId, "workerId must not be null");
+    this.handler = Objects.requireNonNull(handler, "handler must not be null");
+    this.jobSource = Objects.requireNonNull(jobSource, "jobSource must not be null");
+    this.pool = Objects.requireNonNull(pool, "pool must not be null");
+  }
+
+  // -----------------------------------------------------------------
+  // Submission
+  // -----------------------------------------------------------------
+
+  public void dispatch(Job job) {
+    Objects.requireNonNull(job, "job must not be null");
+
+    long jobKey = job.getJobKey().asLong();
+    Instant now = Instant.now();
+
+    boolean added = activeJobKeys.add(jobKey);
+
+    LOG.info(
+        "job_dispatch_submitted workerId={} jobKey={} topic={}"
+            + " processInstanceId={} processKey={}"
+            + " elementId={} elementInstanceKey={}"
+            + " deadline={} remainingLockMs={} retryCount={}"
+            + " variableCount={} variableNames={}"
+            + " newlyTracked={} activeJobCount={}",
+        workerId,
+        jobKey,
+        job.getTopicName(),
+        job.getProcessInstanceId(),
+        job.getProcessKey(),
+        job.getElementId(),
+        job.getElementInstanceKey(),
+        job.getDeadline(),
+        remainingLockMillis(job.getDeadline(), now),
+        job.getRetryCount(),
+        variableCount(job.getVariables()),
+        variableNames(job.getVariables()),
+        added,
+        activeJobKeys.size());
+
+    if (!added) {
+      LOG.warn(
+          "job_dispatch_duplicate_tracking workerId={} jobKey={}" + " topic={} activeJobCount={}",
+          workerId,
+          jobKey,
+          job.getTopicName(),
+          activeJobKeys.size());
     }
 
-    // -----------------------------------------------------------------
-    // Section 1: Submission — called by FetchLoop
-    // -----------------------------------------------------------------
+    try {
+      pool.submit(() -> processOne(job));
 
-    /**
-     * Submits a job for asynchronous handling. Returns immediately after
-     * the task is queued; the actual handler runs on a worker thread.
-     */
-    public void dispatch(Job job) {
-        Objects.requireNonNull(job, "job must not be null");
-        long jobKey = job.getJobKey().asLong();
-        activeJobKeys.add(jobKey);
-        pool.submit(() -> processOne(job));
+      LOG.debug(
+          "job_dispatch_queued workerId={} jobKey={}" + " activeJobCount={} remainingLockMs={}",
+          workerId,
+          jobKey,
+          activeJobKeys.size(),
+          remainingLockMillis(job.getDeadline(), Instant.now()));
+    } catch (RuntimeException exception) {
+      activeJobKeys.remove(jobKey);
+
+      LOG.error(
+          "job_dispatch_queue_failed workerId={} jobKey={}"
+              + " activeJobCount={} errorType={} errorMessage={}",
+          workerId,
+          jobKey,
+          activeJobKeys.size(),
+          exception.getClass().getSimpleName(),
+          exception.getMessage(),
+          exception);
+
+      throw exception;
+    }
+  }
+
+  // -----------------------------------------------------------------
+  // Query used by HeartbeatLoop
+  // -----------------------------------------------------------------
+
+  public Set<Long> getActiveJobKeys() {
+    return Set.copyOf(activeJobKeys);
+  }
+
+  // -----------------------------------------------------------------
+  // Single-job lifecycle
+  // -----------------------------------------------------------------
+
+  private void processOne(Job job) {
+    long jobKey = job.getJobKey().asLong();
+    String correlationId = job.getCorrelationId();
+    long processingStartedAtNanos = System.nanoTime();
+
+    try (var scope =
+        correlationId != null
+            ? CorrelationContext.set(correlationId)
+            : CorrelationContext.setIfAbsent()) {
+
+      LOG.info(
+          "job_processing_started workerId={} jobKey={} topic={}"
+              + " processInstanceId={} elementId={}"
+              + " deadline={} remainingLockMs={} retryCount={}"
+              + " correlationId={} activeJobCount={}",
+          workerId,
+          jobKey,
+          job.getTopicName(),
+          job.getProcessInstanceId(),
+          job.getElementId(),
+          job.getDeadline(),
+          remainingLockMillis(job.getDeadline(), Instant.now()),
+          job.getRetryCount(),
+          CorrelationContext.current(),
+          activeJobKeys.size());
+
+      long handlerStartedAtNanos = System.nanoTime();
+      JobResult result = invokeHandler(job);
+      long handlerElapsedMs = elapsedMillis(handlerStartedAtNanos);
+
+      LOG.info(
+          "job_handler_finished workerId={} jobKey={} topic={}"
+              + " resultType={} handlerElapsedMs={}"
+              + " deadline={} remainingLockMs={}"
+              + " outputVariableCount={} outputVariableNames={}",
+          workerId,
+          jobKey,
+          job.getTopicName(),
+          result.getClass().getSimpleName(),
+          handlerElapsedMs,
+          job.getDeadline(),
+          remainingLockMillis(job.getDeadline(), Instant.now()),
+          outputVariableCount(result),
+          outputVariableNames(result));
+
+      reportResult(job, result);
+    } finally {
+      boolean removed = activeJobKeys.remove(jobKey);
+      pool.jobFinished();
+
+      jobSource.reportCapacity(pool.availableCapacity());
+
+      LOG.info(
+          "job_processing_finished workerId={} jobKey={} topic={}"
+              + " totalElapsedMs={} deadline={}"
+              + " remainingLockMs={} removedFromActiveSet={}"
+              + " activeJobCount={} reportedCapacity={}",
+          workerId,
+          jobKey,
+          job.getTopicName(),
+          elapsedMillis(processingStartedAtNanos),
+          job.getDeadline(),
+          remainingLockMillis(job.getDeadline(), Instant.now()),
+          removed,
+          activeJobKeys.size(),
+          pool.availableCapacity());
+    }
+  }
+
+  private JobResult invokeHandler(Job job) {
+    long jobKey = job.getJobKey().asLong();
+
+    LOG.debug(
+        "job_handler_started workerId={} jobKey={} handlerType={}"
+            + " deadline={} remainingLockMs={}",
+        workerId,
+        jobKey,
+        handler.getClass().getName(),
+        job.getDeadline(),
+        remainingLockMillis(job.getDeadline(), Instant.now()));
+
+    try {
+      JobResult result = handler.handle(job);
+
+      if (result == null) {
+        LOG.error(
+            "job_handler_returned_null workerId={} jobKey={}" + " action=convert_to_fail",
+            workerId,
+            jobKey);
+
+        return JobResult.fail(
+            "Handler returned null. Return an explicit JobResult "
+                + "(complete / fail / bpmnError).");
+      }
+
+      return result;
+    } catch (BpmnErrorException exception) {
+      LOG.info(
+          "job_handler_bpmn_error workerId={} jobKey={}"
+              + " errorCode={} variableCount={} variableNames={}",
+          workerId,
+          jobKey,
+          exception.getErrorCode(),
+          variableCount(exception.getVariables()),
+          variableNames(exception.getVariables()));
+
+      return JobResult.bpmnError(exception.getErrorCode(), exception.getMessage())
+          .withVariables(exception.getVariables());
+    } catch (HandlerMappingException exception) {
+      LOG.error(
+          "job_handler_mapping_failed workerId={} jobKey={}" + " errorType={} errorMessage={}",
+          workerId,
+          jobKey,
+          exception.getClass().getSimpleName(),
+          exception.getMessage(),
+          exception);
+
+      return JobResult.fail(exception.getMessage()).withErrorDetails(stackTrace(exception));
+    } catch (RuntimeException exception) {
+      LOG.error(
+          "job_handler_failed workerId={} jobKey={}" + " errorType={} errorMessage={}",
+          workerId,
+          jobKey,
+          exception.getClass().getSimpleName(),
+          exception.getMessage(),
+          exception);
+
+      return JobResult.fail(exception.getClass().getSimpleName() + ": " + exception.getMessage())
+          .withErrorDetails(stackTrace(exception));
+    }
+  }
+
+  // -----------------------------------------------------------------
+  // Reporting
+  // -----------------------------------------------------------------
+
+  private void reportResult(Job job, JobResult result) {
+    long jobKey = job.getJobKey().asLong();
+    long reportStartedAtNanos = System.nanoTime();
+
+    LOG.info(
+        "job_result_report_started workerId={} jobKey={} topic={}"
+            + " resultType={} deadline={} remainingLockMs={}"
+            + " variableCount={} variableNames={}",
+        workerId,
+        jobKey,
+        job.getTopicName(),
+        result.getClass().getSimpleName(),
+        job.getDeadline(),
+        remainingLockMillis(job.getDeadline(), Instant.now()),
+        outputVariableCount(result),
+        outputVariableNames(result));
+
+    try {
+      if (result instanceof CompleteResult completeResult) {
+        reportComplete(jobKey, completeResult);
+      } else if (result instanceof FailResult failResult) {
+        reportFail(jobKey, failResult);
+      } else if (result instanceof BpmnErrorResult bpmnErrorResult) {
+        reportBpmnError(jobKey, bpmnErrorResult);
+      } else {
+        reportUnknownResult(jobKey, result);
+      }
+
+      LOG.info(
+          "job_result_report_succeeded workerId={} jobKey={} topic={}"
+              + " resultType={} elapsedMs={} deadline={}"
+              + " remainingLockMs={}",
+          workerId,
+          jobKey,
+          job.getTopicName(),
+          result.getClass().getSimpleName(),
+          elapsedMillis(reportStartedAtNanos),
+          job.getDeadline(),
+          remainingLockMillis(job.getDeadline(), Instant.now()));
+    } catch (RuntimeException exception) {
+      LOG.error(
+          "job_result_report_failed workerId={} jobKey={} topic={}"
+              + " resultType={} elapsedMs={}"
+              + " deadline={} remainingLockMs={}"
+              + " errorType={} errorMessage={} activeJobCount={}",
+          workerId,
+          jobKey,
+          job.getTopicName(),
+          result.getClass().getSimpleName(),
+          elapsedMillis(reportStartedAtNanos),
+          job.getDeadline(),
+          remainingLockMillis(job.getDeadline(), Instant.now()),
+          exception.getClass().getSimpleName(),
+          exception.getMessage(),
+          activeJobKeys.size(),
+          exception);
+    }
+  }
+
+  private void reportComplete(long jobKey, CompleteResult result) {
+    Map<String, Object> variables = result.getVariables();
+    LOG.debug(
+        "job_complete_request workerId={} jobKey={} variableCount={} variableNames={}",
+        workerId,
+        jobKey,
+        variableCount(variables),
+        variableNames(variables));
+    jobSource.reportComplete(jobKey, variables);
+  }
+
+  private void reportFail(long jobKey, FailResult result) {
+    Long backoffMs = result.getRetryBackoff() == null ? null : result.getRetryBackoff().toMillis();
+    LOG.debug(
+        "job_fail_request workerId={} jobKey={} retryBackoffMs={}", workerId, jobKey, backoffMs);
+    jobSource.reportFail(jobKey, result.getErrorMessage(), result.getErrorDetails(), backoffMs);
+  }
+
+  private void reportBpmnError(long jobKey, BpmnErrorResult result) {
+    LOG.debug(
+        "job_bpmn_error_request workerId={} jobKey={} errorCode={} variableCount={}"
+            + " variableNames={}",
+        workerId,
+        jobKey,
+        result.getErrorCode(),
+        variableCount(result.getVariables()),
+        variableNames(result.getVariables()));
+    jobSource.reportBpmnError(
+        jobKey, result.getErrorCode(), result.getErrorMessage(), result.getVariables());
+  }
+
+  private void reportUnknownResult(long jobKey, JobResult result) {
+    LOG.error(
+        "job_result_unknown workerId={} jobKey={} resultClass={} action=report_fail",
+        workerId,
+        jobKey,
+        result.getClass().getName());
+    jobSource.reportFail(
+        jobKey, "Unknown JobResult subtype: " + result.getClass().getName(), null, null);
+  }
+
+  // -----------------------------------------------------------------
+  // Diagnostic helpers
+  // -----------------------------------------------------------------
+
+  private static int outputVariableCount(JobResult result) {
+    return outputVariables(result).size();
+  }
+
+  private static Set<String> outputVariableNames(JobResult result) {
+    return variableNames(outputVariables(result));
+  }
+
+  private static Map<String, Object> outputVariables(JobResult result) {
+    if (result instanceof CompleteResult completeResult) {
+      return safeVariables(completeResult.getVariables());
     }
 
-    // -----------------------------------------------------------------
-    // Section 2: Query — used by HeartbeatLoop
-    // -----------------------------------------------------------------
-
-    /**
-     * Returns a snapshot of the job keys currently being handled by
-     * this worker's thread pool. The heartbeat loop passes this set to
-     * the Platform so it can extend the corresponding deadlines
-     * (US-048).
-     */
-    public Set<Long> getActiveJobKeys() {
-        return Set.copyOf(activeJobKeys);
+    if (result instanceof BpmnErrorResult bpmnErrorResult) {
+      return safeVariables(bpmnErrorResult.getVariables());
     }
 
-    // -----------------------------------------------------------------
-    // Section 3: Core — the single-job processing loop
-    // -----------------------------------------------------------------
+    return Map.of();
+  }
 
-    private void processOne(Job job) {
-        long jobKey = job.getJobKey().asLong();
-        String correlationId = job.getCorrelationId();
+  private static Map<String, Object> safeVariables(Map<String, Object> variables) {
 
-        // Bind correlation ID for the entire handler lifetime so every
-        // log line and outgoing HTTP call (US-070) picks it up.
-        try (var scope = correlationId != null
-                ? CorrelationContext.set(correlationId)
-                : CorrelationContext.setIfAbsent()) {
+    return variables == null ? Map.of() : variables;
+  }
 
-            JobResult result = invokeHandler(job);
-            reportResult(job, result);
+  private static int variableCount(Map<String, Object> variables) {
+    return variables == null ? 0 : variables.size();
+  }
 
-        } finally {
-            activeJobKeys.remove(jobKey);
-            pool.jobFinished();
-        }
+  private static Set<String> variableNames(Map<String, Object> variables) {
+    if (variables == null || variables.isEmpty()) {
+      return Set.of();
     }
 
-    /**
-     * Invokes the handler and normalises the outcome into a
-     * {@link JobResult}. Never rethrows — every failure path is mapped
-     * to an equivalent JobResult so the caller can uniformly report it.
-     */
-    private JobResult invokeHandler(Job job) {
-        long jobKey = job.getJobKey().asLong();
-        try {
-            JobResult result = handler.handle(job);
-            if (result == null) {
-                LOG.error("worker={} jobKey={} — handler returned null; treating as fail",
-                        workerId, jobKey);
-                return JobResult.fail(
-                        "Handler returned null. Return an explicit JobResult "
-                                + "(complete / fail / bpmnError).");
-            }
-            return result;
+    return new TreeSet<>(variables.keySet());
+  }
 
-        } catch (BpmnErrorException ex) {
-            // Explicit business error — thrown, not returned. Convert to
-            // the equivalent BpmnErrorResult (US-056 Scenario 1).
-            LOG.info("worker={} jobKey={} — handler threw BpmnErrorException code={}",
-                    workerId, jobKey, ex.getErrorCode());
-            return JobResult.bpmnError(ex.getErrorCode(), ex.getMessage())
-                    .withVariables(ex.getVariables());
-
-        } catch (HandlerMappingException ex) {
-            // Missing/malformed variables. Fail with retries=0 so the
-            // Platform opens an incident instead of hammering the same
-            // broken payload (US-056 Scenario 3).
-            LOG.error("worker={} jobKey={} — handler mapping error: {}",
-                    workerId, jobKey, ex.getMessage());
-            return JobResult.fail(ex.getMessage())
-                    .withErrorDetails(stackTrace(ex));
-
-        } catch (RuntimeException ex) {
-            // Any other unchecked throwable — treat as a transient
-            // technical failure and let the topic's retry policy decide.
-            LOG.error("worker={} jobKey={} — handler threw {}", workerId, jobKey,
-                    ex.getClass().getSimpleName(), ex);
-            return JobResult.fail(
-                    ex.getClass().getSimpleName() + ": " + ex.getMessage())
-                    .withErrorDetails(stackTrace(ex));
-        }
+  private static long remainingLockMillis(Instant deadline, Instant now) {
+    if (deadline == null) {
+      return -1L;
     }
 
-    // -----------------------------------------------------------------
-    // Section 4: Reporting — send the result to the Platform
-    // -----------------------------------------------------------------
+    return deadline.toEpochMilli() - now.toEpochMilli();
+  }
 
-    private void reportResult(Job job, JobResult result) {
-        long jobKey = job.getJobKey().asLong();
-        try {
-            if (result instanceof CompleteResult cr) {
-                jobOps.complete(jobKey, CompleteJobRequest.builder()
-                        .workerId(workerId)
-                        .variables(cr.getVariables())
-                        .build());
-                LOG.debug("worker={} jobKey={} — reported COMPLETE", workerId, jobKey);
+  private static long elapsedMillis(long startedAtNanos) {
+    return (System.nanoTime() - startedAtNanos) / 1_000_000L;
+  }
 
-            } else if (result instanceof FailResult fr) {
-                Long backoffMs = fr.getRetryBackoff() != null
-                        ? fr.getRetryBackoff().toMillis()
-                        : null;
-                jobOps.fail(jobKey, FailJobRequest.builder()
-                        .workerId(workerId)
-                        .errorMessage(fr.getErrorMessage())
-                        .errorDetails(fr.getErrorDetails())
-                        .retryBackoffMs(backoffMs)
-                        .build());
-                LOG.debug("worker={} jobKey={} — reported FAIL", workerId, jobKey);
+  private static String stackTrace(Throwable throwable) {
+    var writer = new java.io.StringWriter();
 
-            } else if (result instanceof BpmnErrorResult br) {
-                jobOps.throwBpmnError(jobKey, ThrowBpmnErrorRequest.builder()
-                        .workerId(workerId)
-                        .errorCode(br.getErrorCode())
-                        .errorMessage(br.getErrorMessage())
-                        .variables(br.getVariables())
-                        .build());
-                LOG.debug("worker={} jobKey={} — reported BPMN_ERROR code={}",
-                        workerId, jobKey, br.getErrorCode());
-
-            } else {
-                // Defensive: unknown subclass. Fail so the job is not left
-                // hanging, and log loudly so a developer notices.
-                LOG.error("worker={} jobKey={} — unknown JobResult subtype {}",
-                        workerId, jobKey, result.getClass().getName());
-                jobOps.fail(jobKey, FailJobRequest.builder()
-                        .workerId(workerId)
-                        .errorMessage("Unknown JobResult subtype: "
-                                + result.getClass().getName())
-                        .build());
-            }
-
-        } catch (PlatformException ex) {
-            // Reporting failed. Swallow — the Platform will re-issue the
-            // job after the lock expires. Log ERROR so operators can
-            // correlate with idempotency issues (BR-032).
-            LOG.error("worker={} jobKey={} — failed to report {} result: {}. "
-                    + "Job will be re-issued after lock expiry; handler MUST be idempotent.",
-                    workerId, jobKey, result.getClass().getSimpleName(), ex.getMessage(), ex);
-        }
+    try (var printWriter = new java.io.PrintWriter(writer)) {
+      throwable.printStackTrace(printWriter);
     }
 
-    // -----------------------------------------------------------------
-    // Helpers
-    // -----------------------------------------------------------------
-
-    private static String stackTrace(Throwable t) {
-        var sw = new java.io.StringWriter();
-        try (var pw = new java.io.PrintWriter(sw)) {
-            t.printStackTrace(pw);
-        }
-        return sw.toString();
-    }
+    return writer.toString();
+  }
 }
 </file>
 
@@ -9964,6 +10211,406 @@ public final class ThreadPoolManager implements AutoCloseable {
             return t;
         };
     }
+}
+</file>
+
+<file path="src/main/java/com/workflowplatform/sdk/worker/lifecycle/WebSocketJobSource.java">
+package com.workflowplatform.sdk.worker.lifecycle;
+
+import com.workflowplatform.sdk.api.Job;
+import com.workflowplatform.sdk.api.JobKey;
+import com.workflowplatform.sdk.api.JobSource;
+import com.workflowplatform.sdk.api.VariableConverter;
+import com.workflowplatform.sdk.api.exception.PlatformException;
+import com.workflowplatform.sdk.worker.config.WorkerConfig;
+import com.workflowplatform.sdk.worker.resilience.CircuitBreaker;
+import com.workflowplatform.sdk.worker.resilience.ReconnectStrategy;
+import com.workflowplatform.sdk.worker.ws.WsMessage;
+import com.workflowplatform.sdk.worker.ws.WsMessageSerializer;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.WebSocket;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * JobSource triển khai qua WebSocket — Java thuần, dùng JDK built-in {@link
+ * java.net.http.WebSocket} (từ Java 11). Không phụ thuộc Spring.
+ */
+public final class WebSocketJobSource implements JobSource {
+
+  private static final Logger LOG = LoggerFactory.getLogger(WebSocketJobSource.class);
+  private static final Duration SEND_TIMEOUT = Duration.ofSeconds(10);
+
+  private final WorkerConfig config;
+  private final String wsUrl;
+  private final String apiKey;
+  private final String environment;
+  private final ReconnectStrategy reconnect;
+  private final CircuitBreaker circuit;
+  private final VariableConverter variableConverter;
+  private final WsMessageSerializer serializer = new WsMessageSerializer();
+  private final HttpClient httpClient;
+
+  private final AtomicBoolean running = new AtomicBoolean(false);
+  private final AtomicReference<WebSocket> currentWs = new AtomicReference<>();
+  private final AtomicBoolean registered = new AtomicBoolean(false);
+
+  private volatile Thread runThread;
+  private volatile Consumer<Job> onJobReceived;
+
+  public WebSocketJobSource(
+      WorkerConfig config,
+      String wsUrl,
+      String apiKey,
+      String environment,
+      ReconnectStrategy reconnect,
+      CircuitBreaker circuit,
+      VariableConverter variableConverter) {
+    this.config = Objects.requireNonNull(config, "config");
+    this.wsUrl = Objects.requireNonNull(wsUrl, "wsUrl");
+    this.apiKey = Objects.requireNonNull(apiKey, "apiKey");
+    this.environment = Objects.requireNonNull(environment, "environment");
+    this.reconnect = Objects.requireNonNull(reconnect, "reconnect");
+    this.circuit = Objects.requireNonNull(circuit, "circuit");
+    this.variableConverter = Objects.requireNonNull(variableConverter, "variableConverter");
+    this.httpClient = HttpClient.newHttpClient();
+  }
+
+  // ============================================================
+  // JobSource lifecycle
+  // ============================================================
+
+  @Override
+  public void start(Consumer<Job> onJobReceived) {
+    this.onJobReceived = Objects.requireNonNull(onJobReceived, "onJobReceived");
+    if (!running.compareAndSet(false, true)) {
+      LOG.debug("ws_source_start_skipped workerId={} reason=already_running", config.getWorkerId());
+      return;
+    }
+    this.runThread = new Thread(this::runLoop, "sdk-ws-" + config.getWorkerId());
+    this.runThread.setDaemon(false);
+    this.runThread.start();
+    LOG.info(
+        "ws_source_started workerId={} url={} topics={}",
+        config.getWorkerId(),
+        wsUrl,
+        config.getTopics());
+  }
+
+  @Override
+  public void stop() {
+    if (!running.getAndSet(false)) return;
+    LOG.info(
+        "ws_source_stop_requested workerId={} registered={}",
+        config.getWorkerId(),
+        registered.get());
+
+    WebSocket ws = currentWs.get();
+    if (ws != null && registered.get()) {
+      try {
+        sendBlocking(ws, WsMessage.Deregister.of("graceful"));
+      } catch (RuntimeException ignored) {
+        /* best-effort */
+      }
+    }
+    if (ws != null) {
+      try {
+        ws.sendClose(WebSocket.NORMAL_CLOSURE, "client-shutdown");
+      } catch (RuntimeException ignored) {
+        /* already closed */
+      }
+    }
+  }
+
+  @Override
+  public boolean awaitStop(Duration timeout) throws InterruptedException {
+    Thread t = runThread;
+    if (t == null) return true;
+    t.join(timeout.toMillis());
+    return !t.isAlive();
+  }
+
+  @Override
+  public boolean isRunning() {
+    return running.get();
+  }
+
+  // ============================================================
+  // JobSource callbacks (worker → core) — override để gửi qua WS
+  // ============================================================
+
+  @Override
+  public void reportCapacity(int availableSlots) {
+    sendAsync(WsMessage.Capacity.of(availableSlots));
+  }
+
+  @Override
+  public void reportComplete(long jobKey, Map<String, Object> variables) {
+    sendAsync(WsMessage.Complete.of(jobKey, variables));
+  }
+
+  @Override
+  public void reportFail(
+      long jobKey, String errorMessage, String errorDetails, Long retryBackoffMs) {
+    sendAsync(WsMessage.Fail.of(jobKey, errorMessage, errorDetails, retryBackoffMs));
+  }
+
+  @Override
+  public void reportBpmnError(
+      long jobKey, String errorCode, String errorMessage, Map<String, Object> variables) {
+    sendAsync(WsMessage.BpmnError.of(jobKey, errorCode, errorMessage, variables));
+  }
+
+  @Override
+  public void reportHeartbeat(List<Long> activeJobKeys) {
+    sendAsync(WsMessage.Heartbeat.of(activeJobKeys));
+  }
+
+  // ============================================================
+  // Connection loop
+  // ============================================================
+
+  private void runLoop() {
+    LOG.info("ws_loop_entered workerId={}", config.getWorkerId());
+    while (running.get()) {
+      try {
+        circuit.beforeAttempt();
+        connectAndProcess();
+        reconnect.recordSuccess();
+        circuit.recordSuccess();
+      } catch (PlatformException pe) {
+        reconnect.recordFailure();
+        circuit.recordFailure();
+        LOG.warn(
+            "ws_connection_failed workerId={} error={}", config.getWorkerId(), pe.getMessage());
+      } catch (RuntimeException re) {
+        reconnect.recordFailure();
+        circuit.recordFailure();
+        LOG.error("ws_loop_iteration_error workerId={}", config.getWorkerId(), re);
+      } catch (InterruptedException ie) {
+        Thread.currentThread().interrupt();
+        running.set(false);
+        break;
+      } finally {
+        registered.set(false);
+        currentWs.set(null);
+      }
+
+      if (!running.get()) break;
+
+      Duration backoff = reconnect.nextBackoff();
+      LOG.info(
+          "ws_reconnect_scheduled workerId={} backoffMs={}",
+          config.getWorkerId(),
+          backoff.toMillis());
+      sleepUninterruptibly(backoff);
+    }
+    LOG.info("ws_loop_exited workerId={}", config.getWorkerId());
+  }
+
+  private void connectAndProcess() throws InterruptedException {
+    CountDownLatch closed = new CountDownLatch(1);
+    Listener listener = new Listener(closed);
+
+    WebSocket ws =
+        httpClient
+            .newWebSocketBuilder()
+            .header("X-Api-Key", apiKey)
+            .header("X-Environment", environment)
+            .connectTimeout(SEND_TIMEOUT)
+            .buildAsync(URI.create(wsUrl), listener)
+            .join();
+
+    currentWs.set(ws);
+
+    // Gửi register
+    sendBlocking(
+        ws,
+        WsMessage.Register.of(
+            config.getWorkerId(),
+            config.getTopics(),
+            config.getMaxJobsActive(),
+            config.getJobTimeoutMs(),
+            config.toMetadata()));
+    registered.set(true);
+    LOG.info("ws_register_sent workerId={}", config.getWorkerId());
+
+    // Block cho đến khi connection đóng hoặc stop() được gọi
+    while (running.get() && closed.getCount() > 0) {
+      if (closed.await(500, TimeUnit.MILLISECONDS)) break;
+    }
+
+    try {
+      ws.sendClose(WebSocket.NORMAL_CLOSURE, "iteration-end");
+    } catch (RuntimeException ignored) {
+      /* already closed */
+    }
+  }
+
+  // ============================================================
+  // Send helpers
+  // ============================================================
+
+  private void sendAsync(Object message) {
+    WebSocket ws = currentWs.get();
+    if (ws == null || ws.isOutputClosed() || !registered.get()) return;
+    String json = serializer.serialize(message);
+    ws.sendText(json, true)
+        .exceptionally(
+            e -> {
+              LOG.warn(
+                  "ws_send_failed workerId={} type={} error={}",
+                  config.getWorkerId(),
+                  typeOf(message),
+                  e.getMessage());
+              return null;
+            });
+  }
+
+  private void sendBlocking(WebSocket ws, Object message) {
+    String json = serializer.serialize(message);
+    ws.sendText(json, true).orTimeout(SEND_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS).join();
+  }
+
+  private static String typeOf(Object message) {
+    try {
+      var components = message.getClass().getRecordComponents();
+      if (components.length > 0) {
+        Object type = components[0].getAccessor().invoke(message);
+        return type == null ? message.getClass().getSimpleName() : type.toString();
+      }
+    } catch (Exception ignored) {
+      /* fall through */
+    }
+    return message.getClass().getSimpleName();
+  }
+
+  private static void sleepUninterruptibly(Duration duration) {
+    if (duration == null || duration.isZero() || duration.isNegative()) return;
+    try {
+      Thread.sleep(duration.toMillis());
+    } catch (InterruptedException ie) {
+      Thread.currentThread().interrupt();
+    }
+  }
+
+  // ============================================================
+  // WebSocket.Listener — nhận message từ Core (inner class)
+  // ============================================================
+
+  private final class Listener implements WebSocket.Listener {
+
+    private final CountDownLatch closed;
+    private final StringBuilder buffer = new StringBuilder();
+
+    private Listener(CountDownLatch closed) {
+      this.closed = closed;
+    }
+
+    @Override
+    public void onOpen(WebSocket ws) {
+      ws.request(1);
+    }
+
+    @Override
+    public CompletionStage<?> onText(WebSocket ws, CharSequence data, boolean last) {
+      buffer.append(data);
+      if (last) {
+        String payload = buffer.toString();
+        buffer.setLength(0);
+        try {
+          handleMessage(payload);
+        } catch (RuntimeException e) {
+          LOG.error("ws_message_handler_error workerId={}", config.getWorkerId(), e);
+        }
+      }
+      ws.request(1);
+      return null;
+    }
+
+    @Override
+    public CompletionStage<?> onClose(WebSocket ws, int code, String reason) {
+      LOG.info("ws_closed workerId={} code={} reason={}", config.getWorkerId(), code, reason);
+      closed.countDown();
+      return null;
+    }
+
+    @Override
+    public void onError(WebSocket ws, Throwable error) {
+      LOG.warn("ws_error workerId={} error={}", config.getWorkerId(), error.getMessage());
+      closed.countDown();
+    }
+  }
+
+  private void handleMessage(String payload) {
+    WsMessage.Incoming incoming = serializer.deserialize(payload);
+    switch (incoming) {
+      case WsMessage.Registered r ->
+          LOG.info(
+              "ws_registered workerId={} sessionId={} granted={} rejected={}",
+              config.getWorkerId(),
+              r.sessionId(),
+              r.grantedTopics(),
+              r.rejectedTopics());
+
+      case WsMessage.Job j -> {
+        LOG.debug(
+            "ws_job_received workerId={} jobKey={} topic={}",
+            config.getWorkerId(),
+            j.jobKey(),
+            j.topicName());
+        onJobReceived.accept(toJob(j));
+      }
+
+      case WsMessage.Ping p -> sendAsync(WsMessage.Pong.of());
+
+      case WsMessage.Shutdown s -> {
+        LOG.warn(
+            "ws_shutdown_received workerId={} reason={} gracePeriodMs={}",
+            config.getWorkerId(),
+            s.reason(),
+            s.gracePeriodMs());
+        running.set(false);
+      }
+
+      case WsMessage.ReRegisterRequired r -> {
+        LOG.warn("ws_reregister_required workerId={} reason={}", config.getWorkerId(), r.reason());
+        running.set(false);
+      }
+    }
+  }
+
+  private Job toJob(WsMessage.Job j) {
+    String correlationId = null;
+    Object cid = j.variables().get("correlationId");
+    if (cid != null) correlationId = cid.toString();
+
+    return Job.builder()
+        .jobKey(JobKey.of(j.jobKey()))
+        .topicName(j.topicName())
+        .processInstanceId(j.processInstanceId())
+        .processKey(j.processKey())
+        .elementId(j.elementId())
+        .elementName(j.elementName())
+        .elementInstanceKey(j.elementInstanceKey())
+        .variables(j.variables())
+        .deadline(j.deadline())
+        .retryCount(j.retryCount())
+        .correlationId(correlationId)
+        .converter(variableConverter)
+        .build();
+  }
 }
 </file>
 
@@ -10497,6 +11144,176 @@ public final class ReconnectStrategy {
 }
 </file>
 
+<file path="src/main/java/com/workflowplatform/sdk/worker/ws/WsMessage.java">
+package com.workflowplatform.sdk.worker.ws;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+public final class WsMessage {
+  private WsMessage() {}
+
+  // ============================================================
+  // OUTGOING (Worker → Core)
+  // ============================================================
+  public record Register(
+      String type,
+      String workerId,
+      List<String> topics,
+      Integer maxJobsActive,
+      Long jobTimeoutMs,
+      Map<String, Object> metadata) {
+    public Register {
+      topics = topics == null ? List.of() : List.copyOf(topics);
+      metadata = metadata == null ? Map.of() : Map.copyOf(metadata);
+    }
+
+    public static Register of(
+        String workerId,
+        List<String> topics,
+        int maxJobs,
+        long timeoutMs,
+        Map<String, Object> metadata) {
+      return new Register("register", workerId, topics, maxJobs, timeoutMs, metadata);
+    }
+  }
+
+  public record Capacity(String type, int availableSlots) {
+    public static Capacity of(int slots) {
+      return new Capacity("capacity", slots);
+    }
+  }
+
+  public record Complete(String type, long jobKey, Map<String, Object> variables) {
+    public Complete {
+      variables = variables == null ? Map.of() : Map.copyOf(variables);
+    }
+
+    public static Complete of(long jobKey, Map<String, Object> variables) {
+      return new Complete("complete", jobKey, variables);
+    }
+  }
+
+  public record Fail(
+      String type, long jobKey, String errorMessage, String errorDetails, Long retryBackoffMs) {
+    public static Fail of(long jobKey, String msg, String details, Long backoffMs) {
+      return new Fail("fail", jobKey, msg, details, backoffMs);
+    }
+  }
+
+  public record BpmnError(
+      String type,
+      long jobKey,
+      String errorCode,
+      String errorMessage,
+      Map<String, Object> variables) {
+    public BpmnError {
+      variables = variables == null ? Map.of() : Map.copyOf(variables);
+    }
+
+    public static BpmnError of(long jobKey, String code, String msg, Map<String, Object> vars) {
+      return new BpmnError("bpmn-error", jobKey, code, msg, vars);
+    }
+  }
+
+  public record Heartbeat(String type, List<Long> activeJobKeys) {
+    public Heartbeat {
+      activeJobKeys = activeJobKeys == null ? List.of() : List.copyOf(activeJobKeys);
+    }
+
+    public static Heartbeat of(List<Long> keys) {
+      return new Heartbeat("heartbeat", keys);
+    }
+  }
+
+  public record Deregister(String type, String reason) {
+    public static Deregister of(String reason) {
+      return new Deregister("deregister", reason);
+    }
+  }
+
+  public record Pong(String type) {
+    public static Pong of() {
+      return new Pong("pong");
+    }
+  }
+
+  // ============================================================
+  // INCOMING (Core → Worker)
+  // ============================================================
+  @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type", visible = true)
+  @JsonSubTypes({
+    @JsonSubTypes.Type(value = Registered.class, name = "registered"),
+    @JsonSubTypes.Type(value = Job.class, name = "job"),
+    @JsonSubTypes.Type(value = Ping.class, name = "ping"),
+    @JsonSubTypes.Type(value = Shutdown.class, name = "shutdown"),
+    @JsonSubTypes.Type(value = ReRegisterRequired.class, name = "re-register-required")
+  })
+  public sealed interface Incoming permits Registered, Job, Ping, Shutdown, ReRegisterRequired {}
+
+  public record Registered(
+      String type,
+      String sessionId,
+      List<String> grantedTopics,
+      List<RejectedTopic> rejectedTopics,
+      Instant serverTime)
+      implements Incoming {
+    public Registered {
+      grantedTopics = grantedTopics == null ? List.of() : List.copyOf(grantedTopics);
+      rejectedTopics = rejectedTopics == null ? List.of() : List.copyOf(rejectedTopics);
+    }
+  }
+
+  public record RejectedTopic(String topicName, String reason) {}
+
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  public record Job(
+      String type,
+      Long jobKey,
+      String topicName,
+      String processInstanceId,
+      String processKey,
+      String elementId,
+      String elementName,
+      Long elementInstanceKey,
+      Map<String, Object> variables,
+      Instant deadline,
+      Integer retryCount)
+      implements Incoming {
+    public Job {
+      variables = variables == null ? Map.of() : Map.copyOf(variables);
+    }
+  }
+
+  public record Ping(String type) implements Incoming {}
+
+  public record Shutdown(String type, String reason, long gracePeriodMs) implements Incoming {}
+
+  public record ReRegisterRequired(String type, String reason) implements Incoming {}
+}
+</file>
+
+<file path="src/main/java/com/workflowplatform/sdk/worker/ws/WsMessageSerializer.java">
+package com.workflowplatform.sdk.worker.ws;
+
+import com.workflowplatform.sdk.transport.serialization.JsonMapper;
+
+public final class WsMessageSerializer {
+
+  public String serialize(Object message) {
+    return JsonMapper.writeValueAsString(message);
+  }
+
+  public WsMessage.Incoming deserialize(String payload) {
+    return JsonMapper.readValue(payload, WsMessage.Incoming.class);
+  }
+}
+</file>
+
 <file path="src/main/java/com/workflowplatform/sdk/worker/JobWorker.java">
 package com.workflowplatform.sdk.worker;
 
@@ -10567,6 +11384,7 @@ import com.workflowplatform.sdk.worker.lifecycle.HeartbeatLoop;
 import com.workflowplatform.sdk.worker.lifecycle.HttpLongPollJobSource;
 import com.workflowplatform.sdk.worker.lifecycle.JobDispatcher;
 import com.workflowplatform.sdk.worker.lifecycle.ThreadPoolManager;
+import com.workflowplatform.sdk.worker.lifecycle.WebSocketJobSource;
 import com.workflowplatform.sdk.worker.resilience.BackoffPolicy;
 import com.workflowplatform.sdk.worker.resilience.CircuitBreaker;
 import com.workflowplatform.sdk.worker.resilience.ReconnectStrategy;
@@ -10592,6 +11410,10 @@ public final class JobWorkerBuilder {
   private final VariableConverter variableConverter;
   private final ArgumentResolverRegistry resolverRegistry;
   private final JobSourceMode mode;
+  private final String baseUrl;
+  private final String apiVersion;
+  private final String apiKey;
+  private final String environment;
 
   private final List<String> topics = new ArrayList<>();
   private String workerId;
@@ -10615,13 +11437,20 @@ public final class JobWorkerBuilder {
       HeartbeatOperations heartbeatOps,
       WorkerOperations workerOps,
       VariableConverter variableConverter,
-      JobSourceMode mode) {
-    this.jobOps = Objects.requireNonNull(jobOps, "jobOps must not be null");
-    this.heartbeatOps = Objects.requireNonNull(heartbeatOps, "heartbeatOps must not be null");
-    this.workerOps = Objects.requireNonNull(workerOps, "workerOps must not be null");
-    this.variableConverter =
-        Objects.requireNonNull(variableConverter, "variableConverter must not be null");
-    this.mode = Objects.requireNonNull(mode, "mode must not be null");
+      JobSourceMode mode,
+      String baseUrl,
+      String apiVersion,
+      String apiKey,
+      String environment) {
+    this.jobOps = Objects.requireNonNull(jobOps, "jobOps");
+    this.heartbeatOps = Objects.requireNonNull(heartbeatOps, "heartbeatOps");
+    this.workerOps = Objects.requireNonNull(workerOps, "workerOps");
+    this.variableConverter = Objects.requireNonNull(variableConverter, "variableConverter");
+    this.mode = Objects.requireNonNull(mode, "mode");
+    this.baseUrl = Objects.requireNonNull(baseUrl, "baseUrl");
+    this.apiVersion = Objects.requireNonNull(apiVersion, "apiVersion");
+    this.apiKey = apiKey;
+    this.environment = Objects.requireNonNull(environment, "environment");
     this.resolverRegistry = ArgumentResolverRegistry.defaultRegistry(variableConverter);
   }
 
@@ -10784,10 +11613,13 @@ public final class JobWorkerBuilder {
     // ----- Step 10: create runtime components -----
     ThreadPoolManager pool = new ThreadPoolManager(effectiveWorkerId, maxJobsActive);
     ReconnectStrategy reconnect = new ReconnectStrategy(effectiveBackoff, effectiveWorkerId);
-    JobDispatcher dispatcher = new JobDispatcher(effectiveWorkerId, handler, jobOps, pool);
-    HeartbeatLoop heartbeatLoop = new HeartbeatLoop(config, heartbeatOps, dispatcher, circuit);
 
+    // TẠO JobSource TRƯỚC (dispatcher + heartbeatLoop cần tham chiếu)
     JobSource jobSource = createJobSource(config, pool, reconnect, circuit);
+
+    // Dispatcher và HeartbeatLoop giờ nhận JobSource
+    JobDispatcher dispatcher = new JobDispatcher(effectiveWorkerId, handler, jobSource, pool);
+    HeartbeatLoop heartbeatLoop = new HeartbeatLoop(config, jobSource, dispatcher, circuit);
 
     GracefulShutdown shutdown =
         new GracefulShutdown(
@@ -10896,29 +11728,75 @@ public final class JobWorkerBuilder {
       ThreadPoolManager pool,
       ReconnectStrategy reconnect,
       CircuitBreaker circuit) {
-    return new HttpLongPollJobSource(config, jobOps, pool, reconnect, circuit, variableConverter);
+    return switch (mode) {
+      case HTTP_LONG_POLL ->
+          new HttpLongPollJobSource(config, jobOps, pool, reconnect, circuit, variableConverter);
+
+      case WEBSOCKET ->
+          new WebSocketJobSource(
+              config,
+              deriveWsUrl(),
+              Objects.requireNonNull(apiKey, "apiKey is required for WEBSOCKET mode"),
+              environment,
+              reconnect,
+              circuit,
+              variableConverter);
+    };
+  }
+
+  /**
+   * Chuyển base HTTP URL → WS URL. http://host → ws://host/api/{version}/sdk/workers/ws
+   * https://host → wss://host/api/{version}/sdk/workers/ws
+   */
+  private String deriveWsUrl() {
+    String wsScheme;
+    if (baseUrl.startsWith("https://")) wsScheme = "wss://";
+    else if (baseUrl.startsWith("http://")) wsScheme = "ws://";
+    else
+      throw new IllegalStateException(
+          "Cannot derive WebSocket URL from base URL: "
+              + baseUrl
+              + ". Expected http:// or https:// prefix.");
+
+    String stripped = baseUrl.replaceFirst("^https?://", "");
+    if (stripped.endsWith("/")) stripped = stripped.substring(0, stripped.length() - 1);
+
+    return wsScheme + stripped + "/api/" + apiVersion + "/sdk/workers/ws";
   }
 }
 </file>
 
 <file path="pom.xml">
 <?xml version="1.0" encoding="UTF-8"?>
-<project 
-  xmlns="http://maven.apache.org/POM/4.0.0"
-         
-  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
+
   <parent>
-    
-<groupId>com.workflowplatform</groupId>
+    <groupId>com.workflowplatform</groupId>
     <artifactId>workflow-platform</artifactId>
     <version>1.0.0-SNAPSHOT</version>
   </parent>
+
   <artifactId>platform-sdk</artifactId>
   <packaging>jar</packaging>
   <name>platform-sdk</name>
   <description>Pure Java HTTP client for the Workflow Platform Job Gateway (/sdk/* APIs) — no Spring dependency, embeddable in any satellite service</description>
+
+  <distributionManagement>
+    <snapshotRepository>
+      <id>nexus-snapshots</id>
+      <name>Nexus Snapshots</name>
+      <url>http://localhost:8090/repository/maven-snapshots/</url>
+    </snapshotRepository>
+    <repository>
+      <id>nexus-releases</id>
+      <name>Nexus Releases</name>
+      <url>http://localhost:8090/repository/maven-releases/</url>
+    </repository>
+  </distributionManagement>
+
   <dependencies>
     <!-- Only lightweight dependencies, per SDK design rules -->
     <dependency>
@@ -10934,6 +11812,7 @@ public final class JobWorkerBuilder {
       <artifactId>lombok</artifactId>
       <scope>provided</scope>
     </dependency>
+
     <!-- Test -->
     <dependency>
       <groupId>org.junit.jupiter</groupId>
@@ -10945,6 +11824,7 @@ public final class JobWorkerBuilder {
       <artifactId>mockito-core</artifactId>
       <scope>test</scope>
     </dependency>
+
     <!-- Log -->
     <dependency>
       <groupId>org.slf4j</groupId>
@@ -10957,12 +11837,6 @@ public final class JobWorkerBuilder {
       <version>1.5.3</version>
     </dependency>
   </dependencies>
-  <!--
-    NOTE: uses java.net.http.HttpClient (JDK 11+ built-in) for the HTTP transport
-    (internal/HttpClient.java) — deliberately avoids pulling in OkHttp/Apache HttpClient
-    to keep this module dependency-free for any consumer's classpath.
-    NO spring-boot-maven-plugin here — this module is a plain library jar.
-  -->
 </project>
 </file>
 

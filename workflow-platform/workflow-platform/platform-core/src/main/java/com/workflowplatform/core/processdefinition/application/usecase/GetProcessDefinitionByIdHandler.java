@@ -4,16 +4,17 @@ import com.workflowplatform.core.processdefinition.application.port.in.GetProces
 import com.workflowplatform.core.processdefinition.application.port.out.ProcessDefinitionQueryPort;
 import com.workflowplatform.core.processdefinition.application.query.GetProcessDefinitionByIdQuery;
 import com.workflowplatform.core.processdefinition.application.view.ProcessDefinitionDetailView;
-
 import java.util.Objects;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+@Service
+@Transactional(readOnly = true)
+@RequiredArgsConstructor
 public final class GetProcessDefinitionByIdHandler implements GetProcessDefinitionByIdUseCase {
 
-    private final ProcessDefinitionQueryPort queries;
-
-    public GetProcessDefinitionByIdHandler(ProcessDefinitionQueryPort queries) {
-        this.queries = Objects.requireNonNull(queries, "queries");
-    }
+  private final ProcessDefinitionQueryPort queries;
 
     @Override
     public ProcessDefinitionDetailView execute(GetProcessDefinitionByIdQuery input) {

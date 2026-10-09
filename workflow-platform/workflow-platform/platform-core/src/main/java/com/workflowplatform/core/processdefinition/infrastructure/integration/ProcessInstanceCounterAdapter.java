@@ -5,7 +5,11 @@ import com.workflowplatform.core.processdefinition.application.port.out.ProcessI
 import com.workflowplatform.core.processinstance.infrastructure.persistence.repository.ProcessInstanceSpringDataRepository;
 import java.util.Objects;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
+@Component
+@RequiredArgsConstructor
 public final class ProcessInstanceCounterAdapter implements ProcessInstanceCounterPort {
 
   private static final String RUNNING_STATUS = "running";
@@ -15,13 +19,6 @@ public final class ProcessInstanceCounterAdapter implements ProcessInstanceCount
 
   private final ProcessInstanceSpringDataRepository processInstances;
   private final IncidentSpringDataRepository incidents;
-
-  public ProcessInstanceCounterAdapter(
-      ProcessInstanceSpringDataRepository processInstances,
-      IncidentSpringDataRepository incidents) {
-    this.processInstances = Objects.requireNonNull(processInstances, "processInstances");
-    this.incidents = Objects.requireNonNull(incidents, "incidents");
-  }
 
   @Override
   public long countRunningByDefinitionId(UUID processDefinitionId) {

@@ -13,15 +13,14 @@ import com.workflowplatform.core.shared.application.error.ErrorCode;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Handler điều phối Use Case khôi phục quy trình: 1. Đọc Aggregate ProcessDefinition. 2. Kiểm tra
- * Policy (đang archived, trong hạn ân hạn 30 ngày, độ dài lý do >= 20). 3. Nếu quá 30 ngày -> Ném
- * UNARCHIVE_GRACE_PERIOD_EXCEEDED (422) và KHÔNG ghi audit log. 4. Chuyển trạng thái Aggregate sang
- * ACTIVE, xóa trắng thông tin archive và lưu CSDL. 5. Ghi Audit Log hành vi process.unarchive.
- */
+@Service
+@Transactional
+@RequiredArgsConstructor
 public final class UnarchiveProcessDefinitionHandler implements UnarchiveProcessDefinitionUseCase {
 
   private final ProcessDefinitionRepositoryPort definitions;
@@ -34,29 +33,6 @@ public final class UnarchiveProcessDefinitionHandler implements UnarchiveProcess
   private final ProcessDefinitionVersionViewMapper versionMapper;
   private final TeamLookupPort teams;
   private final Clock clock;
-
-  public UnarchiveProcessDefinitionHandler(
-      ProcessDefinitionRepositoryPort definitions,
-      ProcessDefinitionVersionRepositoryPort versions,
-      ProcessTagRepositoryPort tags,
-      ProcessInstanceCounterPort counters,
-      ProcessDefinitionAuditPort audit,
-      ProcessUnarchivePolicy policy,
-      ProcessDefinitionViewMapper mapper,
-      ProcessDefinitionVersionViewMapper versionMapper,
-      TeamLookupPort teams,
-      Clock clock) {
-    this.definitions = Objects.requireNonNull(definitions, "definitions");
-    this.versions = Objects.requireNonNull(versions, "versions");
-    this.tags = Objects.requireNonNull(tags, "tags");
-    this.counters = Objects.requireNonNull(counters, "counters");
-    this.audit = Objects.requireNonNull(audit, "audit");
-    this.policy = Objects.requireNonNull(policy, "policy");
-    this.mapper = Objects.requireNonNull(mapper, "mapper");
-    this.versionMapper = Objects.requireNonNull(versionMapper, "versionMapper");
-    this.teams = Objects.requireNonNull(teams, "teams");
-    this.clock = Objects.requireNonNull(clock, "clock");
-  }
 
   @Override
   public ProcessDefinitionDetailView execute(UnarchiveProcessDefinitionCommand input) {

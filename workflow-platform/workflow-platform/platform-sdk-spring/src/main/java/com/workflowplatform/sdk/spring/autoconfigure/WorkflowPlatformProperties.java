@@ -1,183 +1,217 @@
 package com.workflowplatform.sdk.spring.autoconfigure;
 
+import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-import java.time.Duration;
-
+/** Configuration properties for the Workflow Platform SDK. */
 @ConfigurationProperties(prefix = "workflow-platform")
 public class WorkflowPlatformProperties {
 
-    private String url;
-    private String apiVersion = "v1";
-    private String apiKey;
-    private String environment = "dev";
-    private Duration defaultTimeout = Duration.ofSeconds(10);
-    private Duration longPollTimeout = Duration.ofSeconds(30);
-    private final Worker worker = new Worker();
-    private final Retry retry = new Retry();
-    private String mode = "http-long-poll";
+  private String url;
+  private String apiVersion = "v1";
+  private String apiKey;
+  private String environment = "dev";
 
-    // -----------------------------------------------------------------
-    // Getters / Setters
-    // -----------------------------------------------------------------
+  /** HTTP timeout for non-worker REST calls (message/signal/process/user-task). */
+  private Duration defaultTimeout = Duration.ofSeconds(15);
 
-    public String getUrl() {
-        return url;
+  private final Worker worker = new Worker();
+  private final Retry retry = new Retry();
+  private final WebSocket websocket = new WebSocket();
+
+  // -----------------------------------------------------------------
+  // Top-level getters / setters
+  // -----------------------------------------------------------------
+
+  public String getUrl() {
+    return url;
+  }
+
+  public void setUrl(String url) {
+    this.url = url;
+  }
+
+  public String getApiVersion() {
+    return apiVersion;
+  }
+
+  public void setApiVersion(String apiVersion) {
+    this.apiVersion = apiVersion;
+  }
+
+  public String getApiKey() {
+    return apiKey;
+  }
+
+  public void setApiKey(String apiKey) {
+    this.apiKey = apiKey;
+  }
+
+  public String getEnvironment() {
+    return environment;
+  }
+
+  public void setEnvironment(String environment) {
+    this.environment = environment;
+  }
+
+  public Duration getDefaultTimeout() {
+    return defaultTimeout;
+  }
+
+  public void setDefaultTimeout(Duration defaultTimeout) {
+    this.defaultTimeout = defaultTimeout;
+  }
+
+  public Worker getWorker() {
+    return worker;
+  }
+
+  public Retry getRetry() {
+    return retry;
+  }
+
+  public WebSocket getWebsocket() {
+    return websocket;
+  }
+
+  // -----------------------------------------------------------------
+  // Nested: worker identity hints
+  // -----------------------------------------------------------------
+
+  public static class Worker {
+    private String serviceName;
+    private String podName;
+    private String version;
+    private String zone;
+
+    public String getServiceName() {
+      return serviceName;
     }
 
-    public void setUrl(String url) {
-        this.url = url;
+    public void setServiceName(String serviceName) {
+      this.serviceName = serviceName;
     }
 
-    public String getApiVersion() {
-        return apiVersion;
+    public String getPodName() {
+      return podName;
     }
 
-    public void setApiVersion(String apiVersion) {
-        this.apiVersion = apiVersion;
+    public void setPodName(String podName) {
+      this.podName = podName;
     }
 
-    public String getApiKey() {
-        return apiKey;
+    public String getVersion() {
+      return version;
     }
 
-    public void setApiKey(String apiKey) {
-        this.apiKey = apiKey;
+    public void setVersion(String version) {
+      this.version = version;
     }
 
-    public String getEnvironment() {
-        return environment;
+    public String getZone() {
+      return zone;
     }
 
-    public void setEnvironment(String environment) {
-        this.environment = environment;
+    public void setZone(String zone) {
+      this.zone = zone;
+    }
+  }
+
+  // -----------------------------------------------------------------
+  // Nested: retry policy (HTTP REST + WS reconnect backoff use different paths)
+  // -----------------------------------------------------------------
+
+  public static class Retry {
+
+    private int maxAttempts = 3;
+    private Duration initialBackoff = Duration.ofMillis(500);
+    private double multiplier = 2.0;
+    private Duration maxBackoff = Duration.ofSeconds(30);
+    private double jitter = 0.2;
+
+    public int getMaxAttempts() {
+      return maxAttempts;
     }
 
-    public Duration getDefaultTimeout() {
-        return defaultTimeout;
+    public void setMaxAttempts(int maxAttempts) {
+      this.maxAttempts = maxAttempts;
     }
 
-    public void setDefaultTimeout(Duration defaultTimeout) {
-        this.defaultTimeout = defaultTimeout;
+    public Duration getInitialBackoff() {
+      return initialBackoff;
     }
 
-    public Duration getLongPollTimeout() {
-        return longPollTimeout;
+    public void setInitialBackoff(Duration v) {
+      this.initialBackoff = v;
     }
 
-    public void setLongPollTimeout(Duration longPollTimeout) {
-        this.longPollTimeout = longPollTimeout;
+    public double getMultiplier() {
+      return multiplier;
     }
 
-    public Worker getWorker() {
-        return worker;
+    public void setMultiplier(double multiplier) {
+      this.multiplier = multiplier;
     }
 
-    public Retry getRetry() {
-        return retry;
+    public Duration getMaxBackoff() {
+      return maxBackoff;
     }
 
-    public String getMode() {
-        return mode;
+    public void setMaxBackoff(Duration v) {
+      this.maxBackoff = v;
     }
 
-    public void setMode(String mode) {
-        this.mode = mode;
+    public double getJitter() {
+      return jitter;
     }
 
-    // -----------------------------------------------------------------
-    // Nested worker identity configuration
-    // -----------------------------------------------------------------
+    public void setJitter(double jitter) {
+      this.jitter = jitter;
+    }
+  }
 
-    public static class Worker {
-        private String serviceName;
-        private String podName;
-        private String version;
-        private String zone;
+  // -----------------------------------------------------------------
+  // Nested: WebSocket worker stream settings
+  // -----------------------------------------------------------------
 
-        public String getServiceName() {
-            return serviceName;
-        }
+  public static class WebSocket {
 
-        public void setServiceName(String serviceName) {
-            this.serviceName = serviceName;
-        }
+    private Duration heartbeatInterval = Duration.ofSeconds(30);
+    private Duration reconnectInitialDelay = Duration.ofSeconds(1);
+    private Duration reconnectMaxDelay = Duration.ofSeconds(30);
+    private Duration pingTimeout = Duration.ofSeconds(10);
 
-        public String getPodName() {
-            return podName;
-        }
-
-        public void setPodName(String podName) {
-            this.podName = podName;
-        }
-
-        public String getVersion() {
-            return version;
-        }
-
-        public void setVersion(String version) {
-            this.version = version;
-        }
-
-        public String getZone() {
-            return zone;
-        }
-
-        public void setZone(String zone) {
-            this.zone = zone;
-        }
+    public Duration getHeartbeatInterval() {
+      return heartbeatInterval;
     }
 
-    // -----------------------------------------------------------------
-    // Nested retry configuration
-    // -----------------------------------------------------------------
-
-    public static class Retry {
-
-        private int maxAttempts = 3;
-        private Duration initialBackoff = Duration.ofMillis(500);
-        private double multiplier = 2.0;
-        private Duration maxBackoff = Duration.ofSeconds(30);
-        private double jitter = 0.2;
-
-        public int getMaxAttempts() {
-            return maxAttempts;
-        }
-
-        public void setMaxAttempts(int maxAttempts) {
-            this.maxAttempts = maxAttempts;
-        }
-
-        public Duration getInitialBackoff() {
-            return initialBackoff;
-        }
-
-        public void setInitialBackoff(Duration v) {
-            this.initialBackoff = v;
-        }
-
-        public double getMultiplier() {
-            return multiplier;
-        }
-
-        public void setMultiplier(double multiplier) {
-            this.multiplier = multiplier;
-        }
-
-        public Duration getMaxBackoff() {
-            return maxBackoff;
-        }
-
-        public void setMaxBackoff(Duration v) {
-            this.maxBackoff = v;
-        }
-
-        public double getJitter() {
-            return jitter;
-        }
-
-        public void setJitter(double jitter) {
-            this.jitter = jitter;
-        }
+    public void setHeartbeatInterval(Duration v) {
+      this.heartbeatInterval = v;
     }
+
+    public Duration getReconnectInitialDelay() {
+      return reconnectInitialDelay;
+    }
+
+    public void setReconnectInitialDelay(Duration v) {
+      this.reconnectInitialDelay = v;
+    }
+
+    public Duration getReconnectMaxDelay() {
+      return reconnectMaxDelay;
+    }
+
+    public void setReconnectMaxDelay(Duration v) {
+      this.reconnectMaxDelay = v;
+    }
+
+    public Duration getPingTimeout() {
+      return pingTimeout;
+    }
+
+    public void setPingTimeout(Duration v) {
+      this.pingTimeout = v;
+    }
+  }
 }

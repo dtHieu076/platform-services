@@ -9,18 +9,18 @@ import java.lang.annotation.Target;
 @Target(ElementType.PARAMETER)
 public @interface Variable {
 
-  /** Tên khóa (key) của biến trong Job (Bắt buộc). */
+  /** Tên biến cần lấy trong Job. Bắt buộc phải điền. */
   String value();
 
   /**
-   * Quy định biến có bắt buộc phải tồn tại trong Job hay không. Mặc định là true. Bị bỏ qua nếu
-   * defaultValue được thiết lập.
+   * Biến này có bắt buộc phải có trong Job không. - true (mặc định): thiếu biến → báo lỗi ngay. -
+   * false: thiếu biến → trả về null. Lưu ý: nếu đã set defaultValue thì cờ này bị bỏ qua.
    */
   boolean required() default true;
 
   /**
-   * Giá trị mặc định dạng chuỗi (sẽ tự động ép kiểu sang kiểu dữ liệu của tham số). Chuỗi rỗng ""
-   * nghĩa là không có giá trị mặc định.
+   * Giá trị mặc định, viết dưới dạng chuỗi. SDK sẽ tự chuyển chuỗi này sang đúng kiểu của tham số.
+   * Để trống "" nghĩa là không có giá trị mặc định.
    */
   String defaultValue() default "";
 }

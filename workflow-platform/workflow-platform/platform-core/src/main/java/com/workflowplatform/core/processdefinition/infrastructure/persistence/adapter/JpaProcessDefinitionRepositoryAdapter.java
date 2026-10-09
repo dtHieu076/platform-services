@@ -4,22 +4,18 @@ import com.workflowplatform.core.processdefinition.application.port.out.ProcessD
 import com.workflowplatform.core.processdefinition.domain.model.ProcessDefinition;
 import com.workflowplatform.core.processdefinition.infrastructure.persistence.mapper.ProcessDefinitionJpaMapper;
 import com.workflowplatform.core.processdefinition.infrastructure.persistence.repository.ProcessDefinitionSpringDataRepository;
-
 import java.util.Optional;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Repository;
 
-public final class JpaProcessDefinitionRepositoryAdapter implements ProcessDefinitionRepositoryPort {
+@Repository
+@RequiredArgsConstructor
+public final class JpaProcessDefinitionRepositoryAdapter
+    implements ProcessDefinitionRepositoryPort {
 
-    private final ProcessDefinitionSpringDataRepository repo;
-    private final ProcessDefinitionJpaMapper mapper;
-
-    public JpaProcessDefinitionRepositoryAdapter(
-            ProcessDefinitionSpringDataRepository repo,
-            ProcessDefinitionJpaMapper mapper
-    ) {
-        this.repo = repo;
-        this.mapper = mapper;
-    }
+  private final ProcessDefinitionSpringDataRepository repo;
+  private final ProcessDefinitionJpaMapper mapper;
 
     @Override
     public boolean existsActiveByEnvironmentAndBpmnProcessId(UUID environmentId, String bpmnProcessId) {

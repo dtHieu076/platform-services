@@ -1,13 +1,13 @@
 package com.workflowplatform.core.processinstance.interfaces.rest.mapper;
 
 import com.workflowplatform.core.processinstance.application.query.GetProcessInstanceSummaryQuery;
-import com.workflowplatform.core.processinstance.application.view.ProcessInstanceSummaryView;
-import com.workflowplatform.core.processinstance.interfaces.rest.response.ProcessInstanceSummaryResponse;
 import com.workflowplatform.core.shared.application.security.ActorPrincipal;
 import java.util.Objects;
 import java.util.UUID;
+import org.springframework.stereotype.Component;
 
-public final class ProcessInstanceSummaryRestMapper {
+@Component
+public class ProcessInstanceSummaryRestMapper {
 
   public GetProcessInstanceSummaryQuery toQuery(
       UUID environmentId, UUID processInstanceId, ActorPrincipal actor) {
@@ -17,11 +17,5 @@ public final class ProcessInstanceSummaryRestMapper {
 
     return new GetProcessInstanceSummaryQuery(
         environmentId, processInstanceId, actor.teamScopeIds(), actor.isPlatformAdmin());
-  }
-
-  public ProcessInstanceSummaryResponse toResponse(ProcessInstanceSummaryView v) {
-    Objects.requireNonNull(v, "view is required");
-    return new ProcessInstanceSummaryResponse(
-        v.id(), v.status(), v.activeElementsCount(), v.openIncidentsCount(), v.endTime());
   }
 }

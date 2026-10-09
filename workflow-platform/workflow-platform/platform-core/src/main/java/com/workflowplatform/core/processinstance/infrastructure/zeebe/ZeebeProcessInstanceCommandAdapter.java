@@ -4,17 +4,14 @@ import com.workflowplatform.core.processinstance.application.port.out.ZeebeProce
 import com.workflowplatform.core.shared.application.workflowengine.command.StartWorkflowCommand;
 import com.workflowplatform.core.shared.application.workflowengine.port.WorkflowInstanceCommandPort;
 import java.util.Map;
-import java.util.Objects;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
-public final class ZeebeProcessInstanceCommandAdapter implements ZeebeProcessInstanceCommandPort {
+@Component
+@RequiredArgsConstructor
+public class ZeebeProcessInstanceCommandAdapter implements ZeebeProcessInstanceCommandPort {
 
   private final WorkflowInstanceCommandPort workflowInstanceCommandPort;
-
-  public ZeebeProcessInstanceCommandAdapter(
-      WorkflowInstanceCommandPort workflowInstanceCommandPort) {
-    this.workflowInstanceCommandPort =
-        Objects.requireNonNull(workflowInstanceCommandPort, "workflowInstanceCommandPort");
-  }
 
   @Override
   public StartResult start(String processKey, Map<String, Object> variables, String businessKey) {

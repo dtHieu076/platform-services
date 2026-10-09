@@ -10,7 +10,13 @@ import com.workflowplatform.core.processdefinition.application.view.ProcessDefin
 import com.workflowplatform.core.processdefinition.domain.policy.ProcessMetadataPolicy;
 import java.time.Clock;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+@Service
+@Transactional
+@RequiredArgsConstructor
 public final class UpdateProcessMetadataHandler implements UpdateProcessMetadataUseCase {
 
   private final ProcessDefinitionRepositoryPort definitions;
@@ -19,21 +25,6 @@ public final class UpdateProcessMetadataHandler implements UpdateProcessMetadata
   private final ProcessMetadataPolicy policy;
   private final ProcessDefinitionViewMapper mapper;
   private final Clock clock;
-
-  public UpdateProcessMetadataHandler(
-      ProcessDefinitionRepositoryPort definitions,
-      ProcessTagRepositoryPort tags,
-      ProcessDefinitionAuditPort audit,
-      ProcessMetadataPolicy policy,
-      ProcessDefinitionViewMapper mapper,
-      Clock clock) {
-    this.definitions = definitions;
-    this.tags = tags;
-    this.audit = audit;
-    this.policy = policy;
-    this.mapper = mapper;
-    this.clock = clock;
-  }
 
   @Override
   public ProcessDefinitionDetailView execute(UpdateProcessMetadataCommand input) {

@@ -10,14 +10,16 @@ import java.lang.annotation.Target;
 public @interface Variables {
 
   /**
-   * Đường dẫn khóa (key path) trong map biến. Mặc định "" sẽ deserialize toàn bộ map vào POJO. Lưu
-   * ý: Hiện tại chỉ hỗ trợ truy xuất 1 cấp (ví dụ "customer.address" là tên key trực tiếp).
+   * Đường dẫn lấy dữ liệu trong map biến của Job. Nếu để trống "" thì lấy toàn bộ map và
+   * deserialize vào POJO, còn nếu có giá trị thì chỉ lấy đúng key đó (ví dụ "customer"). Lưu ý là
+   * hiện tại chỉ hỗ trợ 1 cấp, nên "customer.address" được hiểu là một key có tên y nguyên như vậy
+   * chứ không phải là đường dẫn nhiều cấp.
    */
   String path() default "";
 
   /**
-   * Quy định đường dẫn (hoặc root map) có bắt buộc khác null hay không. Mặc định là true. Nếu
-   * false, trường hợp thiếu dữ liệu sẽ trả về POJO null.
+   * Dữ liệu tại path có bắt buộc phải khác null hay không. Mặc định là true, nghĩa là thiếu dữ liệu
+   * sẽ báo lỗi; nếu để false thì khi thiếu dữ liệu sẽ trả về POJO null.
    */
   boolean required() default true;
 }

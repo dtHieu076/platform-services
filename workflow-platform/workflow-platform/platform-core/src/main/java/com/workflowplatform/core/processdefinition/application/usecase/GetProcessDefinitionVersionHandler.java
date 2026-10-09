@@ -4,16 +4,18 @@ import com.workflowplatform.core.processdefinition.application.port.in.GetProces
 import com.workflowplatform.core.processdefinition.application.port.out.ProcessDefinitionQueryPort;
 import com.workflowplatform.core.processdefinition.application.query.GetProcessDefinitionVersionQuery;
 import com.workflowplatform.core.processdefinition.application.view.ProcessDefinitionVersionView;
-
 import java.util.Objects;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class GetProcessDefinitionVersionHandler implements GetProcessDefinitionVersionUseCase {
+@Service
+@Transactional(readOnly = true)
+@RequiredArgsConstructor
+public final class GetProcessDefinitionVersionHandler
+    implements GetProcessDefinitionVersionUseCase {
 
-    private final ProcessDefinitionQueryPort queries;
-
-    public GetProcessDefinitionVersionHandler(ProcessDefinitionQueryPort queries) {
-        this.queries = Objects.requireNonNull(queries, "queries");
-    }
+  private final ProcessDefinitionQueryPort queries;
 
     @Override
     public ProcessDefinitionVersionView execute(GetProcessDefinitionVersionQuery input) {
