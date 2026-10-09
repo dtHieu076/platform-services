@@ -5,16 +5,19 @@ import com.workflowplatform.core.integration.application.port.out.ServiceProcess
 import com.workflowplatform.core.integration.application.query.ListServiceProcessPermissionsQuery;
 import com.workflowplatform.core.integration.application.view.ServiceProcessPermissionView;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class ListServiceProcessPermissionsHandler implements ListServiceProcessPermissionsUseCase {
-    private final ServiceProcessPermissionRepositoryPort permissions;
+@Service
+@Transactional(readOnly = true)
+@RequiredArgsConstructor
+public class ListServiceProcessPermissionsHandler implements ListServiceProcessPermissionsUseCase {
 
-    public ListServiceProcessPermissionsHandler(ServiceProcessPermissionRepositoryPort permissions) {
-        this.permissions = permissions;
-    }
+  private final ServiceProcessPermissionRepositoryPort permissions;
 
-    @Override
-    public List<ServiceProcessPermissionView> execute(ListServiceProcessPermissionsQuery query) {
-        return permissions.list(query.serviceId());
-    }
+  @Override
+  public List<ServiceProcessPermissionView> execute(ListServiceProcessPermissionsQuery query) {
+    return permissions.list(query.serviceId());
+  }
 }

@@ -4,16 +4,19 @@ import com.workflowplatform.core.integration.application.port.in.ListServicesUse
 import com.workflowplatform.core.integration.application.port.out.ServiceQueryPort;
 import com.workflowplatform.core.integration.application.query.ListServicesQuery;
 import com.workflowplatform.core.integration.application.view.ServicePageView;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class ListServicesHandler implements ListServicesUseCase {
-    private final ServiceQueryPort queries;
+@Service
+@Transactional(readOnly = true)
+@RequiredArgsConstructor
+public class ListServicesHandler implements ListServicesUseCase {
 
-    public ListServicesHandler(ServiceQueryPort queries) {
-        this.queries = queries;
-    }
+  private final ServiceQueryPort queries;
 
-    @Override
-    public ServicePageView execute(ListServicesQuery query) {
-        return queries.list(query);
-    }
+  @Override
+  public ServicePageView execute(ListServicesQuery query) {
+    return queries.list(query);
+  }
 }

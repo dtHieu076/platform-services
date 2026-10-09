@@ -9,25 +9,26 @@ import com.workflowplatform.core.systemconfig.infrastructure.persistence.reposit
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Repository;
 
+@Repository
+@RequiredArgsConstructor
 public final class JpaSystemConfigRepositoryAdapter implements SystemConfigRepositoryPort {
-    private final SystemConfigSpringDataRepository repository;
-    private final SystemConfigJpaMapper mapper;
+  private final SystemConfigSpringDataRepository repository;
+  private final SystemConfigJpaMapper mapper;
 
-    public JpaSystemConfigRepositoryAdapter(SystemConfigSpringDataRepository repository, SystemConfigJpaMapper mapper) {
-        this.repository = repository;
-        this.mapper = mapper;
-    }
+  public Optional<SystemConfiguration> find(UUID environmentId, ConfigGroup group, ConfigKey key) {
+    return repository
+        .findByEnvironmentIdAndConfigGroupAndConfigKey(environmentId, group.value(), key.value())
+        .map(mapper::toDomain);
+  }
 
-    public Optional<SystemConfiguration> find(UUID environmentId, ConfigGroup group, ConfigKey key) {
-        return repository.findByEnvironmentIdAndConfigGroupAndConfigKey(environmentId, group.value(), key.value()).map(mapper::toDomain);
-    }
+  public List<SystemConfiguration> findByEnvironment(UUID environmentId) {
+    return repository.findByEnvironmentId(environmentId).stream().map(mapper::toDomain).toList();
+  }
 
-    public List<SystemConfiguration> findByEnvironment(UUID environmentId) {
-        return repository.findByEnvironmentId(environmentId).stream().map(mapper::toDomain).toList();
-    }
-
-    public SystemConfiguration save(SystemConfiguration configuration) {
-        return mapper.toDomain(repository.save(mapper.toEntity(configuration)));
-    }
+  public SystemConfiguration save(SystemConfiguration configuration) {
+    return mapper.toDomain(repository.save(mapper.toEntity(configuration)));
+  }
 }

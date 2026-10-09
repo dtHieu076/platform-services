@@ -8,7 +8,7 @@ import com.workflowplatform.core.processinstance.application.view.MoveTokenView;
 import com.workflowplatform.core.processinstance.domain.policy.TokenMovePolicy;
 import com.workflowplatform.core.processinstance.domain.valueobject.TimelineEventSource;
 import com.workflowplatform.core.processinstance.domain.valueobject.TimelineEventType;
-import com.workflowplatform.core.shared.application.port.out.ClockPort;
+import java.time.Clock;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -18,11 +18,12 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional
 public class MoveProcessInstanceTokenHandler implements MoveProcessInstanceTokenUseCase {
+
   private final ProcessInstanceRepositoryPort repo;
   private final ZeebeProcessInstanceModificationPort zeebe;
   private final AuditLogPort audit;
   private final TokenMovePolicy policy;
-  private final ClockPort clock;
+  private final Clock clock;
   private final ProcessInstanceTimelineAppendPort timeline;
 
   public MoveTokenView execute(MoveProcessInstanceTokenCommand input) {
@@ -50,7 +51,7 @@ public class MoveProcessInstanceTokenHandler implements MoveProcessInstanceToken
         AppendTimelineEventCommand.builder()
             .processInstanceId(instance.id().value())
             .environmentId(input.environmentId())
-            .occurredAt(clock.now())
+            .occurredAt(clock.instant())
             .eventType(TimelineEventType.TOKEN_MOVED)
             .source(TimelineEventSource.CORE)
             .actorId(input.actorId())
@@ -64,6 +65,9 @@ public class MoveProcessInstanceTokenHandler implements MoveProcessInstanceToken
             .build());
 
     return new MoveTokenView(
-        input.fromElementInstanceKey(), input.fromElementId(), input.toElementId(), clock.now());
+        input.fromElementInstanceKey(),
+        input.fromElementId(),
+        input.toElementId(),
+        clock.instant());
   }
 }

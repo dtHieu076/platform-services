@@ -26,7 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 @RequiredArgsConstructor
-public final class RegisterWorkerHandler implements RegisterWorkerUseCase {
+public class RegisterWorkerHandler implements RegisterWorkerUseCase {
 
   private final WorkerRegistryPort registry;
   private final WorkerRegistrationPolicy policy;

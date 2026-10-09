@@ -1,23 +1,23 @@
 package com.workflowplatform.core.usertask.infrastructure.persistence.entity;
 
 import com.workflowplatform.core.platform.persistence.base.BaseEntity;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import lombok.Getter;
-import lombok.Setter;
+import lombok.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 @Getter
 @Setter
+@NoArgsConstructor
+@AllArgsConstructor
 @Entity
 @Table(name = "user_tasks")
 public class UserTaskJpaEntity extends BaseEntity {
+
   @Column(name = "environment_id")
   private UUID environmentId;
 
@@ -77,12 +77,4 @@ public class UserTaskJpaEntity extends BaseEntity {
 
   @Column(name = "position", nullable = false)
   private long position;
-
-  public long getPosition() {
-    return position;
-  }
-
-  public void setPosition(long position) {
-    this.position = position;
-  }
 }

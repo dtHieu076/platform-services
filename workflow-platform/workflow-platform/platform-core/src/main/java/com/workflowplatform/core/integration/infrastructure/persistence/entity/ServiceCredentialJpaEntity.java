@@ -1,18 +1,23 @@
 package com.workflowplatform.core.integration.infrastructure.persistence.entity;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
-import lombok.Getter;
-import lombok.Setter;
+import lombok.*;
 
+@Entity
+@Table(
+    name = "service_credentials",
+    indexes = {
+      @Index(name = "idx_svc_cred_service_id", columnList = "service_id"),
+      @Index(name = "idx_svc_cred_service_status", columnList = "service_id,status"),
+      @Index(name = "idx_svc_cred_secret_ref", columnList = "secret_reference")
+    })
 @Getter
 @Setter
-@Entity
-@Table(name = "service_credentials")
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class ServiceCredentialJpaEntity {
 
   @Id private UUID id;

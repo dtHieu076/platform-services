@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
-public final class ListReferencedTopicsHandler implements ListReferencedTopicsUseCase {
+public class ListReferencedTopicsHandler implements ListReferencedTopicsUseCase {
   private final TopicCatalogPort topics;
 
   public List<ReferencedTopicView> execute(ListReferencedTopicsQuery input) {

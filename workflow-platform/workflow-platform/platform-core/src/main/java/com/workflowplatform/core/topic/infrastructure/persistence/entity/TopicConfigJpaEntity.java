@@ -14,21 +14,21 @@ import lombok.Setter;
 @Entity
 @Table(name = "topic_configs")
 public class TopicConfigJpaEntity extends BaseEntity {
-    @Column(name = "topic_id")
-    private UUID topicId;
+  @Column(name = "topic_id")
+  private UUID topicId;
 
-    @Column(name = "max_retry_count")
-    private Integer maxRetryCount;
+  @Column(name = "max_retry_count")
+  private Integer maxRetryCount;
 
-    @Column(name = "retry_backoff_millis")
-    private Long retryBackoffMillis;
+  @Column(name = "retry_backoff_millis")
+  private Long retryBackoffMillis;
 
-    @Column(name = "retry_timeout_millis")
-    private Long retryTimeoutMillis;
+  @Column(name = "retry_timeout_millis")
+  private Long retryTimeoutMillis;
 
-    @Column(name = "updated_at")
-    private Instant updatedAt;
+  @Column(name = "updated_at")
+  private Instant updatedAt;
 
-    @Column(name = "updated_by")
-    private UUID updatedBy;
+  @Column(name = "updated_by")
+  private UUID updatedBy;
 }

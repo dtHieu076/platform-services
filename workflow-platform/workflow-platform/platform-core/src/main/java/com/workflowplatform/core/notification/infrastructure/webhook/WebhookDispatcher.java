@@ -4,15 +4,16 @@ import com.workflowplatform.core.notification.application.command.DispatchWebhoo
 import com.workflowplatform.core.notification.application.port.in.DispatchWebhookEventUseCase;
 import java.util.Map;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
+@Component
+@RequiredArgsConstructor
 public final class WebhookDispatcher {
-    private final DispatchWebhookEventUseCase dispatchWebhookEvent;
+  private final DispatchWebhookEventUseCase dispatchWebhookEvent;
 
-    public WebhookDispatcher(DispatchWebhookEventUseCase dispatchWebhookEvent) {
-        this.dispatchWebhookEvent = dispatchWebhookEvent;
-    }
-
-    public void dispatch(UUID environmentId, String eventType, Map<String, Object> payload) {
-        dispatchWebhookEvent.execute(new DispatchWebhookEventCommand(environmentId, eventType, payload));
-    }
+  public void dispatch(UUID environmentId, String eventType, Map<String, Object> payload) {
+    dispatchWebhookEvent.execute(
+        new DispatchWebhookEventCommand(environmentId, eventType, payload));
+  }
 }

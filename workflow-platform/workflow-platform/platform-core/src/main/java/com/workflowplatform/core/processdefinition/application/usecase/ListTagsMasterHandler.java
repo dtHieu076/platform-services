@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
-public final class ListTagsMasterHandler implements ListTagsMasterUseCase {
+public class ListTagsMasterHandler implements ListTagsMasterUseCase {
   private final TagMasterRepositoryPort tags;
 
   public List<TagMasterView> execute(ListTagsMasterQuery input) {

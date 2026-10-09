@@ -8,7 +8,7 @@ import com.workflowplatform.core.processinstance.application.port.out.*;
 import com.workflowplatform.core.processinstance.application.view.ProcessInstanceView;
 import com.workflowplatform.core.processinstance.domain.valueobject.TimelineEventSource;
 import com.workflowplatform.core.processinstance.domain.valueobject.TimelineEventType;
-import com.workflowplatform.core.shared.application.port.out.ClockPort;
+import java.time.Clock;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,7 +21,7 @@ public class ResumeProcessInstanceHandler implements ResumeProcessInstanceUseCas
   private final AuditLogPort audit;
   private final ProcessInstanceViewMapper mapper;
   private final ProcessInstanceTimelineAppendPort timeline;
-  private final ClockPort clock;
+  private final Clock clock;
 
   public ProcessInstanceView execute(ResumeProcessInstanceCommand input) {
     var saved =
@@ -36,7 +36,7 @@ public class ResumeProcessInstanceHandler implements ResumeProcessInstanceUseCas
         AppendTimelineEventCommand.builder()
             .processInstanceId(saved.id().value())
             .environmentId(input.environmentId())
-            .occurredAt(clock.now())
+            .occurredAt(clock.instant())
             .eventType(TimelineEventType.INSTANCE_RESUMED)
             .source(TimelineEventSource.CORE)
             .actorId(input.actorId())

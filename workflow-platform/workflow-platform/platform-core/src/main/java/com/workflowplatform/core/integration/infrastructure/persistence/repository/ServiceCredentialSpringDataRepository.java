@@ -11,27 +11,25 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ServiceCredentialSpringDataRepository
-        extends JpaRepository<ServiceCredentialJpaEntity, UUID> {
+    extends JpaRepository<ServiceCredentialJpaEntity, UUID> {
 
-    List<ServiceCredentialJpaEntity>
-            findByServiceIdOrderByIssuedAtDesc(UUID serviceId);
+  List<ServiceCredentialJpaEntity> findByServiceIdOrderByIssuedAtDesc(UUID serviceId);
 
-    Optional<ServiceCredentialJpaEntity>
-            findByApiKeyPrefix(String apiKeyPrefix);
+  Optional<ServiceCredentialJpaEntity> findByApiKeyPrefix(String apiKeyPrefix);
 
-    @Modifying
-    @Query("""
-            update ServiceCredentialJpaEntity credential
-               set credential.status = 'revoked',
-                   credential.revokedAt = :revokedAt,
-                   credential.revokedBy = :revokedBy
-             where credential.serviceId = :serviceId
-               and credential.status = 'active'
-               and credential.revokedAt is null
-            """)
-    void revokeActive(
-            @Param("serviceId") UUID serviceId,
-            @Param("revokedAt") Instant revokedAt,
-            @Param("revokedBy") UUID revokedBy
-    );
+  @Modifying
+  @Query(
+      """
+      update ServiceCredentialJpaEntity credential
+         set credential.status = 'revoked',
+             credential.revokedAt = :revokedAt,
+             credential.revokedBy = :revokedBy
+       where credential.serviceId = :serviceId
+         and credential.status = 'active'
+         and credential.revokedAt is null
+      """)
+  void revokeActive(
+      @Param("serviceId") UUID serviceId,
+      @Param("revokedAt") Instant revokedAt,
+      @Param("revokedBy") UUID revokedBy);
 }

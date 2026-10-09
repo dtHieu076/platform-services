@@ -6,18 +6,20 @@ import com.workflowplatform.core.integration.application.port.out.ServiceCredent
 import com.workflowplatform.core.integration.application.query.ListServiceCredentialsQuery;
 import com.workflowplatform.core.integration.application.view.ServiceCredentialView;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class ListServiceCredentialsHandler implements ListServiceCredentialsUseCase {
-    private final ServiceCredentialRepositoryPort credentials;
-    private final ServiceCredentialViewMapper mapper;
+@Service
+@Transactional(readOnly = true)
+@RequiredArgsConstructor
+public class ListServiceCredentialsHandler implements ListServiceCredentialsUseCase {
 
-    public ListServiceCredentialsHandler(ServiceCredentialRepositoryPort credentials, ServiceCredentialViewMapper mapper) {
-        this.credentials = credentials;
-        this.mapper = mapper;
-    }
+  private final ServiceCredentialRepositoryPort credentials;
+  private final ServiceCredentialViewMapper mapper;
 
-    @Override
-    public List<ServiceCredentialView> execute(ListServiceCredentialsQuery query) {
-        return credentials.findByServiceId(query.serviceId()).stream().map(mapper::toView).toList();
-    }
+  @Override
+  public List<ServiceCredentialView> execute(ListServiceCredentialsQuery query) {
+    return credentials.findByServiceId(query.serviceId()).stream().map(mapper::toView).toList();
+  }
 }

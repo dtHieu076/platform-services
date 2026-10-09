@@ -10,35 +10,40 @@ import com.workflowplatform.core.shared.application.error.ErrorCode;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class CheckServiceAvailabilityHandler implements CheckServiceAvailabilityUseCase {
+@Service
+@Transactional(readOnly = true)
+@RequiredArgsConstructor
+public class CheckServiceAvailabilityHandler implements CheckServiceAvailabilityUseCase {
 
-    private static final Pattern SERVICE_ID_PATTERN = Pattern.compile("^[a-z0-9_-]{3,64}$");
+  private static final Pattern SERVICE_ID_PATTERN = Pattern.compile("^[a-z0-9_-]{3,64}$");
 
-    private final EnvironmentResolverPort environments;
-    private final ServiceQueryPort services;
+  private final EnvironmentResolverPort environments;
+  private final ServiceQueryPort services;
 
-    public CheckServiceAvailabilityHandler(EnvironmentResolverPort environments, ServiceQueryPort services) {
-        this.environments = Objects.requireNonNull(environments, "environments");
+  @Override
+  public ServiceAvailabilityView execute(CheckServiceAvailabilityQuery query) {
+    Objects.requireNonNull(query, "query");
 
-        this.services = Objects.requireNonNull(services, "services");
+    String serviceId = query.serviceId().trim().toLowerCase();
+
+    if (!SERVICE_ID_PATTERN.matcher(serviceId).matches()) {
+      throw BusinessException.of(
+          ErrorCode.VALIDATION_ERROR,
+          "Service ID phải có từ 3 đến 64 ký tự "
+              + "và chỉ chứa chữ thường, số, "
+              + "dấu gạch dưới hoặc gạch ngang");
     }
 
-    @Override
-    public ServiceAvailabilityView execute(CheckServiceAvailabilityQuery query) {
-        Objects.requireNonNull(query, "query");
+    UUID environmentId = environments.resolve(query.environment());
 
-        String serviceId = query.serviceId().trim().toLowerCase();
+    boolean exists = services.existsByEnvironmentAndServiceId(environmentId, serviceId);
 
-        if (!SERVICE_ID_PATTERN.matcher(serviceId).matches()) {
-            throw BusinessException.of(ErrorCode.VALIDATION_ERROR,
-                    "Service ID phải có từ 3 đến 64 ký tự " + "và chỉ chứa chữ thường, số, " + "dấu gạch dưới hoặc gạch ngang");
-        }
-
-        UUID environmentId = environments.resolve(query.environment());
-
-        boolean exists = services.existsByEnvironmentAndServiceId(environmentId, serviceId);
-
-        return exists ? ServiceAvailabilityView.alreadyExists(serviceId) : ServiceAvailabilityView.available(serviceId);
-    }
+    return exists
+        ? ServiceAvailabilityView.alreadyExists(serviceId)
+        : ServiceAvailabilityView.available(serviceId);
+  }
 }

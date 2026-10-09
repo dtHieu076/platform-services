@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 @RequiredArgsConstructor
-public final class ValidateBpmnHandler implements ValidateBpmnUseCase {
+public class ValidateBpmnHandler implements ValidateBpmnUseCase {
 
   private final BpmnValidatorPort validator;
   private final BpmnParserPort parser;

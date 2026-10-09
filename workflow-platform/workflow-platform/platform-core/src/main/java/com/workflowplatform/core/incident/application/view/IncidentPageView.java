@@ -1,3 +1,6 @@
 package com.workflowplatform.core.incident.application.view;
 
-public record IncidentPageView(java.util.List<IncidentListItemView> items, long totalItems, int page, int pageSize) {}
+import java.util.List;
+
+public record IncidentPageView(
+    List<IncidentListItemView> items, long totalItems, int page, int pageSize) {}

@@ -1,3 +1,8 @@
 package com.workflowplatform.core.backgroundjob.infrastructure.worker;
 
-public interface BackgroundJobWorker { void poll(); }
+import org.springframework.stereotype.Component;
+
+@Component
+public interface BackgroundJobWorker {
+  void poll();
+}

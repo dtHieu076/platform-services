@@ -8,30 +8,26 @@ import com.workflowplatform.core.job.application.port.out.JobScopeAuthorizationP
 import com.workflowplatform.core.job.application.query.LookupJobsQuery;
 import com.workflowplatform.core.job.application.view.JobLookupView;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class LookupJobsHandler implements LookupJobsUseCase {
-    private final JobEnvironmentPort environments;
-    private final CurrentJobViewerPort currentViewer;
-    private final JobScopeAuthorizationPort authorization;
-    private final JobQueryPort jobs;
+@Service
+@Transactional(readOnly = true)
+@RequiredArgsConstructor
+public class LookupJobsHandler implements LookupJobsUseCase {
 
-    public LookupJobsHandler(
-        JobEnvironmentPort environments,
-        CurrentJobViewerPort currentViewer,
-        JobScopeAuthorizationPort authorization,
-        JobQueryPort jobs) {
-        this.environments = environments;
-        this.currentViewer = currentViewer;
-        this.authorization = authorization;
-        this.jobs = jobs;
-    }
+  private final JobEnvironmentPort environments;
+  private final CurrentJobViewerPort currentViewer;
+  private final JobScopeAuthorizationPort authorization;
+  private final JobQueryPort jobs;
 
-    @Override
-    public List<JobLookupView> execute(LookupJobsQuery query) {
-        var environmentId = environments.resolve(query.environment());
-        var platformAdmin = currentViewer.platformAdmin();
-        var scopedTeamIds = currentViewer.scopedTeamIds();
-        authorization.requireReadableJobScope(platformAdmin, scopedTeamIds);
-        return jobs.lookup(environmentId, query, platformAdmin, scopedTeamIds);
-    }
+  @Override
+  public List<JobLookupView> execute(LookupJobsQuery query) {
+    var environmentId = environments.resolve(query.environment());
+    var platformAdmin = currentViewer.platformAdmin();
+    var scopedTeamIds = currentViewer.scopedTeamIds();
+    authorization.requireReadableJobScope(platformAdmin, scopedTeamIds);
+    return jobs.lookup(environmentId, query, platformAdmin, scopedTeamIds);
+  }
 }

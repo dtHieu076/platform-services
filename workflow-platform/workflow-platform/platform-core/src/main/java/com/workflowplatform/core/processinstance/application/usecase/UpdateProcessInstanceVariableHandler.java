@@ -8,7 +8,7 @@ import com.workflowplatform.core.processinstance.application.view.VariableOverri
 import com.workflowplatform.core.processinstance.domain.policy.VariableOverridePolicy;
 import com.workflowplatform.core.processinstance.domain.valueobject.TimelineEventSource;
 import com.workflowplatform.core.processinstance.domain.valueobject.TimelineEventType;
-import com.workflowplatform.core.shared.application.port.out.ClockPort;
+import java.time.Clock;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -17,13 +17,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class UpdateProcessInstanceVariableHandler
-    implements UpdateProcessInstanceVariableUseCase {
+public class UpdateProcessInstanceVariableHandler implements UpdateProcessInstanceVariableUseCase {
   private final ProcessInstanceRepositoryPort repo;
   private final ZeebeProcessInstanceCommandPort zeebe;
   private final AuditLogPort audit;
   private final VariableOverridePolicy policy;
-  private final ClockPort clock;
+  private final Clock clock;
   private final ProcessInstanceTimelineAppendPort timeline;
 
   public VariableOverrideView execute(UpdateProcessInstanceVariableCommand input) {
@@ -51,7 +50,7 @@ public class UpdateProcessInstanceVariableHandler
         AppendTimelineEventCommand.builder()
             .processInstanceId(instance.id().value())
             .environmentId(input.environmentId())
-            .occurredAt(clock.now())
+            .occurredAt(clock.instant())
             .eventType(TimelineEventType.VARIABLE_OVERRIDDEN)
             .source(TimelineEventSource.CORE)
             .actorId(input.actorId())
@@ -60,6 +59,6 @@ public class UpdateProcessInstanceVariableHandler
             .metadata(Map.of("reason", input.reason() == null ? "" : input.reason()))
             .build());
 
-    return new VariableOverrideView(input.variableName(), input.newValue(), clock.now());
+    return new VariableOverrideView(input.variableName(), input.newValue(), clock.instant());
   }
 }

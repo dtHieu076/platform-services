@@ -6,6 +6,8 @@ import java.util.UUID;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface ServiceHealthCheckSpringDataRepository extends JpaRepository<ServiceHealthCheckJpaEntity, UUID> {
-    List<ServiceHealthCheckJpaEntity> findByServiceIdOrderByCheckedAtDesc(UUID serviceId, Pageable pageable);
+public interface ServiceHealthCheckSpringDataRepository
+    extends JpaRepository<ServiceHealthCheckJpaEntity, UUID> {
+  List<ServiceHealthCheckJpaEntity> findByServiceIdOrderByCheckedAtDesc(
+      UUID serviceId, Pageable pageable);
 }

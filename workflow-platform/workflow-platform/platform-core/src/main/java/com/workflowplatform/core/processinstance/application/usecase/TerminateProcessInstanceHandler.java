@@ -9,7 +9,7 @@ import com.workflowplatform.core.processinstance.application.view.ProcessInstanc
 import com.workflowplatform.core.processinstance.domain.policy.TerminateProcessInstancePolicy;
 import com.workflowplatform.core.processinstance.domain.valueobject.TimelineEventSource;
 import com.workflowplatform.core.processinstance.domain.valueobject.TimelineEventType;
-import com.workflowplatform.core.shared.application.port.out.ClockPort;
+import java.time.Clock;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -24,7 +24,7 @@ public class TerminateProcessInstanceHandler implements TerminateProcessInstance
   private final AuditLogPort audit;
   private final TerminateProcessInstancePolicy policy;
   private final ProcessInstanceViewMapper mapper;
-  private final ClockPort clock;
+  private final Clock clock;
   private final ProcessInstanceTimelineAppendPort timeline;
 
   public ProcessInstanceView execute(TerminateProcessInstanceCommand input) {
@@ -35,7 +35,7 @@ public class TerminateProcessInstanceHandler implements TerminateProcessInstance
 
     zeebe.cancel(current.zeebeProcessInstanceKey().value());
 
-    var saved = repo.save(current.terminate(input.reason(), clock.now()));
+    var saved = repo.save(current.terminate(input.reason(), clock.instant()));
 
     audit.record(
         input.environmentId(),
@@ -49,7 +49,7 @@ public class TerminateProcessInstanceHandler implements TerminateProcessInstance
         AppendTimelineEventCommand.builder()
             .processInstanceId(saved.id().value())
             .environmentId(input.environmentId())
-            .occurredAt(clock.now())
+            .occurredAt(clock.instant())
             .eventType(TimelineEventType.INSTANCE_TERMINATED)
             .source(TimelineEventSource.CORE)
             .actorId(input.actorId())

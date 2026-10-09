@@ -2,16 +2,18 @@ package com.workflowplatform.core.integration.application.mapper;
 
 import com.workflowplatform.core.integration.application.view.ServiceHealthCheckView;
 import com.workflowplatform.core.integration.domain.model.ServiceHealthCheck;
+import org.springframework.stereotype.Component;
 
+@Component
 public final class ServiceHealthCheckViewMapper {
-    public ServiceHealthCheckView toView(ServiceHealthCheck healthCheck) {
-        return new ServiceHealthCheckView(
-                healthCheck.id(),
-                healthCheck.serviceId(),
-                healthCheck.status().dbValue(),
-                healthCheck.message(),
-                healthCheck.latencyMs(),
-                healthCheck.metadata(),
-                healthCheck.checkedAt());
-    }
+  public ServiceHealthCheckView toView(ServiceHealthCheck healthCheck) {
+    return new ServiceHealthCheckView(
+        healthCheck.id(),
+        healthCheck.serviceId(),
+        healthCheck.status().dbValue(),
+        healthCheck.message(),
+        healthCheck.latencyMs(),
+        healthCheck.metadata(),
+        healthCheck.checkedAt());
+  }
 }

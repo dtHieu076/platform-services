@@ -7,30 +7,29 @@ import com.workflowplatform.core.systemconfig.infrastructure.persistence.reposit
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Repository;
 
+@Repository
+@RequiredArgsConstructor
 public final class JpaEnvironmentRepositoryAdapter implements EnvironmentRepository {
 
-    private final EnvironmentSpringDataRepository repository;
-    private final EnvironmentJpaMapper mapper;
+  private final EnvironmentSpringDataRepository repository;
+  private final EnvironmentJpaMapper mapper;
 
-    public JpaEnvironmentRepositoryAdapter(EnvironmentSpringDataRepository repository, EnvironmentJpaMapper mapper) {
-        this.repository = repository;
-        this.mapper = mapper;
-    }
+  public Optional<Environment> findByName(String name) {
+    return repository.findByName(name).map(mapper::toDomain);
+  }
 
-    public Optional<Environment> findByName(String name) {
-        return repository.findByName(name).map(mapper::toDomain);
-    }
+  public Optional<Environment> findById(UUID id) {
+    return repository.findById(id).map(mapper::toDomain);
+  }
 
-    public Optional<Environment> findById(UUID id) {
-        return repository.findById(id).map(mapper::toDomain);
-    }
+  public List<Environment> findAll() {
+    return repository.findAll().stream().map(mapper::toDomain).toList();
+  }
 
-    public List<Environment> findAll() {
-        return repository.findAll().stream().map(mapper::toDomain).toList();
-    }
-
-    public Environment save(Environment environment) {
-        return mapper.toDomain(repository.save(mapper.toEntity(environment)));
-    }
+  public Environment save(Environment environment) {
+    return mapper.toDomain(repository.save(mapper.toEntity(environment)));
+  }
 }

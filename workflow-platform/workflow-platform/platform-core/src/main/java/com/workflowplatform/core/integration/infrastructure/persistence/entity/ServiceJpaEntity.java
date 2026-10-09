@@ -4,65 +4,77 @@ import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
-import lombok.Getter;
-import lombok.Setter;
+import lombok.*;
 
+@Entity
+@Table(
+    name = "services",
+    uniqueConstraints =
+        @UniqueConstraint(
+            name = "uk_services_env_name",
+            columnNames = {"environment_id", "name"}),
+    indexes = {
+      @Index(name = "idx_services_env_status", columnList = "environment_id,status"),
+      @Index(name = "idx_services_owner_team", columnList = "owner_team_id"),
+      @Index(name = "idx_services_deleted_at", columnList = "deleted_at")
+    })
 @Getter
 @Setter
-@Entity
-@Table(name = "services", uniqueConstraints = @UniqueConstraint(columnNames = {"environment_id", "name"}))
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class ServiceJpaEntity {
-    @Id
-    private UUID id;
 
-    @Column(name = "environment_id", nullable = false)
-    private UUID environmentId;
+  @Id private UUID id;
 
-    @Column(name = "name", nullable = false)
-    private String name;
+  @Column(name = "environment_id", nullable = false)
+  private UUID environmentId;
 
-    @Column(name = "display_name", nullable = false)
-    private String displayName;
+  @Column(name = "name", nullable = false)
+  private String name;
 
-    @Column(name = "description", columnDefinition = "TEXT")
-    private String description;
+  @Column(name = "display_name", nullable = false)
+  private String displayName;
 
-    @Column(name = "owner_team_id")
-    private UUID ownerTeamId;
+  @Column(name = "description", columnDefinition = "TEXT")
+  private String description;
 
-    @Column(name = "status", nullable = false, length = 50)
-    private String status;
+  @Column(name = "owner_team_id")
+  private UUID ownerTeamId;
 
-    @Column(name = "communication_mode", nullable = false, length = 50)
-    private String communicationMode;
+  @Column(name = "status", nullable = false, length = 50)
+  private String status;
 
-    @Column(name = "kafka_command_topic")
-    private String kafkaCommandTopic;
+  @Column(name = "communication_mode", nullable = false, length = 50)
+  private String communicationMode;
 
-    @Column(name = "kafka_result_topic")
-    private String kafkaResultTopic;
+  @Column(name = "kafka_command_topic")
+  private String kafkaCommandTopic;
 
-    @Column(name = "max_concurrent_tasks")
-    private Integer maxConcurrentTasks;
+  @Column(name = "kafka_result_topic")
+  private String kafkaResultTopic;
 
-    @Column(name = "max_tasks_per_second", precision = 10, scale = 2)
-    private BigDecimal maxTasksPerSecond;
+  @Column(name = "max_concurrent_tasks")
+  private Integer maxConcurrentTasks;
 
-    @Column(name = "last_heartbeat_at")
-    private Instant lastHeartbeatAt;
+  @Column(name = "max_tasks_per_second", precision = 10, scale = 2)
+  private BigDecimal maxTasksPerSecond;
 
-    @Column(name = "connection_status", nullable = false, length = 50)
-    private String connectionStatus;
+  @Column(name = "last_heartbeat_at")
+  private Instant lastHeartbeatAt;
 
-    @Column(name = "created_by")
-    private UUID createdBy;
+  @Column(name = "connection_status", nullable = false, length = 50)
+  private String connectionStatus;
 
-    @Column(name = "deleted_at")
-    private Instant deletedAt;
+  @Column(name = "created_by")
+  private UUID createdBy;
 
-    @Column(name = "created_at", nullable = false)
-    private Instant createdAt;
+  @Column(name = "deleted_at")
+  private Instant deletedAt;
 
-    @Column(name = "updated_at", nullable = false)
-    private Instant updatedAt;
+  @Column(name = "created_at", nullable = false, updatable = false)
+  private Instant createdAt;
+
+  @Column(name = "updated_at", nullable = false)
+  private Instant updatedAt;
 }

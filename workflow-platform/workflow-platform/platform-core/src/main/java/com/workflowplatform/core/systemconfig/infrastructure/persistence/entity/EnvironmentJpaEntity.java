@@ -12,12 +12,15 @@ import lombok.Setter;
 @Entity
 @Table(name = "environments")
 public class EnvironmentJpaEntity extends BaseEntity {
-    @Column(name = "name", nullable = false, unique = true, length = 100)
-    private String name;
-    @Column(name = "display_name", nullable = false)
-    private String displayName;
-    @Column(name = "description", columnDefinition = "TEXT")
-    private String description;
-    @Column(name = "is_production", nullable = false)
-    private boolean production;
+  @Column(name = "name", nullable = false, unique = true, length = 100)
+  private String name;
+
+  @Column(name = "display_name", nullable = false)
+  private String displayName;
+
+  @Column(name = "description", columnDefinition = "TEXT")
+  private String description;
+
+  @Column(name = "is_production", nullable = false)
+  private boolean production;
 }

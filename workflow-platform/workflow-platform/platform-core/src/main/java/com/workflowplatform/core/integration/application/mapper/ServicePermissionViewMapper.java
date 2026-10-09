@@ -4,7 +4,9 @@ import com.workflowplatform.core.integration.application.view.ServiceProcessPerm
 import com.workflowplatform.core.integration.application.view.ServiceTopicPermissionView;
 import com.workflowplatform.core.integration.domain.model.ServiceProcessPermission;
 import com.workflowplatform.core.integration.domain.model.ServiceTopicPermission;
+import org.springframework.stereotype.Component;
 
+@Component
 public final class ServicePermissionViewMapper {
 
   public ServiceProcessPermissionView toView(ServiceProcessPermission permission) {

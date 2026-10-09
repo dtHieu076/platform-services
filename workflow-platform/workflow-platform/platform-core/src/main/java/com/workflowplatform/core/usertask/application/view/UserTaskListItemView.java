@@ -23,8 +23,8 @@ public record UserTaskListItemView(
     Instant completedAt,
     Instant createdAt) {
 
-    public UserTaskListItemView {
-        candidateGroups = candidateGroups == null ? List.of() : List.copyOf(candidateGroups);
-        candidateUsers = candidateUsers == null ? List.of() : List.copyOf(candidateUsers);
-    }
+  public UserTaskListItemView {
+    candidateGroups = candidateGroups == null ? List.of() : List.copyOf(candidateGroups);
+    candidateUsers = candidateUsers == null ? List.of() : List.copyOf(candidateUsers);
+  }
 }

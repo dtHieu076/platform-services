@@ -1,3 +1,6 @@
 package com.workflowplatform.core.incident.application.command;
 
-public record ResolveIncidentCommand(java.util.UUID environmentId, java.util.UUID incidentId, String resolutionNote, java.util.UUID actorId) {}
+import java.util.UUID;
+
+public record ResolveIncidentCommand(
+    UUID environmentId, UUID incidentId, String resolutionNote, UUID actorId) {}

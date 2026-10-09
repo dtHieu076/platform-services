@@ -17,56 +17,96 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Repository;
 
+@Repository
+@RequiredArgsConstructor
 public final class JpaTopicQueryAdapter implements TopicQueryPort {
-    private final TopicSpringDataRepository topics;
-    private final TopicConfigSpringDataRepository configs;
-    private final TopicJpaMapper topicMapper;
-    private final TopicConfigJpaMapper configMapper;
-    private final TopicViewMapper viewMapper;
+  private final TopicSpringDataRepository topics;
+  private final TopicConfigSpringDataRepository configs;
+  private final TopicJpaMapper topicMapper;
+  private final TopicConfigJpaMapper configMapper;
+  private final TopicViewMapper viewMapper;
 
-    public JpaTopicQueryAdapter(TopicSpringDataRepository topics, TopicConfigSpringDataRepository configs, TopicJpaMapper topicMapper, TopicConfigJpaMapper configMapper, TopicViewMapper viewMapper) {
-        this.topics = topics;
-        this.configs = configs;
-        this.topicMapper = topicMapper;
-        this.configMapper = configMapper;
-        this.viewMapper = viewMapper;
-    }
-
-    @Override
-    public TopicPageView list(UUID environmentId, ListTopicsQuery query, boolean platformAdmin, Set<UUID> scopedTeamIds) {
-        var page = topics.findAll(TopicJpaSpecification.list(environmentId, query), PageRequest.of(safePage(query.page()) - 1, safeSize(query.pageSize()), sort(query.sortBy(), query.sortDir())));
-        var items = page.getContent().stream()
-            .map(topic -> topicMapper.toDomain(topic, configs.findByTopicId(topic.getId()).map(configMapper::toDomain).orElse(null)))
+  @Override
+  public TopicPageView list(
+      UUID environmentId, ListTopicsQuery query, boolean platformAdmin, Set<UUID> scopedTeamIds) {
+    var page =
+        topics.findAll(
+            TopicJpaSpecification.list(environmentId, query),
+            PageRequest.of(
+                safePage(query.page()) - 1,
+                safeSize(query.pageSize()),
+                sort(query.sortBy(), query.sortDir())));
+    var items =
+        page.getContent().stream()
+            .map(
+                topic ->
+                    topicMapper.toDomain(
+                        topic,
+                        configs
+                            .findByTopicId(topic.getId())
+                            .map(configMapper::toDomain)
+                            .orElse(null)))
             .map(viewMapper::toListItem)
             .toList();
-        return new TopicPageView(items, page.getTotalElements(), safePage(query.page()), safeSize(query.pageSize()));
-    }
+    return new TopicPageView(
+        items, page.getTotalElements(), safePage(query.page()), safeSize(query.pageSize()));
+  }
 
-    @Override
-    public Optional<TopicDetailView> getById(UUID environmentId, GetTopicByIdQuery query, boolean platformAdmin, Set<UUID> scopedTeamIds) {
-        return topics.findByIdAndEnvironmentId(query.topicId(), environmentId)
-            .map(topic -> topicMapper.toDomain(topic, configs.findByTopicId(topic.getId()).map(configMapper::toDomain).orElse(null)))
-            .map(viewMapper::toDetail);
-    }
+  @Override
+  public Optional<TopicDetailView> getById(
+      UUID environmentId, GetTopicByIdQuery query, boolean platformAdmin, Set<UUID> scopedTeamIds) {
+    return topics
+        .findByIdAndEnvironmentId(query.topicId(), environmentId)
+        .map(
+            topic ->
+                topicMapper.toDomain(
+                    topic,
+                    configs.findByTopicId(topic.getId()).map(configMapper::toDomain).orElse(null)))
+        .map(viewMapper::toDetail);
+  }
 
-    @Override
-    public List<TopicLookupView> lookup(UUID environmentId, LookupTopicsQuery query, boolean platformAdmin, Set<UUID> scopedTeamIds) {
-        var listQuery = new ListTopicsQuery(query.environment(), 1, query.limit() <= 0 ? 20 : Math.min(query.limit(), 50), query.keyword(), "active", "name", "asc");
-        return topics.findAll(TopicJpaSpecification.list(environmentId, listQuery), PageRequest.of(0, listQuery.pageSize(), Sort.by(Sort.Direction.ASC, "name")))
-            .stream()
-            .map(topic -> topicMapper.toDomain(topic, configs.findByTopicId(topic.getId()).map(configMapper::toDomain).orElse(null)))
-            .map(viewMapper::toLookup)
-            .toList();
-    }
+  @Override
+  public List<TopicLookupView> lookup(
+      UUID environmentId, LookupTopicsQuery query, boolean platformAdmin, Set<UUID> scopedTeamIds) {
+    var listQuery =
+        new ListTopicsQuery(
+            query.environment(),
+            1,
+            query.limit() <= 0 ? 20 : Math.min(query.limit(), 50),
+            query.keyword(),
+            "active",
+            "name",
+            "asc");
+    return topics
+        .findAll(
+            TopicJpaSpecification.list(environmentId, listQuery),
+            PageRequest.of(0, listQuery.pageSize(), Sort.by(Sort.Direction.ASC, "name")))
+        .stream()
+        .map(
+            topic ->
+                topicMapper.toDomain(
+                    topic,
+                    configs.findByTopicId(topic.getId()).map(configMapper::toDomain).orElse(null)))
+        .map(viewMapper::toLookup)
+        .toList();
+  }
 
-    private int safePage(int page) { return Math.max(1, page); }
-    private int safeSize(int size) { return size <= 0 ? 20 : Math.min(size, 100); }
-    private Sort sort(String sortBy, String sortDir) {
-        var property = sortBy == null || sortBy.isBlank() ? "name" : sortBy;
-        var direction = "desc".equalsIgnoreCase(sortDir) ? Sort.Direction.DESC : Sort.Direction.ASC;
-        return Sort.by(direction, property);
-    }
+  private int safePage(int page) {
+    return Math.max(1, page);
+  }
+
+  private int safeSize(int size) {
+    return size <= 0 ? 20 : Math.min(size, 100);
+  }
+
+  private Sort sort(String sortBy, String sortDir) {
+    var property = sortBy == null || sortBy.isBlank() ? "name" : sortBy;
+    var direction = "desc".equalsIgnoreCase(sortDir) ? Sort.Direction.DESC : Sort.Direction.ASC;
+    return Sort.by(direction, property);
+  }
 }

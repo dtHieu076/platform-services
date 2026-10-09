@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 @RequiredArgsConstructor
-public final class ArchiveProcessDefinitionHandler implements ArchiveProcessDefinitionUseCase {
+public class ArchiveProcessDefinitionHandler implements ArchiveProcessDefinitionUseCase {
 
   private final ProcessDefinitionRepositoryPort definitions;
   private final ProcessDefinitionVersionRepositoryPort versions;

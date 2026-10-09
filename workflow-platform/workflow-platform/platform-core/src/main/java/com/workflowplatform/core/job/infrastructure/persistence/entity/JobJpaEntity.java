@@ -1,22 +1,22 @@
 package com.workflowplatform.core.job.infrastructure.persistence.entity;
 
 import com.workflowplatform.core.platform.persistence.base.BaseEntity;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
-import lombok.Getter;
-import lombok.Setter;
+import lombok.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 @Getter
 @Setter
+@NoArgsConstructor
+@AllArgsConstructor
 @Entity
 @Table(name = "jobs")
 public class JobJpaEntity extends BaseEntity {
+
   @Column(name = "environment_id")
   private UUID environmentId;
 
@@ -96,14 +96,7 @@ public class JobJpaEntity extends BaseEntity {
   @Column(name = "position", nullable = false)
   private long position;
 
-  public long getPosition() {
-    return position;
-  }
-
-  public void setPosition(long position) {
-    this.position = position;
-  }
-
+  /** Helper domain: trả về elementId, fallback sang activityId nếu null. */
   public String effectiveElementId() {
     return elementId != null ? elementId : activityId;
   }

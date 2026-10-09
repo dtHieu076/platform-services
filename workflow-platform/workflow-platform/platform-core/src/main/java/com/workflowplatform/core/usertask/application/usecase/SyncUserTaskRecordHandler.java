@@ -19,24 +19,24 @@ import com.workflowplatform.core.usertask.domain.valueobject.UserTaskPriority;
 import com.workflowplatform.core.usertask.domain.valueobject.UserTaskState;
 import com.workflowplatform.core.usertask.domain.valueobject.ZeebeUserTaskKey;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class SyncUserTaskRecordHandler implements SyncUserTaskRecordUseCase {
-    private final UserTaskEnvironmentPort environments;
-    private final UserTaskRepositoryPort repository;
-    private final UserTaskAuditPort audit;
-    private final UserTaskDetailViewMapper mapper;
+@Service
+@Transactional
+@RequiredArgsConstructor
+public class SyncUserTaskRecordHandler implements SyncUserTaskRecordUseCase {
+  private final UserTaskEnvironmentPort environments;
+  private final UserTaskRepositoryPort repository;
+  private final UserTaskAuditPort audit;
+  private final UserTaskDetailViewMapper mapper;
 
-    public SyncUserTaskRecordHandler(UserTaskEnvironmentPort environments, UserTaskRepositoryPort repository, UserTaskAuditPort audit, UserTaskDetailViewMapper mapper) {
-        this.environments = environments;
-        this.repository = repository;
-        this.audit = audit;
-        this.mapper = mapper;
-    }
-
-    @Override
-    public UserTaskDetailView execute(SyncUserTaskRecordCommand command) {
-        UUID environmentId = environments.resolve(command.environment());
-        var task = new UserTask(
+  @Override
+  public UserTaskDetailView execute(SyncUserTaskRecordCommand command) {
+    UUID environmentId = environments.resolve(command.environment());
+    var task =
+        new UserTask(
             environmentId,
             UserTaskId.of(command.id()),
             ZeebeUserTaskKey.of(command.zeebeUserTaskKey()),
@@ -56,8 +56,8 @@ public final class SyncUserTaskRecordHandler implements SyncUserTaskRecordUseCas
             command.claimedAt(),
             command.completedAt(),
             command.createdAt());
-        var saved = repository.save(task);
-        audit.recordSynced(environmentId, saved);
-        return mapper.toDetail(saved);
-    }
+    var saved = repository.save(task);
+    audit.recordSynced(environmentId, saved);
+    return mapper.toDetail(saved);
+  }
 }

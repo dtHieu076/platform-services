@@ -11,7 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
-public final class MigratePreflightHandler implements MigratePreflightUseCase {
+public class MigratePreflightHandler implements MigratePreflightUseCase {
   public MigrationPreflightView execute(MigratePreflightQuery input) {
     return new MigrationPreflightView(true, List.of(), List.of());
   }

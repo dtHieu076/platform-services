@@ -14,26 +14,19 @@ import com.workflowplatform.core.integration.domain.policy.ServiceCredentialPoli
 import com.workflowplatform.core.integration.domain.valueobject.ServiceStatus;
 import com.workflowplatform.core.shared.application.error.BusinessException;
 import com.workflowplatform.core.shared.application.error.ErrorCode;
-import java.time.Clock;
+import com.workflowplatform.core.shared.application.port.out.ClockPort;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.transaction.annotation.Transactional;
 
-/**
- * UC-SM-02: Cấp credential cho Service vệ tinh (api_key).
- *
- * <p>Trách nhiệm:
- *
- * <ul>
- *   <li>Xác thực Service tồn tại và chưa soft-delete.
- *   <li>Sinh secret mới qua Secret Store capability.
- *   <li>Lưu metadata credential trỏ tới secret reference.
- *   <li>Chuyển Service từ inactive sang active khi đây là credential hoạt động đầu tiên.
- * </ul>
- */
-public final class GenerateServiceCredentialHandler implements GenerateServiceCredentialUseCase {
+@org.springframework.stereotype.Service
+@Transactional
+@RequiredArgsConstructor
+public class GenerateServiceCredentialHandler implements GenerateServiceCredentialUseCase {
 
   private static final int DEFAULT_EXPIRES_IN_DAYS = 90;
   private static final int MAX_EXPIRES_IN_DAYS = 3650;
@@ -47,30 +40,13 @@ public final class GenerateServiceCredentialHandler implements GenerateServiceCr
   private final ApiKeyHashPort apiKeys;
   private final SecretStorePort secretStore;
   private final ServiceCredentialPolicy policy;
-  private final Clock clock;
-
-  public GenerateServiceCredentialHandler(
-      ServiceRepositoryPort services,
-      ServiceCredentialRepositoryPort credentials,
-      EnvironmentResolverPort environments,
-      ApiKeyHashPort apiKeys,
-      SecretStorePort secretStore,
-      ServiceCredentialPolicy policy,
-      Clock clock) {
-    this.services = Objects.requireNonNull(services, "services");
-    this.credentials = Objects.requireNonNull(credentials, "credentials");
-    this.environments = Objects.requireNonNull(environments, "environments");
-    this.apiKeys = Objects.requireNonNull(apiKeys, "apiKeys");
-    this.secretStore = Objects.requireNonNull(secretStore, "secretStore");
-    this.policy = Objects.requireNonNull(policy, "policy");
-    this.clock = Objects.requireNonNull(clock, "clock");
-  }
+  private final ClockPort clock;
 
   @Override
   public CredentialCreatedView execute(GenerateServiceCredentialCommand command) {
     Objects.requireNonNull(command, "command");
 
-    Instant now = clock.instant();
+    Instant now = clock.now();
     UUID environmentId = environments.resolve(command.environment());
 
     // 1. Tải Service mục tiêu — chặn nếu không tồn tại hoặc đã soft-delete.

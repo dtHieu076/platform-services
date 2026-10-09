@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 @RequiredArgsConstructor
-public final class SuspendProcessDefinitionHandler implements SuspendProcessDefinitionUseCase {
+public class SuspendProcessDefinitionHandler implements SuspendProcessDefinitionUseCase {
 
   private final ProcessDefinitionRepositoryPort definitions;
   private final ProcessDefinitionVersionRepositoryPort versions;

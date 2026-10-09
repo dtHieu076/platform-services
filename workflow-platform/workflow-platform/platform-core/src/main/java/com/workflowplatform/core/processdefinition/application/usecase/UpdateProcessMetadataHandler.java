@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 @RequiredArgsConstructor
-public final class UpdateProcessMetadataHandler implements UpdateProcessMetadataUseCase {
+public class UpdateProcessMetadataHandler implements UpdateProcessMetadataUseCase {
 
   private final ProcessDefinitionRepositoryPort definitions;
   private final ProcessTagRepositoryPort tags;

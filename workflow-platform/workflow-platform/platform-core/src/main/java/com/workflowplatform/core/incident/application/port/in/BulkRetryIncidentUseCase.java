@@ -4,5 +4,5 @@ import com.workflowplatform.core.incident.application.command.BulkRetryIncidentC
 import com.workflowplatform.core.incident.application.view.BulkRetryIncidentView;
 
 public interface BulkRetryIncidentUseCase {
-    BulkRetryIncidentView execute(BulkRetryIncidentCommand input);
+  BulkRetryIncidentView execute(BulkRetryIncidentCommand input);
 }

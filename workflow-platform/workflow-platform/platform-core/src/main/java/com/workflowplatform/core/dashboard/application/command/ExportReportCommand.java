@@ -10,5 +10,4 @@ public record ExportReportCommand(
     Instant to,
     String format,
     UUID processDefinitionId,
-    UUID actorId) {
-}
+    UUID actorId) {}

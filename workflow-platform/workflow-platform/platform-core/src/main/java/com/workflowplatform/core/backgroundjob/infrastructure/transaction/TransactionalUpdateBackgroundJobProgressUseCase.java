@@ -1,8 +1,0 @@
-package com.workflowplatform.core.backgroundjob.infrastructure.transaction;
-
-import com.workflowplatform.core.backgroundjob.application.command.UpdateBackgroundJobProgressCommand;
-import com.workflowplatform.core.backgroundjob.application.port.in.UpdateBackgroundJobProgressUseCase;
-import com.workflowplatform.core.backgroundjob.application.result.BackgroundJobDetails;
-import org.springframework.transaction.annotation.Transactional;
-
-public class TransactionalUpdateBackgroundJobProgressUseCase implements UpdateBackgroundJobProgressUseCase { private final UpdateBackgroundJobProgressUseCase delegate; public TransactionalUpdateBackgroundJobProgressUseCase(UpdateBackgroundJobProgressUseCase delegate){this.delegate=delegate;} @Transactional public BackgroundJobDetails execute(UpdateBackgroundJobProgressCommand input){return delegate.execute(input);} }

@@ -4,9 +4,6 @@ import com.workflowplatform.core.integration.application.command.GenerateService
 import com.workflowplatform.core.integration.application.command.RegisterServiceCommand;
 import com.workflowplatform.core.integration.application.command.UpdateServiceCommand;
 import com.workflowplatform.core.integration.application.query.ListServicesQuery;
-import com.workflowplatform.core.integration.application.view.CredentialCreatedView;
-import com.workflowplatform.core.integration.application.view.ServiceAvailabilityView;
-import com.workflowplatform.core.integration.application.view.ServiceDetailView;
 import com.workflowplatform.core.integration.application.view.ServiceListItemView;
 import com.workflowplatform.core.integration.application.view.ServicePageView;
 import com.workflowplatform.core.integration.application.view.ServiceView;
@@ -14,24 +11,16 @@ import com.workflowplatform.core.integration.interfaces.rest.request.GenerateSer
 import com.workflowplatform.core.integration.interfaces.rest.request.ListServicesRequest;
 import com.workflowplatform.core.integration.interfaces.rest.request.RegisterServiceRequest;
 import com.workflowplatform.core.integration.interfaces.rest.request.UpdateServiceRequest;
-import com.workflowplatform.core.integration.interfaces.rest.response.CredentialCreatedResponse;
-import com.workflowplatform.core.integration.interfaces.rest.response.OrphanServiceTopicPermissionResponse;
-import com.workflowplatform.core.integration.interfaces.rest.response.ServiceAvailabilityResponse;
-import com.workflowplatform.core.integration.interfaces.rest.response.ServiceCredentialResponse;
-import com.workflowplatform.core.integration.interfaces.rest.response.ServiceDetailResponse;
-import com.workflowplatform.core.integration.interfaces.rest.response.ServiceHealthCheckResponse;
-import com.workflowplatform.core.integration.interfaces.rest.response.ServiceListItemResponse;
-import com.workflowplatform.core.integration.interfaces.rest.response.ServiceProcessParticipationResponse;
 import com.workflowplatform.core.integration.interfaces.rest.response.ServiceResponse;
-import com.workflowplatform.core.integration.interfaces.rest.response.ServiceTaskReferenceResponse;
-import com.workflowplatform.core.integration.interfaces.rest.response.ServiceTopicParticipationResponse;
 import com.workflowplatform.core.shared.application.error.BusinessException;
 import com.workflowplatform.core.shared.application.error.ErrorCode;
 import com.workflowplatform.core.shared.interfaces.rest.response.PageResponse;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.stereotype.Component;
 
+@Component
 public final class ServiceRestMapper {
 
   private static final int DEFAULT_PAGE = 1;
@@ -43,6 +32,10 @@ public final class ServiceRestMapper {
 
   private static final Set<String> ALLOWED_CONNECTION_STATUSES =
       Set.of("online", "offline", "unknown");
+
+  /* ============================================================
+   *  REQUEST → COMMAND / QUERY
+   * ============================================================ */
 
   public RegisterServiceCommand toCommand(
       String environment,
@@ -94,20 +87,6 @@ public final class ServiceRestMapper {
         actorId);
   }
 
-  public CredentialCreatedResponse toResponse(CredentialCreatedView view) {
-    return new CredentialCreatedResponse(
-        view.credentialId(),
-        view.serviceId(),
-        view.credentialType(),
-        view.secret(),
-        view.apiKeyPrefix(),
-        view.issuedAt(),
-        view.expiresAt(),
-        view.credentialStatus(),
-        view.serviceLifecycleStatus(),
-        view.warning());
-  }
-
   public ListServicesQuery toQuery(UUID environmentId, ListServicesRequest request) {
     ListServicesRequest safeRequest =
         request == null ? new ListServicesRequest(null, null, null, null, null, null) : request;
@@ -146,6 +125,13 @@ public final class ServiceRestMapper {
         environmentId, page, pageSize, search, safeRequest.ownerTeamId(), status, connectionStatus);
   }
 
+  /* ============================================================
+   *  VIEW → RESPONSE
+   *
+   *  Chỉ còn duy nhất ServiceView → ServiceResponse giữ lại
+   *  (outlier: transportConfiguration + loadLimits lồng nhau).
+   * ============================================================ */
+
   public ServiceResponse toResponse(ServiceView view) {
     if (view == null) {
       return null;
@@ -175,117 +161,21 @@ public final class ServiceRestMapper {
         view.updatedAt());
   }
 
-  public ServiceListItemResponse toResponse(ServiceListItemView view) {
-    if (view == null) {
-      return null;
-    }
+  /* ============================================================
+   *  PAGE — trả thẳng View
+   * ============================================================ */
 
-    return new ServiceListItemResponse(
-        view.id(),
-        view.serviceId(),
-        view.displayName(),
-        view.ownerTeamId(),
-        view.ownerTeamName(),
-        view.communicationMode(),
-        view.lifecycleStatus(),
-        view.lastHeartbeatAt(),
-        view.connectionStatus(),
-        view.activeWorkerCount());
-  }
-
-  public ServiceDetailResponse toResponse(ServiceDetailView view) {
-    if (view == null) {
-      return null;
-    }
-
-    return new ServiceDetailResponse(
-        toResponse(view.service()),
-        view.credentials().stream()
-            .map(
-                item ->
-                    new ServiceCredentialResponse(
-                        item.id(),
-                        item.serviceId(),
-                        item.label(),
-                        item.apiKeyPrefix(),
-                        item.issuedAt(),
-                        item.expiresAt(),
-                        item.revokedAt(),
-                        item.issuedBy()))
-            .toList(),
-        view.processParticipations().stream()
-            .map(
-                process ->
-                    new ServiceProcessParticipationResponse(
-                        process.processDefinitionId(),
-                        process.processKey(),
-                        process.processName(),
-                        process.processStatus(),
-                        process.ownerTeamId(),
-                        process.ownerTeamName(),
-                        process.latestVersion(),
-                        process.topics().stream()
-                            .map(
-                                topic ->
-                                    new ServiceTopicParticipationResponse(
-                                        topic.permissionId(),
-                                        topic.topicId(),
-                                        topic.topicName(),
-                                        topic.serviceTasks().stream()
-                                            .map(
-                                                task ->
-                                                    new ServiceTaskReferenceResponse(
-                                                        task.elementId(), task.elementName()))
-                                            .toList(),
-                                        topic.grantedAt(),
-                                        topic.grantedBy(),
-                                        topic.onlineWorkerCount()))
-                            .toList()))
-            .toList(),
-        view.orphanTopicPermissions().stream()
-            .map(
-                item ->
-                    new OrphanServiceTopicPermissionResponse(
-                        item.permissionId(),
-                        item.topicId(),
-                        item.topicName(),
-                        item.grantedAt(),
-                        item.grantedBy(),
-                        item.onlineWorkerCount()))
-            .toList(),
-        view.recentHealthChecks().stream()
-            .map(
-                item ->
-                    new ServiceHealthCheckResponse(
-                        item.id(),
-                        item.serviceId(),
-                        item.status(),
-                        item.message(),
-                        item.latencyMs(),
-                        item.metadata(),
-                        item.checkedAt()))
-            .toList());
-  }
-
-  public PageResponse<ServiceListItemResponse> toPageResponse(ServicePageView view) {
+  public PageResponse<ServiceListItemView> toPageResponse(ServicePageView view) {
     if (view == null) {
       throw BusinessException.of(ErrorCode.INTERNAL_ERROR, "Service page result must not be null");
     }
 
-    return PageResponse.of(
-        view.items().stream().map(this::toResponse).toList(),
-        view.page(),
-        view.pageSize(),
-        view.totalItems());
+    return PageResponse.of(view.items(), view.page(), view.pageSize(), view.totalItems());
   }
 
-  public ServiceAvailabilityResponse toResponse(ServiceAvailabilityView view) {
-    if (view == null) {
-      return null;
-    }
-
-    return new ServiceAvailabilityResponse(view.available(), view.serviceId(), view.reason());
-  }
+  /* ============================================================
+   *  HELPERS
+   * ============================================================ */
 
   private String normalize(String value) {
     return value == null || value.isBlank() ? null : value.trim();

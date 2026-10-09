@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class PreviewBulkTerminateProcessInstancesHandler
     implements PreviewBulkTerminateProcessInstancesUseCase {
+
   public BulkTerminatePreviewView execute(PreviewBulkTerminateProcessInstancesCommand input) {
     return new BulkTerminatePreviewView(0, false);
   }

@@ -12,12 +12,15 @@ import com.workflowplatform.core.processinstance.domain.valueobject.TimelineEven
 import com.workflowplatform.core.processinstance.infrastructure.persistence.repository.ProcessInstanceSpringDataRepository;
 import java.time.Instant;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+@Component
+@RequiredArgsConstructor
 public class IncidentZeebeExportAdapter implements ZeebeExportRecordHandler {
 
   private static final Logger LOG = LoggerFactory.getLogger(IncidentZeebeExportAdapter.class);
@@ -25,15 +28,6 @@ public class IncidentZeebeExportAdapter implements ZeebeExportRecordHandler {
   private final IncidentSpringDataRepository incidents;
   private final ProcessInstanceSpringDataRepository instances;
   private final ProcessInstanceTimelineAppendPort timeline;
-
-  public IncidentZeebeExportAdapter(
-      IncidentSpringDataRepository incidents,
-      ProcessInstanceSpringDataRepository instances,
-      ProcessInstanceTimelineAppendPort timeline) {
-    this.incidents = Objects.requireNonNull(incidents);
-    this.instances = Objects.requireNonNull(instances);
-    this.timeline = Objects.requireNonNull(timeline);
-  }
 
   @Override
   public String valueType() {

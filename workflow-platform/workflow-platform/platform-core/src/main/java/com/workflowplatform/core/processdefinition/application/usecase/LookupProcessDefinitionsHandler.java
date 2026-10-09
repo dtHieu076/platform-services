@@ -11,7 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
-public final class LookupProcessDefinitionsHandler implements LookupProcessDefinitionsUseCase {
+public class LookupProcessDefinitionsHandler implements LookupProcessDefinitionsUseCase {
   private final ProcessDefinitionQueryPort queries;
 
   public java.util.List<ProcessDefinitionLookupView> execute(LookupProcessDefinitionsQuery input) {

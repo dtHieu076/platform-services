@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 @RequiredArgsConstructor
-public final class ChangeProcessOwnerHandler implements ChangeProcessOwnerUseCase {
+public class ChangeProcessOwnerHandler implements ChangeProcessOwnerUseCase {
 
   private final ProcessDefinitionRepositoryPort definitions;
   private final TeamLookupPort teams;

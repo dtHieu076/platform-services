@@ -7,7 +7,6 @@ import com.workflowplatform.core.processinstance.application.command.StartProces
 import com.workflowplatform.core.processinstance.application.mapper.ProcessInstanceViewMapper;
 import com.workflowplatform.core.processinstance.application.port.in.StartProcessInstanceUseCase;
 import com.workflowplatform.core.processinstance.application.port.out.AuditLogPort;
-import com.workflowplatform.core.processinstance.application.port.out.CurrentActorPort;
 import com.workflowplatform.core.processinstance.application.port.out.ProcessDefinitionLookupPort;
 import com.workflowplatform.core.processinstance.application.port.out.ProcessInstanceRepositoryPort;
 import com.workflowplatform.core.processinstance.application.port.out.ProcessInstanceTimelineAppendPort;
@@ -20,15 +19,14 @@ import com.workflowplatform.core.processinstance.domain.valueobject.TimelineEven
 import com.workflowplatform.core.processinstance.domain.valueobject.TimelineEventType;
 import com.workflowplatform.core.shared.application.error.BusinessException;
 import com.workflowplatform.core.shared.application.error.ErrorCode;
+import com.workflowplatform.core.shared.application.security.ActorContextPort;
 import com.workflowplatform.core.shared.application.security.ActorPrincipal;
-
-import lombok.RequiredArgsConstructor;
-
 import java.time.Clock;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,7 +42,7 @@ public class StartProcessInstanceHandler implements StartProcessInstanceUseCase 
   private final ZeebeProcessInstanceCommandPort zeebe;
   private final ProcessInstanceRepositoryPort instances;
   private final AuditLogPort audit;
-  private final CurrentActorPort currentActor;
+  private final ActorContextPort actorContext;
   private final StartProcessInstancePolicy policy;
   private final ProcessInstanceViewMapper mapper;
   private final Clock clock;
@@ -56,7 +54,7 @@ public class StartProcessInstanceHandler implements StartProcessInstanceUseCase 
   public ProcessInstanceView execute(StartProcessInstanceCommand input) {
     Objects.requireNonNull(input, "input");
 
-    ActorPrincipal actor = currentActor.requireCurrentActor();
+    ActorPrincipal actor = actorContext.requireCurrentActor();
     if (actor.isSystem()) {
       throw BusinessException.of(
           ErrorCode.UNAUTHENTICATED, "Authenticated actor is required to start a process instance");

@@ -8,26 +8,27 @@ import com.workflowplatform.core.integration.application.port.out.ServiceTopicPe
 import com.workflowplatform.core.integration.application.view.ServiceTopicPermissionView;
 import com.workflowplatform.core.integration.domain.policy.ServicePermissionPolicy;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class ReplaceServiceTopicPermissionsHandler implements ReplaceServiceTopicPermissionsUseCase {
-    private final ServiceRepositoryPort services;
-    private final ServiceTopicPermissionRepositoryPort permissions;
-    private final EnvironmentResolverPort environments;
-    private final ServicePermissionPolicy policy;
+@Service
+@Transactional
+@RequiredArgsConstructor
+public class ReplaceServiceTopicPermissionsHandler
+    implements ReplaceServiceTopicPermissionsUseCase {
 
-    public ReplaceServiceTopicPermissionsHandler(ServiceRepositoryPort services, ServiceTopicPermissionRepositoryPort permissions, EnvironmentResolverPort environments, ServicePermissionPolicy policy) {
-        this.services = services;
-        this.permissions = permissions;
-        this.environments = environments;
-        this.policy = policy;
-    }
+  private final ServiceRepositoryPort services;
+  private final ServiceTopicPermissionRepositoryPort permissions;
+  private final EnvironmentResolverPort environments;
+  private final ServicePermissionPolicy policy;
 
-    @Override
-    public List<ServiceTopicPermissionView> execute(ReplaceServiceTopicPermissionsCommand command) {
-        var environmentId = environments.resolve(command.environment());
-        services.findByIdAndEnvironment(command.serviceId(), environmentId).orElseThrow();
-        policy.validateTopicPermissions(command.topicNames());
-        permissions.replace(command.serviceId(), command.topicNames(), command.actorId());
-        return permissions.list(command.serviceId());
-    }
+  @Override
+  public List<ServiceTopicPermissionView> execute(ReplaceServiceTopicPermissionsCommand command) {
+    var environmentId = environments.resolve(command.environment());
+    services.findByIdAndEnvironment(command.serviceId(), environmentId).orElseThrow();
+    policy.validateTopicPermissions(command.topicNames());
+    permissions.replace(command.serviceId(), command.topicNames(), command.actorId());
+    return permissions.list(command.serviceId());
+  }
 }

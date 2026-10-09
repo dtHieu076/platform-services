@@ -11,295 +11,168 @@ import com.workflowplatform.core.topic.domain.valueobject.TopicDescription;
 import com.workflowplatform.core.topic.domain.valueobject.TopicId;
 import com.workflowplatform.core.topic.domain.valueobject.TopicName;
 import com.workflowplatform.core.topic.domain.valueobject.TopicStatus;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
-public final class ProcessDefinitionTopicAdapter
-        implements ProcessTopicPort {
+@Component
+@RequiredArgsConstructor
+public final class ProcessDefinitionTopicAdapter implements ProcessTopicPort {
 
-    private final TopicRepositoryPort topics;
+  private final TopicRepositoryPort topics;
+  private final ProcessTopicReferenceSpringDataRepository references;
 
-    private final ProcessTopicReferenceSpringDataRepository
-            references;
+  @Override
+  public List<ProcessTopicReference> synchronize(
+      UUID environmentId,
+      UUID processDefinitionId,
+      UUID processDefinitionVersionId,
+      List<BpmnParserPort.ParsedServiceTask> serviceTasks,
+      Instant createdAt) {
+    Objects.requireNonNull(environmentId, "environmentId is required");
 
-    public ProcessDefinitionTopicAdapter(
-            TopicRepositoryPort topics,
-            ProcessTopicReferenceSpringDataRepository references
-    ) {
-        this.topics = Objects.requireNonNull(
-                topics,
-                "topics"
-        );
+    Objects.requireNonNull(processDefinitionId, "processDefinitionId is required");
 
-        this.references = Objects.requireNonNull(
-                references,
-                "references"
-        );
+    Objects.requireNonNull(processDefinitionVersionId, "processDefinitionVersionId is required");
+
+    Objects.requireNonNull(createdAt, "createdAt is required");
+
+    List<BpmnParserPort.ParsedServiceTask> safeServiceTasks =
+        serviceTasks == null ? List.of() : List.copyOf(serviceTasks);
+
+    validateServiceTasks(safeServiceTasks);
+
+    List<ProcessTopicReference> synchronizedReferences = new ArrayList<>(safeServiceTasks.size());
+
+    for (BpmnParserPort.ParsedServiceTask serviceTask : safeServiceTasks) {
+      String elementId = normalizeRequired(serviceTask.elementId(), "elementId");
+
+      String elementName = normalizeNullable(serviceTask.elementName());
+
+      String topicName = normalizeRequired(serviceTask.topicName(), "topicName");
+
+      Topic topic = findOrCreateTopic(environmentId, topicName, createdAt);
+
+      ProcessTopicReferenceJpaEntity reference =
+          references
+              .findByProcessDefinitionVersionIdAndElementId(processDefinitionVersionId, elementId)
+              .map(
+                  existing ->
+                      validateExistingReference(
+                          existing, processDefinitionId, topic.id().value(), topicName))
+              .orElseGet(
+                  () ->
+                      createReference(
+                          processDefinitionId,
+                          processDefinitionVersionId,
+                          topic.id().value(),
+                          elementId,
+                          elementName,
+                          createdAt));
+
+      synchronizedReferences.add(
+          new ProcessTopicReference(
+              reference.getTopicId(),
+              topicName,
+              reference.getElementId(),
+              reference.getElementName()));
     }
 
-    @Override
-    public List<ProcessTopicReference> synchronize(
-            UUID environmentId,
-            UUID processDefinitionId,
-            UUID processDefinitionVersionId,
-            List<BpmnParserPort.ParsedServiceTask>
-                    serviceTasks,
-            Instant createdAt
-    ) {
-        Objects.requireNonNull(
-                environmentId,
-                "environmentId is required"
-        );
+    return List.copyOf(synchronizedReferences);
+  }
 
-        Objects.requireNonNull(
-                processDefinitionId,
-                "processDefinitionId is required"
-        );
+  private Topic findOrCreateTopic(UUID environmentId, String topicName, Instant createdAt) {
+    return topics
+        .findByName(environmentId, topicName)
+        .orElseGet(
+            () ->
+                topics.save(
+                    new Topic(
+                        TopicId.of(UUID.randomUUID()),
+                        EnvironmentId.of(environmentId),
+                        TopicName.of(topicName),
+                        TopicDescription.of(null),
+                        TopicStatus.of("active"),
+                        null,
+                        createdAt,
+                        createdAt)));
+  }
 
-        Objects.requireNonNull(
-                processDefinitionVersionId,
-                "processDefinitionVersionId is required"
-        );
+  private ProcessTopicReferenceJpaEntity createReference(
+      UUID processDefinitionId,
+      UUID processDefinitionVersionId,
+      UUID topicId,
+      String elementId,
+      String elementName,
+      Instant createdAt) {
+    ProcessTopicReferenceJpaEntity entity = new ProcessTopicReferenceJpaEntity();
 
-        Objects.requireNonNull(
-                createdAt,
-                "createdAt is required"
-        );
+    entity.setId(UUID.randomUUID());
+    entity.setProcessDefinitionId(processDefinitionId);
+    entity.setProcessDefinitionVersionId(processDefinitionVersionId);
+    entity.setTopicId(topicId);
+    entity.setElementId(elementId);
+    entity.setElementName(elementName);
+    entity.setCreatedAt(createdAt);
 
-        List<BpmnParserPort.ParsedServiceTask>
-                safeServiceTasks =
-                serviceTasks == null
-                        ? List.of()
-                        : List.copyOf(serviceTasks);
+    return references.save(entity);
+  }
 
-        validateServiceTasks(safeServiceTasks);
-
-        List<ProcessTopicReference> synchronizedReferences =
-                new ArrayList<>(
-                        safeServiceTasks.size()
-                );
-
-        for (
-                BpmnParserPort.ParsedServiceTask serviceTask
-                : safeServiceTasks
-        ) {
-            String elementId =
-                    normalizeRequired(
-                            serviceTask.elementId(),
-                            "elementId"
-                    );
-
-            String elementName =
-                    normalizeNullable(
-                            serviceTask.elementName()
-                    );
-
-            String topicName =
-                    normalizeRequired(
-                            serviceTask.topicName(),
-                            "topicName"
-                    );
-
-            Topic topic = findOrCreateTopic(
-                    environmentId,
-                    topicName,
-                    createdAt
-            );
-
-            ProcessTopicReferenceJpaEntity
-                    reference =
-                    references
-                            .findByProcessDefinitionVersionIdAndElementId(
-                                    processDefinitionVersionId,
-                                    elementId
-                            )
-                            .map(existing ->
-                                    validateExistingReference(
-                                            existing,
-                                            processDefinitionId,
-                                            topic.id().value(),
-                                            topicName
-                                    )
-                            )
-                            .orElseGet(() ->
-                                    createReference(
-                                            processDefinitionId,
-                                            processDefinitionVersionId,
-                                            topic.id().value(),
-                                            elementId,
-                                            elementName,
-                                            createdAt
-                                    )
-                            );
-
-            synchronizedReferences.add(
-                    new ProcessTopicReference(
-                            reference.getTopicId(),
-                            topicName,
-                            reference.getElementId(),
-                            reference.getElementName()
-                    )
-            );
-        }
-
-        return List.copyOf(synchronizedReferences);
+  private ProcessTopicReferenceJpaEntity validateExistingReference(
+      ProcessTopicReferenceJpaEntity existing,
+      UUID expectedProcessDefinitionId,
+      UUID expectedTopicId,
+      String expectedTopicName) {
+    if (!existing.getProcessDefinitionId().equals(expectedProcessDefinitionId)) {
+      throw new IllegalStateException(
+          "Existing process-topic reference " + "belongs to another " + "process definition");
     }
 
-    private Topic findOrCreateTopic(
-            UUID environmentId,
-            String topicName,
-            Instant createdAt
-    ) {
-        return topics
-                .findByName(
-                        environmentId,
-                        topicName
-                )
-                .orElseGet(() ->
-                        topics.save(
-                                new Topic(
-                                        TopicId.of(
-                                                UUID.randomUUID()
-                                        ),
-                                        EnvironmentId.of(
-                                                environmentId
-                                        ),
-                                        TopicName.of(
-                                                topicName
-                                        ),
-                                        TopicDescription.of(
-                                                null
-                                        ),
-                                        TopicStatus.of(
-                                                "active"
-                                        ),
-                                        null,
-                                        createdAt,
-                                        createdAt
-                                )
-                        )
-                );
+    if (!existing.getTopicId().equals(expectedTopicId)) {
+      throw new IllegalStateException(
+          "Service Task '"
+              + existing.getElementId()
+              + "' is already linked to "
+              + "another Topic; expected="
+              + expectedTopicName);
     }
 
-    private ProcessTopicReferenceJpaEntity
-            createReference(
-            UUID processDefinitionId,
-            UUID processDefinitionVersionId,
-            UUID topicId,
-            String elementId,
-            String elementName,
-            Instant createdAt
-    ) {
-        ProcessTopicReferenceJpaEntity entity =
-                new ProcessTopicReferenceJpaEntity();
+    return existing;
+  }
 
-        entity.setId(UUID.randomUUID());
-        entity.setProcessDefinitionId(
-                processDefinitionId
-        );
-        entity.setProcessDefinitionVersionId(
-                processDefinitionVersionId
-        );
-        entity.setTopicId(topicId);
-        entity.setElementId(elementId);
-        entity.setElementName(elementName);
-        entity.setCreatedAt(createdAt);
+  private void validateServiceTasks(List<BpmnParserPort.ParsedServiceTask> serviceTasks) {
+    for (BpmnParserPort.ParsedServiceTask task : serviceTasks) {
+      Objects.requireNonNull(task, "serviceTask must not be null");
 
-        return references.save(entity);
+      normalizeRequired(task.elementId(), "elementId");
+
+      normalizeRequired(task.topicName(), "topicName");
+    }
+  }
+
+  private String normalizeRequired(String value, String fieldName) {
+    Objects.requireNonNull(value, fieldName + " is required");
+
+    String normalized = value.trim();
+
+    if (normalized.isBlank()) {
+      throw new IllegalArgumentException(fieldName + " must not be blank");
     }
 
-    private ProcessTopicReferenceJpaEntity
-            validateExistingReference(
-            ProcessTopicReferenceJpaEntity existing,
-            UUID expectedProcessDefinitionId,
-            UUID expectedTopicId,
-            String expectedTopicName
-    ) {
-        if (!existing
-                .getProcessDefinitionId()
-                .equals(expectedProcessDefinitionId)) {
-            throw new IllegalStateException(
-                    "Existing process-topic reference "
-                            + "belongs to another "
-                            + "process definition"
-            );
-        }
+    return normalized;
+  }
 
-        if (!existing
-                .getTopicId()
-                .equals(expectedTopicId)) {
-            throw new IllegalStateException(
-                    "Service Task '"
-                            + existing.getElementId()
-                            + "' is already linked to "
-                            + "another Topic; expected="
-                            + expectedTopicName
-            );
-        }
-
-        return existing;
+  private String normalizeNullable(String value) {
+    if (value == null) {
+      return null;
     }
 
-    private void validateServiceTasks(
-            List<BpmnParserPort.ParsedServiceTask>
-                    serviceTasks
-    ) {
-        for (
-                BpmnParserPort.ParsedServiceTask task
-                : serviceTasks
-        ) {
-            Objects.requireNonNull(
-                    task,
-                    "serviceTask must not be null"
-            );
+    String normalized = value.trim();
 
-            normalizeRequired(
-                    task.elementId(),
-                    "elementId"
-            );
-
-            normalizeRequired(
-                    task.topicName(),
-                    "topicName"
-            );
-        }
-    }
-
-    private String normalizeRequired(
-            String value,
-            String fieldName
-    ) {
-        Objects.requireNonNull(
-                value,
-                fieldName + " is required"
-        );
-
-        String normalized = value.trim();
-
-        if (normalized.isBlank()) {
-            throw new IllegalArgumentException(
-                    fieldName + " must not be blank"
-            );
-        }
-
-        return normalized;
-    }
-
-    private String normalizeNullable(
-            String value
-    ) {
-        if (value == null) {
-            return null;
-        }
-
-        String normalized = value.trim();
-
-        return normalized.isBlank()
-                ? null
-                : normalized;
-    }
+    return normalized.isBlank() ? null : normalized;
+  }
 }

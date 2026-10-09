@@ -7,12 +7,16 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Filter đánh chặn mọi HTTP Request để kiểm tra Header "X-Api-Key", xác thực API Key của dịch vụ
  * tích hợp và nạp thông tin Service Actor vào Security Context.
  */
+@Component
+@RequiredArgsConstructor
 public final class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
 
   private static final String API_KEY_HEADER = "X-Api-Key";
@@ -21,12 +25,6 @@ public final class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
 
   private final ApiKeyRequestAuthenticationResolver resolver;
   private final SecurityContextActorWriter contextWriter;
-
-  public ApiKeyAuthenticationFilter(
-      ApiKeyRequestAuthenticationResolver resolver, SecurityContextActorWriter contextWriter) {
-    this.resolver = resolver;
-    this.contextWriter = contextWriter;
-  }
 
   @Override
   protected void doFilterInternal(

@@ -5,16 +5,18 @@ import com.workflowplatform.core.integration.application.port.out.ServiceQueryPo
 import com.workflowplatform.core.integration.application.query.LookupServicesQuery;
 import com.workflowplatform.core.integration.application.view.ServiceLookupView;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class LookupServicesHandler implements LookupServicesUseCase {
-    private final ServiceQueryPort queries;
+@Service
+@Transactional(readOnly = true)
+@RequiredArgsConstructor
+public class LookupServicesHandler implements LookupServicesUseCase {
+  private final ServiceQueryPort queries;
 
-    public LookupServicesHandler(ServiceQueryPort queries) {
-        this.queries = queries;
-    }
-
-    @Override
-    public List<ServiceLookupView> execute(LookupServicesQuery query) {
-        return queries.lookup(query);
-    }
+  @Override
+  public List<ServiceLookupView> execute(LookupServicesQuery query) {
+    return queries.lookup(query);
+  }
 }

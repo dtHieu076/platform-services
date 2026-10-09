@@ -5,7 +5,9 @@ import com.workflowplatform.core.integration.domain.valueobject.ApiKeyPrefix;
 import com.workflowplatform.core.integration.domain.valueobject.CredentialId;
 import com.workflowplatform.core.integration.domain.valueobject.SecretReference;
 import com.workflowplatform.core.integration.infrastructure.persistence.entity.ServiceCredentialJpaEntity;
+import org.springframework.stereotype.Component;
 
+@Component
 public final class ServiceCredentialJpaMapper {
 
   public ServiceCredential toDomain(ServiceCredentialJpaEntity entity) {

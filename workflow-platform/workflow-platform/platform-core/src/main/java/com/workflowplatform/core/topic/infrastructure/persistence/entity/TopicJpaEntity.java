@@ -14,21 +14,21 @@ import lombok.Setter;
 @Entity
 @Table(name = "topics")
 public class TopicJpaEntity extends BaseEntity {
-    @Column(name = "environment_id")
-    private UUID environmentId;
+  @Column(name = "environment_id")
+  private UUID environmentId;
 
-    @Column(name = "name")
-    private String name;
+  @Column(name = "name")
+  private String name;
 
-    @Column(name = "description", columnDefinition = "TEXT")
-    private String description;
+  @Column(name = "description", columnDefinition = "TEXT")
+  private String description;
 
-    @Column(name = "status")
-    private String status;
+  @Column(name = "status")
+  private String status;
 
-    @Column(name = "created_at")
-    private Instant createdAt;
+  @Column(name = "created_at")
+  private Instant createdAt;
 
-    @Column(name = "updated_at")
-    private Instant updatedAt;
+  @Column(name = "updated_at")
+  private Instant updatedAt;
 }

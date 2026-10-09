@@ -2,23 +2,25 @@ package com.workflowplatform.core.backgroundjob.infrastructure.cache;
 
 import com.workflowplatform.core.backgroundjob.application.port.out.BackgroundJobProgressPort;
 import com.workflowplatform.core.shared.application.port.out.CachePort;
-
 import java.util.Objects;
 import java.util.OptionalLong;
 import java.util.UUID;
+import org.springframework.stereotype.Component;
 
-/** Technology-neutral background-job progress lookup. */
+@Component
 public final class RedisBackgroundJobProgressAdapter implements BackgroundJobProgressPort {
-    private final CachePort cache;
 
-    public RedisBackgroundJobProgressAdapter(CachePort cache) {
-        this.cache = Objects.requireNonNull(cache, "cache");
-    }
+  private final CachePort cache;
 
-    @Override
-    public OptionalLong currentProcessedCount(UUID id) {
-        return cache.get("job:progress:" + id, Long.class)
-                .map(OptionalLong::of)
-                .orElseGet(OptionalLong::empty);
-    }
+  public RedisBackgroundJobProgressAdapter(CachePort cache) {
+    this.cache = Objects.requireNonNull(cache, "cache");
+  }
+
+  @Override
+  public OptionalLong currentProcessedCount(UUID id) {
+    return cache
+        .get("job:progress:" + id, Long.class)
+        .map(OptionalLong::of)
+        .orElseGet(OptionalLong::empty);
+  }
 }

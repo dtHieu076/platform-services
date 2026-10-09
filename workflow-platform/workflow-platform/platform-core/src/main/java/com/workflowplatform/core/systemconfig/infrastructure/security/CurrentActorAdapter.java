@@ -4,33 +4,27 @@ import com.workflowplatform.core.shared.application.security.ActorContextPort;
 import com.workflowplatform.core.shared.application.security.ActorPrincipal;
 import com.workflowplatform.core.systemconfig.application.port.out.CurrentActorPort;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
-public final class CurrentActorAdapter
-        implements CurrentActorPort {
+@Component
+@RequiredArgsConstructor
+public final class CurrentActorAdapter implements CurrentActorPort {
 
-    private final ActorContextPort actorContext;
+  private final ActorContextPort actorContext;
 
-    public CurrentActorAdapter(
-            ActorContextPort actorContext
-    ) {
-        this.actorContext = actorContext;
+  @Override
+  public UUID requireActorId() {
+    return requireUserActor().actorId();
+  }
+
+  private ActorPrincipal requireUserActor() {
+    ActorPrincipal actor = actorContext.requireCurrentActor();
+
+    if (!actor.isUser()) {
+      throw new IllegalStateException("SYSTEM_CONFIG_USER_ACTOR_REQUIRED");
     }
 
-    @Override
-    public UUID requireActorId() {
-        return requireUserActor().actorId();
-    }
-
-    private ActorPrincipal requireUserActor() {
-        ActorPrincipal actor =
-                actorContext.requireCurrentActor();
-
-        if (!actor.isUser()) {
-            throw new IllegalStateException(
-                    "SYSTEM_CONFIG_USER_ACTOR_REQUIRED"
-            );
-        }
-
-        return actor;
-    }
+    return actor;
+  }
 }

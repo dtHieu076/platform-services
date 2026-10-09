@@ -10,14 +10,50 @@ import com.workflowplatform.core.notification.infrastructure.persistence.reposit
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Repository;
 
-public final class JpaWebhookSubscriptionRepositoryAdapter implements WebhookSubscriptionRepositoryPort {
-    private final WebhookSubscriptionSpringDataRepository repository; private final WebhookSubscriptionJpaMapper mapper; private final WebhookSubscriptionViewMapper viewMapper;
-    public JpaWebhookSubscriptionRepositoryAdapter(WebhookSubscriptionSpringDataRepository repository, WebhookSubscriptionJpaMapper mapper, WebhookSubscriptionViewMapper viewMapper) { this.repository=repository; this.mapper=mapper; this.viewMapper=viewMapper; }
-    public WebhookSubscription save(WebhookSubscription subscription) { return mapper.toDomain(repository.save(mapper.toEntity(subscription))); }
-    public Optional<WebhookSubscription> findById(UUID id) { return repository.findById(id).map(mapper::toDomain); }
-    public List<WebhookSubscription> findActiveByEventType(UUID environmentId, String eventType) { return repository.findAll().stream().map(mapper::toDomain).filter(s -> s.environmentId().equals(environmentId) && s.active() && s.eventTypes().stream().anyMatch(e -> e.value().equals(eventType))).toList(); }
-    public void delete(UUID id) { repository.deleteById(id); }
-    public WebhookSubscriptionPageView list(ListWebhookSubscriptionsQuery query) { var p=repository.findAll(PageRequest.of(Math.max(0, query.page()-1), Math.max(1, query.pageSize()))); return new WebhookSubscriptionPageView(p.stream().map(mapper::toDomain).map(viewMapper::toView).toList(), p.getTotalElements(), query.page(), query.pageSize()); }
+@Repository
+@RequiredArgsConstructor
+public final class JpaWebhookSubscriptionRepositoryAdapter
+    implements WebhookSubscriptionRepositoryPort {
+
+  private final WebhookSubscriptionSpringDataRepository repository;
+  private final WebhookSubscriptionJpaMapper mapper;
+  private final WebhookSubscriptionViewMapper viewMapper;
+
+  public WebhookSubscription save(WebhookSubscription subscription) {
+    return mapper.toDomain(repository.save(mapper.toEntity(subscription)));
+  }
+
+  public Optional<WebhookSubscription> findById(UUID id) {
+    return repository.findById(id).map(mapper::toDomain);
+  }
+
+  public List<WebhookSubscription> findActiveByEventType(UUID environmentId, String eventType) {
+    return repository.findAll().stream()
+        .map(mapper::toDomain)
+        .filter(
+            s ->
+                s.environmentId().equals(environmentId)
+                    && s.active()
+                    && s.eventTypes().stream().anyMatch(e -> e.value().equals(eventType)))
+        .toList();
+  }
+
+  public void delete(UUID id) {
+    repository.deleteById(id);
+  }
+
+  public WebhookSubscriptionPageView list(ListWebhookSubscriptionsQuery query) {
+    var p =
+        repository.findAll(
+            PageRequest.of(Math.max(0, query.page() - 1), Math.max(1, query.pageSize())));
+    return new WebhookSubscriptionPageView(
+        p.stream().map(mapper::toDomain).map(viewMapper::toView).toList(),
+        p.getTotalElements(),
+        query.page(),
+        query.pageSize());
+  }
 }

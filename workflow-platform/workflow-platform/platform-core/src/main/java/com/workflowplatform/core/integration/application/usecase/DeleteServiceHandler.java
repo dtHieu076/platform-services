@@ -5,27 +5,27 @@ import com.workflowplatform.core.integration.application.port.in.DeleteServiceUs
 import com.workflowplatform.core.integration.application.port.out.EnvironmentResolverPort;
 import com.workflowplatform.core.integration.application.port.out.ServiceRepositoryPort;
 import com.workflowplatform.core.integration.domain.policy.ServiceLifecyclePolicy;
-import java.time.Clock;
+import com.workflowplatform.core.shared.application.port.out.ClockPort;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class DeleteServiceHandler implements DeleteServiceUseCase {
-    private final ServiceRepositoryPort services;
-    private final EnvironmentResolverPort environments;
-    private final ServiceLifecyclePolicy policy;
-    private final Clock clock;
+@Service
+@Transactional
+@RequiredArgsConstructor
+public class DeleteServiceHandler implements DeleteServiceUseCase {
 
-    public DeleteServiceHandler(ServiceRepositoryPort services, EnvironmentResolverPort environments, ServiceLifecyclePolicy policy, Clock clock) {
-        this.services = services;
-        this.environments = environments;
-        this.policy = policy;
-        this.clock = clock;
-    }
+  private final ServiceRepositoryPort services;
+  private final EnvironmentResolverPort environments;
+  private final ServiceLifecyclePolicy policy;
+  private final ClockPort clock;
 
-    @Override
-    public Void execute(DeleteServiceCommand command) {
-        var environmentId = environments.resolve(command.environment());
-        var service = services.findByIdAndEnvironment(command.serviceId(), environmentId).orElseThrow();
-        policy.validateCanDelete(service.status());
-        services.save(service.delete(clock.instant()));
-        return null;
-    }
+  @Override
+  public Void execute(DeleteServiceCommand command) {
+    var environmentId = environments.resolve(command.environment());
+    var service = services.findByIdAndEnvironment(command.serviceId(), environmentId).orElseThrow();
+    policy.validateCanDelete(service.status());
+    services.save(service.delete(clock.now()));
+    return null;
+  }
 }

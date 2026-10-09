@@ -8,7 +8,9 @@ import com.workflowplatform.core.auditlog.application.result.AuditLogPageView;
 import java.util.List;
 
 public interface AuditLogQueryPort {
-    AuditLogPageView list(ListAuditLogsQuery query);
-    AuditLogDetailView getDetail(GetAuditLogDetailQuery query);
-    List<AuditLogDetailView> exportRows(ExportAuditLogsQuery query);
+  AuditLogPageView list(ListAuditLogsQuery query);
+
+  AuditLogDetailView getDetail(GetAuditLogDetailQuery query);
+
+  List<AuditLogDetailView> exportRows(ExportAuditLogsQuery query);
 }

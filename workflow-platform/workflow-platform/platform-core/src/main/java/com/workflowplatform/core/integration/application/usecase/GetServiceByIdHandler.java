@@ -4,16 +4,19 @@ import com.workflowplatform.core.integration.application.port.in.GetServiceByIdU
 import com.workflowplatform.core.integration.application.port.out.ServiceQueryPort;
 import com.workflowplatform.core.integration.application.query.GetServiceByIdQuery;
 import com.workflowplatform.core.integration.application.view.ServiceDetailView;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class GetServiceByIdHandler implements GetServiceByIdUseCase {
-    private final ServiceQueryPort queries;
+@Service
+@Transactional(readOnly = true)
+@RequiredArgsConstructor
+public class GetServiceByIdHandler implements GetServiceByIdUseCase {
 
-    public GetServiceByIdHandler(ServiceQueryPort queries) {
-        this.queries = queries;
-    }
+  private final ServiceQueryPort queries;
 
-    @Override
-    public ServiceDetailView execute(GetServiceByIdQuery query) {
-        return queries.detail(query);
-    }
+  @Override
+  public ServiceDetailView execute(GetServiceByIdQuery query) {
+    return queries.detail(query);
+  }
 }

@@ -35,7 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 @RequiredArgsConstructor
-public final class DeployProcessDefinitionHandler implements DeployProcessDefinitionUseCase {
+public class DeployProcessDefinitionHandler implements DeployProcessDefinitionUseCase {
 
   private final ProcessDefinitionRepositoryPort processDefinitionRepositoryPort;
   private final ProcessDefinitionVersionRepositoryPort processDefinitionVersionRepositoryPort;

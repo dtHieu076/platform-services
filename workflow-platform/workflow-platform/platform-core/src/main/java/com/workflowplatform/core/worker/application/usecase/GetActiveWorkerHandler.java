@@ -12,9 +12,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-@Transactional
+@Transactional(readOnly = true)
 @RequiredArgsConstructor
-public final class GetActiveWorkerHandler implements GetActiveWorkerUseCase {
+public class GetActiveWorkerHandler implements GetActiveWorkerUseCase {
 
   private final WorkerRegistryPort registry;
   private final WorkerViewMapper mapper;

@@ -12,8 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
-public final class GetProcessDefinitionVersionHandler
-    implements GetProcessDefinitionVersionUseCase {
+public class GetProcessDefinitionVersionHandler implements GetProcessDefinitionVersionUseCase {
 
   private final ProcessDefinitionQueryPort queries;
 

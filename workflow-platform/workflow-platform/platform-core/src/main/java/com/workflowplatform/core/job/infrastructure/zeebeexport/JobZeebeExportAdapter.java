@@ -16,33 +16,23 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
 
+@Component
+@RequiredArgsConstructor
 public class JobZeebeExportAdapter implements ZeebeExportRecordHandler {
 
   private static final Logger LOG = LoggerFactory.getLogger(JobZeebeExportAdapter.class);
-
   private static final int INSTANCE_LOOKUP_MAX_RETRIES = 6;
-
   private static final long INSTANCE_LOOKUP_RETRY_DELAY_MS = 500L;
 
   private final JobSpringDataRepository jobs;
   private final ProcessInstanceSpringDataRepository instances;
   private final ProcessInstanceTimelineAppendPort timeline;
   private final WorkerRegistryPort workerRegistry;
-
-  public JobZeebeExportAdapter(
-      JobSpringDataRepository jobs,
-      ProcessInstanceSpringDataRepository instances,
-      ProcessInstanceTimelineAppendPort timeline,
-      WorkerRegistryPort workerRegistry) {
-
-    this.jobs = Objects.requireNonNull(jobs, "jobs");
-    this.instances = Objects.requireNonNull(instances, "instances");
-    this.timeline = Objects.requireNonNull(timeline, "timeline");
-    this.workerRegistry = workerRegistry;
-  }
 
   @Override
   public String valueType() {

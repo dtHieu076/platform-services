@@ -4,20 +4,21 @@ import com.workflowplatform.core.notification.application.command.DeleteWebhookS
 import com.workflowplatform.core.notification.application.port.in.DeleteWebhookSubscriptionUseCase;
 import com.workflowplatform.core.notification.application.port.out.NotificationEnvironmentPort;
 import com.workflowplatform.core.notification.application.port.out.WebhookSubscriptionRepositoryPort;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class DeleteWebhookSubscriptionHandler implements DeleteWebhookSubscriptionUseCase {
-    private final WebhookSubscriptionRepositoryPort repository;
-    private final NotificationEnvironmentPort environments;
+@Service
+@Transactional
+@RequiredArgsConstructor
+public class DeleteWebhookSubscriptionHandler implements DeleteWebhookSubscriptionUseCase {
+  private final WebhookSubscriptionRepositoryPort repository;
+  private final NotificationEnvironmentPort environments;
 
-    public DeleteWebhookSubscriptionHandler(WebhookSubscriptionRepositoryPort repository, NotificationEnvironmentPort environments) {
-        this.repository = repository;
-        this.environments = environments;
-    }
-
-    @Override
-    public Void execute(DeleteWebhookSubscriptionCommand command) {
-        environments.resolve(command.environment());
-        repository.delete(command.webhookSubscriptionId());
-        return null;
-    }
+  @Override
+  public Void execute(DeleteWebhookSubscriptionCommand command) {
+    environments.resolve(command.environment());
+    repository.delete(command.webhookSubscriptionId());
+    return null;
+  }
 }

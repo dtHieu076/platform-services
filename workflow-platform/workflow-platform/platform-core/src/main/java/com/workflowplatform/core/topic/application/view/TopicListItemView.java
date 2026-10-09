@@ -12,5 +12,4 @@ public record TopicListItemView(
     Long retryBackoffMillis,
     Long retryTimeoutMillis,
     Instant createdAt,
-    Instant updatedAt) {
-}
+    Instant updatedAt) {}

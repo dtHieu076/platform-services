@@ -12,8 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 @RequiredArgsConstructor
-public final class DiffProcessDefinitionVersionsHandler
-    implements DiffProcessDefinitionVersionsUseCase {
+public class DiffProcessDefinitionVersionsHandler implements DiffProcessDefinitionVersionsUseCase {
   private final ProcessDefinitionVersionRepositoryPort versions;
   private final BpmnDiffPort diff;
   private final BpmnDiffPolicy policy;

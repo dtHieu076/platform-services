@@ -18,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 @RequiredArgsConstructor
-public final class RefreshWorkerHeartbeatHandler implements RefreshWorkerHeartbeatUseCase {
+public class RefreshWorkerHeartbeatHandler implements RefreshWorkerHeartbeatUseCase {
 
   private final WorkerRegistryPort registry;
   private final WorkerHeartbeatPolicy policy;

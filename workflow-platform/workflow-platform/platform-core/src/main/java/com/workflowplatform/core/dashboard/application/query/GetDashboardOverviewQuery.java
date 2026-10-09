@@ -1,4 +1,3 @@
 package com.workflowplatform.core.dashboard.application.query;
 
-public record GetDashboardOverviewQuery(String environment) {
-}
+public record GetDashboardOverviewQuery(String environment) {}

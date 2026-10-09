@@ -12,30 +12,34 @@ import com.workflowplatform.core.dashboard.domain.policy.ReportExportPolicy;
 import com.workflowplatform.core.dashboard.domain.valueobject.ExportFormat;
 import com.workflowplatform.core.dashboard.domain.valueobject.ExportScope;
 import com.workflowplatform.core.dashboard.domain.valueobject.ReportDateRange;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class ExportReportHandler implements ExportReportUseCase {
-    private final DashboardEnvironmentPort environments;
-    private final CurrentReportActorPort currentActor;
-    private final DashboardReportExportPort exporter;
-    private final ReportDateRangePolicy dateRangePolicy;
-    private final ReportExportPolicy exportPolicy;
+@Service
+@Transactional
+@RequiredArgsConstructor
+public class ExportReportHandler implements ExportReportUseCase {
 
-    public ExportReportHandler(DashboardEnvironmentPort environments, CurrentReportActorPort currentActor, DashboardReportExportPort exporter,
-        ReportDateRangePolicy dateRangePolicy, ReportExportPolicy exportPolicy) {
-        this.environments = environments;
-        this.currentActor = currentActor;
-        this.exporter = exporter;
-        this.dateRangePolicy = dateRangePolicy;
-        this.exportPolicy = exportPolicy;
-    }
+  private final DashboardEnvironmentPort environments;
+  private final CurrentReportActorPort currentActor;
+  private final DashboardReportExportPort exporter;
+  private final ReportDateRangePolicy dateRangePolicy;
+  private final ReportExportPolicy exportPolicy;
 
-    @Override
-    public ExportReportView execute(ExportReportCommand command) {
-        var range = ReportDateRange.of(command.from(), command.to());
-        dateRangePolicy.validate(range);
-        var request = new ReportExportRequest(ExportScope.of(command.scope()), range, ExportFormat.of(command.format()), command.processDefinitionId(), command.actorId() == null ? currentActor.currentActorId() : command.actorId());
-        exportPolicy.validate(request);
-        var environmentId = environments.resolve(command.environment());
-        return exporter.export(environmentId, request);
-    }
+  @Override
+  public ExportReportView execute(ExportReportCommand command) {
+    var range = ReportDateRange.of(command.from(), command.to());
+    dateRangePolicy.validate(range);
+    var request =
+        new ReportExportRequest(
+            ExportScope.of(command.scope()),
+            range,
+            ExportFormat.of(command.format()),
+            command.processDefinitionId(),
+            command.actorId() == null ? currentActor.currentActorId() : command.actorId());
+    exportPolicy.validate(request);
+    var environmentId = environments.resolve(command.environment());
+    return exporter.export(environmentId, request);
+  }
 }

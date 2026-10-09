@@ -25,9 +25,9 @@ public record UserTaskDetailView(
     Instant completedAt,
     Instant createdAt) {
 
-    public UserTaskDetailView {
-        candidateGroups = candidateGroups == null ? List.of() : List.copyOf(candidateGroups);
-        candidateUsers = candidateUsers == null ? List.of() : List.copyOf(candidateUsers);
-        variables = variables == null ? Map.of() : Map.copyOf(variables);
-    }
+  public UserTaskDetailView {
+    candidateGroups = candidateGroups == null ? List.of() : List.copyOf(candidateGroups);
+    candidateUsers = candidateUsers == null ? List.of() : List.copyOf(candidateUsers);
+    variables = variables == null ? Map.of() : Map.copyOf(variables);
+  }
 }

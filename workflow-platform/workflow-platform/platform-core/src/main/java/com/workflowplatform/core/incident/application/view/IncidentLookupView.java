@@ -1,3 +1,7 @@
 package com.workflowplatform.core.incident.application.view;
 
-public record IncidentLookupView(java.util.UUID incidentId, String incidentType, String status, java.time.Instant createdAt) {}
+import java.time.Instant;
+import java.util.UUID;
+
+public record IncidentLookupView(
+    UUID incidentId, String incidentType, String status, Instant createdAt) {}

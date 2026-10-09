@@ -1,3 +1,12 @@
 package com.workflowplatform.core.incident.application.view;
 
-public record IncidentCommentView(java.util.UUID id, java.util.UUID incidentId, String content, java.util.UUID createdBy, String createdByName, java.time.Instant createdAt) {}
+import java.time.Instant;
+import java.util.UUID;
+
+public record IncidentCommentView(
+    UUID id,
+    UUID incidentId,
+    String content,
+    UUID createdBy,
+    String createdByName,
+    Instant createdAt) {}

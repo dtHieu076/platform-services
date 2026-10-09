@@ -8,27 +8,26 @@ import com.workflowplatform.core.usertask.application.port.out.UserTaskScopeAuth
 import com.workflowplatform.core.usertask.application.query.GetUserTaskByIdQuery;
 import com.workflowplatform.core.usertask.application.view.UserTaskDetailView;
 import java.util.Objects;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class GetUserTaskByIdHandler implements GetUserTaskByIdUseCase {
-    private final UserTaskEnvironmentPort environments;
-    private final CurrentUserTaskActorPort currentActor;
-    private final UserTaskScopeAuthorizationPort authorization;
-    private final UserTaskQueryPort tasks;
+@Service
+@Transactional(readOnly = true)
+@RequiredArgsConstructor
+public class GetUserTaskByIdHandler implements GetUserTaskByIdUseCase {
+  private final UserTaskEnvironmentPort environments;
+  private final CurrentUserTaskActorPort currentActor;
+  private final UserTaskScopeAuthorizationPort authorization;
+  private final UserTaskQueryPort tasks;
 
-    public GetUserTaskByIdHandler(UserTaskEnvironmentPort environments, CurrentUserTaskActorPort currentActor, UserTaskScopeAuthorizationPort authorization, UserTaskQueryPort tasks) {
-        this.environments = environments;
-        this.currentActor = currentActor;
-        this.authorization = authorization;
-        this.tasks = tasks;
-    }
-
-    @Override
-    public UserTaskDetailView execute(GetUserTaskByIdQuery query) {
-        Objects.requireNonNull(query.userTaskId(), "userTaskId");
-        var environmentId = environments.resolve(query.environment());
-        var platformAdmin = currentActor.platformAdmin();
-        var scopedTeamIds = currentActor.scopedTeamIds();
-        authorization.requireReadableUserTaskScope(platformAdmin, scopedTeamIds);
-        return tasks.getById(environmentId, query, platformAdmin, scopedTeamIds).orElseThrow();
-    }
+  @Override
+  public UserTaskDetailView execute(GetUserTaskByIdQuery query) {
+    Objects.requireNonNull(query.userTaskId(), "userTaskId");
+    var environmentId = environments.resolve(query.environment());
+    var platformAdmin = currentActor.platformAdmin();
+    var scopedTeamIds = currentActor.scopedTeamIds();
+    authorization.requireReadableUserTaskScope(platformAdmin, scopedTeamIds);
+    return tasks.getById(environmentId, query, platformAdmin, scopedTeamIds).orElseThrow();
+  }
 }

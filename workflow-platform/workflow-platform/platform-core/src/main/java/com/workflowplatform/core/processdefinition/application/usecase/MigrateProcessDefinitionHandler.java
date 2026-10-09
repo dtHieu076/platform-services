@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 @RequiredArgsConstructor
-public final class MigrateProcessDefinitionHandler implements MigrateProcessDefinitionUseCase {
+public class MigrateProcessDefinitionHandler implements MigrateProcessDefinitionUseCase {
   private final BackgroundJobPort jobs;
   private final ProcessDefinitionAuditPort audit;
   private final ProcessMigrationPolicy policy;

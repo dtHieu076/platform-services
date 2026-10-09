@@ -4,15 +4,12 @@ import com.workflowplatform.core.integration.application.port.out.SecretStorePor
 import com.workflowplatform.core.integration.infrastructure.persistence.repository.SecretBlobSpringDataRepository;
 import com.workflowplatform.core.integration.infrastructure.secretstore.LocalSecretStoreAdapter;
 import com.workflowplatform.core.platform.security.crypto.EncryptionService;
-import java.time.Clock;
+import com.workflowplatform.core.shared.application.port.out.ClockPort;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/**
- * Wiring cho Secret Store capability.
- */
 @Configuration
 public class SecretStoreConfig {
 
@@ -25,7 +22,7 @@ public class SecretStoreConfig {
   SecretStorePort localSecretStorePort(
       SecretBlobSpringDataRepository repository,
       EncryptionService encryptionService,
-      Clock integrationClock) {
-    return new LocalSecretStoreAdapter(repository, encryptionService, integrationClock);
+      ClockPort Clock) {
+    return new LocalSecretStoreAdapter(repository, encryptionService, Clock);
   }
 }

@@ -19,7 +19,7 @@ public record ListJobsQuery(
     String sortBy,
     String sortDir) {
 
-    public ListJobsQuery {
-        statuses = statuses == null ? List.of() : List.copyOf(statuses);
-    }
+  public ListJobsQuery {
+    statuses = statuses == null ? List.of() : List.copyOf(statuses);
+  }
 }

@@ -8,22 +8,23 @@ import com.workflowplatform.core.dashboard.application.view.ServicePerformanceVi
 import com.workflowplatform.core.dashboard.domain.policy.ReportDateRangePolicy;
 import com.workflowplatform.core.dashboard.domain.valueobject.ReportDateRange;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class GetServicePerformanceReportHandler implements GetServicePerformanceReportUseCase {
-    private final DashboardEnvironmentPort environments;
-    private final DashboardServiceMetricsPort metrics;
-    private final ReportDateRangePolicy dateRangePolicy;
+@Service
+@Transactional(readOnly = true)
+@RequiredArgsConstructor
+public class GetServicePerformanceReportHandler implements GetServicePerformanceReportUseCase {
 
-    public GetServicePerformanceReportHandler(DashboardEnvironmentPort environments, DashboardServiceMetricsPort metrics, ReportDateRangePolicy dateRangePolicy) {
-        this.environments = environments;
-        this.metrics = metrics;
-        this.dateRangePolicy = dateRangePolicy;
-    }
+  private final DashboardEnvironmentPort environments;
+  private final DashboardServiceMetricsPort metrics;
+  private final ReportDateRangePolicy dateRangePolicy;
 
-    @Override
-    public List<ServicePerformanceView> execute(GetServicePerformanceReportQuery query) {
-        dateRangePolicy.validate(ReportDateRange.of(query.from(), query.to()));
-        var environmentId = environments.resolve(query.environment());
-        return metrics.servicePerformance(environmentId, query.from(), query.to());
-    }
+  @Override
+  public List<ServicePerformanceView> execute(GetServicePerformanceReportQuery query) {
+    dateRangePolicy.validate(ReportDateRange.of(query.from(), query.to()));
+    var environmentId = environments.resolve(query.environment());
+    return metrics.servicePerformance(environmentId, query.from(), query.to());
+  }
 }

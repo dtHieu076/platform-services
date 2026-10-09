@@ -4,36 +4,29 @@ import com.workflowplatform.core.auditlog.application.port.out.CurrentAuditActor
 import com.workflowplatform.core.auditlog.domain.valueobject.AuditActor;
 import com.workflowplatform.core.shared.application.security.ActorContextPort;
 import com.workflowplatform.core.shared.application.security.ActorPrincipal;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
-public final class CurrentAuditActorAdapter
-        implements CurrentAuditActorPort {
+@Component
+@RequiredArgsConstructor
+public final class CurrentAuditActorAdapter implements CurrentAuditActorPort {
 
-    private final ActorContextPort actorContext;
+  private final ActorContextPort actorContext;
 
-    public CurrentAuditActorAdapter(
-            ActorContextPort actorContext
-    ) {
-        this.actorContext = actorContext;
+  @Override
+  public AuditActor currentActor() {
+    return actorContext.findCurrentActor().map(this::toAuditActor).orElseGet(AuditActor::system);
+  }
+
+  private AuditActor toAuditActor(ActorPrincipal actor) {
+    if (actor.isUser()) {
+      return AuditActor.user(actor.actorId());
     }
 
-    @Override
-    public AuditActor currentActor() {
-        return actorContext.findCurrentActor()
-                .map(this::toAuditActor)
-                .orElseGet(AuditActor::system);
+    if (actor.isService()) {
+      return AuditActor.service(actor.actorId());
     }
 
-    private AuditActor toAuditActor(
-            ActorPrincipal actor
-    ) {
-        if (actor.isUser()) {
-            return AuditActor.user(actor.actorId());
-        }
-
-        if (actor.isService()) {
-            return AuditActor.service(actor.actorId());
-        }
-
-        return AuditActor.system();
-    }
+    return AuditActor.system();
+  }
 }

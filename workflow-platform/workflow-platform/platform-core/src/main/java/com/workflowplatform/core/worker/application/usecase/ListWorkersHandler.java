@@ -14,9 +14,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-@Transactional
+@Transactional(readOnly = true)
 @RequiredArgsConstructor
-public final class ListWorkersHandler implements ListWorkersUseCase {
+public class ListWorkersHandler implements ListWorkersUseCase {
   private final WorkerEnvironmentPort environments;
   private final WorkerRegistryPort registry;
   private final WorkerFilterPolicy filterPolicy;

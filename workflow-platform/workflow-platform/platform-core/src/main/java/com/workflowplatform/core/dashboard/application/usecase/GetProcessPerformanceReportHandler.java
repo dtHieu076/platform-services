@@ -8,22 +8,24 @@ import com.workflowplatform.core.dashboard.application.view.ProcessPerformanceVi
 import com.workflowplatform.core.dashboard.domain.policy.ReportDateRangePolicy;
 import com.workflowplatform.core.dashboard.domain.valueobject.ReportDateRange;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class GetProcessPerformanceReportHandler implements GetProcessPerformanceReportUseCase {
-    private final DashboardEnvironmentPort environments;
-    private final DashboardProcessInstanceMetricsPort metrics;
-    private final ReportDateRangePolicy dateRangePolicy;
+@Service
+@Transactional(readOnly = true)
+@RequiredArgsConstructor
+public class GetProcessPerformanceReportHandler implements GetProcessPerformanceReportUseCase {
 
-    public GetProcessPerformanceReportHandler(DashboardEnvironmentPort environments, DashboardProcessInstanceMetricsPort metrics, ReportDateRangePolicy dateRangePolicy) {
-        this.environments = environments;
-        this.metrics = metrics;
-        this.dateRangePolicy = dateRangePolicy;
-    }
+  private final DashboardEnvironmentPort environments;
+  private final DashboardProcessInstanceMetricsPort metrics;
+  private final ReportDateRangePolicy dateRangePolicy;
 
-    @Override
-    public List<ProcessPerformanceView> execute(GetProcessPerformanceReportQuery query) {
-        dateRangePolicy.validate(ReportDateRange.of(query.from(), query.to()));
-        var environmentId = environments.resolve(query.environment());
-        return metrics.processPerformance(environmentId, query.processDefinitionId(), query.from(), query.to());
-    }
+  @Override
+  public List<ProcessPerformanceView> execute(GetProcessPerformanceReportQuery query) {
+    dateRangePolicy.validate(ReportDateRange.of(query.from(), query.to()));
+    var environmentId = environments.resolve(query.environment());
+    return metrics.processPerformance(
+        environmentId, query.processDefinitionId(), query.from(), query.to());
+  }
 }

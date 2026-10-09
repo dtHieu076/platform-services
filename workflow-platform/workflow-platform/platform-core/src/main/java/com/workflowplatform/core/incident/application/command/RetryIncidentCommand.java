@@ -1,3 +1,6 @@
 package com.workflowplatform.core.incident.application.command;
 
-public record RetryIncidentCommand(java.util.UUID environmentId, java.util.UUID incidentId, String note, java.util.UUID actorId) {}
+import java.util.UUID;
+
+public record RetryIncidentCommand(
+    UUID environmentId, UUID incidentId, String note, UUID actorId) {}

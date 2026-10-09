@@ -8,5 +8,4 @@ public record UpdateTopicConfigCommand(
     Integer maxRetryCount,
     Long retryBackoffMillis,
     Long retryTimeoutMillis,
-    String reason) {
-}
+    String reason) {}

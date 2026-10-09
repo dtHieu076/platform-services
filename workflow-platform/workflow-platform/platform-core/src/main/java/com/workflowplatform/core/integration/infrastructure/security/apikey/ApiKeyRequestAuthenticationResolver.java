@@ -6,17 +6,17 @@ import com.workflowplatform.core.integration.application.port.out.ServiceCredent
 import com.workflowplatform.core.integration.application.port.out.ServiceRepositoryPort;
 import com.workflowplatform.core.integration.application.port.out.ServiceTopicPermissionRepositoryPort;
 import com.workflowplatform.core.integration.domain.valueobject.ServiceStatus;
+import com.workflowplatform.core.shared.application.port.out.ClockPort;
 import com.workflowplatform.core.shared.application.security.ActorPrincipal;
-import java.time.Clock;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
-/**
- * Class chịu trách nhiệm giải mã, kiểm tra tính hợp lệ của API Key và trích xuất thông tin dịch vụ
- * tích hợp (Service Actor Principal).
- */
+@Component
+@RequiredArgsConstructor
 public final class ApiKeyRequestAuthenticationResolver {
 
   private static final String API_KEY_TYPE = "api_key";
@@ -26,22 +26,7 @@ public final class ApiKeyRequestAuthenticationResolver {
   private final ServiceRepositoryPort services;
   private final SecretStorePort secretStore;
   private final ServiceTopicPermissionRepositoryPort permissions;
-  private final Clock clock;
-
-  public ApiKeyRequestAuthenticationResolver(
-      ServiceCredentialRepositoryPort credentials,
-      ApiKeyHashPort apiKeyHash,
-      SecretStorePort secretStore,
-      ServiceRepositoryPort services,
-      ServiceTopicPermissionRepositoryPort permissions,
-      Clock clock) {
-    this.credentials = credentials;
-    this.apiKeyHash = apiKeyHash;
-    this.secretStore = secretStore;
-    this.services = services;
-    this.permissions = permissions;
-    this.clock = clock;
-  }
+  private final ClockPort clock;
 
   /**
    * Xác thực chuỗi API Key thô và chuyển đổi thành đối tượng ActorPrincipal đại diện cho Service.
@@ -61,7 +46,7 @@ public final class ApiKeyRequestAuthenticationResolver {
         .filter(credential -> API_KEY_TYPE.equalsIgnoreCase(credential.credentialType()))
         // Điều kiện 2: Credential vẫn đang trong thời hạn hoạt động (active) tại mốc thời gian hiện
         // tại
-        .filter(credential -> credential.activeAt(clock.instant()))
+        .filter(credential -> credential.activeAt(clock.now()))
         // Điều kiện 3: Kiểm tra khớp mã băm (Hash) của API Key gửi lên với mã băm lưu trong CSDL
         .filter(
             credential ->

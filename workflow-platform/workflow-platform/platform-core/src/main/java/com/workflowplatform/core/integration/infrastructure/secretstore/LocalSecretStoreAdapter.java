@@ -4,34 +4,22 @@ import com.workflowplatform.core.integration.application.port.out.SecretStorePor
 import com.workflowplatform.core.integration.infrastructure.persistence.entity.SecretBlobJpaEntity;
 import com.workflowplatform.core.integration.infrastructure.persistence.repository.SecretBlobSpringDataRepository;
 import com.workflowplatform.core.platform.security.crypto.EncryptionService;
+import com.workflowplatform.core.shared.application.port.out.ClockPort;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.time.Clock;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
-/**
- * Local Secret Store Adapter — implementation mặc định self-contained (BR-055).
- *
- * <p>Secret material được mã hóa qua {@link EncryptionService} và lưu blob trong bảng riêng.
- * Reference là UUID opaque, không tiết lộ thông tin về secret.
- *
- * <p><b>Lưu ý production:</b> {@code EncryptionServiceImpl} hiện tại chỉ dùng Base64. Đây là điểm
- * cần nâng cấp (AES-GCM hoặc envelope encryption) trước khi vận hành production.
- */
+@Component
+@RequiredArgsConstructor
 public final class LocalSecretStoreAdapter implements SecretStorePort {
 
   private final SecretBlobSpringDataRepository repository;
   private final EncryptionService encryptionService;
-  private final Clock clock;
-
-  public LocalSecretStoreAdapter(
-      SecretBlobSpringDataRepository repository, EncryptionService encryptionService, Clock clock) {
-    this.repository = Objects.requireNonNull(repository, "repository");
-    this.encryptionService = Objects.requireNonNull(encryptionService, "encryptionService");
-    this.clock = Objects.requireNonNull(clock, "clock");
-  }
+  private final ClockPort clock;
 
   @Override
   public String store(String rawSecret) {
@@ -43,7 +31,7 @@ public final class LocalSecretStoreAdapter implements SecretStorePort {
     String reference = UUID.randomUUID().toString();
     String encrypted = encryptionService.encrypt(rawSecret);
 
-    repository.save(new SecretBlobJpaEntity(reference, encrypted, clock.instant()));
+    repository.save(new SecretBlobJpaEntity(reference, encrypted, clock.now()));
 
     return reference;
   }

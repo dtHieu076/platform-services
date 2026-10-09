@@ -5,12 +5,12 @@ import java.util.Map;
 import java.util.UUID;
 
 public record RefreshWorkerHeartbeatCommand(
-        String workerId,
-        UUID serviceId,
-        UUID environmentId,
-        Map<String, Object> metadata,
-        Instant heartbeatAt) {
-    public RefreshWorkerHeartbeatCommand {
-        metadata = metadata == null ? Map.of() : Map.copyOf(metadata);
-    }
+    String workerId,
+    UUID serviceId,
+    UUID environmentId,
+    Map<String, Object> metadata,
+    Instant heartbeatAt) {
+  public RefreshWorkerHeartbeatCommand {
+    metadata = metadata == null ? Map.of() : Map.copyOf(metadata);
+  }
 }

@@ -4,16 +4,17 @@ import com.workflowplatform.core.systemconfig.application.port.in.QuerySystemLog
 import com.workflowplatform.core.systemconfig.application.port.out.SystemLogQueryPort;
 import com.workflowplatform.core.systemconfig.application.query.SystemLogQuery;
 import com.workflowplatform.core.systemconfig.application.view.SystemLogPage;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class QuerySystemLogsHandler implements QuerySystemLogsUseCase {
-    private final SystemLogQueryPort queryPort;
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class QuerySystemLogsHandler implements QuerySystemLogsUseCase {
+  private final SystemLogQueryPort port;
 
-    public QuerySystemLogsHandler(SystemLogQueryPort queryPort) {
-        this.queryPort = queryPort;
-    }
-
-    @Override
-    public SystemLogPage execute(SystemLogQuery query) {
-        return queryPort.query(query);
-    }
+  public SystemLogPage execute(SystemLogQuery query) {
+    return port.query(query);
+  }
 }

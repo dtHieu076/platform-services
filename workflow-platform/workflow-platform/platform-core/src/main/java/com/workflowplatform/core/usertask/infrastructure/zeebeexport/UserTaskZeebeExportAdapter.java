@@ -14,10 +14,14 @@ import com.workflowplatform.core.usertask.infrastructure.persistence.entity.User
 import com.workflowplatform.core.usertask.infrastructure.persistence.repository.UserTaskSpringDataRepository;
 import java.time.Instant;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+@Component
+@RequiredArgsConstructor
 public class UserTaskZeebeExportAdapter implements ZeebeExportRecordHandler {
 
   private static final Logger LOG = LoggerFactory.getLogger(UserTaskZeebeExportAdapter.class);
@@ -26,17 +30,6 @@ public class UserTaskZeebeExportAdapter implements ZeebeExportRecordHandler {
   private final ProcessInstanceSpringDataRepository instances;
   private final ObjectMapper objectMapper;
   private final ProcessInstanceTimelineAppendPort timeline;
-
-  public UserTaskZeebeExportAdapter(
-      UserTaskSpringDataRepository tasks,
-      ProcessInstanceSpringDataRepository instances,
-      ObjectMapper objectMapper,
-      ProcessInstanceTimelineAppendPort timeline) {
-    this.tasks = Objects.requireNonNull(tasks);
-    this.instances = Objects.requireNonNull(instances);
-    this.objectMapper = Objects.requireNonNull(objectMapper);
-    this.timeline = Objects.requireNonNull(timeline);
-  }
 
   @Override
   public String valueType() {

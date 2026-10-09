@@ -8,7 +8,7 @@ import com.workflowplatform.core.integration.infrastructure.persistence.entity.S
 import com.workflowplatform.core.integration.infrastructure.persistence.mapper.ServiceJpaMapper;
 import com.workflowplatform.core.integration.infrastructure.persistence.repository.ServiceSpringDataRepository;
 import com.workflowplatform.core.integration.infrastructure.persistence.specification.ServiceJpaSpecification;
-import java.time.Clock;
+import com.workflowplatform.core.shared.application.port.out.ClockPort;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
@@ -16,8 +16,11 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Repository;
 
+@Repository
 public final class JpaServiceQueryAdapter implements ServiceQueryPort {
+
   private final ServiceSpringDataRepository repository;
   private final ServiceJpaMapper mapper;
   private final EnvironmentResolverPort environments;
@@ -28,7 +31,7 @@ public final class JpaServiceQueryAdapter implements ServiceQueryPort {
   private final ServiceTopicPermissionRepositoryPort topicPermissions;
   private final ServiceCredentialRepositoryPort credentials;
   private final ServiceHealthCheckRepositoryPort healthChecks;
-  private final Clock clock;
+  private final ClockPort clock;
   private final Duration heartbeatTimeout;
 
   private static final String CONNECTION_ONLINE = "online";
@@ -46,7 +49,7 @@ public final class JpaServiceQueryAdapter implements ServiceQueryPort {
       ServiceTopicPermissionRepositoryPort topicPermissions,
       ServiceCredentialRepositoryPort credentials,
       ServiceHealthCheckRepositoryPort healthChecks,
-      Clock clock,
+      ClockPort clock,
       Duration heartbeatTimeout) {
     this.repository = Objects.requireNonNull(repository, "repository");
     this.mapper = Objects.requireNonNull(mapper, "mapper");
@@ -65,7 +68,7 @@ public final class JpaServiceQueryAdapter implements ServiceQueryPort {
   @Override
   public ServicePageView list(ListServicesQuery query) {
     Objects.requireNonNull(query, "query");
-    Instant connectionCutoff = clock.instant().minus(heartbeatTimeout);
+    Instant connectionCutoff = clock.now().minus(heartbeatTimeout);
     PageRequest pageRequest =
         PageRequest.of(
             query.page() - 1,
@@ -230,7 +233,7 @@ public final class JpaServiceQueryAdapter implements ServiceQueryPort {
         repository.findAll(
             ServiceJpaSpecification.fromQuery(
                 new ListServicesQuery(environmentId, 1, limit, search, null, null, null),
-                clock.instant().minus(heartbeatTimeout)),
+                clock.now().minus(heartbeatTimeout)),
             PageRequest.of(0, limit, Sort.by(Sort.Order.asc("displayName"), Sort.Order.asc("id"))));
     List<ServiceJpaEntity> entities = page.getContent();
     Map<UUID, Long> workerCounts =

@@ -8,7 +8,7 @@ import com.workflowplatform.core.processinstance.application.port.out.*;
 import com.workflowplatform.core.processinstance.application.view.ProcessInstanceView;
 import com.workflowplatform.core.processinstance.domain.valueobject.TimelineEventSource;
 import com.workflowplatform.core.processinstance.domain.valueobject.TimelineEventType;
-import com.workflowplatform.core.shared.application.port.out.ClockPort;
+import java.time.Clock;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -22,7 +22,7 @@ public class SuspendProcessInstanceHandler implements SuspendProcessInstanceUseC
   private final AuditLogPort audit;
   private final ProcessInstanceViewMapper mapper;
   private final ProcessInstanceTimelineAppendPort timeline;
-  private final ClockPort clock;
+  private final Clock clock;
 
   public ProcessInstanceView execute(SuspendProcessInstanceCommand input) {
     var saved =
@@ -37,7 +37,7 @@ public class SuspendProcessInstanceHandler implements SuspendProcessInstanceUseC
         AppendTimelineEventCommand.builder()
             .processInstanceId(saved.id().value())
             .environmentId(input.environmentId())
-            .occurredAt(clock.now())
+            .occurredAt(clock.instant())
             .eventType(TimelineEventType.INSTANCE_SUSPENDED)
             .source(TimelineEventSource.CORE)
             .actorId(input.actorId())

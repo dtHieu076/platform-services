@@ -8,26 +8,28 @@ import com.workflowplatform.core.integration.application.port.out.ServiceReposit
 import com.workflowplatform.core.integration.application.view.ServiceProcessPermissionView;
 import com.workflowplatform.core.integration.domain.policy.ServicePermissionPolicy;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class ReplaceServiceProcessPermissionsHandler implements ReplaceServiceProcessPermissionsUseCase {
-    private final ServiceRepositoryPort services;
-    private final ServiceProcessPermissionRepositoryPort permissions;
-    private final EnvironmentResolverPort environments;
-    private final ServicePermissionPolicy policy;
+@Service
+@Transactional
+@RequiredArgsConstructor
+public class ReplaceServiceProcessPermissionsHandler
+    implements ReplaceServiceProcessPermissionsUseCase {
 
-    public ReplaceServiceProcessPermissionsHandler(ServiceRepositoryPort services, ServiceProcessPermissionRepositoryPort permissions, EnvironmentResolverPort environments, ServicePermissionPolicy policy) {
-        this.services = services;
-        this.permissions = permissions;
-        this.environments = environments;
-        this.policy = policy;
-    }
+  private final ServiceRepositoryPort services;
+  private final ServiceProcessPermissionRepositoryPort permissions;
+  private final EnvironmentResolverPort environments;
+  private final ServicePermissionPolicy policy;
 
-    @Override
-    public List<ServiceProcessPermissionView> execute(ReplaceServiceProcessPermissionsCommand command) {
-        var environmentId = environments.resolve(command.environment());
-        services.findByIdAndEnvironment(command.serviceId(), environmentId).orElseThrow();
-        policy.validateProcessPermissions(command.processDefinitionIds());
-        permissions.replace(command.serviceId(), command.processDefinitionIds(), command.actorId());
-        return permissions.list(command.serviceId());
-    }
+  @Override
+  public List<ServiceProcessPermissionView> execute(
+      ReplaceServiceProcessPermissionsCommand command) {
+    var environmentId = environments.resolve(command.environment());
+    services.findByIdAndEnvironment(command.serviceId(), environmentId).orElseThrow();
+    policy.validateProcessPermissions(command.processDefinitionIds());
+    permissions.replace(command.serviceId(), command.processDefinitionIds(), command.actorId());
+    return permissions.list(command.serviceId());
+  }
 }
