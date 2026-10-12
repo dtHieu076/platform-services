@@ -1,17 +1,16 @@
 package com.workflowplatform.core.platform.transaction;
 
+import com.workflowplatform.core.shared.port.UnitOfWorkPort;
 import java.util.Objects;
 import java.util.function.Supplier;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.workflowplatform.core.shared.application.port.out.UnitOfWorkPort;
-
 /** Spring implementation of the shared unit-of-work contract. */
 public final class SpringUnitOfWorkAdapter implements UnitOfWorkPort {
-    private final TransactionTemplate transactionTemplate;
+  private final TransactionTemplate transactionTemplate;
 
-    public SpringUnitOfWorkAdapter(TransactionTemplate transactionTemplate) {
-        this.transactionTemplate = Objects.requireNonNull(transactionTemplate, "transactionTemplate");
+  public SpringUnitOfWorkAdapter(TransactionTemplate transactionTemplate) {
+    this.transactionTemplate = Objects.requireNonNull(transactionTemplate, "transactionTemplate");
     }
 
     @Override

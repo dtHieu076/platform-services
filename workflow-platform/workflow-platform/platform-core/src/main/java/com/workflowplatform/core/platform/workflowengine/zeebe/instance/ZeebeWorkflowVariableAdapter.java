@@ -2,8 +2,8 @@ package com.workflowplatform.core.platform.workflowengine.zeebe.instance;
 
 import com.workflowplatform.core.platform.workflowengine.zeebe.error.ZeebeExceptionTranslator;
 import com.workflowplatform.core.platform.workflowengine.zeebe.support.ZeebeEngineSupport;
-import com.workflowplatform.core.shared.application.workflowengine.command.SetWorkflowVariablesCommand;
-import com.workflowplatform.core.shared.application.workflowengine.port.WorkflowVariablePort;
+import com.workflowplatform.core.shared.workflowengine.command.SetWorkflowVariablesCommand;
+import com.workflowplatform.core.shared.workflowengine.port.WorkflowVariablePort;
 import io.camunda.zeebe.client.ZeebeClient;
 import java.util.Objects;
 

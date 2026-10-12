@@ -1,0 +1,17 @@
+package com.workflowplatform.core.auditlog.dto.response;
+
+import java.time.Instant;
+import java.util.UUID;
+
+public record AuditLogResponse(
+    UUID id,
+    String actorType,
+    UUID actorUserId,
+    UUID actorServiceId,
+    String actorName,
+    String action,
+    String resourceType,
+    String resourceId,
+    String resourceName,
+    String ipAddress,
+    Instant createdAt) {}

@@ -16,4 +16,9 @@ export interface ServiceCredentialListItemResponse {
   readonly expiresAt: string | null;
   readonly revokedAt: string | null;
   readonly issuedBy: string | null;
+  /** Thời điểm credential được dùng gần nhất. */
+  readonly lastUsedAt: string | null;
+
+  /** Số lần credential được dùng trong 24h qua. */
+  readonly useCount24h: number;
 }

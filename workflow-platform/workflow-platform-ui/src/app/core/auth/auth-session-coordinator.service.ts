@@ -18,9 +18,9 @@ import { UserSessionService } from './user-session.service';
     providedIn: 'root'
 })
 export class AuthSessionCoordinatorService {
+
     private readonly rawHttp: HttpClient;
     private readonly basePath: string;
-
     private refreshRequest$: Observable<SessionSnapshot> | null = null;
     private restoreAttempted = false;
 
@@ -31,7 +31,6 @@ export class AuthSessionCoordinatorService {
         @Optional() @Inject(API_BASE_PATH) basePath?: string | string[]
     ) {
         this.rawHttp = new HttpClient(backend);
-
         this.basePath = Array.isArray(basePath)
             ? (basePath[0] ?? '')
             : (basePath ?? '');

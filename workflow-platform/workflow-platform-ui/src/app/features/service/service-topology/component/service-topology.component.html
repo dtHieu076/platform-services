@@ -1,0 +1,294 @@
+<section #panel class="topology" aria-label="Sơ đồ tổng quan service">
+  <header class="topology-header">
+    <div class="heading">
+      <h2>Sơ đồ service</h2>
+
+      <span class="environment-chip" [attr.title]="'Environment: ' + topology.environment()">
+        {{ topology.environment() }}
+      </span>
+    </div>
+
+    <div class="header-actions">
+      <button
+        type="button"
+        class="control-button"
+        [disabled]="topology.status() === 'loading'"
+        (click)="topology.refresh()">
+        {{ topology.status() === 'loading' ? 'Đang tải…' : 'Tải lại' }}
+      </button>
+
+      <button
+        type="button"
+        class="control-button"
+        [disabled]="!fullscreenSupported || fullscreenBusy()"
+        [attr.aria-pressed]="fullscreen()"
+        (click)="toggleFullscreen()">
+        {{ fullscreen() ? 'Thoát toàn màn hình' : 'Toàn màn hình' }}
+      </button>
+
+      <button
+        type="button"
+        class="control-button"
+        [disabled]="fullscreen() || fullscreenBusy()"
+        [attr.aria-expanded]="!collapsed()"
+        aria-controls="service-topology-content"
+        (click)="toggleCollapsed()">
+        {{ collapsed() ? 'Mở sơ đồ' : 'Thu gọn' }}
+      </button>
+    </div>
+  </header>
+
+  <div class="summary">
+    <span class="summary-item">
+      <strong>{{ topology.total() }}</strong>
+      service
+    </span>
+
+    <span class="summary-item">
+      <span class="legend-dot online" aria-hidden="true"></span>
+      <strong>{{ topology.online() }}</strong>
+      online
+    </span>
+
+    <span class="summary-item">
+      <span class="legend-dot offline" aria-hidden="true"></span>
+      <strong>{{ topology.offline() }}</strong>
+      offline
+    </span>
+
+    <span class="summary-item">
+      <span class="legend-dot unknown" aria-hidden="true"></span>
+      <strong>{{ topology.unknown() }}</strong>
+      chưa xác định
+    </span>
+
+    <span class="snapshot-state" [class.stale]="topology.stale()" role="status">
+      @if (topology.status() === 'loading') {
+        Đang cập nhật snapshot
+      } @else if (topology.stale()) {
+        Snapshot cần đối soát
+      } @else {
+        Snapshot đã cập nhật
+      }
+    </span>
+  </div>
+
+  @if (uiError(); as error) {
+    <div class="error-banner" role="alert">
+      <span>{{ error }}</span>
+    </div>
+  }
+
+  @if (topology.error(); as error) {
+    <div class="error-banner" role="alert">
+      <span>{{ error }}</span>
+
+      <button
+        type="button"
+        class="control-button"
+        [disabled]="topology.status() === 'loading'"
+        (click)="topology.refresh()">
+        Thử lại
+      </button>
+    </div>
+  }
+
+  @if (!collapsed()) {
+    <div id="service-topology-content" class="topology-content">
+      <div class="canvas-toolbar">
+        <span class="canvas-hint">Kéo tay nắm ⠿ để đổi vị trí. Chọn tên service để mở chi tiết.</span>
+
+        <div class="zoom-controls">
+          <button type="button" class="control-button" [disabled]="!hasCustomPositions()" (click)="resetLayout()">
+            Đặt lại bố cục
+          </button>
+
+          <button
+            type="button"
+            class="control-button icon-button"
+            aria-label="Thu nhỏ sơ đồ"
+            [disabled]="!canZoomOut()"
+            (click)="zoomOut()">
+            −
+          </button>
+
+          <span class="zoom-value">{{ zoom() * 100 | number: '1.0-0' }}%</span>
+
+          <button
+            type="button"
+            class="control-button icon-button"
+            aria-label="Phóng to sơ đồ"
+            [disabled]="!canZoomIn()"
+            (click)="zoomIn()">
+            +
+          </button>
+
+          <button type="button" class="control-button" (click)="fit(viewport)">Vừa khung</button>
+        </div>
+      </div>
+
+      <div
+        #viewport
+        class="viewport"
+        tabindex="0"
+        aria-label="Vùng sơ đồ service"
+        [attr.aria-busy]="topology.status() === 'loading'">
+        @if (topology.services().length === 0 && (topology.status() === 'idle' || topology.status() === 'loading')) {
+          <div class="canvas-message" role="status">
+            <span class="loading-indicator" aria-hidden="true"></span>
+            Đang tải toàn bộ service…
+          </div>
+        } @else if (topology.services().length === 0 && topology.status() === 'error') {
+          <div class="canvas-message">Chưa có snapshot để hiển thị.</div>
+        } @else {
+          <div class="scaled-stage" [style.width.px]="scaledSize()" [style.height.px]="scaledSize()">
+            <div
+              #diagram
+              class="diagram"
+              [style.width.px]="layout().size"
+              [style.height.px]="layout().size"
+              [style.transform]="'scale(' + zoom() + ')'">
+              <svg
+                class="connections"
+                aria-hidden="true"
+                focusable="false"
+                [attr.width]="layout().size"
+                [attr.height]="layout().size"
+                [attr.viewBox]="'0 0 ' + layout().size + ' ' + layout().size">
+                @for (node of layout().nodes; track node.service.id) {
+                  <line
+                    class="connection"
+                    [class.online]="node.service.connectionStatus === 'online'"
+                    [class.offline]="node.service.connectionStatus === 'offline'"
+                    [class.unknown]="node.service.connectionStatus === 'unknown'"
+                    [attr.x1]="layout().platform.x"
+                    [attr.y1]="layout().platform.y"
+                    [attr.x2]="node.x"
+                    [attr.y2]="node.y"></line>
+                }
+              </svg>
+
+              <div class="platform-node" [style.left.px]="layout().platform.x" [style.top.px]="layout().platform.y">
+                <button
+                  type="button"
+                  class="drag-handle platform-drag-handle"
+                  aria-label="Di chuyển platform. Dùng phím mũi tên; Shift để di chuyển nhanh."
+                  title="Kéo để di chuyển platform"
+                  (pointerdown)="startPlatformDrag($event, diagram)"
+                  (pointermove)="moveDrag($event)"
+                  (pointerup)="finishDrag($event)"
+                  (pointercancel)="finishDrag($event)"
+                  (lostpointercapture)="finishDrag($event)"
+                  (keydown)="movePlatformWithKeyboard($event)">
+                  <span aria-hidden="true">⠿</span>
+                </button>
+
+                <span class="platform-symbol" aria-hidden="true">WP</span>
+
+                <span class="platform-caption">PLATFORM</span>
+
+                <strong>Workflow Platform</strong>
+
+                <span class="platform-environment">
+                  {{ topology.environment() }}
+                </span>
+
+                <span class="platform-count">{{ topology.total() }} service đã đăng ký</span>
+              </div>
+              @for (node of layout().nodes; track node.service.id) {
+                <article
+                  class="service-node"
+                  [class.online]="node.service.connectionStatus === 'online'"
+                  [class.offline]="node.service.connectionStatus === 'offline'"
+                  [class.unknown]="node.service.connectionStatus === 'unknown'"
+                  [class.dragging]="draggingServiceId() === node.service.id"
+                  [style.left.px]="node.x - nodeWidth / 2"
+                  [style.top.px]="node.y - nodeHeight / 2"
+                  [style.width.px]="nodeWidth"
+                  [style.height.px]="nodeHeight"
+                  [attr.title]="nodeTitle(node.service)">
+                  <div class="node-header">
+                    <button
+                      type="button"
+                      class="drag-handle"
+                      [attr.aria-label]="
+                        'Di chuyển ' + node.service.displayName + '. Dùng phím mũi tên; Shift để di chuyển nhanh.'
+                      "
+                      title="Kéo để di chuyển; hỗ trợ phím mũi tên"
+                      (pointerdown)="startDrag($event, node, diagram)"
+                      (pointermove)="moveDrag($event)"
+                      (pointerup)="finishDrag($event)"
+                      (pointercancel)="finishDrag($event)"
+                      (lostpointercapture)="finishDrag($event)"
+                      (keydown)="moveWithKeyboard($event, node)">
+                      <span aria-hidden="true">⠿</span>
+                    </button>
+
+                    <span class="node-caption">SERVICE</span>
+                  </div>
+
+                  <span
+                    class="connection-dot"
+                    role="img"
+                    [class.online]="node.service.connectionStatus === 'online'"
+                    [class.offline]="node.service.connectionStatus === 'offline'"
+                    [class.unknown]="node.service.connectionStatus === 'unknown'"
+                    [style.transform]="statusDotTransform()"
+                    [attr.title]="connectionLabel(node.service.connectionStatus)"
+                    [attr.aria-label]="connectionLabel(node.service.connectionStatus)"></span>
+
+                  <a
+                    class="node-link"
+                    [routerLink]="['/services', node.service.id]"
+                    [attr.aria-label]="'Mở chi tiết ' + node.service.displayName">
+                    <strong class="node-name">
+                      {{ node.service.displayName }}
+                    </strong>
+
+                    <span class="node-id">
+                      {{ node.service.serviceId }}
+                    </span>
+                  </a>
+
+                  <div class="node-footer">
+                    <span class="worker-count">
+                      {{
+                        node.service.activeWorkerCount === null
+                          ? 'Worker: chưa rõ'
+                          : node.service.activeWorkerCount + ' worker online'
+                      }}
+                    </span>
+
+                    <span
+                      class="lifecycle-badge"
+                      [class.suspended]="node.service.lifecycleStatus === 'suspended'"
+                      [class.inactive]="node.service.lifecycleStatus === 'inactive'">
+                      {{ node.service.lifecycleStatus }}
+                    </span>
+                  </div>
+                </article>
+              }
+            </div>
+          </div>
+        }
+      </div>
+
+      <footer class="canvas-footer">
+        <span>
+          @if (topology.updatedAt(); as updatedAt) {
+            Snapshot:
+            {{ updatedAt | date: 'dd/MM/yyyy HH:mm:ss' }}
+          } @else {
+            Chưa có snapshot.
+          }
+        </span>
+
+        @if (topology.status() === 'ready' && topology.total() === 0) {
+          <span>Environment này chưa có service.</span>
+        }
+
+        <span>Vị trí kéo chỉ được giữ trong phiên mở trang.</span>
+      </footer>
+    </div>
+  }
+</section>

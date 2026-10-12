@@ -2,11 +2,11 @@ package com.workflowplatform.core.platform.workflowengine.zeebe.instance;
 
 import com.workflowplatform.core.platform.workflowengine.zeebe.error.ZeebeExceptionTranslator;
 import com.workflowplatform.core.platform.workflowengine.zeebe.support.ZeebeEngineSupport;
-import com.workflowplatform.core.shared.application.workflowengine.command.ModifyWorkflowInstanceCommand;
-import com.workflowplatform.core.shared.application.workflowengine.command.StartWorkflowCommand;
-import com.workflowplatform.core.shared.application.workflowengine.model.WorkflowInstanceReference;
-import com.workflowplatform.core.shared.application.workflowengine.port.WorkflowInstanceCommandPort;
-import com.workflowplatform.core.shared.application.workflowengine.result.WorkflowStartResult;
+import com.workflowplatform.core.shared.workflowengine.command.ModifyWorkflowInstanceCommand;
+import com.workflowplatform.core.shared.workflowengine.command.StartWorkflowCommand;
+import com.workflowplatform.core.shared.workflowengine.model.WorkflowInstanceReference;
+import com.workflowplatform.core.shared.workflowengine.port.WorkflowInstanceCommandPort;
+import com.workflowplatform.core.shared.workflowengine.result.WorkflowStartResult;
 import io.camunda.zeebe.client.ZeebeClient;
 import java.util.HashMap;
 import java.util.Objects;

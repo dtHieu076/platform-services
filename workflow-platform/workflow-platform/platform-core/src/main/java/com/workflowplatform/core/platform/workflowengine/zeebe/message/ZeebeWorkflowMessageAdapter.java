@@ -1,10 +1,10 @@
 package com.workflowplatform.core.platform.workflowengine.zeebe.message;
 
 import com.workflowplatform.core.platform.workflowengine.zeebe.error.ZeebeExceptionTranslator;
-import com.workflowplatform.core.shared.application.workflowengine.command.BroadcastWorkflowSignalCommand;
-import com.workflowplatform.core.shared.application.workflowengine.command.PublishWorkflowMessageCommand;
-import com.workflowplatform.core.shared.application.workflowengine.port.WorkflowMessagePort;
-import com.workflowplatform.core.shared.application.workflowengine.result.WorkflowMessageResult;
+import com.workflowplatform.core.shared.workflowengine.command.BroadcastWorkflowSignalCommand;
+import com.workflowplatform.core.shared.workflowengine.command.PublishWorkflowMessageCommand;
+import com.workflowplatform.core.shared.workflowengine.port.WorkflowMessagePort;
+import com.workflowplatform.core.shared.workflowengine.result.WorkflowMessageResult;
 import io.camunda.zeebe.client.ZeebeClient;
 import java.util.Objects;
 

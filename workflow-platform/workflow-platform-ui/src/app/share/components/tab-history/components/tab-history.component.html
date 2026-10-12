@@ -1,0 +1,152 @@
+@if (tabs().length > 0) {
+  <div class="tab-history" role="tablist">
+    <!-- Left arrow -->
+    @if (hasLeftArrow()) {
+      <button
+        type="button"
+        class="tab-history__arrow tab-history__arrow--left"
+        (click)="scroll('left')"
+        aria-label="Scroll left">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M15 18l-6-6 6-6"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round" />
+        </svg>
+      </button>
+    }
+
+    <!-- Tabs -->
+    <div
+      #scrollContainer
+      class="tab-history__scroll"
+      (scroll)="onScroll()"
+      (wheel)="onWheel($event)"
+      (contextmenu)="onEmptyAreaContextMenu($event)">
+      @for (tab of tabs(); track tab.id) {
+        <div
+          class="tab-item"
+          [class.tab-item--active]="isActive(tab)"
+          [attr.data-tab-id]="tab.id"
+          (click)="selectTab(tab)"
+          (contextmenu)="openContextMenu($event, tab)"
+          role="tab"
+          [attr.aria-selected]="isActive(tab)">
+          @if (tab.icon) {
+            <svg class="tab-item__icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                [attr.d]="iconPath(tab.icon)"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round" />
+            </svg>
+          }
+
+          <span class="tab-item__label">
+            {{ tab.translateTitle === false ? tab.title : (tab.title | translate) }}
+          </span>
+
+          @if (tab.pinned) {
+            <svg class="tab-item__pin" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M12 17v5M5 9l7-7 7 7-3 1v6l-4-2-4 2V10L5 9z"
+                fill="currentColor"
+                stroke="currentColor"
+                stroke-width="1"
+                stroke-linecap="round"
+                stroke-linejoin="round" />
+            </svg>
+          }
+
+          <!-- ⭐ Nút ⋯ luôn có, mở cùng context menu -->
+          <button
+            type="button"
+            class="tab-item__menu"
+            (click)="openContextMenu($event, tab)"
+            [attr.aria-label]="'tab.actions.menu' | translate">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="6" cy="12" r="1.6" fill="currentColor" />
+              <circle cx="12" cy="12" r="1.6" fill="currentColor" />
+              <circle cx="18" cy="12" r="1.6" fill="currentColor" />
+            </svg>
+          </button>
+
+          <!-- Nút X chỉ khi không pin -->
+          @if (!tab.pinned) {
+            <button
+              type="button"
+              class="tab-item__close"
+              (click)="closeTab(tab.id, $event)"
+              [attr.aria-label]="'tab.actions.close' | translate">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M6 6l12 12M18 6L6 18"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round" />
+              </svg>
+            </button>
+          }
+        </div>
+      }
+    </div>
+
+    <!-- Right arrow -->
+    @if (hasRightArrow()) {
+      <button
+        type="button"
+        class="tab-history__arrow tab-history__arrow--right"
+        (click)="scroll('right')"
+        aria-label="Scroll right">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M9 18l6-6-6-6"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round" />
+        </svg>
+      </button>
+    }
+  </div>
+}
+
+<!-- ⭐ Context menu: dùng @if lồng nhau để tránh type narrowing của '&& as' -->
+@if (contextMenu().open) {
+  @if (menuTargetTab(); as target) {
+    <div
+      class="tab-context-menu"
+      [style.top.px]="contextMenu().y"
+      [style.left.px]="contextMenu().x"
+      appClickOutside
+      (appClickOutside)="closeContextMenu()"
+      (contextmenu)="$event.preventDefault()">
+      <button type="button" class="tab-context-menu__item" (click)="pinTab()">
+        <span>{{ (target.pinned ? 'tab.actions.unpin' : 'tab.actions.pin') | translate }}</span>
+        <span class="tab-context-menu__hint">📌</span>
+      </button>
+
+      <div class="tab-context-menu__divider"></div>
+
+      <button type="button" class="tab-context-menu__item" (click)="closeTabFromMenu()">
+        {{ 'tab.actions.close' | translate }}
+      </button>
+      <button type="button" class="tab-context-menu__item" (click)="closeOtherTabs()">
+        {{ 'tab.actions.closeOthers' | translate }}
+      </button>
+
+      <div class="tab-context-menu__divider"></div>
+
+      <button type="button" class="tab-context-menu__item tab-context-menu__item--danger" (click)="closeAllTabs()">
+        {{ 'tab.actions.closeAll' | translate }}
+      </button>
+    </div>
+  }
+}

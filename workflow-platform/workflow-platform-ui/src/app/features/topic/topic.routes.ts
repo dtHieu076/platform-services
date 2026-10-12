@@ -3,7 +3,10 @@
 export const routes: Routes = [
   {
     path: '',
-    loadComponent: () => import('./topic-list/component/topic-list.component').then(m => m.TopicListComponent)
-  }
+    data: {
+      title: 'menu.topic.list',
+      icon: 'topics',
+    },
+    loadComponent: () => import('./topic-list/component/topic-list.component').then((m) => m.TopicListComponent),
+  },
 ];
-

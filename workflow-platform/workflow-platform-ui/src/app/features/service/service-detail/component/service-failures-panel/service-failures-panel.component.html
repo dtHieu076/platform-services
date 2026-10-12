@@ -1,0 +1,42 @@
+<section class="failures-panel" aria-label="Lỗi gần đây của service">
+  <header class="failures-panel__header">
+    <h3 class="failures-panel__title">Lỗi gần đây (24h)</h3>
+    <span class="failures-panel__count">{{ failures().length }} bản ghi</span>
+  </header>
+
+  @if (loading()) {
+    <div class="failures-panel__loading">
+      <div class="spinner-sm"></div>
+      <span>Đang tải...</span>
+    </div>
+  } @else if (failures().length === 0) {
+    <div class="failures-panel__empty">Không có lỗi nào trong 24h qua</div>
+  } @else {
+    <ul class="failures-panel__list">
+      @for (item of failures(); track item.jobId) {
+        <li class="failure-item">
+          <div class="failure-item__head">
+            <code class="failure-item__topic">{{ item.topicName || '—' }}</code>
+            @if (item.elementName || item.elementId) {
+              <span class="failure-item__element">
+                {{ item.elementName || item.elementId }}
+              </span>
+            }
+            <span class="failure-item__time">{{ item.completedAt | dateRelative }}</span>
+          </div>
+
+          <pre class="failure-item__error">{{ truncateError(item.errorMessage) }}</pre>
+
+          <div class="failure-item__actions">
+            <a
+              class="link-action"
+              [routerLink]="['/process-instances', item.processInstanceId]"
+              [queryParams]="{ jobId: item.jobId }">
+              Xem instance →
+            </a>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</section>

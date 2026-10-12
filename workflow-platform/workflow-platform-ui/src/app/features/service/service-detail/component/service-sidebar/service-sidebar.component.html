@@ -1,0 +1,99 @@
+<aside class="sidebar">
+  @if (selectedWorker(); as sw) {
+    <!-- Drill-in mode: worker live detail -->
+    <app-worker-live-detail-panel [worker]="sw" [serviceId]="sw.serviceId" (close)="closeWorkerPanel.emit()" />
+  } @else {
+    <!-- Default mode: 3 cards -->
+
+    <!-- Credentials -->
+    <section class="sidebar__card">
+      <header class="sidebar__card-header">
+        <h4>Credentials</h4>
+        <button type="button" class="sidebar__link" (click)="viewAllCredentials.emit()">Xem tất cả →</button>
+      </header>
+      <div class="sidebar__card-body">
+        <div class="stat-row">
+          <span class="stat-row__label">Đang hoạt động</span>
+          <span class="stat-row__value">{{ activeCredentials().length }}</span>
+        </div>
+        @if (expiringSoon().length > 0) {
+          <div class="stat-row stat-row--warn">
+            <span class="stat-row__label">Sắp hết hạn (7 ngày)</span>
+            <span class="stat-row__value">{{ expiringSoon().length }}</span>
+          </div>
+        }
+
+        @for (cred of topCredentials(); track cred.id) {
+          <div class="cred-row">
+            <code class="cred-row__prefix">{{ cred.apiKeyPrefix }}</code>
+            <span class="cred-row__label">{{ cred.label || '(không nhãn)' }}</span>
+            @if (cred.lastUsedAt) {
+              <span class="cred-row__lastUsed">Dùng {{ cred.lastUsedAt | dateRelative }}</span>
+            } @else {
+              <span class="cred-row__lastUsed cred-row__lastUsed--never">Chưa dùng</span>
+            }
+            @if (cred.useCount24h > 0) {
+              <span class="cred-row__usage" [title]="'Số lần credential được dùng để xác thực (không phải số job)'">
+                {{ cred.useCount24h | number }} auth/24h
+              </span>
+            }
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- Workers -->
+    <section class="sidebar__card">
+      <header class="sidebar__card-header">
+        <h4>Workers ({{ workers().length }})</h4>
+        <button type="button" class="sidebar__link" (click)="viewAllWorkers.emit()">Tất cả →</button>
+      </header>
+      <div class="sidebar__card-body">
+        @for (w of topWorkers(); track w.workerId) {
+          <button type="button" class="worker-row" (click)="viewWorker.emit(w.workerId)">
+            <code>{{ w.workerId }}</code>
+            @if (w.lastHeartbeat) {
+              <span class="worker-row__hb">{{ w.lastHeartbeat | dateRelative }}</span>
+            }
+          </button>
+        } @empty {
+          <div class="sidebar__empty">Không có worker nào</div>
+        }
+      </div>
+    </section>
+
+    <!-- Health checks -->
+    <section class="sidebar__card">
+      <header class="sidebar__card-header">
+        <h4>Health Checks</h4>
+      </header>
+      <div class="sidebar__card-body">
+        @if (healthTrend().length > 0) {
+          <div class="sparkline">
+            @for (point of healthTrend(); track $index) {
+              <div
+                class="sparkline__bar"
+                [class.sparkline__bar--up]="point.status === 'up'"
+                [class.sparkline__bar--down]="point.status !== 'up'"
+                [style.height.%]="point.height"></div>
+            }
+          </div>
+        }
+        @for (h of recentHealthChecks(); track h.id) {
+          <div class="health-row">
+            <span
+              class="health-row__dot"
+              [class.health-row__dot--up]="h.status === 'up'"
+              [class.health-row__dot--degraded]="h.status === 'degraded'"></span>
+            <span class="health-row__time">{{ h.checkedAt | dateRelative }}</span>
+            <span class="health-row__latency">
+              {{ h.latencyMs !== null ? h.latencyMs + 'ms' : '—' }}
+            </span>
+          </div>
+        } @empty {
+          <div class="sidebar__empty">Chưa có dữ liệu</div>
+        }
+      </div>
+    </section>
+  }
+</aside>

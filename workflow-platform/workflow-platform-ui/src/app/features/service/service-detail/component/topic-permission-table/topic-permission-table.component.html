@@ -1,0 +1,128 @@
+<div class="perm-table">
+  <div class="perm-table__header">
+    <div>
+      <h3 class="perm-table__title">Quyền đã cấp</h3>
+      <p class="perm-table__subtitle">{{ totalItems() }} topic</p>
+    </div>
+
+    <div class="perm-table__toolbar">
+      <div class="perm-table__search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="11" cy="11" r="8" />
+          <path d="M21 21l-4.35-4.35" />
+        </svg>
+        <input type="text" placeholder="Tìm topic / process..." [value]="search()" (input)="onSearch($event)" />
+      </div>
+
+      <div class="perm-table__chips">
+        <button
+          type="button"
+          class="chip"
+          [class.chip--active]="workerFilter() === 'all'"
+          (click)="onWorkerFilter('all')">
+          Tất cả
+        </button>
+        <button
+          type="button"
+          class="chip"
+          [class.chip--active]="workerFilter() === 'has'"
+          (click)="onWorkerFilter('has')">
+          Có worker
+        </button>
+        <button
+          type="button"
+          class="chip"
+          [class.chip--active]="workerFilter() === 'no'"
+          (click)="onWorkerFilter('no')">
+          Không worker
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="perm-table__wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th class="sortable" (click)="onSort('topicName')">
+            Topic
+            @if (sortField() === 'topicName') {
+              <span>{{ sortDir() === 'asc' ? '↑' : '↓' }}</span>
+            }
+          </th>
+          <th>Process</th>
+          <th class="sortable" (click)="onSort('workerCount')">
+            Worker
+            @if (sortField() === 'workerCount') {
+              <span>{{ sortDir() === 'asc' ? '↑' : '↓' }}</span>
+            }
+          </th>
+          <th class="sortable" (click)="onSort('grantedAt')">
+            Đã cấp
+            @if (sortField() === 'grantedAt') {
+              <span>{{ sortDir() === 'asc' ? '↑' : '↓' }}</span>
+            }
+          </th>
+          <th class="text-right"></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of paged(); track row.permissionId) {
+          <tr>
+            <td>
+              <code class="mono">{{ row.topicName }}</code>
+            </td>
+            <td>
+              @if (row.isOrphan) {
+                <span class="orphan-badge">⚠ Orphan</span>
+              } @else {
+                <span class="process-name">{{ row.processName }}</span>
+              }
+            </td>
+            <td>
+              @let wc = displayWorkerCount(row.topicName);
+              <span class="worker-badge" [class]="workerBadgeClass(wc)">
+                {{ workerBadgeLabel(wc) }}
+              </span>
+            </td>
+            <td class="granted-cell">{{ row.grantedAt | dateRelative }}</td>
+            <td class="text-right">
+              <button type="button" class="link-btn link-btn--danger" [disabled]="revoking()" (click)="onRevoke(row)">
+                Thu hồi
+              </button>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" class="empty-row">
+              @if (search() || workerFilter() !== 'all') {
+                Không có quyền nào khớp filter
+              } @else {
+                Chưa có quyền topic nào được cấp
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (totalItems() > 0) {
+    <div class="perm-table__footer">
+      <div class="perm-table__page-info">Trang {{ page() }} / {{ totalPages() }} · {{ totalItems() }} bản ghi</div>
+      <div class="perm-table__page-controls">
+        <label>
+          <select [value]="pageSize()" (change)="onPageSizeChange(+$any($event.target).value)">
+            <option [value]="20">20</option>
+            <option [value]="50">50</option>
+            <option [value]="100">100</option>
+          </select>
+        </label>
+        <button type="button" class="btn-page" [disabled]="page() <= 1" (click)="onPageChange(page() - 1)">←</button>
+        <button type="button" class="btn-page" [disabled]="page() >= totalPages()" (click)="onPageChange(page() + 1)">
+          →
+        </button>
+      </div>
+    </div>
+  }
+</div>

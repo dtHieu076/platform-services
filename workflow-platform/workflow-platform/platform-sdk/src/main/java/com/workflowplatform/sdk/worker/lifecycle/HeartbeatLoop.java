@@ -155,21 +155,29 @@ public final class HeartbeatLoop {
     Set<Long> activeSnapshot = dispatcher.getActiveJobKeys();
     List<Long> activeJobKeys = sortedJobKeys(activeSnapshot);
     long startedAtNanos = System.nanoTime();
+    int capacity = dispatcher.availableCapacity();
 
     try {
       jobStream.reportHeartbeat(activeJobKeys);
-      circuit.recordSuccess();
+      jobStream.reportCapacity(capacity);
+      if (jobStream.isRunning()) {
+        circuit.recordSuccess();
+      }
+
       LOG.info(
-          "heartbeat_sent workerId={} activeJobCount={} activeJobKeys={} elapsedMs={}",
+          "heartbeat_sent workerId={} activeJobCount={} activeJobKeys={}"
+              + " capacityReported={} elapsedMs={}",
           config.getWorkerId(),
           activeJobKeys.size(),
           activeJobKeys,
+          capacity,
           elapsedMillis(startedAtNanos));
+
     } catch (RuntimeException e) {
       circuit.recordFailure();
       LOG.warn(
-          "heartbeat_failed workerId={} activeJobCount={} elapsedMs={} errorType={}"
-              + " errorMessage={}",
+          "heartbeat_failed workerId={} activeJobCount={} elapsedMs={}"
+              + " errorType={} errorMessage={}",
           config.getWorkerId(),
           activeJobKeys.size(),
           elapsedMillis(startedAtNanos),

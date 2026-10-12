@@ -1,366 +1,432 @@
 {
-    "common": {
-        "actions": {
-            "save": "Lưu",
-            "cancel": "Hủy",
-            "delete": "Xóa",
-            "edit": "Sửa",
-            "create": "Tạo mới",
-            "confirm": "Xác nhận",
-            "close": "Đóng",
-            "search": "Tìm kiếm",
-            "refresh": "Làm mới",
-            "back": "Quay lại",
-            "previous": "Trang trước",
-            "next": "Trang tiếp"
-        },
-        "status": {
-            "loading": "Đang tải...",
-            "saving": "Đang lưu...",
-            "success": "Thành công",
-            "error": "Có lỗi xảy ra",
-            "noData": "Không có dữ liệu"
-        },
-        "pagination": {
-            "previous": "Trước",
-            "next": "Tiếp",
-            "page": "Trang",
-            "of": "trên",
-            "itemsPerPage": "Số mục / trang"
-        },
-        "validation": {
-            "required": "Trường này bắt buộc",
-            "invalidFormat": "Định dạng không hợp lệ",
-            "minLength": "Tối thiểu {{min}} ký tự",
-            "maxLength": "Tối đa {{max}} ký tự"
-        },
-        "confirmDialog": {
-            "defaultTitle": "Xác nhận",
-            "defaultMessage": "Bạn có chắc chắn?"
-        },
-        "picker": {
-            "placeholder": "Chọn...",
-            "noResult": "Không tìm thấy kết quả",
-            "clearAll": "Xóa tất cả"
-        },
-        "emptyState": {
-            "defaultTitle": "Chưa có dữ liệu",
-            "defaultMessage": "Danh sách hiện đang trống"
-        },
-        "language": {
-            "vi": "Tiếng Việt",
-            "en": "English"
-        },
-        "sort": {
-            "ascending": "Tăng dần",
-            "descending": "Giảm dần"
-        }
+  "common": {
+    "actions": {
+      "save": "Lưu",
+      "cancel": "Hủy",
+      "delete": "Xóa",
+      "edit": "Sửa",
+      "create": "Tạo mới",
+      "confirm": "Xác nhận",
+      "close": "Đóng",
+      "search": "Tìm kiếm",
+      "refresh": "Làm mới",
+      "back": "Quay lại",
+      "previous": "Trang trước",
+      "next": "Trang tiếp"
     },
-    "topbar": {
-        "logout": "Đăng xuất"
+    "status": {
+      "loading": "Đang tải...",
+      "saving": "Đang lưu...",
+      "success": "Thành công",
+      "error": "Có lỗi xảy ra",
+      "noData": "Không có dữ liệu"
     },
-    "team": {
-        "status": {
-            "active": "Đang hoạt động",
-            "deleted": "Đã xóa",
-            "all": "Tất cả"
-        },
-        "list": {
-            "filters": {
-                "status": "Trạng thái",
-                "pageSize": "Số dòng",
-                "sortBy": "Sắp xếp theo",
-                "sortDirection": "Thứ tự"
-            },
-            "sort": {
-                "name": "Slug",
-                "displayName": "Tên hiển thị",
-                "createdAt": "Thời điểm tạo",
-                "updatedAt": "Thời điểm cập nhật"
-            },
-            "updatedAt": "Cập nhật",
-            "deletedAt": "Đã xóa lúc",
-            "pagination": "Trang {{page}}/{{total}}, tổng cộng {{count}} Team",
-            "title": "Đội ngũ",
-            "subtitle": "Quản lý các team/business unit để phân quyền sở hữu process và service",
-            "createButton": "Tạo team mới",
-            "searchPlaceholder": "Tìm theo tên team...",
-            "empty": {
-                "title": "Chưa có team nào",
-                "message": "Tạo team đầu tiên để phân định quyền sở hữu process, service, topic"
-            },
-            "columns": {
-                "displayName": "Tên hiển thị",
-                "name": "Định danh",
-                "description": "Mô tả",
-                "createdAt": "Ngày tạo"
-            }
-        },
-        "detail": {
-            "backToList": "Quay lại danh sách",
-            "tabs": {
-                "info": "Thông tin",
-                "processes": "Quy trình sở hữu",
-                "services": "Service sở hữu",
-                "topics": "Topic sở hữu"
-            },
-            "info": {
-                "generalTitle": "Thông tin chung",
-                "resourceTitle": "Tài nguyên sở hữu",
-                "resourceSubtitle": "Số lượng process, service, topic mà team này đang quản lý",
-                "processCount": "Quy trình",
-                "serviceCount": "Service",
-                "topicCount": "Topic",
-                "todoBackend": "Đang chờ endpoint /teams/{id}/ownership-summary từ backend"
-            }
-        },
-        "form": {
-            "createTitle": "Tạo Team mới",
-            "editTitle": "Chỉnh sửa Team",
-            "displayName": {
-                "label": "Tên hiển thị",
-                "placeholder": "Ví dụ: Đội ngũ Thanh toán",
-                "hint": "Tên hiển thị trên UI, có dấu tiếng Việt và khoảng trắng"
-            },
-            "name": {
-                "label": "Định danh (slug)",
-                "placeholder": "vi-du-team-thanh-toan",
-                "hint": "Auto-gen từ tên hiển thị, chỉ chứa a-z 0-9 - _",
-                "pattern": "Chỉ chấp nhận ký tự a-z, 0-9, dấu gạch",
-                "reset": "Tạo lại từ tên hiển thị"
-            },
-            "description": {
-                "label": "Mô tả",
-                "placeholder": "Mô tả ngắn về chức năng team..."
-            },
-            "errors": {
-                "required": "Bắt buộc",
-                "pattern": "Định dạng không hợp lệ",
-                "createFailed": "Tạo team thất bại",
-                "updateFailed": "Cập nhật team thất bại"
-            }
-        },
-        "delete": {
-            "title": "Xóa team \"{{name}}\"?",
-            "message": "Team sẽ bị xóa (soft delete). Các process, service, topic đang thuộc team này sẽ mất chủ sở hữu. Bạn có chắc?",
-            "confirmLabel": "Xóa team"
-        },
-        "picker": {
-            "placeholder": "Chọn team",
-            "unclaimed": "Chưa có team"
-        }
+    "pagination": {
+      "previous": "Trước",
+      "next": "Tiếp",
+      "page": "Trang",
+      "of": "trên",
+      "itemsPerPage": "Số mục / trang"
     },
-    "sidebar": {
-        "dashboard": "Bảng điều khiển",
-        "section": {
-            "setup": "Thiết lập ban đầu",
-            "modeling": "Định nghĩa quy trình",
-            "runtime": "Giám sát vận hành",
-            "analysis": "Phân tích & Báo cáo",
-            "system": "Cấu hình hệ thống"
-        },
-        "teams": "Nhóm (Team)",
-        "users": "Người dùng",
-        "services": "Dịch vụ vệ tinh",
-        "definitions": "Định nghĩa quy trình",
-        "topics": "Kênh Topic",
-        "instances": "Tiến trình đang chạy",
-        "incidents": "Sự cố (Incident)",
-        "jobs": "Công việc (Job)",
-        "workers": "Workers",
-        "reports": "Báo cáo",
-        "auditLogs": "Nhật ký kiểm toán",
-        "systemSettings": "Cấu hình hạ tầng",
-        "environments": "Môi trường",
-        "authSettings": "Xác thực & SSO",
-        "alertingSettings": "Cảnh báo",
-        "webhooks": "Webhook",
-        "systemLogs": "Nhật ký hệ thống"
+    "validation": {
+      "required": "Trường này bắt buộc",
+      "invalidFormat": "Định dạng không hợp lệ",
+      "minLength": "Tối thiểu {{min}} ký tự",
+      "maxLength": "Tối đa {{max}} ký tự"
     },
-    "processDefinition": {
-        "list": {
-            "title": "Quy trình nghiệp vụ (BPMN)",
-            "subtitle": "Danh sách quy trình đã được triển khai lên Zeebe Engine",
-            "deployButton": "Triển khai quy trình mới",
-            "refreshButton": "Làm mới",
-            "searchPlaceholder": "Tìm theo tên hoặc BPMN Process ID...",
-            "filterAllStatus": "Tất cả trạng thái",
-            "columns": {
-                "name": "Tên quy trình",
-                "processId": "BPMN Process ID",
-                "version": "Phiên bản",
-                "team": "Team quản lý",
-                "runningInstances": "Instance đang chạy",
-                "openIncidents": "Sự cố mở",
-                "status": "Trạng thái",
-                "actions": "Thao tác"
-            },
-            "empty": {
-                "title": "Chưa có quy trình nào",
-                "message": "Bắt đầu bằng cách triển khai một tệp quy trình BPMN mới",
-                "action": "Triển khai ngay"
-            },
-            "pagination": "Trang {{page}} / {{total}} · Tổng {{count}} quy trình"
-        },
-        "detail": {
-            "backToList": "Quay lại danh sách",
-            "loading": "Đang tải thông tin quy trình...",
-            "actions": {
-                "suspend": "Tạm ngưng",
-                "activate": "Kích hoạt lại",
-                "editMetadata": "Sửa metadata",
-                "changeOwner": "Đổi team sở hữu",
-                "deployNewVersion": "Triển khai version mới",
-                "diff": "So sánh phiên bản",
-                "migrate": "Migrate instances",
-                "archive": "Lưu trữ",
-                "viewBpmn": "Xem BPMN"
-            },
-            "info": {
-                "title": "Thông tin quy trình",
-                "processId": "Process ID",
-                "bpmnProcessId": "BPMN Process ID",
-                "latestVersion": "Phiên bản mới nhất",
-                "ownerTeam": "Team sở hữu",
-                "createdAt": "Ngày tạo",
-                "updatedAt": "Cập nhật cuối",
-                "archivedAt": "Lưu trữ lúc",
-                "archivedReason": "Lý do lưu trữ",
-                "noTeam": "Chưa gán team"
-            },
-            "metadataPanel": {
-                "title": "Mô tả & Tags",
-                "noDescription": "Chưa có mô tả",
-                "noTags": "Chưa có tag"
-            },
-            "stats": {
-                "running": "Đang chạy",
-                "suspended": "Tạm ngưng",
-                "completed": "Hoàn tất",
-                "terminated": "Đã hủy",
-                "incident": "Sự cố"
-            },
-            "versions": {
-                "title": "Lịch sử phiên bản",
-                "count": "{{count}} phiên bản",
-                "latest": "Mới nhất",
-                "deployedBy": "Deploy bởi {{name}}",
-                "empty": "Chưa có phiên bản nào"
-            },
-            "topics": {
-                "title": "Topics được tham chiếu",
-                "hint": "Danh sách job type mà BPMN này gọi tới. Kiểm tra service nào đang lắng nghe trước khi tạm ngưng/lưu trữ.",
-                "noServiceTask": "BPMN không có Service Task nào",
-                "serviceCount": "{{count}} service được cấp quyền",
-                "onlineCount": "{{count}} đang online",
-                "warningNoOnline": "⚠️ Không có service online",
-                "errorNoPermission": "❌ Chưa cấp quyền"
-            }
-        },
-        "deploy": {
-            "titleNew": "Triển khai Quy trình BPMN",
-            "titleNewVersion": "Triển khai phiên bản mới",
-            "subtitleNew": "Tải lên và triển khai quy trình nghiệp vụ mới lên Zeebe Engine",
-            "subtitleNewVersion": "Cho quy trình: {{name}} ({{processId}}) — hiện đang ở v{{version}}",
-            "processing": "Đang xử lý...",
-            "processingDesc": "Hệ thống đang phân tích và triển khai tệp BPMN",
-            "failed": "Triển khai thất bại",
-            "failedDesc": "Vui lòng kiểm tra lại cấu trúc BPMN hoặc kết nối Zeebe",
-            "success": "Triển khai thành công!",
-            "viewDetail": "Xem chi tiết",
-            "form": {
-                "name": "Tên quy trình",
-                "namePlaceholder": "Ví dụ: Quy trình phê duyệt đơn hàng",
-                "ownerTeam": "Team quản lý",
-                "changeSummary": "Tóm tắt thay đổi",
-                "changeSummaryPlaceholder": "Mô tả những thay đổi trong phiên bản này...",
-                "bpmnFile": "Tệp BPMN",
-                "selectFile": "Chọn tệp BPMN",
-                "validateButton": "Kiểm tra",
-                "deployButton": "Triển khai",
-                "deployNewVersionButton": "Triển khai version mới"
-            },
-            "validate": {
-                "title": "Kết quả kiểm tra cấu trúc",
-                "valid": "✅ Tệp BPMN hợp lệ, sẵn sàng triển khai",
-                "invalid": "❌ Phát hiện lỗi trong cấu trúc BPMN"
-            },
-            "migrationPolicy": {
-                "title": "Chính sách cho instance đang chạy phiên bản cũ",
-                "keepOld": "Giữ nguyên chạy hết version cũ (khuyến nghị)",
-                "migrate": "Migrate instance đang chạy sang version mới (auto-map theo tên trùng)"
-            },
-            "result": {
-                "processId": "Process ID",
-                "version": "Phiên bản",
-                "zeebeKey": "Zeebe Key"
-            }
-        },
-        "modal": {
-            "editMetadata": {
-                "title": "Cập nhật mô tả & tags",
-                "description": "Mô tả",
-                "descriptionPlaceholder": "Mô tả chức năng của quy trình...",
-                "tags": "Tags (phân cách bằng dấu phẩy)",
-                "tagsPlaceholder": "ví dụ: order, payment, urgent"
-            },
-            "changeOwner": {
-                "title": "Đổi team sở hữu",
-                "newTeam": "Team mới",
-                "selectTeam": "-- Chọn team --"
-            },
-            "diff": {
-                "title": "So sánh phiên bản",
-                "fromVersion": "Từ phiên bản",
-                "toVersion": "Đến phiên bản",
-                "compareButton": "So sánh",
-                "calculating": "Đang tính diff...",
-                "added": "Thêm mới ({{count}})",
-                "removed": "Đã xóa ({{count}})",
-                "modified": "Đã thay đổi ({{count}})",
-                "noDiff": "Không có sự khác biệt giữa hai phiên bản"
-            },
-            "migrate": {
-                "title": "Migrate instances đang chạy",
-                "description": "Backend sẽ tự động map element theo tên trùng. Instance không tương thích sẽ giữ nguyên phiên bản cũ.",
-                "targetVersion": "Phiên bản đích",
-                "backgroundJob": "Đã tạo background job",
-                "startButton": "Bắt đầu migrate",
-                "processing": "Đang xử lý..."
-            },
-            "bpmnViewer": {
-                "title": "BPMN Diagram — v{{version}}",
-                "loading": "Đang tải BPMN XML..."
-            }
-        },
-        "confirm": {
-            "suspend": {
-                "title": "Tạm ngưng quy trình?",
-                "message": "Sẽ chặn tạo instance mới cho quy trình này. Bạn có chắc chắn?",
-                "confirmLabel": "Tạm ngưng"
-            },
-            "suspendInstances": {
-                "title": "Tạm ngưng cả instance đang chạy?",
-                "message": "Chọn \"Xác nhận\" để tạm ngưng luôn instance đang chạy. Chọn \"Hủy\" để chỉ tạm ngưng definition (instance vẫn tiếp tục).",
-                "confirmLabel": "Tạm ngưng cả instance",
-                "cancelLabel": "Chỉ tạm ngưng definition"
-            },
-            "activate": {
-                "title": "Kích hoạt lại quy trình?",
-                "message": "Instance mới sẽ có thể được khởi tạo trở lại."
-            },
-            "archive": {
-                "title": "Lưu trữ (archive) quy trình?",
-                "messageNoRunning": "Quy trình sẽ chuyển sang trạng thái archived (soft delete). Dữ liệu lịch sử vẫn được giữ.",
-                "messageWithRunning": "Quy trình còn {{count}} instance đang chạy. Buộc lưu trữ (force) sẽ khiến các instance đó không thể truy cập qua danh sách chính.",
-                "confirmLabel": "Archive",
-                "forceLabel": "Force archive"
-            }
-        },
-        "status": {
-            "active": "🟢 Đang hoạt động",
-            "suspended": "⚪ Tạm ngưng",
-            "archived": "📦 Đã lưu trữ"
-        }
+    "confirmDialog": {
+      "defaultTitle": "Xác nhận",
+      "defaultMessage": "Bạn có chắc chắn?"
+    },
+    "picker": {
+      "placeholder": "Chọn...",
+      "noResult": "Không tìm thấy kết quả",
+      "clearAll": "Xóa tất cả"
+    },
+    "emptyState": {
+      "defaultTitle": "Chưa có dữ liệu",
+      "defaultMessage": "Danh sách hiện đang trống"
+    },
+    "language": {
+      "vi": "Tiếng Việt",
+      "en": "English"
+    },
+    "sort": {
+      "ascending": "Tăng dần",
+      "descending": "Giảm dần"
     }
+  },
+  "topbar": {
+    "logout": "Đăng xuất"
+  },
+  "tab": {
+    "actions": {
+      "menu": "Tuỳ chọn tab",
+      "close": "Đóng tab",
+      "closeOthers": "Đóng các tab khác",
+      "closeAll": "Đóng tất cả tab",
+      "pin": "Ghim tab",
+      "unpin": "Bỏ ghim tab"
+    }
+  },
+  "menu": {
+    "dashboard": "Bảng điều khiển",
+
+    "processDefinition": {
+      "list": "Quy trình nghiệp vụ",
+      "deploy": "Triển khai quy trình",
+      "detail": "Chi tiết quy trình"
+    },
+
+    "processInstance": {
+      "list": "Tiến trình đang chạy",
+      "detail": "Chi tiết tiến trình",
+      "history": "Lịch sử tiến trình"
+    },
+
+    "incident": {
+      "list": "Sự cố",
+      "detail": "Chi tiết sự cố"
+    },
+
+    "task": {
+      "list": "Công việc (Job)"
+    },
+
+    "topic": {
+      "list": "Kênh Topic"
+    },
+
+    "service": {
+      "list": "Dịch vụ vệ tinh",
+      "detail": "Chi tiết dịch vụ",
+      "workers": "Workers"
+    },
+
+    "user": {
+      "list": "Người dùng",
+      "teamList": "Nhóm (Team)"
+    },
+
+    "report": {
+      "list": "Báo cáo"
+    },
+
+    "audit": {
+      "list": "Nhật ký kiểm toán"
+    },
+
+    "system": {
+      "settings": "Cấu hình hệ thống",
+      "logs": "Nhật ký hệ thống",
+      "auth": "Xác thực & SSO",
+      "alerting": "Cảnh báo",
+      "webhooks": "Webhook",
+      "environments": "Môi trường"
+    }
+  },
+  "team": {
+    "status": {
+      "active": "Đang hoạt động",
+      "deleted": "Đã xóa",
+      "all": "Tất cả"
+    },
+    "list": {
+      "filters": {
+        "status": "Trạng thái",
+        "pageSize": "Số dòng",
+        "sortBy": "Sắp xếp theo",
+        "sortDirection": "Thứ tự"
+      },
+      "sort": {
+        "name": "Slug",
+        "displayName": "Tên hiển thị",
+        "createdAt": "Thời điểm tạo",
+        "updatedAt": "Thời điểm cập nhật"
+      },
+      "updatedAt": "Cập nhật",
+      "deletedAt": "Đã xóa lúc",
+      "pagination": "Trang {{page}}/{{total}}, tổng cộng {{count}} Team",
+      "title": "Đội ngũ",
+      "subtitle": "Quản lý các team/business unit để phân quyền sở hữu process và service",
+      "createButton": "Tạo team mới",
+      "searchPlaceholder": "Tìm theo tên team...",
+      "empty": {
+        "title": "Chưa có team nào",
+        "message": "Tạo team đầu tiên để phân định quyền sở hữu process, service, topic"
+      },
+      "columns": {
+        "displayName": "Tên hiển thị",
+        "name": "Định danh",
+        "description": "Mô tả",
+        "createdAt": "Ngày tạo"
+      }
+    },
+    "detail": {
+      "backToList": "Quay lại danh sách",
+      "tabs": {
+        "info": "Thông tin",
+        "processes": "Quy trình sở hữu",
+        "services": "Service sở hữu",
+        "topics": "Topic sở hữu"
+      },
+      "info": {
+        "generalTitle": "Thông tin chung",
+        "resourceTitle": "Tài nguyên sở hữu",
+        "resourceSubtitle": "Số lượng process, service, topic mà team này đang quản lý",
+        "processCount": "Quy trình",
+        "serviceCount": "Service",
+        "topicCount": "Topic",
+        "todoBackend": "Đang chờ endpoint /teams/{id}/ownership-summary từ backend"
+      }
+    },
+    "form": {
+      "createTitle": "Tạo Team mới",
+      "editTitle": "Chỉnh sửa Team",
+      "displayName": {
+        "label": "Tên hiển thị",
+        "placeholder": "Ví dụ: Đội ngũ Thanh toán",
+        "hint": "Tên hiển thị trên UI, có dấu tiếng Việt và khoảng trắng"
+      },
+      "name": {
+        "label": "Định danh (slug)",
+        "placeholder": "vi-du-team-thanh-toan",
+        "hint": "Auto-gen từ tên hiển thị, chỉ chứa a-z 0-9 - _",
+        "pattern": "Chỉ chấp nhận ký tự a-z, 0-9, dấu gạch",
+        "reset": "Tạo lại từ tên hiển thị"
+      },
+      "description": {
+        "label": "Mô tả",
+        "placeholder": "Mô tả ngắn về chức năng team..."
+      },
+      "errors": {
+        "required": "Bắt buộc",
+        "pattern": "Định dạng không hợp lệ",
+        "createFailed": "Tạo team thất bại",
+        "updateFailed": "Cập nhật team thất bại"
+      }
+    },
+    "delete": {
+      "title": "Xóa team \"{{name}}\"?",
+      "message": "Team sẽ bị xóa (soft delete). Các process, service, topic đang thuộc team này sẽ mất chủ sở hữu. Bạn có chắc?",
+      "confirmLabel": "Xóa team"
+    },
+    "picker": {
+      "placeholder": "Chọn team",
+      "unclaimed": "Chưa có team"
+    }
+  },
+  "sidebar": {
+    "dashboard": "Bảng điều khiển",
+    "section": {
+      "setup": "Thiết lập ban đầu",
+      "modeling": "Định nghĩa quy trình",
+      "runtime": "Giám sát vận hành",
+      "analysis": "Phân tích & Báo cáo",
+      "system": "Cấu hình hệ thống"
+    },
+    "teams": "Nhóm (Team)",
+    "users": "Người dùng",
+    "services": "Dịch vụ vệ tinh",
+    "definitions": "Định nghĩa quy trình",
+    "topics": "Kênh Topic",
+    "instances": "Tiến trình đang chạy",
+    "incidents": "Sự cố (Incident)",
+    "jobs": "Công việc (Job)",
+    "workers": "Workers",
+    "reports": "Báo cáo",
+    "auditLogs": "Nhật ký kiểm toán",
+    "systemSettings": "Cấu hình hạ tầng",
+    "environments": "Môi trường",
+    "authSettings": "Xác thực & SSO",
+    "alertingSettings": "Cảnh báo",
+    "webhooks": "Webhook",
+    "systemLogs": "Nhật ký hệ thống"
+  },
+  "processDefinition": {
+    "list": {
+      "title": "Quy trình nghiệp vụ (BPMN)",
+      "subtitle": "Danh sách quy trình đã được triển khai lên Zeebe Engine",
+      "deployButton": "Triển khai quy trình mới",
+      "refreshButton": "Làm mới",
+      "searchPlaceholder": "Tìm theo tên hoặc BPMN Process ID...",
+      "filterAllStatus": "Tất cả trạng thái",
+      "columns": {
+        "name": "Tên quy trình",
+        "processId": "BPMN Process ID",
+        "version": "Phiên bản",
+        "team": "Team quản lý",
+        "runningInstances": "Instance đang chạy",
+        "openIncidents": "Sự cố mở",
+        "status": "Trạng thái",
+        "actions": "Thao tác"
+      },
+      "empty": {
+        "title": "Chưa có quy trình nào",
+        "message": "Bắt đầu bằng cách triển khai một tệp quy trình BPMN mới",
+        "action": "Triển khai ngay"
+      },
+      "pagination": "Trang {{page}} / {{total}} · Tổng {{count}} quy trình"
+    },
+    "detail": {
+      "backToList": "Quay lại danh sách",
+      "loading": "Đang tải thông tin quy trình...",
+      "actions": {
+        "suspend": "Tạm ngưng",
+        "activate": "Kích hoạt lại",
+        "editMetadata": "Sửa metadata",
+        "changeOwner": "Đổi team sở hữu",
+        "deployNewVersion": "Triển khai version mới",
+        "diff": "So sánh phiên bản",
+        "migrate": "Migrate instances",
+        "archive": "Lưu trữ",
+        "viewBpmn": "Xem BPMN"
+      },
+      "info": {
+        "title": "Thông tin quy trình",
+        "processId": "Process ID",
+        "bpmnProcessId": "BPMN Process ID",
+        "latestVersion": "Phiên bản mới nhất",
+        "ownerTeam": "Team sở hữu",
+        "createdAt": "Ngày tạo",
+        "updatedAt": "Cập nhật cuối",
+        "archivedAt": "Lưu trữ lúc",
+        "archivedReason": "Lý do lưu trữ",
+        "noTeam": "Chưa gán team"
+      },
+      "metadataPanel": {
+        "title": "Mô tả & Tags",
+        "noDescription": "Chưa có mô tả",
+        "noTags": "Chưa có tag"
+      },
+      "stats": {
+        "running": "Đang chạy",
+        "suspended": "Tạm ngưng",
+        "completed": "Hoàn tất",
+        "terminated": "Đã hủy",
+        "incident": "Sự cố"
+      },
+      "versions": {
+        "title": "Lịch sử phiên bản",
+        "count": "{{count}} phiên bản",
+        "latest": "Mới nhất",
+        "deployedBy": "Deploy bởi {{name}}",
+        "empty": "Chưa có phiên bản nào"
+      },
+      "topics": {
+        "title": "Topics được tham chiếu",
+        "hint": "Danh sách job type mà BPMN này gọi tới. Kiểm tra service nào đang lắng nghe trước khi tạm ngưng/lưu trữ.",
+        "noServiceTask": "BPMN không có Service Task nào",
+        "serviceCount": "{{count}} service được cấp quyền",
+        "onlineCount": "{{count}} đang online",
+        "warningNoOnline": "⚠️ Không có service online",
+        "errorNoPermission": "❌ Chưa cấp quyền"
+      }
+    },
+    "deploy": {
+      "titleNew": "Triển khai Quy trình BPMN",
+      "titleNewVersion": "Triển khai phiên bản mới",
+      "subtitleNew": "Tải lên và triển khai quy trình nghiệp vụ mới lên Zeebe Engine",
+      "subtitleNewVersion": "Cho quy trình: {{name}} ({{processId}}) — hiện đang ở v{{version}}",
+      "processing": "Đang xử lý...",
+      "processingDesc": "Hệ thống đang phân tích và triển khai tệp BPMN",
+      "failed": "Triển khai thất bại",
+      "failedDesc": "Vui lòng kiểm tra lại cấu trúc BPMN hoặc kết nối Zeebe",
+      "success": "Triển khai thành công!",
+      "viewDetail": "Xem chi tiết",
+      "form": {
+        "name": "Tên quy trình",
+        "namePlaceholder": "Ví dụ: Quy trình phê duyệt đơn hàng",
+        "ownerTeam": "Team quản lý",
+        "changeSummary": "Tóm tắt thay đổi",
+        "changeSummaryPlaceholder": "Mô tả những thay đổi trong phiên bản này...",
+        "bpmnFile": "Tệp BPMN",
+        "selectFile": "Chọn tệp BPMN",
+        "validateButton": "Kiểm tra",
+        "deployButton": "Triển khai",
+        "deployNewVersionButton": "Triển khai version mới"
+      },
+      "validate": {
+        "title": "Kết quả kiểm tra cấu trúc",
+        "valid": "✅ Tệp BPMN hợp lệ, sẵn sàng triển khai",
+        "invalid": "❌ Phát hiện lỗi trong cấu trúc BPMN"
+      },
+      "migrationPolicy": {
+        "title": "Chính sách cho instance đang chạy phiên bản cũ",
+        "keepOld": "Giữ nguyên chạy hết version cũ (khuyến nghị)",
+        "migrate": "Migrate instance đang chạy sang version mới (auto-map theo tên trùng)"
+      },
+      "result": {
+        "processId": "Process ID",
+        "version": "Phiên bản",
+        "zeebeKey": "Zeebe Key"
+      }
+    },
+    "modal": {
+      "editMetadata": {
+        "title": "Cập nhật mô tả & tags",
+        "description": "Mô tả",
+        "descriptionPlaceholder": "Mô tả chức năng của quy trình...",
+        "tags": "Tags (phân cách bằng dấu phẩy)",
+        "tagsPlaceholder": "ví dụ: order, payment, urgent"
+      },
+      "changeOwner": {
+        "title": "Đổi team sở hữu",
+        "newTeam": "Team mới",
+        "selectTeam": "-- Chọn team --"
+      },
+      "diff": {
+        "title": "So sánh phiên bản",
+        "fromVersion": "Từ phiên bản",
+        "toVersion": "Đến phiên bản",
+        "compareButton": "So sánh",
+        "calculating": "Đang tính diff...",
+        "added": "Thêm mới ({{count}})",
+        "removed": "Đã xóa ({{count}})",
+        "modified": "Đã thay đổi ({{count}})",
+        "noDiff": "Không có sự khác biệt giữa hai phiên bản"
+      },
+      "migrate": {
+        "title": "Migrate instances đang chạy",
+        "description": "Backend sẽ tự động map element theo tên trùng. Instance không tương thích sẽ giữ nguyên phiên bản cũ.",
+        "targetVersion": "Phiên bản đích",
+        "backgroundJob": "Đã tạo background job",
+        "startButton": "Bắt đầu migrate",
+        "processing": "Đang xử lý..."
+      },
+      "bpmnViewer": {
+        "title": "BPMN Diagram — v{{version}}",
+        "loading": "Đang tải BPMN XML..."
+      }
+    },
+    "confirm": {
+      "suspend": {
+        "title": "Tạm ngưng quy trình?",
+        "message": "Sẽ chặn tạo instance mới cho quy trình này. Bạn có chắc chắn?",
+        "confirmLabel": "Tạm ngưng"
+      },
+      "suspendInstances": {
+        "title": "Tạm ngưng cả instance đang chạy?",
+        "message": "Chọn \"Xác nhận\" để tạm ngưng luôn instance đang chạy. Chọn \"Hủy\" để chỉ tạm ngưng definition (instance vẫn tiếp tục).",
+        "confirmLabel": "Tạm ngưng cả instance",
+        "cancelLabel": "Chỉ tạm ngưng definition"
+      },
+      "activate": {
+        "title": "Kích hoạt lại quy trình?",
+        "message": "Instance mới sẽ có thể được khởi tạo trở lại."
+      },
+      "archive": {
+        "title": "Lưu trữ (archive) quy trình?",
+        "messageNoRunning": "Quy trình sẽ chuyển sang trạng thái archived (soft delete). Dữ liệu lịch sử vẫn được giữ.",
+        "messageWithRunning": "Quy trình còn {{count}} instance đang chạy. Buộc lưu trữ (force) sẽ khiến các instance đó không thể truy cập qua danh sách chính.",
+        "confirmLabel": "Archive",
+        "forceLabel": "Force archive"
+      }
+    },
+    "status": {
+      "active": "🟢 Đang hoạt động",
+      "suspended": "⚪ Tạm ngưng",
+      "archived": "📦 Đã lưu trữ"
+    }
+  }
 }

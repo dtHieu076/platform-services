@@ -1,0 +1,24 @@
+<section class="sdk-versions" aria-label="Phân bố phiên bản SDK">
+  <header class="sdk-versions__header">
+    <h3 class="sdk-versions__title">Phiên bản SDK đang chạy</h3>
+  </header>
+
+  @if (loading()) {
+    <div class="sdk-versions__loading">Đang tải...</div>
+  } @else if (buckets().length === 0) {
+    <div class="sdk-versions__empty">Không có worker nào hoạt động</div>
+  } @else {
+    <ul class="sdk-versions__list">
+      @for (b of buckets(); track b.version) {
+        <li class="version-row">
+          <code class="version-row__label">{{ b.version }}</code>
+          <div class="version-row__bar-track">
+            <div class="version-row__bar" [style.width.%]="barWidth(b)"></div>
+          </div>
+          <span class="version-row__count">{{ b.count }} {{ b.count === 1 ? 'pod' : 'pods' }}</span>
+          <span class="version-row__pct">{{ formatPct(b.percentage) }}</span>
+        </li>
+      }
+    </ul>
+  }
+</section>

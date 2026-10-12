@@ -1,1 +1,0 @@
-package com.workflowplatform.core.systemconfig.application.port.out; import com.workflowplatform.core.systemconfig.application.query.SystemLogQuery; import com.workflowplatform.core.systemconfig.application.view.SystemLogPage; public interface SystemLogQueryPort { SystemLogPage query(SystemLogQuery query); }

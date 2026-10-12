@@ -70,17 +70,28 @@ springdoc:
 platform:
   worker-ws:
     enabled: true
-    fetch-executor-size: ${WS_FETCH_EXECUTOR_SIZE:16}
     ping-interval-ms: ${WS_PING_INTERVAL_MS:30000}
     session-idle-timeout-ms: ${WS_SESSION_IDLE_TIMEOUT_MS:90000}
     shutdown-grace-period-ms: ${WS_SHUTDOWN_GRACE_MS:25000}
+    metrics-throttle-ms: ${WS_METRICS_THROTTLE_MS:500}
 
   zeebe:
-    activate-executor-size: ${ZEEBE_ACTIVATE_EXECUTOR_SIZE:16}
-    job-extend-timeout-ms: ${ZEEBE_JOB_EXTEND_TIMEOUT_MS:300000}
+    # Unary command path (complete/fail/bpmn-error) vẫn dùng như cũ
     grpc-address: ${ZEEBE_GRPC_ADDRESS:localhost:26500}
     plaintext: ${ZEEBE_PLAINTEXT:true}
     webhook-secret: ${ZEEBE_WEBHOOK_SECRET:changeme_webhook_secret_default}
+    job-extend-timeout-ms: ${ZEEBE_JOB_EXTEND_TIMEOUT_MS:300000}
+    # Stream path (job fetch)
+    stream:
+      open-timeout-ms: ${ZEEBE_STREAM_OPEN_TIMEOUT_MS:10000}
+      reconnect-delay-ms: ${ZEEBE_STREAM_RECONNECT_DELAY_MS:2000}
+      reconnect-max-delay-ms: ${ZEEBE_STREAM_RECONNECT_MAX_DELAY_MS:30000}
+      # Buffer = tổng maxJobsActive các session + slack. Đây là max server-side buffer.
+      buffer-slack: ${ZEEBE_STREAM_BUFFER_SLACK:16}
+      # Nếu không nhận job nào trong khoảng này → coi như stream silent, force reconnect.
+      idle-watchdog-ms: ${ZEEBE_STREAM_IDLE_WATCHDOG_MS:300000}
+      # Số lần reconnect liên tiếp fail trước khi recreate Zeebe client.
+      consecutive-failure-threshold: ${ZEEBE_STREAM_CONSECUTIVE_FAILURE_THRESHOLD:3}
 
   zeebe-export:
     ingest:

@@ -1,1 +1,0 @@
-package com.workflowplatform.core.identityaccess.lookup.application.port.in;import com.workflowplatform.core.identityaccess.lookup.application.view.TeamLookupView;import java.util.*;public interface TeamLookupUseCase{Optional<TeamLookupView> findById(UUID id);}

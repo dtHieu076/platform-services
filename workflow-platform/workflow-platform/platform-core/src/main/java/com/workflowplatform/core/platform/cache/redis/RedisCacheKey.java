@@ -1,18 +1,15 @@
 package com.workflowplatform.core.platform.cache.redis;
 
-import com.workflowplatform.core.shared.application.port.out.CachePort;
+import com.workflowplatform.core.shared.port.CachePort;
 
-/**
- * Technical Redis namespace for entries managed through {@link CachePort}.
- */
+/** Technical Redis namespace for entries managed through {@link CachePort}. */
 public final class RedisCacheKey {
 
-    private static final String PREFIX = "platform-cache:";
+  private static final String PREFIX = "platform-cache:";
 
-    private RedisCacheKey() {
-    }
+  private RedisCacheKey() {}
 
-    public static String of(String key) {
-        return PREFIX + CachePort.requireKey(key);
-    }
+  public static String of(String key) {
+    return PREFIX + CachePort.requireKey(key);
+  }
 }

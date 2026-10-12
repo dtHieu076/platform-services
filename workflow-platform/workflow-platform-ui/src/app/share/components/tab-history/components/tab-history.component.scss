@@ -1,0 +1,257 @@
+:host {
+  display: block;
+  width: 100%;
+  border-bottom: 1px solid var(--color-gray-200, #e5e7eb);
+  background: var(--color-gray-50, #f9fafb);
+}
+
+.tab-history {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 8px;
+  gap: 4px;
+  position: relative;
+}
+
+.tab-history__scroll {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 4px;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.tab-history__arrow {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--color-gray-200, #e5e7eb);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--color-gray-500, #6b7280);
+  cursor: pointer;
+  transition: all 120ms ease;
+  z-index: 2;
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  &:hover {
+    color: var(--color-gray-900, #111827);
+    border-color: var(--color-gray-300, #d1d5db);
+  }
+}
+
+.tab-history__arrow--left {
+  background: linear-gradient(90deg, var(--color-gray-50, #f9fafb) 60%, transparent);
+  border: none;
+  border-radius: 6px;
+}
+
+.tab-history__arrow--right {
+  background: linear-gradient(270deg, var(--color-gray-50, #f9fafb) 60%, transparent);
+  border: none;
+  border-radius: 6px;
+}
+
+.tab-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 8px 0 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-gray-500, #6b7280);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 120ms ease;
+  user-select: none;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.7);
+    color: var(--color-gray-800, #1f2937);
+  }
+}
+
+.tab-item--active {
+  background: #fff;
+  border-color: var(--color-gray-200, #e5e7eb);
+  color: var(--color-gray-900, #111827);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.tab-item__icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: currentColor;
+}
+
+.tab-item--active .tab-item__icon {
+  color: var(--color-primary, #4f46e5);
+}
+
+.tab-item__label {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tab-item__pin {
+  width: 11px;
+  height: 11px;
+  color: #f59e0b;
+  margin-left: -2px;
+}
+
+.tab-item__close {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-gray-400, #9ca3af);
+  cursor: pointer;
+  opacity: 0;
+  transition: all 120ms ease;
+
+  svg {
+    width: 10px;
+    height: 10px;
+  }
+
+  &:hover {
+    background: rgba(15, 23, 42, 0.06);
+    color: var(--color-gray-700, #374151);
+  }
+}
+
+.tab-item:hover .tab-item__close,
+.tab-item--active .tab-item__close {
+  opacity: 1;
+}
+
+// ── Context menu ────────────────────────────────────────────
+.tab-context-menu {
+  position: fixed;
+  z-index: 1000;
+  min-width: 180px;
+  padding: 6px;
+  background: #fff;
+  border: 1px solid var(--color-gray-200, #e5e7eb);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: tab-menu-in 120ms ease-out;
+}
+
+@keyframes tab-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.tab-context-menu__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-gray-700, #374151);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 100ms ease;
+
+  &:hover {
+    background: var(--color-gray-100, #f3f4f6);
+    color: var(--color-gray-900, #111827);
+  }
+}
+
+.tab-context-menu__item--danger {
+  &:hover {
+    background: #fef2f2;
+    color: #dc2626;
+  }
+}
+
+.tab-context-menu__hint {
+  font-size: 10px;
+  opacity: 0.6;
+}
+
+.tab-context-menu__divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--color-gray-100, #f3f4f6);
+}
+// ── Nút ⋯ menu ──────────────────────────────────────────────
+.tab-item__menu {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-gray-400, #9ca3af);
+  cursor: pointer;
+  opacity: 0;
+  transition: all 120ms ease;
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  &:hover {
+    background: rgba(15, 23, 42, 0.06);
+    color: var(--color-gray-700, #374151);
+  }
+}
+
+.tab-item:hover .tab-item__menu,
+.tab-item--active .tab-item__menu {
+  opacity: 1;
+}
+
+// Khi đã có nút ⋯ + nút X, thu hẹp padding phải một chút
+.tab-item {
+  padding-right: 6px;
+  gap: 4px;
+}
+
+.tab-item__close {
+  // giữ nguyên style cũ — có thể thu nhỏ margin-left
+  margin-left: 0;
+}

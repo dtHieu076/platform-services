@@ -2,9 +2,8 @@ package com.workflowplatform.core.platform.security.config;
 
 import com.workflowplatform.core.platform.security.context.SpringSecurityActorContextAdapter;
 import com.workflowplatform.core.platform.security.context.SpringSecurityEnvironmentContextAdapter;
-import com.workflowplatform.core.shared.application.context.EnvironmentContextPort;
-import com.workflowplatform.core.shared.application.security.ActorContextPort;
-
+import com.workflowplatform.core.shared.context.EnvironmentContextPort;
+import com.workflowplatform.core.shared.security.ActorContextPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 

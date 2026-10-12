@@ -2,10 +2,9 @@ package com.workflowplatform.core.platform.eventing.outbox.relay;
 
 import com.workflowplatform.core.platform.eventing.outbox.entity.OutboxStatus;
 import com.workflowplatform.core.platform.eventing.outbox.repository.OutboxEventSpringDataRepository;
-import com.workflowplatform.core.shared.application.port.out.ClockPort;
-import com.workflowplatform.core.shared.application.port.out.EventPublisher;
-import com.workflowplatform.core.shared.application.port.out.UnitOfWorkPort;
-
+import com.workflowplatform.core.shared.port.ClockPort;
+import com.workflowplatform.core.shared.port.EventPublisher;
+import com.workflowplatform.core.shared.port.UnitOfWorkPort;
 import java.util.Objects;
 import org.springframework.data.domain.PageRequest;
 

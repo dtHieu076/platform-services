@@ -1,11 +1,11 @@
-export interface WorkerResponse { 
-    workerId?: string;
-    serviceId?: string;
-    serviceName?: string;
-    grantedTopics?: Array<string>;
-    maxJobs?: number;
-    jobTimeoutMs?: number;
-    registeredAt?: string;
-    metadata?: { [key: string]: object; };
+export interface WorkerResponse {
+  readonly workerId: string;
+  readonly serviceId: string;
+  readonly serviceName: string;
+  readonly grantedTopics: string[];
+  readonly maxJobs: number | null;
+  readonly jobTimeoutMs: number | null;
+  readonly registeredAt: string;
+  readonly lastHeartbeat: string | null;
+  readonly metadata: Record<string, unknown> | null;
 }
-

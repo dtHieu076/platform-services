@@ -26,7 +26,7 @@
 
     <!-- Core stack -->
     <spring-boot.version>3.3.4</spring-boot.version>
-    <zeebe-client.version>8.5.4</zeebe-client.version>
+    <zeebe-client.version>8.7.5</zeebe-client.version>
     <postgresql.version>42.7.4</postgresql.version>
     <flyway.version>10.17.3</flyway.version>
     <jjwt.version>0.11.5</jjwt.version>
@@ -37,6 +37,19 @@
     <junit.version>5.11.0</junit.version>
     <mockito.version>5.13.0</mockito.version>
   </properties>
+
+  <distributionManagement>
+    <snapshotRepository>
+      <id>nexus-snapshots</id>
+      <name>Nexus Snapshots</name>
+      <url>http://localhost:8090/repository/maven-snapshots/</url>
+    </snapshotRepository>
+    <repository>
+      <id>nexus-releases</id>
+      <name>Nexus Releases</name>
+      <url>http://localhost:8090/repository/maven-releases/</url>
+    </repository>
+  </distributionManagement>
 
   <dependencyManagement>
     <dependencies>

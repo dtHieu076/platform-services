@@ -1,8 +1,7 @@
 package com.workflowplatform.core.platform.eventing.outbox.relay;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.workflowplatform.core.shared.domain.event.DomainEvent;
-
+import com.workflowplatform.core.shared.event.DomainEvent;
 import java.util.Objects;
 
 /** Deserializes only DomainEvent classes from the application root package. */
@@ -27,7 +26,7 @@ public final class OutboxEventDeserializer {
             }
             return (DomainEvent) objectMapper.readValue(requiredPayload, type);
         } catch (ReflectiveOperationException | java.io.IOException exception) {
-            throw new IllegalStateException("Cannot deserialize outbox event " + requiredType, exception);
+      throw new IllegalStateException("Cannot deserialize outbox event " + requiredType, exception);
         }
     }
 

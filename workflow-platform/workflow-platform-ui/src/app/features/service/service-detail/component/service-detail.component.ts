@@ -1,43 +1,200 @@
-import { selectServiceDetailState } from '../store/service-detail.reducer';
-
-import { Component, OnInit, OnDestroy, signal, computed, inject, effect } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, OnDestroy, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
-import { Subject } from 'rxjs';
-import { finalize, takeUntil } from 'rxjs/operators';
-import { ServiceDetailActions } from '../store/service-detail.action';
-import { TopicService } from '../../../topic/services/topic.service';
-import { ProcessDefinitionService } from '../../../process-definition/services/process-definition.service';
-import { EnvContextService } from '../../../../core/context/env-context.service';
-import { DateRelativePipe } from '../../../../share/pipes/date-relative.pipe';
-import { WorkerTableComponent } from '../../share/ui/worker-table/worker-table.component';
-import { ProcessDefinitionListQuery } from '../../../process-definition/process-definition-list/types/process-definition-list.interface';
-import { TopicResponse } from '../../../topic/models';
+import { Subject, takeUntil } from 'rxjs';
 
-type ActiveTab = 'topics' | 'processes' | 'workers' | 'jobs' | 'health-checks';
+import { ServiceDetailActions, ServiceDetailTab } from '../store/service-detail.action';
+import { ServiceDetailState } from '../types/service-detail.state';
+import { GroupedPermissionWorkerFilter, LiveStatsWorker, ProcessGroup, WorkerResponse } from '../../models';
+import { EnvContextService } from '../../../../core/context/env-context.service';
+import { WorkerSnapshot, WorkerStatusStore } from '../../worker-status.store';
+
+import { ServiceHeroComponent } from './service-hero/service-hero.component';
+import { ProcessPickerListComponent, ORPHAN_PROCESS_ID } from './process-picker-list/process-picker-list.component';
+import { TopicGrantPickerComponent } from './topic-grant-picker/topic-grant-picker.component';
+import {
+  TopicPermissionTableComponent,
+  PermissionTableRow,
+} from './topic-permission-table/topic-permission-table.component';
+import { ServiceSidebarComponent } from './service-sidebar/service-sidebar.component';
+import { ServiceCredentialsModalComponent } from './service-credentials-modal/service-credentials-modal.component';
+import { ServiceFailuresPanelComponent } from './service-failures-panel/service-failures-panel.component';
+import { ServiceProcessPermissionsComponent } from './service-process-permissions/service-process-permissions.component';
+import { ServiceAuditLogPanelComponent } from './service-audit-log-panel/service-audit-log-panel.component';
+import { ServiceSdkVersionsComponent } from './service-sdk-versions/service-sdk-versions.component';
+import { SharedCacheService } from '../../../../core/cache/shared-cache.service';
+import { ServiceLiveMonitorComponent } from './service-live-monitor/service-live-monitor.component';
+import { ServiceTopicSummaryComponent } from './service-topic-summary/service-topic-summary.component';
+import { ServiceSummary24hComponent } from './service-summary-24h/service-summary-24h.component';
+import { LiveLayoutMode } from '../utils/layout.util';
 
 @Component({
   selector: 'app-service-detail',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, DateRelativePipe, WorkerTableComponent],
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    ServiceHeroComponent,
+    ProcessPickerListComponent,
+    TopicGrantPickerComponent,
+    TopicPermissionTableComponent,
+    ServiceSidebarComponent,
+    ServiceCredentialsModalComponent,
+    ServiceFailuresPanelComponent,
+    ServiceProcessPermissionsComponent,
+    ServiceAuditLogPanelComponent,
+    ServiceSdkVersionsComponent,
+    ServiceLiveMonitorComponent,
+    ServiceTopicSummaryComponent,
+    ServiceSummary24hComponent,
+  ],
   templateUrl: './service-detail.component.html',
   styleUrl: './service-detail.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ServiceDetailComponent implements OnInit, OnDestroy {
-  private readonly store = inject(Store);
+  private readonly store = inject(Store<{ serviceDetail: ServiceDetailState }>);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
-  private readonly topicService = inject(TopicService);
-  private readonly processService = inject(ProcessDefinitionService);
   protected readonly env = inject(EnvContextService);
+  private readonly workerStatus = inject(WorkerStatusStore);
+  protected readonly cache = inject(SharedCacheService);
   private readonly destroy$ = new Subject<void>();
 
   protected serviceId!: string;
 
-  protected readonly activeTab = signal<ActiveTab>('topics');
+  // ==========================================================================
+  // Store signals
+  // ==========================================================================
+  private readonly state = this.store.selectSignal((s) => s.serviceDetail);
+
+  protected readonly detail = computed(() => this.state()?.detail ?? null);
+  protected readonly status = computed(() => this.state()?.status ?? 'idle');
+  protected readonly actionStatus = computed(() => this.state()?.actionStatus ?? 'idle');
+  protected readonly actionError = computed(() => this.state()?.actionError ?? null);
+  protected readonly credential = computed(() => this.state()?.credential ?? null);
+  protected readonly healthCheckResult = computed(() => this.state()?.healthCheckResult ?? null);
+  protected readonly activeWorkers = computed(() => this.state()?.activeWorkers ?? []);
+
+  protected readonly liveStats = computed(() => this.state()?.liveStats?.data ?? null);
+  protected readonly liveStatsStatus = computed(() => this.state()?.liveStats?.status ?? 'idle');
+  protected readonly selectedLiveWorkerId = computed(() => this.state()?.liveStats?.selectedWorkerId ?? null);
+  protected readonly liveLayoutOverride = computed(() => this.state()?.liveStats?.layoutOverride ?? null);
+  protected readonly highlightedLiveTopic = computed(() => this.state()?.liveStats?.highlightedTopic ?? null);
+
+  /**
+   * Merge workers từ WS store (realtime) và live-stats (polling snapshot).
+   * WS là source of truth khi đã có data.
+   */
+  protected readonly liveWorkers = computed(() => {
+    const ws = this.workerStatus.workersOfService(this.serviceId);
+    if (ws.length > 0) return ws;
+
+    const stats = this.liveStats();
+    if (!stats) return [];
+
+    return (stats.workers as LiveStatsWorker[]).map((worker) => ({
+      workerId: worker.workerId,
+      serviceId: this.serviceId,
+      topics: [...worker.listenedTopics],
+      lastHeartbeat: worker.lastHeartbeat,
+      status: 'online' as const,
+
+      inFlight: worker.inFlight,
+      maxJobs: worker.maxJobs,
+      inFlightByTopic: new Map(Object.entries(worker.inFlightByTopic ?? {})),
+      pulse: [],
+
+      version: worker.version,
+      zone: worker.zone,
+      startedAt: worker.startedAt,
+      oldestActiveLockedAt: worker.oldestActiveLockedAt,
+
+      completed60s: worker.completed60s,
+      failed60s: worker.failed60s,
+      avgDurationMs60s: worker.avgDurationMs60s,
+      p95DurationMs60s: worker.p95DurationMs60s,
+
+      unresolvedIncidentCount: worker.unresolvedIncidentCount,
+      recentIncidentIds: [...worker.recentIncidentIds],
+    }));
+  });
+
+  protected onSelectLiveWorker(workerId: string | null): void {
+    this.store.dispatch(ServiceDetailActions.selectLiveWorker({ workerId }));
+  }
+
+  protected onCloseLiveWorkerPanel(): void {
+    this.store.dispatch(ServiceDetailActions.selectLiveWorker({ workerId: null }));
+  }
+
+  protected onHoverLiveTopic(topicName: string | null): void {
+    this.store.dispatch(ServiceDetailActions.hoverLiveTopic({ topicName }));
+  }
+
+  protected onSetLayoutOverride(mode: LiveLayoutMode | null): void {
+    this.store.dispatch(ServiceDetailActions.setLayoutOverride({ mode }));
+  }
+
+  /**
+   * Pod đang được chọn (từ WS store), dùng cho detail panel.
+   */
+  protected readonly selectedLiveWorker = computed(() => {
+    const id = this.selectedLiveWorkerId();
+    if (!id) return null;
+    return this.liveWorkers().find((w: WorkerSnapshot) => w.workerId === id) ?? null;
+  });
+
+  /**
+   * Worker list hiển thị trong sidebar — ưu tiên realtime từ store,
+   * fallback HTTP nếu store chưa có data.
+   */
+  protected readonly sidebarWorkers = computed<Array<{ workerId: string; lastHeartbeat: string | null }>>(() => {
+    const sid = this.detail()?.service?.id;
+    if (!sid) return [];
+
+    const live: WorkerSnapshot[] = this.workerStatus.workersOfService(sid);
+    if (live.length > 0) {
+      return live.map((w: WorkerSnapshot) => ({
+        workerId: w.workerId,
+        lastHeartbeat: w.lastHeartbeat,
+      }));
+    }
+
+    return this.activeWorkers().map((w: WorkerResponse) => ({
+      workerId: w.workerId,
+      lastHeartbeat: w.lastHeartbeat ?? null,
+    }));
+  });
+
+  protected readonly healthCheckHistory = computed(() => this.state()?.healthCheckHistory ?? []);
+  protected readonly activeTab = computed<ServiceDetailTab>(() => this.state()?.activeTab ?? 'operations');
+
+  protected readonly recentFailures = computed(
+    () => this.state()?.recentFailures ?? { status: 'idle' as const, items: [], error: null },
+  );
+  protected readonly serviceMetrics = computed(
+    () => this.state()?.metrics ?? { status: 'idle' as const, items: [], error: null },
+  );
+  protected readonly processPermissions = computed(
+    () => this.state()?.processPermissions ?? { status: 'idle' as const, items: [], error: null },
+  );
+  protected readonly lockedJobs = computed(() => this.state()?.lockedJobs ?? []);
+  protected readonly topicPermissions = computed(() => this.state()?.topicPermissions);
+
+  // ==========================================================================
+  // Local UI state
+  // ==========================================================================
+  protected readonly selectedProcessId = signal<string | null>(null);
+  protected readonly workerFilter = signal<GroupedPermissionWorkerFilter>('all');
+  protected readonly revokingPermissionId = signal<string | null>(null);
+
+  // ==========================================================================
+  // Modals
+  // ==========================================================================
   protected readonly showConfigModal = signal(false);
   protected readonly showIssueCredModal = signal(false);
   protected readonly showSecretModal = signal(false);
@@ -46,6 +203,7 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
   protected readonly isSecretCopied = signal(false);
   protected readonly showRevokeCredModal = signal(false);
   protected readonly revokingCredId = signal<string | null>(null);
+  protected readonly showCredentialsModal = signal(false);
 
   protected readonly configForm: FormGroup;
   protected readonly issueCredForm: FormGroup;
@@ -53,45 +211,93 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
   protected readonly unregisterForm: FormGroup;
   protected readonly revokeCredForm: FormGroup;
 
-  protected readonly allTopics = signal<TopicResponse[]>([]);
-  protected readonly allProcesses = signal<any[]>([]);
-  protected readonly selectedGrantTopicId = signal('');
-  protected readonly selectedProcessIds = signal<Set<string>>(new Set());
-  protected readonly topicsLoading = signal(false);
-  protected readonly processesLoading = signal(false);
+  protected readonly copyStatus = signal<'idle' | 'success' | 'error'>('idle');
 
-  protected readonly grantedTopicIds = computed(() => {
-    const detail = this.detail();
-    const ids = new Set<string>();
-    detail?.processParticipations.forEach((process) => process.topics.forEach((topic) => ids.add(topic.topicId)));
-    detail?.orphanTopicPermissions.forEach((topic) => ids.add(topic.topicId));
-    return ids;
+  // ==========================================================================
+  // Computed — derived data for sub-components
+  // ==========================================================================
+
+  protected readonly selectedProcessGroup = computed(() => {
+    const id = this.selectedProcessId();
+    const data = this.topicPermissions()?.data;
+    if (!id || !data) return null;
+    if (id === ORPHAN_PROCESS_ID) return null;
+    return data.processes.find((p: ProcessGroup) => p.processDefinitionId === id) ?? null;
   });
-  protected readonly availableTopics = computed(() =>
-    this.allTopics().filter((topic) => !!topic.id && !this.grantedTopicIds().has(topic.id)),
-  );
 
-  private readonly state = this.store.selectSignal(selectServiceDetailState);
+  protected readonly permissionRows = computed<PermissionTableRow[]>(() => {
+    const data = this.topicPermissions()?.data;
+    if (!data) return [];
+    const rows: PermissionTableRow[] = [];
 
-  protected readonly detail = computed(() => this.state()?.detail || null);
-  protected readonly status = computed(() => this.state()?.status || 'idle');
-  protected readonly actionStatus = computed(() => this.state()?.actionStatus || 'idle');
-  protected readonly actionError = computed(() => this.state()?.actionError || null);
-  protected readonly credential = computed(() => this.state()?.credential || null);
-  protected readonly healthCheckResult = computed(() => this.state()?.healthCheckResult || null);
-  protected readonly issueCredError = computed(() => this.actionError());
+    for (const process of data.processes) {
+      for (const topic of process.topics) {
+        if (topic.permission) {
+          rows.push({
+            topicId: topic.topicId,
+            topicName: topic.topicName,
+            processName: process.processName,
+            processKey: process.processKey,
+            isOrphan: false,
+            workerCount: topic.workerCount,
+            grantedAt: topic.permission.grantedAt,
+            grantedBy: topic.permission.grantedBy,
+            permissionId: topic.permission.permissionId,
+          });
+        }
+      }
+    }
 
-  protected readonly activeWorkers = computed(() => this.state()?.activeWorkers || []);
-  protected readonly lockedJobs = computed(() => this.state()?.lockedJobs || []);
-  protected readonly healthCheckHistory = computed(() => this.state()?.healthCheckHistory || []);
+    for (const o of data.orphans) {
+      rows.push({
+        topicId: o.topicId,
+        topicName: o.topicName,
+        processName: 'Orphan',
+        processKey: '',
+        isOrphan: true,
+        workerCount: o.workerCount,
+        grantedAt: o.permission.grantedAt,
+        grantedBy: o.permission.grantedBy,
+        permissionId: o.permission.permissionId,
+      });
+    }
 
-  protected readonly workersLoading = computed(() => this.state()?.workersStatus === 'loading');
-  protected readonly workersError = computed(() => this.state()?.workersError || null);
+    return rows;
+  });
 
-  protected readonly isLastCredential = computed(() => ((this.detail() as any)?.credentials?.length ?? 0) === 1);
+  protected readonly currentActiveWorkerCount = computed(() => {
+    const id = this.detail()?.service?.id;
+    if (!id) return 0;
+    return this.workerStatus.onlineCount(id);
+  });
 
-  protected readonly hasLockedJobs = computed(() => (this.lockedJobs()?.length ?? 0) > 0);
+  protected readonly isOnline = computed(() => this.currentActiveWorkerCount() > 0);
 
+  /**
+   * Heartbeat mới nhất trong số worker đang chạy của service này.
+   *
+   * <p>Không đọc `service.lastHeartbeatAt` — field đó là legacy từ cơ chế REST
+   * polling, không còn được cập nhật trong cơ chế WebSocket.
+   */
+  protected readonly lastHeartbeatAt = computed<string | null>(() => {
+    const sid = this.detail()?.service?.id;
+    if (!sid) return null;
+
+    const live: string | null = this.workerStatus.latestHeartbeat(sid);
+    if (live) return live;
+
+    const timestamps: number[] = this.activeWorkers()
+      .map((w: WorkerResponse) => w.lastHeartbeat)
+      .filter((hb: string | null): hb is string => !!hb)
+      .map((hb: string) => new Date(hb).getTime())
+      .filter((t: number) => !Number.isNaN(t));
+
+    return timestamps.length === 0 ? null : new Date(Math.max(...timestamps)).toISOString();
+  });
+
+  // ==========================================================================
+  // Constructor
+  // ==========================================================================
   constructor() {
     this.configForm = this.fb.group({
       displayName: ['', Validators.required],
@@ -123,141 +329,132 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
       confirm: [false, Validators.requiredTrue],
     });
 
-    // Effect 1: Sync config form khi detail load xong
-    effect(
-      () => {
-        const d = this.detail();
-        if (d) {
-          this.configForm.patchValue(
-            {
-              displayName: d.service.displayName,
-              description: d.service.description,
-              communicationMode: d.service.communicationMode,
-              maxConcurrentTasks: d.service.loadLimits.maxConcurrentTasks,
-              maxTasksPerSecond: d.service.loadLimits.maxTasksPerSecond,
-            },
-            { emitEvent: false },
-          );
-        }
-      },
-      { allowSignalWrites: true },
-    );
-
-    // Effect 2: Auto show secret dialog khi có credential mới
-    effect(
-      () => {
-        if (this.credential()) {
-          this.isSecretCopied.set(false);
-          this.showSecretModal.set(true);
-        }
-      },
-      { allowSignalWrites: true },
-    );
-
-    // Effect 3: Đóng modals khi action succeeded
-    effect(
-      () => {
-        if (this.actionStatus() === 'succeeded') {
-          this.showConfigModal.set(false);
-          this.showIssueCredModal.set(false);
-          this.showSuspendModal.set(false);
-          this.showUnregisterModal.set(false);
-          this.showRevokeCredModal.set(false);
-        }
-      },
-      { allowSignalWrites: true },
-    );
-
-    // Effect 4: Auto-load workers khi user click vào tab Workers
+    // Sync config form khi detail load xong
     effect(() => {
-      const tab = this.activeTab();
-      if (tab === 'workers' && this.serviceId) {
-        this.store.dispatch(ServiceDetailActions.loadWorkersForService({ serviceId: this.serviceId }));
+      const d = this.detail();
+      if (d) {
+        this.configForm.patchValue(
+          {
+            displayName: d.service.displayName,
+            description: d.service.description,
+            communicationMode: d.service.communicationMode,
+            maxConcurrentTasks: d.service.loadLimits.maxConcurrentTasks,
+            maxTasksPerSecond: d.service.loadLimits.maxTasksPerSecond,
+          },
+          { emitEvent: false },
+        );
+      }
+    });
+
+    // Auto show secret dialog khi có credential mới
+    effect(() => {
+      if (this.credential()) {
+        this.isSecretCopied.set(false);
+        this.showSecretModal.set(true);
+      }
+    });
+
+    // Đóng modals khi action succeeded
+    effect(() => {
+      if (this.actionStatus() === 'succeeded') {
+        this.showConfigModal.set(false);
+        this.showIssueCredModal.set(false);
+        this.showSuspendModal.set(false);
+        this.showUnregisterModal.set(false);
+        this.showRevokeCredModal.set(false);
+      }
+    });
+
+    // Auto-select process đầu tiên khi grouped data load xong lần đầu
+    effect(() => {
+      const data = this.topicPermissions()?.data;
+      if (!data) return;
+      if (this.selectedProcessId() !== null) return;
+      if (data.processes.length > 0) {
+        this.selectedProcessId.set(data.processes[0].processDefinitionId);
+      } else if (data.orphans.length > 0) {
+        this.selectedProcessId.set(ORPHAN_PROCESS_ID);
       }
     });
   }
 
+  // ==========================================================================
+  // Lifecycle
+  // ==========================================================================
   ngOnInit(): void {
-    this.serviceId = this.route.snapshot.paramMap.get('id') || '';
-    if (this.serviceId) {
-      this.store.dispatch(ServiceDetailActions.loadDetail({ id: this.serviceId }));
-      this.loadAllTopics();
-      this.loadAllProcesses();
-    }
+    this.serviceId = this.route.snapshot.paramMap.get('id') ?? '';
+    if (!this.serviceId) return;
+
+    this.store.dispatch(ServiceDetailActions.loadDetail({ id: this.serviceId }));
+    this.store.dispatch(ServiceDetailActions.loadWorkersForService({ serviceId: this.serviceId }));
   }
 
   ngOnDestroy(): void {
     this.destroy$.next();
     this.destroy$.complete();
     this.store.dispatch(ServiceDetailActions.reset());
+    this.store.dispatch(ServiceDetailActions.stopLiveStatsPolling());
+    this.store.dispatch(ServiceDetailActions.reset());
   }
 
-  private loadAllTopics(): void {
-    this.topicsLoading.set(true);
-    this.topicService
-      .list(1, 1000)
-      .pipe(
-        finalize(() => this.topicsLoading.set(false)),
-        takeUntil(this.destroy$),
-      )
-      .subscribe((res) => this.allTopics.set(res.data || []));
+  // ==========================================================================
+  // Split view — process picker
+  // ==========================================================================
+  protected onSelectProcess(processId: string): void {
+    this.selectedProcessId.set(processId);
   }
 
-  private loadAllProcesses(): void {
-    this.processesLoading.set(true);
-    const query: ProcessDefinitionListQuery = {
-      page: 1,
-      pageSize: 100,
-      sortBy: 'createdAt',
-      sortDir: 'desc',
-    };
-
-    this.processService
-      .processDefinitionList(this.env.current(), query)
-      .pipe(
-        finalize(() => this.processesLoading.set(false)),
-        takeUntil(this.destroy$),
-      )
-      .subscribe((res) => this.allProcesses.set(res.data || []));
+  // ==========================================================================
+  // Split view — topic grant picker
+  // ==========================================================================
+  protected onToggleTopic(topicId: string): void {
+    this.store.dispatch(ServiceDetailActions.toggleTopicSelection({ topicId }));
   }
 
-  protected toggleProcess(id: string): void {
-    this.selectedProcessIds.update((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  protected onSelectAllTopics(topicIds: string[]): void {
+    this.store.dispatch(ServiceDetailActions.selectAllVisibleTopics({ topicIds }));
   }
 
-  protected onGrantTopicPermission(): void {
-    const topicId = this.selectedGrantTopicId();
-    if (!topicId || this.actionStatus() === 'loading') return;
+  protected onClearSelection(): void {
+    this.store.dispatch(ServiceDetailActions.clearTopicSelection());
+  }
+
+  protected onChangeWorkerFilter(filter: GroupedPermissionWorkerFilter): void {
+    this.workerFilter.set(filter);
+  }
+
+  protected onBulkGrant(): void {
+    const ids = this.topicPermissions()?.selectedTopicIds ?? [];
+    if (ids.length === 0) return;
     this.store.dispatch(
-      ServiceDetailActions.grantTopicPermission({
-        id: this.serviceId,
-        topicId,
+      ServiceDetailActions.bulkGrantTopicPermissions({
+        serviceId: this.serviceId,
+        topicIds: [...ids],
       }),
     );
-    this.selectedGrantTopicId.set('');
+  }
+  protected onSetTab(tab: ServiceDetailTab): void {
+    this.store.dispatch(ServiceDetailActions.setActiveTab({ tab }));
   }
 
-  protected onRevokeTopicPermission(permissionId: string, topicName: string): void {
-    if (this.actionStatus() === 'loading') return;
+  protected onViewJobs(): void {
+    void this.router.navigate(['/tasks'], { queryParams: { lockedByServiceId: this.serviceId } });
+  }
 
-    const impactedProcesses = (this.detail()?.processParticipations ?? [])
-      .filter((process) => process.topics.some((topic) => topic.permissionId === permissionId))
-      .map((process) => process.processName || process.processKey);
-
-    const impactText =
-      impactedProcesses.length > 0
-        ? `\nAffected processes:\n- ${impactedProcesses.join('\n- ')}`
-        : '\nThis permission is not referenced by the latest process definitions.';
-
-    if (!window.confirm(`Revoke permission for topic "${topicName}"?${impactText}`)) {
-      return;
-    }
-
+  protected onViewIncidents(): void {
+    void this.router.navigate(['/incidents'], { queryParams: { lockedByServiceId: this.serviceId } });
+  }
+  protected resolveOwnerTeamName(teamId: string | null): string | null {
+    if (!teamId) return null;
+    return this.cache.teams().find((t) => t.id === teamId)?.displayName ?? null;
+  }
+  // ==========================================================================
+  // Read-only table — revoke
+  // ==========================================================================
+  protected onRevokePermission(permissionId: string): void {
+    if (this.revokingPermissionId() !== null) return;
+    if (!window.confirm('Thu hồi quyền này? Worker đang listen topic sẽ bị ảnh hưởng.')) return;
+    this.revokingPermissionId.set(permissionId);
     this.store.dispatch(
       ServiceDetailActions.revokeTopicPermission({
         id: this.serviceId,
@@ -266,38 +463,67 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
     );
   }
 
-  protected onSaveProcessPermissions(): void {
-    this.store.dispatch(
-      ServiceDetailActions.updateProcessPermissions({
-        id: this.serviceId,
-        request: { processDefinitionIds: Array.from(this.selectedProcessIds()) },
-      }),
-    );
-  }
-
+  // ==========================================================================
+  // Hero actions
+  // ==========================================================================
   protected onHealthCheck(): void {
     this.store.dispatch(ServiceDetailActions.healthCheck({ id: this.serviceId }));
   }
 
-  protected onRefreshWorkers(): void {
-    this.store.dispatch(ServiceDetailActions.loadWorkersForService({ serviceId: this.serviceId }));
-  }
-
-  protected onViewJobsForWorker(workerId: string): void {
-    this.router.navigate(['/jobs'], {
-      queryParams: { workerInstanceId: workerId },
-    });
-  }
-
   protected openIssueCredModal(): void {
-    this.issueCredForm.reset({
-      label: '',
-      expiresInDays: 90,
-      revokeExisting: true,
-    });
+    this.issueCredForm.reset({ label: '', expiresInDays: 90, revokeExisting: true });
     this.showIssueCredModal.set(true);
   }
 
+  protected openConfigModal(): void {
+    this.showConfigModal.set(true);
+  }
+
+  protected openSuspendModal(): void {
+    this.suspendForm.reset({ reason: '', confirm: false });
+    this.showSuspendModal.set(true);
+  }
+
+  protected onActivate(): void {
+    this.store.dispatch(ServiceDetailActions.activateService({ id: this.serviceId }));
+  }
+
+  protected openUnregisterModal(): void {
+    this.unregisterForm.reset({ confirmId: '', reason: '', confirm: false });
+    this.showUnregisterModal.set(true);
+  }
+
+  // ==========================================================================
+  // Sidebar actions
+  // ==========================================================================
+  protected onViewAllCredentials(): void {
+    this.showCredentialsModal.set(true);
+  }
+
+  protected onCloseCredentialsModal(): void {
+    this.showCredentialsModal.set(false);
+  }
+
+  protected onIssueFromCredentialsModal(): void {
+    this.showCredentialsModal.set(false);
+    this.openIssueCredModal();
+  }
+
+  protected onViewWorker(workerId: string): void {
+    void this.router.navigate(['/services/workers'], {
+      queryParams: { serviceId: this.serviceId, workerId },
+    });
+  }
+
+  protected onViewAllWorkers(): void {
+    void this.router.navigate(['/services/workers'], {
+      queryParams: { serviceId: this.serviceId },
+    });
+  }
+
+  // ==========================================================================
+  // Credential modals
+  // ==========================================================================
   protected onIssueCredSubmit(): void {
     if (this.issueCredForm.invalid) return;
     this.store.dispatch(
@@ -318,7 +544,6 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
     if (this.revokeCredForm.invalid) return;
     const credId = this.revokingCredId();
     if (!credId) return;
-
     this.store.dispatch(
       ServiceDetailActions.revokeCredential({
         id: this.serviceId,
@@ -328,11 +553,9 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
     );
   }
 
-  protected openSuspendModal(): void {
-    this.suspendForm.reset({ reason: '', confirm: false });
-    this.showSuspendModal.set(true);
-  }
-
+  // ==========================================================================
+  // Other modals
+  // ==========================================================================
   protected onSuspendSubmit(): void {
     if (this.suspendForm.invalid) return;
     this.store.dispatch(
@@ -341,10 +564,6 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
         reason: this.suspendForm.value.reason,
       }),
     );
-  }
-
-  protected onActivate(): void {
-    this.store.dispatch(ServiceDetailActions.activateService({ id: this.serviceId }));
   }
 
   protected onConfigSubmit(): void {
@@ -357,21 +576,13 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
     );
   }
 
-  protected openUnregisterModal(): void {
-    this.unregisterForm.reset({ confirmId: '', reason: '', confirm: false });
-    this.showUnregisterModal.set(true);
-  }
-
   protected onUnregisterSubmit(): void {
     if (this.unregisterForm.invalid) return;
     const inputId = this.unregisterForm.value.confirmId;
+    const actualId = this.detail()?.service.serviceId;
 
-    if (inputId !== this.detail()?.service.serviceId) {
+    if (inputId !== actualId) {
       alert('Service ID mismatch');
-      return;
-    }
-    if (this.hasLockedJobs()) {
-      alert('Còn jobs đang locked. Không thể unregister.');
       return;
     }
 
@@ -386,21 +597,14 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
     setTimeout(() => this.router.navigate(['/services']), 500);
   }
 
-  protected getProgressClass(current: number, max: number): string {
-    const ratio = current / (max || 1);
-    if (ratio < 0.7) return 'progress-success';
-    if (ratio < 0.9) return 'progress-warning';
-    return 'progress-danger';
-  }
-
-  readonly copyStatus = signal<'idle' | 'success' | 'error'>('idle');
-
+  // ==========================================================================
+  // Copy secret
+  // ==========================================================================
   async copySecret(secret: string | null | undefined): Promise<void> {
     if (!secret) {
       this.copyStatus.set('error');
       return;
     }
-
     try {
       await navigator.clipboard.writeText(secret);
       this.copyStatus.set('success');
@@ -408,4 +612,9 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
       this.copyStatus.set('error');
     }
   }
+
+  // ==========================================================================
+  // Template helpers
+  // ==========================================================================
+  protected readonly isLastCredential = computed(() => (this.detail()?.credentials?.length ?? 0) === 1);
 }

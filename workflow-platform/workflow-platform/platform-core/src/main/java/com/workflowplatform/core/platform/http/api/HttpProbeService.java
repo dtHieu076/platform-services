@@ -7,5 +7,5 @@ import java.time.Duration;
 /** Technical HTTP availability probe used by infrastructure adapters. */
 @FunctionalInterface
 public interface HttpProbeService {
-    HttpProbeResult probe(URI uri, Duration timeout);
+  HttpProbeResult probe(URI uri, Duration timeout);
 }

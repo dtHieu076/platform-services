@@ -1,0 +1,113 @@
+<div
+  class="node-worker"
+  [class.node-worker--online]="isOnline()"
+  [class.node-worker--offline]="!isOnline()"
+  [class.node-worker--selected]="selected()"
+  [class.node-worker--dimmed]="
+    highlightedTopic() !== null && (worker().inFlightByTopic.get(highlightedTopic()!) ?? 0) === 0
+  "
+  [class.node-worker--hot]="isHot() && !isFull()"
+  [class.node-worker--full]="isFull()"
+  [class.node-worker--pulse]="pulseState()"
+  (click)="onClick()"
+  (keydown)="onKeydown($event)"
+  role="button"
+  tabindex="0"
+  [attr.aria-label]="
+    'Worker instance ' +
+    worker().workerId +
+    ', ' +
+    statusLabel() +
+    ', ' +
+    worker().inFlight +
+    ' active jobs trên ' +
+    worker().maxJobs +
+    ' slots'
+  ">
+  @if (tokenState()) {
+    <span class="job-token" aria-hidden="true"></span>
+  }
+
+  <div class="node-worker__identity">
+    <div class="node-worker__type-row">
+      <span class="node-type">Worker instance</span>
+
+      <span
+        class="worker-state"
+        [class.worker-state--processing]="statusLabel() === 'Processing'"
+        [class.worker-state--warn]="statusLabel() === 'High load'"
+        [class.worker-state--danger]="statusLabel() === 'At capacity'"
+        [class.worker-state--offline]="statusLabel() === 'Offline'">
+        {{ statusLabel() }}
+      </span>
+    </div>
+
+    <div class="node-worker__header">
+      <span class="status-dot" [class.status-dot--online]="isOnline()" aria-hidden="true"></span>
+
+      <span class="node-worker__id" [title]="worker().workerId">
+        {{ shortId() }}
+      </span>
+    </div>
+  </div>
+
+  <div class="worker-load">
+    <div class="worker-load__summary">
+      <span>
+        <strong>{{ worker().inFlight }}</strong>
+        active
+      </span>
+
+      <span>
+        <strong>{{ availableSlots() }}</strong>
+        free
+      </span>
+    </div>
+
+    <div
+      class="stack-bar"
+      role="progressbar"
+      [attr.aria-valuenow]="utilizationPct()"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      [attr.aria-label]="'Worker utilization ' + (utilizationPct() | number: '1.0-0') + ' percent'">
+      @for (segment of stackSegments(); track segment.topic) {
+        <div
+          class="stack-bar__segment"
+          [class.stack-bar__segment--highlighted]="isSegmentHighlighted(segment.topic)"
+          [style.background]="segment.color"
+          [style.flex]="segment.count"
+          [title]="segment.topic + ': ' + segment.count + ' active jobs'"></div>
+      }
+
+      @if (availableSlots() > 0) {
+        <div
+          class="stack-bar__segment stack-bar__segment--empty"
+          [style.flex]="availableSlots()"
+          [title]="availableSlots() + ' available slots'"></div>
+      }
+
+      @if (availableSlots() === 0 && stackSegments().length === 0) {
+        <div class="stack-bar__segment stack-bar__segment--empty" style="flex: 1"></div>
+      }
+    </div>
+  </div>
+
+  <div class="worker-activity">
+    <span class="worker-activity__label">Last 60s</span>
+
+    <span class="worker-activity__metrics">
+      <strong>
+        {{ worker().completed60s }}
+      </strong>
+      done
+
+      @if (worker().failed60s > 0) {
+        <span class="metric-failed">
+          · {{ worker().failed60s }}
+          failed
+        </span>
+      }
+    </span>
+  </div>
+</div>

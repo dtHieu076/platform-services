@@ -56,7 +56,26 @@ export interface GrantServiceTopicPermissionRequest {
 export interface ServiceDetailResponse {
   service: ServiceResponse;
   credentials: ServiceCredentialListItemResponse[];
+
+  /**
+   * @deprecated Data đã chuyển sang
+   * `GET /api/v1/services/{id}/permissions/topics/grouped`
+   * (xem `GroupedTopicPermissionsResponse`).
+   * Field này sẽ bị backend trả về mảng rỗng và sẽ bị gỡ sau khi FE migration xong.
+   */
   processParticipations: ServiceProcessParticipationResponse[];
+
+  /**
+   * @deprecated Data đã chuyển sang
+   * `GET /api/v1/services/{id}/permissions/topics/grouped`
+   * (xem `GroupedTopicPermissionsResponse.orphans`).
+   */
   orphanTopicPermissions: OrphanServiceTopicPermissionResponse[];
+
   recentHealthChecks: HealthCheckResponse[];
+  /** Số job đang lock bởi service này (realtime qua detail API). */
+  inFlightJobCount: number;
+
+  /** Số job đã failed trong 24h qua. */
+  failedJobCount24h: number;
 }

@@ -1,0 +1,36 @@
+<section class="topic-summary">
+  <h3 class="topic-summary__title">Topic Summary</h3>
+
+  @if (topics().length === 0) {
+    <div class="topic-summary__empty">Chưa có topic nào được cấu hình</div>
+  } @else {
+    <table class="topic-table">
+      <thead>
+        <tr>
+          <th class="col-dot"></th>
+          <th>Topic</th>
+          <th class="col-num">Workers</th>
+          <th class="col-num">In-flight</th>
+          <th class="col-num">Pending</th>
+          <th class="col-num">Completed / 60s</th>
+          <th class="col-num">Avg</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (t of topics(); track t.topicId) {
+          <tr (mouseenter)="onEnter(t.topicName)" (mouseleave)="onLeave()">
+            <td class="col-dot">
+              <span class="dot" [style.background]="colorOf(t.topicName)"></span>
+            </td>
+            <td class="col-topic">{{ t.topicName }}</td>
+            <td class="col-num">{{ workerCountOf(t.topicName) }}</td>
+            <td class="col-num">{{ t.inFlight }}</td>
+            <td class="col-num">{{ t.pending }}</td>
+            <td class="col-num"> {{ t.completed60s | number }} </td>
+            <td class="col-num">{{ formatAvg(t.avgDurationMs) }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</section>

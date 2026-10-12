@@ -1,8 +1,7 @@
 package com.workflowplatform.core.platform.security.authorization;
 
+import com.workflowplatform.core.shared.security.ActorContextPort;
 import java.util.UUID;
-
-import com.workflowplatform.core.shared.application.security.ActorContextPort;
 
 public final class ScopeGuard {
 

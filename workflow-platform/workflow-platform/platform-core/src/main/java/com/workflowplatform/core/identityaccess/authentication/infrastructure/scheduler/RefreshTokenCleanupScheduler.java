@@ -1,3 +1,0 @@
-package com.workflowplatform.core.identityaccess.authentication.infrastructure.scheduler;
-import com.workflowplatform.core.identityaccess.authentication.application.port.out.*; import org.springframework.scheduling.annotation.Scheduled;
-public final class RefreshTokenCleanupScheduler {private final RefreshTokenRepositoryPort repo;private final AuthenticationClockPort clock;public RefreshTokenCleanupScheduler(RefreshTokenRepositoryPort r,AuthenticationClockPort c){repo=r;clock=c;}@Scheduled(cron="${platform.security.session.cleanup-cron:0 15 * * * *}") public void run(){repo.deleteExpired(clock.now());}}

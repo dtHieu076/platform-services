@@ -3,6 +3,10 @@
 export const routes: Routes = [
   {
     path: '',
-    loadComponent: () => import('./reports/reports').then(m => m.Reports)
-  }
+    data: {
+      title: 'menu.report.list',
+      icon: 'reports',
+    },
+    loadComponent: () => import('./reports/reports').then((m) => m.Reports),
+  },
 ];

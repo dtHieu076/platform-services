@@ -3,6 +3,10 @@
 export const routes: Routes = [
   {
     path: '',
-    loadComponent: () => import('./audit-log-list/audit-log-list').then(m => m.AuditLogList)
-  }
+    data: {
+      title: 'menu.audit.list',
+      icon: 'auditLogs',
+    },
+    loadComponent: () => import('./audit-log-list/audit-log-list').then((m) => m.AuditLogList),
+  },
 ];

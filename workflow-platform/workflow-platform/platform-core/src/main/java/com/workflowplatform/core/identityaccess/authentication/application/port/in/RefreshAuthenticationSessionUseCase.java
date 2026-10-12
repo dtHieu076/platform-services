@@ -1,4 +1,0 @@
-package com.workflowplatform.core.identityaccess.authentication.application.port.in;
-import com.workflowplatform.core.identityaccess.authentication.application.command.RefreshAuthenticationSessionCommand;
-import com.workflowplatform.core.identityaccess.authentication.application.view.AuthenticationSessionView;
-public interface RefreshAuthenticationSessionUseCase { AuthenticationSessionView execute(RefreshAuthenticationSessionCommand command); }

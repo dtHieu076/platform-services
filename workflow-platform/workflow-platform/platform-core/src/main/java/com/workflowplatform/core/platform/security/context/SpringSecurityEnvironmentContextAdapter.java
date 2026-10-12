@@ -1,10 +1,9 @@
 package com.workflowplatform.core.platform.security.context;
 
+import com.workflowplatform.core.shared.context.EnvironmentContextPort;
+import com.workflowplatform.core.shared.security.ActorContextPort;
+import com.workflowplatform.core.shared.valueobject.EnvironmentId;
 import java.util.Optional;
-
-import com.workflowplatform.core.shared.application.context.EnvironmentContextPort;
-import com.workflowplatform.core.shared.application.security.ActorContextPort;
-import com.workflowplatform.core.shared.domain.valueobject.EnvironmentId;
 
 /**
  * Resolves environment from an authenticated service actor.

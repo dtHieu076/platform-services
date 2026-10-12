@@ -3,6 +3,7 @@
     <app-sidebar [title]="title()" (collapsedChange)="onSidebarCollapseChange($event)"></app-sidebar>
     <main class="layout-content" [class.expanded]="sidebarCollapsed()">
       <app-topbar></app-topbar>
+      <app-tab-history></app-tab-history>
       <div class="content-wrapper">
         <router-outlet></router-outlet>
       </div>

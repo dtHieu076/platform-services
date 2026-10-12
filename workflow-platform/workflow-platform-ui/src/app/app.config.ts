@@ -3,7 +3,7 @@ import { provideHttpClient, withInterceptors, withInterceptorsFromDi } from '@an
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { provideEffects } from '@ngrx/effects';
-import { provideStore, Store } from '@ngrx/store';
+import { provideState, provideStore, Store } from '@ngrx/store';
 import { provideTranslateHttpLoader } from '@ngx-translate/http-loader';
 import { provideTranslateService } from '@ngx-translate/core';
 import { firstValueFrom, tap } from 'rxjs';
@@ -19,6 +19,8 @@ import { authReducer } from './features/audit/auth/store/auth.reducer';
 import { DEFAULT_APP_ICONS } from './share/icon/icons.config';
 import { APP_ICONS } from './share/icon/icons.token';
 import { DEFAULT_FEATURE_FLAGS, FEATURE_FLAGS } from './core/feature-flags/feature-flag.token';
+import { tabHistoryFeatureKey, tabHistoryReducer } from './share/components/tab-history/store/tab-history.reducer';
+import { TabHistoryEffects } from './share/components/tab-history/store/tab-history.effect';
 
 /**
  * Cấu hình ứng dụng Angular (ApplicationConfig).
@@ -87,5 +89,8 @@ export const appConfig: ApplicationConfig = {
       auth: authReducer,
     }),
     provideEffects([AuthEffects]),
+
+    provideState(tabHistoryFeatureKey, tabHistoryReducer),
+    provideEffects(TabHistoryEffects),
   ],
 };

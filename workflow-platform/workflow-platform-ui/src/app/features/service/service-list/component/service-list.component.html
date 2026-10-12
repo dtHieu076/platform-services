@@ -12,6 +12,8 @@
     </button>
   </header>
 
+  <app-service-topology></app-service-topology>
+
   <!-- Filter card -->
   <div class="table-card filter-card">
     <div class="filter-grid">
@@ -214,21 +216,11 @@
                   </span>
                 </td>
                 <td>
-                  @switch (srv.connectionStatus) {
-                    @case ('online') {
-                      <span class="conn-badge online">● Online</span>
-                    }
-
-                    @case ('offline') {
-                      <span class="conn-badge offline">○ Offline</span>
-                    }
-
-                    @default {
-                      <span class="conn-badge unknown">? Unknown</span>
-                    }
-                  }
+                  @let count = workerCounts().get(srv.id) ?? 0;
+                  <span class="conn-badge" [class.online]="count > 0" [class.offline]="count === 0">
+                    {{ count > 0 ? '● Online' : '○ Offline' }}
+                  </span>
                 </td>
-
                 <td class="text-right">
                   <a [routerLink]="['/services', srv.id]" class="link-action">Manage →</a>
                 </td>

@@ -1,0 +1,366 @@
+package com.workflowplatform.core.processinstance.integration.zeebeexport;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.workflowplatform.core.platform.workflowengine.zeebe.export.entity.ZeebeExportedRecord;
+import com.workflowplatform.core.platform.workflowengine.zeebe.export.integration.ZeebeExportRecordHandler;
+import com.workflowplatform.core.processinstance.dto.request.AppendTimelineEventRequest;
+import com.workflowplatform.core.processinstance.dto.request.SyncProcessInstanceElementRecordRequest;
+import com.workflowplatform.core.processinstance.dto.request.SyncProcessInstanceRecordRequest;
+import com.workflowplatform.core.processinstance.dto.request.SyncProcessInstanceVariableRecordRequest;
+import com.workflowplatform.core.processinstance.entity.ProcessInstanceEntity;
+import com.workflowplatform.core.processinstance.entity.enums.TimelineEventSource;
+import com.workflowplatform.core.processinstance.entity.enums.TimelineEventType;
+import com.workflowplatform.core.processinstance.repository.ProcessInstanceRepository;
+import com.workflowplatform.core.processinstance.service.ProcessInstanceSyncService;
+import com.workflowplatform.core.processinstance.service.ProcessInstanceTimelineService;
+import java.time.Instant;
+import java.util.Map;
+import java.util.Objects;
+import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+@Component
+@RequiredArgsConstructor
+public class ProcessInstanceZeebeExportAdapter implements ZeebeExportRecordHandler {
+
+  private static final Logger LOG =
+      LoggerFactory.getLogger(ProcessInstanceZeebeExportAdapter.class);
+
+  private static final int INSTANCE_LOOKUP_MAX_RETRIES = 6;
+  private static final long INSTANCE_LOOKUP_RETRY_DELAY_MS = 500L;
+
+  private final ProcessInstanceRepository instances;
+  private final ProcessInstanceSyncService sync;
+  private final ProcessInstanceTimelineService timeline;
+  private final ObjectMapper objectMapper;
+
+  @Override
+  public String valueType() {
+    return "PROCESS_INSTANCE";
+  }
+
+  @Override
+  public boolean supports(ZeebeExportedRecord record) {
+    if (record == null || record.valueType() == null) {
+      return false;
+    }
+    String valueType = record.valueType();
+    return "PROCESS_INSTANCE".equals(valueType) || "VARIABLE".equals(valueType);
+  }
+
+  @Override
+  public void handle(ZeebeExportedRecord record) {
+    Objects.requireNonNull(record, "record");
+
+    String valueType = record.valueType();
+
+    if ("VARIABLE".equals(valueType)) {
+      handleVariable(record);
+    } else {
+      handleProcessInstance(record);
+    }
+  }
+
+  // ============================================================
+  // PROCESS INSTANCE / ELEMENT
+  // ============================================================
+
+  private void handleProcessInstance(ZeebeExportedRecord record) {
+    JsonNode value = record.value();
+    if (value == null || value.isMissingNode()) {
+      LOG.warn("process_instance_record_skipped reason=missing_value intent={}", intent(record));
+      return;
+    }
+
+    long processInstanceKey = value.path("processInstanceKey").asLong();
+    if (processInstanceKey <= 0L) {
+      LOG.warn(
+          "process_instance_record_skipped reason=invalid_process_instance_key "
+              + "processInstanceKey={} intent={}",
+          processInstanceKey,
+          intent(record));
+      return;
+    }
+
+    String bpmnElementType = value.path("bpmnElementType").asText("");
+    String intent = intent(record);
+    Instant occurredAt = record.timestamp() == null ? Instant.now() : record.timestamp();
+    long position = extractPosition(record);
+
+    if ("PROCESS".equals(bpmnElementType)) {
+      syncInstanceLifecycle(processInstanceKey, intent, occurredAt, position);
+      return;
+    }
+
+    syncElement(record, processInstanceKey, intent, occurredAt, position);
+  }
+
+  private void syncInstanceLifecycle(
+      long processInstanceKey, String intent, Instant occurredAt, long position) {
+
+    sync.syncInstance(
+        new SyncProcessInstanceRecordRequest(processInstanceKey, intent, occurredAt, position));
+
+    TimelineEventType event =
+        switch (intent) {
+          case "ELEMENT_COMPLETED" -> TimelineEventType.INSTANCE_COMPLETED;
+          case "ELEMENT_TERMINATED" -> TimelineEventType.INSTANCE_TERMINATED;
+          default -> null;
+        };
+    if (event == null) {
+      return;
+    }
+
+    ProcessInstanceEntity instance = resolveInstanceOrRetry(processInstanceKey);
+    if (instance == null) {
+      LOG.warn(
+          "process_instance_event_skipped reason=instance_unknown_after_retries "
+              + "processInstanceKey={} intent={} position={}",
+          processInstanceKey,
+          intent,
+          position);
+      return;
+    }
+
+    timeline.append(
+        AppendTimelineEventRequest.builder()
+            .processInstanceId(instance.getId())
+            .environmentId(instance.getEnvironmentId())
+            .occurredAt(occurredAt)
+            .zeebePosition(position)
+            .eventType(event)
+            .source(TimelineEventSource.ZEEBE_EXPORT)
+            .metadata(Map.of("intent", intent))
+            .build());
+  }
+
+  private void syncElement(
+      ZeebeExportedRecord record,
+      long processInstanceKey,
+      String intent,
+      Instant occurredAt,
+      long position) {
+
+    JsonNode value = record.value();
+    ProcessInstanceEntity instance = resolveInstanceOrRetry(processInstanceKey);
+
+    if (instance == null) {
+      LOG.warn(
+          "process_element_record_skipped "
+              + "reason=process_instance_not_found_after_retries "
+              + "processInstanceKey={} elementId={} intent={}",
+          processInstanceKey,
+          value.path("elementId").asText(null),
+          intent);
+      return;
+    }
+
+    long elementInstanceKey = record.key() != null ? record.key() : 0L;
+    if (elementInstanceKey <= 0L) {
+      elementInstanceKey = value.path("elementInstanceKey").asLong();
+    }
+    if (elementInstanceKey <= 0L) {
+      LOG.warn(
+          "process_element_record_skipped reason=invalid_element_instance_key "
+              + "processInstanceKey={} intent={}",
+          processInstanceKey,
+          intent);
+      return;
+    }
+
+    sync.syncElement(
+        new SyncProcessInstanceElementRecordRequest(
+            instance.getId(),
+            elementInstanceKey,
+            value.path("elementId").asText(""),
+            value.path("bpmnElementName").asText(null),
+            value.path("bpmnElementType").asText("UNKNOWN"),
+            intent,
+            occurredAt,
+            position));
+
+    TimelineEventType event =
+        switch (intent) {
+          case "ELEMENT_ACTIVATING", "ELEMENT_ACTIVATED" -> TimelineEventType.ELEMENT_ACTIVATED;
+          case "ELEMENT_COMPLETING", "ELEMENT_COMPLETED" -> TimelineEventType.ELEMENT_COMPLETED;
+          case "ELEMENT_TERMINATING", "ELEMENT_TERMINATED" -> TimelineEventType.ELEMENT_TERMINATED;
+          default -> null;
+        };
+    if (event == null) {
+      return;
+    }
+
+    timeline.append(
+        AppendTimelineEventRequest.builder()
+            .processInstanceId(instance.getId())
+            .environmentId(instance.getEnvironmentId())
+            .occurredAt(occurredAt)
+            .zeebePosition(position)
+            .eventType(event)
+            .source(TimelineEventSource.ZEEBE_EXPORT)
+            .elementId(value.path("elementId").asText(null))
+            .elementName(value.path("bpmnElementName").asText(null))
+            .elementInstanceKey(elementInstanceKey)
+            .metadata(
+                Map.of("elementType", value.path("bpmnElementType").asText(""), "intent", intent))
+            .build());
+  }
+
+  // ============================================================
+  // VARIABLE
+  // ============================================================
+
+  private void handleVariable(ZeebeExportedRecord record) {
+    JsonNode value = record.value();
+    if (value == null || value.isMissingNode()) {
+      LOG.warn("variable_record_skipped reason=missing_value intent={}", intent(record));
+      return;
+    }
+
+    long processInstanceKey = value.path("processInstanceKey").asLong();
+    String variableName = value.path("name").asText(null);
+    long scopeKey = value.path("scopeKey").asLong();
+    long position = extractPosition(record);
+    String intent = intent(record);
+
+    if (processInstanceKey <= 0L) {
+      LOG.warn(
+          "variable_record_skipped reason=invalid_process_instance_key "
+              + "processInstanceKey={} variableName={}",
+          processInstanceKey,
+          variableName);
+      return;
+    }
+
+    ProcessInstanceEntity instance = resolveInstanceOrRetry(processInstanceKey);
+    if (instance == null) {
+      LOG.warn(
+          "variable_record_skipped "
+              + "reason=process_instance_not_found_after_retries "
+              + "processInstanceKey={} variableName={}",
+          processInstanceKey,
+          variableName);
+      return;
+    }
+
+    if (variableName == null || variableName.isBlank()) {
+      LOG.warn(
+          "variable_record_skipped reason=blank_variable_name " + "processInstanceId={}",
+          instance.getId());
+      return;
+    }
+
+    ParsedVariable parsed = parseVariableValue(value.path("value"));
+    Instant occurredAt = record.timestamp() == null ? Instant.now() : record.timestamp();
+
+    sync.syncVariable(
+        new SyncProcessInstanceVariableRecordRequest(
+            instance.getId(),
+            variableName,
+            scopeKey <= 0L ? null : scopeKey,
+            parsed.value(),
+            occurredAt,
+            position));
+
+    timeline.append(
+        AppendTimelineEventRequest.builder()
+            .processInstanceId(instance.getId())
+            .environmentId(instance.getEnvironmentId())
+            .occurredAt(occurredAt)
+            .zeebePosition(position)
+            .eventType(TimelineEventType.VARIABLE_UPDATED)
+            .source(TimelineEventSource.ZEEBE_EXPORT)
+            .elementInstanceKey(scopeKey <= 0L ? null : scopeKey)
+            .variablesEmitted(parsed.value())
+            .metadata(Map.of("variableName", variableName))
+            .build());
+  }
+
+  // ============================================================
+  // RACE-CONDITION RETRY
+  // ============================================================
+
+  private ProcessInstanceEntity resolveInstanceOrRetry(long zeebeProcessInstanceKey) {
+    ProcessInstanceEntity instance =
+        instances.findByZeebeProcessInstanceKey(zeebeProcessInstanceKey).orElse(null);
+    if (instance != null) {
+      return instance;
+    }
+
+    for (int attempt = 1; attempt <= INSTANCE_LOOKUP_MAX_RETRIES; attempt++) {
+      try {
+        Thread.sleep(INSTANCE_LOOKUP_RETRY_DELAY_MS);
+      } catch (InterruptedException ie) {
+        Thread.currentThread().interrupt();
+        LOG.warn(
+            "instance_lookup_retry_interrupted zeebeKey={} attempt={}",
+            zeebeProcessInstanceKey,
+            attempt);
+        return null;
+      }
+      instance = instances.findByZeebeProcessInstanceKey(zeebeProcessInstanceKey).orElse(null);
+      if (instance != null) {
+        LOG.info(
+            "process_instance_lookup_recovered zeebeKey={} afterAttempts={}",
+            zeebeProcessInstanceKey,
+            attempt);
+        return instance;
+      }
+    }
+    return null;
+  }
+
+  // ============================================================
+  // VARIABLE PARSING
+  // ============================================================
+
+  private ParsedVariable parseVariableValue(JsonNode rawValue) {
+    if (rawValue == null || rawValue.isMissingNode() || rawValue.isNull()) {
+      return new ParsedVariable(Map.of(), "null", false);
+    }
+
+    String text = rawValue.isTextual() ? rawValue.asText() : rawValue.toString();
+
+    try {
+      JsonNode parsed = objectMapper.readTree(text);
+
+      if (parsed.isObject()) {
+        Map<String, Object> converted = objectMapper.convertValue(parsed, new TypeReference<>() {});
+        return new ParsedVariable(converted, "object", false);
+      }
+
+      Object converted = objectMapper.convertValue(parsed, Object.class);
+      return new ParsedVariable(
+          Map.of("value", converted), parsed.getNodeType().name().toLowerCase(), false);
+    } catch (Exception exception) {
+      LOG.warn(
+          "variable_value_parse_fallback rawNodeType={} textLength={} error={}",
+          rawValue.getNodeType(),
+          text.length(),
+          exception.getMessage());
+      return new ParsedVariable(Map.of("raw", text), "raw", true);
+    }
+  }
+
+  private record ParsedVariable(
+      Map<String, Object> value, String representation, boolean fallbackUsed) {}
+
+  // ============================================================
+  // HELPERS
+  // ============================================================
+
+  private static String intent(ZeebeExportedRecord record) {
+    return record.intent() == null ? "" : record.intent();
+  }
+
+  private static long extractPosition(ZeebeExportedRecord record) {
+    if (record == null || record.position() == null) {
+      return 0L;
+    }
+    return record.position();
+  }
+}

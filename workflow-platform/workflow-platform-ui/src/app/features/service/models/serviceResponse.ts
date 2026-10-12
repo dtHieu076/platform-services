@@ -1,37 +1,26 @@
-import {
-    ServiceCommunicationMode,
-    ServiceLoadLimits,
-    ServiceTransportConfiguration,
-} from './registerServiceRequest';
+import { ServiceCommunicationMode, ServiceLoadLimits, ServiceTransportConfiguration } from './registerServiceRequest';
 
-import {
-    ServiceConnectionStatus,
-    ServiceLifecycleStatus,
-} from './serviceListItemResponse';
+import { ServiceLifecycleStatus } from './serviceListItemResponse';
 
 export interface ServiceResponse {
-    id: string;
-    serviceId: string;
-    displayName: string;
-    description: string;
-    ownerTeamId: string;
-    communicationMode: ServiceCommunicationMode;
+  id: string;
+  serviceId: string;
+  displayName: string;
+  description: string;
+  ownerTeamId: string;
+  communicationMode: ServiceCommunicationMode;
 
-    transportConfiguration:
-    | ServiceTransportConfiguration
-    | null;
+  transportConfiguration: ServiceTransportConfiguration | null;
+  loadLimits: ServiceLoadLimits;
 
-    loadLimits: ServiceLoadLimits;
+  lifecycleStatus: ServiceLifecycleStatus;
 
-    lifecycleStatus: ServiceLifecycleStatus;
-    connectionStatus: ServiceConnectionStatus;
-
-    createdAt: string;
-    updatedAt: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface ServiceAvailabilityResponse {
-    available: boolean;
-    serviceId: string;
-    reason: string | null;
+  available: boolean;
+  serviceId: string;
+  reason: string | null;
 }

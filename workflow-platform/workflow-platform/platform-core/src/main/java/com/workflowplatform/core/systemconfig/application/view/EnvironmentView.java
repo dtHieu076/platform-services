@@ -1,1 +1,0 @@
-package com.workflowplatform.core.systemconfig.application.view; import java.time.Instant; import java.util.UUID; public record EnvironmentView(UUID id,String name,String displayName,String description,boolean production,Instant createdAt,Instant updatedAt) {}

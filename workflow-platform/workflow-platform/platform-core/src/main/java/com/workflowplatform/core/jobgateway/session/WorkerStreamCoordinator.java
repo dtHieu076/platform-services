@@ -1,0 +1,180 @@
+package com.workflowplatform.core.jobgateway.session;
+
+import com.workflowplatform.core.integration.dto.response.AuthenticatedServiceResponse;
+import com.workflowplatform.core.jobgateway.domain.valueobject.JobKey;
+import com.workflowplatform.core.jobgateway.domain.valueobject.RetryBackoff;
+import com.workflowplatform.core.jobgateway.integration.JobCommandPort;
+import com.workflowplatform.core.jobgateway.integration.WorkerLifecyclePort;
+import com.workflowplatform.core.realtime.UiRealtimePublisher;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+
+/**
+ * Facade điều phối giữa SDK WebSocket session và Zeebe stream.
+ *
+ * <p>Khác hoàn toàn {@code FetchCoordinator} cũ (pull-based, có thread/topic + rate limit + pending
+ * map), class này chỉ làm 3 việc:
+ *
+ * <ul>
+ *   <li>Khi session báo capacity → đảm bảo stream cho các topic đã được mở.
+ *   <li>Khi session heartbeat → chỉ cập nhật trạng thái; stream tự push job, không cần poke.
+ *   <li>Khi session đóng → release in-flight job + dọn stream nếu không còn ai dùng topic.
+ * </ul>
+ */
+@Slf4j
+@Component
+public class WorkerStreamCoordinator {
+
+  private final WorkerSessionRegistry registry;
+  private final StreamLifecycleManager streamLifecycle;
+  private final JobCommandPort jobs;
+  private final WorkerLifecyclePort workerLifecycle;
+  private final UiRealtimePublisher realtime;
+  private final WorkerMetricsThrottle metricsThrottle;
+
+  public WorkerStreamCoordinator(
+      WorkerSessionRegistry registry,
+      StreamLifecycleManager streamLifecycle,
+      JobCommandPort jobs,
+      WorkerLifecyclePort workerLifecycle,
+      UiRealtimePublisher realtime,
+      WorkerMetricsThrottle metricsThrottle) {
+    this.registry = registry;
+    this.streamLifecycle = streamLifecycle;
+    this.jobs = jobs;
+    this.workerLifecycle = workerLifecycle;
+    this.realtime = realtime;
+    this.metricsThrottle = metricsThrottle;
+  }
+
+  // ============================================================
+  // Entry points — gọi từ WorkerSessionServiceImpl
+  // ============================================================
+
+  /** Đảm bảo mỗi topic trong {@code topics} có stream đang mở (idempotent). */
+  public void ensureStreamsFor(Collection<String> topics) {
+    streamLifecycle.ensureStreamsFor(topics);
+  }
+
+  public void onCapacity(String sessionId, int slots) {
+    Optional<WorkerSession> session = registry.find(sessionId);
+    if (session.isEmpty()) {
+      return;
+    }
+    WorkerSession s = session.get();
+    s.onCapacityReported(slots);
+
+    // Lazy open stream cho các topic của session (idempotent).
+    streamLifecycle.ensureStreamsFor(s.getGrantedTopics());
+  }
+
+  public void onHeartbeat(String sessionId, List<Long> activeJobKeys) {
+    registry
+        .find(sessionId)
+        .ifPresent(
+            s -> {
+              s.onHeartbeat();
+              Instant now = Instant.now();
+              try {
+                AuthenticatedServiceResponse principal = s.getPrincipal();
+                workerLifecycle.heartbeat(
+                    s.getWorkerId(),
+                    principal.serviceId(),
+                    principal.environmentId(),
+                    Map.of("activeJobKeys", activeJobKeys),
+                    now);
+
+                // ĐỔI: gọi signature mới có metrics
+                realtime.publishWorkerStatus(
+                    principal.environmentId(),
+                    s.getWorkerId(),
+                    principal.serviceId(),
+                    "online",
+                    new ArrayList<>(s.getGrantedTopics()),
+                    now,
+                    s.getInFlightJobs().get(),
+                    s.getMaxJobsActive(),
+                    s.inFlightByTopicSnapshot());
+              } catch (RuntimeException ex) {
+                log.warn(
+                    "ws_heartbeat_persist_failed sessionId={} workerId={} error={}",
+                    sessionId,
+                    s.getWorkerId(),
+                    ex.getMessage());
+              }
+
+              streamLifecycle.ensureStreamsFor(s.getGrantedTopics());
+            });
+  }
+
+  public void onJobFinished(String sessionId, long jobKey) {
+    registry
+        .find(sessionId)
+        .ifPresent(
+            s -> {
+              s.onJobFinished(jobKey);
+
+              if (metricsThrottle.tryAcquire(s.getWorkerId())) {
+                var p = s.getPrincipal();
+                realtime.publishWorkerStatus(
+                    p.environmentId(),
+                    s.getWorkerId(),
+                    p.serviceId(),
+                    "online",
+                    new ArrayList<>(s.getGrantedTopics()),
+                    Instant.now(),
+                    s.getInFlightJobs().get(),
+                    s.getMaxJobsActive(),
+                    s.inFlightByTopicSnapshot());
+              }
+            });
+  }
+
+  public void onSessionClosed(WorkerSession session) {
+    if (session == null) return;
+
+    // 1. Release in-flight jobs (giữ nguyên)
+    for (Long jobKey : session.activeJobKeys()) {
+      try {
+        jobs.fail(
+            JobKey.of(jobKey),
+            "Worker disconnected",
+            "Session closed unexpectedly",
+            RetryBackoff.of(null));
+      } catch (RuntimeException ex) {
+        log.warn("release_inflight_failed jobKey={} error={}", jobKey, ex.getMessage());
+      }
+    }
+
+    // 2. NEW: Xoá worker khỏi registry NGAY, không chờ TTL
+    try {
+      workerLifecycle.unregister(session.getWorkerId());
+    } catch (RuntimeException ex) {
+      log.warn(
+          "worker_unregister_failed workerId={} error={}", session.getWorkerId(), ex.getMessage());
+    }
+
+    // 3. Dọn stream (giữ nguyên)
+    streamLifecycle.onSessionClosed(session);
+
+    // 4. Broadcast UI offline (giữ nguyên)
+    try {
+      var p = session.getPrincipal();
+      realtime.publishWorkerStatus(
+          p.environmentId(),
+          session.getWorkerId(),
+          p.serviceId(),
+          "offline",
+          new ArrayList<>(session.getGrantedTopics()),
+          Instant.now());
+    } catch (RuntimeException ex) {
+      log.warn("ui_broadcast_offline_failed error={}", ex.getMessage());
+    }
+  }
+}

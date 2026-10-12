@@ -1,0 +1,280 @@
+// ============================================================
+// Hero container
+// ============================================================
+.hero {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 24px;
+  background: #fff;
+  border: 1px solid var(--color-gray-200, #e5e7eb);
+  border-radius: 12px;
+  margin-bottom: 20px;
+
+  // ✅ Khai báo container để các rule con dùng @container hero (...)
+  //    phản ứng theo bề rộng thực tế của hero, không phải viewport.
+  container-type: inline-size;
+  container-name: hero;
+}
+
+.hero__top {
+  display: flex;
+  align-items: center;
+}
+
+.hero__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #6b7280;
+  text-decoration: none;
+  font-size: 13px;
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  &:hover {
+    color: #4f46e5;
+  }
+}
+
+// ============================================================
+// Row: title + actions
+// Mobile-first: xếp dọc (title trên, actions dưới)
+// Container >= 900px: chuyển sang hàng ngang
+// ============================================================
+.hero__row {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+}
+
+.hero__title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+  width: 100%;
+}
+
+.hero__title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: #111827;
+  letter-spacing: -0.02em;
+}
+
+.hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+}
+
+// ============================================================
+// Container queries — phản ứng theo bề rộng thực của .hero
+// ============================================================
+
+// Container đủ rộng → title và actions nằm cùng hàng
+@container hero (min-width: 900px) {
+  .hero__row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .hero__title-row {
+    flex: 1 1 auto;
+    width: auto;
+  }
+
+  .hero__actions {
+    flex: 0 1 auto;
+    justify-content: flex-end;
+    width: auto;
+    max-width: 100%;
+  }
+}
+
+// Container rất rộng → giữ title căn trái, actions căn phải như thiết kế gốc
+@container hero (min-width: 1200px) {
+  .hero__row {
+    align-items: flex-start;
+  }
+
+  .hero__actions {
+    align-items: flex-start;
+  }
+}
+
+// ============================================================
+// Meta chips — mỗi item là 1 chip nền xám riêng
+// ============================================================
+
+.hero__meta-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  background: #f3f4f6;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #374151;
+  line-height: 1.4;
+
+  code {
+    font-family: monospace;
+    font-size: 12px;
+    color: #111827;
+  }
+
+  &--workers {
+    background: #ecfdf5;
+    color: #047857;
+  }
+
+  &--muted {
+    background: #f9fafb;
+    color: #6b7280;
+  }
+
+  &--description {
+    background: #f3f4f6;
+    color: #374151;
+  }
+}
+
+.meta-label {
+  font-weight: 600;
+  color: #6b7280;
+}
+
+// ============================================================
+// Badges & dots
+// ============================================================
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: capitalize;
+
+  &--active {
+    background: #dbeafe;
+    color: #1e40af;
+  }
+  &--suspended {
+    background: #fef3c7;
+    color: #92400e;
+  }
+  &--inactive {
+    background: #f3f4f6;
+    color: #4b5563;
+  }
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+
+  &--online {
+    background: #10b981;
+    box-shadow: 0 0 0 3px #d1fae5;
+  }
+  &--offline {
+    background: #94a3b8;
+    box-shadow: 0 0 0 3px #e2e8f0;
+  }
+}
+
+// ============================================================
+// Buttons
+// ============================================================
+
+.btn {
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all 0.15s;
+  white-space: nowrap;
+
+  &.btn-primary {
+    background: #4f46e5;
+    color: #fff;
+
+    &:hover {
+      background: #4338ca;
+    }
+  }
+
+  &.btn-secondary {
+    background: #fff;
+    color: #374151;
+    border-color: #d1d5db;
+
+    &:hover {
+      background: #f9fafb;
+    }
+  }
+
+  &.btn-warning {
+    background: #fff;
+    color: #d97706;
+    border-color: #fde68a;
+
+    &:hover {
+      background: #fffbeb;
+    }
+  }
+
+  &.btn-danger-outline {
+    background: #fff;
+    color: #dc2626;
+    border-color: #fecaca;
+
+    &:hover {
+      background: #fef2f2;
+    }
+  }
+}
+
+// ============================================================
+// Fallback @media cho trình duyệt không hỗ trợ container queries
+// (khi toggle sidebar trên viewport nhỏ).
+// Trình duyệt có hỗ trợ container queries vẫn thắng ở các @container trên,
+// nhưng rule này vẫn hữu ích khi container = viewport (fullscreen).
+// ============================================================
+@supports not (container-type: inline-size) {
+  @media (max-width: 900px) {
+    .hero__row {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .hero__actions {
+      justify-content: flex-start;
+    }
+  }
+}

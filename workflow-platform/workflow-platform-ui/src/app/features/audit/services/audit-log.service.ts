@@ -10,6 +10,7 @@ export interface AuditLogQuery {
   actorUserId?: string;
   action?: string;
   resourceType?: string;
+  resourceId?: string;
   createdAfter?: string;
   createdBefore?: string;
 }
@@ -29,6 +30,7 @@ export class AuditLogService {
         actorUserId: query.actorUserId,
         action: query.action,
         resourceType: query.resourceType,
+        resourceId: query.resourceId,
         createdAfter: query.createdAfter,
         createdBefore: query.createdBefore,
       },

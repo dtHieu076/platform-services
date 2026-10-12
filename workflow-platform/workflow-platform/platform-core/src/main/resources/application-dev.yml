@@ -1,11 +1,22 @@
 ﻿spring:
   jpa:
     hibernate:
-      ddl-auto: validate
-    show-sql: false
+      ddl-auto: none
     properties:
       hibernate:
-        format_sql: false
+        hbm2ddl:
+          schema-generation:
+            scripts:
+              action: update
+              update-target: target/schema-diff.sql
+              create-target: target/schema-create.sql
+              create-source: metadata
+              drop-source: metadata
+              drop-target: target/schema-drop.sql
+    show-sql: false
+    # properties:
+    #   hibernate:
+    #     format_sql: false
 
   datasource:
     hikari:

@@ -1,8 +1,7 @@
 package com.workflowplatform.core.platform.observability.logging.context;
 
+import com.workflowplatform.core.shared.context.CorrelationContextPort;
 import java.util.Optional;
-
-import com.workflowplatform.core.shared.application.context.CorrelationContextPort;
 
 public final class MdcCorrelationContextAdapter implements CorrelationContextPort {
     @Override

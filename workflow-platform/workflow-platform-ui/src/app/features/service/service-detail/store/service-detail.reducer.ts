@@ -188,7 +188,214 @@ export const serviceDetailReducer = createReducer(
     actionStatus: 'failed',
     actionError: error,
   })),
+  // ==========================================================================
+  // Topic Permissions — Grouped view
+  // ==========================================================================
+  on(ServiceDetailActions.loadGroupedTopicPermissions, (state): ServiceDetailState => ({
+    ...state,
+    topicPermissions: {
+      ...state.topicPermissions,
+      status: 'loading',
+      error: null,
+      filter: state.topicPermissions.filter,
+    },
+  })),
 
+  on(ServiceDetailActions.loadGroupedTopicPermissionsSuccess, (state, { response }): ServiceDetailState => ({
+    ...state,
+    topicPermissions: {
+      ...state.topicPermissions,
+      status: 'succeeded',
+      data: response,
+      error: null,
+      // Bỏ selection của các topic không còn tồn tại trong response mới
+      selectedTopicIds: state.topicPermissions.selectedTopicIds.filter((id) =>
+        response.processes.some((p) => p.topics.some((t) => t.topicId === id)),
+      ),
+    },
+  })),
+
+  on(ServiceDetailActions.loadGroupedTopicPermissionsFailure, (state, { error }): ServiceDetailState => ({
+    ...state,
+    topicPermissions: {
+      ...state.topicPermissions,
+      status: 'failed',
+      error,
+    },
+  })),
+
+  on(ServiceDetailActions.setTopicPermissionFilter, (state, { filter }): ServiceDetailState => ({
+    ...state,
+    topicPermissions: {
+      ...state.topicPermissions,
+      filter: { ...state.topicPermissions.filter, ...filter },
+    },
+  })),
+
+  // ==========================================================================
+  // Topic Permissions — Selection
+  // ==========================================================================
+  on(ServiceDetailActions.toggleTopicSelection, (state, { topicId }): ServiceDetailState => {
+    const current = state.topicPermissions.selectedTopicIds;
+    const next = current.includes(topicId) ? current.filter((id) => id !== topicId) : [...current, topicId];
+    return {
+      ...state,
+      topicPermissions: { ...state.topicPermissions, selectedTopicIds: next },
+    };
+  }),
+
+  on(ServiceDetailActions.selectAllVisibleTopics, (state, { topicIds }): ServiceDetailState => {
+    const merged = new Set([...state.topicPermissions.selectedTopicIds, ...topicIds]);
+    return {
+      ...state,
+      topicPermissions: {
+        ...state.topicPermissions,
+        selectedTopicIds: [...merged],
+      },
+    };
+  }),
+
+  on(ServiceDetailActions.clearTopicSelection, (state): ServiceDetailState => ({
+    ...state,
+    topicPermissions: { ...state.topicPermissions, selectedTopicIds: [] },
+  })),
+
+  on(ServiceDetailActions.bulkGrantTopicPermissions, (state): ServiceDetailState => ({
+    ...state,
+    topicPermissions: {
+      ...state.topicPermissions,
+      grantStatus: 'loading',
+      grantResult: null,
+      grantError: null,
+    },
+  })),
+
+  on(ServiceDetailActions.bulkGrantTopicPermissionsSuccess, (state, { response }): ServiceDetailState => ({
+    ...state,
+    topicPermissions: {
+      ...state.topicPermissions,
+      grantStatus: 'succeeded',
+      grantResult: response,
+      grantError: null,
+      // Clear selection sau khi grant xong
+      selectedTopicIds: [],
+    },
+  })),
+
+  on(ServiceDetailActions.bulkGrantTopicPermissionsFailure, (state, { error }): ServiceDetailState => ({
+    ...state,
+    topicPermissions: {
+      ...state.topicPermissions,
+      grantStatus: 'failed',
+      grantError: error,
+    },
+  })),
+
+  on(ServiceDetailActions.clearBulkGrantResult, (state): ServiceDetailState => ({
+    ...state,
+    topicPermissions: {
+      ...state.topicPermissions,
+      grantStatus: 'idle',
+      grantResult: null,
+      grantError: null,
+    },
+  })),
+  // ==========================================================================
+  // Tab navigation
+  // ==========================================================================
+  on(ServiceDetailActions.setActiveTab, (state, { tab }): ServiceDetailState => ({
+    ...state,
+    activeTab: tab,
+  })),
+
+  // ==========================================================================
+  // Recent failures
+  // ==========================================================================
+  on(ServiceDetailActions.loadRecentFailures, (state): ServiceDetailState => ({
+    ...state,
+    recentFailures: { ...state.recentFailures, status: 'loading', error: null },
+  })),
+
+  on(ServiceDetailActions.loadRecentFailuresSuccess, (state, { items }): ServiceDetailState => ({
+    ...state,
+    recentFailures: { status: 'succeeded', items, error: null },
+  })),
+
+  on(ServiceDetailActions.loadRecentFailuresFailure, (state, { error }): ServiceDetailState => ({
+    ...state,
+    recentFailures: { ...state.recentFailures, status: 'failed', error },
+  })),
+
+  // ==========================================================================
+  // Metrics
+  // ==========================================================================
+  on(ServiceDetailActions.loadServiceMetrics, (state): ServiceDetailState => ({
+    ...state,
+    metrics: { ...state.metrics, status: 'loading', error: null },
+  })),
+
+  on(ServiceDetailActions.loadServiceMetricsSuccess, (state, { items }): ServiceDetailState => ({
+    ...state,
+    metrics: { status: 'succeeded', items, error: null },
+  })),
+
+  on(ServiceDetailActions.loadServiceMetricsFailure, (state, { error }): ServiceDetailState => ({
+    ...state,
+    metrics: { ...state.metrics, status: 'failed', error },
+  })),
+
+  // ==========================================================================
+  // Process permissions
+  // ==========================================================================
+  on(ServiceDetailActions.loadProcessPermissions, (state): ServiceDetailState => ({
+    ...state,
+    processPermissions: { ...state.processPermissions, status: 'loading', error: null },
+  })),
+
+  on(ServiceDetailActions.loadProcessPermissionsSuccess, (state, { items }): ServiceDetailState => ({
+    ...state,
+    processPermissions: { status: 'succeeded', items, error: null },
+  })),
+
+  on(ServiceDetailActions.loadProcessPermissionsFailure, (state, { error }): ServiceDetailState => ({
+    ...state,
+    processPermissions: { ...state.processPermissions, status: 'failed', error },
+  })),
+  // ==========================================================================
+  // LIVE STATS
+  // ==========================================================================
+  on(ServiceDetailActions.loadLiveStats, (state): ServiceDetailState => ({
+    ...state,
+    liveStats: { ...state.liveStats, status: 'loading', error: null },
+  })),
+
+  on(ServiceDetailActions.loadLiveStatsSuccess, (state, { response }): ServiceDetailState => ({
+    ...state,
+    liveStats: { ...state.liveStats, status: 'succeeded', data: response, error: null },
+  })),
+
+  on(ServiceDetailActions.loadLiveStatsFailure, (state, { error }): ServiceDetailState => ({
+    ...state,
+    liveStats: { ...state.liveStats, status: 'failed', error },
+  })),
+
+  on(ServiceDetailActions.startLiveStatsPolling, (state): ServiceDetailState => state),
+  on(ServiceDetailActions.stopLiveStatsPolling, (state): ServiceDetailState => state),
+
+  on(ServiceDetailActions.selectLiveWorker, (state, { workerId }): ServiceDetailState => ({
+    ...state,
+    liveStats: { ...state.liveStats, selectedWorkerId: workerId },
+  })),
+
+  on(ServiceDetailActions.setLayoutOverride, (state, { mode }): ServiceDetailState => ({
+    ...state,
+    liveStats: { ...state.liveStats, layoutOverride: mode },
+  })),
+
+  on(ServiceDetailActions.hoverLiveTopic, (state, { topicName }): ServiceDetailState => ({
+    ...state,
+    liveStats: { ...state.liveStats, highlightedTopic: topicName },
+  })),
   on(ServiceDetailActions.reset, () => ({ ...initialServiceDetailState })),
 );
 

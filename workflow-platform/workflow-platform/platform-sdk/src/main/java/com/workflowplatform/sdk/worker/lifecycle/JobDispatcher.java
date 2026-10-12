@@ -120,6 +120,10 @@ public final class JobDispatcher {
     return Set.copyOf(activeJobKeys);
   }
 
+  public int availableCapacity() {
+    return pool.availableCapacity();
+  }
+
   // -----------------------------------------------------------------
   // Single-job lifecycle
   // -----------------------------------------------------------------

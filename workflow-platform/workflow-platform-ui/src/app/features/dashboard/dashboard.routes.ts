@@ -3,7 +3,10 @@
 export const routes: Routes = [
   {
     path: '',
-    loadComponent: () => import('./dashboard/component/dashboard.component').then(m => m.DashboardComponent)
-  }
+    data: {
+      title: 'menu.dashboard',
+      icon: 'dashboard',
+    },
+    loadComponent: () => import('./dashboard/component/dashboard.component').then((m) => m.DashboardComponent),
+  },
 ];
-

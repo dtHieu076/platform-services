@@ -1,8 +1,8 @@
 package com.workflowplatform.core.jobgateway.domain.policy;
 
 import com.workflowplatform.core.jobgateway.domain.model.WorkerTopicGrant;
-import com.workflowplatform.core.shared.application.error.BusinessException;
-import com.workflowplatform.core.shared.application.error.ErrorCode;
+import com.workflowplatform.core.shared.error.BusinessException;
+import com.workflowplatform.core.shared.error.ErrorCode;
 import java.util.List;
 import org.springframework.stereotype.Component;
 

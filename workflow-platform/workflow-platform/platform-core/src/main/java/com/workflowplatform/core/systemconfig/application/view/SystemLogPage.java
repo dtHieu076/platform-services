@@ -1,1 +1,0 @@
-package com.workflowplatform.core.systemconfig.application.view; import java.util.List; import java.util.Map; public record SystemLogPage(List<Map<String,Object>> items,int page,int pageSize,long totalItems) { public SystemLogPage { items=List.copyOf(items); } }

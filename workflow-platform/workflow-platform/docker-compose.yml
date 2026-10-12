@@ -35,7 +35,7 @@ services:
 
   # Step 3: Configure Zeebe Engine version 8.5.4 (Exporter pushes directly via HTTP Webhook to Backend)
   zeebe:
-    image: camunda/zeebe:8.5.4
+    image: camunda/zeebe:8.7.5
     container_name: workflow-zeebe
     ports:
       - "26500:26500"
@@ -47,10 +47,11 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     healthcheck:
-      test: ["CMD-SHELL", "timeout 5s nc -z localhost 26500 || exit 1"]
+      test: ["CMD-SHELL", "timeout 5s bash -c 'exec 3<>/dev/tcp/127.0.0.1/26500' || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 90s
 
 volumes:
   postgres_data:

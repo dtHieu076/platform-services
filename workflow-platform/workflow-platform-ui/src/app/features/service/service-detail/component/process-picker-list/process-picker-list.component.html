@@ -1,0 +1,88 @@
+<div class="picker-list">
+  <div class="picker-list__search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <circle cx="11" cy="11" r="8" />
+      <path d="M21 21l-4.35-4.35" />
+    </svg>
+    <input type="text" placeholder="Tìm quy trình..." [value]="searchTerm()" (input)="onSearch($event)" />
+  </div>
+
+  <div class="picker-list__filters">
+    <button
+      type="button"
+      class="chip"
+      [class.chip--active]="participationFilter() === 'all'"
+      (click)="onParticipationFilterChange('all')">
+      Tất cả ({{ processes().length }})
+    </button>
+    <button
+      type="button"
+      class="chip"
+      [class.chip--active]="participationFilter() === 'joined'"
+      (click)="onParticipationFilterChange('joined')">
+      Đã tham gia ({{ joinedCount() }})
+    </button>
+    <button
+      type="button"
+      class="chip"
+      [class.chip--active]="participationFilter() === 'not-joined'"
+      (click)="onParticipationFilterChange('not-joined')">
+      Chưa tham gia ({{ notJoinedCount() }})
+    </button>
+  </div>
+
+  <div class="picker-list__scroll">
+    @for (p of filteredProcesses(); track p.processDefinitionId) {
+      <button
+        type="button"
+        class="process-item"
+        [class.process-item--selected]="selectedProcessId() === p.processDefinitionId"
+        (click)="onSelect(p.processDefinitionId)">
+        <div class="process-item__header">
+          <span class="process-item__name">{{ p.processName }}</span>
+          <span class="process-item__version">v{{ p.latestVersion }}</span>
+        </div>
+
+        <div class="process-item__meta">
+          <span
+            class="process-item__counter"
+            [class.process-item__counter--full]="p.grantedTopics === p.totalTopics && p.totalTopics > 0"
+            [class.process-item__counter--partial]="p.grantedTopics > 0 && p.grantedTopics < p.totalTopics">
+            Đã cấp {{ p.grantedTopics }}/{{ p.totalTopics }}
+          </span>
+          @if (p.grantedTopics < p.totalTopics) {
+            <span class="process-item__warn">⚠ {{ p.totalTopics - p.grantedTopics }} chưa cấp</span>
+          }
+        </div>
+
+        <div class="process-item__progress">
+          <div class="process-item__progress-bar" [style.width.%]="progressPct(p)"></div>
+        </div>
+      </button>
+    } @empty {
+      <div class="picker-list__empty">
+        @if (searchTerm() || participationFilter() !== 'all') {
+          Không có quy trình khớp bộ lọc
+        } @else {
+          Environment chưa có quy trình nào
+        }
+      </div>
+    }
+
+    @if (orphanCount() > 0 && !searchTerm() && participationFilter() === 'all') {
+      <div class="picker-list__divider"></div>
+      <button
+        type="button"
+        class="process-item process-item--orphan"
+        [class.process-item--selected]="selectedProcessId() === ORPHAN_PROCESS_ID"
+        (click)="onSelect(ORPHAN_PROCESS_ID)">
+        <div class="process-item__header">
+          <span class="process-item__name">⚠ Quyền mồ côi</span>
+        </div>
+        <div class="process-item__meta">
+          <span>{{ orphanCount() }} topic không thuộc process nào</span>
+        </div>
+      </button>
+    }
+  </div>
+</div>

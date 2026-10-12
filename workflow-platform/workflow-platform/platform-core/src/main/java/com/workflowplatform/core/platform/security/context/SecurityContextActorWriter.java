@@ -1,12 +1,11 @@
 package com.workflowplatform.core.platform.security.context;
 
+import com.workflowplatform.core.shared.security.ActorPrincipal;
 import java.util.List;
 import java.util.Objects;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-
-import com.workflowplatform.core.shared.application.security.ActorPrincipal;
 
 /*
 * Lớp chịu trách nhiệm ghi hoặc xóa thông tin ActorPrincipal trong SecurityContextHolder của Spring Security.

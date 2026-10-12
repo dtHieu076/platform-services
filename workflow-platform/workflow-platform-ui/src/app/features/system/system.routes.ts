@@ -4,30 +4,57 @@ export const routes: Routes = [
   {
     path: '',
     redirectTo: 'system-settings',
-    pathMatch: 'full'
+    pathMatch: 'full',
   },
   {
     path: 'system-settings',
-    loadComponent: () => import('./system-settings/system-settings').then(m => m.SystemSettings)
+    data: {
+      title: 'menu.system.settings',
+      icon: 'settings',
+    },
+    loadComponent: () => import('./system-settings/system-settings').then((m) => m.SystemSettings),
   },
   {
     path: 'system-logs',
-    loadComponent: () => import('./system-logs/system-logs').then(m => m.SystemLogs)
+    data: {
+      title: 'menu.system.logs',
+      icon: 'settings',
+    },
+    loadComponent: () => import('./system-logs/system-logs').then((m) => m.SystemLogs),
   },
   {
     path: 'auth-settings',
-    loadComponent: () => import('./auth-settings/auth-settings').then(m => m.AuthSettings)
+    data: {
+      title: 'menu.system.auth',
+      icon: 'settings',
+    },
+    loadComponent: () => import('./auth-settings/auth-settings').then((m) => m.AuthSettings),
   },
   {
     path: 'alerting-settings',
-    loadComponent: () => import('./alerting-settings/alerting-settings').then(m => m.AlertingSettings)
+    data: {
+      title: 'menu.system.alerting',
+      icon: 'settings',
+    },
+    loadComponent: () => import('./alerting-settings/alerting-settings').then((m) => m.AlertingSettings),
   },
   {
     path: 'webhooks',
-    loadComponent: () => import('./webhook-list/webhook-list').then(m => m.WebhookList)
+    data: {
+      title: 'menu.system.webhooks',
+      icon: 'settings',
+    },
+    loadComponent: () => import('./webhook-list/webhook-list').then((m) => m.WebhookList),
   },
   {
     path: 'environments',
-    loadComponent: () => import('./environment/component/environment-list/environment-list.component').then(m => m.EnvironmentListComponent)
-  }
+    data: {
+      title: 'menu.system.environments',
+      icon: 'settings',
+    },
+    loadComponent: () =>
+      import('./environment/component/environment-list/environment-list.component').then(
+        (m) => m.EnvironmentListComponent,
+      ),
+  },
 ];

@@ -1,8 +1,7 @@
 package com.workflowplatform.core.platform.persistence.config;
 
 import com.workflowplatform.core.platform.persistence.id.UuidIdGeneratorAdapter;
-import com.workflowplatform.core.shared.application.port.out.IdGeneratorPort;
-
+import com.workflowplatform.core.shared.port.IdGeneratorPort;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

@@ -1,15 +1,15 @@
 package com.workflowplatform.core.platform.ratelimit.redis;
 
-import com.workflowplatform.core.shared.application.port.out.RateLimitPort;
+import com.workflowplatform.core.shared.port.RateLimitPort;
 
 /** Namespace builder for Redis rate-limit counters. */
 public final class RedisRateLimitKey {
-    private static final String PREFIX = "platform-rate-limit:";
 
-    private RedisRateLimitKey() {
-    }
+  private static final String PREFIX = "platform-rate-limit:";
 
-    public static String of(String key) {
-        return PREFIX + RateLimitPort.requireKey(key);
-    }
+  private RedisRateLimitKey() {}
+
+  public static String of(String key) {
+    return PREFIX + RateLimitPort.requireKey(key);
+  }
 }

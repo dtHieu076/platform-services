@@ -7,5 +7,5 @@ import java.util.Map;
 /** Technical file generator for tabular report projections. */
 @FunctionalInterface
 public interface ReportFileGenerator {
-    GeneratedReportFile csv(String fileName, List<Map<String, Object>> rows);
+  GeneratedReportFile csv(String fileName, List<Map<String, Object>> rows);
 }

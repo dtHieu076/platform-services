@@ -10,8 +10,7 @@ import com.workflowplatform.core.platform.security.crypto.HmacSigner;
 import com.workflowplatform.core.platform.security.crypto.HmacSignerImpl;
 import com.workflowplatform.core.platform.security.token.SecureTokenGenerator;
 import com.workflowplatform.core.platform.security.token.SecureTokenGeneratorImpl;
-import com.workflowplatform.core.shared.application.security.ActorContextPort;
-
+import com.workflowplatform.core.shared.security.ActorContextPort;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

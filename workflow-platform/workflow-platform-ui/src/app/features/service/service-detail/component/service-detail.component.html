@@ -1,478 +1,192 @@
-<div class="service-detail-container">
-  <!-- Loading state -->
+<div class="service-detail-page">
   @if (status() === 'loading' && !detail()) {
     <div class="loading-state">
       <div class="spinner"></div>
-      <p>Loading service configurations...</p>
+      <p>Đang tải service...</p>
     </div>
   }
 
-  <!-- Error banner -->
-  @if (actionError(); as err) {
-    <div class="error-banner">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-      </svg>
-      <span>{{ err?.message || 'Error occurred' }}</span>
-    </div>
-  }
-
-  <!-- Main detail content -->
   @if (detail(); as d) {
-    <header class="detail-header">
-      <div class="header-left">
-        <a class="back-link" routerLink="/services">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-          </svg>
-          Back to Services
-        </a>
-        <h1 class="service-title">{{ d.service.displayName }}</h1>
-        <p class="service-subtitle">
-          ID:
-          <code>{{ d.service.serviceId }}</code>
-        </p>
-      </div>
-      <div class="header-right">
-        <span class="status-badge" [class]="'status-badge-' + d.service.lifecycleStatus">
-          {{ d.service.lifecycleStatus }}
-        </span>
-        <span class="conn-badge" [class]="d.service.connectionStatus">{{ d.service.connectionStatus }}</span>
-      </div>
-    </header>
+    <app-service-hero
+      [service]="d.service"
+      [activeWorkerCount]="currentActiveWorkerCount()"
+      [isOnline]="isOnline()"
+      [lastHeartbeatAt]="lastHeartbeatAt()"
+      [ownerTeamName]="d.service.ownerTeamId ? resolveOwnerTeamName(d.service.ownerTeamId) : null"
+      [description]="d.service.description"
+      [createdAt]="d.service.createdAt"
+      [inFlightJobCount]="d.inFlightJobCount"
+      (healthCheck)="onHealthCheck()"
+      (issueCredential)="openIssueCredModal()"
+      (editConfig)="openConfigModal()"
+      (suspend)="openSuspendModal()"
+      (activate)="onActivate()"
+      (unregister)="openUnregisterModal()"
+      (viewJobs)="onViewJobs()"
+      (viewIncidents)="onViewIncidents()" />
 
-    <!-- Health Check result banner -->
-    @if (healthCheckResult(); as hr) {
-      <div
-        class="state-card"
-        [class.state-success]="hr.connectionStatus === 'online'"
-        [class.state-error]="hr.connectionStatus === 'offline'"
-        style="margin-top: 16px; display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 8px">
-        <div class="state-icon" style="font-size: 20px">
-          {{ hr.connectionStatus === 'online' ? '🟢' : '🔴' }}
-        </div>
-        <div style="flex: 1">
-          <p class="state-title" style="margin: 0 0 4px; font-weight: 600; font-size: 14px">Kết quả Health Check</p>
-          <p class="state-desc" style="margin: 0; font-size: 12px; color: var(--color-gray-600)">
-            Trạng thái:
-            <strong>{{ hr.connectionStatus | uppercase }}</strong>
-            · Phương thức:
-            <code>{{ hr.probeResult?.method }}</code>
-            · Độ trễ:
-            <strong>{{ hr.probeResult?.latencyMs }}ms</strong>
-            @if (hr.probeResult?.detail) {
-              · Chi tiết:
-              <em>{{ hr.probeResult?.detail }}</em>
-            }
-          </p>
-        </div>
-      </div>
-    }
+    <div class="layout-grid">
+      <main class="layout-main">
+        <!-- Tab nav -->
+        <nav class="tabs-nav" role="tablist" aria-label="Service detail tabs">
+          <button
+            type="button"
+            role="tab"
+            class="tab-btn"
+            [class.tab-btn--active]="activeTab() === 'operations'"
+            [attr.aria-selected]="activeTab() === 'operations'"
+            (click)="onSetTab('operations')">
+            Vận hành
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="tab-btn"
+            [class.tab-btn--active]="activeTab() === 'topic-permissions'"
+            [attr.aria-selected]="activeTab() === 'topic-permissions'"
+            (click)="onSetTab('topic-permissions')">
+            Quyền Topic
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="tab-btn"
+            [class.tab-btn--active]="activeTab() === 'process-permissions'"
+            [attr.aria-selected]="activeTab() === 'process-permissions'"
+            (click)="onSetTab('process-permissions')">
+            Quyền Process
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="tab-btn"
+            [class.tab-btn--active]="activeTab() === 'audit-log'"
+            [attr.aria-selected]="activeTab() === 'audit-log'"
+            (click)="onSetTab('audit-log')">
+            Lịch sử thao tác
+          </button>
+        </nav>
 
-    <!-- Action bar -->
-    <div class="action-bar">
-      <div class="action-group">
-        <button (click)="openIssueCredModal()" class="btn btn-secondary">Issue API Key</button>
-        <button (click)="onHealthCheck()" class="btn btn-secondary">Health Check</button>
-        <button (click)="showConfigModal.set(true)" class="btn btn-secondary">Update Parameters</button>
-        @if (d.service.lifecycleStatus === 'active') {
-          <button (click)="openSuspendModal()" class="btn btn-warning">Suspend</button>
+        <!-- ============ TAB: Vận hành ============ -->
+        @if (activeTab() === 'operations') {
+          <div class="tab-content-stack">
+            <!-- Live monitor canvas -->
+            <app-service-live-monitor
+              [serviceName]="d.service.displayName || d.service.name"
+              [liveStats]="liveStats()"
+              [workers]="liveWorkers()"
+              [selectedWorkerId]="selectedLiveWorkerId()"
+              [layoutOverride]="liveLayoutOverride()"
+              [highlightedTopic]="highlightedLiveTopic()"
+              (selectWorker)="onSelectLiveWorker($event)" />
+
+            <!-- Topic summary -->
+            <app-service-topic-summary
+              [topics]="liveStats()?.topics ?? []"
+              [workers]="liveWorkers()"
+              (hoverTopic)="onHoverLiveTopic($event)" />
+
+            <!-- 24h summary -->
+            <app-service-summary-24h [summary]="liveStats()?.summary24h ?? null" />
+
+            <!-- Existing components -->
+            <app-service-failures-panel
+              [failures]="recentFailures().items"
+              [loading]="recentFailures().status === 'loading'" />
+
+            <app-service-sdk-versions [serviceId]="d.service.id" />
+          </div>
         }
-        @if (d.service.lifecycleStatus === 'suspended') {
-          <button (click)="onActivate()" class="btn btn-primary">Activate</button>
-        }
-        <button (click)="openUnregisterModal()" class="btn btn-danger">Unregister</button>
-      </div>
-      <div class="action-group">
-        <a [routerLink]="['/audit-logs']" [queryParams]="{ resourceId: d.service.id }" class="link-action">
-          View Audit Logs →
-        </a>
-      </div>
-    </div>
 
-    <!-- Stats grid -->
-    <!-- @if (d.stats; as st) {
-  <div class="stats-grid">
-    <div class="stat-card">
-      <span class="stat-label">Throughput limit</span>
-    <span class="stat-value">{{ d.service.loadLimits.maxTasksPerSecond || 'Unlimited' }} / s</span>
-      <span class="stat-value-sub" style="opacity:0.5; font-size:11px; margin-top:4px;">
-        Sparkline coming soon
-      </span>
-    </div>
-    <div class="stat-card">
-      <span class="stat-label">Active Concurrency</span>
-      <div class="progress-container">
-        <div class="progress-bar"
-            [style.width.%]="((d.activeJobsCount || 0) / (d.service.loadLimits.maxConcurrentTasks || 1)) * 100"
-            [class]="getProgressClass(d.activeJobsCount || 0, d.service.loadLimits.maxConcurrentTasks || 10)">
-        </div>
-      </div>
-      <span class="stat-value-sub">
-        {{ d.activeJobsCount || 0 }} / {{ d.service.loadLimits.maxConcurrentTasks || 10 }} in flight
-      </span>
-    </div>
-    <div class="stat-card">
-      <span class="stat-label">Success Rate</span>
-      <span class="stat-value">{{ (st.successRate || 0) * 100 | number:'1.0-0' }}%</span>
-    </div>
-    <div class="stat-card">
-      <span class="stat-label">Open Incidents</span>
-      <span class="stat-value" [class.has-incident]="(st.currentOpenIncidentCount ?? 0) > 0">
-        {{ st.currentOpenIncidentCount }}
-      </span>
-    </div>
-  </div>
-} -->
-    <div class="stat-card">
-      <span class="stat-label">Max Tasks/Second</span>
+        <!-- ============ TAB: Quyền Topic ============ -->
+        @if (activeTab() === 'topic-permissions') {
+          <section class="split-section">
+            <header class="split-section__header">
+              <div>
+                <h2>Quyền Topic</h2>
+                <p class="split-section__hint">Chọn quy trình ở cột trái, tick topic cần cấp ở cột phải</p>
+              </div>
+            </header>
 
-      <strong class="stat-value">
-        {{ d.service.loadLimits.maxTasksPerSecond }}
-        / s
-      </strong>
-    </div>
-
-    <div class="stat-card">
-      <span class="stat-label">Concurrency Limit</span>
-
-      <strong class="stat-value">
-        {{ d.service.loadLimits.maxConcurrentTasks }}
-      </strong>
-    </div>
-
-    <!-- Tab navigation -->
-    <div
-      class="tabs-nav"
-      style="border-bottom: 1px solid var(--color-gray-200); margin: 24px 0 16px; display: flex; gap: 12px">
-      <button class="tab-btn" [class.active]="activeTab() === 'topics'" (click)="activeTab.set('topics')">
-        Topics
-      </button>
-      <button class="tab-btn" [class.active]="activeTab() === 'processes'" (click)="activeTab.set('processes')">
-        Process Permissions
-      </button>
-      <button class="tab-btn" [class.active]="activeTab() === 'workers'" (click)="activeTab.set('workers')">
-        Workers
-      </button>
-      <button class="tab-btn" [class.active]="activeTab() === 'jobs'" (click)="activeTab.set('jobs')">
-        Locked Jobs
-      </button>
-      <button class="tab-btn" [class.active]="activeTab() === 'health-checks'" (click)="activeTab.set('health-checks')">
-        Health History
-      </button>
-    </div>
-
-    <div class="tab-content">
-      <!-- Tab Topics -->
-      @if (activeTab() === 'topics') {
-        <div class="topic-permission-layout">
-          <section class="panel grant-panel">
-            <div class="panel-header">
-              <h3>Grant topic permission</h3>
-            </div>
-            <div class="panel-body grant-controls">
-              @if (topicsLoading()) {
-                <p class="permission-hint">Loading topics...</p>
-              } @else {
-                <select
-                  class="field-select"
-                  [value]="selectedGrantTopicId()"
-                  (change)="selectedGrantTopicId.set($any($event.target).value)">
-                  <option value="">Select a topic</option>
-                  @for (topic of availableTopics(); track topic.id) {
-                    <option [value]="topic.id">{{ topic.name }}</option>
-                  }
-                </select>
-                <button
-                  class="btn btn-primary btn-sm"
-                  (click)="onGrantTopicPermission()"
-                  [disabled]="!selectedGrantTopicId() || actionStatus() === 'loading'">
-                  Grant permission
-                </button>
-                @if (availableTopics().length === 0) {
-                  <p class="permission-hint">No additional topics are available to grant.</p>
-                }
-              }
-            </div>
-          </section>
-
-          <section class="permission-tree">
-            @for (process of d.processParticipations; track process.processDefinitionId) {
-              <article class="process-card">
-                <header class="process-card__header">
-                  <div>
-                    <h3>{{ process.processName }}</h3>
-                    <div class="process-meta">
-                      <code>{{ process.processKey }}</code>
-                      <span>v{{ process.latestVersion }}</span>
-                      <span>{{ process.processStatus }}</span>
-                      @if (process.ownerTeamName) {
-                        <span>{{ process.ownerTeamName }}</span>
-                      }
-                    </div>
-                  </div>
-                </header>
-                <div class="process-card__topics">
-                  @for (topic of process.topics; track topic.permissionId) {
-                    <div class="topic-permission-row">
-                      <div class="topic-permission-row__main">
-                        <div class="topic-heading">
-                          <strong>{{ topic.topicName }}</strong>
-                          @if (topic.onlineWorkerCount === null) {
-                            <span class="worker-badge unknown">Worker count unavailable</span>
-                          } @else if (topic.onlineWorkerCount === 0) {
-                            <span class="worker-badge offline">No online workers</span>
-                          } @else {
-                            <span class="worker-badge online">{{ topic.onlineWorkerCount }} online</span>
-                          }
-                        </div>
-                        <div class="service-task-list">
-                          @for (task of topic.serviceTasks; track task.elementId) {
-                            <span class="service-task-chip">{{ task.elementName || task.elementId }}</span>
-                          } @empty {
-                            <span class="permission-hint">No service tasks in the latest version.</span>
-                          }
-                        </div>
-                      </div>
-                      <button
-                        class="btn btn-danger btn-sm"
-                        [disabled]="actionStatus() === 'loading'"
-                        (click)="onRevokeTopicPermission(topic.permissionId, topic.topicName)">
-                        Revoke
-                      </button>
-                    </div>
-                  }
+            @if (topicPermissions()?.status === 'loading' && !topicPermissions()?.data) {
+              <div class="split-section__loading">
+                <div class="spinner-sm"></div>
+                <span>Đang tải dữ liệu...</span>
+              </div>
+            } @else if (topicPermissions()?.status === 'failed') {
+              <div class="split-section__error">
+                Không tải được dữ liệu quyền topic:
+                {{ topicPermissions()?.error?.message }}
+              </div>
+            } @else if (topicPermissions()?.data; as data) {
+              <div class="split-view">
+                <div class="split-view__left">
+                  <app-process-picker-list
+                    [processes]="data.processes"
+                    [orphans]="data.orphans"
+                    [selectedProcessId]="selectedProcessId()"
+                    (processSelected)="onSelectProcess($event)" />
                 </div>
-              </article>
-            } @empty {
-              <div class="empty-state-mini">No process participation was found for this service.</div>
+                <div class="split-view__right">
+                  <app-topic-grant-picker
+                    [serviceId]="serviceId"
+                    [process]="selectedProcessGroup()"
+                    [orphans]="data.orphans"
+                    [selectedProcessId]="selectedProcessId()"
+                    [selectedTopicIds]="topicPermissions()?.selectedTopicIds ?? []"
+                    [workerFilter]="workerFilter()"
+                    (toggleTopic)="onToggleTopic($event)"
+                    (selectAll)="onSelectAllTopics($event)"
+                    (clearSelection)="onClearSelection()"
+                    (changeWorkerFilter)="onChangeWorkerFilter($event)"
+                    (submitGrant)="onBulkGrant()" />
+                </div>
+              </div>
             }
           </section>
 
-          @if (d.orphanTopicPermissions.length > 0) {
-            <section class="panel orphan-panel">
-              <div class="panel-header"><h3>Permissions outside latest process definitions</h3></div>
-              <div class="panel-body">
-                <p class="permission-hint">
-                  These permissions are active but are not referenced by the latest process definitions.
-                </p>
-                @for (topic of d.orphanTopicPermissions; track topic.permissionId) {
-                  <div class="topic-permission-row orphan">
-                    <div class="topic-permission-row__main">
-                      <div class="topic-heading">
-                        <strong>{{ topic.topicName }}</strong>
-                      </div>
-                      <span class="permission-hint">Granted {{ topic.grantedAt | date: 'medium' }}</span>
-                    </div>
-                    <button
-                      class="btn btn-danger btn-sm"
-                      [disabled]="actionStatus() === 'loading'"
-                      (click)="onRevokeTopicPermission(topic.permissionId, topic.topicName)">
-                      Revoke
-                    </button>
-                  </div>
-                }
-              </div>
-            </section>
-          }
-        </div>
-      }
-      <!-- Tab Process Permissions -->
-      @if (activeTab() === 'processes') {
-        <div class="panel">
-          <div class="panel-body">
-            <p class="permission-hint">Chỉ định các quy trình BPMN mà dịch vụ vệ tinh này được phép khởi chạy.</p>
-            @if (processesLoading()) {
-              <p>Loading Processes...</p>
-            } @else {
-              <div class="checkbox-grid">
-                @for (p of allProcesses(); track p.id) {
-                  <label class="checkbox-item" [class.checked]="selectedProcessIds().has(p.id)">
-                    <input type="checkbox" [checked]="selectedProcessIds().has(p.id)" (change)="toggleProcess(p.id)" />
-                    <span>
-                      {{ p.name }} (
-                      <code>{{ p.bpmnProcessId }}</code>
-                      )
-                    </span>
-                  </label>
-                }
-              </div>
-              <div class="form-actions-panel">
-                <button (click)="onSaveProcessPermissions()" class="btn btn-primary btn-sm">Lưu quyền quy trình</button>
-              </div>
-            }
-          </div>
-        </div>
-      }
-
-      <!-- Tab Workers -->
-      @if (activeTab() === 'workers') {
-        <div class="panel">
-          <div class="panel-body">
-            @if (workersError(); as err) {
-              <div class="error-banner" style="margin-bottom: 12px">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span>
-                  Không tải được danh sách workers:
-                  {{ err?.message || 'Lỗi không xác định' }}
-                </span>
-              </div>
-            }
-
-            <app-worker-table
-              [workers]="activeWorkers()"
-              [showServiceColumn]="false"
-              [loading]="workersLoading()"
-              [staleThresholdSec]="60"
-              [groupByVersion]="false"
-              (refresh)="onRefreshWorkers()"
-              (viewJobs)="onViewJobsForWorker($event)" />
-          </div>
-        </div>
-      }
-
-      <!-- Tab Locked Jobs -->
-      @if (activeTab() === 'jobs') {
-        <div class="panel">
-          <div class="panel-body">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Job Key</th>
-                  <th>Hoạt động</th>
-                  <th>Trạng thái</th>
-                  <th>Hạn khóa</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (j of lockedJobs(); track j.id) {
-                  <tr>
-                    <td>
-                      <code class="mono">{{ j.zeebeJobKey }}</code>
-                    </td>
-                    <td>{{ j.activityName || j.activityId }}</td>
-                    <td>
-                      <span class="status-badge status-badge-active">{{ j.status }}</span>
-                    </td>
-                    <td>{{ j.lockExpiryTime | dateRelative }}</td>
-                  </tr>
-                } @empty {
-                  <tr>
-                    <td colspan="4" class="text-center" style="color: var(--color-gray-400); padding: 24px">
-                      Không có tác vụ nào đang bị khóa giữ
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        </div>
-      }
-
-      <!-- Tab Health Check History -->
-      @if (activeTab() === 'health-checks') {
-        <div class="panel">
-          <div class="panel-body">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Thời gian</th>
-                  <th>Phương thức</th>
-                  <th>Kết quả</th>
-                  <th>Độ trễ</th>
-                  <th>Chi tiết lỗi</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (hc of healthCheckHistory(); track hc.id) {
-                  <tr>
-                    <td>{{ hc.checkedAt | date: 'dd/MM/yyyy HH:mm:ss' }}</td>
-                    <td>
-                      <code>{{ hc.method }}</code>
-                    </td>
-                    <td>
-                      <span class="status-badge" [class.status-badge-active]="hc.success">
-                        {{ hc.success ? 'ONLINE' : 'OFFLINE' }}
-                      </span>
-                    </td>
-                    <td>{{ hc.latencyMs }}ms</td>
-                    <td style="color: var(--color-error)">{{ hc.errorDetail || '—' }}</td>
-                  </tr>
-                } @empty {
-                  <tr>
-                    <td colspan="5" class="text-center" style="color: var(--color-gray-400); padding: 24px">
-                      Chưa thực hiện kiểm tra kết nối nào
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        </div>
-      }
-    </div>
-
-    <!-- Credentials panel -->
-    <div class="panel" style="margin-top: 24px">
-      <div class="panel-header">
-        <h3>Credentials</h3>
-      </div>
-      <div class="panel-body">
-        @if (!d.credentials || d.credentials.length === 0) {
-          <div class="empty-state-mini">
-            <p>No active API keys found</p>
-            <button (click)="openIssueCredModal()" class="btn btn-primary btn-sm">Issue Key</button>
-          </div>
-        } @else {
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Prefix</th>
-                <th>Label</th>
-                <th>Issued</th>
-                <th>Expires</th>
-                <th class="text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (cred of d.credentials; track cred.id) {
-                <tr>
-                  <td>
-                    <code class="mono">{{ cred.apiKeyPrefix }}</code>
-                  </td>
-                  <td>
-                    <span style="font-size: 13px; color: #4b5563">
-                      {{ cred.label || '—' }}
-                    </span>
-                  </td>
-                  <td>
-                    <span style="font-size: 12px; color: #6b7280">
-                      {{ cred.issuedAt | date: 'dd/MM/yyyy' }}
-                    </span>
-                  </td>
-                  <td>
-                    {{ cred.expiresAt ? (cred.expiresAt | date: 'dd/MM/yyyy') : 'Never' }}
-                  </td>
-                  <td class="text-right">
-                    <button (click)="openRevokeCredModal(cred.id)" class="btn btn-danger btn-sm">Revoke</button>
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
+          <app-topic-permission-table
+            [serviceId]="serviceId"
+            [rows]="permissionRows()"
+            [revoking]="revokingPermissionId() !== null"
+            (revoke)="onRevokePermission($event)" />
         }
-      </div>
+
+        <!-- ============ TAB: Quyền Process ============ -->
+        @if (activeTab() === 'process-permissions') {
+          <app-service-process-permissions
+            [permissions]="processPermissions().items"
+            [loading]="processPermissions().status === 'loading'" />
+        }
+
+        <!-- ============ TAB: Lịch sử thao tác ============ -->
+        @if (activeTab() === 'audit-log') {
+          <app-service-audit-log-panel [serviceId]="d.service.id" />
+        }
+      </main>
+
+      <aside class="layout-sidebar">
+        <app-service-sidebar
+          [credentials]="d.credentials"
+          [workers]="sidebarWorkers()"
+          [healthChecks]="healthCheckHistory()"
+          [selectedWorker]="selectedLiveWorker()"
+          (closeWorkerPanel)="onCloseLiveWorkerPanel()"
+          (viewAllCredentials)="onViewAllCredentials()"
+          (viewWorker)="onViewWorker($event)"
+          (viewAllWorkers)="onViewAllWorkers()" />
+      </aside>
+    </div>
+  } @else if (status() === 'failed') {
+    <div class="error-banner">
+      <span>Không tải được service</span>
     </div>
   }
 </div>
 
-<!-- ================================================== -->
-<!-- MODALS                                             -->
-<!-- ================================================== -->
-
-<!-- Modal 1: Show-Once Secret -->
+<!-- ========================================================================= -->
+<!-- MODAL: Show-once secret (sau khi cấp credential thành công)               -->
+<!-- ========================================================================= -->
 @if (showSecretModal()) {
   <div class="modal-overlay">
     <div class="modal modal-danger" (click)="$event.stopPropagation()">
@@ -480,7 +194,9 @@
         <h2 style="color: var(--color-error)">⚠️ Critical Security Secret Created</h2>
       </div>
       <div class="modal-body">
-        <p>{{ credential()?.warning || 'Save this secret now. It cannot be shown or recovered later.' }}</p>
+        <p>
+          {{ credential()?.warning || 'Save this secret now. It cannot be shown or recovered later.' }}
+        </p>
 
         <div class="form-field" style="margin-bottom: 8px">
           <label class="field-label" style="font-size: 11px; text-transform: uppercase; color: var(--color-gray-500)">
@@ -513,12 +229,14 @@
             }
           </button>
         </div>
+
         <div class="form-field" style="margin-top: 16px">
           <label class="checkbox-label">
             <input type="checkbox" [checked]="isSecretCopied()" (change)="isSecretCopied.set(!isSecretCopied())" />
             <span>I have successfully copied and backed up the Secret</span>
           </label>
         </div>
+
         <div class="modal-actions">
           <button
             [disabled]="!isSecretCopied()"
@@ -533,7 +251,9 @@
   </div>
 }
 
-<!-- Modal 2: Update Configuration (Chỉ hỗ trợ REST Polling) -->
+<!-- ========================================================================= -->
+<!-- MODAL: Update configuration                                               -->
+<!-- ========================================================================= -->
 @if (showConfigModal()) {
   <div class="modal-overlay" (click)="showConfigModal.set(false)">
     <div class="modal modal-lg" (click)="$event.stopPropagation()">
@@ -587,7 +307,9 @@
   </div>
 }
 
-<!-- Modal 3: Issue Credential -->
+<!-- ========================================================================= -->
+<!-- MODAL: Issue credential                                                   -->
+<!-- ========================================================================= -->
 @if (showIssueCredModal()) {
   <div class="modal-overlay" (click)="showIssueCredModal.set(false)">
     <div class="modal" (click)="$event.stopPropagation()">
@@ -598,9 +320,6 @@
       <form [formGroup]="issueCredForm" (ngSubmit)="onIssueCredSubmit()" class="modal-body">
         @if (actionError(); as err) {
           <div class="error-banner" style="margin-bottom: 12px">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
             <span>{{ err.message || 'Cấp credential thất bại' }}</span>
           </div>
         }
@@ -647,7 +366,9 @@
   </div>
 }
 
-<!-- Modal 4: Suspend Service -->
+<!-- ========================================================================= -->
+<!-- MODAL: Suspend                                                            -->
+<!-- ========================================================================= -->
 @if (showSuspendModal()) {
   <div class="modal-overlay" (click)="showSuspendModal.set(false)">
     <div class="modal" (click)="$event.stopPropagation()">
@@ -691,7 +412,9 @@
   </div>
 }
 
-<!-- Modal 5: Unregister Service -->
+<!-- ========================================================================= -->
+<!-- MODAL: Unregister                                                         -->
+<!-- ========================================================================= -->
 @if (showUnregisterModal()) {
   <div class="modal-overlay" (click)="showUnregisterModal.set(false)">
     <div class="modal" (click)="$event.stopPropagation()">
@@ -700,7 +423,7 @@
         <button (click)="showUnregisterModal.set(false)" class="modal-close">×</button>
       </div>
       <form [formGroup]="unregisterForm" (ngSubmit)="onUnregisterSubmit()" class="modal-body">
-        @if (hasLockedJobs()) {
+        @if (lockedJobs().length > 0) {
           <div
             class="state-card state-error"
             style="margin-bottom: 12px; display: flex; gap: 8px; padding: 12px; border-radius: 8px">
@@ -744,7 +467,7 @@
         </div>
         <div class="modal-actions">
           <button type="button" (click)="showUnregisterModal.set(false)" class="btn btn-secondary">Hủy</button>
-          <button type="submit" [disabled]="unregisterForm.invalid || hasLockedJobs()" class="btn btn-danger">
+          <button type="submit" [disabled]="unregisterForm.invalid || lockedJobs().length > 0" class="btn btn-danger">
             Xác nhận xóa mềm
           </button>
         </div>
@@ -753,7 +476,9 @@
   </div>
 }
 
-<!-- Modal 6: Revoke Credential -->
+<!-- ========================================================================= -->
+<!-- MODAL: Revoke credential                                                  -->
+<!-- ========================================================================= -->
 @if (showRevokeCredModal()) {
   <div class="modal-overlay" (click)="showRevokeCredModal.set(false)">
     <div class="modal" (click)="$event.stopPropagation()">
@@ -794,4 +519,16 @@
       </form>
     </div>
   </div>
+}
+
+<!-- ========================================================================= -->
+<!-- MODAL: Credentials list (từ nút "Xem tất cả" trên sidebar)                -->
+<!-- ========================================================================= -->
+@if (showCredentialsModal()) {
+  <app-service-credentials-modal
+    [credentials]="detail()?.credentials ?? []"
+    [revoking]="actionStatus() === 'loading'"
+    (close)="onCloseCredentialsModal()"
+    (issueCredential)="onIssueFromCredentialsModal()"
+    (revoke)="openRevokeCredModal($event)" />
 }

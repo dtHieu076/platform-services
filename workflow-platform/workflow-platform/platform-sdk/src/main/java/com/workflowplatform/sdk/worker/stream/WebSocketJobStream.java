@@ -15,6 +15,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -50,6 +51,8 @@ public final class WebSocketJobStream implements JobStream {
   private final AtomicBoolean registered = new AtomicBoolean(false); // đã nhận "registered" chưa
   private volatile Thread runThread; // thread chạy runLoop()
   private volatile Consumer<Job> onJobReceived; // callback từ dispatcher
+  private final Object sendLock = new Object();
+  private CompletableFuture<Void> sendChain = CompletableFuture.completedFuture(null);
 
   public WebSocketJobStream(
       WorkerConfig config,
@@ -241,14 +244,36 @@ public final class WebSocketJobStream implements JobStream {
 
   private void sendAsync(Object message) {
     WebSocket ws = currentWs.get();
-    if (ws == null || ws.isOutputClosed() || !registered.get()) return;
+    if (ws == null || ws.isOutputClosed() || !registered.get()) {
+      return;
+    }
     String json = serializer.serialize(message);
-    ws.sendText(json, true)
-        .exceptionally(
-            e -> {
-              LOG.warn("ws_send_failed workerId={} error={}", config.getWorkerId(), e.getMessage());
-              return null;
-            });
+
+    synchronized (sendLock) {
+      // Chain: đợi send trước xong (thành công hay thất bại đều được),
+      // rồi mới gửi message này. Đảm bảo không bao giờ có 2 send đồng thời.
+      sendChain =
+          sendChain
+              .handle((ignored, ex) -> (Void) null)
+              .thenCompose(
+                  ignored -> {
+                    WebSocket liveWs = currentWs.get();
+                    if (liveWs == null || liveWs.isOutputClosed() || !registered.get()) {
+                      return CompletableFuture.<Void>completedFuture(null);
+                    }
+                    return liveWs
+                        .sendText(json, true)
+                        .<Void>thenApply(sent -> null)
+                        .exceptionally(
+                            e -> {
+                              LOG.warn(
+                                  "ws_send_failed workerId={} error={}",
+                                  config.getWorkerId(),
+                                  e.getMessage());
+                              return null;
+                            });
+                  });
+    }
   }
 
   private void sendBlocking(WebSocket ws, Object message) {
@@ -315,13 +340,19 @@ public final class WebSocketJobStream implements JobStream {
   private void handleMessage(String payload) {
     WsMessage.Incoming incoming = serializer.deserialize(payload);
     switch (incoming) {
-      case WsMessage.Registered r ->
-          LOG.info(
-              "ws_registered workerId={} sessionId={} granted={} rejected={}",
-              config.getWorkerId(),
-              r.sessionId(),
-              r.grantedTopics(),
-              r.rejectedTopics());
+      case WsMessage.Registered r -> {
+        LOG.info(
+            "ws_registered workerId={} sessionId={} granted={} rejected={}",
+            config.getWorkerId(),
+            r.sessionId(),
+            r.grantedTopics(),
+            r.rejectedTopics());
+
+        // Báo capacity ban đầu để Core trigger FetchCoordinator.tryFetchFor().
+        // Nếu không gửi, WorkerSession.reportedCapacity = 0 → Core không bao giờ
+        // gọi ActivateJobs → job nằm chờ vĩnh viễn ở bước đầu tiên của BPMN.
+        reportCapacity(config.getMaxJobsActive());
+      }
 
       case WsMessage.Job j -> {
         LOG.debug(

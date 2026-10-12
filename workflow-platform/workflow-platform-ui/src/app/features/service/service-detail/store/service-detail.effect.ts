@@ -1,19 +1,26 @@
 import { normalizeApiError } from '../../../../core/http/http-error.util';
 import { inject, Injectable } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
-import { of } from 'rxjs';
-import { catchError, map, switchMap } from 'rxjs/operators';
+import { Store } from '@ngrx/store';
+import { of, timer } from 'rxjs';
+import { catchError, filter, map, mergeMap, switchMap, takeUntil, tap, withLatestFrom } from 'rxjs/operators';
 import { ServiceDetailActions } from './service-detail.action';
 import { IntegrationService } from '../../services/integration.service';
 import { EnvContextService } from '../../../../core/context/env-context.service';
 import { WorkerService } from '../../services/worker.service';
+import { ToastService } from '../../../../share/ui/toast/toast.service';
+import { selectServiceDetailState } from './service-detail.reducer';
+import { WorkerStatusStore } from '../../worker-status.store';
 
 @Injectable()
 export class ServiceDetailEffects {
   private readonly actions$ = inject(Actions);
   private readonly integrationService = inject(IntegrationService);
   private readonly env = inject(EnvContextService);
-  private readonly workerService = inject(WorkerService); // ← THÊM MỚI
+  private readonly workerService = inject(WorkerService);
+  private readonly store = inject(Store);
+  private readonly toast = inject(ToastService);
+  private readonly workerStatus = inject(WorkerStatusStore);
 
   loadDetail$ = createEffect(() =>
     this.actions$.pipe(
@@ -215,8 +222,6 @@ export class ServiceDetailEffects {
       ofType(
         ServiceDetailActions.issueCredentialSuccess,
         ServiceDetailActions.revokeCredentialSuccess,
-        ServiceDetailActions.grantTopicPermissionSuccess,
-        ServiceDetailActions.revokeTopicPermissionSuccess,
         ServiceDetailActions.updateProcessPermissionsSuccess,
         ServiceDetailActions.updateServiceSuccess,
         ServiceDetailActions.suspendServiceSuccess,
@@ -224,5 +229,279 @@ export class ServiceDetailEffects {
       ),
       map(({ serviceId }) => ServiceDetailActions.loadDetail({ id: serviceId })),
     ),
+  );
+
+  // ==========================================================================
+  // Topic Permissions — Grouped view
+  // ==========================================================================
+
+  loadGroupedPermissions$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ServiceDetailActions.loadGroupedTopicPermissions),
+      switchMap(({ serviceId, filter }) =>
+        this.integrationService.integrationGetGroupedTopicPermissions(this.env.current(), serviceId, filter).pipe(
+          map((res) => {
+            if (!res.data) {
+              return ServiceDetailActions.loadGroupedTopicPermissionsFailure({
+                error: normalizeApiError(new Error('Empty grouped permissions response')),
+              });
+            }
+            return ServiceDetailActions.loadGroupedTopicPermissionsSuccess({
+              response: res.data,
+            });
+          }),
+          catchError((error) =>
+            of(
+              ServiceDetailActions.loadGroupedTopicPermissionsFailure({
+                error: normalizeApiError(error),
+              }),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  // Auto-load lần đầu khi detail load xong
+  autoLoadGroupedOnDetail$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ServiceDetailActions.loadDetailSuccess),
+      filter(({ response }) => !!response.service?.id),
+      map(({ response }) =>
+        ServiceDetailActions.loadGroupedTopicPermissions({
+          serviceId: response.service.id,
+          filter: {},
+        }),
+      ),
+    ),
+  );
+
+  // Reload khi filter đổi — lấy serviceId từ state
+  reloadGroupedOnFilterChange$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ServiceDetailActions.setTopicPermissionFilter),
+      withLatestFrom(this.store.select(selectServiceDetailState)),
+      filter(([, state]) => !!state?.detail?.service?.id),
+      map(([action, state]) =>
+        ServiceDetailActions.loadGroupedTopicPermissions({
+          serviceId: state.detail!.service!.id,
+          filter: action.filter,
+        }),
+      ),
+    ),
+  );
+
+  // Reload sau khi grant/revoke lẻ (không reload toàn bộ detail)
+  reloadGroupedOnGrantRevoke$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ServiceDetailActions.grantTopicPermissionSuccess, ServiceDetailActions.revokeTopicPermissionSuccess),
+      withLatestFrom(this.store.select(selectServiceDetailState)),
+      filter(([, state]) => !!state?.detail?.service?.id),
+      map(([, state]) =>
+        ServiceDetailActions.loadGroupedTopicPermissions({
+          serviceId: state.detail!.service!.id,
+          filter: state.topicPermissions.filter,
+        }),
+      ),
+    ),
+  );
+
+  // ==========================================================================
+  // Topic Permissions — Bulk grant
+  // ==========================================================================
+
+  bulkGrant$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ServiceDetailActions.bulkGrantTopicPermissions),
+      switchMap(({ serviceId, topicIds }) =>
+        this.integrationService.integrationBulkGrantTopicPermissions(this.env.current(), serviceId, topicIds).pipe(
+          map((res) => {
+            if (!res.data) {
+              return ServiceDetailActions.bulkGrantTopicPermissionsFailure({
+                error: normalizeApiError(new Error('Empty bulk grant response')),
+              });
+            }
+            return ServiceDetailActions.bulkGrantTopicPermissionsSuccess({
+              response: res.data,
+            });
+          }),
+          catchError((error) =>
+            of(
+              ServiceDetailActions.bulkGrantTopicPermissionsFailure({
+                error: normalizeApiError(error),
+              }),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  // Sau bulk grant thành công → reload grouped view
+  reloadGroupedOnBulkGrant$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ServiceDetailActions.bulkGrantTopicPermissionsSuccess),
+      withLatestFrom(this.store.select(selectServiceDetailState)),
+      filter(([, state]) => !!state?.detail?.service?.id),
+      map(([, state]) =>
+        ServiceDetailActions.loadGroupedTopicPermissions({
+          serviceId: state.detail!.service!.id,
+          filter: state.topicPermissions.filter,
+        }),
+      ),
+    ),
+  );
+  // ==========================================================================
+  // Recent failures
+  // ==========================================================================
+  loadRecentFailures$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ServiceDetailActions.loadRecentFailures),
+      switchMap(({ serviceId, hours, limit }) =>
+        this.integrationService.integrationGetRecentFailures(this.env.current(), serviceId, hours, limit).pipe(
+          map((res) => ServiceDetailActions.loadRecentFailuresSuccess({ items: res.data ?? [] })),
+          catchError((error) =>
+            of(ServiceDetailActions.loadRecentFailuresFailure({ error: normalizeApiError(error) })),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  // ==========================================================================
+  // Service metrics
+  // ==========================================================================
+  loadServiceMetrics$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ServiceDetailActions.loadServiceMetrics),
+      switchMap(({ serviceId, days }) =>
+        this.integrationService.integrationGetServiceMetrics(this.env.current(), serviceId, days).pipe(
+          map((res) => ServiceDetailActions.loadServiceMetricsSuccess({ items: res.data ?? [] })),
+          catchError((error) =>
+            of(ServiceDetailActions.loadServiceMetricsFailure({ error: normalizeApiError(error) })),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  // ==========================================================================
+  // Process permissions
+  // ==========================================================================
+  loadProcessPermissions$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ServiceDetailActions.loadProcessPermissions),
+      switchMap(({ serviceId }) =>
+        this.integrationService.integrationListProcessPermissions(this.env.current(), serviceId).pipe(
+          map((res) => ServiceDetailActions.loadProcessPermissionsSuccess({ items: res.data ?? [] })),
+          catchError((error) =>
+            of(ServiceDetailActions.loadProcessPermissionsFailure({ error: normalizeApiError(error) })),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  // Auto-load khi detail load xong — gom 3 request con
+  autoLoadDetailTabs$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ServiceDetailActions.loadDetailSuccess),
+      filter(({ response }) => !!response.service?.id),
+      mergeMap(({ response }) => {
+        const serviceId = response.service.id;
+        return [
+          ServiceDetailActions.loadRecentFailures({ serviceId, hours: 24, limit: 20 }),
+          ServiceDetailActions.loadServiceMetrics({ serviceId, days: 7 }),
+          ServiceDetailActions.loadProcessPermissions({ serviceId }),
+        ];
+      }),
+    ),
+  );
+
+  // Toast thông báo kết quả bulk grant
+  toastBulkGrant$ = createEffect(
+    () =>
+      this.actions$.pipe(
+        ofType(ServiceDetailActions.bulkGrantTopicPermissionsSuccess),
+        tap(({ response }) => {
+          const granted = response.granted.length;
+          const skipped = response.skipped.length;
+          const failed = response.failed.length;
+
+          if (failed === 0 && skipped === 0) {
+            this.toast.success(`Đã cấp ${granted} quyền topic`);
+          } else if (failed === 0) {
+            this.toast.success(`Đã cấp ${granted} quyền mới, bỏ qua ${skipped} topic đã có quyền`);
+          } else {
+            this.toast.warning(`Đã cấp ${granted}, bỏ qua ${skipped}, ${failed} topic thất bại`);
+          }
+        }),
+      ),
+    { dispatch: false },
+  );
+
+  // ==========================================================================
+  // LIVE STATS — HTTP load + polling
+  // ==========================================================================
+  readonly loadLiveStats$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ServiceDetailActions.loadLiveStats),
+      switchMap(({ serviceId }) =>
+        this.integrationService.integrationGetLiveStats(this.env.current(), serviceId).pipe(
+          map((response) => {
+            if (!response.data) {
+              return ServiceDetailActions.loadLiveStatsFailure({
+                error: normalizeApiError(new Error('Empty live-stats response')),
+              });
+            }
+            return ServiceDetailActions.loadLiveStatsSuccess({ response: response.data });
+          }),
+          catchError((error) => of(ServiceDetailActions.loadLiveStatsFailure({ error: normalizeApiError(error) }))),
+        ),
+      ),
+    ),
+  );
+
+  readonly startLiveStatsPolling$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ServiceDetailActions.startLiveStatsPolling),
+      switchMap(({ serviceId, intervalMs }) =>
+        timer(0, intervalMs).pipe(
+          map(() => ServiceDetailActions.loadLiveStats({ serviceId })),
+          takeUntil(this.actions$.pipe(ofType(ServiceDetailActions.stopLiveStatsPolling, ServiceDetailActions.reset))),
+        ),
+      ),
+    ),
+  );
+
+  // Auto start polling khi detail load xong
+  readonly autoStartLiveStatsPolling$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ServiceDetailActions.loadDetailSuccess),
+      filter(({ response }) => !!response.service?.id),
+      map(({ response }) =>
+        ServiceDetailActions.startLiveStatsPolling({
+          serviceId: response.service.id,
+          intervalMs: 30_000,
+        }),
+      ),
+    ),
+  );
+
+  // Auto stop polling khi rời trang (handled by reset in ngOnDestroy)
+  // Seed WorkerStatusStore khi có response để có data ngay tức thì
+  readonly seedWorkersFromLiveStats$ = createEffect(
+    () =>
+      this.actions$.pipe(
+        ofType(ServiceDetailActions.loadLiveStatsSuccess),
+        tap(({ response }) => {
+          try {
+            this.workerStatus.seedFromLiveStats(response.service.id, response.workers);
+          } catch (err) {
+            // silently ignore
+          }
+        }),
+      ),
+    { dispatch: false },
   );
 }

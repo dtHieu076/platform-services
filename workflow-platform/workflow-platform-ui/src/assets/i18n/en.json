@@ -1,198 +1,264 @@
 {
-    "common": {
-        "actions": {
-            "save": "Save",
-            "cancel": "Cancel",
-            "delete": "Delete",
-            "edit": "Edit",
-            "create": "Create",
-            "confirm": "Confirm",
-            "close": "Close",
-            "search": "Search",
-            "refresh": "Refresh",
-            "back": "Back",
-            "previous": "Previous page",
-            "next": "Next page"
-        },
-        "status": {
-            "loading": "Loading...",
-            "saving": "Saving...",
-            "success": "Success",
-            "error": "An error occurred",
-            "noData": "No data"
-        },
-        "pagination": {
-            "previous": "Previous",
-            "next": "Next",
-            "page": "Page",
-            "of": "of",
-            "itemsPerPage": "Items per page"
-        },
-        "validation": {
-            "required": "This field is required",
-            "invalidFormat": "Invalid format",
-            "minLength": "Minimum {{min}} characters",
-            "maxLength": "Maximum {{max}} characters"
-        },
-        "confirmDialog": {
-            "defaultTitle": "Confirm",
-            "defaultMessage": "Are you sure?"
-        },
-        "picker": {
-            "placeholder": "Select...",
-            "noResult": "No results found",
-            "clearAll": "Clear all"
-        },
-        "emptyState": {
-            "defaultTitle": "No data",
-            "defaultMessage": "The list is currently empty"
-        },
-        "language": {
-            "vi": "Tieng Viet",
-            "en": "English"
-        },
-        "sort": {
-            "ascending": "Ascending",
-            "descending": "Descending"
-        }
+  "common": {
+    "actions": {
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "edit": "Edit",
+      "create": "Create",
+      "confirm": "Confirm",
+      "close": "Close",
+      "search": "Search",
+      "refresh": "Refresh",
+      "back": "Back",
+      "previous": "Previous page",
+      "next": "Next page"
     },
-    "topbar": {
-        "logout": "Logout"
+    "status": {
+      "loading": "Loading...",
+      "saving": "Saving...",
+      "success": "Success",
+      "error": "An error occurred",
+      "noData": "No data"
     },
-    "team": {
-        "status": {
-            "active": "Active",
-            "deleted": "Deleted",
-            "all": "All"
-        },
-        "list": {
-            "filters": {
-                "status": "Status",
-                "pageSize": "Page size",
-                "sortBy": "Sort by",
-                "sortDirection": "Direction"
-            },
-            "sort": {
-                "name": "Slug",
-                "displayName": "Display name",
-                "createdAt": "Created at",
-                "updatedAt": "Updated at"
-            },
-            "updatedAt": "Updated",
-            "deletedAt": "Deleted at",
-            "pagination": "Page {{page}}/{{total}}, {{count}} Teams in total",
-            "title": "Teams",
-            "subtitle": "Manage teams/business units to assign ownership of processes and services",
-            "createButton": "Create team",
-            "searchPlaceholder": "Search by team name...",
-            "empty": {
-                "title": "No teams yet",
-                "message": "Create your first team to assign ownership of processes, services, topics"
-            },
-            "columns": {
-                "displayName": "Display name",
-                "name": "Slug",
-                "description": "Description",
-                "createdAt": "Created at"
-            }
-        },
-        "detail": {
-            "backToList": "Back to list",
-            "tabs": {
-                "info": "Info",
-                "processes": "Owned processes",
-                "services": "Owned services",
-                "topics": "Owned topics"
-            },
-            "info": {
-                "generalTitle": "General information",
-                "resourceTitle": "Owned resources",
-                "resourceSubtitle": "Number of processes, services, topics managed by this team",
-                "processCount": "Processes",
-                "serviceCount": "Services",
-                "topicCount": "Topics",
-                "todoBackend": "Waiting for backend endpoint /teams/{id}/ownership-summary"
-            }
-        },
-        "form": {
-            "createTitle": "Create Team",
-            "editTitle": "Edit Team",
-            "displayName": {
-                "label": "Display name",
-                "placeholder": "e.g. Payment Team",
-                "hint": "Displayed on UI, allows unicode and spaces"
-            },
-            "name": {
-                "label": "Slug",
-                "placeholder": "payment-team",
-                "hint": "Auto-generated from display name; only a-z 0-9 - _ allowed",
-                "pattern": "Only lowercase letters, digits, and hyphens are allowed",
-                "reset": "Regenerate from display name"
-            },
-            "description": {
-                "label": "Description",
-                "placeholder": "Short description of the team responsibilities..."
-            },
-            "errors": {
-                "required": "Required",
-                "pattern": "Invalid format",
-                "createFailed": "Failed to create team",
-                "updateFailed": "Failed to update team"
-            }
-        },
-        "delete": {
-            "title": "Delete team \"{{name}}\"?",
-            "message": "The team will be soft-deleted. Owned processes, services, and topics will lose their owner. Proceed?",
-            "confirmLabel": "Delete team"
-        },
-        "picker": {
-            "placeholder": "Select team",
-            "unclaimed": "Unassigned"
-        }
+    "pagination": {
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page",
+      "of": "of",
+      "itemsPerPage": "Items per page"
     },
-    "sidebar": {
-        "dashboard": "Dashboard",
-        "section": {
-            "setup": "Setup",
-            "modeling": "Modeling",
-            "runtime": "Runtime",
-            "analysis": "Analysis",
-            "system": "System"
-        },
-        "teams": "Teams",
-        "users": "Users",
-        "services": "Services",
-        "definitions": "Process Definitions",
-        "topics": "Topics",
-        "instances": "Process Instances",
-        "incidents": "Incidents",
-        "jobs": "Jobs",
-        "workers": "Workers",
-        "reports": "Reports",
-        "auditLogs": "Audit Logs",
-        "systemSettings": "System Settings",
-        "environments": "Environments",
-        "authSettings": "Authentication",
-        "alertingSettings": "Alerting",
-        "webhooks": "Webhooks",
-        "systemLogs": "System Logs"
+    "validation": {
+      "required": "This field is required",
+      "invalidFormat": "Invalid format",
+      "minLength": "Minimum {{min}} characters",
+      "maxLength": "Maximum {{max}} characters"
     },
-    "processDefinition": {
-        "list": {
-            "title": "Business Processes (BPMN)",
-            "subtitle": "Processes deployed to Zeebe Engine"
-        },
-        "detail": {
-            "backToList": "Back to list"
-        },
-        "deploy": {
-            "titleNew": "Deploy BPMN Process",
-            "titleNewVersion": "Deploy new version"
-        },
-        "status": {
-            "active": "🟢 Active",
-            "suspended": "⚪ Suspended",
-            "archived": "📦 Archived"
-        }
+    "confirmDialog": {
+      "defaultTitle": "Confirm",
+      "defaultMessage": "Are you sure?"
+    },
+    "picker": {
+      "placeholder": "Select...",
+      "noResult": "No results found",
+      "clearAll": "Clear all"
+    },
+    "emptyState": {
+      "defaultTitle": "No data",
+      "defaultMessage": "The list is currently empty"
+    },
+    "language": {
+      "vi": "Tieng Viet",
+      "en": "English"
+    },
+    "sort": {
+      "ascending": "Ascending",
+      "descending": "Descending"
     }
+  },
+  "topbar": {
+    "logout": "Logout"
+  },
+  "tab": {
+    "actions": {
+      "menu": "Tab options",
+      "close": "Close tab",
+      "closeOthers": "Close other tabs",
+      "closeAll": "Close all tabs",
+      "pin": "Pin tab",
+      "unpin": "Unpin tab"
+    }
+  },
+  "menu": {
+    "dashboard": "Dashboard",
+
+    "processDefinition": {
+      "list": "Process Definitions",
+      "deploy": "Deploy Process",
+      "detail": "Process Detail"
+    },
+
+    "processInstance": {
+      "list": "Process Instances",
+      "detail": "Instance Detail",
+      "history": "Instance History"
+    },
+
+    "incident": {
+      "list": "Incidents",
+      "detail": "Incident Detail"
+    },
+
+    "task": {
+      "list": "Jobs"
+    },
+
+    "topic": {
+      "list": "Topics"
+    },
+
+    "service": {
+      "list": "Services",
+      "detail": "Service Detail",
+      "workers": "Workers"
+    },
+
+    "user": {
+      "list": "Users",
+      "teamList": "Teams"
+    },
+
+    "report": {
+      "list": "Reports"
+    },
+
+    "audit": {
+      "list": "Audit Logs"
+    },
+
+    "system": {
+      "settings": "System Settings",
+      "logs": "System Logs",
+      "auth": "Authentication",
+      "alerting": "Alerting",
+      "webhooks": "Webhooks",
+      "environments": "Environments"
+    }
+  },
+  "team": {
+    "status": {
+      "active": "Active",
+      "deleted": "Deleted",
+      "all": "All"
+    },
+    "list": {
+      "filters": {
+        "status": "Status",
+        "pageSize": "Page size",
+        "sortBy": "Sort by",
+        "sortDirection": "Direction"
+      },
+      "sort": {
+        "name": "Slug",
+        "displayName": "Display name",
+        "createdAt": "Created at",
+        "updatedAt": "Updated at"
+      },
+      "updatedAt": "Updated",
+      "deletedAt": "Deleted at",
+      "pagination": "Page {{page}}/{{total}}, {{count}} Teams in total",
+      "title": "Teams",
+      "subtitle": "Manage teams/business units to assign ownership of processes and services",
+      "createButton": "Create team",
+      "searchPlaceholder": "Search by team name...",
+      "empty": {
+        "title": "No teams yet",
+        "message": "Create your first team to assign ownership of processes, services, topics"
+      },
+      "columns": {
+        "displayName": "Display name",
+        "name": "Slug",
+        "description": "Description",
+        "createdAt": "Created at"
+      }
+    },
+    "detail": {
+      "backToList": "Back to list",
+      "tabs": {
+        "info": "Info",
+        "processes": "Owned processes",
+        "services": "Owned services",
+        "topics": "Owned topics"
+      },
+      "info": {
+        "generalTitle": "General information",
+        "resourceTitle": "Owned resources",
+        "resourceSubtitle": "Number of processes, services, topics managed by this team",
+        "processCount": "Processes",
+        "serviceCount": "Services",
+        "topicCount": "Topics",
+        "todoBackend": "Waiting for backend endpoint /teams/{id}/ownership-summary"
+      }
+    },
+    "form": {
+      "createTitle": "Create Team",
+      "editTitle": "Edit Team",
+      "displayName": {
+        "label": "Display name",
+        "placeholder": "e.g. Payment Team",
+        "hint": "Displayed on UI, allows unicode and spaces"
+      },
+      "name": {
+        "label": "Slug",
+        "placeholder": "payment-team",
+        "hint": "Auto-generated from display name; only a-z 0-9 - _ allowed",
+        "pattern": "Only lowercase letters, digits, and hyphens are allowed",
+        "reset": "Regenerate from display name"
+      },
+      "description": {
+        "label": "Description",
+        "placeholder": "Short description of the team responsibilities..."
+      },
+      "errors": {
+        "required": "Required",
+        "pattern": "Invalid format",
+        "createFailed": "Failed to create team",
+        "updateFailed": "Failed to update team"
+      }
+    },
+    "delete": {
+      "title": "Delete team \"{{name}}\"?",
+      "message": "The team will be soft-deleted. Owned processes, services, and topics will lose their owner. Proceed?",
+      "confirmLabel": "Delete team"
+    },
+    "picker": {
+      "placeholder": "Select team",
+      "unclaimed": "Unassigned"
+    }
+  },
+  "sidebar": {
+    "dashboard": "Dashboard",
+    "section": {
+      "setup": "Setup",
+      "modeling": "Modeling",
+      "runtime": "Runtime",
+      "analysis": "Analysis",
+      "system": "System"
+    },
+    "teams": "Teams",
+    "users": "Users",
+    "services": "Services",
+    "definitions": "Process Definitions",
+    "topics": "Topics",
+    "instances": "Process Instances",
+    "incidents": "Incidents",
+    "jobs": "Jobs",
+    "workers": "Workers",
+    "reports": "Reports",
+    "auditLogs": "Audit Logs",
+    "systemSettings": "System Settings",
+    "environments": "Environments",
+    "authSettings": "Authentication",
+    "alertingSettings": "Alerting",
+    "webhooks": "Webhooks",
+    "systemLogs": "System Logs"
+  },
+  "processDefinition": {
+    "list": {
+      "title": "Business Processes (BPMN)",
+      "subtitle": "Processes deployed to Zeebe Engine"
+    },
+    "detail": {
+      "backToList": "Back to list"
+    },
+    "deploy": {
+      "titleNew": "Deploy BPMN Process",
+      "titleNewVersion": "Deploy new version"
+    },
+    "status": {
+      "active": "🟢 Active",
+      "suspended": "⚪ Suspended",
+      "archived": "📦 Archived"
+    }
+  }
 }
