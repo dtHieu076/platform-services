@@ -109,7 +109,7 @@ public class InMemoryWorkerRepository implements WorkerRepository {
         (key, value) -> {
           if (expired(value)) {
             entries.remove(key, value);
-          } else {
+          } else if (value.worker().isLive()) {
             workers.add(value.worker());
           }
         });
@@ -120,6 +120,15 @@ public class InMemoryWorkerRepository implements WorkerRepository {
   public void remove(String workerId) {
     if (workerId == null || workerId.isBlank()) return;
     entries.remove(workerId);
+  }
+
+  @Override
+  public void markDisconnected(String workerId, Instant at) {
+    if (workerId == null || workerId.isBlank() || at == null) return;
+    entries.computeIfPresent(
+        workerId,
+        (key, current) ->
+            new LeasedWorker(current.worker().markDisconnected(at), current.expiresAt()));
   }
 
   // ============================================================

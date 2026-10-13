@@ -17,7 +17,8 @@ public class WorkerRegistryEntryMapper {
         worker.jobTimeoutMs(),
         worker.registeredAt(),
         worker.metadata(),
-        worker.lastHeartbeat());
+        worker.lastHeartbeat(),
+        worker.disconnectedAt());
   }
 
   public Worker toDomain(WorkerRegistryEntry entry) {
@@ -31,6 +32,7 @@ public class WorkerRegistryEntryMapper {
         entry.jobTimeoutMs(),
         entry.registeredAt(),
         entry.metadata(),
-        entry.lastHeartbeat());
+        entry.lastHeartbeat(),
+        entry.disconnectedAt());
   }
 }

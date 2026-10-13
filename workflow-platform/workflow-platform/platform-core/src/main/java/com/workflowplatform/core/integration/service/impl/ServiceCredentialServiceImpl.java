@@ -184,7 +184,12 @@ public class ServiceCredentialServiceImpl implements ServiceCredentialService {
         .map(
             s ->
                 new AuthenticatedServiceResponse(
-                    s.getId(), s.getName(), s.getEnvironmentId(), s.getOwnerTeamId()));
+                    s.getId(),
+                    s.getName(),
+                    s.getEnvironmentId(),
+                    s.getOwnerTeamId(),
+                    s.getMaxConcurrentTasks(),
+                    s.getMaxTasksPerSecond()));
   }
 
   private ServiceCredentialEntity trackUsageAndReturn(ServiceCredentialEntity c) {

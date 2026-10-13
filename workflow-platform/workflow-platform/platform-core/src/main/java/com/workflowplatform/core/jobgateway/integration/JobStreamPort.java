@@ -7,29 +7,16 @@ import com.workflowplatform.core.jobgateway.domain.valueobject.TopicName;
 import java.time.Duration;
 import java.util.Objects;
 
-/**
- * Outbound port cho server-side streaming RPC của workflow engine.
- *
- * <p>Thay cho mô hình ActivateJobs long-poll cũ. Broker push job qua {@code onJob} callback; stream
- * được giữ mở cho đến khi caller {@link StreamSubscription#close()}.
- *
- * <p>Đây là push-based port — không có khái niệm "long-poll timeout". {@code lockTimeout} là
- * duration job giữ lock sau khi được push; {@code openTimeout} chỉ giới hạn thời gian mở stream.
- */
 public interface JobStreamPort {
 
   StreamSubscription openStream(StreamRequest request, StreamListener listener);
 
-  /**
-   * @param topic topic cần mở stream
-   * @param bufferSize số job tối đa broker có thể push vào buffer của stream này (server-side
-   *     buffer). Nên set ≈ tổng capacity các session + slack nhỏ.
-   * @param lockTimeout thời gian giữ lock cho mỗi job push về. Phải >= thời gian xử lý + buffer
-   *     reconnect.
-   * @param openTimeout timeout cho thao tác mở stream.
-   */
   record StreamRequest(
-      TopicName topic, MaxJobs bufferSize, JobTimeout lockTimeout, Duration openTimeout) {
+      TopicName topic, // nghe topic nào?
+      MaxJobs bufferSize, // Zeebe được đẩy tối đa bao nhiêu job?
+      JobTimeout lockTimeout, // giữ lock mỗi job trong bao lâu?
+      Duration openTimeout // chờ mở stream tối đa bao lâu?
+      ) {
 
     public StreamRequest {
       Objects.requireNonNull(topic, "topic");

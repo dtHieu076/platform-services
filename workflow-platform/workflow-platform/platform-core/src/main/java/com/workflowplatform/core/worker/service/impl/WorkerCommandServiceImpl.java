@@ -54,7 +54,8 @@ public class WorkerCommandServiceImpl implements WorkerCommandService {
             request.jobTimeoutMs(),
             registeredAt,
             request.metadata(),
-            registeredAt);
+            registeredAt,
+            null);
 
     return WorkerMapper.toActiveResponse(registry.register(worker));
   }
@@ -93,5 +94,12 @@ public class WorkerCommandServiceImpl implements WorkerCommandService {
   public void unregister(String workerId) {
     if (workerId == null || workerId.isBlank()) return;
     registry.remove(workerId);
+  }
+
+  @Override
+  public void markDisconnected(String workerId, Instant at) {
+    if (workerId == null || workerId.isBlank()) return;
+    Instant effectiveAt = at != null ? at : clock.now();
+    registry.markDisconnected(workerId, effectiveAt);
   }
 }

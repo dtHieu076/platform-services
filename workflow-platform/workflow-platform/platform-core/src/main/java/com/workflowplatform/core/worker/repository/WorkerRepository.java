@@ -29,4 +29,6 @@ public interface WorkerRepository {
   List<Worker> findActiveWorkers();
 
   void remove(String workerId);
+
+  void markDisconnected(String workerId, Instant at);
 }

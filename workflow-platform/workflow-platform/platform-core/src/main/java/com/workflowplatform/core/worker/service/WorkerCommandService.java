@@ -4,6 +4,7 @@ import com.workflowplatform.core.worker.dto.request.RefreshWorkerHeartbeatReques
 import com.workflowplatform.core.worker.dto.request.RegisterWorkerRequest;
 import com.workflowplatform.core.worker.dto.response.ActiveWorkerResponse;
 import com.workflowplatform.core.worker.dto.response.WorkerHeartbeatResponse;
+import java.time.Instant;
 
 public interface WorkerCommandService {
 
@@ -12,4 +13,6 @@ public interface WorkerCommandService {
   WorkerHeartbeatResponse refreshHeartbeat(RefreshWorkerHeartbeatRequest request);
 
   void unregister(String workerId);
+
+  void markDisconnected(String workerId, Instant at);
 }

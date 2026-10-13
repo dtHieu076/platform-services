@@ -1,9 +1,12 @@
 package com.workflowplatform.core.jobgateway.session;
 
 import com.workflowplatform.core.jobgateway.domain.model.ActivatedJob;
+import com.workflowplatform.core.jobgateway.domain.valueobject.JobKey;
 import com.workflowplatform.core.jobgateway.domain.valueobject.JobTimeout;
 import com.workflowplatform.core.jobgateway.domain.valueobject.MaxJobs;
+import com.workflowplatform.core.jobgateway.domain.valueobject.RetryBackoff;
 import com.workflowplatform.core.jobgateway.domain.valueobject.TopicName;
+import com.workflowplatform.core.jobgateway.integration.JobCommandPort;
 import com.workflowplatform.core.jobgateway.integration.JobStreamPort;
 import com.workflowplatform.core.jobgateway.integration.JobStreamPort.StreamListener;
 import com.workflowplatform.core.jobgateway.integration.JobStreamPort.StreamRequest;
@@ -12,9 +15,12 @@ import com.workflowplatform.core.platform.workflowengine.zeebe.config.ZeebeClien
 import com.workflowplatform.core.realtime.UiRealtimePublisher;
 import jakarta.annotation.PreDestroy;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.Collection;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -28,25 +34,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-/**
- * Quản lý vòng đời stream job giữa Core và Zeebe.
- *
- * <p>Mỗi topic có 1 {@link TopicStream} — chịu trách nhiệm:
- *
- * <ul>
- *   <li>Mở stream khi có session đầu tiên cần topic (lazy).
- *   <li>Reconnect với exponential backoff + jitter khi stream đóng.
- *   <li>Watchdog: nếu không nhận job trong {@code idleWatchdogMs}, chủ động đóng stream và mở lại
- *       (bắt trường hợp stream silent mà SDK không báo lỗi).
- *   <li>Recreate Zeebe client khi reconnect fail liên tiếp vượt ngưỡng — giải phóng gRPC channel bị
- *       stuck.
- *   <li>Đóng stream khi không còn session nào cần topic.
- * </ul>
- *
- * <p><b>Buffer sizing:</b> {@code maxJobsToActivate} của stream = tổng {@code maxJobsActive} của
- * các session + {@code bufferSlack}. Không được lớn hơn quá nhiều, nếu không job sẽ nằm chờ trong
- * buffer client mà không session nào nhận → trễ lock timeout.
- */
+/** Quản lý vòng đời stream job giữa Core và Zeebe. */
 @Component
 public class StreamLifecycleManager {
 
@@ -57,13 +45,16 @@ public class StreamLifecycleManager {
   private final ZeebeClientHolder zeebeClientHolder;
   private final UiRealtimePublisher realtimePublisher;
   private final WorkerMetricsThrottle metricsThrottle;
+  private final PendingJobQueue pendingQueue;
+  private final JobCommandPort jobCommandPort;
+  private final JobFlowMetrics jobFlowMetrics;
 
-  private final Duration openTimeout;
-  private final long reconnectBaseDelayMs;
-  private final long reconnectMaxDelayMs;
-  private final int bufferSlack;
-  private final long idleWatchdogMs;
-  private final int consecutiveFailureThreshold;
+  private final Duration openTimeout; // Timeout cho thao tác mở stream
+  private final long reconnectBaseDelayMs; // Backoff cơ sở khi reconnect
+  private final long reconnectMaxDelayMs; // Backoff tối đa
+  private final int bufferSlack; // Số job buffer dư thêm, default = 0 trong application.yml
+  private final long idleWatchdogMs; // Ngưỡng coi stream là "silent", default = 5 phút
+  private final int consecutiveFailureThreshold; // Số lần fail liên tiếp để recreate Zeebe client
 
   private final Map<String, TopicStream> streams = new ConcurrentHashMap<>();
   private final ScheduledExecutorService scheduler;
@@ -74,10 +65,13 @@ public class StreamLifecycleManager {
       ZeebeClientHolder zeebeClientHolder,
       UiRealtimePublisher realtimePublisher,
       WorkerMetricsThrottle metricsThrottle,
+      PendingJobQueue pendingQueue,
+      JobCommandPort jobCommandPort,
+      JobFlowMetrics jobFlowMetrics,
       @Value("${platform.zeebe.stream.open-timeout-ms:10000}") long openTimeoutMs,
       @Value("${platform.zeebe.stream.reconnect-delay-ms:2000}") long reconnectBaseDelayMs,
       @Value("${platform.zeebe.stream.reconnect-max-delay-ms:30000}") long reconnectMaxDelayMs,
-      @Value("${platform.zeebe.stream.buffer-slack:16}") int bufferSlack,
+      @Value("${platform.zeebe.stream.buffer-slack:2}") int bufferSlack,
       @Value("${platform.zeebe.stream.idle-watchdog-ms:300000}") long idleWatchdogMs,
       @Value("${platform.zeebe.stream.consecutive-failure-threshold:3}")
           int consecutiveFailureThreshold) {
@@ -87,6 +81,9 @@ public class StreamLifecycleManager {
     this.zeebeClientHolder = Objects.requireNonNull(zeebeClientHolder, "zeebeClientHolder");
     this.realtimePublisher = Objects.requireNonNull(realtimePublisher, "realtimePublisher");
     this.metricsThrottle = Objects.requireNonNull(metricsThrottle, "metricsThrottle");
+    this.pendingQueue = Objects.requireNonNull(pendingQueue, "pendingQueue");
+    this.jobCommandPort = Objects.requireNonNull(jobCommandPort, "jobCommandPort");
+    this.jobFlowMetrics = Objects.requireNonNull(jobFlowMetrics, "jobFlowMetrics");
 
     this.openTimeout = Duration.ofMillis(Math.max(1000, openTimeoutMs));
     this.reconnectBaseDelayMs = Math.max(100, reconnectBaseDelayMs);
@@ -108,18 +105,19 @@ public class StreamLifecycleManager {
               }
             });
 
-    // Watchdog quét mỗi 30s — phát hiện stream silent.
     this.scheduler.scheduleWithFixedDelay(this::runWatchdog, 30L, 30L, TimeUnit.SECONDS);
 
     LOG.info(
         "stream_lifecycle_manager_initialized openTimeoutMs={} reconnectBaseMs={}"
-            + " reconnectMaxMs={} bufferSlack={} idleWatchdogMs={} failureThreshold={}",
+            + " reconnectMaxMs={} bufferSlack={} idleWatchdogMs={} failureThreshold={}"
+            + " pendingQueueCapacity={}",
         this.openTimeout.toMillis(),
         this.reconnectBaseDelayMs,
         this.reconnectMaxDelayMs,
         this.bufferSlack,
         this.idleWatchdogMs,
-        this.consecutiveFailureThreshold);
+        this.consecutiveFailureThreshold,
+        pendingQueue.totalSize());
   }
 
   // =================================================================
@@ -127,7 +125,7 @@ public class StreamLifecycleManager {
   // =================================================================
 
   /** Đảm bảo mỗi topic trong {@code topics} có stream đang mở (idempotent). */
-  public void ensureStreamsFor(java.util.Collection<String> topics) {
+  public void ensureStreamsFor(Collection<String> topics) {
     if (topics == null || topics.isEmpty()) {
       return;
     }
@@ -141,7 +139,7 @@ public class StreamLifecycleManager {
 
   /** Đóng stream cho các topic không còn session nào cần. Gọi sau khi session remove. */
   public void reapIdleStreams() {
-    java.util.Set<String> active = registry.activeTopics();
+    Set<String> active = registry.activeTopics();
     for (Map.Entry<String, TopicStream> entry : streams.entrySet()) {
       if (!active.contains(entry.getKey())) {
         entry.getValue().stop("no-active-session");
@@ -175,6 +173,24 @@ public class StreamLifecycleManager {
     streams.values().forEach(s -> s.forceReconnect(reason));
   }
 
+  /**
+   * Trigger dispatch job từ pending queue cho topic. Được gọi từ {@code
+   * WorkerStreamCoordinator.onJobFinished()} khi có session vừa giải phóng slot, hoặc {@code
+   * onCapacity()} khi SDK báo tăng capacity.
+   *
+   * <p>Thread-safe: {@link TopicStream#drainQueue()} chỉ chạy tuần tự trong mỗi topic stream nhờ
+   * flag CAS.
+   */
+  public void drainPendingQueue(String topic) {
+    if (topic == null || topic.isBlank()) {
+      return;
+    }
+    TopicStream stream = streams.get(topic);
+    if (stream != null) {
+      stream.drainQueue();
+    }
+  }
+
   // =================================================================
   // Internal
   // =================================================================
@@ -205,12 +221,11 @@ public class StreamLifecycleManager {
   // =================================================================
 
   private final class TopicStream implements StreamListener {
-
+    private final AtomicBoolean drainInProgress = new AtomicBoolean(false);
     private final String topic;
     private final AtomicBoolean running = new AtomicBoolean(false);
     private final AtomicLong lastJobAtMs = new AtomicLong(0L);
     private final AtomicInteger consecutiveFailures = new AtomicInteger(0);
-
     private volatile StreamSubscription subscription;
     private volatile int currentBackoffMs;
 
@@ -268,10 +283,7 @@ public class StreamLifecycleManager {
 
       StreamRequest request =
           new StreamRequest(
-              TopicName.of(topic),
-              MaxJobs.of(buffer),
-              JobTimeout.of(300_000L),
-              openTimeout);
+              TopicName.of(topic), MaxJobs.of(buffer), JobTimeout.of(300_000L), openTimeout);
 
       try {
         StreamSubscription newSubscription = streamPort.openStream(request, this);
@@ -285,13 +297,16 @@ public class StreamLifecycleManager {
       }
     }
 
+    /* Tính tổng Buffer (số lượng job tối đa mà Zeebe được phép đẩy về trong một stream).*/
     private int computeBuffer() {
       int totalMax = registry.totalMaxJobsActive(topic);
       if (totalMax <= 0) {
-        // Chưa có session report capacity — dùng slack tối thiểu, stream vẫn mở được.
+        // Chưa có session report capacity — dùng slack tối thiểu
         totalMax = 1;
       }
-      return totalMax + bufferSlack;
+      // Slack nhỏ: chỉ đủ bù latency mạng. Phần dư Core xử lý qua PendingJobQueue.
+      int dynamicSlack = Math.max(2, totalMax / 10);
+      return totalMax + dynamicSlack;
     }
 
     private void onOpenFailure(Throwable cause) {
@@ -360,46 +375,37 @@ public class StreamLifecycleManager {
     // StreamListener
     // -------------------------------------------------------------
 
-    @Override
+        @Override
     public void onJob(ActivatedJob job) {
       lastJobAtMs.set(System.currentTimeMillis());
+      jobFlowMetrics.recordReceived();
 
+      // Fast path: thử dispatch ngay
+      if (tryDispatch(job)) {
+        return;
+      }
+
+      // Slow path: đưa vào pending queue hoặc fail explicit
+      enqueue(job);
+    }
+
+    private boolean tryDispatch(ActivatedJob job) {
       Optional<WorkerSession> target = registry.selectForDispatch(topic);
       if (target.isEmpty()) {
-        // Không có session nào còn chỗ — job sẽ được Zeebe redeliver sau lock timeout.
-        LOG.debug(
-            "stream_job_no_slot topic={} jobKey={} — leaving for redelivery",
-            topic,
-            job.jobKey().value());
-        return;
+        return false;
       }
 
       WorkerSession session = target.get();
       long jobKey = job.jobKey().value();
-      String jobTopic = job.topicName() == null ? topic : job.topicName().value();
 
-      if (!session.tryAcceptJob(jobTopic, jobKey)) {
-        LOG.debug(
-            "stream_job_race_lost topic={} jobKey={} sessionId={}",
-            topic,
-            jobKey,
-            session.getSessionId());
-        return;
+      if (!session.tryAcceptJob(topic, jobKey)) {
+        // Race lost — để queue xử lý
+        return false;
       }
 
       try {
-        session.send(
-            com.workflowplatform.core.jobgateway.dto.WsMessages.Job.of(
-                jobKey,
-                job.topicName().value(),
-                job.processInstanceId() == null ? null : job.processInstanceId().toString(),
-                job.processKey(),
-                job.elementId(),
-                job.elementName(),
-                null,
-                job.variables(),
-                job.deadline(),
-                job.retryCount()));
+        session.send(buildJobMessage(job));
+        jobFlowMetrics.recordDispatched();
 
         LOG.info(
             "stream_job_dispatched topic={} jobKey={} sessionId={} workerId={} inFlight={}",
@@ -410,9 +416,8 @@ public class StreamLifecycleManager {
             session.getInFlightJobs().get());
 
         broadcastMetrics(session);
-
+        return true;
       } catch (RuntimeException ex) {
-        // Gửi fail → release slot để job có thể redeliver.
         session.onJobFinished(jobKey);
         LOG.warn(
             "stream_job_send_failed topic={} jobKey={} sessionId={} error={}",
@@ -420,11 +425,138 @@ public class StreamLifecycleManager {
             jobKey,
             session.getSessionId(),
             ex.getMessage());
-
         broadcastMetrics(session);
+        return false;
       }
     }
 
+    private void enqueue(ActivatedJob job) {
+      Instant lockDeadline = job.deadline();
+      boolean accepted = pendingQueue.offer(topic, job, lockDeadline);
+
+      if (!accepted) {
+        // Queue đầy → backpressure: fail explicit để Zeebe redeliver
+        jobFlowMetrics.recordQueueRejected();
+
+        try {
+          jobCommandPort.fail(
+              JobKey.of(job.jobKey().value()),
+              "CORE_QUEUE_FULL",
+              "Pending queue for topic '" + topic + "' is full (capacity reached)",
+              RetryBackoff.of(1000L));
+
+          jobFlowMetrics.recordFailedExplicit();
+
+          LOG.warn(
+              "pending_queue_full_fail_explicit topic={} jobKey={} queueSize={}",
+              topic,
+              job.jobKey().value(),
+              pendingQueue.size(topic));
+        } catch (RuntimeException ex) {
+          jobFlowMetrics.recordDropped();
+
+          LOG.error(
+              "fail_explicit_failed topic={} jobKey={} error={} — job will be redelivered"
+                  + " by Zeebe lock timeout",
+              topic,
+              job.jobKey().value(),
+              ex.getMessage());
+        }
+        return;
+      }
+
+      jobFlowMetrics.recordQueued();
+
+      LOG.debug(
+          "job_queued topic={} jobKey={} queueSize={} deadline={}",
+          topic,
+          job.jobKey().value(),
+          pendingQueue.size(topic),
+          lockDeadline);
+    }
+
+    /**
+     * Drain job từ pending queue xuống session có slot.
+     *
+     * <p>Chỉ chạy tuần tự nhờ {@code drainInProgress} flag — tránh nhiều thread
+     * cùng poll queue gây race.
+     */
+    void drainQueue() {
+      if (!drainInProgress.compareAndSet(false, true)) {
+        return;
+      }
+
+      try {
+        int safetyBound = 10_000;
+        while (safetyBound-- > 0) {
+          Optional<WorkerSession> target = registry.selectForDispatch(topic);
+          if (target.isEmpty()) {
+            return;
+          }
+
+          PendingJobQueue.QueuedJob queued = pendingQueue.poll(topic);
+          if (queued == null) {
+            return;
+          }
+
+          WorkerSession session = target.get();
+          ActivatedJob job = queued.job();
+          long jobKey = job.jobKey().value();
+
+          if (!session.tryAcceptJob(topic, jobKey)) {
+            // Race lost — đẩy lại queue và dừng
+            pendingQueue.offer(topic, job, job.deadline());
+            return;
+          }
+
+          try {
+            session.send(buildJobMessage(job));
+
+            jobFlowMetrics.recordDispatched();
+            jobFlowMetrics.recordDequeued();
+            jobFlowMetrics.recordQueueWait(queued.queuedFor());
+
+            LOG.info(
+                "stream_job_dispatched_from_queue topic={} jobKey={} sessionId={} workerId={}"
+                    + " queueWaitMs={}",
+                topic,
+                jobKey,
+                session.getSessionId(),
+                session.getWorkerId(),
+                queued.queuedFor().toMillis());
+
+            broadcastMetrics(session);
+          } catch (RuntimeException ex) {
+            session.onJobFinished(jobKey);
+            pendingQueue.offer(topic, job, job.deadline());
+
+            LOG.warn(
+                "drain_send_failed topic={} jobKey={} error={}",
+                topic,
+                jobKey,
+                ex.getMessage());
+            return;
+          }
+        }
+      } finally {
+        drainInProgress.set(false);
+      }
+    }
+
+    private com.workflowplatform.core.jobgateway.dto.WsMessages.Job buildJobMessage(
+        ActivatedJob job) {
+      return com.workflowplatform.core.jobgateway.dto.WsMessages.Job.of(
+          job.jobKey().value(),
+          job.topicName().value(),
+          job.processInstanceId() == null ? null : job.processInstanceId().toString(),
+          job.processKey(),
+          job.elementId(),
+          job.elementName(),
+          null,
+          job.variables(),
+          job.deadline(),
+          job.retryCount());
+    }
     @Override
     public void onStreamClosed(Throwable cause) {
       if (!running.get()) {

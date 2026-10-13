@@ -87,11 +87,17 @@ platform:
       reconnect-delay-ms: ${ZEEBE_STREAM_RECONNECT_DELAY_MS:2000}
       reconnect-max-delay-ms: ${ZEEBE_STREAM_RECONNECT_MAX_DELAY_MS:30000}
       # Buffer = tổng maxJobsActive các session + slack. Đây là max server-side buffer.
-      buffer-slack: ${ZEEBE_STREAM_BUFFER_SLACK:16}
+      buffer-slack: ${ZEEBE_STREAM_BUFFER_SLACK:2}
       # Nếu không nhận job nào trong khoảng này → coi như stream silent, force reconnect.
       idle-watchdog-ms: ${ZEEBE_STREAM_IDLE_WATCHDOG_MS:300000}
       # Số lần reconnect liên tiếp fail trước khi recreate Zeebe client.
       consecutive-failure-threshold: ${ZEEBE_STREAM_CONSECUTIVE_FAILURE_THRESHOLD:3}
+      pending-queue:
+        capacity: ${ZEEBE_STREAM_PENDING_QUEUE_CAPACITY:10000}
+      lock-extend:
+        interval-ms: ${ZEEBE_STREAM_LOCK_EXTEND_INTERVAL_MS:60000}
+        threshold-ms: ${ZEEBE_STREAM_LOCK_EXTEND_THRESHOLD_MS:120000}
+        new-timeout-ms: ${ZEEBE_STREAM_LOCK_EXTEND_NEW_TIMEOUT_MS:300000}
 
   zeebe-export:
     ingest:
@@ -142,4 +148,4 @@ logging:
 worker:
   registry:
     provider: ${WORKER_REGISTRY_PROVIDER:memory}
-    lease-ttl: ${WORKER_REGISTRY_LEASE_TTL:60s}
+    lease-ttl: ${WORKER_REGISTRY_LEASE_TTL:5m}

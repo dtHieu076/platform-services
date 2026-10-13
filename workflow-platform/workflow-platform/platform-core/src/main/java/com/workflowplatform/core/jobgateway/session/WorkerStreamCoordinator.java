@@ -17,9 +17,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Facade điều phối giữa SDK WebSocket session và Zeebe stream.
- *
- * <p>Khác hoàn toàn {@code FetchCoordinator} cũ (pull-based, có thread/topic + rate limit + pending
- * map), class này chỉ làm 3 việc:
+ * class này chỉ làm 3 việc:
  *
  * <ul>
  *   <li>Khi session báo capacity → đảm bảo stream cho các topic đã được mở.
@@ -70,8 +68,13 @@ public class WorkerStreamCoordinator {
     WorkerSession s = session.get();
     s.onCapacityReported(slots);
 
-    // Lazy open stream cho các topic của session (idempotent).
+    // Lazy open stream cho các topic của session (idempotent)
     streamLifecycle.ensureStreamsFor(s.getGrantedTopics());
+
+    // SDK vừa tăng slot → kéo job từ queue xuống
+    for (String topic : s.getGrantedTopics()) {
+      streamLifecycle.drainPendingQueue(topic);
+    }
   }
 
   public void onHeartbeat(String sessionId, List<Long> activeJobKeys) {
@@ -90,7 +93,6 @@ public class WorkerStreamCoordinator {
                     Map.of("activeJobKeys", activeJobKeys),
                     now);
 
-                // ĐỔI: gọi signature mới có metrics
                 realtime.publishWorkerStatus(
                     principal.environmentId(),
                     s.getWorkerId(),
@@ -110,6 +112,8 @@ public class WorkerStreamCoordinator {
               }
 
               streamLifecycle.ensureStreamsFor(s.getGrantedTopics());
+              // Không drain ở đây — heartbeat không thay đổi capacity.
+              // Drain đã được trigger bởi onJobFinished và onCapacity.
             });
   }
 
@@ -119,6 +123,11 @@ public class WorkerStreamCoordinator {
         .ifPresent(
             s -> {
               s.onJobFinished(jobKey);
+
+              // Trigger drain cho mọi topic của session — job trong queue sẽ được dispatch
+              for (String topic : s.getGrantedTopics()) {
+                streamLifecycle.drainPendingQueue(topic);
+              }
 
               if (metricsThrottle.tryAcquire(s.getWorkerId())) {
                 var p = s.getPrincipal();
@@ -152,18 +161,27 @@ public class WorkerStreamCoordinator {
       }
     }
 
-    // 2. NEW: Xoá worker khỏi registry NGAY, không chờ TTL
+    // 2. FIX: SOFT disconnect thay vì hard unregister.
+    //    - Dashboard thấy offline NGAY (findActiveWorkers filter disconnectedAt)
+    //    - Zeebe export vẫn lookup được (findActiveById không filter)
+    //    - TTL tự dọn entry sau 5m (đã bump ở application.yml)
     try {
-      workerLifecycle.unregister(session.getWorkerId());
+      workerLifecycle.markDisconnected(session.getWorkerId(), Instant.now());
+      log.info(
+          "worker_session_marked_disconnected workerId={} inFlight={}",
+          session.getWorkerId(),
+          session.getInFlightJobs().get());
     } catch (RuntimeException ex) {
       log.warn(
-          "worker_unregister_failed workerId={} error={}", session.getWorkerId(), ex.getMessage());
+          "worker_mark_disconnected_failed workerId={} error={}",
+          session.getWorkerId(),
+          ex.getMessage());
     }
 
     // 3. Dọn stream (giữ nguyên)
     streamLifecycle.onSessionClosed(session);
 
-    // 4. Broadcast UI offline (giữ nguyên)
+    // 4. Broadcast UI offline (giữ nguyên) — đây là kênh realtime chính
     try {
       var p = session.getPrincipal();
       realtime.publishWorkerStatus(

@@ -26,7 +26,8 @@ public record Worker(
     Long jobTimeoutMs,
     Instant registeredAt,
     Map<String, Object> metadata,
-    Instant lastHeartbeat) {
+    Instant lastHeartbeat,
+    Instant disconnectedAt) {
 
   private static final int WORKER_ID_MAX_LENGTH = 512;
   private static final int SERVICE_NAME_MAX_LENGTH = 255;
@@ -67,6 +68,30 @@ public record Worker(
   // BUSINESS METHODS
   // ============================================================
 
+  /** Coi worker là "live" nếu chưa disconnect. */
+  public boolean isLive() {
+    return disconnectedAt == null;
+  }
+
+  /** Đánh dấu worker đã disconnect — immutable, trả instance mới. */
+  public Worker markDisconnected(Instant at) {
+    if (disconnectedAt != null) {
+      return this; // idempotent
+    }
+    return new Worker(
+        workerId,
+        serviceId,
+        environmentId,
+        serviceName,
+        grantedTopics,
+        maxJobs,
+        jobTimeoutMs,
+        registeredAt,
+        metadata,
+        lastHeartbeat,
+        at);
+  }
+
   /** Kiểm tra topic có được cấp không. Null/blank → true (giữ behavior cũ). */
   public boolean hasTopic(String topic) {
     if (topic == null || topic.isBlank()) {
@@ -88,14 +113,12 @@ public record Worker(
         jobTimeoutMs,
         registeredAt,
         metadata,
-        at);
+        at,
+        disconnectedAt);
   }
 
-  /** Merge metadata — immutable, trả instance mới. */
   public Worker mergeMetadata(Map<String, Object> nextMetadata) {
-    if (nextMetadata == null || nextMetadata.isEmpty()) {
-      return this;
-    }
+    if (nextMetadata == null || nextMetadata.isEmpty()) return this;
     Map<String, Object> merged = new LinkedHashMap<>(metadata);
     merged.putAll(nextMetadata);
     return new Worker(
@@ -108,7 +131,8 @@ public record Worker(
         jobTimeoutMs,
         registeredAt,
         Map.copyOf(merged),
-        lastHeartbeat);
+        lastHeartbeat,
+        disconnectedAt);
   }
 
   /** Kiểm tra lease có hết hạn không. */

@@ -837,6 +837,18 @@ src/
           sidebar.component.scss
           sidebar.component.ts
           sidebar.interface.ts
+        tab-history/
+          components/
+            tab-history.component.html
+            tab-history.component.scss
+            tab-history.component.ts
+          store/
+            tab-history.action.ts
+            tab-history.effect.ts
+            tab-history.reducer.ts
+            tab-history.selector.ts
+          types/
+            tab-history.interface.ts
         topbar/
           topbar.component.ts
       contracts/
@@ -4899,8 +4911,12 @@ import { Routes } from '@angular/router';
 export const routes: Routes = [
   {
     path: '',
-    loadComponent: () => import('./audit-log-list/audit-log-list').then(m => m.AuditLogList)
-  }
+    data: {
+      title: 'menu.audit.list',
+      icon: 'auditLogs',
+    },
+    loadComponent: () => import('./audit-log-list/audit-log-list').then((m) => m.AuditLogList),
+  },
 ];
 </file>
 
@@ -5699,8 +5715,12 @@ import { Routes } from '@angular/router';
 export const routes: Routes = [
   {
     path: '',
-    loadComponent: () => import('./dashboard/component/dashboard.component').then(m => m.DashboardComponent)
-  }
+    data: {
+      title: 'menu.dashboard',
+      icon: 'dashboard',
+    },
+    loadComponent: () => import('./dashboard/component/dashboard.component').then((m) => m.DashboardComponent),
+  },
 ];
 </file>
 
@@ -8369,12 +8389,22 @@ import { Routes } from '@angular/router';
 export const routes: Routes = [
   {
     path: '',
-    loadComponent: () => import('./incident-list/component/incident-list.component').then(m => m.IncidentListComponent)
+    data: {
+      title: 'menu.incident.list',
+      icon: 'incidents',
+    },
+    loadComponent: () =>
+      import('./incident-list/component/incident-list.component').then((m) => m.IncidentListComponent),
   },
   {
     path: ':id',
-    loadComponent: () => import('./incident-detail/component/incident-detail.component').then(m => m.IncidentDetailComponent)
-  }
+    data: {
+      title: 'menu.incident.detail',
+      icon: 'incidents',
+    },
+    loadComponent: () =>
+      import('./incident-detail/component/incident-detail.component').then((m) => m.IncidentDetailComponent),
+  },
 ];
 </file>
 
@@ -17804,8 +17834,10 @@ export class PdVersionBadgeComponent {
 import { Routes } from '@angular/router';
 import { provideEffects } from '@ngrx/effects';
 import { provideState } from '@ngrx/store';
+
 import { BackgroundJobProgressEffects } from '../background-job/background-job-progress-modal/store/background-job-progress.effect';
 import { backgroundJobProgressReducer } from '../background-job/background-job-progress-modal/store/background-job-progress.reducer';
+
 import { ProcessDefinitionDeployFormEffects } from './process-definition-deploy-form/store/process-definition-deploy-form.effect';
 import { processDefinitionDeployFormReducer } from './process-definition-deploy-form/store/process-definition-deploy-form.reducer';
 import { ProcessDefinitionDetailEffects } from './process-definition-detail/store/process-definition-detail.effect';
@@ -17832,21 +17864,36 @@ export const routes: Routes = [
       {
         path: '',
         pathMatch: 'full',
+        data: {
+          title: 'menu.processDefinition.list',
+          icon: 'processDefinitions',
+        },
         loadComponent: () =>
-          import('./process-definition-list/component/process-definition-list.component')
-            .then((m) => m.ProcessDefinitionListComponent),
+          import('./process-definition-list/component/process-definition-list.component').then(
+            (m) => m.ProcessDefinitionListComponent,
+          ),
       },
       {
         path: 'deploy',
+        data: {
+          title: 'menu.processDefinition.deploy',
+          icon: 'processDefinitions',
+        },
         loadComponent: () =>
-          import('./process-definition-deploy-form/component/process-definition-deploy-form.component')
-            .then((m) => m.ProcessDefinitionDeployFormComponent),
+          import('./process-definition-deploy-form/component/process-definition-deploy-form.component').then(
+            (m) => m.ProcessDefinitionDeployFormComponent,
+          ),
       },
       {
         path: ':id',
+        data: {
+          title: 'menu.processDefinition.detail',
+          icon: 'processDefinitions',
+        },
         loadComponent: () =>
-          import('./process-definition-detail/component/process-definition-detail.component')
-            .then((m) => m.ProcessDefinitionDetailComponent),
+          import('./process-definition-detail/component/process-definition-detail.component').then(
+            (m) => m.ProcessDefinitionDetailComponent,
+          ),
       },
     ],
   },
@@ -29674,6 +29721,7 @@ export class ProcessInstanceService {
 import { Routes } from '@angular/router';
 import { provideEffects } from '@ngrx/effects';
 import { provideState } from '@ngrx/store';
+
 import { ProcessInstanceDetailEffects } from './process-instance-detail/store/process-instance-detail.effect';
 import { processInstanceDetailReducer } from './process-instance-detail/store/process-instance-detail.reducer';
 import { ProcessInstanceHistoryEffects } from './process-instance-history/store/process-instance-history.effect';
@@ -29702,6 +29750,10 @@ export const routes: Routes = [
       {
         path: '',
         pathMatch: 'full',
+        data: {
+          title: 'menu.processInstance.list',
+          icon: 'processInstances',
+        },
         loadComponent: () =>
           import('./process-instance-list/component/process-instance-list.component').then(
             (m) => m.ProcessInstanceListComponent,
@@ -29709,6 +29761,10 @@ export const routes: Routes = [
       },
       {
         path: ':id/history',
+        data: {
+          title: 'menu.processInstance.history',
+          icon: 'processInstances',
+        },
         loadComponent: () =>
           import('./process-instance-history/component/process-instance-history.component').then(
             (m) => m.ProcessInstanceHistoryComponent,
@@ -29716,6 +29772,10 @@ export const routes: Routes = [
       },
       {
         path: ':id',
+        data: {
+          title: 'menu.processInstance.detail',
+          icon: 'processInstances',
+        },
         loadComponent: () =>
           import('./process-instance-detail/component/process-instance-detail.component').then(
             (m) => m.ProcessInstanceDetailComponent,
@@ -30021,8 +30081,12 @@ import { Routes } from '@angular/router';
 export const routes: Routes = [
   {
     path: '',
-    loadComponent: () => import('./reports/reports').then(m => m.Reports)
-  }
+    data: {
+      title: 'menu.report.list',
+      icon: 'reports',
+    },
+    loadComponent: () => import('./reports/reports').then((m) => m.Reports),
+  },
 ];
 </file>
 
@@ -31828,6 +31892,9 @@ export class ServiceFailuresPanelComponent {
 </file>
 
 <file path="src/app/features/service/service-detail/component/service-hero/service-hero.component.scss">
+// ============================================================
+// Hero container
+// ============================================================
 .hero {
   display: flex;
   flex-direction: column;
@@ -31837,6 +31904,11 @@ export class ServiceFailuresPanelComponent {
   border: 1px solid var(--color-gray-200, #e5e7eb);
   border-radius: 12px;
   margin-bottom: 20px;
+
+  // ✅ Khai báo container để các rule con dùng @container hero (...)
+  //    phản ứng theo bề rộng thực tế của hero, không phải viewport.
+  container-type: inline-size;
+  container-name: hero;
 }
 
 .hero__top {
@@ -31862,12 +31934,16 @@ export class ServiceFailuresPanelComponent {
   }
 }
 
+// ============================================================
+// Row: title + actions
+// Mobile-first: xếp dọc (title trên, actions dưới)
+// Container >= 900px: chuyển sang hàng ngang
+// ============================================================
 .hero__row {
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
+  flex-direction: column;
   gap: 16px;
-  flex-wrap: wrap;
+  width: 100%;
 }
 
 .hero__title-row {
@@ -31875,8 +31951,8 @@ export class ServiceFailuresPanelComponent {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  flex: 1;
   min-width: 0;
+  width: 100%;
 }
 
 .hero__title {
@@ -31891,9 +31967,46 @@ export class ServiceFailuresPanelComponent {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  align-items: flex-start;
-  justify-content: flex-end;
-  flex-shrink: 0;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+}
+
+// ============================================================
+// Container queries — phản ứng theo bề rộng thực của .hero
+// ============================================================
+
+// Container đủ rộng → title và actions nằm cùng hàng
+@container hero (min-width: 900px) {
+  .hero__row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .hero__title-row {
+    flex: 1 1 auto;
+    width: auto;
+  }
+
+  .hero__actions {
+    flex: 0 1 auto;
+    justify-content: flex-end;
+    width: auto;
+    max-width: 100%;
+  }
+}
+
+// Container rất rộng → giữ title căn trái, actions căn phải như thiết kế gốc
+@container hero (min-width: 1200px) {
+  .hero__row {
+    align-items: flex-start;
+  }
+
+  .hero__actions {
+    align-items: flex-start;
+  }
 }
 
 // ============================================================
@@ -32041,14 +32154,22 @@ export class ServiceFailuresPanelComponent {
   }
 }
 
-@media (max-width: 900px) {
-  .hero__row {
-    flex-direction: column;
-    align-items: stretch;
-  }
+// ============================================================
+// Fallback @media cho trình duyệt không hỗ trợ container queries
+// (khi toggle sidebar trên viewport nhỏ).
+// Trình duyệt có hỗ trợ container queries vẫn thắng ở các @container trên,
+// nhưng rule này vẫn hữu ích khi container = viewport (fullscreen).
+// ============================================================
+@supports not (container-type: inline-size) {
+  @media (max-width: 900px) {
+    .hero__row {
+      flex-direction: column;
+      align-items: stretch;
+    }
 
-  .hero__actions {
-    justify-content: flex-start;
+    .hero__actions {
+      justify-content: flex-start;
+    }
   }
 }
 </file>
@@ -46232,6 +46353,7 @@ export * from './models';
 import { Routes } from '@angular/router';
 import { provideEffects } from '@ngrx/effects';
 import { provideState } from '@ngrx/store';
+
 import { ServiceDetailEffects } from './service-detail/store/service-detail.effect';
 import { serviceDetailReducer } from './service-detail/store/service-detail.reducer';
 import { ServiceListEffects } from './service-list/store/service-list.effect';
@@ -46252,21 +46374,29 @@ export const routes: Routes = [
       {
         path: '',
         pathMatch: 'full',
+        data: {
+          title: 'menu.service.list',
+          icon: 'services',
+        },
         loadComponent: () =>
-          import('./service-list/component/service-list.component')
-            .then((m) => m.ServiceListComponent),
+          import('./service-list/component/service-list.component').then((m) => m.ServiceListComponent),
       },
       {
         path: 'workers',
-        loadComponent: () =>
-          import('./worker-list/component/worker-list.component')
-            .then((m) => m.WorkerListComponent),
+        data: {
+          title: 'menu.service.workers',
+          icon: 'workers',
+        },
+        loadComponent: () => import('./worker-list/component/worker-list.component').then((m) => m.WorkerListComponent),
       },
       {
         path: ':id',
+        data: {
+          title: 'menu.service.detail',
+          icon: 'services',
+        },
         loadComponent: () =>
-          import('./service-detail/component/service-detail.component')
-            .then((m) => m.ServiceDetailComponent),
+          import('./service-detail/component/service-detail.component').then((m) => m.ServiceDetailComponent),
       },
     ],
   },
@@ -48036,32 +48166,59 @@ export const routes: Routes = [
   {
     path: '',
     redirectTo: 'system-settings',
-    pathMatch: 'full'
+    pathMatch: 'full',
   },
   {
     path: 'system-settings',
-    loadComponent: () => import('./system-settings/system-settings').then(m => m.SystemSettings)
+    data: {
+      title: 'menu.system.settings',
+      icon: 'settings',
+    },
+    loadComponent: () => import('./system-settings/system-settings').then((m) => m.SystemSettings),
   },
   {
     path: 'system-logs',
-    loadComponent: () => import('./system-logs/system-logs').then(m => m.SystemLogs)
+    data: {
+      title: 'menu.system.logs',
+      icon: 'settings',
+    },
+    loadComponent: () => import('./system-logs/system-logs').then((m) => m.SystemLogs),
   },
   {
     path: 'auth-settings',
-    loadComponent: () => import('./auth-settings/auth-settings').then(m => m.AuthSettings)
+    data: {
+      title: 'menu.system.auth',
+      icon: 'settings',
+    },
+    loadComponent: () => import('./auth-settings/auth-settings').then((m) => m.AuthSettings),
   },
   {
     path: 'alerting-settings',
-    loadComponent: () => import('./alerting-settings/alerting-settings').then(m => m.AlertingSettings)
+    data: {
+      title: 'menu.system.alerting',
+      icon: 'settings',
+    },
+    loadComponent: () => import('./alerting-settings/alerting-settings').then((m) => m.AlertingSettings),
   },
   {
     path: 'webhooks',
-    loadComponent: () => import('./webhook-list/webhook-list').then(m => m.WebhookList)
+    data: {
+      title: 'menu.system.webhooks',
+      icon: 'settings',
+    },
+    loadComponent: () => import('./webhook-list/webhook-list').then((m) => m.WebhookList),
   },
   {
     path: 'environments',
-    loadComponent: () => import('./environment/component/environment-list/environment-list.component').then(m => m.EnvironmentListComponent)
-  }
+    data: {
+      title: 'menu.system.environments',
+      icon: 'settings',
+    },
+    loadComponent: () =>
+      import('./environment/component/environment-list/environment-list.component').then(
+        (m) => m.EnvironmentListComponent,
+      ),
+  },
 ];
 </file>
 
@@ -49056,8 +49213,12 @@ import { Routes } from '@angular/router';
 export const routes: Routes = [
   {
     path: '',
-    loadComponent: () => import('../task/task-list/component/task-list.component').then(m => m.TaskList)
-  }
+    data: {
+      title: 'menu.task.list',
+      icon: 'tasks',
+    },
+    loadComponent: () => import('../task/task-list/component/task-list.component').then((m) => m.TaskList),
+  },
 ];
 </file>
 
@@ -50105,8 +50266,12 @@ import { Routes } from '@angular/router';
 export const routes: Routes = [
   {
     path: '',
-    loadComponent: () => import('./topic-list/component/topic-list.component').then(m => m.TopicListComponent)
-  }
+    data: {
+      title: 'menu.topic.list',
+      icon: 'topics',
+    },
+    loadComponent: () => import('./topic-list/component/topic-list.component').then((m) => m.TopicListComponent),
+  },
 ];
 </file>
 
@@ -53115,28 +53280,26 @@ import { Routes } from '@angular/router';
 import { provideEffects } from '@ngrx/effects';
 import { provideState } from '@ngrx/store';
 import { TeamListEffects } from './team/store/team-list.effect';
-import {
-  TEAM_LIST_FEATURE_KEY,
-  teamListReducer,
-} from './team/store/team-list.reducer';
+import { TEAM_LIST_FEATURE_KEY, teamListReducer } from './team/store/team-list.reducer';
 
 export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
-    loadComponent: () =>
-      import('./user-list/component/user-list.component')
-        .then(m => m.UserListComponent),
+    data: {
+      title: 'menu.user.list',
+      icon: 'users',
+    },
+    loadComponent: () => import('./user-list/component/user-list.component').then((m) => m.UserListComponent),
   },
   {
     path: 'teams',
-    providers: [
-      provideState(TEAM_LIST_FEATURE_KEY, teamListReducer),
-      provideEffects(TeamListEffects),
-    ],
-    loadComponent: () =>
-      import('./team/component/team-list.component')
-        .then(m => m.TeamListComponent),
+    data: {
+      title: 'menu.user.teamList',
+      icon: 'users',
+    },
+    providers: [provideState(TEAM_LIST_FEATURE_KEY, teamListReducer), provideEffects(TeamListEffects)],
+    loadComponent: () => import('./team/component/team-list.component').then((m) => m.TeamListComponent),
   },
 ];
 </file>
@@ -53762,6 +53925,840 @@ export interface SidebarMenuItem {
     route?: string;
     icon?: string; // Tên của icon sẽ được ánh xạ qua file cấu hình global
     children?: SidebarMenuItem[]; // Hỗ trợ menu con lồng nhau
+}
+</file>
+
+<file path="src/app/share/components/tab-history/components/tab-history.component.html">
+@if (tabs().length > 0) {
+  <div class="tab-history" role="tablist">
+    <!-- Left arrow -->
+    @if (hasLeftArrow()) {
+      <button
+        type="button"
+        class="tab-history__arrow tab-history__arrow--left"
+        (click)="scroll('left')"
+        aria-label="Scroll left">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M15 18l-6-6 6-6"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round" />
+        </svg>
+      </button>
+    }
+
+    <!-- Tabs -->
+    <div
+      #scrollContainer
+      class="tab-history__scroll"
+      (scroll)="onScroll()"
+      (wheel)="onWheel($event)"
+      (contextmenu)="onEmptyAreaContextMenu($event)">
+      @for (tab of tabs(); track tab.id) {
+        <div
+          class="tab-item"
+          [class.tab-item--active]="isActive(tab)"
+          [attr.data-tab-id]="tab.id"
+          (click)="selectTab(tab)"
+          (contextmenu)="openContextMenu($event, tab)"
+          role="tab"
+          [attr.aria-selected]="isActive(tab)">
+          @if (tab.icon) {
+            <svg class="tab-item__icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                [attr.d]="iconPath(tab.icon)"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round" />
+            </svg>
+          }
+
+          <span class="tab-item__label">
+            {{ tab.translateTitle === false ? tab.title : (tab.title | translate) }}
+          </span>
+
+          @if (tab.pinned) {
+            <svg class="tab-item__pin" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M12 17v5M5 9l7-7 7 7-3 1v6l-4-2-4 2V10L5 9z"
+                fill="currentColor"
+                stroke="currentColor"
+                stroke-width="1"
+                stroke-linecap="round"
+                stroke-linejoin="round" />
+            </svg>
+          }
+
+          <!-- ⭐ Nút ⋯ luôn có, mở cùng context menu -->
+          <button
+            type="button"
+            class="tab-item__menu"
+            (click)="openContextMenu($event, tab)"
+            [attr.aria-label]="'tab.actions.menu' | translate">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="6" cy="12" r="1.6" fill="currentColor" />
+              <circle cx="12" cy="12" r="1.6" fill="currentColor" />
+              <circle cx="18" cy="12" r="1.6" fill="currentColor" />
+            </svg>
+          </button>
+
+          <!-- Nút X chỉ khi không pin -->
+          @if (!tab.pinned) {
+            <button
+              type="button"
+              class="tab-item__close"
+              (click)="closeTab(tab.id, $event)"
+              [attr.aria-label]="'tab.actions.close' | translate">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M6 6l12 12M18 6L6 18"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round" />
+              </svg>
+            </button>
+          }
+        </div>
+      }
+    </div>
+
+    <!-- Right arrow -->
+    @if (hasRightArrow()) {
+      <button
+        type="button"
+        class="tab-history__arrow tab-history__arrow--right"
+        (click)="scroll('right')"
+        aria-label="Scroll right">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M9 18l6-6-6-6"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round" />
+        </svg>
+      </button>
+    }
+  </div>
+}
+
+<!-- ⭐ Context menu: dùng @if lồng nhau để tránh type narrowing của '&& as' -->
+@if (contextMenu().open) {
+  @if (menuTargetTab(); as target) {
+    <div
+      class="tab-context-menu"
+      [style.top.px]="contextMenu().y"
+      [style.left.px]="contextMenu().x"
+      appClickOutside
+      (appClickOutside)="closeContextMenu()"
+      (contextmenu)="$event.preventDefault()">
+      <button type="button" class="tab-context-menu__item" (click)="pinTab()">
+        <span>{{ (target.pinned ? 'tab.actions.unpin' : 'tab.actions.pin') | translate }}</span>
+        <span class="tab-context-menu__hint">📌</span>
+      </button>
+
+      <div class="tab-context-menu__divider"></div>
+
+      <button type="button" class="tab-context-menu__item" (click)="closeTabFromMenu()">
+        {{ 'tab.actions.close' | translate }}
+      </button>
+      <button type="button" class="tab-context-menu__item" (click)="closeOtherTabs()">
+        {{ 'tab.actions.closeOthers' | translate }}
+      </button>
+
+      <div class="tab-context-menu__divider"></div>
+
+      <button type="button" class="tab-context-menu__item tab-context-menu__item--danger" (click)="closeAllTabs()">
+        {{ 'tab.actions.closeAll' | translate }}
+      </button>
+    </div>
+  }
+}
+</file>
+
+<file path="src/app/share/components/tab-history/components/tab-history.component.scss">
+:host {
+  display: block;
+  width: 100%;
+  border-bottom: 1px solid var(--color-gray-200, #e5e7eb);
+  background: var(--color-gray-50, #f9fafb);
+}
+
+.tab-history {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 8px;
+  gap: 4px;
+  position: relative;
+}
+
+.tab-history__scroll {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 4px;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.tab-history__arrow {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--color-gray-200, #e5e7eb);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--color-gray-500, #6b7280);
+  cursor: pointer;
+  transition: all 120ms ease;
+  z-index: 2;
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  &:hover {
+    color: var(--color-gray-900, #111827);
+    border-color: var(--color-gray-300, #d1d5db);
+  }
+}
+
+.tab-history__arrow--left {
+  background: linear-gradient(90deg, var(--color-gray-50, #f9fafb) 60%, transparent);
+  border: none;
+  border-radius: 6px;
+}
+
+.tab-history__arrow--right {
+  background: linear-gradient(270deg, var(--color-gray-50, #f9fafb) 60%, transparent);
+  border: none;
+  border-radius: 6px;
+}
+
+.tab-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 8px 0 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-gray-500, #6b7280);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 120ms ease;
+  user-select: none;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.7);
+    color: var(--color-gray-800, #1f2937);
+  }
+}
+
+.tab-item--active {
+  background: #fff;
+  border-color: var(--color-gray-200, #e5e7eb);
+  color: var(--color-gray-900, #111827);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.tab-item__icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: currentColor;
+}
+
+.tab-item--active .tab-item__icon {
+  color: var(--color-primary, #4f46e5);
+}
+
+.tab-item__label {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tab-item__pin {
+  width: 11px;
+  height: 11px;
+  color: #f59e0b;
+  margin-left: -2px;
+}
+
+.tab-item__close {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-gray-400, #9ca3af);
+  cursor: pointer;
+  opacity: 0;
+  transition: all 120ms ease;
+
+  svg {
+    width: 10px;
+    height: 10px;
+  }
+
+  &:hover {
+    background: rgba(15, 23, 42, 0.06);
+    color: var(--color-gray-700, #374151);
+  }
+}
+
+.tab-item:hover .tab-item__close,
+.tab-item--active .tab-item__close {
+  opacity: 1;
+}
+
+// ── Context menu ────────────────────────────────────────────
+.tab-context-menu {
+  position: fixed;
+  z-index: 1000;
+  min-width: 180px;
+  padding: 6px;
+  background: #fff;
+  border: 1px solid var(--color-gray-200, #e5e7eb);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: tab-menu-in 120ms ease-out;
+}
+
+@keyframes tab-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.tab-context-menu__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-gray-700, #374151);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 100ms ease;
+
+  &:hover {
+    background: var(--color-gray-100, #f3f4f6);
+    color: var(--color-gray-900, #111827);
+  }
+}
+
+.tab-context-menu__item--danger {
+  &:hover {
+    background: #fef2f2;
+    color: #dc2626;
+  }
+}
+
+.tab-context-menu__hint {
+  font-size: 10px;
+  opacity: 0.6;
+}
+
+.tab-context-menu__divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--color-gray-100, #f3f4f6);
+}
+// ── Nút ⋯ menu ──────────────────────────────────────────────
+.tab-item__menu {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-gray-400, #9ca3af);
+  cursor: pointer;
+  opacity: 0;
+  transition: all 120ms ease;
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  &:hover {
+    background: rgba(15, 23, 42, 0.06);
+    color: var(--color-gray-700, #374151);
+  }
+}
+
+.tab-item:hover .tab-item__menu,
+.tab-item--active .tab-item__menu {
+  opacity: 1;
+}
+
+// Khi đã có nút ⋯ + nút X, thu hẹp padding phải một chút
+.tab-item {
+  padding-right: 6px;
+  gap: 4px;
+}
+
+.tab-item__close {
+  // giữ nguyên style cũ — có thể thu nhỏ margin-left
+  margin-left: 0;
+}
+</file>
+
+<file path="src/app/share/components/tab-history/components/tab-history.component.ts">
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  HostListener,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { Router } from '@angular/router';
+import { Store } from '@ngrx/store';
+import { TranslatePipe } from '@ngx-translate/core';
+
+import { APP_ICONS } from '../../../icon/icons.token';
+import { ClickOutsideDirective } from '../../../directives/click-outside.directive';
+import { TabHistoryActions } from '../store/tab-history.action';
+import { selectActiveTabId, selectTabs } from '../store/tab-history.reducer';
+import { TabItem } from '../types/tab-history.interface';
+
+interface ContextMenuState {
+  readonly open: boolean;
+  readonly x: number;
+  readonly y: number;
+  readonly targetTabId: string | null;
+}
+
+const MENU_WIDTH = 200;
+const MENU_HEIGHT = 190; // ước lượng để clamp
+const MENU_PADDING = 8;
+
+@Component({
+  selector: 'app-tab-history',
+  standalone: true,
+  imports: [CommonModule, TranslatePipe, ClickOutsideDirective],
+  templateUrl: './tab-history.component.html',
+  styleUrl: './tab-history.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class TabHistoryComponent {
+  private readonly store = inject(Store);
+  private readonly router = inject(Router);
+  private readonly icons = inject(APP_ICONS);
+
+  private readonly scrollContainer = viewChild<ElementRef<HTMLDivElement>>('scrollContainer');
+
+  protected readonly tabs = this.store.selectSignal(selectTabs);
+  protected readonly activeTabId = this.store.selectSignal(selectActiveTabId);
+
+  protected readonly hasLeftArrow = signal(false);
+  protected readonly hasRightArrow = signal(false);
+
+  protected readonly contextMenu = signal<ContextMenuState>({
+    open: false,
+    x: 0,
+    y: 0,
+    targetTabId: null,
+  });
+
+  protected readonly menuTargetTab = computed<TabItem | null>(() => {
+    const { targetTabId } = this.contextMenu();
+    if (!targetTabId) return null;
+    return this.tabs().find((t) => t.id === targetTabId) ?? null;
+  });
+
+  constructor() {
+    effect(() => {
+      const activeId = this.activeTabId();
+      if (!activeId) return;
+
+      queueMicrotask(() => {
+        requestAnimationFrame(() => {
+          const container = this.scrollContainer()?.nativeElement;
+          if (!container) return;
+
+          const target = Array.from(container.querySelectorAll<HTMLElement>('[data-tab-id]')).find(
+            (el) => el.dataset['tabId'] === activeId,
+          );
+
+          if (target) {
+            target.scrollIntoView({
+              behavior: 'smooth',
+              block: 'nearest',
+              inline: 'nearest',
+            });
+          }
+
+          this.refreshArrows();
+        });
+      });
+    });
+  }
+
+  protected iconPath(name?: string): string {
+    if (!name) return '';
+    return this.icons[name] ?? '';
+  }
+
+  protected isActive(tab: TabItem): boolean {
+    return tab.id === this.activeTabId();
+  }
+
+  // ── Tab actions ─────────────────────────────────────────────
+  protected selectTab(tab: TabItem): void {
+    if (tab.id === this.activeTabId()) return;
+    void this.router.navigateByUrl(tab.id);
+  }
+
+  protected closeTab(tabId: string, event: MouseEvent): void {
+    event.stopPropagation();
+    this.store.dispatch(TabHistoryActions.closeTab({ tabId }));
+  }
+
+  // ── Context menu: mở từ right-click HOẶC nút ⋯ ──────────────
+  /**
+   * Dùng chung cho cả right-click và click nút ⋯.
+   * - `event` sẽ có clientX/clientY thật khi right-click,
+   *   còn khi click nút ⋯ thì toạ độ của nút cũng hợp lý.
+   */
+  protected openContextMenu(event: MouseEvent, tab: TabItem): void {
+    event.preventDefault();
+    event.stopPropagation();
+
+    // Clamp để menu không tràn viewport
+    const x = Math.min(event.clientX, window.innerWidth - MENU_WIDTH - MENU_PADDING);
+    const y = Math.min(event.clientY, window.innerHeight - MENU_HEIGHT - MENU_PADDING);
+
+    this.contextMenu.set({
+      open: true,
+      x: Math.max(MENU_PADDING, x),
+      y: Math.max(MENU_PADDING, y),
+      targetTabId: tab.id,
+    });
+  }
+
+  protected closeContextMenu(): void {
+    if (this.contextMenu().open) {
+      this.contextMenu.set({ open: false, x: 0, y: 0, targetTabId: null });
+    }
+  }
+
+  // ── Menu actions ────────────────────────────────────────────
+  protected pinTab(): void {
+    const id = this.contextMenu().targetTabId;
+    if (id) this.store.dispatch(TabHistoryActions.togglePinTab({ tabId: id }));
+    this.closeContextMenu();
+  }
+
+  protected closeTabFromMenu(): void {
+    const id = this.contextMenu().targetTabId;
+    if (id) this.store.dispatch(TabHistoryActions.closeTab({ tabId: id }));
+    this.closeContextMenu();
+  }
+
+  protected closeOtherTabs(): void {
+    const id = this.contextMenu().targetTabId;
+    if (id) this.store.dispatch(TabHistoryActions.closeOtherTabs({ keepTabId: id }));
+    this.closeContextMenu();
+  }
+
+  protected closeAllTabs(): void {
+    this.store.dispatch(TabHistoryActions.closeAllTabs());
+    this.closeContextMenu();
+  }
+
+  // ── Scroll ──────────────────────────────────────────────────
+  protected onWheel(event: WheelEvent): void {
+    const el = this.scrollContainer()?.nativeElement;
+    if (!el) return;
+    event.preventDefault();
+    el.scrollLeft += event.deltaY;
+    this.refreshArrows();
+  }
+
+  protected scroll(direction: 'left' | 'right'): void {
+    const el = this.scrollContainer()?.nativeElement;
+    if (!el) return;
+    el.scrollBy({ left: direction === 'left' ? -200 : 200, behavior: 'smooth' });
+  }
+
+  protected onScroll(): void {
+    this.refreshArrows();
+  }
+
+  @HostListener('window:resize')
+  protected onResize(): void {
+    this.refreshArrows();
+  }
+
+  private refreshArrows(): void {
+    const el = this.scrollContainer()?.nativeElement;
+    if (!el) {
+      this.hasLeftArrow.set(false);
+      this.hasRightArrow.set(false);
+      return;
+    }
+    const { scrollLeft, scrollWidth, clientWidth } = el;
+    this.hasLeftArrow.set(scrollLeft > 2);
+    this.hasRightArrow.set(scrollWidth > clientWidth && scrollLeft + clientWidth < scrollWidth - 2);
+  }
+
+  /**
+   * Chuột phải vào vùng trống của thanh tab → mở menu cho tab đang active.
+   * Nếu không có tab active → bỏ qua, để browser xử lý mặc định.
+   */
+  protected onEmptyAreaContextMenu(event: MouseEvent): void {
+    // Nếu event xuất phát từ bên trong một .tab-item → để handler của tab xử lý
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('.tab-item')) {
+      return;
+    }
+
+    const activeId = this.activeTabId();
+    if (!activeId) return;
+
+    const activeTab = this.tabs().find((t) => t.id === activeId);
+    if (!activeTab) return;
+
+    this.openContextMenu(event, activeTab);
+  }
+}
+</file>
+
+<file path="src/app/share/components/tab-history/store/tab-history.action.ts">
+import { createActionGroup, emptyProps, props } from '@ngrx/store';
+import { TabItem } from '../types/tab-history.interface';
+
+export const TabHistoryActions = createActionGroup({
+  source: 'Tab History',
+  events: {
+    'Upsert Tab': props<{ tab: TabItem }>(),
+    'Close Tab': props<{ tabId: string }>(),
+    'Close Other Tabs': props<{ keepTabId: string }>(),
+    'Close All Tabs': emptyProps(),
+    'Toggle Pin Tab': props<{ tabId: string }>(),
+    'Clear All': emptyProps(),
+  },
+});
+</file>
+
+<file path="src/app/share/components/tab-history/store/tab-history.effect.ts">
+import { inject, Injectable } from '@angular/core';
+import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
+import { Actions, createEffect, ofType } from '@ngrx/effects';
+import { Store } from '@ngrx/store';
+import { filter, map, tap, withLatestFrom } from 'rxjs/operators';
+import { TabHistoryActions } from './tab-history.action';
+import { selectActiveTabId, tabHistoryFeature } from './tab-history.reducer';
+
+@Injectable()
+export class TabHistoryEffects {
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly actions$ = inject(Actions);
+  private readonly store = inject(Store);
+
+  /**
+   * Lắng nghe mọi NavigationEnd, đọc leaf route để lấy `data.title` và `data.icon`.
+   * Chỉ dispatch Upsert Tab khi route có `title` — route redirect/không khai báo sẽ bị bỏ qua.
+   */
+  readonly syncWithRouter$ = createEffect(() =>
+    this.router.events.pipe(
+      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+      map(() => this.resolveLeafRoute()),
+      filter((leaf) => !!leaf?.snapshot.data['title']),
+      map((leaf) => {
+        const data = leaf!.snapshot.data;
+        const url = this.router.url.split(/[?#]/)[0];
+
+        return TabHistoryActions.upsertTab({
+          tab: {
+            id: url,
+            title: data['title'] as string,
+            icon: (data['icon'] as string) ?? undefined,
+            translateTitle: data['translateTitle'] !== false,
+          },
+        });
+      }),
+    ),
+  );
+
+  /**
+   * Sau khi tab active thay đổi (do user đóng tab hoặc dispatch), điều hướng browser tới tab đó.
+   * Không điều hướng nếu URL đã trùng để tránh vòng lặp.
+   */
+  readonly navigateToActiveTab$ = createEffect(
+    () =>
+      this.actions$.pipe(
+        ofType(TabHistoryActions.closeTab, TabHistoryActions.closeOtherTabs, TabHistoryActions.closeAllTabs),
+        withLatestFrom(this.store.select(selectActiveTabId)),
+        tap(([, activeId]) => {
+          const current = this.router.url.split(/[?#]/)[0];
+          const target = activeId ?? '/dashboard';
+
+          if (current !== target) {
+            void this.router.navigateByUrl(target);
+          }
+        }),
+      ),
+    { dispatch: false },
+  );
+
+  private resolveLeafRoute(): ActivatedRoute | null {
+    let current: ActivatedRoute | null = this.route.root;
+    while (current?.firstChild) {
+      current = current.firstChild;
+    }
+    return current?.outlet === 'primary' ? current : null;
+  }
+}
+</file>
+
+<file path="src/app/share/components/tab-history/store/tab-history.reducer.ts">
+import { createFeature, createReducer, on } from '@ngrx/store';
+import { TabHistoryActions } from './tab-history.action';
+import { TabHistoryState } from '../types/tab-history.interface';
+
+const initialState: TabHistoryState = {
+  tabs: [],
+  activeTabId: null,
+};
+
+export const tabHistoryFeature = createFeature({
+  name: 'tabHistory',
+  reducer: createReducer(
+    initialState,
+
+    on(TabHistoryActions.upsertTab, (state, { tab }): TabHistoryState => {
+      const exists = state.tabs.some((t) => t.id === tab.id);
+      return {
+        tabs: exists ? state.tabs : [...state.tabs, tab],
+        activeTabId: tab.id,
+      };
+    }),
+
+    on(TabHistoryActions.closeTab, (state, { tabId }): TabHistoryState => {
+      const closedIndex = state.tabs.findIndex((t) => t.id === tabId);
+      const remaining = state.tabs.filter((t) => t.id !== tabId);
+
+      if (state.activeTabId !== tabId) {
+        return { ...state, tabs: remaining };
+      }
+
+      if (remaining.length === 0) {
+        return { tabs: [], activeTabId: null };
+      }
+
+      // Ưu tiên tab bên trái tab vừa đóng; nếu đóng tab đầu thì lấy tab kế tiếp
+      const nextIndex = Math.max(0, closedIndex - 1);
+      return { tabs: remaining, activeTabId: remaining[nextIndex].id };
+    }),
+
+    on(TabHistoryActions.closeOtherTabs, (state, { keepTabId }): TabHistoryState => ({
+      ...state,
+      tabs: state.tabs.filter((t) => t.id === keepTabId || t.pinned),
+    })),
+
+    on(TabHistoryActions.closeAllTabs, (state): TabHistoryState => {
+      const pinned = state.tabs.filter((t) => t.pinned);
+      return {
+        tabs: pinned,
+        activeTabId: pinned[0]?.id ?? null,
+      };
+    }),
+
+    on(TabHistoryActions.togglePinTab, (state, { tabId }): TabHistoryState => ({
+      ...state,
+      tabs: state.tabs.map((t) => (t.id === tabId ? { ...t, pinned: !t.pinned } : t)),
+    })),
+
+    on(TabHistoryActions.clearAll, (): TabHistoryState => initialState),
+  ),
+});
+
+// Export destructured — giữ API quen thuộc
+export const {
+  name: tabHistoryFeatureKey,
+  reducer: tabHistoryReducer,
+  selectTabs,
+  selectActiveTabId,
+} = tabHistoryFeature;
+</file>
+
+<file path="src/app/share/components/tab-history/store/tab-history.selector.ts">
+import { createSelector } from '@ngrx/store';
+import { selectActiveTabId, selectTabs } from './tab-history.reducer';
+
+export const selectHasTabs = createSelector(selectTabs, (tabs) => tabs.length > 0);
+
+export const selectActiveTab = createSelector(
+  selectTabs,
+  selectActiveTabId,
+  (tabs, activeId) => tabs.find((t) => t.id === activeId) ?? null,
+);
+</file>
+
+<file path="src/app/share/components/tab-history/types/tab-history.interface.ts">
+export interface TabItem {
+  /** URL làm unique ID, ví dụ '/process-definitions/pd-123' */
+  readonly id: string;
+  /** i18n key hoặc text thuần */
+  readonly title: string;
+  /** Tên icon tra trong APP_ICONS */
+  readonly icon?: string;
+  /** Nếu true → tab không có nút X, không bị closeOthers/closeAll đóng */
+  readonly pinned?: boolean;
+  /** Nếu true → title là i18n key, cần pipe translate */
+  readonly translateTitle?: boolean;
+}
+
+export interface TabHistoryState {
+  readonly tabs: readonly TabItem[];
+  readonly activeTabId: string | null;
 }
 </file>
 
@@ -54885,7 +55882,7 @@ import { provideHttpClient, withInterceptors, withInterceptorsFromDi } from '@an
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { provideEffects } from '@ngrx/effects';
-import { provideStore, Store } from '@ngrx/store';
+import { provideState, provideStore, Store } from '@ngrx/store';
 import { provideTranslateHttpLoader } from '@ngx-translate/http-loader';
 import { provideTranslateService } from '@ngx-translate/core';
 import { firstValueFrom, tap } from 'rxjs';
@@ -54901,6 +55898,8 @@ import { authReducer } from './features/audit/auth/store/auth.reducer';
 import { DEFAULT_APP_ICONS } from './share/icon/icons.config';
 import { APP_ICONS } from './share/icon/icons.token';
 import { DEFAULT_FEATURE_FLAGS, FEATURE_FLAGS } from './core/feature-flags/feature-flag.token';
+import { tabHistoryFeatureKey, tabHistoryReducer } from './share/components/tab-history/store/tab-history.reducer';
+import { TabHistoryEffects } from './share/components/tab-history/store/tab-history.effect';
 
 /**
  * Cấu hình ứng dụng Angular (ApplicationConfig).
@@ -54969,6 +55968,9 @@ export const appConfig: ApplicationConfig = {
       auth: authReducer,
     }),
     provideEffects([AuthEffects]),
+
+    provideState(tabHistoryFeatureKey, tabHistoryReducer),
+    provideEffects(TabHistoryEffects),
   ],
 };
 </file>
@@ -54979,6 +55981,7 @@ export const appConfig: ApplicationConfig = {
     <app-sidebar [title]="title()" (collapsedChange)="onSidebarCollapseChange($event)"></app-sidebar>
     <main class="layout-content" [class.expanded]="sidebarCollapsed()">
       <app-topbar></app-topbar>
+      <app-tab-history></app-tab-history>
       <div class="content-wrapper">
         <router-outlet></router-outlet>
       </div>
@@ -55132,11 +56135,12 @@ import { TopbarComponent } from "./share/components/topbar/topbar.component";
 import { selectIsLoggedIn } from './features/audit/auth/store/auth.reducer';
 import { RealtimeService } from "./core/realtime/realtime.service";
 import { WorkerStatusStore } from "./features/service/worker-status.store";
+import { TabHistoryComponent } from "./share/components/tab-history/components/tab-history.component";
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet, SidebarComponent, TopbarComponent, CommonModule],
+  imports: [RouterOutlet, SidebarComponent, TopbarComponent, CommonModule, TabHistoryComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
@@ -55157,571 +56161,703 @@ export class App {
 
 <file path="src/assets/i18n/en.json">
 {
-    "common": {
-        "actions": {
-            "save": "Save",
-            "cancel": "Cancel",
-            "delete": "Delete",
-            "edit": "Edit",
-            "create": "Create",
-            "confirm": "Confirm",
-            "close": "Close",
-            "search": "Search",
-            "refresh": "Refresh",
-            "back": "Back",
-            "previous": "Previous page",
-            "next": "Next page"
-        },
-        "status": {
-            "loading": "Loading...",
-            "saving": "Saving...",
-            "success": "Success",
-            "error": "An error occurred",
-            "noData": "No data"
-        },
-        "pagination": {
-            "previous": "Previous",
-            "next": "Next",
-            "page": "Page",
-            "of": "of",
-            "itemsPerPage": "Items per page"
-        },
-        "validation": {
-            "required": "This field is required",
-            "invalidFormat": "Invalid format",
-            "minLength": "Minimum {{min}} characters",
-            "maxLength": "Maximum {{max}} characters"
-        },
-        "confirmDialog": {
-            "defaultTitle": "Confirm",
-            "defaultMessage": "Are you sure?"
-        },
-        "picker": {
-            "placeholder": "Select...",
-            "noResult": "No results found",
-            "clearAll": "Clear all"
-        },
-        "emptyState": {
-            "defaultTitle": "No data",
-            "defaultMessage": "The list is currently empty"
-        },
-        "language": {
-            "vi": "Tieng Viet",
-            "en": "English"
-        },
-        "sort": {
-            "ascending": "Ascending",
-            "descending": "Descending"
-        }
+  "common": {
+    "actions": {
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "edit": "Edit",
+      "create": "Create",
+      "confirm": "Confirm",
+      "close": "Close",
+      "search": "Search",
+      "refresh": "Refresh",
+      "back": "Back",
+      "previous": "Previous page",
+      "next": "Next page"
     },
-    "topbar": {
-        "logout": "Logout"
+    "status": {
+      "loading": "Loading...",
+      "saving": "Saving...",
+      "success": "Success",
+      "error": "An error occurred",
+      "noData": "No data"
     },
-    "team": {
-        "status": {
-            "active": "Active",
-            "deleted": "Deleted",
-            "all": "All"
-        },
-        "list": {
-            "filters": {
-                "status": "Status",
-                "pageSize": "Page size",
-                "sortBy": "Sort by",
-                "sortDirection": "Direction"
-            },
-            "sort": {
-                "name": "Slug",
-                "displayName": "Display name",
-                "createdAt": "Created at",
-                "updatedAt": "Updated at"
-            },
-            "updatedAt": "Updated",
-            "deletedAt": "Deleted at",
-            "pagination": "Page {{page}}/{{total}}, {{count}} Teams in total",
-            "title": "Teams",
-            "subtitle": "Manage teams/business units to assign ownership of processes and services",
-            "createButton": "Create team",
-            "searchPlaceholder": "Search by team name...",
-            "empty": {
-                "title": "No teams yet",
-                "message": "Create your first team to assign ownership of processes, services, topics"
-            },
-            "columns": {
-                "displayName": "Display name",
-                "name": "Slug",
-                "description": "Description",
-                "createdAt": "Created at"
-            }
-        },
-        "detail": {
-            "backToList": "Back to list",
-            "tabs": {
-                "info": "Info",
-                "processes": "Owned processes",
-                "services": "Owned services",
-                "topics": "Owned topics"
-            },
-            "info": {
-                "generalTitle": "General information",
-                "resourceTitle": "Owned resources",
-                "resourceSubtitle": "Number of processes, services, topics managed by this team",
-                "processCount": "Processes",
-                "serviceCount": "Services",
-                "topicCount": "Topics",
-                "todoBackend": "Waiting for backend endpoint /teams/{id}/ownership-summary"
-            }
-        },
-        "form": {
-            "createTitle": "Create Team",
-            "editTitle": "Edit Team",
-            "displayName": {
-                "label": "Display name",
-                "placeholder": "e.g. Payment Team",
-                "hint": "Displayed on UI, allows unicode and spaces"
-            },
-            "name": {
-                "label": "Slug",
-                "placeholder": "payment-team",
-                "hint": "Auto-generated from display name; only a-z 0-9 - _ allowed",
-                "pattern": "Only lowercase letters, digits, and hyphens are allowed",
-                "reset": "Regenerate from display name"
-            },
-            "description": {
-                "label": "Description",
-                "placeholder": "Short description of the team responsibilities..."
-            },
-            "errors": {
-                "required": "Required",
-                "pattern": "Invalid format",
-                "createFailed": "Failed to create team",
-                "updateFailed": "Failed to update team"
-            }
-        },
-        "delete": {
-            "title": "Delete team \"{{name}}\"?",
-            "message": "The team will be soft-deleted. Owned processes, services, and topics will lose their owner. Proceed?",
-            "confirmLabel": "Delete team"
-        },
-        "picker": {
-            "placeholder": "Select team",
-            "unclaimed": "Unassigned"
-        }
+    "pagination": {
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page",
+      "of": "of",
+      "itemsPerPage": "Items per page"
     },
-    "sidebar": {
-        "dashboard": "Dashboard",
-        "section": {
-            "setup": "Setup",
-            "modeling": "Modeling",
-            "runtime": "Runtime",
-            "analysis": "Analysis",
-            "system": "System"
-        },
-        "teams": "Teams",
-        "users": "Users",
-        "services": "Services",
-        "definitions": "Process Definitions",
-        "topics": "Topics",
-        "instances": "Process Instances",
-        "incidents": "Incidents",
-        "jobs": "Jobs",
-        "workers": "Workers",
-        "reports": "Reports",
-        "auditLogs": "Audit Logs",
-        "systemSettings": "System Settings",
-        "environments": "Environments",
-        "authSettings": "Authentication",
-        "alertingSettings": "Alerting",
-        "webhooks": "Webhooks",
-        "systemLogs": "System Logs"
+    "validation": {
+      "required": "This field is required",
+      "invalidFormat": "Invalid format",
+      "minLength": "Minimum {{min}} characters",
+      "maxLength": "Maximum {{max}} characters"
     },
-    "processDefinition": {
-        "list": {
-            "title": "Business Processes (BPMN)",
-            "subtitle": "Processes deployed to Zeebe Engine"
-        },
-        "detail": {
-            "backToList": "Back to list"
-        },
-        "deploy": {
-            "titleNew": "Deploy BPMN Process",
-            "titleNewVersion": "Deploy new version"
-        },
-        "status": {
-            "active": "🟢 Active",
-            "suspended": "⚪ Suspended",
-            "archived": "📦 Archived"
-        }
+    "confirmDialog": {
+      "defaultTitle": "Confirm",
+      "defaultMessage": "Are you sure?"
+    },
+    "picker": {
+      "placeholder": "Select...",
+      "noResult": "No results found",
+      "clearAll": "Clear all"
+    },
+    "emptyState": {
+      "defaultTitle": "No data",
+      "defaultMessage": "The list is currently empty"
+    },
+    "language": {
+      "vi": "Tieng Viet",
+      "en": "English"
+    },
+    "sort": {
+      "ascending": "Ascending",
+      "descending": "Descending"
     }
+  },
+  "topbar": {
+    "logout": "Logout"
+  },
+  "tab": {
+    "actions": {
+      "menu": "Tab options",
+      "close": "Close tab",
+      "closeOthers": "Close other tabs",
+      "closeAll": "Close all tabs",
+      "pin": "Pin tab",
+      "unpin": "Unpin tab"
+    }
+  },
+  "menu": {
+    "dashboard": "Dashboard",
+
+    "processDefinition": {
+      "list": "Process Definitions",
+      "deploy": "Deploy Process",
+      "detail": "Process Detail"
+    },
+
+    "processInstance": {
+      "list": "Process Instances",
+      "detail": "Instance Detail",
+      "history": "Instance History"
+    },
+
+    "incident": {
+      "list": "Incidents",
+      "detail": "Incident Detail"
+    },
+
+    "task": {
+      "list": "Jobs"
+    },
+
+    "topic": {
+      "list": "Topics"
+    },
+
+    "service": {
+      "list": "Services",
+      "detail": "Service Detail",
+      "workers": "Workers"
+    },
+
+    "user": {
+      "list": "Users",
+      "teamList": "Teams"
+    },
+
+    "report": {
+      "list": "Reports"
+    },
+
+    "audit": {
+      "list": "Audit Logs"
+    },
+
+    "system": {
+      "settings": "System Settings",
+      "logs": "System Logs",
+      "auth": "Authentication",
+      "alerting": "Alerting",
+      "webhooks": "Webhooks",
+      "environments": "Environments"
+    }
+  },
+  "team": {
+    "status": {
+      "active": "Active",
+      "deleted": "Deleted",
+      "all": "All"
+    },
+    "list": {
+      "filters": {
+        "status": "Status",
+        "pageSize": "Page size",
+        "sortBy": "Sort by",
+        "sortDirection": "Direction"
+      },
+      "sort": {
+        "name": "Slug",
+        "displayName": "Display name",
+        "createdAt": "Created at",
+        "updatedAt": "Updated at"
+      },
+      "updatedAt": "Updated",
+      "deletedAt": "Deleted at",
+      "pagination": "Page {{page}}/{{total}}, {{count}} Teams in total",
+      "title": "Teams",
+      "subtitle": "Manage teams/business units to assign ownership of processes and services",
+      "createButton": "Create team",
+      "searchPlaceholder": "Search by team name...",
+      "empty": {
+        "title": "No teams yet",
+        "message": "Create your first team to assign ownership of processes, services, topics"
+      },
+      "columns": {
+        "displayName": "Display name",
+        "name": "Slug",
+        "description": "Description",
+        "createdAt": "Created at"
+      }
+    },
+    "detail": {
+      "backToList": "Back to list",
+      "tabs": {
+        "info": "Info",
+        "processes": "Owned processes",
+        "services": "Owned services",
+        "topics": "Owned topics"
+      },
+      "info": {
+        "generalTitle": "General information",
+        "resourceTitle": "Owned resources",
+        "resourceSubtitle": "Number of processes, services, topics managed by this team",
+        "processCount": "Processes",
+        "serviceCount": "Services",
+        "topicCount": "Topics",
+        "todoBackend": "Waiting for backend endpoint /teams/{id}/ownership-summary"
+      }
+    },
+    "form": {
+      "createTitle": "Create Team",
+      "editTitle": "Edit Team",
+      "displayName": {
+        "label": "Display name",
+        "placeholder": "e.g. Payment Team",
+        "hint": "Displayed on UI, allows unicode and spaces"
+      },
+      "name": {
+        "label": "Slug",
+        "placeholder": "payment-team",
+        "hint": "Auto-generated from display name; only a-z 0-9 - _ allowed",
+        "pattern": "Only lowercase letters, digits, and hyphens are allowed",
+        "reset": "Regenerate from display name"
+      },
+      "description": {
+        "label": "Description",
+        "placeholder": "Short description of the team responsibilities..."
+      },
+      "errors": {
+        "required": "Required",
+        "pattern": "Invalid format",
+        "createFailed": "Failed to create team",
+        "updateFailed": "Failed to update team"
+      }
+    },
+    "delete": {
+      "title": "Delete team \"{{name}}\"?",
+      "message": "The team will be soft-deleted. Owned processes, services, and topics will lose their owner. Proceed?",
+      "confirmLabel": "Delete team"
+    },
+    "picker": {
+      "placeholder": "Select team",
+      "unclaimed": "Unassigned"
+    }
+  },
+  "sidebar": {
+    "dashboard": "Dashboard",
+    "section": {
+      "setup": "Setup",
+      "modeling": "Modeling",
+      "runtime": "Runtime",
+      "analysis": "Analysis",
+      "system": "System"
+    },
+    "teams": "Teams",
+    "users": "Users",
+    "services": "Services",
+    "definitions": "Process Definitions",
+    "topics": "Topics",
+    "instances": "Process Instances",
+    "incidents": "Incidents",
+    "jobs": "Jobs",
+    "workers": "Workers",
+    "reports": "Reports",
+    "auditLogs": "Audit Logs",
+    "systemSettings": "System Settings",
+    "environments": "Environments",
+    "authSettings": "Authentication",
+    "alertingSettings": "Alerting",
+    "webhooks": "Webhooks",
+    "systemLogs": "System Logs"
+  },
+  "processDefinition": {
+    "list": {
+      "title": "Business Processes (BPMN)",
+      "subtitle": "Processes deployed to Zeebe Engine"
+    },
+    "detail": {
+      "backToList": "Back to list"
+    },
+    "deploy": {
+      "titleNew": "Deploy BPMN Process",
+      "titleNewVersion": "Deploy new version"
+    },
+    "status": {
+      "active": "🟢 Active",
+      "suspended": "⚪ Suspended",
+      "archived": "📦 Archived"
+    }
+  }
 }
 </file>
 
 <file path="src/assets/i18n/vi.json">
 {
-    "common": {
-        "actions": {
-            "save": "Lưu",
-            "cancel": "Hủy",
-            "delete": "Xóa",
-            "edit": "Sửa",
-            "create": "Tạo mới",
-            "confirm": "Xác nhận",
-            "close": "Đóng",
-            "search": "Tìm kiếm",
-            "refresh": "Làm mới",
-            "back": "Quay lại",
-            "previous": "Trang trước",
-            "next": "Trang tiếp"
-        },
-        "status": {
-            "loading": "Đang tải...",
-            "saving": "Đang lưu...",
-            "success": "Thành công",
-            "error": "Có lỗi xảy ra",
-            "noData": "Không có dữ liệu"
-        },
-        "pagination": {
-            "previous": "Trước",
-            "next": "Tiếp",
-            "page": "Trang",
-            "of": "trên",
-            "itemsPerPage": "Số mục / trang"
-        },
-        "validation": {
-            "required": "Trường này bắt buộc",
-            "invalidFormat": "Định dạng không hợp lệ",
-            "minLength": "Tối thiểu {{min}} ký tự",
-            "maxLength": "Tối đa {{max}} ký tự"
-        },
-        "confirmDialog": {
-            "defaultTitle": "Xác nhận",
-            "defaultMessage": "Bạn có chắc chắn?"
-        },
-        "picker": {
-            "placeholder": "Chọn...",
-            "noResult": "Không tìm thấy kết quả",
-            "clearAll": "Xóa tất cả"
-        },
-        "emptyState": {
-            "defaultTitle": "Chưa có dữ liệu",
-            "defaultMessage": "Danh sách hiện đang trống"
-        },
-        "language": {
-            "vi": "Tiếng Việt",
-            "en": "English"
-        },
-        "sort": {
-            "ascending": "Tăng dần",
-            "descending": "Giảm dần"
-        }
+  "common": {
+    "actions": {
+      "save": "Lưu",
+      "cancel": "Hủy",
+      "delete": "Xóa",
+      "edit": "Sửa",
+      "create": "Tạo mới",
+      "confirm": "Xác nhận",
+      "close": "Đóng",
+      "search": "Tìm kiếm",
+      "refresh": "Làm mới",
+      "back": "Quay lại",
+      "previous": "Trang trước",
+      "next": "Trang tiếp"
     },
-    "topbar": {
-        "logout": "Đăng xuất"
+    "status": {
+      "loading": "Đang tải...",
+      "saving": "Đang lưu...",
+      "success": "Thành công",
+      "error": "Có lỗi xảy ra",
+      "noData": "Không có dữ liệu"
     },
-    "team": {
-        "status": {
-            "active": "Đang hoạt động",
-            "deleted": "Đã xóa",
-            "all": "Tất cả"
-        },
-        "list": {
-            "filters": {
-                "status": "Trạng thái",
-                "pageSize": "Số dòng",
-                "sortBy": "Sắp xếp theo",
-                "sortDirection": "Thứ tự"
-            },
-            "sort": {
-                "name": "Slug",
-                "displayName": "Tên hiển thị",
-                "createdAt": "Thời điểm tạo",
-                "updatedAt": "Thời điểm cập nhật"
-            },
-            "updatedAt": "Cập nhật",
-            "deletedAt": "Đã xóa lúc",
-            "pagination": "Trang {{page}}/{{total}}, tổng cộng {{count}} Team",
-            "title": "Đội ngũ",
-            "subtitle": "Quản lý các team/business unit để phân quyền sở hữu process và service",
-            "createButton": "Tạo team mới",
-            "searchPlaceholder": "Tìm theo tên team...",
-            "empty": {
-                "title": "Chưa có team nào",
-                "message": "Tạo team đầu tiên để phân định quyền sở hữu process, service, topic"
-            },
-            "columns": {
-                "displayName": "Tên hiển thị",
-                "name": "Định danh",
-                "description": "Mô tả",
-                "createdAt": "Ngày tạo"
-            }
-        },
-        "detail": {
-            "backToList": "Quay lại danh sách",
-            "tabs": {
-                "info": "Thông tin",
-                "processes": "Quy trình sở hữu",
-                "services": "Service sở hữu",
-                "topics": "Topic sở hữu"
-            },
-            "info": {
-                "generalTitle": "Thông tin chung",
-                "resourceTitle": "Tài nguyên sở hữu",
-                "resourceSubtitle": "Số lượng process, service, topic mà team này đang quản lý",
-                "processCount": "Quy trình",
-                "serviceCount": "Service",
-                "topicCount": "Topic",
-                "todoBackend": "Đang chờ endpoint /teams/{id}/ownership-summary từ backend"
-            }
-        },
-        "form": {
-            "createTitle": "Tạo Team mới",
-            "editTitle": "Chỉnh sửa Team",
-            "displayName": {
-                "label": "Tên hiển thị",
-                "placeholder": "Ví dụ: Đội ngũ Thanh toán",
-                "hint": "Tên hiển thị trên UI, có dấu tiếng Việt và khoảng trắng"
-            },
-            "name": {
-                "label": "Định danh (slug)",
-                "placeholder": "vi-du-team-thanh-toan",
-                "hint": "Auto-gen từ tên hiển thị, chỉ chứa a-z 0-9 - _",
-                "pattern": "Chỉ chấp nhận ký tự a-z, 0-9, dấu gạch",
-                "reset": "Tạo lại từ tên hiển thị"
-            },
-            "description": {
-                "label": "Mô tả",
-                "placeholder": "Mô tả ngắn về chức năng team..."
-            },
-            "errors": {
-                "required": "Bắt buộc",
-                "pattern": "Định dạng không hợp lệ",
-                "createFailed": "Tạo team thất bại",
-                "updateFailed": "Cập nhật team thất bại"
-            }
-        },
-        "delete": {
-            "title": "Xóa team \"{{name}}\"?",
-            "message": "Team sẽ bị xóa (soft delete). Các process, service, topic đang thuộc team này sẽ mất chủ sở hữu. Bạn có chắc?",
-            "confirmLabel": "Xóa team"
-        },
-        "picker": {
-            "placeholder": "Chọn team",
-            "unclaimed": "Chưa có team"
-        }
+    "pagination": {
+      "previous": "Trước",
+      "next": "Tiếp",
+      "page": "Trang",
+      "of": "trên",
+      "itemsPerPage": "Số mục / trang"
     },
-    "sidebar": {
-        "dashboard": "Bảng điều khiển",
-        "section": {
-            "setup": "Thiết lập ban đầu",
-            "modeling": "Định nghĩa quy trình",
-            "runtime": "Giám sát vận hành",
-            "analysis": "Phân tích & Báo cáo",
-            "system": "Cấu hình hệ thống"
-        },
-        "teams": "Nhóm (Team)",
-        "users": "Người dùng",
-        "services": "Dịch vụ vệ tinh",
-        "definitions": "Định nghĩa quy trình",
-        "topics": "Kênh Topic",
-        "instances": "Tiến trình đang chạy",
-        "incidents": "Sự cố (Incident)",
-        "jobs": "Công việc (Job)",
-        "workers": "Workers",
-        "reports": "Báo cáo",
-        "auditLogs": "Nhật ký kiểm toán",
-        "systemSettings": "Cấu hình hạ tầng",
-        "environments": "Môi trường",
-        "authSettings": "Xác thực & SSO",
-        "alertingSettings": "Cảnh báo",
-        "webhooks": "Webhook",
-        "systemLogs": "Nhật ký hệ thống"
+    "validation": {
+      "required": "Trường này bắt buộc",
+      "invalidFormat": "Định dạng không hợp lệ",
+      "minLength": "Tối thiểu {{min}} ký tự",
+      "maxLength": "Tối đa {{max}} ký tự"
     },
-    "processDefinition": {
-        "list": {
-            "title": "Quy trình nghiệp vụ (BPMN)",
-            "subtitle": "Danh sách quy trình đã được triển khai lên Zeebe Engine",
-            "deployButton": "Triển khai quy trình mới",
-            "refreshButton": "Làm mới",
-            "searchPlaceholder": "Tìm theo tên hoặc BPMN Process ID...",
-            "filterAllStatus": "Tất cả trạng thái",
-            "columns": {
-                "name": "Tên quy trình",
-                "processId": "BPMN Process ID",
-                "version": "Phiên bản",
-                "team": "Team quản lý",
-                "runningInstances": "Instance đang chạy",
-                "openIncidents": "Sự cố mở",
-                "status": "Trạng thái",
-                "actions": "Thao tác"
-            },
-            "empty": {
-                "title": "Chưa có quy trình nào",
-                "message": "Bắt đầu bằng cách triển khai một tệp quy trình BPMN mới",
-                "action": "Triển khai ngay"
-            },
-            "pagination": "Trang {{page}} / {{total}} · Tổng {{count}} quy trình"
-        },
-        "detail": {
-            "backToList": "Quay lại danh sách",
-            "loading": "Đang tải thông tin quy trình...",
-            "actions": {
-                "suspend": "Tạm ngưng",
-                "activate": "Kích hoạt lại",
-                "editMetadata": "Sửa metadata",
-                "changeOwner": "Đổi team sở hữu",
-                "deployNewVersion": "Triển khai version mới",
-                "diff": "So sánh phiên bản",
-                "migrate": "Migrate instances",
-                "archive": "Lưu trữ",
-                "viewBpmn": "Xem BPMN"
-            },
-            "info": {
-                "title": "Thông tin quy trình",
-                "processId": "Process ID",
-                "bpmnProcessId": "BPMN Process ID",
-                "latestVersion": "Phiên bản mới nhất",
-                "ownerTeam": "Team sở hữu",
-                "createdAt": "Ngày tạo",
-                "updatedAt": "Cập nhật cuối",
-                "archivedAt": "Lưu trữ lúc",
-                "archivedReason": "Lý do lưu trữ",
-                "noTeam": "Chưa gán team"
-            },
-            "metadataPanel": {
-                "title": "Mô tả & Tags",
-                "noDescription": "Chưa có mô tả",
-                "noTags": "Chưa có tag"
-            },
-            "stats": {
-                "running": "Đang chạy",
-                "suspended": "Tạm ngưng",
-                "completed": "Hoàn tất",
-                "terminated": "Đã hủy",
-                "incident": "Sự cố"
-            },
-            "versions": {
-                "title": "Lịch sử phiên bản",
-                "count": "{{count}} phiên bản",
-                "latest": "Mới nhất",
-                "deployedBy": "Deploy bởi {{name}}",
-                "empty": "Chưa có phiên bản nào"
-            },
-            "topics": {
-                "title": "Topics được tham chiếu",
-                "hint": "Danh sách job type mà BPMN này gọi tới. Kiểm tra service nào đang lắng nghe trước khi tạm ngưng/lưu trữ.",
-                "noServiceTask": "BPMN không có Service Task nào",
-                "serviceCount": "{{count}} service được cấp quyền",
-                "onlineCount": "{{count}} đang online",
-                "warningNoOnline": "⚠️ Không có service online",
-                "errorNoPermission": "❌ Chưa cấp quyền"
-            }
-        },
-        "deploy": {
-            "titleNew": "Triển khai Quy trình BPMN",
-            "titleNewVersion": "Triển khai phiên bản mới",
-            "subtitleNew": "Tải lên và triển khai quy trình nghiệp vụ mới lên Zeebe Engine",
-            "subtitleNewVersion": "Cho quy trình: {{name}} ({{processId}}) — hiện đang ở v{{version}}",
-            "processing": "Đang xử lý...",
-            "processingDesc": "Hệ thống đang phân tích và triển khai tệp BPMN",
-            "failed": "Triển khai thất bại",
-            "failedDesc": "Vui lòng kiểm tra lại cấu trúc BPMN hoặc kết nối Zeebe",
-            "success": "Triển khai thành công!",
-            "viewDetail": "Xem chi tiết",
-            "form": {
-                "name": "Tên quy trình",
-                "namePlaceholder": "Ví dụ: Quy trình phê duyệt đơn hàng",
-                "ownerTeam": "Team quản lý",
-                "changeSummary": "Tóm tắt thay đổi",
-                "changeSummaryPlaceholder": "Mô tả những thay đổi trong phiên bản này...",
-                "bpmnFile": "Tệp BPMN",
-                "selectFile": "Chọn tệp BPMN",
-                "validateButton": "Kiểm tra",
-                "deployButton": "Triển khai",
-                "deployNewVersionButton": "Triển khai version mới"
-            },
-            "validate": {
-                "title": "Kết quả kiểm tra cấu trúc",
-                "valid": "✅ Tệp BPMN hợp lệ, sẵn sàng triển khai",
-                "invalid": "❌ Phát hiện lỗi trong cấu trúc BPMN"
-            },
-            "migrationPolicy": {
-                "title": "Chính sách cho instance đang chạy phiên bản cũ",
-                "keepOld": "Giữ nguyên chạy hết version cũ (khuyến nghị)",
-                "migrate": "Migrate instance đang chạy sang version mới (auto-map theo tên trùng)"
-            },
-            "result": {
-                "processId": "Process ID",
-                "version": "Phiên bản",
-                "zeebeKey": "Zeebe Key"
-            }
-        },
-        "modal": {
-            "editMetadata": {
-                "title": "Cập nhật mô tả & tags",
-                "description": "Mô tả",
-                "descriptionPlaceholder": "Mô tả chức năng của quy trình...",
-                "tags": "Tags (phân cách bằng dấu phẩy)",
-                "tagsPlaceholder": "ví dụ: order, payment, urgent"
-            },
-            "changeOwner": {
-                "title": "Đổi team sở hữu",
-                "newTeam": "Team mới",
-                "selectTeam": "-- Chọn team --"
-            },
-            "diff": {
-                "title": "So sánh phiên bản",
-                "fromVersion": "Từ phiên bản",
-                "toVersion": "Đến phiên bản",
-                "compareButton": "So sánh",
-                "calculating": "Đang tính diff...",
-                "added": "Thêm mới ({{count}})",
-                "removed": "Đã xóa ({{count}})",
-                "modified": "Đã thay đổi ({{count}})",
-                "noDiff": "Không có sự khác biệt giữa hai phiên bản"
-            },
-            "migrate": {
-                "title": "Migrate instances đang chạy",
-                "description": "Backend sẽ tự động map element theo tên trùng. Instance không tương thích sẽ giữ nguyên phiên bản cũ.",
-                "targetVersion": "Phiên bản đích",
-                "backgroundJob": "Đã tạo background job",
-                "startButton": "Bắt đầu migrate",
-                "processing": "Đang xử lý..."
-            },
-            "bpmnViewer": {
-                "title": "BPMN Diagram — v{{version}}",
-                "loading": "Đang tải BPMN XML..."
-            }
-        },
-        "confirm": {
-            "suspend": {
-                "title": "Tạm ngưng quy trình?",
-                "message": "Sẽ chặn tạo instance mới cho quy trình này. Bạn có chắc chắn?",
-                "confirmLabel": "Tạm ngưng"
-            },
-            "suspendInstances": {
-                "title": "Tạm ngưng cả instance đang chạy?",
-                "message": "Chọn \"Xác nhận\" để tạm ngưng luôn instance đang chạy. Chọn \"Hủy\" để chỉ tạm ngưng definition (instance vẫn tiếp tục).",
-                "confirmLabel": "Tạm ngưng cả instance",
-                "cancelLabel": "Chỉ tạm ngưng definition"
-            },
-            "activate": {
-                "title": "Kích hoạt lại quy trình?",
-                "message": "Instance mới sẽ có thể được khởi tạo trở lại."
-            },
-            "archive": {
-                "title": "Lưu trữ (archive) quy trình?",
-                "messageNoRunning": "Quy trình sẽ chuyển sang trạng thái archived (soft delete). Dữ liệu lịch sử vẫn được giữ.",
-                "messageWithRunning": "Quy trình còn {{count}} instance đang chạy. Buộc lưu trữ (force) sẽ khiến các instance đó không thể truy cập qua danh sách chính.",
-                "confirmLabel": "Archive",
-                "forceLabel": "Force archive"
-            }
-        },
-        "status": {
-            "active": "🟢 Đang hoạt động",
-            "suspended": "⚪ Tạm ngưng",
-            "archived": "📦 Đã lưu trữ"
-        }
+    "confirmDialog": {
+      "defaultTitle": "Xác nhận",
+      "defaultMessage": "Bạn có chắc chắn?"
+    },
+    "picker": {
+      "placeholder": "Chọn...",
+      "noResult": "Không tìm thấy kết quả",
+      "clearAll": "Xóa tất cả"
+    },
+    "emptyState": {
+      "defaultTitle": "Chưa có dữ liệu",
+      "defaultMessage": "Danh sách hiện đang trống"
+    },
+    "language": {
+      "vi": "Tiếng Việt",
+      "en": "English"
+    },
+    "sort": {
+      "ascending": "Tăng dần",
+      "descending": "Giảm dần"
     }
+  },
+  "topbar": {
+    "logout": "Đăng xuất"
+  },
+  "tab": {
+    "actions": {
+      "menu": "Tuỳ chọn tab",
+      "close": "Đóng tab",
+      "closeOthers": "Đóng các tab khác",
+      "closeAll": "Đóng tất cả tab",
+      "pin": "Ghim tab",
+      "unpin": "Bỏ ghim tab"
+    }
+  },
+  "menu": {
+    "dashboard": "Bảng điều khiển",
+
+    "processDefinition": {
+      "list": "Quy trình nghiệp vụ",
+      "deploy": "Triển khai quy trình",
+      "detail": "Chi tiết quy trình"
+    },
+
+    "processInstance": {
+      "list": "Tiến trình đang chạy",
+      "detail": "Chi tiết tiến trình",
+      "history": "Lịch sử tiến trình"
+    },
+
+    "incident": {
+      "list": "Sự cố",
+      "detail": "Chi tiết sự cố"
+    },
+
+    "task": {
+      "list": "Công việc (Job)"
+    },
+
+    "topic": {
+      "list": "Kênh Topic"
+    },
+
+    "service": {
+      "list": "Dịch vụ vệ tinh",
+      "detail": "Chi tiết dịch vụ",
+      "workers": "Workers"
+    },
+
+    "user": {
+      "list": "Người dùng",
+      "teamList": "Nhóm (Team)"
+    },
+
+    "report": {
+      "list": "Báo cáo"
+    },
+
+    "audit": {
+      "list": "Nhật ký kiểm toán"
+    },
+
+    "system": {
+      "settings": "Cấu hình hệ thống",
+      "logs": "Nhật ký hệ thống",
+      "auth": "Xác thực & SSO",
+      "alerting": "Cảnh báo",
+      "webhooks": "Webhook",
+      "environments": "Môi trường"
+    }
+  },
+  "team": {
+    "status": {
+      "active": "Đang hoạt động",
+      "deleted": "Đã xóa",
+      "all": "Tất cả"
+    },
+    "list": {
+      "filters": {
+        "status": "Trạng thái",
+        "pageSize": "Số dòng",
+        "sortBy": "Sắp xếp theo",
+        "sortDirection": "Thứ tự"
+      },
+      "sort": {
+        "name": "Slug",
+        "displayName": "Tên hiển thị",
+        "createdAt": "Thời điểm tạo",
+        "updatedAt": "Thời điểm cập nhật"
+      },
+      "updatedAt": "Cập nhật",
+      "deletedAt": "Đã xóa lúc",
+      "pagination": "Trang {{page}}/{{total}}, tổng cộng {{count}} Team",
+      "title": "Đội ngũ",
+      "subtitle": "Quản lý các team/business unit để phân quyền sở hữu process và service",
+      "createButton": "Tạo team mới",
+      "searchPlaceholder": "Tìm theo tên team...",
+      "empty": {
+        "title": "Chưa có team nào",
+        "message": "Tạo team đầu tiên để phân định quyền sở hữu process, service, topic"
+      },
+      "columns": {
+        "displayName": "Tên hiển thị",
+        "name": "Định danh",
+        "description": "Mô tả",
+        "createdAt": "Ngày tạo"
+      }
+    },
+    "detail": {
+      "backToList": "Quay lại danh sách",
+      "tabs": {
+        "info": "Thông tin",
+        "processes": "Quy trình sở hữu",
+        "services": "Service sở hữu",
+        "topics": "Topic sở hữu"
+      },
+      "info": {
+        "generalTitle": "Thông tin chung",
+        "resourceTitle": "Tài nguyên sở hữu",
+        "resourceSubtitle": "Số lượng process, service, topic mà team này đang quản lý",
+        "processCount": "Quy trình",
+        "serviceCount": "Service",
+        "topicCount": "Topic",
+        "todoBackend": "Đang chờ endpoint /teams/{id}/ownership-summary từ backend"
+      }
+    },
+    "form": {
+      "createTitle": "Tạo Team mới",
+      "editTitle": "Chỉnh sửa Team",
+      "displayName": {
+        "label": "Tên hiển thị",
+        "placeholder": "Ví dụ: Đội ngũ Thanh toán",
+        "hint": "Tên hiển thị trên UI, có dấu tiếng Việt và khoảng trắng"
+      },
+      "name": {
+        "label": "Định danh (slug)",
+        "placeholder": "vi-du-team-thanh-toan",
+        "hint": "Auto-gen từ tên hiển thị, chỉ chứa a-z 0-9 - _",
+        "pattern": "Chỉ chấp nhận ký tự a-z, 0-9, dấu gạch",
+        "reset": "Tạo lại từ tên hiển thị"
+      },
+      "description": {
+        "label": "Mô tả",
+        "placeholder": "Mô tả ngắn về chức năng team..."
+      },
+      "errors": {
+        "required": "Bắt buộc",
+        "pattern": "Định dạng không hợp lệ",
+        "createFailed": "Tạo team thất bại",
+        "updateFailed": "Cập nhật team thất bại"
+      }
+    },
+    "delete": {
+      "title": "Xóa team \"{{name}}\"?",
+      "message": "Team sẽ bị xóa (soft delete). Các process, service, topic đang thuộc team này sẽ mất chủ sở hữu. Bạn có chắc?",
+      "confirmLabel": "Xóa team"
+    },
+    "picker": {
+      "placeholder": "Chọn team",
+      "unclaimed": "Chưa có team"
+    }
+  },
+  "sidebar": {
+    "dashboard": "Bảng điều khiển",
+    "section": {
+      "setup": "Thiết lập ban đầu",
+      "modeling": "Định nghĩa quy trình",
+      "runtime": "Giám sát vận hành",
+      "analysis": "Phân tích & Báo cáo",
+      "system": "Cấu hình hệ thống"
+    },
+    "teams": "Nhóm (Team)",
+    "users": "Người dùng",
+    "services": "Dịch vụ vệ tinh",
+    "definitions": "Định nghĩa quy trình",
+    "topics": "Kênh Topic",
+    "instances": "Tiến trình đang chạy",
+    "incidents": "Sự cố (Incident)",
+    "jobs": "Công việc (Job)",
+    "workers": "Workers",
+    "reports": "Báo cáo",
+    "auditLogs": "Nhật ký kiểm toán",
+    "systemSettings": "Cấu hình hạ tầng",
+    "environments": "Môi trường",
+    "authSettings": "Xác thực & SSO",
+    "alertingSettings": "Cảnh báo",
+    "webhooks": "Webhook",
+    "systemLogs": "Nhật ký hệ thống"
+  },
+  "processDefinition": {
+    "list": {
+      "title": "Quy trình nghiệp vụ (BPMN)",
+      "subtitle": "Danh sách quy trình đã được triển khai lên Zeebe Engine",
+      "deployButton": "Triển khai quy trình mới",
+      "refreshButton": "Làm mới",
+      "searchPlaceholder": "Tìm theo tên hoặc BPMN Process ID...",
+      "filterAllStatus": "Tất cả trạng thái",
+      "columns": {
+        "name": "Tên quy trình",
+        "processId": "BPMN Process ID",
+        "version": "Phiên bản",
+        "team": "Team quản lý",
+        "runningInstances": "Instance đang chạy",
+        "openIncidents": "Sự cố mở",
+        "status": "Trạng thái",
+        "actions": "Thao tác"
+      },
+      "empty": {
+        "title": "Chưa có quy trình nào",
+        "message": "Bắt đầu bằng cách triển khai một tệp quy trình BPMN mới",
+        "action": "Triển khai ngay"
+      },
+      "pagination": "Trang {{page}} / {{total}} · Tổng {{count}} quy trình"
+    },
+    "detail": {
+      "backToList": "Quay lại danh sách",
+      "loading": "Đang tải thông tin quy trình...",
+      "actions": {
+        "suspend": "Tạm ngưng",
+        "activate": "Kích hoạt lại",
+        "editMetadata": "Sửa metadata",
+        "changeOwner": "Đổi team sở hữu",
+        "deployNewVersion": "Triển khai version mới",
+        "diff": "So sánh phiên bản",
+        "migrate": "Migrate instances",
+        "archive": "Lưu trữ",
+        "viewBpmn": "Xem BPMN"
+      },
+      "info": {
+        "title": "Thông tin quy trình",
+        "processId": "Process ID",
+        "bpmnProcessId": "BPMN Process ID",
+        "latestVersion": "Phiên bản mới nhất",
+        "ownerTeam": "Team sở hữu",
+        "createdAt": "Ngày tạo",
+        "updatedAt": "Cập nhật cuối",
+        "archivedAt": "Lưu trữ lúc",
+        "archivedReason": "Lý do lưu trữ",
+        "noTeam": "Chưa gán team"
+      },
+      "metadataPanel": {
+        "title": "Mô tả & Tags",
+        "noDescription": "Chưa có mô tả",
+        "noTags": "Chưa có tag"
+      },
+      "stats": {
+        "running": "Đang chạy",
+        "suspended": "Tạm ngưng",
+        "completed": "Hoàn tất",
+        "terminated": "Đã hủy",
+        "incident": "Sự cố"
+      },
+      "versions": {
+        "title": "Lịch sử phiên bản",
+        "count": "{{count}} phiên bản",
+        "latest": "Mới nhất",
+        "deployedBy": "Deploy bởi {{name}}",
+        "empty": "Chưa có phiên bản nào"
+      },
+      "topics": {
+        "title": "Topics được tham chiếu",
+        "hint": "Danh sách job type mà BPMN này gọi tới. Kiểm tra service nào đang lắng nghe trước khi tạm ngưng/lưu trữ.",
+        "noServiceTask": "BPMN không có Service Task nào",
+        "serviceCount": "{{count}} service được cấp quyền",
+        "onlineCount": "{{count}} đang online",
+        "warningNoOnline": "⚠️ Không có service online",
+        "errorNoPermission": "❌ Chưa cấp quyền"
+      }
+    },
+    "deploy": {
+      "titleNew": "Triển khai Quy trình BPMN",
+      "titleNewVersion": "Triển khai phiên bản mới",
+      "subtitleNew": "Tải lên và triển khai quy trình nghiệp vụ mới lên Zeebe Engine",
+      "subtitleNewVersion": "Cho quy trình: {{name}} ({{processId}}) — hiện đang ở v{{version}}",
+      "processing": "Đang xử lý...",
+      "processingDesc": "Hệ thống đang phân tích và triển khai tệp BPMN",
+      "failed": "Triển khai thất bại",
+      "failedDesc": "Vui lòng kiểm tra lại cấu trúc BPMN hoặc kết nối Zeebe",
+      "success": "Triển khai thành công!",
+      "viewDetail": "Xem chi tiết",
+      "form": {
+        "name": "Tên quy trình",
+        "namePlaceholder": "Ví dụ: Quy trình phê duyệt đơn hàng",
+        "ownerTeam": "Team quản lý",
+        "changeSummary": "Tóm tắt thay đổi",
+        "changeSummaryPlaceholder": "Mô tả những thay đổi trong phiên bản này...",
+        "bpmnFile": "Tệp BPMN",
+        "selectFile": "Chọn tệp BPMN",
+        "validateButton": "Kiểm tra",
+        "deployButton": "Triển khai",
+        "deployNewVersionButton": "Triển khai version mới"
+      },
+      "validate": {
+        "title": "Kết quả kiểm tra cấu trúc",
+        "valid": "✅ Tệp BPMN hợp lệ, sẵn sàng triển khai",
+        "invalid": "❌ Phát hiện lỗi trong cấu trúc BPMN"
+      },
+      "migrationPolicy": {
+        "title": "Chính sách cho instance đang chạy phiên bản cũ",
+        "keepOld": "Giữ nguyên chạy hết version cũ (khuyến nghị)",
+        "migrate": "Migrate instance đang chạy sang version mới (auto-map theo tên trùng)"
+      },
+      "result": {
+        "processId": "Process ID",
+        "version": "Phiên bản",
+        "zeebeKey": "Zeebe Key"
+      }
+    },
+    "modal": {
+      "editMetadata": {
+        "title": "Cập nhật mô tả & tags",
+        "description": "Mô tả",
+        "descriptionPlaceholder": "Mô tả chức năng của quy trình...",
+        "tags": "Tags (phân cách bằng dấu phẩy)",
+        "tagsPlaceholder": "ví dụ: order, payment, urgent"
+      },
+      "changeOwner": {
+        "title": "Đổi team sở hữu",
+        "newTeam": "Team mới",
+        "selectTeam": "-- Chọn team --"
+      },
+      "diff": {
+        "title": "So sánh phiên bản",
+        "fromVersion": "Từ phiên bản",
+        "toVersion": "Đến phiên bản",
+        "compareButton": "So sánh",
+        "calculating": "Đang tính diff...",
+        "added": "Thêm mới ({{count}})",
+        "removed": "Đã xóa ({{count}})",
+        "modified": "Đã thay đổi ({{count}})",
+        "noDiff": "Không có sự khác biệt giữa hai phiên bản"
+      },
+      "migrate": {
+        "title": "Migrate instances đang chạy",
+        "description": "Backend sẽ tự động map element theo tên trùng. Instance không tương thích sẽ giữ nguyên phiên bản cũ.",
+        "targetVersion": "Phiên bản đích",
+        "backgroundJob": "Đã tạo background job",
+        "startButton": "Bắt đầu migrate",
+        "processing": "Đang xử lý..."
+      },
+      "bpmnViewer": {
+        "title": "BPMN Diagram — v{{version}}",
+        "loading": "Đang tải BPMN XML..."
+      }
+    },
+    "confirm": {
+      "suspend": {
+        "title": "Tạm ngưng quy trình?",
+        "message": "Sẽ chặn tạo instance mới cho quy trình này. Bạn có chắc chắn?",
+        "confirmLabel": "Tạm ngưng"
+      },
+      "suspendInstances": {
+        "title": "Tạm ngưng cả instance đang chạy?",
+        "message": "Chọn \"Xác nhận\" để tạm ngưng luôn instance đang chạy. Chọn \"Hủy\" để chỉ tạm ngưng definition (instance vẫn tiếp tục).",
+        "confirmLabel": "Tạm ngưng cả instance",
+        "cancelLabel": "Chỉ tạm ngưng definition"
+      },
+      "activate": {
+        "title": "Kích hoạt lại quy trình?",
+        "message": "Instance mới sẽ có thể được khởi tạo trở lại."
+      },
+      "archive": {
+        "title": "Lưu trữ (archive) quy trình?",
+        "messageNoRunning": "Quy trình sẽ chuyển sang trạng thái archived (soft delete). Dữ liệu lịch sử vẫn được giữ.",
+        "messageWithRunning": "Quy trình còn {{count}} instance đang chạy. Buộc lưu trữ (force) sẽ khiến các instance đó không thể truy cập qua danh sách chính.",
+        "confirmLabel": "Archive",
+        "forceLabel": "Force archive"
+      }
+    },
+    "status": {
+      "active": "🟢 Đang hoạt động",
+      "suspended": "⚪ Tạm ngưng",
+      "archived": "📦 Đã lưu trữ"
+    }
+  }
 }
 </file>
 

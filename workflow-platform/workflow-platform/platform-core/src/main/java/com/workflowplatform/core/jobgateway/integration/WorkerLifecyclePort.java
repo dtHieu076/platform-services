@@ -35,4 +35,6 @@ public interface WorkerLifecyclePort {
   record HeartbeatResult(boolean acknowledged, boolean requiresReregister, Instant lastHeartbeat) {}
 
   void unregister(String workerId);
+
+  void markDisconnected(String workerId, Instant at);
 }

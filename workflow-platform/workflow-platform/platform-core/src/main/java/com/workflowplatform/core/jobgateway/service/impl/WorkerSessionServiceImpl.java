@@ -34,7 +34,7 @@ import org.springframework.web.socket.WebSocketSession;
 @RequiredArgsConstructor
 public class WorkerSessionServiceImpl implements WorkerSessionService {
 
-  private static final int DEFAULT_MAX_JOBS = 10;
+  private static final int DEFAULT_MAX_JOBS = 50;
   private static final long DEFAULT_JOB_TIMEOUT_MS = 300_000L;
 
   private final WorkerSessionRegistry registry;
@@ -83,8 +83,7 @@ public class WorkerSessionServiceImpl implements WorkerSessionService {
       return RegisterOutcome.failure("no-granted-topics", 4403);
     }
 
-    int maxJobs =
-        r.maxJobsActive() == null || r.maxJobsActive() <= 0 ? DEFAULT_MAX_JOBS : r.maxJobsActive();
+    int maxJobs = resolveEffectiveMaxJobs(authenticated, r.maxJobsActive());
     long jobTimeout =
         r.jobTimeoutMs() == null || r.jobTimeoutMs() <= 0
             ? DEFAULT_JOB_TIMEOUT_MS
@@ -197,5 +196,51 @@ public class WorkerSessionServiceImpl implements WorkerSessionService {
     } catch (RuntimeException e) {
       log.warn("ws_worker_persist_failed workerId={} error={}", r.workerId(), e.getMessage());
     }
+  }
+
+  /**
+   * Tính effective capacity = MIN(policy, runtime).
+   *
+   * <p><b>Thứ tự ưu tiên:</b>
+   *
+   * <ol>
+   *   <li>SDK báo maxJobsActive (runtime capability)
+   *   <li>Service config maxConcurrentTasks (admin policy)
+   *   <li>DEFAULT_MAX_JOBS (fallback khi cả 2 đều null)
+   * </ol>
+   *
+   * <p>Kết quả = min(các giá trị khả dụng). Nếu SDK báo 100 nhưng service config là 10 → lấy 10.
+   * Nếu SDK báo 5 nhưng service config 10 → lấy 5.
+   */
+  private int resolveEffectiveMaxJobs(
+      AuthenticatedServiceResponse authenticated, Integer sdkReported) {
+
+    Integer policyMax = authenticated.maxConcurrentTasks();
+
+    int sdkValue = sdkReported == null || sdkReported <= 0 ? Integer.MAX_VALUE : sdkReported;
+
+    int policyValue = policyMax == null || policyMax <= 0 ? Integer.MAX_VALUE : policyMax;
+
+    int effective = Math.min(sdkValue, policyValue);
+
+    // Fallback khi cả 2 đều không có
+    if (effective == Integer.MAX_VALUE) {
+      effective = DEFAULT_MAX_JOBS;
+      log.warn(
+          "worker_max_jobs_fallback serviceId={} workerId={} — neither SDK nor policy "
+              + "provided maxJobsActive; using default {}",
+          authenticated.serviceId(),
+          "?",
+          DEFAULT_MAX_JOBS);
+    } else if (policyValue < sdkValue) {
+      log.info(
+          "worker_max_jobs_capped_by_policy serviceId={} sdkReported={} policyMax={} effective={}",
+          authenticated.serviceId(),
+          sdkReported,
+          policyMax,
+          effective);
+    }
+
+    return effective;
   }
 }

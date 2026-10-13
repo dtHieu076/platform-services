@@ -19,7 +19,8 @@ public record WorkerRegistryEntry(
     Long jobTimeoutMs,
     Instant registeredAt,
     Map<String, Object> metadata,
-    Instant lastHeartbeat) {
+    Instant lastHeartbeat,
+    Instant disconnectedAt) {
 
   public WorkerRegistryEntry {
     grantedTopics = grantedTopics == null ? List.of() : List.copyOf(grantedTopics);

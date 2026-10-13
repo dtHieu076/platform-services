@@ -96,9 +96,10 @@ public interface JobRepository
   @Query(
       """
       SELECT
-          COUNT(j) AS completed,
+          SUM(CASE WHEN j.status = 'completed' THEN 1 ELSE 0 END) AS completed,
           SUM(CASE WHEN j.status = 'failed' THEN 1 ELSE 0 END) AS failed,
-          AVG(j.processingDurationMs) AS averageDurationMs
+          AVG(CASE WHEN j.processingDurationMs IS NOT NULL
+                   THEN j.processingDurationMs END) AS averageDurationMs
       FROM JobEntity j
       WHERE j.environmentId = :envId
         AND j.lockedByServiceId = :serviceId

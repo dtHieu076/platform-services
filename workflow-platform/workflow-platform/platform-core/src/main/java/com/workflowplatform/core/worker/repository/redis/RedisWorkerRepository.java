@@ -96,19 +96,19 @@ public class RedisWorkerRepository implements WorkerRepository {
   // ============================================================
   // 4. FIND ACTIVE WORKERS
   // ============================================================
-
   @Override
   public List<Worker> findActiveWorkers() {
     List<Worker> workers = new ArrayList<>();
-
     ScanOptions options =
         ScanOptions.scanOptions().match(WorkerRegistryKey.pattern()).count(SCAN_COUNT).build();
-
     try (Cursor<String> cursor = redisTemplate.scan(options)) {
       while (cursor.hasNext()) {
         Object raw = redisTemplate.opsForValue().get(cursor.next());
         if (raw instanceof WorkerRegistryEntry entry) {
-          workers.add(mapper.toDomain(entry));
+          Worker w = mapper.toDomain(entry);
+          if (w.isLive()) {
+            workers.add(w);
+          }
         }
       }
     }
@@ -119,6 +119,30 @@ public class RedisWorkerRepository implements WorkerRepository {
   public void remove(String workerId) {
     if (workerId == null || workerId.isBlank()) return;
     redisTemplate.delete(WorkerRegistryKey.of(workerId));
+  }
+
+  @Override
+  public void markDisconnected(String workerId, Instant at) {
+    if (workerId == null || workerId.isBlank() || at == null) return;
+    findActiveById(workerId)
+        .ifPresent(
+            w -> {
+              Worker disconnected = w.markDisconnected(at);
+              // Giữ nguyên TTL còn lại, chỉ update value
+              Long remainingTtl = redisTemplate.getExpire(WorkerRegistryKey.of(workerId));
+              if (remainingTtl != null && remainingTtl > 0) {
+                redisTemplate
+                    .opsForValue()
+                    .set(
+                        WorkerRegistryKey.of(workerId),
+                        mapper.toEntry(disconnected),
+                        Duration.ofSeconds(remainingTtl));
+              } else {
+                redisTemplate
+                    .opsForValue()
+                    .set(WorkerRegistryKey.of(workerId), mapper.toEntry(disconnected), leaseTtl);
+              }
+            });
   }
 
   // ============================================================

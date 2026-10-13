@@ -87,6 +87,12 @@ public final class WorkerLifecycleAdapter implements WorkerLifecyclePort {
     workerCommands.unregister(workerId);
   }
 
+  @Override
+  public void markDisconnected(String workerId, Instant at) {
+    if (workerId == null || workerId.isBlank()) return;
+    workerCommands.markDisconnected(workerId, at);
+  }
+
   // ============================================================
   // MAPPING
   // ============================================================

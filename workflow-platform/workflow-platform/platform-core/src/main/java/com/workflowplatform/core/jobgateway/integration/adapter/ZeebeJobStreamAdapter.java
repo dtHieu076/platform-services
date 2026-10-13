@@ -31,9 +31,7 @@ public final class ZeebeJobStreamAdapter implements JobStreamPort {
 
   public ZeebeJobStreamAdapter(
       ZeebeClientHolder zeebeClientHolder, ProcessInstanceLookupPort processInstances) {
-
     this.zeebeClientHolder = Objects.requireNonNull(zeebeClientHolder, "zeebeClientHolder");
-
     this.processInstances = Objects.requireNonNull(processInstances, "processInstances");
   }
 

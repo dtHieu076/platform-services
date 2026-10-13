@@ -132,10 +132,20 @@ public final class JobWorkerBuilder {
 
     String resolvedPodName = podName != null ? podName : detectHostname();
     String resolvedServiceName = serviceName != null ? serviceName : "sdk";
+
     String effectiveWorkerId =
         (workerId != null && !workerId.isBlank())
             ? workerId
             : generateWorkerId(resolvedServiceName, resolvedPodName);
+
+    if (isGenericWorkerId(effectiveWorkerId)) {
+      throw new IllegalStateException(
+          "workerId '"
+              + effectiveWorkerId
+              + "' is too generic and will collide across "
+              + "services/instances. Use the auto-generated ID (leave workerId unset) or "
+              + "supply one containing service name + hostname + nonce.");
+    }
 
     WorkerConfig workerConfig =
         WorkerConfig.builder()
@@ -184,6 +194,14 @@ public final class JobWorkerBuilder {
         new DefaultJobWorker(workerConfig, stream, dispatcher, heartbeatLoop, pool, shutdown);
     worker.start();
     return worker;
+  }
+
+  private static boolean isGenericWorkerId(String id) {
+    String normalized = id.trim().toLowerCase();
+    return normalized.equals("default")
+        || normalized.equals("worker")
+        || normalized.equals("sdk")
+        || normalized.length() < 8;
   }
 
   private void validate() {

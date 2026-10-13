@@ -1,6 +1,8 @@
 package com.workflowplatform.core.job.integration.zeebeexport;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.workflowplatform.core.integration.entity.ServiceEntity;
+import com.workflowplatform.core.integration.repository.ServiceRepository;
 import com.workflowplatform.core.job.entity.JobEntity;
 import com.workflowplatform.core.job.repository.JobRepository;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.entity.ZeebeExportedRecord;
@@ -16,6 +18,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -34,6 +37,7 @@ public class JobZeebeExportAdapter implements ZeebeExportRecordHandler {
   private final ProcessInstanceRepository instances;
   private final ProcessInstanceTimelineService timeline;
   private final WorkerRepository workerRegistry;
+  private final ServiceRepository serviceRepository;
 
   @Override
   public String valueType() {
@@ -180,24 +184,38 @@ public class JobZeebeExportAdapter implements ZeebeExportRecordHandler {
     if (worker != null && !worker.isBlank()) {
       entity.setWorkerInstanceId(worker);
 
-      try {
-        workerRegistry
-            .findActiveById(worker)
-            .ifPresent(
-                activeWorker -> {
-                  entity.setLockedByServiceId(activeWorker.serviceId());
-                  entity.setLockedByServiceName(activeWorker.serviceName());
-                });
-      } catch (RuntimeException exception) {
-        LOG.warn(
-            "job_projection_worker_lookup_failed"
-                + " jobKey={} worker={} intent={}"
-                + " errorType={} errorMessage={}",
-            jobKey,
-            worker,
-            intent,
-            exception.getClass().getName(),
-            exception.getMessage());
+      if (entity.getLockedByServiceId() == null) {
+        try {
+          workerRegistry
+              .findActiveById(worker)
+              .ifPresentOrElse(
+                  activeWorker -> {
+                    entity.setLockedByServiceId(activeWorker.serviceId());
+                    entity.setLockedByServiceName(activeWorker.serviceName());
+                  },
+                  () -> {
+                    // Fallback: parse serviceId từ workerId format "{serviceId}-{pod}-{nonce}"
+                    UUID envId = entity.getEnvironmentId();
+                    if (envId != null) {
+                      extractServiceIdFromWorkerId(worker, envId)
+                          .ifPresent(
+                              svc -> {
+                                entity.setLockedByServiceId(svc.getId());
+                                entity.setLockedByServiceName(svc.getName());
+                              });
+                    }
+                  });
+        } catch (RuntimeException exception) {
+          LOG.warn(
+              "job_projection_worker_lookup_failed"
+                  + " jobKey={} worker={} intent={}"
+                  + " errorType={} errorMessage={}",
+              jobKey,
+              worker,
+              intent,
+              exception.getClass().getName(),
+              exception.getMessage());
+        }
       }
     }
 
@@ -406,6 +424,31 @@ public class JobZeebeExportAdapter implements ZeebeExportRecordHandler {
       }
     }
     return null;
+  }
+
+  /**
+   * Fallback lookup serviceId khi worker không còn trong registry. Format workerId:
+   * "{serviceId}-{pod}-{nonce}" (sau khi SDK fix #1).
+   */
+  private Optional<ServiceEntity> extractServiceIdFromWorkerId(
+      String workerId, UUID environmentId) {
+    if (workerId == null || workerId.isBlank()) return Optional.empty();
+
+    // Bỏ nonce (8 ký tự cuối sau dash cuối cùng)
+    int lastDash = workerId.lastIndexOf('-');
+    if (lastDash <= 0) return Optional.empty();
+    String withoutNonce = workerId.substring(0, lastDash);
+
+    // Thử full name trước, nếu miss thì bỏ thêm 1 segment (pod) nữa
+    return serviceRepository
+        .findByEnvironmentIdAndNameAndDeletedAtIsNull(environmentId, withoutNonce)
+        .or(
+            () -> {
+              int secondLast = withoutNonce.lastIndexOf('-');
+              if (secondLast <= 0) return Optional.empty();
+              return serviceRepository.findByEnvironmentIdAndNameAndDeletedAtIsNull(
+                  environmentId, withoutNonce.substring(0, secondLast));
+            });
   }
 
   private record InstanceContext(UUID id, UUID environmentId) {}
