@@ -12,12 +12,14 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
- * Facade điều phối giữa SDK WebSocket session và Zeebe stream.
- * class này chỉ làm 3 việc:
+ * Facade điều phối giữa SDK WebSocket session và Zeebe stream. class này chỉ làm 3 việc:
  *
  * <ul>
  *   <li>Khi session báo capacity → đảm bảo stream cho các topic đã được mở.
@@ -35,6 +37,7 @@ public class WorkerStreamCoordinator {
   private final WorkerLifecyclePort workerLifecycle;
   private final UiRealtimePublisher realtime;
   private final WorkerMetricsThrottle metricsThrottle;
+  private final ScheduledExecutorService cleanupScheduler;
 
   public WorkerStreamCoordinator(
       WorkerSessionRegistry registry,
@@ -49,6 +52,13 @@ public class WorkerStreamCoordinator {
     this.workerLifecycle = workerLifecycle;
     this.realtime = realtime;
     this.metricsThrottle = metricsThrottle;
+    this.cleanupScheduler =
+        Executors.newSingleThreadScheduledExecutor(
+            r -> {
+              Thread t = new Thread(r, "job-dispatch-map-cleanup");
+              t.setDaemon(true);
+              return t;
+            });
   }
 
   // ============================================================
@@ -143,6 +153,8 @@ public class WorkerStreamCoordinator {
                     s.inFlightByTopicSnapshot());
               }
             });
+
+    cleanupScheduler.schedule(() -> registry.forgetJob(jobKey), 30, TimeUnit.SECONDS);
   }
 
   public void onSessionClosed(WorkerSession session) {

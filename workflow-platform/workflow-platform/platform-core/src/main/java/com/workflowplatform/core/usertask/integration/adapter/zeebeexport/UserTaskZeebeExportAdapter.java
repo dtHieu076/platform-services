@@ -8,6 +8,7 @@ import com.workflowplatform.core.processinstance.entity.enums.TimelineEventSourc
 import com.workflowplatform.core.processinstance.entity.enums.TimelineEventType;
 import com.workflowplatform.core.processinstance.repository.ProcessInstanceRepository;
 import com.workflowplatform.core.processinstance.service.ProcessInstanceTimelineService;
+import com.workflowplatform.core.realtime.UiRealtimePublisher;
 import com.workflowplatform.core.usertask.entity.UserTaskEntity;
 import com.workflowplatform.core.usertask.repository.UserTaskRepository;
 import java.time.Instant;
@@ -28,6 +29,7 @@ public class UserTaskZeebeExportAdapter implements ZeebeExportRecordHandler {
   private final UserTaskRepository tasks;
   private final ProcessInstanceRepository instances;
   private final ProcessInstanceTimelineService timeline;
+  private final UiRealtimePublisher realtime;
 
   @Override
   public String valueType() {
@@ -111,6 +113,19 @@ public class UserTaskZeebeExportAdapter implements ZeebeExportRecordHandler {
                       "assignee", entity.getAssignee() == null ? "" : entity.getAssignee(),
                       "intent", intent))
               .build());
+
+      if (taskEvent != null && instanceId != null && environmentId != null) {
+        Map<String, Object> payload = new java.util.HashMap<>();
+        payload.put("instanceId", instanceId.toString());
+        payload.put("userTaskKey", userTaskKey);
+        if (entity.getBpmnElementId() != null) payload.put("elementId", entity.getBpmnElementId());
+        if (entity.getElementInstanceKey() != null)
+          payload.put("elementInstanceKey", entity.getElementInstanceKey());
+        if (entity.getAssignee() != null) payload.put("assignee", entity.getAssignee());
+        payload.put("taskState", entity.getState());
+        payload.put("eventType", taskEvent.name());
+        payload.put("occurredAt", Instant.now().toString());
+      }
     }
   }
 

@@ -1,298 +1,266 @@
 <main class="login-page">
-    <section class="login-shell" aria-labelledby="login-title">
-        <aside class="login-introduction" aria-label="Giới thiệu nền tảng">
-            <div class="brand">
-                <div class="brand__mark" aria-hidden="true">
-                    <svg viewBox="0 0 48 48" focusable="false">
-                        <rect x="5" y="6" width="15" height="15" rx="4"></rect>
+  <div class="login-shell" role="main">
+    <!-- ============================================================ -->
+    <!-- Brand panel (left)                                            -->
+    <!-- ============================================================ -->
+    <aside class="brand-panel" aria-label="Giới thiệu nền tảng">
+      <header class="brand-panel__header">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" focusable="false">
+            <rect x="5" y="6" width="15" height="15" rx="4"></rect>
+            <rect x="28" y="6" width="15" height="15" rx="4"></rect>
+            <rect x="16.5" y="27" width="15" height="15" rx="4"></rect>
+            <path d="M20 13.5h8"></path>
+            <path d="M35.5 21v4a4 4 0 0 1-4 4h-3"></path>
+            <path d="M12.5 21v4a4 4 0 0 0 4 4h3"></path>
+          </svg>
+        </div>
 
-                        <rect x="28" y="6" width="15" height="15" rx="4"></rect>
+        <div class="brand-name">
+          <span class="brand-name__primary">Workflow Platform</span>
+          <span class="brand-name__secondary">Administration Console</span>
+        </div>
+      </header>
 
-                        <rect x="16.5" y="27" width="15" height="15" rx="4"></rect>
+      <div class="brand-panel__content">
+        <span class="eyebrow">Quản trị tập trung</span>
 
-                        <path d="M20 13.5h8"></path>
-                        <path d="M35.5 21v4a4 4 0 0 1-4 4h-3"></path>
-                        <path d="M12.5 21v4a4 4 0 0 0 4 4h3"></path>
-                    </svg>
-                </div>
+        <h1 class="brand-panel__headline">Thiết lập, vận hành và giám sát quy trình trên một nền tảng.</h1>
 
-                <div>
-                    <p class="brand__name">
-                        Workflow Platform
-                    </p>
+        <p class="brand-panel__description">
+          Truy cập không gian quản trị để quản lý quy trình, theo dõi vận hành và kiểm soát quyền truy cập hệ thống.
+        </p>
 
-                    <p class="brand__type">
-                        Administration Console
-                    </p>
-                </div>
+        <ul class="feature-list" aria-label="Khả năng của nền tảng">
+          <li class="feature-list__item">
+            <span class="feature-list__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path d="M20 6 9 17l-5-5"></path>
+              </svg>
+            </span>
+            <span>Quản lý vòng đời quy trình tập trung</span>
+          </li>
+
+          <li class="feature-list__item">
+            <span class="feature-list__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path d="M20 6 9 17l-5-5"></path>
+              </svg>
+            </span>
+            <span>Giám sát trạng thái vận hành theo thời gian thực</span>
+          </li>
+
+          <li class="feature-list__item">
+            <span class="feature-list__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path d="M20 6 9 17l-5-5"></path>
+              </svg>
+            </span>
+            <span>Kiểm soát truy cập theo vai trò và phạm vi dữ liệu</span>
+          </li>
+        </ul>
+      </div>
+
+      <p class="brand-panel__footer">Workflow Platform · Administration</p>
+    </aside>
+
+    <!-- ============================================================ -->
+    <!-- Form panel (right)                                            -->
+    <!-- ============================================================ -->
+    <section class="form-panel" aria-labelledby="login-title">
+      <div class="login-card">
+        <!-- Mobile-only brand -->
+        <div class="mobile-brand" aria-hidden="true">
+          <div class="brand-mark brand-mark--small">
+            <svg viewBox="0 0 48 48" focusable="false">
+              <rect x="5" y="6" width="15" height="15" rx="4"></rect>
+              <rect x="28" y="6" width="15" height="15" rx="4"></rect>
+              <rect x="16.5" y="27" width="15" height="15" rx="4"></rect>
+              <path d="M20 13.5h8"></path>
+              <path d="M35.5 21v4a4 4 0 0 1-4 4h-3"></path>
+              <path d="M12.5 21v4a4 4 0 0 0 4 4h3"></path>
+            </svg>
+          </div>
+          <span>Workflow Platform</span>
+        </div>
+
+        <!-- Header -->
+        <header class="login-card__header">
+          <span class="eyebrow">Tài khoản nội bộ</span>
+
+          <h2 id="login-title" class="login-card__title">Đăng nhập</h2>
+
+          <p class="login-card__subtitle">Nhập thông tin tài khoản để truy cập hệ thống quản trị.</p>
+        </header>
+
+        <!-- Error alert -->
+        @if (errorMessage()) {
+          <div class="alert alert--error" role="alert" aria-live="polite">
+            <svg
+              class="alert__icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M12 8v5"></path>
+              <path d="M12 16.5h.01"></path>
+            </svg>
+            <div class="alert__body">
+              <p class="alert__title">Không thể đăng nhập</p>
+              <p class="alert__message">{{ errorMessage() }}</p>
+            </div>
+          </div>
+        }
+
+        <!-- Form -->
+        <form
+          #loginFormElement
+          class="login-form"
+          [formGroup]="loginForm"
+          (ngSubmit)="onSubmit()"
+          [attr.aria-busy]="isLoading()"
+          novalidate>
+          <!-- Email -->
+          <div class="form-field">
+            <label class="form-field__label" for="login-email">Địa chỉ email</label>
+
+            <div class="input-wrapper" [class.input-wrapper--invalid]="emailInvalid()">
+              <svg
+                class="input-wrapper__icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+                <path d="m3 7 9 6 9-6"></path>
+              </svg>
+
+              <input
+                id="login-email"
+                class="input-wrapper__input"
+                formControlName="email"
+                type="email"
+                inputmode="email"
+                autocomplete="username"
+                maxlength="254"
+                placeholder="admin@workflow.local"
+                [readonly]="isLoading()"
+                [attr.aria-invalid]="emailInvalid()"
+                [attr.aria-describedby]="emailInvalid() ? 'login-email-error' : null"
+                (blur)="normalizeEmailControl()" />
             </div>
 
-            <div class="introduction-content">
-                <p class="eyebrow">
-                    Quản trị tập trung
-                </p>
+            @if (emailErrorMessage()) {
+              <p id="login-email-error" class="form-field__error" role="alert">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <path d="M12 8v5"></path>
+                  <path d="M12 16.5h.01"></path>
+                </svg>
+                <span>{{ emailErrorMessage() }}</span>
+              </p>
+            }
+          </div>
 
-                <h1>
-                    Thiết lập, vận hành và giám sát quy trình
-                    trên một nền tảng.
-                </h1>
+          <!-- Password -->
+          <div class="form-field">
+            <label class="form-field__label" for="login-password">Mật khẩu</label>
 
-                <p class="introduction-description">
-                    Truy cập không gian quản trị để quản lý quy trình,
-                    theo dõi vận hành và kiểm soát quyền truy cập hệ thống.
-                </p>
+            <div class="input-wrapper" [class.input-wrapper--invalid]="passwordInvalid()">
+              <svg
+                class="input-wrapper__icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                aria-hidden="true">
+                <rect x="4" y="10" width="16" height="11" rx="2"></rect>
+                <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
+              </svg>
 
-                <ul class="capability-list" aria-label="Khả năng của nền tảng">
-                    <li>
-                        <span class="capability-list__icon" aria-hidden="true">
-                            <svg viewBox="0 0 24 24">
-                                <path d="M20 6 9 17l-5-5"></path>
-                            </svg>
-                        </span>
+              <input
+                id="login-password"
+                class="input-wrapper__input input-wrapper__input--password"
+                formControlName="password"
+                [type]="passwordVisible() ? 'text' : 'password'"
+                autocomplete="current-password"
+                placeholder="Nhập mật khẩu"
+                [readonly]="isLoading()"
+                [attr.aria-invalid]="passwordInvalid()"
+                [attr.aria-describedby]="passwordInvalid() ? 'login-password-error' : null" />
 
-                        <span>
-                            Quản lý vòng đời quy trình tập trung
-                        </span>
-                    </li>
-
-                    <li>
-                        <span class="capability-list__icon" aria-hidden="true">
-                            <svg viewBox="0 0 24 24">
-                                <path d="M20 6 9 17l-5-5"></path>
-                            </svg>
-                        </span>
-
-                        <span>
-                            Giám sát trạng thái vận hành theo thời gian thực
-                        </span>
-                    </li>
-
-                    <li>
-                        <span class="capability-list__icon" aria-hidden="true">
-                            <svg viewBox="0 0 24 24">
-                                <path d="M20 6 9 17l-5-5"></path>
-                            </svg>
-                        </span>
-
-                        <span>
-                            Kiểm soát truy cập theo vai trò và phạm vi dữ liệu
-                        </span>
-                    </li>
-                </ul>
-            </div>
-
-            <p class="introduction-footer">
-                Workflow Platform
-            </p>
-
-            <div class="decoration decoration--top" aria-hidden="true"></div>
-
-            <div class="decoration decoration--bottom" aria-hidden="true"></div>
-        </aside>
-
-        <section class="login-panel">
-            <div class="login-card">
-                <header class="login-header">
-                    <div class="mobile-brand">
-                        <div class="brand__mark brand__mark--small" aria-hidden="true">
-                            <svg viewBox="0 0 48 48" focusable="false">
-                                <rect x="5" y="6" width="15" height="15" rx="4"></rect>
-
-                                <rect x="28" y="6" width="15" height="15" rx="4"></rect>
-
-                                <rect x="16.5" y="27" width="15" height="15" rx="4"></rect>
-
-                                <path d="M20 13.5h8"></path>
-                                <path d="M35.5 21v4a4 4 0 0 1-4 4h-3"></path>
-                                <path d="M12.5 21v4a4 4 0 0 0 4 4h3"></path>
-                            </svg>
-                        </div>
-
-                        <span>
-                            Workflow Platform
-                        </span>
-                    </div>
-
-                    <p class="eyebrow">
-                        Tài khoản nội bộ
-                    </p>
-
-                    <h2 id="login-title">
-                        Đăng nhập
-                    </h2>
-
-                    <p class="login-subtitle">
-                        Nhập thông tin tài khoản để truy cập hệ thống quản trị.
-                    </p>
-                </header>
-
-                @if (errorMessage()) {
-                <div class="server-error" role="alert" aria-live="polite">
-                    <span class="server-error__icon" aria-hidden="true">
-                        <svg viewBox="0 0 24 24">
-                            <circle cx="12" cy="12" r="9"></circle>
-
-                            <path d="M12 8v5"></path>
-                            <path d="M12 16.5h.01"></path>
-                        </svg>
-                    </span>
-
-                    <div>
-                        <p class="server-error__title">
-                            Không thể đăng nhập
-                        </p>
-
-                        <p class="server-error__message">
-                            {{ errorMessage() }}
-                        </p>
-                    </div>
-                </div>
+              <button
+                class="password-toggle"
+                type="button"
+                [disabled]="isLoading()"
+                [attr.aria-label]="passwordVisible() ? 'Ẩn mật khẩu' : 'Hiển thị mật khẩu'"
+                [attr.aria-pressed]="passwordVisible()"
+                (click)="togglePasswordVisibility()">
+                @if (passwordVisible()) {
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path d="M3 3l18 18"></path>
+                    <path d="M10.6 10.7a2 2 0 0 0 2.7 2.7"></path>
+                    <path d="M9.9 4.2A10.7 10.7 0 0 1 12 4c5.5 0 9 5 9 5a16.5 16.5 0 0 1-2.1 2.7"></path>
+                    <path d="M6.6 6.6C4.3 8.1 3 10 3 10s3.5 5 9 5c1 0 2-.2 2.9-.5"></path>
+                  </svg>
+                } @else {
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path d="M3 12s3.5-5 9-5 9 5 9 5-3.5 5-9 5-9-5-9-5Z"></path>
+                    <circle cx="12" cy="12" r="2.5"></circle>
+                  </svg>
                 }
-
-                <form #loginFormElement class="login-form" [formGroup]="loginForm" (ngSubmit)="onSubmit()"
-                    [attr.aria-busy]="isLoading()" novalidate>
-                    <div class="form-field">
-                        <label for="login-email">
-                            Địa chỉ email
-                        </label>
-
-                        <div class="control-wrapper" [class.control-wrapper--invalid]="emailInvalid()">
-                            <span class="control-icon" aria-hidden="true">
-                                <svg viewBox="0 0 24 24">
-                                    <rect x="3" y="5" width="18" height="14" rx="2"></rect>
-
-                                    <path d="m3 7 9 6 9-6"></path>
-                                </svg>
-                            </span>
-
-                            <input id="login-email" class="form-control" formControlName="email" type="email"
-                                inputmode="email" autocomplete="username" maxlength="254"
-                                placeholder="admin@workflow.local" [readonly]="isLoading()"
-                                [attr.aria-invalid]="emailInvalid()" [attr.aria-describedby]="
-                                    emailInvalid()
-                                        ? 'login-email-error'
-                                        : null
-                                " (blur)="normalizeEmailControl()" />
-                        </div>
-
-                        @if (emailErrorMessage()) {
-                        <p id="login-email-error" class="field-error" role="alert">
-                            <svg viewBox="0 0 24 24" aria-hidden="true">
-                                <circle cx="12" cy="12" r="9"></circle>
-
-                                <path d="M12 8v5"></path>
-                                <path d="M12 16.5h.01"></path>
-                            </svg>
-
-                            <span>
-                                {{ emailErrorMessage() }}
-                            </span>
-                        </p>
-                        }
-                    </div>
-
-                    <div class="form-field">
-                        <label for="login-password">
-                            Mật khẩu
-                        </label>
-
-                        <div class="control-wrapper" [class.control-wrapper--invalid]="passwordInvalid()">
-                            <span class="control-icon" aria-hidden="true">
-                                <svg viewBox="0 0 24 24">
-                                    <rect x="4" y="10" width="16" height="11" rx="2"></rect>
-
-                                    <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
-                                </svg>
-                            </span>
-
-                            <input id="login-password" class="form-control form-control--password"
-                                formControlName="password" [type]="passwordVisible() ? 'text' : 'password'"
-                                autocomplete="current-password" placeholder="Nhập mật khẩu" [readonly]="isLoading()"
-                                [attr.aria-invalid]="passwordInvalid()" [attr.aria-describedby]="
-                                    passwordInvalid()
-                                        ? 'login-password-error'
-                                        : null
-                                " />
-
-                            <button class="password-toggle" type="button" [disabled]="isLoading()" [attr.aria-label]="
-                                    passwordVisible()
-                                        ? 'Ẩn mật khẩu'
-                                        : 'Hiển thị mật khẩu'
-                                " [attr.aria-pressed]="passwordVisible()" (click)="togglePasswordVisibility()">
-                                @if (passwordVisible()) {
-                                <svg viewBox="0 0 24 24" aria-hidden="true">
-                                    <path d="M3 3l18 18"></path>
-
-                                    <path d="M10.6 10.7a2 2 0 0 0 2.7 2.7"></path>
-
-                                    <path d="M9.9 4.2A10.7 10.7 0 0 1 12 4c5.5 0 9 5 9 5a16.5 16.5 0 0 1-2.1 2.7">
-                                    </path>
-
-                                    <path d="M6.6 6.6C4.3 8.1 3 10 3 10s3.5 5 9 5c1 0 2-.2 2.9-.5"></path>
-                                </svg>
-                                } @else {
-                                <svg viewBox="0 0 24 24" aria-hidden="true">
-                                    <path d="M3 12s3.5-5 9-5 9 5 9 5-3.5 5-9 5-9-5-9-5Z"></path>
-
-                                    <circle cx="12" cy="12" r="2.5"></circle>
-                                </svg>
-                                }
-                            </button>
-                        </div>
-
-                        @if (passwordErrorMessage()) {
-                        <p id="login-password-error" class="field-error" role="alert">
-                            <svg viewBox="0 0 24 24" aria-hidden="true">
-                                <circle cx="12" cy="12" r="9"></circle>
-
-                                <path d="M12 8v5"></path>
-                                <path d="M12 16.5h.01"></path>
-                            </svg>
-
-                            <span>
-                                {{ passwordErrorMessage() }}
-                            </span>
-                        </p>
-                        }
-                    </div>
-
-                    <button class="submit-button" type="submit" [disabled]="submitDisabled()">
-                        <span class="submit-button__content" [class.submit-button__content--hidden]="isLoading()">
-                            Đăng nhập
-
-                            <svg viewBox="0 0 24 24" aria-hidden="true">
-                                <path d="M5 12h14"></path>
-                                <path d="m13 6 6 6-6 6"></path>
-                            </svg>
-                        </span>
-
-                        @if (isLoading()) {
-                        <span class="submit-button__loading" role="status" aria-live="polite">
-                            <span class="spinner" aria-hidden="true"></span>
-
-                            <span>
-                                Đang xác thực...
-                            </span>
-                        </span>
-                        }
-                    </button>
-                </form>
-
-                <footer class="login-card-footer">
-                    <span class="security-indicator" aria-hidden="true">
-                        <svg viewBox="0 0 24 24">
-                            <path d="M12 3 5 6v5c0 4.6 2.8 8.5 7 10 4.2-1.5 7-5.4 7-10V6l-7-3Z"></path>
-
-                            <path d="m9 12 2 2 4-4"></path>
-                        </svg>
-                    </span>
-
-                    <span>
-                        Phiên truy cập được bảo vệ bởi cơ chế xác thực
-                        của nền tảng.
-                    </span>
-                </footer>
+              </button>
             </div>
-        </section>
+
+            @if (passwordErrorMessage()) {
+              <p id="login-password-error" class="form-field__error" role="alert">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <path d="M12 8v5"></path>
+                  <path d="M12 16.5h.01"></path>
+                </svg>
+                <span>{{ passwordErrorMessage() }}</span>
+              </p>
+            }
+          </div>
+
+          <!-- Submit -->
+          <button class="submit-btn" type="submit" [disabled]="submitDisabled()">
+            <span class="submit-btn__content" [class.submit-btn__content--hidden]="isLoading()">
+              <span>Đăng nhập</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M5 12h14"></path>
+                <path d="m13 6 6 6-6 6"></path>
+              </svg>
+            </span>
+
+            @if (isLoading()) {
+              <span class="submit-btn__loading" role="status" aria-live="polite">
+                <span class="submit-btn__spinner" aria-hidden="true"></span>
+                <span>Đang xác thực...</span>
+              </span>
+            }
+          </button>
+        </form>
+
+        <!-- Footer note -->
+        <footer class="login-card__footer">
+          <svg
+            class="login-card__footer-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            aria-hidden="true">
+            <path d="M12 3 5 6v5c0 4.6 2.8 8.5 7 10 4.2-1.5 7-5.4 7-10V6l-7-3Z"></path>
+            <path d="m9 12 2 2 4-4"></path>
+          </svg>
+          <span>Phiên truy cập được bảo vệ bởi cơ chế xác thực của nền tảng.</span>
+        </footer>
+      </div>
     </section>
+  </div>
 </main>

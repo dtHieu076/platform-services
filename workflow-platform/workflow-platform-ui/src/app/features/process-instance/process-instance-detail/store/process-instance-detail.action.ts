@@ -1,13 +1,14 @@
 import { ApplicationError } from '../../../../core/http/http-error.util';
 import { createActionGroup, emptyProps, props } from '@ngrx/store';
 import { ProcessInstanceDetailResponse, ProcessInstanceResponse, ElementHistoryItem } from '../../models';
+import { RealtimeIncidentEvent, RealtimeJobEvent, RealtimeVariableEvent } from '../types/process-instance-detail.state';
 
 // ============================================================================
 // PAYLOAD TYPES
 // ============================================================================
 
-// Tab trên màn hình chi tiết (6 tab)
-export type ProcessInstanceDetailTab = 'overview' | 'timeline' | 'variables' | 'jobs' | 'incidents' | 'diagram';
+// Tab trên màn hình chi tiết
+export type ProcessInstanceDetailTab = 'story' | 'data' | 'problems';
 
 // US-020 MR: payload của Summary API cho polling auto-refresh
 export interface ProcessInstanceSummary {
@@ -176,6 +177,44 @@ export const ProcessInstanceDetailActions = createActionGroup({
     // Chọn/bỏ chọn node trên sơ đồ
     // ------------------------------------------------------------------------
     'Select Diagram Element': props<{ elementId: string | null }>(),
+
+    //  Realtime WS events
+    'Realtime Connection Changed': props<{ connected: boolean }>(),
+
+    'Realtime Element Activated': props<{
+      instanceId: string;
+      elementId: string;
+      elementName: string | null;
+      elementType: string | null;
+      elementInstanceKey: number | null;
+    }>(),
+
+    'Realtime Element Completed': props<{
+      instanceId: string;
+      elementId: string;
+      elementName: string | null;
+      elementType: string | null;
+      elementInstanceKey: number | null;
+      state: 'completed' | 'terminated';
+    }>(),
+
+    'Realtime Job Completed': props<{
+      instanceId: string;
+      event: RealtimeJobEvent;
+    }>(),
+
+    'Realtime Variable Updated': props<{
+      instanceId: string;
+      event: RealtimeVariableEvent;
+    }>(),
+
+    'Realtime Incident Opened': props<{
+      instanceId: string;
+      event: RealtimeIncidentEvent;
+    }>(),
+
+    'Realtime Reset': emptyProps(),
+    'Realtime Clear Flash': props<{ elementId: string }>(),
 
     // ------------------------------------------------------------------------
     // Reset state

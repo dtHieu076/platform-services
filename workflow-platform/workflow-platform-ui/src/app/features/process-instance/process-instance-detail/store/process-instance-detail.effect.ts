@@ -86,17 +86,12 @@ export class ProcessInstanceDetailEffects {
     ),
   );
 
-  // ==========================================================================
-  // US-013 MỚI: Khi chuyển sang tab 'diagram' lần đầu → load BPMN
-  //   Giữ nguyên logic bạn đã có, không thay đổi.
-  // ==========================================================================
-  autoLoadBpmnOnDiagramTab$ = createEffect(() =>
+  autoLoadBpmnOnDetailLoad$ = createEffect(() =>
     this.actions$.pipe(
-      ofType(ProcessInstanceDetailActions.setActiveTab),
-      filter(({ tab }) => tab === 'diagram'),
+      ofType(ProcessInstanceDetailActions.loadDetailSuccess),
       withLatestFrom(this.store.select((s) => s.processInstanceDetail)),
-      filter(([_, s]) => !!s?.load?.currentId && s?.bpmn?.status !== 'succeeded' && s?.bpmn?.status !== 'loading'),
-      map(([_, s]) => ProcessInstanceDetailActions.loadBPMN({ id: s!.load.currentId! })),
+      filter(([{ response }, s]) => !!response.id && s?.bpmn?.status !== 'succeeded' && s?.bpmn?.status !== 'loading'),
+      map(([{ response }]) => ProcessInstanceDetailActions.loadBPMN({ id: response.id! })),
     ),
   );
 

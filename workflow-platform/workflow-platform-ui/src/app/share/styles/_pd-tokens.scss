@@ -1,0 +1,80 @@
+// =============================================================================
+// Process Definition — Design tokens (aligned with DESIGN_SYSTEM.md)
+// =============================================================================
+
+:root {
+  /* ============ STATUS BADGE ============ */
+  --pd-color-status-active-bg:    var(--color-success-soft, #d1fae5);
+  --pd-color-status-active-fg:    var(--color-success,      #047857);
+  --pd-color-status-suspended-bg: var(--color-warning-soft, #fef3c7);
+  --pd-color-status-suspended-fg: var(--color-warning,      #92400e);
+  --pd-color-status-archived-bg:  var(--color-gray-100,     #f3f4f6);
+  --pd-color-status-archived-fg:  var(--color-gray-600,     #4b5563);
+
+  /* ============ SEMANTIC STATE ============ */
+  --pd-color-loading-fg:       var(--color-primary,       #4f46e5);
+  --pd-color-error-bg:         var(--color-danger-soft,   #fee2e2);
+  --pd-color-error-fg:         var(--color-danger,        #b91c1c);
+  --pd-color-error-border:     var(--color-danger-border, #fecaca);
+  --pd-color-success-bg:       var(--color-success-soft,  #d1fae5);
+  --pd-color-success-fg:       var(--color-success,       #047857);
+  --pd-color-empty-fg:         var(--color-gray-400,      #9ca3af);
+
+  /* ============ BADGE / PILL ============ */
+  --pd-color-badge-version-bg: var(--color-gray-100,       #f3f4f6);
+  --pd-color-badge-version-fg: var(--color-gray-700,       #374151);
+  --pd-color-badge-tag-bg:     var(--color-primary-soft,   #eef2ff);
+  --pd-color-badge-tag-fg:     var(--color-primary-dark,   #4338ca);
+  --pd-color-pill-active-bg:   var(--color-primary,        #4f46e5);
+  --pd-color-pill-active-fg:   #ffffff;
+  --pd-color-pill-idle-bg:     var(--color-gray-100,       #f3f4f6);
+  --pd-color-pill-idle-fg:     var(--color-gray-700,       #374151);
+
+  /* ============ SPACING ============ */
+  --pd-space-xs:  4px;
+  --pd-space-sm:  8px;
+  --pd-space-md:  12px;
+  --pd-space-lg:  16px;
+  --pd-space-xl:  20px;
+  --pd-space-2xl: 24px;
+
+  /* ============ RADIUS ============ */
+  --pd-radius-sm:   6px;
+  --pd-radius-md:   8px;
+  --pd-radius-lg:   12px;
+  --pd-radius-pill: 999px;
+
+  /* ============ TYPOGRAPHY ============ */
+  --pd-font-size-xs: 10px;
+  --pd-font-size-sm: 11px;
+  --pd-font-size-md: 12px;
+  --pd-font-size-lg: 13px;
+  --pd-font-size-xl: 15px;
+  --pd-font-weight-medium:   500;
+  --pd-font-weight-semibold: 600;
+  --pd-font-weight-bold:     700;
+
+  /* ============ ELEVATION / BORDER ============ */
+  --pd-border-color:  var(--color-gray-200, #e5e7eb);
+  --pd-border-subtle: var(--color-gray-100, #f3f4f6);
+  --pd-shadow-panel:  0 1px 2px rgba(15, 23, 42, 0.04);
+  --pd-shadow-modal:  0 24px 60px rgba(15, 23, 42, 0.25);
+
+  /* ============ CANVAS ============ */
+  --pd-canvas-bg:          var(--color-gray-50, #f9fafb);
+  --pd-canvas-height-sm:   250px;
+  --pd-canvas-height-md:   400px;
+  --pd-canvas-height-lg:   560px;
+
+  /* ============ Z-INDEX ============ */
+  --pd-z-modal-overlay: 1000;
+  --pd-z-modal:         1010;
+  --pd-z-dropdown:      900;
+  --pd-z-toast:         1100;
+
+  /* ============ MOTION ============ */
+  --pd-motion-fast:   120ms;
+  --pd-motion-normal: 180ms;
+  --pd-motion-slow:   300ms;
+  --pd-easing-standard: cubic-bezier(0.16, 1, 0.3, 1);
+}

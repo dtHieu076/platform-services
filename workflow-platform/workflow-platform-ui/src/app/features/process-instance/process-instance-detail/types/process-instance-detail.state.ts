@@ -7,17 +7,81 @@ import {
   BpmnElementOption,
 } from '../store/process-instance-detail.action';
 
-// ============================================================================
-// Sub-state slices — tách rời theo từng loại action ghi
-// ============================================================================
+export interface RealtimeState {
+  /** Element đang chạy (pulse xanh dương) */
+  activeElementIds: Set<string>;
+  /** Element đã completed (xanh lá) */
+  completedElementIds: Set<string>;
+  /** Element bị terminated (đỏ) */
+  terminatedElementIds: Set<string>;
+  /** Element có incident đang mở (đỏ + badge) */
+  incidentElementIds: Set<string>;
+  /** Element vừa xong trong 1.5s gần đây (flash animation) */
+  flashingElementIds: Set<string>;
+  /** Job vừa completed/failed — dùng cho Story tab */
+  recentJobs: Map<string, RealtimeJobEvent>;
+  /** Variable mới nhất — dùng cho Data tab */
+  latestVariables: Map<string, RealtimeVariableEvent>;
+  /** Incident vừa mở — dùng cho Problems tab */
+  recentIncidents: RealtimeIncidentEvent[];
+  /** Kết nối WS đang active? */
+  connected: boolean;
+  elementMeta: Map<string, ElementRealtimeMeta>;
+}
 
-/** US-013: Load & Refresh Detail */
+export interface RealtimeJobEvent {
+  jobKey: number;
+  elementId: string | null;
+  elementInstanceKey: number | null;
+  topicName: string | null;
+  workerInstanceId: string | null;
+  workerServiceId: string | null;
+  workerServiceName: string | null;
+  success: boolean;
+  errorMessage: string | null;
+  durationMs: number | null;
+  occurredAt: string;
+}
+
+export interface RealtimeVariableEvent {
+  variableName: string;
+  newValue: unknown;
+  scopeElementInstanceKey: number | null;
+  occurredAt: string;
+}
+
+export interface RealtimeIncidentEvent {
+  incidentId: string;
+  incidentType: string | null;
+  elementId: string | null;
+  elementInstanceKey: number | null;
+  message: string | null;
+  occurredAt: string;
+}
+
+export interface ElementRealtimeMeta {
+  readonly name: string | null;
+  readonly type: string | null;
+}
+
+export const initialRealtimeState: RealtimeState = {
+  activeElementIds: new Set<string>(),
+  completedElementIds: new Set<string>(),
+  terminatedElementIds: new Set<string>(),
+  incidentElementIds: new Set<string>(),
+  flashingElementIds: new Set<string>(),
+  recentJobs: new Map<string, RealtimeJobEvent>(),
+  latestVariables: new Map<string, RealtimeVariableEvent>(),
+  recentIncidents: [],
+  connected: false,
+  elementMeta: new Map<string, ElementRealtimeMeta>(),
+};
+
 export interface DetailLoadState {
   status: OperationStatus;
   detail: ProcessInstanceDetailResponse | null;
   error: ApplicationError | null;
   currentId: string | null;
-  // Ghi nhớ lựa chọn include cho Refresh Detail dùng lại
   includeVariables: boolean;
   includeActiveElements: boolean;
 }
@@ -95,21 +159,17 @@ export interface ElementHistoryState {
 // ============================================================================
 
 export interface ProcessInstanceDetailState {
-  // US-013 MỚI: 5 tab (thêm 'diagram')
   activeTab: ProcessInstanceDetailTab;
-
   load: DetailLoadState;
   summaryPolling: SummaryPollingState;
   bpmn: BpmnDiagramState;
-
   suspendResume: SuspendResumeUiState;
   terminate: TerminateUiState;
   updateVariable: UpdateVariableUiState;
   moveToken: MoveTokenUiState;
-
-  // NEW
   elementHistory: ElementHistoryState;
   selectedElementId: string | null;
+  realtime: RealtimeState;
 }
 
 // ============================================================================
@@ -117,7 +177,7 @@ export interface ProcessInstanceDetailState {
 // ============================================================================
 
 export const initialProcessInstanceDetailState: ProcessInstanceDetailState = {
-  activeTab: 'overview',
+  activeTab: 'story',
 
   load: {
     status: 'idle',
@@ -183,4 +243,6 @@ export const initialProcessInstanceDetailState: ProcessInstanceDetailState = {
     error: null,
   },
   selectedElementId: null,
+
+  realtime: initialRealtimeState,
 };

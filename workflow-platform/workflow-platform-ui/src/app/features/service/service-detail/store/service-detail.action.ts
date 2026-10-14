@@ -17,6 +17,9 @@ import {
   ServiceMetricsResponse,
   ServiceProcessPermissionResponse,
   ServiceLiveStatsResponse,
+  MetricsPreset,
+  MetricsGranularityInput,
+  ServiceMetricsRangeResponse,
 } from '../../models';
 
 export type ServiceDetailTab = 'operations' | 'topic-permissions' | 'process-permissions' | 'audit-log';
@@ -140,6 +143,28 @@ export const ServiceDetailActions = createActionGroup({
     'Unregister Service': props<{ id: string; reason: string; confirmId: string }>(),
     'Unregister Service Success': props<{ id: string }>(),
     'Unregister Service Failure': props<{ error: ApplicationError }>(),
+    // ======================================================================
+    // Service metrics — Range query (Phase 2)
+    // ======================================================================
+    'Set Metrics Range Preset': props<{
+      preset: MetricsPreset;
+      from: string;
+      to: string;
+    }>(),
+    'Set Metrics Range Custom': props<{
+      from: string;
+      to: string;
+    }>(),
+    'Set Metrics Granularity': props<{
+      granularity: MetricsGranularityInput;
+    }>(),
+    'Toggle Metrics Compare': props<{ comparePrevious: boolean }>(),
+
+    'Load Service Metrics Range': props<{ serviceId: string }>(),
+    'Load Service Metrics Range Success': props<{
+      response: ServiceMetricsRangeResponse;
+    }>(),
+    'Load Service Metrics Range Failure': props<{ error: ApplicationError }>(),
     Reset: emptyProps(),
   },
 });

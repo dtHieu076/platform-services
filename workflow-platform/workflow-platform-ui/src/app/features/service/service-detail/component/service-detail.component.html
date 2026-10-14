@@ -86,7 +86,12 @@
               [workers]="liveWorkers()"
               (hoverTopic)="onHoverLiveTopic($event)" />
 
-            <!-- 24h summary -->
+            <!-- Metrics dashboard -->
+            <app-service-metrics-dashboard
+              [metricsRange]="metricsRange()"
+              (failureBucketClick)="onFailureBucketClick($event)" />
+
+            <!-- 24h summary (legacy — sẽ xoá ở sprint sau) -->
             <app-service-summary-24h [summary]="liveStats()?.summary24h ?? null" />
 
             <!-- Existing components -->

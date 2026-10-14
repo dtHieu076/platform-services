@@ -1,26 +1,41 @@
-import { Pipe, PipeTransform, inject } from "@angular/core";
-import { LanguageService } from "../../core/i18n/language.service";
+import { Pipe, PipeTransform, inject } from '@angular/core';
+import { LanguageService } from '../../core/i18n/language.service';
 
 const VI = {
-  justNow: "vừa xong", inMoment: "trong chốc lát", ago: "trước", in: "trong",
-  min: "phút", hr: "giá»", day: "ngày", mo: "tháng", yr: "năm"
-};
-const EN = {
-  justNow: "just now", inMoment: "in a moment", ago: "ago", in: "in",
-  min: "min", hr: "h", day: "d", mo: "mo", yr: "y"
+  justNow: 'vừa xong',
+  inMoment: 'trong chốc lát',
+  ago: 'trước',
+  in: 'trong',
+  min: 'phút',
+  hr: 'giờ',
+  day: 'ngày',
+  mo: 'tháng',
+  yr: 'năm',
 };
 
-@Pipe({ name: "dateRelative", standalone: true, pure: false })
+const EN = {
+  justNow: 'just now',
+  inMoment: 'in a moment',
+  ago: 'ago',
+  in: 'in',
+  min: 'min',
+  hr: 'h',
+  day: 'd',
+  mo: 'mo',
+  yr: 'y',
+};
+
+@Pipe({ name: 'dateRelative', standalone: true, pure: false })
 export class DateRelativePipe implements PipeTransform {
   private readonly langService = inject(LanguageService);
 
   transform(value: string | Date | null | undefined): string {
-    if (!value) return "";
+    if (!value) return '';
     const date = value instanceof Date ? value : new Date(value);
-    if (isNaN(date.getTime())) return "";
+    if (isNaN(date.getTime())) return '';
 
     const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
-    const dict = this.langService.currentLang() === "en" ? EN : VI;
+    const dict = this.langService.currentLang() === 'en' ? EN : VI;
     const abs = Math.abs(diffSec);
     const past = diffSec >= 0;
 

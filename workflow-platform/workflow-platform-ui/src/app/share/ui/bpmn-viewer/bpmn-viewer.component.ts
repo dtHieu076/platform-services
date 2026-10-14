@@ -64,7 +64,7 @@ import BpmnNavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
         position: relative;
         width: 100%;
         height: 100%;
-        min-height: 400px;
+        min-height: 300px;
         background: #fafafa;
         border: 1px solid #e5e7eb;
         border-radius: 8px;
@@ -75,7 +75,7 @@ import BpmnNavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
       .bpmn-canvas {
         width: 100%;
         height: 100%;
-        min-height: 400px;
+        min-height: 300px;
         flex: 1;
       }
 
@@ -157,6 +157,63 @@ import BpmnNavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
         stroke-width: 3px !important;
         fill: #dbeafe !important;
       }
+
+      /* Node đang chạy — pulse xanh dương */
+      ::ng-deep .node-running .djs-visual > rect,
+      ::ng-deep .node-running .djs-visual > circle,
+      ::ng-deep .node-running .djs-visual > polygon {
+        stroke: #2563eb !important;
+        stroke-width: 3px !important;
+        fill: #dbeafe !important;
+        animation: node-pulse 2s ease-in-out infinite;
+      }
+
+      @keyframes node-pulse {
+        0%,
+        100% {
+          filter: drop-shadow(0 0 0 rgba(37, 99, 235, 0));
+        }
+        50% {
+          filter: drop-shadow(0 0 8px rgba(37, 99, 235, 0.6));
+        }
+      }
+
+      /* Node đã completed — xanh lá */
+      ::ng-deep .node-completed .djs-visual > rect,
+      ::ng-deep .node-completed .djs-visual > circle,
+      ::ng-deep .node-completed .djs-visual > polygon {
+        stroke: #059669 !important;
+        stroke-width: 3px !important;
+        fill: #ecfdf5 !important;
+      }
+
+      /* Node terminated — đỏ */
+      ::ng-deep .node-terminated .djs-visual > rect,
+      ::ng-deep .node-terminated .djs-visual > circle,
+      ::ng-deep .node-terminated .djs-visual > polygon {
+        stroke: #dc2626 !important;
+        stroke-width: 3px !important;
+        fill: #fef2f2 !important;
+      }
+
+      /* Flash animation 1.5s khi node vừa xong */
+      ::ng-deep .node-flash .djs-visual > rect,
+      ::ng-deep .node-flash .djs-visual > circle,
+      ::ng-deep .node-flash .djs-visual > polygon {
+        animation: node-flash 1.5s ease-out;
+      }
+
+      @keyframes node-flash {
+        0% {
+          filter: drop-shadow(0 0 12px rgba(5, 150, 105, 0.9));
+          transform: scale(1.03);
+          transform-origin: center;
+        }
+        100% {
+          filter: drop-shadow(0 0 0 rgba(5, 150, 105, 0));
+          transform: scale(1);
+        }
+      }
     `,
   ],
 })
@@ -167,6 +224,9 @@ export class BpmnViewerComponent implements OnDestroy {
   readonly activeElementIds = input<string[]>([]);
   readonly selectedElementId = input<string | null>(null);
   readonly fullscreenEnabled = input<boolean>(true);
+  readonly completedElementIds = input<string[]>([]);
+  readonly terminatedElementIds = input<string[]>([]);
+  readonly flashingElementIds = input<string[]>([]);
 
   readonly elementClick = output<string>();
   readonly elementHover = output<{ elementId: string; x: number; y: number } | null>();
@@ -178,6 +238,9 @@ export class BpmnViewerComponent implements OnDestroy {
   private eventBusRegistered = false;
   private appliedActiveIds: string[] = [];
   private appliedSelectedIds: string[] = [];
+  private appliedCompletedIds: string[] = [];
+  private appliedTerminatedIds: string[] = [];
+  private appliedFlashingIds: string[] = [];
   private isImported = false;
   protected errorMessage = '';
 
@@ -227,6 +290,26 @@ export class BpmnViewerComponent implements OnDestroy {
     effect(() => {
       this.selectedElementId();
       if (this.isImported) this.highlightSelectedNode();
+    });
+
+    // Effect: completed ids
+    effect(() => {
+      this.completedElementIds();
+      if (this.isImported)
+        this.applyMarkers('completed', this.completedElementIds(), this.appliedCompletedIds, 'node-completed');
+    });
+
+    // Effect: terminated ids
+    effect(() => {
+      this.terminatedElementIds();
+      if (this.isImported)
+        this.applyMarkers('terminated', this.terminatedElementIds(), this.appliedTerminatedIds, 'node-terminated');
+    });
+
+    // Effect: flashing ids
+    effect(() => {
+      this.flashingElementIds();
+      if (this.isImported) this.applyMarkers('flash', this.flashingElementIds(), this.appliedFlashingIds, 'node-flash');
     });
 
     // Fullscreen support detection + listener
@@ -335,6 +418,10 @@ export class BpmnViewerComponent implements OnDestroy {
   }
 
   private highlightActiveNodes(): void {
+    this.applyMarkers('active', this.activeElementIds(), this.appliedActiveIds, 'node-running');
+  }
+  //  Helper generic để apply/remove marker theo list
+  private applyMarkers(_kind: string, next: string[], applied: string[], cssClass: string): void {
     if (!this.viewer) return;
     let canvas: any;
     try {
@@ -343,23 +430,21 @@ export class BpmnViewerComponent implements OnDestroy {
       return;
     }
 
-    const ids = this.activeElementIds() || [];
-
-    this.appliedActiveIds.forEach((id) => {
+    // Remove old
+    applied.forEach((id) => {
       try {
-        canvas.removeMarker(id, 'highlight-active');
+        canvas.removeMarker(id, cssClass);
       } catch {}
     });
-    this.appliedActiveIds = [];
+    applied.length = 0;
 
-    ids.forEach((id) => {
+    // Add new
+    (next ?? []).forEach((id) => {
       if (!id) return;
       try {
-        canvas.addMarker(id, 'highlight-active');
-        this.appliedActiveIds.push(id);
-      } catch (e) {
-        console.warn(`Không thể highlight active element "${id}"`, e);
-      }
+        canvas.addMarker(id, cssClass);
+        applied.push(id);
+      } catch {}
     });
   }
 

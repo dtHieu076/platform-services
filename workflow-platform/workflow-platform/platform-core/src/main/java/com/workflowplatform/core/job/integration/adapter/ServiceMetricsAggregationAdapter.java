@@ -44,6 +44,29 @@ public class ServiceMetricsAggregationAdapter implements ServiceMetricsAggregati
     return result;
   }
 
+  @Override
+  public ServiceMetricsAggregation aggregateForService(UUID serviceId, Instant from, Instant to) {
+    if (serviceId == null || from == null || to == null || !from.isBefore(to)) {
+      return null;
+    }
+
+    List<Object[]> rows = jobs.aggregateServiceMetricsForService(serviceId, from, to);
+    if (rows.isEmpty()) return null;
+
+    Object[] row = rows.get(0);
+    if (row == null || row.length < 8) return null;
+
+    return new ServiceMetricsAggregation(
+        serviceId,
+        ((Number) row[0]).longValue(),
+        ((Number) row[1]).longValue(),
+        ((Number) row[2]).longValue(),
+        toInteger(row[3]),
+        toInteger(row[4]),
+        toInteger(row[5]),
+        toInteger(row[6]));
+  }
+
   private Integer toInteger(Object value) {
     if (value == null) return null;
     if (value instanceof Number n) return n.intValue();

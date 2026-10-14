@@ -190,7 +190,8 @@ public final class ProcessInstanceMapper {
         variable.getVariableName(),
         variable.getValue(),
         variable.getScopeElementInstanceKey(),
-        variable.getUpdatedAt());
+        variable.getUpdatedAt(),
+        categorize(variable.getVariableName()));
   }
 
   public static TimelineEventResponse toTimelineEventResponse(
@@ -255,9 +256,11 @@ public final class ProcessInstanceMapper {
     return new RelatedJobResponse(
         job.getId(),
         job.getZeebeJobKey(),
+        job.getTopicName(),
         job.getStatus(),
         job.getWorkerInstanceId(),
         job.getRetryCount(),
+        job.getRetryRemaining(),
         job.getProcessingDurationMs(),
         job.getErrorMessage());
   }
@@ -302,9 +305,12 @@ public final class ProcessInstanceMapper {
       ProcessInstanceElementEntity element,
       JobEntity relatedJob,
       String assigneeServiceName,
+      Map<String, Object> inputVariables,
       Map<String, Object> outputVariables,
       List<UUID> relatedIncidentIds,
-      Long durationMs) {
+      Long durationMs,
+      UUID workerServiceId,
+      String workerVersion) {
 
     if (element == null) {
       return null;
@@ -320,10 +326,12 @@ public final class ProcessInstanceMapper {
         assigneeServiceName,
         relatedJob == null ? null : relatedJob.getWorkerInstanceId(),
         durationMs,
-        null,
+        inputVariables,
         outputVariables,
         toRelatedJobResponse(relatedJob),
-        relatedIncidentIds);
+        relatedIncidentIds,
+        workerServiceId,
+        workerVersion);
   }
 
   public static VariableHistoryResponse toVariableHistory(
@@ -335,11 +343,29 @@ public final class ProcessInstanceMapper {
     return new VariableHistoryResponse(
         variable.getVariableName(),
         null,
-        variable.getValue(),
+        unwrapZeebeValue(variable.getValue()),
         null,
         null,
         variable.getUpdatedAt(),
         variable.getScopeElementInstanceKey(),
         sourceElementId);
+  }
+
+  private static Object unwrapZeebeValue(Object value) {
+    if (value instanceof Map<?, ?> map && map.size() == 1 && map.containsKey("value")) {
+      return map.get("value");
+    }
+    return value;
+  }
+
+  private static final java.util.regex.Pattern SENSITIVE_PATTERN =
+      java.util.regex.Pattern.compile(
+          "(?i).*(password|token|secret|ssn|credit|auth|api[_-]?key).*");
+
+  private static String categorize(String variableName) {
+    if (variableName == null) return "business";
+    if (variableName.startsWith("_")) return "technical";
+    if (SENSITIVE_PATTERN.matcher(variableName).matches()) return "sensitive";
+    return "business";
   }
 }

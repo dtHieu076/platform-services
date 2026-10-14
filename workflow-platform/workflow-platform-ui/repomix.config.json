@@ -1,0 +1,72 @@
+{
+  "$schema": "https://repomix.com/schemas/latest/schema.json",
+
+  "output": {
+    "filePath": "service.txt",
+    "style": "xml",
+    "fileSummary": true,
+    "directoryStructure": true,
+    "files": true,
+    "removeComments": false,
+    "removeEmptyLines": false,
+    "showLineNumbers": false,
+    "copyToClipboard": false,
+    "topFilesLength": 10
+  },
+
+  "include": [
+    "src/app/core/**/*.ts",
+    "src/app/share/**/*.ts",
+
+    "src/app/features/service/**/*.ts",
+    "src/app/features/service/**/*.html",
+    "src/app/features/service/**/*.scss",
+    "src/app/features/service/**/*.json",
+    "src/app/features/service/**/*.md",
+
+    "src/assets/**/*.json",
+    "src/main.ts",
+    "src/index.html",
+    "src/styles.scss",
+
+    "angular.json",
+    "package.json",
+    "tsconfig.json",
+    "tsconfig.app.json",
+    "tsconfig.spec.json",
+    "DESIGN_SYSTEM.md",
+    "proxy.conf.json"
+  ],
+
+  "ignore": {
+    "useGitignore": true,
+    "useDefaultPatterns": true,
+    "customPatterns": [
+      "**/*.css",
+      "**/*.map",
+      "**/*.spec.ts",
+      "**/*.d.ts",
+
+      "public/**",
+      "dist/**",
+      "node_modules/**",
+      ".angular/**",
+      ".vscode/**",
+      ".history/**",
+      "coverage/**",
+      "logs/**",
+      "playwright-report/**",
+      "test-results/**",
+      "__screenshots__/**",
+
+      "tests/**",
+      "refactor-api.js",
+      "playwright.config.ts",
+      "tsconfig.e2e.json"
+    ]
+  },
+
+  "security": {
+    "enableSecurityCheck": true
+  }
+}

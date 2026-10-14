@@ -27,6 +27,8 @@ import {
   ServiceMetricsResponse,
   ServiceProcessPermissionResponse,
   ServiceLiveStatsResponse,
+  MetricsGranularityInput,
+  ServiceMetricsRangeResponse,
 } from '../models';
 
 @Injectable({ providedIn: 'root' })
@@ -214,6 +216,26 @@ export class IntegrationService {
     return this.http.getJson<ApiResponse<ServiceLiveStatsResponse>>(
       `${this.root}/${encodeURIComponent(id)}/live-stats`,
       this.options(environment),
+    );
+  }
+  integrationGetServiceMetricsRange(
+    environment: string,
+    id: string,
+    params: {
+      from: string;
+      to: string;
+      granularity?: MetricsGranularityInput;
+      comparePrevious?: boolean;
+    },
+  ) {
+    return this.http.getJson<ApiResponse<ServiceMetricsRangeResponse>>(
+      `${this.root}/${encodeURIComponent(id)}/metrics/range`,
+      this.options(environment, {
+        from: params.from,
+        to: params.to,
+        granularity: params.granularity && params.granularity !== 'auto' ? params.granularity : undefined,
+        comparePrevious: typeof params.comparePrevious === 'boolean' ? params.comparePrevious : undefined,
+      }),
     );
   }
 }

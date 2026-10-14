@@ -9,6 +9,8 @@ public interface ServiceMetricsAggregationPort {
 
   List<ServiceMetricsAggregation> aggregateByService(Instant from, Instant to);
 
+  ServiceMetricsAggregation aggregateForService(UUID serviceId, Instant from, Instant to);
+
   record ServiceMetricsAggregation(
       UUID serviceId,
       long totalJobs,

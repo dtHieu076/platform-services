@@ -2,12 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { CommonModule } from '@angular/common';
 import { ServiceResponse } from '../../../models';
 import { DateRelativePipe } from '../../../../../share/pipes/date-relative.pipe';
-import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-service-hero',
   standalone: true,
-  imports: [CommonModule, RouterLink, DateRelativePipe],
+  imports: [CommonModule, DateRelativePipe],
   templateUrl: './service-hero.component.html',
   styleUrl: './service-hero.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,0 +1,275 @@
+<div class="endpoint-list-page">
+  <!-- ============================================================ -->
+  <!-- Page header                                                  -->
+  <!-- ============================================================ -->
+  <header class="page-header">
+    <div class="page-header__text">
+      <h1>Inbound Webhooks</h1>
+      <p>Cấu hình điểm nhận webhook từ bên thứ 3 (PayOS, Stripe, ...) để tự động trigger workflow.</p>
+    </div>
+
+    <div class="page-header__actions">
+      <button type="button" class="btn btn--secondary" [disabled]="status() === 'loading'" (click)="onRefresh()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M4 4v6h6M20 20v-6h-6M4 20l16-16" />
+        </svg>
+        <span>Làm mới</span>
+      </button>
+
+      <button type="button" class="btn btn--primary" (click)="onCreate()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+        <span>Tạo Endpoint mới</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ============================================================ -->
+  <!-- Filters                                                      -->
+  <!-- ============================================================ -->
+  <div class="filter-card">
+    <div class="filter-grid">
+      <div class="filter-field filter-field--wide">
+        <label class="field-label">Tìm kiếm</label>
+        <div class="input-with-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="field-icon">
+            <circle cx="11" cy="11" r="8" />
+            <path d="M21 21l-4.35-4.35" />
+          </svg>
+          <input
+            type="text"
+            class="form-control"
+            placeholder="Tìm theo tên endpoint..."
+            [ngModel]="searchTerm()"
+            (input)="onSearchInput($event)" />
+        </div>
+      </div>
+
+      <div class="filter-field">
+        <label class="field-label">Provider</label>
+        <select class="form-control" [ngModel]="providerFilter()" (ngModelChange)="onProviderChange($event)">
+          <option value="">Tất cả provider</option>
+          <option value="payos">PayOS</option>
+          <option value="stripe">Stripe</option>
+          <option value="generic">Generic</option>
+        </select>
+      </div>
+
+      <div class="filter-field">
+        <label class="field-label">Trạng thái</label>
+        <select class="form-control" [ngModel]="enabledFilter()" (ngModelChange)="onEnabledChange($event)">
+          <option value="all">Tất cả</option>
+          <option value="enabled">Đang bật</option>
+          <option value="disabled">Đã tắt</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="filter-actions">
+      <button type="button" class="btn btn--ghost btn--sm" (click)="onClearFilters()">Xóa bộ lọc</button>
+    </div>
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- Loading                                                      -->
+  <!-- ============================================================ -->
+  @if (status() === 'loading' && items().length === 0) {
+    <div class="loading-state">
+      <div class="spinner"></div>
+      <p>Đang tải danh sách webhook endpoints...</p>
+    </div>
+  }
+
+  <!-- ============================================================ -->
+  <!-- Error                                                        -->
+  <!-- ============================================================ -->
+  @if (status() === 'failed') {
+    <div class="error-banner">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 9v2m0 4h.01M4.93 4.93l14.14 14.14" />
+      </svg>
+      <div>
+        <strong>Không tải được danh sách</strong>
+        <p>{{ error()?.message || 'Vui lòng thử lại.' }}</p>
+      </div>
+      <button type="button" class="btn btn--secondary btn--sm" (click)="onRefresh()">Thử lại</button>
+    </div>
+  }
+
+  <!-- ============================================================ -->
+  <!-- Empty                                                        -->
+  <!-- ============================================================ -->
+  @if (status() === 'succeeded' && items().length === 0) {
+    <div class="empty-state">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71" />
+        <path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" />
+      </svg>
+      <h3>Chưa có webhook endpoint nào</h3>
+      <p>Tạo endpoint đầu tiên để bắt đầu nhận webhook từ bên thứ 3.</p>
+      <button type="button" class="btn btn--primary" (click)="onCreate()">Tạo Endpoint mới</button>
+    </div>
+  }
+
+  <!-- ============================================================ -->
+  <!-- Data table                                                   -->
+  <!-- ============================================================ -->
+  @if (items().length > 0) {
+    <div class="table-card">
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Tên Endpoint</th>
+              <th>Provider</th>
+              <th>Action</th>
+              <th>Trạng thái</th>
+              <th>Cập nhật</th>
+              <th class="text-right">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (endpoint of items(); track endpoint.id) {
+              <tr>
+                <td>
+                  <div class="endpoint-name-cell">
+                    <a [routerLink]="['/inbound-webhooks', endpoint.id]" class="endpoint-name-link">
+                      {{ endpoint.name }}
+                    </a>
+                    @if (endpoint.description) {
+                      <span class="endpoint-description">{{ endpoint.description }}</span>
+                    }
+                  </div>
+                </td>
+
+                <td>
+                  <span [class]="getProviderBadgeClass(endpoint.provider)">
+                    {{ getProviderLabel(endpoint.provider) }}
+                  </span>
+                </td>
+
+                <td>
+                  <span class="action-label">{{ getActionLabel(endpoint.actionType) }}</span>
+                  @if (endpoint.targetProcessKey) {
+                    <code class="target-code">{{ endpoint.targetProcessKey }}</code>
+                  }
+                  @if (endpoint.targetMessageName) {
+                    <code class="target-code">{{ endpoint.targetMessageName }}</code>
+                  }
+                  @if (endpoint.targetSignalName) {
+                    <code class="target-code">{{ endpoint.targetSignalName }}</code>
+                  }
+                </td>
+
+                <td>
+                  <span
+                    class="status-badge"
+                    [class.status-badge--enabled]="endpoint.enabled"
+                    [class.status-badge--disabled]="!endpoint.enabled">
+                    {{ endpoint.enabled ? 'Đang bật' : 'Đã tắt' }}
+                  </span>
+                </td>
+
+                <td>
+                  <span class="text-muted">{{ endpoint.updatedAt | dateRelative }}</span>
+                </td>
+
+                <td class="text-right">
+                  <div class="row-actions">
+                    @if (!endpoint.enabled) {
+                      <button
+                        type="button"
+                        class="row-action row-action--success"
+                        [disabled]="actionLoading(endpoint.id)"
+                        (click)="onEnable(endpoint)">
+                        Bật
+                      </button>
+                    } @else {
+                      <button
+                        type="button"
+                        class="row-action"
+                        [disabled]="actionLoading(endpoint.id)"
+                        (click)="onDisable(endpoint)">
+                        Tắt
+                      </button>
+                    }
+                    <button
+                      type="button"
+                      class="row-action row-action--danger"
+                      [disabled]="actionLoading(endpoint.id)"
+                      (click)="onDelete(endpoint)">
+                      Xóa
+                    </button>
+
+                    <button
+                      type="button"
+                      class="row-action"
+                      [disabled]="actionLoading(endpoint.id)"
+                      (click)="onRotateSecret(endpoint)">
+                      Rotate Key
+                    </button>
+                    <a
+                      [routerLink]="['/inbound-webhooks', endpoint.id]"
+                      class="row-action row-action--icon"
+                      title="Xem chi tiết"
+                      aria-label="Xem chi tiết endpoint">
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                        <circle cx="12" cy="12" r="3"></circle>
+                      </svg>
+                    </a>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination -->
+      @if (pagination(); as p) {
+        <div class="pagination-footer">
+          <div class="pagination-info">
+            Trang {{ p.page ?? 1 }} / {{ p.totalPages ?? 1 }} · Tổng {{ p.totalItems ?? items().length }} endpoint
+          </div>
+
+          <div class="pagination-actions">
+            <select
+              class="form-control form-control--sm"
+              [ngModel]="filter()?.pageSize ?? 20"
+              (ngModelChange)="onPageSizeChange($event)">
+              <option [ngValue]="10">10 / trang</option>
+              <option [ngValue]="20">20 / trang</option>
+              <option [ngValue]="50">50 / trang</option>
+              <option [ngValue]="100">100 / trang</option>
+            </select>
+
+            <button
+              type="button"
+              class="btn btn--secondary btn--sm"
+              [disabled]="(p.page ?? 1) <= 1"
+              (click)="onPageChange((p.page ?? 1) - 1)">
+              ← Trước
+            </button>
+
+            <button
+              type="button"
+              class="btn btn--secondary btn--sm"
+              [disabled]="(p.page ?? 1) >= (p.totalPages ?? 1)"
+              (click)="onPageChange((p.page ?? 1) + 1)">
+              Sau →
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  }
+</div>

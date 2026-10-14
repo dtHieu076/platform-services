@@ -1,0 +1,50 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>WorkflowPlatform.Sdk</RootNamespace>
+    <AssemblyName>WorkflowPlatform.Sdk</AssemblyName>
+    <PackageId>WorkflowPlatform.Sdk.DotNet</PackageId>
+    <Description>.NET SDK for Workflow Platform — async-first, source-generator based.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="8.0.0" />
+  </ItemGroup>
+
+  <!-- Reference generator như analyzer. PrivateAssets=all để không leak ra ngoài. -->
+  <ItemGroup>
+    <ProjectReference Include="..\WorkflowPlatform.Sdk.Generators\WorkflowPlatform.Sdk.Generators.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false"
+                      PrivateAssets="all" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+    <PackageOutputPath>$(MSBuildThisFileDirectory)..\..\artifacts</PackageOutputPath>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <RepositoryType>git</RepositoryType>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  </PropertyGroup>
+
+  <!-- Nhúng generator DLL vào NuGet dưới analyzers/dotnet/cs/.
+       Đường dẫn trỏ tới output của project Generators. -->
+  <ItemGroup>
+    <None Include="..\WorkflowPlatform.Sdk.Generators\bin\$(Configuration)\netstandard2.0\WorkflowPlatform.Sdk.Generators.dll"
+          Pack="true"
+          PackagePath="analyzers/dotnet/cs"
+          Visible="false"
+          Condition="Exists('..\WorkflowPlatform.Sdk.Generators\bin\$(Configuration)\netstandard2.0\WorkflowPlatform.Sdk.Generators.dll')" />
+  </ItemGroup>
+
+</Project>

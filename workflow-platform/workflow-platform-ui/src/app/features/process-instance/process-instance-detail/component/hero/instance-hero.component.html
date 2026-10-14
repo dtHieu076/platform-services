@@ -1,0 +1,135 @@
+<header class="hero">
+  <!-- ============ ROW 1: Title + Actions ============ -->
+  <div class="hero__row">
+    <div class="hero__main">
+      <div class="hero__title-row">
+        <h1 class="hero__title">
+          {{ detail().processName || detail().processKey }}
+        </h1>
+        <span class="status-pill" [class]="'status-pill--' + statusVariant()">
+          <span class="status-pill__dot"></span>
+          {{ statusLabel() }}
+        </span>
+      </div>
+
+      <p class="hero__subtitle">
+        <code class="hero__key">{{ detail().processKey }}</code>
+        @if (detail().businessKey) {
+          <span class="hero__sep">·</span>
+          <span>
+            Business Key:
+            <strong>{{ detail().businessKey }}</strong>
+          </span>
+        }
+      </p>
+    </div>
+
+    <div class="hero__actions">
+      <button type="button" class="btn btn--secondary" (click)="refresh.emit()" [disabled]="actionBusy()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
+          <path d="M4 4v6h6M20 20v-6h-6M4 20l16-16" />
+        </svg>
+        Làm mới
+      </button>
+
+      <a [routerLink]="['/process-instances', detail().id, 'history']" class="btn btn--secondary">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
+          <path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        Lịch sử đầy đủ
+      </a>
+
+      @if (canSuspend()) {
+        <button type="button" class="btn btn--secondary" (click)="suspend.emit()" [disabled]="actionBusy()">
+          Tạm dừng
+        </button>
+      }
+      @if (canResume()) {
+        <button type="button" class="btn btn--primary" (click)="resume.emit()" [disabled]="actionBusy()">
+          Tiếp tục
+        </button>
+      }
+      @if (canOverride()) {
+        <button type="button" class="btn btn--secondary" (click)="openVariableModal.emit()" [disabled]="actionBusy()">
+          Sửa biến
+        </button>
+      }
+      @if (canTerminate()) {
+        <button type="button" class="btn btn--danger" (click)="terminate.emit()" [disabled]="actionBusy()">
+          Hủy instance
+        </button>
+      }
+    </div>
+  </div>
+
+  <!-- ============ ROW 2: Meta chips ============ -->
+  <div class="hero__meta">
+    <span class="meta-chip">
+      <span class="meta-chip__label">Đã chạy:</span>
+      <span class="meta-chip__value">{{ elapsedLabel() }}</span>
+    </span>
+    @if (detail().startedByName || detail().startedByType) {
+      <span class="meta-chip">
+        <span class="meta-chip__label">Bởi:</span>
+        <span class="meta-chip__value">{{ detail().startedByName || detail().startedByType }}</span>
+      </span>
+    }
+    @if (detail().startTime) {
+      <span class="meta-chip">
+        <span class="meta-chip__label">Bắt đầu:</span>
+        <span class="meta-chip__value">{{ detail().startTime | dateRelative }}</span>
+      </span>
+    }
+  </div>
+
+  <!-- ============ ROW 3: Progress (full width) ============ -->
+  @if (totalCount() > 0) {
+    <div class="progress-block">
+      <div class="progress-block__header">
+        <span class="progress-block__label">
+          <strong>{{ completedCount() }}</strong>
+          / {{ totalCount() }} bước hoàn thành
+        </span>
+        @if (runningStep(); as running) {
+          <span class="progress-block__running">
+            Đang xử lý:
+            <strong>{{ running.elementName }}</strong>
+          </span>
+        }
+      </div>
+
+      <div
+        class="stepper"
+        [class.stepper--complete]="totalCount() > 0 && completedCount() === totalCount()"
+        role="progressbar"
+        [attr.aria-valuenow]="completedCount()"
+        [attr.aria-valuemin]="0"
+        [attr.aria-valuemax]="totalCount()">
+        @for (step of steps(); track step.elementId; let i = $index) {
+          <button
+            type="button"
+            class="stepper__node"
+            [class.stepper__node--completed]="step.state === 'completed'"
+            [class.stepper__node--running]="step.state === 'running'"
+            [class.stepper__node--terminated]="step.state === 'terminated'"
+            [title]="step.elementName"
+            (click)="onStepClick(step.elementId)">
+            <span class="stepper__dot"></span>
+            <span class="stepper__label">{{ step.elementName }}</span>
+          </button>
+          @if (i < steps().length - 1) {
+            <span class="stepper__connector" [class.stepper__connector--filled]="step.state === 'completed'"></span>
+          }
+        }
+      </div>
+    </div>
+  }
+
+  <!-- ============ ROW 4: Terminate reason (nếu có) ============ -->
+  @if (detail().terminateReason) {
+    <div class="hero__terminate-reason">
+      <strong>Lý do hủy:</strong>
+      {{ detail().terminateReason }}
+    </div>
+  }
+</header>

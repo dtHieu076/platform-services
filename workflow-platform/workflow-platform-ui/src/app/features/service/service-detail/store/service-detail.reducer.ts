@@ -2,6 +2,7 @@ import { createFeatureSelector } from '@ngrx/store';
 import { createReducer, on } from '@ngrx/store';
 import { ServiceDetailState, initialServiceDetailState } from '../types/service-detail.state';
 import { ServiceDetailActions } from './service-detail.action';
+import { resolveRangeForPreset } from '../utils/metrics-range.util';
 
 export const serviceDetailReducer = createReducer(
   initialServiceDetailState,
@@ -397,6 +398,96 @@ export const serviceDetailReducer = createReducer(
     liveStats: { ...state.liveStats, highlightedTopic: topicName },
   })),
   on(ServiceDetailActions.reset, () => ({ ...initialServiceDetailState })),
+  // ==========================================================================
+  // Service metrics — Range query (Phase 2)
+  // ==========================================================================
+  on(ServiceDetailActions.setMetricsRangePreset, (state, { preset, from, to }): ServiceDetailState => ({
+    ...state,
+    metricsRange: {
+      ...state.metricsRange,
+      filter: {
+        ...state.metricsRange.filter,
+        preset,
+        from,
+        to,
+      },
+    },
+  })),
+
+  on(ServiceDetailActions.setMetricsRangeCustom, (state, { from, to }): ServiceDetailState => ({
+    ...state,
+    metricsRange: {
+      ...state.metricsRange,
+      filter: {
+        ...state.metricsRange.filter,
+        preset: 'custom',
+        from,
+        to,
+      },
+    },
+  })),
+
+  on(ServiceDetailActions.setMetricsGranularity, (state, { granularity }): ServiceDetailState => ({
+    ...state,
+    metricsRange: {
+      ...state.metricsRange,
+      filter: {
+        ...state.metricsRange.filter,
+        granularity,
+      },
+    },
+  })),
+
+  on(ServiceDetailActions.toggleMetricsCompare, (state, { comparePrevious }): ServiceDetailState => ({
+    ...state,
+    metricsRange: {
+      ...state.metricsRange,
+      filter: {
+        ...state.metricsRange.filter,
+        comparePrevious,
+      },
+    },
+  })),
+
+  on(ServiceDetailActions.loadServiceMetricsRange, (state): ServiceDetailState => {
+    // Nếu filter chưa có from/to (khởi tạo lần đầu) → fill từ preset.
+    const filter = state.metricsRange.filter;
+    const needsResolve = !filter.from || !filter.to;
+    const resolved = needsResolve ? resolveRangeForPreset(filter.preset) : { from: filter.from, to: filter.to };
+
+    return {
+      ...state,
+      metricsRange: {
+        ...state.metricsRange,
+        filter: {
+          ...filter,
+          from: resolved.from,
+          to: resolved.to,
+        },
+        status: 'loading',
+        error: null,
+      },
+    };
+  }),
+
+  on(ServiceDetailActions.loadServiceMetricsRangeSuccess, (state, { response }): ServiceDetailState => ({
+    ...state,
+    metricsRange: {
+      ...state.metricsRange,
+      status: 'succeeded',
+      data: response,
+      error: null,
+    },
+  })),
+
+  on(ServiceDetailActions.loadServiceMetricsRangeFailure, (state, { error }): ServiceDetailState => ({
+    ...state,
+    metricsRange: {
+      ...state.metricsRange,
+      status: 'failed',
+      error,
+    },
+  })),
 );
 
 export const selectServiceDetailState = createFeatureSelector<ServiceDetailState>('serviceDetail');

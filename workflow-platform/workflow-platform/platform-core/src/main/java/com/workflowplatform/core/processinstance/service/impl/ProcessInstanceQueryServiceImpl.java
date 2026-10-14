@@ -41,7 +41,10 @@ import com.workflowplatform.core.processinstance.service.ProcessInstanceQuerySer
 import com.workflowplatform.core.shared.error.BusinessException;
 import com.workflowplatform.core.shared.error.ErrorCode;
 import com.workflowplatform.core.shared.security.ActorPrincipal;
+import com.workflowplatform.core.worker.entity.Worker;
+import com.workflowplatform.core.worker.repository.WorkerRepository;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -81,6 +84,8 @@ public class ProcessInstanceQueryServiceImpl implements ProcessInstanceQueryServ
   private final IncidentQueryAdapter incidents;
   private final ProcessDefinitionBpmnAdapter bpmn;
   private final BpmnTargetElementParserAdapter targetParser;
+
+  private final WorkerRepository workerRegistry;
 
   // ============================================================
   // 1. LIST
@@ -249,39 +254,102 @@ public class ProcessInstanceQueryServiceImpl implements ProcessInstanceQueryServ
             .collect(Collectors.toSet());
 
     Map<Long, JobEntity> jobByElementKey = loadJobsByElementKey(instance.getId());
-    Map<Long, List<ProcessInstanceVariableEntity>> variablesByScope =
-        loadVariablesByScope(instance.getId(), elementKeys);
+
+    List<ProcessInstanceVariableEntity> allVariables =
+        variables.findByProcessInstanceId(instance.getId());
+    Long rootScopeKey = instance.getZeebeProcessInstanceKey();
+
+    // Output = variables scope vào từng element cụ thể (loại root scope ra).
+    Map<Long, List<ProcessInstanceVariableEntity>> varsByScope =
+        allVariables.stream()
+            .filter(v -> v.getScopeElementInstanceKey() != null)
+            .filter(v -> !v.getScopeElementInstanceKey().equals(rootScopeKey))
+            .collect(
+                Collectors.groupingBy(
+                    ProcessInstanceVariableEntity::getScopeElementInstanceKey,
+                    LinkedHashMap::new,
+                    Collectors.toList()));
+
+    // Input = root-scope variables (scope = null HOẶC scope = process instance key).
+    List<ProcessInstanceVariableEntity> rootVariables =
+        allVariables.stream()
+            .filter(
+                v ->
+                    v.getScopeElementInstanceKey() == null
+                        || v.getScopeElementInstanceKey().equals(rootScopeKey))
+            .toList();
+
     Map<Long, List<IncidentEntity>> incidentsByElement =
         loadIncidentsByElement(instance.getId(), elementKeys);
 
+    Set<String> workerInstanceIds =
+        jobByElementKey.values().stream()
+            .map(JobEntity::getWorkerInstanceId)
+            .filter(Objects::nonNull)
+            .filter(id -> !id.isBlank())
+            .collect(Collectors.toSet());
+
+    Map<String, String> workerVersionById =
+        workerInstanceIds.isEmpty()
+            ? Map.of()
+            : workerRegistry.findActiveWorkers().stream()
+                .filter(w -> workerInstanceIds.contains(w.workerId()))
+                .collect(
+                    Collectors.toMap(
+                        Worker::workerId, w -> extractWorkerVersion(w.metadata()), (a, b) -> a));
+
     List<ElementHistoryResponse> elementHistory = new ArrayList<>(elementEntities.size());
+
     for (ProcessInstanceElementEntity e : elementEntities) {
       Long key = e.getElementInstanceKey();
       JobEntity relatedJob = jobByElementKey.get(key);
-      Map<String, Object> outputVars =
-          collectOutputVariables(variablesByScope.getOrDefault(key, List.of()));
+      Instant activatedAt = e.getActivatedAt();
+      Instant completedAt = e.getCompletedAt();
+
+      // Input: root-scope vars có updatedAt TRƯỚC khi element activate.
+      Map<String, Object> inputVars = collectInputVariables(rootVariables, activatedAt);
+
+      // Output primary: vars scoped rõ ràng vào element này (nếu BPMN có ioMapping).
+      Map<String, Object> scopedOutput =
+          collectOutputVariables(varsByScope.getOrDefault(key, List.of()));
+
+      Map<String, Object> timeWindowOutput =
+          collectOutputVariablesInWindow(rootVariables, activatedAt, completedAt);
+
+      // Scoped output ưu tiên (nếu có) vì chính xác hơn.
+      Map<String, Object> outputVars = new LinkedHashMap<>();
+      outputVars.putAll(timeWindowOutput);
+      outputVars.putAll(scopedOutput);
+
       List<IncidentEntity> relatedIncidents = incidentsByElement.getOrDefault(key, List.of());
       List<UUID> relatedIncidentIds = relatedIncidents.stream().map(IncidentEntity::getId).toList();
       Long durationMs = computeDurationMs(e);
       String assigneeServiceName = relatedJob == null ? null : relatedJob.getLockedByServiceName();
+      UUID workerServiceId = relatedJob == null ? null : relatedJob.getLockedByServiceId();
+      String workerInstanceId = relatedJob == null ? null : relatedJob.getWorkerInstanceId();
+      String workerVersion =
+          workerInstanceId == null ? null : workerVersionById.get(workerInstanceId);
 
       elementHistory.add(
           ProcessInstanceMapper.toElementHistory(
-              e, relatedJob, assigneeServiceName, outputVars, relatedIncidentIds, durationMs));
+              e,
+              relatedJob,
+              assigneeServiceName,
+              inputVars,
+              outputVars,
+              relatedIncidentIds,
+              durationMs,
+              workerServiceId,
+              workerVersion));
     }
 
     List<VariableHistoryResponse> variableHistory =
-        elementKeys.isEmpty()
-            ? List.of()
-            : variables
-                .findByProcessInstanceIdAndScopeElementInstanceKeyIn(instance.getId(), elementKeys)
-                .stream()
-                .map(
-                    v ->
-                        ProcessInstanceMapper.toVariableHistory(
-                            v,
-                            findSourceElementId(v.getScopeElementInstanceKey(), elementEntities)))
-                .toList();
+        allVariables.stream()
+            .map(
+                v ->
+                    ProcessInstanceMapper.toVariableHistory(
+                        v, findSourceElementId(v.getScopeElementInstanceKey(), elementEntities)))
+            .toList();
 
     List<IncidentHistoryResponse> incidentHistory =
         elementKeys.isEmpty()
@@ -485,20 +553,45 @@ public class ProcessInstanceQueryServiceImpl implements ProcessInstanceQueryServ
         .collect(Collectors.toMap(JobEntity::getElementInstanceKey, j -> j, (a, b) -> a));
   }
 
-  private Map<Long, List<ProcessInstanceVariableEntity>> loadVariablesByScope(
-      UUID instanceId, Set<Long> elementKeys) {
+  /**
+   * Input variables = root-scope vars (scope = null) đã tồn tại trước thời điểm element bắt đầu.
+   * Không thể tái tạo snapshot historical đầy đủ vì bảng process_instance_variables chỉ lưu giá trị
+   * hiện tại; đây là best-effort.
+   */
+  private Map<String, Object> collectInputVariables(
+      List<ProcessInstanceVariableEntity> rootVariables, Instant before) {
 
-    if (elementKeys.isEmpty()) {
+    if (rootVariables.isEmpty() || before == null) {
       return Map.of();
     }
-    return variables
-        .findByProcessInstanceIdAndScopeElementInstanceKeyIn(instanceId, elementKeys)
-        .stream()
-        .collect(
-            Collectors.groupingBy(
-                ProcessInstanceVariableEntity::getScopeElementInstanceKey,
-                LinkedHashMap::new,
-                Collectors.toList()));
+
+    Map<String, Object> result = new LinkedHashMap<>();
+    for (ProcessInstanceVariableEntity v : rootVariables) {
+      if (v.getUpdatedAt() != null && !v.getUpdatedAt().isAfter(before)) {
+        result.put(v.getVariableName(), unwrapZeebeValue(v.getValue()));
+      }
+    }
+    return result;
+  }
+
+  private Map<String, Object> collectOutputVariablesInWindow(
+      List<ProcessInstanceVariableEntity> rootVariables, Instant activatedAt, Instant completedAt) {
+
+    if (rootVariables.isEmpty() || activatedAt == null) {
+      return Map.of();
+    }
+
+    Instant upperBound = completedAt != null ? completedAt : Instant.now();
+
+    Map<String, Object> result = new LinkedHashMap<>();
+    for (ProcessInstanceVariableEntity v : rootVariables) {
+      Instant updatedAt = v.getUpdatedAt();
+      if (updatedAt == null) continue;
+      if (updatedAt.isBefore(activatedAt)) continue;
+      if (updatedAt.isAfter(upperBound)) continue;
+      result.put(v.getVariableName(), unwrapZeebeValue(v.getValue()));
+    }
+    return result;
   }
 
   private Map<Long, List<IncidentEntity>> loadIncidentsByElement(
@@ -516,7 +609,6 @@ public class ProcessInstanceQueryServiceImpl implements ProcessInstanceQueryServ
   }
 
   private Map<String, Object> collectOutputVariables(List<ProcessInstanceVariableEntity> vars) {
-
     if (vars.isEmpty()) {
       return Map.of();
     }
@@ -524,7 +616,7 @@ public class ProcessInstanceQueryServiceImpl implements ProcessInstanceQueryServ
         .collect(
             Collectors.toMap(
                 ProcessInstanceVariableEntity::getVariableName,
-                v -> v.getValue() == null ? Map.of() : v.getValue(),
+                v -> unwrapZeebeValue(v.getValue()),
                 (a, b) -> b,
                 LinkedHashMap::new));
   }
@@ -547,5 +639,29 @@ public class ProcessInstanceQueryServiceImpl implements ProcessInstanceQueryServ
         .map(ProcessInstanceElementEntity::getElementId)
         .findFirst()
         .orElse(null);
+  }
+
+  // Trả null nếu worker không khai báo version trong metadata.
+  private static String extractWorkerVersion(Map<String, Object> metadata) {
+    if (metadata == null || metadata.isEmpty()) {
+      return null;
+    }
+    Object version = metadata.get("version");
+    if (version == null) {
+      return null;
+    }
+    String normalized = String.valueOf(version).trim();
+    return normalized.isEmpty() ? null : normalized;
+  }
+
+  /**
+   * Zeebe emit variable value dưới dạng wrapper { "value": <actual> }. Bóc lớp vỏ để trả giá trị
+   * thực cho client.
+   */
+  private Object unwrapZeebeValue(Object value) {
+    if (value instanceof Map<?, ?> map && map.size() == 1 && map.containsKey("value")) {
+      return map.get("value");
+    }
+    return value;
   }
 }

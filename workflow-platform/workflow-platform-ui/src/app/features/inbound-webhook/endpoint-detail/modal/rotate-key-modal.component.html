@@ -1,0 +1,51 @@
+<div class="modal-overlay" (click)="onCancel()">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <header class="modal__header">
+      <h2>Rotate Checksum Key</h2>
+      <button type="button" class="modal__close" (click)="onCancel()">×</button>
+    </header>
+
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="modal__body">
+      <div class="warning-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path
+            d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+        </svg>
+        <div>
+          <strong>Key mới chỉ hiển thị MỘT LẦN DUY NHẤT</strong>
+          <p>
+            Sau khi rotate, bạn phải cập nhật key mới vào dashboard bên thứ 3 ngay. Trong lúc chờ cập nhật, webhook sẽ
+            verify thất bại.
+          </p>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="rotate-reason">Lý do (tùy chọn)</label>
+        <textarea
+          id="rotate-reason"
+          formControlName="reason"
+          rows="3"
+          placeholder="Ví dụ: Rotate định kỳ theo policy bảo mật, hoặc secret bị lộ..."
+          [disabled]="loading()"></textarea>
+      </div>
+
+      <label class="checkbox-label">
+        <input type="checkbox" formControlName="acknowledged" [disabled]="loading()" />
+        <span>Tôi đã hiểu và sẵn sàng cập nhật key mới vào dashboard bên thứ 3.</span>
+      </label>
+
+      <footer class="modal__footer">
+        <button type="button" class="btn btn--secondary" (click)="onCancel()" [disabled]="loading()">Hủy</button>
+        <button type="submit" class="btn btn--danger" [disabled]="form.invalid || loading()">
+          @if (loading()) {
+            <span class="spinner-sm"></span>
+            Đang rotate...
+          } @else {
+            Xác nhận Rotate
+          }
+        </button>
+      </footer>
+    </form>
+  </div>
+</div>

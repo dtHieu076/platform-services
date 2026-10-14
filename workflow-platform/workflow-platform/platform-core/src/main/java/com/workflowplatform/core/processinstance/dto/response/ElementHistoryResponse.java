@@ -19,7 +19,9 @@ public record ElementHistoryResponse(
     Map<String, Object> inputVariables,
     Map<String, Object> outputVariables,
     RelatedJobResponse relatedJob,
-    List<UUID> relatedIncidentIds) {
+    List<UUID> relatedIncidentIds,
+    UUID workerServiceId,
+    String workerVersion) {
 
   public ElementHistoryResponse {
     inputVariables = inputVariables == null ? null : Map.copyOf(inputVariables);

@@ -1,245 +1,419 @@
-﻿<div class="services-container">
-  <header class="page-header">
-    <div class="header-text">
-      <h1 class="page-title">Microservices Integration</h1>
-      <p class="page-subtitle">Centralized catalog for connected satellite services, rate-limiting, and credentials</p>
+﻿<div class="sl-page">
+  <!-- ============================================================ -->
+  <!-- PAGE HERO                                                      -->
+  <!-- ============================================================ -->
+  <header class="page-hero">
+    <div class="page-hero__main">
+      <div class="page-hero__title-row">
+        <h1 class="page-hero__title">Microservices Integration</h1>
+        @if (pagination()?.totalItems; as total) {
+          <span class="count-badge">{{ total }}</span>
+        }
+      </div>
+
+      <p class="page-hero__subtitle">Catalog các dịch vụ vệ tinh đã kết nối, quản lý rate-limit và credentials.</p>
+
+      <div class="page-hero__meta">
+        @if (statusFilter()) {
+          <span class="meta-chip">
+            <span class="meta-chip__label">Trạng thái:</span>
+            <span class="meta-chip__value">{{ statusFilter() }}</span>
+          </span>
+        }
+
+        @if (connectionFilter()) {
+          <span class="meta-chip">
+            <span class="meta-chip__label">Kết nối:</span>
+            <span class="meta-chip__value">{{ connectionFilter() }}</span>
+          </span>
+        }
+
+        @if (teamFilter()) {
+          <span class="meta-chip">
+            <span class="meta-chip__label">Team:</span>
+            <span class="meta-chip__value">{{ teamFilter() }}</span>
+          </span>
+        }
+
+        @if (searchTerm()) {
+          <span class="meta-chip meta-chip--accent">
+            <span class="meta-chip__label">Tìm:</span>
+            <span class="meta-chip__value">{{ searchTerm() }}</span>
+          </span>
+        }
+      </div>
     </div>
-    <button (click)="openRegisterModal()" class="btn btn-primary">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-        <path d="M12 4v16m8-8H4" />
-      </svg>
-      Register Service
-    </button>
+
+    <div class="page-hero__actions">
+      <button type="button" class="btn btn--secondary" [disabled]="status() === 'loading'" (click)="onRefresh()">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true">
+          <path d="M21.5 2v6h-6M2.5 22v-6h6" />
+          <path d="M2 11.5a10 10 0 0 1 18.8-4.3L21.5 8M2.5 16l1.2.8a10 10 0 0 0 18.8-4.3" />
+        </svg>
+        <span>Làm mới</span>
+      </button>
+
+      <button type="button" class="btn btn--primary" (click)="openRegisterModal()">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true">
+          <line x1="12" y1="5" x2="12" y2="19" />
+          <line x1="5" y1="12" x2="19" y2="12" />
+        </svg>
+        <span>Đăng ký Service</span>
+      </button>
+    </div>
   </header>
 
+  <!-- ============================================================ -->
+  <!-- TOPOLOGY — giữ nguyên                                          -->
+  <!-- ============================================================ -->
   <app-service-topology></app-service-topology>
 
-  <!-- Filter card -->
-  <div class="table-card filter-card">
-    <div class="filter-grid">
-      <div class="form-field">
-        <label class="field-label">Search</label>
-        <input
-          type="text"
-          class="field-input"
-          placeholder="Search by name, ID..."
-          [ngModel]="searchTerm()"
-          (ngModelChange)="searchTerm.set($event); onFilterChange()" />
+  <!-- ============================================================ -->
+  <!-- TOOLBAR — filters                                              -->
+  <!-- ============================================================ -->
+  <div class="toolbar-card">
+    <div class="toolbar-grid">
+      <!-- Search -->
+      <div class="filter filter--wide">
+        <label class="section-label" for="sl-search">Tìm kiếm</label>
+        <div class="search-input">
+          <svg
+            class="search-input__icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true">
+            <circle cx="11" cy="11" r="8" />
+            <path d="M21 21l-4.35-4.35" />
+          </svg>
+          <input
+            id="sl-search"
+            type="text"
+            class="search-input__field"
+            placeholder="Tìm theo tên, ID..."
+            [ngModel]="searchTerm()"
+            (ngModelChange)="searchTerm.set($event); onFilterChange()" />
+        </div>
       </div>
-      <div class="form-field">
-        <label class="field-label">Owner Team</label>
+
+      <!-- Owner Team -->
+      <div class="filter">
+        <label class="section-label" for="sl-team">Team sở hữu</label>
         <select
-          class="field-select"
+          id="sl-team"
+          class="filter__select"
           [ngModel]="teamFilter()"
           (ngModelChange)="teamFilter.set($event); onFilterChange()">
-          <option value="">All Teams</option>
+          <option value="">Tất cả teams</option>
           @for (team of cache.teams(); track team.id) {
             <option [value]="team.id">{{ team.displayName || team.name }}</option>
           }
         </select>
       </div>
-      <div class="form-field">
-        <label class="field-label">Status</label>
+
+      <!-- Status -->
+      <div class="filter">
+        <label class="section-label" for="sl-status">Trạng thái</label>
         <select
-          class="field-select"
+          id="sl-status"
+          class="filter__select"
           [ngModel]="statusFilter()"
           (ngModelChange)="statusFilter.set($event); onFilterChange()">
-          <option value="">All Statuses</option>
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-          <option value="suspended">Suspended</option>
+          <option value="">Tất cả trạng thái</option>
+          <option value="active">Đang hoạt động</option>
+          <option value="inactive">Chưa hoạt động</option>
+          <option value="suspended">Tạm ngưng</option>
         </select>
       </div>
-      <div class="form-field">
-        <label class="field-label">Connectivity</label>
+
+      <!-- Connection -->
+      <div class="filter">
+        <label class="section-label" for="sl-conn">Kết nối</label>
         <select
-          class="field-select"
+          id="sl-conn"
+          class="filter__select"
           [ngModel]="connectionFilter()"
           (ngModelChange)="connectionFilter.set($event); onFilterChange()">
-          <option value="">All Connections</option>
+          <option value="">Tất cả</option>
           <option value="online">Online</option>
           <option value="offline">Offline</option>
         </select>
       </div>
     </div>
-    <div class="filter-actions">
-      <button (click)="onResetFilters()" class="btn btn-secondary">Reset</button>
-      <button (click)="onSearch()" class="btn btn-primary">Apply Filters</button>
+
+    <div class="toolbar-footer">
+      <button type="button" class="btn btn--secondary btn--sm" (click)="onResetFilters()">Xóa bộ lọc</button>
+
+      <button type="button" class="btn btn--primary btn--sm" (click)="onSearch()">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true">
+          <circle cx="11" cy="11" r="8" />
+          <path d="M21 21l-4.35-4.35" />
+        </svg>
+        <span>Áp dụng</span>
+      </button>
     </div>
   </div>
 
-  <!-- Loading skeleton -->
-  @if (status() === 'loading') {
-    <div class="table-card">
-      <div class="table-wrapper">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th style="width: 40px"></th>
-              <th>Service</th>
-              <th>Owner Team</th>
-              <th>Comm Mode</th>
-              <th>Last Heartbeat</th>
-              <th>Active Workers</th>
-              <th>Status</th>
-              <th>Connectivity</th>
-              <th class="text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (row of [1, 2, 3, 4, 5]; track row) {
-              <tr class="skeleton-row">
-                <td>
-                  <div class="skeleton-block" style="width: 20px; height: 20px"></div>
-                </td>
-                <td>
-                  <div class="skeleton-block" style="width: 150px; height: 16px; margin-bottom: 6px"></div>
-                  <div class="skeleton-block" style="width: 80px; height: 12px"></div>
-                </td>
-                <td>
-                  <div class="skeleton-block" style="width: 100px; height: 16px"></div>
-                </td>
-                <td>
-                  <div class="skeleton-block" style="width: 80px; height: 16px"></div>
-                </td>
-                <td>
-                  <div class="skeleton-block" style="width: 110px; height: 16px"></div>
-                </td>
-                <td>
-                  <div class="skeleton-block" style="width: 40px; height: 16px"></div>
-                </td>
-                <td>
-                  <div class="skeleton-block" style="width: 60px; height: 20px; border-radius: 12px"></div>
-                </td>
-                <td>
-                  <div class="skeleton-block" style="width: 60px; height: 20px; border-radius: 12px"></div>
-                </td>
-                <td>
-                  <div class="skeleton-block float-right" style="width: 60px; height: 16px"></div>
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+  <!-- ============================================================ -->
+  <!-- SUB-LOADING BAR                                                -->
+  <!-- ============================================================ -->
+  @if (status() === 'loading' && services().length > 0) {
+    <div class="loading-bar">
+      <div class="loading-bar__fill"></div>
     </div>
   }
 
+  <!-- ============================================================ -->
+  <!-- STATE: LOADING                                                 -->
+  <!-- ============================================================ -->
+  @if (status() === 'loading' && services().length === 0) {
+    <div class="state-card state-card--loading">
+      <div class="spinner"></div>
+      <p>Đang tải danh sách services...</p>
+    </div>
+  }
+
+  <!-- ============================================================ -->
+  <!-- STATE: ERROR                                                   -->
+  <!-- ============================================================ -->
   @if (status() === 'failed') {
-    <div class="error-banner">
-      <span>
-        {{ error()?.message || 'Unable to load services.' }}
-      </span>
-
-      <button type="button" class="btn btn-secondary btn-sm" (click)="onRefresh()">Retry</button>
-    </div>
-  }
-
-  <!-- Empty state -->
-  @if (status() === 'succeeded' && services().length === 0) {
-    <div class="empty-state">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-        <path
-          d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01" />
+    <div class="state-card state-card--error">
+      <svg
+        class="state-card__icon"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 8v5M12 16.5h.01" />
       </svg>
-      <h3>No Services Registered</h3>
-      <p>Configure and connect your first satellite service instance to process BPMN tasks</p>
-      <button (click)="openRegisterModal()" class="btn btn-primary">Register Service Now</button>
+      <div class="state-card__body">
+        <strong>Không tải được danh sách services</strong>
+        <p>{{ error()?.message || 'Vui lòng thử lại.' }}</p>
+      </div>
+      <button type="button" class="btn btn--secondary btn--sm" (click)="onRefresh()">Thử lại</button>
     </div>
   }
 
-  <!-- Data table -->
+  <!-- ============================================================ -->
+  <!-- STATE: EMPTY                                                   -->
+  <!-- ============================================================ -->
+  @if (status() === 'succeeded' && services().length === 0) {
+    <div class="state-card state-card--empty">
+      <div class="empty-illustration" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M5 12h14M5 12a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2" />
+          <path d="M5 12a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2" />
+          <path d="M7 8h.01M17 16h.01" />
+        </svg>
+      </div>
+      <h3>Chưa có service nào</h3>
+      <p>Cấu hình và kết nối service đầu tiên để bắt đầu xử lý tác vụ BPMN.</p>
+      <button type="button" class="btn btn--primary" (click)="openRegisterModal()">Đăng ký Service đầu tiên</button>
+    </div>
+  }
+
+  <!-- ============================================================ -->
+  <!-- DATA TABLE                                                     -->
+  <!-- ============================================================ -->
   @if (status() === 'succeeded' && services().length > 0) {
     <div class="table-card">
       <div class="table-wrapper">
         <table class="data-table">
           <thead>
             <tr>
-              <th style="width: 40px">
-                <input
-                  type="checkbox"
-                  (change)="toggleSelectAll($event)"
-                  [checked]="selectedServiceIds().size === services().length" />
+              <th class="th-checkbox">
+                <label class="checkbox">
+                  <input
+                    type="checkbox"
+                    class="checkbox__input"
+                    [checked]="selectedServiceIds().size === services().length && services().length > 0"
+                    (change)="toggleSelectAll($event)" />
+                  <span class="checkbox__box"></span>
+                </label>
               </th>
+
               <th>Service</th>
-              <th>Owner Team</th>
-              <th>Comm Mode</th>
-              <th>Last Heartbeat</th>
-              <th>Active Workers</th>
-              <th>Status</th>
-              <th>Connectivity</th>
-              <th class="text-right">Actions</th>
+              <th>Team sở hữu</th>
+              <th>Giao thức</th>
+              <th>Heartbeat</th>
+              <th class="text-center">Workers</th>
+              <th>Trạng thái</th>
+              <th>Kết nối</th>
+              <th class="text-right sticky-right"></th>
             </tr>
           </thead>
           <tbody>
             @for (srv of services(); track srv.id) {
-              <tr>
-                <td>
-                  <input
-                    type="checkbox"
-                    [checked]="selectedServiceIds().has(srv.id)"
-                    (change)="toggleSelectService(srv.id)" />
+              <tr [class.row--selected]="selectedServiceIds().has(srv.id)">
+                <!-- Checkbox -->
+                <td class="th-checkbox">
+                  <label class="checkbox">
+                    <input
+                      type="checkbox"
+                      class="checkbox__input"
+                      [checked]="selectedServiceIds().has(srv.id)"
+                      (change)="toggleSelectService(srv.id)" />
+                    <span class="checkbox__box"></span>
+                  </label>
                 </td>
 
+                <!-- Identity -->
                 <td>
-                  <div class="service-identity">
-                    <span class="service-name">
+                  <div class="identity-cell">
+                    <a [routerLink]="['/services', srv.id]" class="identity-cell__name">
                       {{ srv.displayName }}
-                    </span>
-
-                    <span class="service-id">
-                      {{ srv.serviceId }}
-                    </span>
+                    </a>
+                    <code class="identity-cell__id">{{ srv.serviceId }}</code>
                   </div>
                 </td>
+
+                <!-- Team -->
                 <td>
-                  {{ srv.ownerTeamName || '—' }}
+                  @if (srv.ownerTeamName) {
+                    <span class="team-name">{{ srv.ownerTeamName }}</span>
+                  } @else {
+                    <span class="dim">—</span>
+                  }
                 </td>
 
+                <!-- Communication Mode -->
                 <td>
-                  <span class="badge-comm-mode">
-                    {{ srv.communicationMode }}
+                  <span class="mode-badge">{{ srv.communicationMode }}</span>
+                </td>
+
+                <!-- Heartbeat -->
+                <td>
+                  @if (srv.lastHeartbeatAt) {
+                    <span class="time-cell">{{ srv.lastHeartbeatAt | dateRelative }}</span>
+                  } @else {
+                    <span class="dim">—</span>
+                  }
+                </td>
+
+                <!-- Active Workers (realtime) -->
+                <td class="text-center">
+                  @let count = liveWorkerCount(srv);
+                  @if (count > 0) {
+                    <span class="metric-value metric-value--success">{{ count }}</span>
+                  } @else {
+                    <span class="dim">0</span>
+                  }
+                </td>
+
+                <!-- Lifecycle Status -->
+                <td>
+                  <span
+                    class="status-pill"
+                    [class.status-pill--active]="srv.lifecycleStatus === 'active'"
+                    [class.status-pill--warning]="srv.lifecycleStatus === 'suspended'"
+                    [class.status-pill--neutral]="srv.lifecycleStatus === 'inactive'">
+                    <span class="status-pill__dot"></span>
+                    <span>{{ lifecycleLabel(srv.lifecycleStatus) }}</span>
                   </span>
                 </td>
 
+                <!-- Connectivity (realtime) -->
                 <td>
-                  {{ srv.lastHeartbeatAt ? (srv.lastHeartbeatAt | dateRelative) : '—' }}
-                </td>
-
-                <td>
-                  {{ srv.activeWorkerCount === null ? '—' : srv.activeWorkerCount }}
-                </td>
-
-                <td>
-                  <span class="status-badge" [class]="'status-badge-' + srv.lifecycleStatus">
-                    {{ srv.lifecycleStatus }}
+                  @let ccount = liveWorkerCount(srv);
+                  <span
+                    class="status-pill"
+                    [class.status-pill--active]="ccount > 0"
+                    [class.status-pill--neutral]="ccount === 0">
+                    <span class="status-pill__dot"></span>
+                    <span>{{ ccount > 0 ? 'Online' : 'Offline' }}</span>
                   </span>
                 </td>
-                <td>
-                  @let count = workerCounts().get(srv.id) ?? 0;
-                  <span class="conn-badge" [class.online]="count > 0" [class.offline]="count === 0">
-                    {{ count > 0 ? '● Online' : '○ Offline' }}
-                  </span>
-                </td>
-                <td class="text-right">
-                  <a [routerLink]="['/services', srv.id]" class="link-action">Manage →</a>
+
+                <!-- Actions -->
+                <td class="text-right sticky-right">
+                  <a [routerLink]="['/services', srv.id]" class="row-action">
+                    <span>Quản lý</span>
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true">
+                      <path d="M9 18l6-6-6-6" />
+                    </svg>
+                  </a>
                 </td>
               </tr>
             }
           </tbody>
         </table>
       </div>
+
+      <!-- Pagination -->
       @if (pagination(); as p) {
-        <div class="pagination-footer">
-          <span class="pagination-info">
-            Showing page {{ p.page }} of {{ p.totalPages }} · {{ p.totalItems }} elements total
-          </span>
-          <div class="pagination-buttons">
-            <button class="btn btn-secondary btn-sm" [disabled]="p.page! <= 1" (click)="onPageChange(p.page! - 1)">
-              Previous
+        <div class="pagination">
+          <div class="pagination__info">
+            Trang {{ p.page }} / {{ p.totalPages }} · Tổng
+            <strong>{{ p.totalItems }}</strong>
+            service
+          </div>
+
+          <div class="pagination__actions">
+            <button
+              type="button"
+              class="btn btn--secondary btn--sm"
+              [disabled]="(p.page ?? 1) <= 1"
+              (click)="onPageChange((p.page ?? 1) - 1)">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true">
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+              <span>Trước</span>
             </button>
-            <button class="btn btn-secondary" [disabled]="p.page! >= p.totalPages!" (click)="onPageChange(p.page! + 1)">
-              Next
+
+            <button
+              type="button"
+              class="btn btn--secondary btn--sm"
+              [disabled]="(p.page ?? 1) >= (p.totalPages ?? 1)"
+              (click)="onPageChange((p.page ?? 1) + 1)">
+              <span>Sau</span>
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true">
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
             </button>
           </div>
         </div>
@@ -247,285 +421,335 @@
     </div>
   }
 
-  <!-- Bulk action bar -->
+  <!-- ============================================================ -->
+  <!-- BULK ACTION BAR (sticky bottom)                                -->
+  <!-- ============================================================ -->
   @if (selectedServiceIds().size > 0) {
-    <div class="bulk-action-bar">
-      <span>{{ selectedServiceIds().size }} services selected</span>
-      <div class="bulk-buttons">
-        <button (click)="openBulkSuspendModal()" class="btn btn-secondary" style="color: var(--color-warning)">
-          Suspend Selected
+    <div class="bulk-bar" role="region" aria-label="Hành động hàng loạt">
+      <div class="bulk-bar__info">
+        <span class="bulk-bar__count">{{ selectedServiceIds().size }}</span>
+        <span class="bulk-bar__label">service đã chọn</span>
+      </div>
+
+      <div class="bulk-bar__actions">
+        <button type="button" class="btn btn--secondary btn--sm" (click)="clearSelection()">Bỏ chọn</button>
+
+        <button type="button" class="btn btn--danger btn--sm" (click)="openBulkSuspendModal()">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true">
+            <path d="M10 9v6m4-6v6" />
+          </svg>
+          <span>Tạm ngưng đã chọn</span>
         </button>
       </div>
     </div>
   }
 </div>
 
-<!-- Register Modal -->
-<!-- Register Modal -->
+<!-- ============================================================ -->
+<!-- MODAL: REGISTER SERVICE                                        -->
+<!-- ============================================================ -->
 @if (showRegisterModal()) {
   <div class="modal-overlay" (click)="closeRegisterModal()">
-    <div class="modal modal-lg" (click)="$event.stopPropagation()">
-      <div class="modal-header">
-        <h2>Register Microservice</h2>
+    <section class="modal modal--lg" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <header class="modal__header">
+        <div>
+          <h2 class="modal__title">Đăng ký Service</h2>
+          <p class="modal__subtitle">Kết nối một microservice mới vào nền tảng.</p>
+        </div>
         <button
+          class="modal__close"
           type="button"
-          class="modal-close"
           [disabled]="actionStatus() === 'loading'"
-          (click)="closeRegisterModal()">
+          (click)="closeRegisterModal()"
+          aria-label="Đóng">
           ×
         </button>
-      </div>
-      <form [formGroup]="serviceForm" (ngSubmit)="onRegisterSubmit()" class="modal-body">
-        @if (actionError(); as error) {
-          <div class="register-error">
-            <strong>Không thể đăng ký Service.</strong>
+      </header>
 
-            <span>
-              {{ error.message }}
-            </span>
+      <form [formGroup]="serviceForm" (ngSubmit)="onRegisterSubmit()" class="modal__form">
+        @if (actionError(); as error) {
+          <div class="alert alert--error" role="alert">
+            <svg
+              class="alert__icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 8v5M12 16.5h.01" />
+            </svg>
+            <div class="alert__body">
+              <p class="alert__title">Không thể đăng ký Service</p>
+              <p class="alert__message">{{ error.message }}</p>
+            </div>
           </div>
         }
 
-        <div class="form-grid">
+        <div class="form-grid-2">
+          <!-- Service ID -->
           <div class="form-field">
-            <label class="field-label">
+            <label class="form-field__label" for="svc-id">
               Service ID
-              <span class="required">*</span>
+              <span class="form-field__required">*</span>
             </label>
-
             <input
+              id="svc-id"
               type="text"
+              class="form-field__input form-field__input--mono"
               formControlName="serviceId"
-              class="field-input"
-              placeholder="e.g. payment-service"
+              placeholder="payment-service"
               autocomplete="off"
               (input)="onIdInput($event)" />
 
             @if (isCheckingId()) {
-              <span class="form-indicator text-gray-500">Checking availability...</span>
-            }
-            @if (!isCheckingId() && isIdUnique() === true) {
-              <span class="form-indicator text-success">Service ID is available</span>
-            }
-            @if (!isCheckingId() && isIdUnique() === false) {
-              <span class="form-indicator text-error">Service ID already exists</span>
+              <p class="form-field__help">Đang kiểm tra tính khả dụng...</p>
+            } @else if (isIdUnique() === true) {
+              <p class="form-field__help form-field__help--success">Service ID khả dụng</p>
+            } @else if (isIdUnique() === false) {
+              <p class="form-field__error">Service ID đã tồn tại</p>
             }
 
             @if (serviceForm.get('serviceId')?.touched && serviceForm.get('serviceId')?.hasError('required')) {
-              <span class="form-indicator text-error">Service ID is required</span>
+              <p class="form-field__error">Service ID là bắt buộc</p>
             }
-
             @if (
               serviceForm.get('serviceId')?.touched &&
               (serviceForm.get('serviceId')?.hasError('minlength') ||
                 serviceForm.get('serviceId')?.hasError('maxlength'))
             ) {
-              <span class="form-indicator text-error">Service ID must contain 3 to 64 characters</span>
+              <p class="form-field__error">Service ID phải có từ 3 đến 64 ký tự</p>
             }
             @if (serviceForm.get('serviceId')?.touched && serviceForm.get('serviceId')?.hasError('pattern')) {
-              <span class="form-indicator text-error">
-                Only lowercase letters, numbers, hyphens and underscores are allowed
-              </span>
+              <p class="form-field__error">Chỉ cho phép chữ thường, số, dấu gạch ngang và gạch dưới</p>
             }
           </div>
 
+          <!-- Display Name -->
           <div class="form-field">
-            <label class="field-label">
-              Display Name
-              <span class="required">*</span>
+            <label class="form-field__label" for="svc-name">
+              Tên hiển thị
+              <span class="form-field__required">*</span>
             </label>
-
-            <input type="text" formControlName="displayName" class="field-input" placeholder="e.g. Payment Processor" />
+            <input
+              id="svc-name"
+              type="text"
+              class="form-field__input"
+              formControlName="displayName"
+              placeholder="Payment Processor" />
           </div>
 
-          <div class="form-field full-width">
-            <label class="field-label">
-              Description
-              <span class="required">*</span>
+          <!-- Description (full) -->
+          <div class="form-field form-field--full">
+            <label class="form-field__label" for="svc-desc">
+              Mô tả
+              <span class="form-field__required">*</span>
             </label>
-
             <textarea
+              id="svc-desc"
+              class="form-field__textarea"
               formControlName="description"
-              class="field-textarea"
               rows="3"
               maxlength="500"
-              placeholder="Describe the purpose of this service..."></textarea>
+              placeholder="Mô tả mục đích của service này..."></textarea>
             @if (serviceForm.get('description')?.touched && serviceForm.get('description')?.hasError('required')) {
-              <span class="form-indicator text-error">Description is required</span>
+              <p class="form-field__error">Mô tả là bắt buộc</p>
             }
           </div>
 
+          <!-- Owner Team -->
           <div class="form-field">
-            <label class="field-label">
-              Owner Team
-              <span class="required">*</span>
+            <label class="form-field__label" for="svc-team">
+              Team sở hữu
+              <span class="form-field__required">*</span>
             </label>
-
-            <select formControlName="ownerTeamId" class="field-select">
-              <option value="">Select owner team...</option>
-
+            <select id="svc-team" class="form-field__select" formControlName="ownerTeamId">
+              <option value="">Chọn team...</option>
               @for (team of cache.teams(); track team.id) {
-                <option [value]="team.id">
-                  {{ team.displayName || team.name }}
-                </option>
+                <option [value]="team.id">{{ team.displayName || team.name }}</option>
               }
             </select>
           </div>
 
+          <!-- Communication Mode -->
           <div class="form-field">
-            <label class="field-label">
-              Communication Mode
-              <span class="required">*</span>
+            <label class="form-field__label" for="svc-comm">
+              Giao thức
+              <span class="form-field__required">*</span>
             </label>
-
-            <select formControlName="communicationMode" class="field-select">
+            <select id="svc-comm" class="form-field__select" formControlName="communicationMode">
               <option value="rest_polling">REST Polling</option>
-
               <option value="kafka">Kafka</option>
             </select>
           </div>
+
+          <!-- Kafka topics (nếu Kafka) -->
           @if (isKafkaMode()) {
             <div class="form-field">
-              <label class="field-label">
+              <label class="form-field__label" for="svc-cmd">
                 Kafka Command Topic
-                <span class="required">*</span>
+                <span class="form-field__required">*</span>
               </label>
-
               <input
+                id="svc-cmd"
                 type="text"
+                class="form-field__input form-field__input--mono"
                 formControlName="kafkaCommandTopic"
-                class="field-input"
                 placeholder="workflow.payment.command" />
             </div>
 
             <div class="form-field">
-              <label class="field-label">
+              <label class="form-field__label" for="svc-res">
                 Kafka Result Topic
-                <span class="required">*</span>
+                <span class="form-field__required">*</span>
               </label>
-
               <input
+                id="svc-res"
                 type="text"
+                class="form-field__input form-field__input--mono"
                 formControlName="kafkaResultTopic"
-                class="field-input"
                 placeholder="workflow.payment.result" />
             </div>
           }
 
+          <!-- Load Limits -->
           <div class="form-field">
-            <label class="field-label">
-              Concurrency Limit
-              <span class="required">*</span>
+            <label class="form-field__label" for="svc-conc">
+              Số task đồng thời
+              <span class="form-field__required">*</span>
             </label>
-
             <input
+              id="svc-conc"
               type="number"
               min="1"
-              formControlName="maxConcurrentTasks"
-              class="field-input"
-              placeholder="Enter concurrent task limit" />
+              class="form-field__input form-field__input--mono"
+              formControlName="maxConcurrentTasks" />
           </div>
 
           <div class="form-field">
-            <label class="field-label">
-              Max Tasks/Second
-              <span class="required">*</span>
+            <label class="form-field__label" for="svc-rate">
+              Task tối đa / giây
+              <span class="form-field__required">*</span>
             </label>
-
             <input
+              id="svc-rate"
               type="number"
               min="0.01"
               step="0.01"
-              formControlName="maxTasksPerSecond"
-              class="field-input"
-              placeholder="Enter processing rate limit" />
+              class="form-field__input form-field__input--mono"
+              formControlName="maxTasksPerSecond" />
           </div>
         </div>
 
-        <div class="modal-actions">
+        <footer class="modal__footer">
           <button
             type="button"
-            class="btn btn-secondary"
+            class="btn btn--secondary"
             [disabled]="actionStatus() === 'loading'"
             (click)="closeRegisterModal()">
-            Cancel
+            Hủy
           </button>
-
           <button
             type="submit"
-            class="btn btn-primary"
+            class="btn btn--primary"
             [disabled]="serviceForm.invalid || isCheckingId() || isIdUnique() !== true || actionStatus() === 'loading'">
             @if (actionStatus() === 'loading') {
-              Registering...
+              <span class="btn__spinner" aria-hidden="true"></span>
+              <span>Đang đăng ký...</span>
             } @else {
-              Register
+              <span>Đăng ký</span>
             }
           </button>
-        </div>
+        </footer>
       </form>
-    </div>
+    </section>
   </div>
 }
 
-<!-- Bulk Suspend Modal -->
+<!-- ============================================================ -->
+<!-- MODAL: BULK SUSPEND                                            -->
+<!-- ============================================================ -->
 @if (showBulkSuspendModal()) {
   <div class="modal-overlay" (click)="showBulkSuspendModal.set(false)">
-    <div class="modal" (click)="$event.stopPropagation()">
-      <div class="modal-header">
-        <h2 style="color: var(--color-warning)">⚠️ Suspend Services</h2>
-        <button (click)="showBulkSuspendModal.set(false)" class="modal-close">×</button>
-      </div>
-      <form [formGroup]="bulkSuspendForm" (ngSubmit)="onBulkSuspendSubmit()" class="modal-body">
-        <p class="modal-alert-text">
-          Bạn đang tạm ngưng {{ selectedServiceIds().size }} dịch vụ sau. New job dispatches sẽ dừng ngay lập tức:
-        </p>
+    <section class="modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <header class="modal__header modal__header--danger">
+        <div>
+          <h2 class="modal__title modal__title--danger">Tạm ngưng Services</h2>
+          <p class="modal__subtitle">Các service sau sẽ ngừng nhận task mới.</p>
+        </div>
+        <button class="modal__close" type="button" (click)="showBulkSuspendModal.set(false)" aria-label="Đóng">
+          ×
+        </button>
+      </header>
 
-        <ul
-          style="
-            max-height: 120px;
-            overflow-y: auto;
-            background: var(--color-gray-50);
-            border: 1px solid var(--color-gray-200);
-            border-radius: 8px;
-            padding: 10px 16px;
-            margin: 0 0 16px 0;
-            list-style-type: disc;
-          ">
-          @for (s of services(); track s.id) {
-            @if (selectedServiceIds().has(s.id!)) {
-              <li style="font-size: 13px; font-weight: 600; color: var(--color-gray-800)">
-                {{ s.displayName }} (
-                <code>{{ s.serviceId }}</code>
-                )
-              </li>
+      <form [formGroup]="bulkSuspendForm" (ngSubmit)="onBulkSuspendSubmit()" class="modal__form">
+        <div class="alert alert--warning" role="alert">
+          <svg
+            class="alert__icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true">
+            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+            <path d="M12 9v4M12 17h.01" />
+          </svg>
+          <div class="alert__body">
+            <p class="alert__title">Thao tác này sẽ dừng chuyển giao task</p>
+            <p class="alert__message">
+              {{ selectedServiceIds().size }} service sẽ không nhận task mới cho tới khi được kích hoạt lại.
+            </p>
+          </div>
+        </div>
+
+        <!-- Danh sách service đã chọn -->
+        <div class="service-list-box">
+          <span class="section-label">Service sẽ bị tạm ngưng</span>
+          <ul class="service-list-box__items">
+            @for (s of services(); track s.id) {
+              @if (selectedServiceIds().has(s.id)) {
+                <li class="service-list-box__item">
+                  <span class="service-list-box__name">{{ s.displayName }}</span>
+                  <code class="service-list-box__id">{{ s.serviceId }}</code>
+                </li>
+              }
             }
-          }
-        </ul>
+          </ul>
+        </div>
 
         <div class="form-field">
-          <label class="field-label">
+          <label class="form-field__label" for="bulk-suspend-reason">
             Lý do tạm ngưng
-            <span class="required">*</span>
+            <span class="form-field__required">*</span>
           </label>
-          <textarea formControlName="reason" class="field-textarea" placeholder="Tối thiểu 10 ký tự..."></textarea>
+          <textarea
+            id="bulk-suspend-reason"
+            class="form-field__textarea"
+            formControlName="reason"
+            rows="3"
+            placeholder="Nhập lý do (tối thiểu 10 ký tự)..."></textarea>
         </div>
-        <div class="form-field" style="margin-top: 12px">
-          <label class="checkbox-label">
-            <input type="checkbox" formControlName="confirm" />
-            <span>Tôi hiểu hậu quả của thao tác ngưng điều phối này</span>
-          </label>
-        </div>
-        <div class="modal-actions">
-          <button type="button" (click)="showBulkSuspendModal.set(false)" class="btn btn-secondary">Cancel</button>
-          <button
-            type="submit"
-            [disabled]="bulkSuspendForm.invalid"
-            class="btn btn-primary"
-            style="background: var(--color-warning); border-color: var(--color-warning)">
-            Confirm Suspension
+
+        <label class="checkbox">
+          <input type="checkbox" formControlName="confirm" class="checkbox__input" />
+          <span class="checkbox__box"></span>
+          <span class="checkbox__label">Tôi hiểu hậu quả của thao tác ngưng điều phối này</span>
+        </label>
+
+        <footer class="modal__footer">
+          <button type="button" class="btn btn--secondary" (click)="showBulkSuspendModal.set(false)">Hủy</button>
+          <button type="submit" class="btn btn--danger" [disabled]="bulkSuspendForm.invalid">
+            <span>Xác nhận tạm ngưng</span>
           </button>
-        </div>
+        </footer>
       </form>
-    </div>
+    </section>
   </div>
 }

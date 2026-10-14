@@ -1,0 +1,120 @@
+<div class="modal-overlay" (click)="onClose()">
+  <div class="modal modal--lg" (click)="$event.stopPropagation()">
+    <header class="modal__header">
+      <div>
+        <h2>Chi tiết event</h2>
+        @if (event(); as ev) {
+          <p class="modal__subtitle">
+            <code>{{ ev.id }}</code>
+            · {{ ev.receivedAt | dateRelative }}
+          </p>
+        }
+      </div>
+      <button type="button" class="modal__close" (click)="onClose()">×</button>
+    </header>
+
+    <div class="modal__body">
+      @if (loading()) {
+        <div class="loading-state">
+          <div class="spinner"></div>
+          <p>Đang tải event detail...</p>
+        </div>
+      } @else if (error(); as err) {
+        <div class="error-banner">
+          <strong>Không tải được event detail</strong>
+          <p>{{ err }}</p>
+        </div>
+      } @else if (event(); as ev) {
+        <!-- Summary -->
+        <section class="section">
+          <h3 class="section__title">Thông tin request</h3>
+          <dl class="info-grid">
+            <div class="info-item">
+              <dt>HTTP Method</dt>
+              <dd>
+                <code>{{ ev.httpMethod }}</code>
+              </dd>
+            </div>
+            <div class="info-item">
+              <dt>Response code</dt>
+              <dd>
+                <code>{{ ev.httpResponseCode ?? '—' }}</code>
+              </dd>
+            </div>
+            <div class="info-item">
+              <dt>Source IP</dt>
+              <dd>
+                <code>{{ ev.sourceIp ?? '—' }}</code>
+              </dd>
+            </div>
+            <div class="info-item">
+              <dt>Body size</dt>
+              <dd>{{ ev.bodySizeBytes !== null ? ev.bodySizeBytes + ' bytes' : '—' }}</dd>
+            </div>
+            <div class="info-item">
+              <dt>Signature valid</dt>
+              <dd [class.text-success]="ev.signatureValid === true" [class.text-danger]="ev.signatureValid === false">
+                {{ ev.signatureValid === null ? '—' : ev.signatureValid ? '✓ Hợp lệ' : '✗ Không hợp lệ' }}
+              </dd>
+            </div>
+            <div class="info-item">
+              <dt>Duration</dt>
+              <dd>{{ ev.processingDurationMs !== null ? ev.processingDurationMs + ' ms' : '—' }}</dd>
+            </div>
+            <div class="info-item full-row">
+              <dt>User-Agent</dt>
+              <dd class="ellipsis">{{ ev.userAgent ?? '—' }}</dd>
+            </div>
+            <div class="info-item full-row">
+              <dt>Dedup key</dt>
+              <dd>
+                <code>{{ ev.dedupKey ?? '—' }}</code>
+              </dd>
+            </div>
+            @if (ev.triggeredInstanceId) {
+              <div class="info-item full-row">
+                <dt>Triggered instance</dt>
+                <dd>
+                  <code>{{ ev.triggeredInstanceId }}</code>
+                </dd>
+              </div>
+            }
+          </dl>
+        </section>
+
+        <!-- Error message -->
+        @if (ev.errorMessage) {
+          <section class="section">
+            <h3 class="section__title">Lỗi</h3>
+            <pre class="code-block code-block--error">{{ ev.errorMessage }}</pre>
+          </section>
+        }
+
+        <!-- Raw body -->
+        <section class="section">
+          <div class="section__head">
+            <h3 class="section__title">Raw body</h3>
+            <button type="button" class="btn-copy" (click)="copyBody()">Copy</button>
+          </div>
+          <pre class="code-block">{{ prettyBody() }}</pre>
+        </section>
+
+        <!-- Headers -->
+        <section class="section">
+          <h3 class="section__title">Headers</h3>
+          <pre class="code-block">{{ prettyHeaders() }}</pre>
+        </section>
+
+        <!-- Mapped variables -->
+        <section class="section">
+          <h3 class="section__title">Mapped variables</h3>
+          <pre class="code-block">{{ prettyMapped() }}</pre>
+        </section>
+      }
+    </div>
+
+    <footer class="modal__footer">
+      <button type="button" class="btn btn--secondary" (click)="onClose()">Đóng</button>
+    </footer>
+  </div>
+</div>

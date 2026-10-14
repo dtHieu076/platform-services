@@ -17,6 +17,7 @@ public class WorkerSessionRegistry {
   private final ObjectProvider<WorkerStreamCoordinator> coordinatorProvider;
   private final ConcurrentMap<String, WorkerSession> sessions = new ConcurrentHashMap<>();
   private final ConcurrentMap<String, String> workerIdToSession = new ConcurrentHashMap<>();
+  private final ConcurrentMap<Long, String> jobKeyToWorkerId = new ConcurrentHashMap<>();
 
   public WorkerSessionRegistry(ObjectProvider<WorkerStreamCoordinator> coordinatorProvider) {
     this.coordinatorProvider = coordinatorProvider;
@@ -131,5 +132,20 @@ public class WorkerSessionRegistry {
         .filter(s -> !s.isClosed())
         .flatMap(s -> s.getGrantedTopics().stream())
         .collect(java.util.stream.Collectors.toUnmodifiableSet());
+  }
+
+  public void trackJobDispatch(long jobKey, String workerId) {
+    if (workerId == null || workerId.isBlank()) {
+      return;
+    }
+    jobKeyToWorkerId.put(jobKey, workerId);
+  }
+
+  public Optional<String> findWorkerIdByJobKey(long jobKey) {
+    return Optional.ofNullable(jobKeyToWorkerId.get(jobKey));
+  }
+
+  public void forgetJob(long jobKey) {
+    jobKeyToWorkerId.remove(jobKey);
   }
 }

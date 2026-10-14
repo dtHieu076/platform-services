@@ -145,7 +145,7 @@ public class ProcessInstanceSyncServiceImpl implements ProcessInstanceSyncServic
     }
     return switch (lifecycle) {
       case "ELEMENT_ACTIVATING", "ELEMENT_ACTIVATED" -> ProcessInstanceElementEntity.STATE_ACTIVE;
-      case "ELEMENT_COMPLETING", "ELEMENT_COMPLETED" ->
+      case "ELEMENT_COMPLETING", "ELEMENT_COMPLETED", "SEQUENCE_FLOW_TAKEN" ->
           ProcessInstanceElementEntity.STATE_COMPLETED;
       case "ELEMENT_TERMINATING", "ELEMENT_TERMINATED" ->
           ProcessInstanceElementEntity.STATE_TERMINATED;

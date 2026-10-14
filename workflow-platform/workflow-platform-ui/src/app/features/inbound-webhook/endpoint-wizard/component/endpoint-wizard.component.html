@@ -1,0 +1,73 @@
+<div class="wizard-page">
+  <!-- ============================================================ -->
+  <!-- Header                                                       -->
+  <!-- ============================================================ -->
+  <header class="wizard-header">
+    <div class="wizard-header__text">
+      <h1>Tạo Inbound Webhook Endpoint</h1>
+      <p>Chọn provider và cấu hình điểm nhận webhook từ bên thứ 3.</p>
+    </div>
+
+    <button type="button" class="btn btn--ghost" (click)="onCancel()">Hủy</button>
+  </header>
+
+  <!-- ============================================================ -->
+  <!-- Step indicator                                               -->
+  <!-- ============================================================ -->
+  <nav class="step-indicator" aria-label="Wizard steps">
+    @for (step of steps; track step.key; let last = $last) {
+      <button
+        type="button"
+        class="step-indicator__item"
+        [class.step-indicator__item--current]="isCurrent(step.key)"
+        [class.step-indicator__item--completed]="isCompleted(step.key)"
+        [class.step-indicator__item--disabled]="!canNavigateTo(step.key)"
+        [disabled]="!canNavigateTo(step.key)"
+        (click)="onStepClick(step.key)">
+        <span class="step-indicator__number">
+          @if (isCompleted(step.key)) {
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+              <path d="M5 13l4 4L19 7" />
+            </svg>
+          } @else {
+            {{ step.order }}
+          }
+        </span>
+        <span class="step-indicator__label">{{ step.label }}</span>
+      </button>
+
+      @if (!last) {
+        <span class="step-indicator__separator" aria-hidden="true"></span>
+      }
+    }
+  </nav>
+
+  <!-- ============================================================ -->
+  <!-- Step content                                                 -->
+  <!-- ============================================================ -->
+  <div class="wizard-content">
+    @switch (currentStep()) {
+      @case ('provider') {
+        <app-step-provider />
+      }
+      @case ('config') {
+        <app-step-basic-info />
+      }
+      @case ('confirmation') {
+        <app-step-confirmation />
+      }
+    }
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- Show-once secret modal (sau khi submit thành công)            -->
+  <!-- ============================================================ -->
+  @if (createdEndpoint(); as created) {
+    <app-show-secret-modal
+      [title]="'Endpoint đã tạo thành công!'"
+      [publicUrl]="created.publicUrl"
+      [checksumKey]="created.checksumKey"
+      [warning]="created.warning"
+      (close)="onCloseSecretModal()" />
+  }
+</div>

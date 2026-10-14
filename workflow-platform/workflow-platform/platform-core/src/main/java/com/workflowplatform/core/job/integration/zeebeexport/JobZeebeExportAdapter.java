@@ -5,6 +5,7 @@ import com.workflowplatform.core.integration.entity.ServiceEntity;
 import com.workflowplatform.core.integration.repository.ServiceRepository;
 import com.workflowplatform.core.job.entity.JobEntity;
 import com.workflowplatform.core.job.repository.JobRepository;
+import com.workflowplatform.core.jobgateway.session.WorkerSessionRegistry;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.entity.ZeebeExportedRecord;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.integration.ZeebeExportRecordHandler;
 import com.workflowplatform.core.processinstance.dto.request.AppendTimelineEventRequest;
@@ -13,6 +14,7 @@ import com.workflowplatform.core.processinstance.entity.enums.TimelineEventSourc
 import com.workflowplatform.core.processinstance.entity.enums.TimelineEventType;
 import com.workflowplatform.core.processinstance.repository.ProcessInstanceRepository;
 import com.workflowplatform.core.processinstance.service.ProcessInstanceTimelineService;
+import com.workflowplatform.core.realtime.UiRealtimePublisher;
 import com.workflowplatform.core.worker.repository.WorkerRepository;
 import java.time.Duration;
 import java.time.Instant;
@@ -38,6 +40,9 @@ public class JobZeebeExportAdapter implements ZeebeExportRecordHandler {
   private final ProcessInstanceTimelineService timeline;
   private final WorkerRepository workerRegistry;
   private final ServiceRepository serviceRepository;
+  private final UiRealtimePublisher realtime;
+  private final WorkerSessionRegistry sessionRegistry;
+
 
   @Override
   public String valueType() {
@@ -186,18 +191,30 @@ public class JobZeebeExportAdapter implements ZeebeExportRecordHandler {
 
       if (entity.getLockedByServiceId() == null) {
         try {
+          // 1. Ưu tiên tra từ session registry — nguồn sự thật duy nhất biết
+          //    workerId thật (Zeebe stream chỉ trả về "default").
+          Optional<String> realWorkerId = sessionRegistry.findWorkerIdByJobKey(jobKey);
+
+          // 2. Nếu có, dùng cái đó thay vì "default" từ Zeebe.
+          String effectiveWorkerId = realWorkerId.orElse(worker);
+
+          if (realWorkerId.isPresent()) {
+            entity.setWorkerInstanceId(effectiveWorkerId);
+          }
+
+          // 3. Tra worker trong registry bằng effectiveWorkerId.
           workerRegistry
-              .findActiveById(worker)
+              .findActiveById(effectiveWorkerId)
               .ifPresentOrElse(
                   activeWorker -> {
                     entity.setLockedByServiceId(activeWorker.serviceId());
                     entity.setLockedByServiceName(activeWorker.serviceName());
                   },
                   () -> {
-                    // Fallback: parse serviceId từ workerId format "{serviceId}-{pod}-{nonce}"
+                    // 4. Fallback: parse serviceId từ workerId format "{serviceId}-{pod}-{nonce}"
                     UUID envId = entity.getEnvironmentId();
                     if (envId != null) {
-                      extractServiceIdFromWorkerId(worker, envId)
+                      extractServiceIdFromWorkerId(effectiveWorkerId, envId)
                           .ifPresent(
                               svc -> {
                                 entity.setLockedByServiceId(svc.getId());
@@ -280,6 +297,24 @@ public class JobZeebeExportAdapter implements ZeebeExportRecordHandler {
               .errorMessage(value.path("errorMessage").asText(null))
               .metadata(Map.of("intent", intent))
               .build());
+
+      if ("COMPLETED".equals(intent) || "FAILED".equals(intent)) {
+        boolean success = "COMPLETED".equals(intent);
+        realtime.publishJobCompleted(
+            instanceCtx.environmentId(),
+            instanceCtx.id(),
+            jobKey,
+            value.path("elementId").asText(null),
+            elementInstanceKey,
+            topic,
+            worker,
+            serviceId,
+            serviceName,
+            success,
+            value.path("errorMessage").asText(null),
+            saved.getProcessingDurationMs(),
+            record.timestamp() == null ? Instant.now() : record.timestamp());
+      }
     }
 
     LOG.info(
@@ -426,29 +461,61 @@ public class JobZeebeExportAdapter implements ZeebeExportRecordHandler {
     return null;
   }
 
-  /**
-   * Fallback lookup serviceId khi worker không còn trong registry. Format workerId:
-   * "{serviceId}-{pod}-{nonce}" (sau khi SDK fix #1).
-   */
+  /** Fallback lookup serviceId khi worker không còn trong registry. */
   private Optional<ServiceEntity> extractServiceIdFromWorkerId(
       String workerId, UUID environmentId) {
-    if (workerId == null || workerId.isBlank()) return Optional.empty();
 
-    // Bỏ nonce (8 ký tự cuối sau dash cuối cùng)
+    if (workerId == null || workerId.isBlank()) {
+      return Optional.empty();
+    }
+    if (environmentId == null) {
+      return Optional.empty();
+    }
+
+    // 1. Match nguyên workerId với service name (edge case: SDK gửi workerId = serviceId)
+    Optional<ServiceEntity> direct =
+        serviceRepository.findByEnvironmentIdAndNameAndDeletedAtIsNull(environmentId, workerId);
+    if (direct.isPresent()) {
+      return direct;
+    }
+
+    // 2. Bỏ nonce (segment cuối sau dash cuối cùng)
     int lastDash = workerId.lastIndexOf('-');
-    if (lastDash <= 0) return Optional.empty();
+    if (lastDash <= 0) {
+      // Không có dash → không thể tách theo convention
+      LOG.warn(
+          "worker_id_unresolvable workerId={} environmentId={} reason=no_dash_separator",
+          workerId,
+          environmentId);
+      return Optional.empty();
+    }
     String withoutNonce = workerId.substring(0, lastDash);
 
-    // Thử full name trước, nếu miss thì bỏ thêm 1 segment (pod) nữa
-    return serviceRepository
-        .findByEnvironmentIdAndNameAndDeletedAtIsNull(environmentId, withoutNonce)
-        .or(
-            () -> {
-              int secondLast = withoutNonce.lastIndexOf('-');
-              if (secondLast <= 0) return Optional.empty();
-              return serviceRepository.findByEnvironmentIdAndNameAndDeletedAtIsNull(
-                  environmentId, withoutNonce.substring(0, secondLast));
-            });
+    Optional<ServiceEntity> withoutNonceHit =
+        serviceRepository.findByEnvironmentIdAndNameAndDeletedAtIsNull(environmentId, withoutNonce);
+    if (withoutNonceHit.isPresent()) {
+      return withoutNonceHit;
+    }
+
+    // 3. Bỏ thêm pod (segment áp chót)
+    int secondLast = withoutNonce.lastIndexOf('-');
+    if (secondLast > 0) {
+      Optional<ServiceEntity> withoutPodHit =
+          serviceRepository.findByEnvironmentIdAndNameAndDeletedAtIsNull(
+              environmentId, withoutNonce.substring(0, secondLast));
+      if (withoutPodHit.isPresent()) {
+        return withoutPodHit;
+      }
+    }
+
+    // 4. Không resolve được — log để biết SDK đang gửi workerId sai format
+    LOG.warn(
+        "worker_id_unresolvable workerId={} environmentId={} "
+            + "reason=no_service_match — SDK nên gửi workerId theo format "
+            + "'{{serviceId}}-{{pod}}-{{nonce}}'",
+        workerId,
+        environmentId);
+    return Optional.empty();
   }
 
   private record InstanceContext(UUID id, UUID environmentId) {}

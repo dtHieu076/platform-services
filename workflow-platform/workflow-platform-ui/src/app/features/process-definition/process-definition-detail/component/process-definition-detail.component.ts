@@ -2,7 +2,7 @@ import { selectProcessDefinitionDetailState } from '../store/process-definition-
 
 import { Component, OnInit, OnDestroy, signal, computed, inject, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
+import { ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -10,22 +10,9 @@ import { firstValueFrom } from 'rxjs';
 import { ProcessDefinitionDetailActions } from '../store/process-definition-detail.action';
 import { SharedCacheService } from '../../../../core/cache/shared-cache.service';
 import { ConfirmDialogService } from '../../../../share/ui/confirm-dialog/confirm-dialog.service';
-import { BpmnViewerComponent } from '../../../../share/ui/bpmn-viewer/bpmn-viewer.component';
-import { ProcessDefinitionVersionResponse, ProcessDefinitionVersionSummaryResponse } from '../../models';
 import { ToastService } from '../../../../share/ui/toast/toast.service';
 import { BackgroundJobProgressModalComponent } from '../../../background-job/public-api';
 import { ClickOutsideDirective } from '../../../../share/directives/click-outside.directive';
-import { PdPageHeaderComponent } from '../../share/ui/pd-page-header/pd-page-header.component';
-import { PdBackLinkComponent } from '../../share/ui/pd-back-link/pd-back-link.component';
-import { PdLoadingStateComponent } from '../../share/ui/pd-loading-state/pd-loading-state.component';
-import { PdErrorBannerComponent } from '../../share/ui/pd-error-banner/pd-error-banner.component';
-import { PdEmptyStateComponent } from '../../share/ui/pd-empty-banner/pd-empty-state.component';
-import { PdStatusBadgeComponent } from '../../share/ui/pd-status-badge/pd-status-badge.component';
-import { PdVersionBadgeComponent } from '../../share/ui/pd-version-badge/pd-version-badge.component';
-import { PdTagBadgeComponent } from '../../share/ui/pd-tag-badge/pd-tag-badge.component';
-import { PdFormFieldComponent } from '../../share/ui/pd-form-field/pd-form-field.component';
-import { PdTeamSelectComponent } from '../../share/ui/pd-team-select/pd-team-select.component';
-import { PdBpmnViewerPanelComponent } from '../../share/ui/pd-bpmn-viewer-panel/pd-bpmn-viewer-panel.component';
 import { PdMetadataModalComponent, PdMetadataSubmit } from '../modals/pd-metadata-modal/pd-metadata-modal.component';
 import { PdOwnerModalComponent, PdOwnerSubmit } from '../modals/pd-owner-modal/pd-owner-modal.component';
 import { PdSuspendModalComponent, PdSuspendSubmit } from '../modals/pd-suspend-modal/pd-suspend-modal.component';
@@ -41,6 +28,7 @@ import {
 import { PdDiffModalComponent, PdDiffSubmit } from '../modals/pd-diff-modal/pd-diff-modal.component';
 import { PdVersionViewerModalComponent } from '../modals/pd-version-viewer-modal/pd-version-viewer-modal.component';
 import { PdMigrateModalComponent, PdMigrateSubmit } from '../modals/pd-migrate-modal/pd-migrate-modal.component';
+import { PdBpmnViewerPanelComponent } from '../../share/ui/pd-bpmn-viewer-panel/pd-bpmn-viewer-panel.component';
 type TabKey = 'versions' | 'topics';
 
 @Component({
@@ -53,14 +41,6 @@ type TabKey = 'versions' | 'topics';
     TranslatePipe,
     BackgroundJobProgressModalComponent,
     ClickOutsideDirective,
-    PdPageHeaderComponent,
-    PdBackLinkComponent,
-    PdLoadingStateComponent,
-    PdErrorBannerComponent,
-    PdEmptyStateComponent,
-    PdStatusBadgeComponent,
-    PdVersionBadgeComponent,
-    PdTagBadgeComponent,
     PdBpmnViewerPanelComponent,
     PdMetadataModalComponent,
     PdOwnerModalComponent,
@@ -241,14 +221,21 @@ export class ProcessDefinitionDetailComponent implements OnInit, OnDestroy {
     );
   }
 
-  protected onArchiveSubmit(payload: PdArchiveSubmit): void {
-    this.store.dispatch(
-      ProcessDefinitionDetailActions.archive({
-        id: this.processId,
-        request: { reason: payload.reason, force: false },
-      }),
-    );
-  }
+  protected readonly currentTargetVersion = computed<number | null>(() => {
+    const viewing = this.viewingVersion();
+    if (viewing != null) return viewing;
+    return this.detail()?.latestVersion ?? null;
+  });
+
+  protected readonly currentXml = computed<string | null>(() => {
+    const v = this.currentTargetVersion();
+    if (v == null) return null;
+    return this.versionXmlMap()[v] ?? null;
+  });
+
+  protected readonly isCanvasLoading = computed<boolean>(() => {
+    return this.versionXmlStatus() === 'loading' && !this.currentXml();
+  });
 
   protected onForceArchiveSubmit(payload: PdForceArchiveSubmit): void {
     this.store.dispatch(
@@ -289,7 +276,14 @@ export class ProcessDefinitionDetailComponent implements OnInit, OnDestroy {
       }),
     );
   }
-
+  protected onArchiveSubmit(payload: PdArchiveSubmit): void {
+    this.store.dispatch(
+      ProcessDefinitionDetailActions.archive({
+        id: this.processId,
+        request: { reason: payload.reason, force: false },
+      }),
+    );
+  }
   protected onCloseJobProgress(): void {
     this.showJobProgressModal.set(false);
     this.activeJobId.set(null);

@@ -1,6 +1,5 @@
-<!-- app/share/components/sidebar/sidebar.component.html -->
-
-<div class="app-sidebar" [class.collapsed]="collapsed()">
+<div class="app-sidebar"
+     [class.collapsed]="collapsed() && !mobileOpen()">
     <div class="sidebar-header">
         @if (!collapsed()) {
         <div class="logo-area">

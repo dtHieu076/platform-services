@@ -10,6 +10,7 @@ import com.workflowplatform.core.processinstance.entity.enums.TimelineEventSourc
 import com.workflowplatform.core.processinstance.entity.enums.TimelineEventType;
 import com.workflowplatform.core.processinstance.repository.ProcessInstanceRepository;
 import com.workflowplatform.core.processinstance.service.ProcessInstanceTimelineService;
+import com.workflowplatform.core.realtime.UiRealtimePublisher;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
@@ -28,6 +29,7 @@ public class IncidentZeebeExportAdapter implements ZeebeExportRecordHandler {
   private final IncidentRepository incidents;
   private final ProcessInstanceRepository instances;
   private final ProcessInstanceTimelineService timeline;
+  private final UiRealtimePublisher realtime;
 
   @Override
   public String valueType() {
@@ -74,38 +76,80 @@ public class IncidentZeebeExportAdapter implements ZeebeExportRecordHandler {
     LOG.debug("Synced INCIDENT zeebeKey={} status={}", key, entity.getStatus());
 
     if (entity.getProcessInstanceId() != null) {
-      UUID envId =
-          instances
-              .findById(entity.getProcessInstanceId())
-              .map(pi -> pi.getEnvironmentId())
-              .orElse(null);
-      if (envId != null) {
-        TimelineEventType type =
-            "CREATED".equals(intent)
-                ? TimelineEventType.INCIDENT_OPENED
-                : TimelineEventType.INCIDENT_RESOLVED;
-        timeline.append(
-            AppendTimelineEventRequest.builder()
-                .processInstanceId(entity.getProcessInstanceId())
-                .environmentId(envId)
-                .occurredAt(record.timestamp() == null ? Instant.now() : record.timestamp())
-                .zeebePosition(position)
-                .eventType(type)
-                .source(TimelineEventSource.ZEEBE_EXPORT)
-                .elementId(entity.getElementId())
-                .elementInstanceKey(entity.getElementInstanceKey())
-                .jobKey(entity.getZeebeJobKey())
-                .errorMessage(entity.getIncidentMessage())
-                .metadata(
-                    Map.of(
-                        "incidentKey",
-                        key,
-                        "incidentType",
-                        entity.getIncidentType() == null ? "" : entity.getIncidentType(),
-                        "intent",
-                        intent))
-                .build());
-      }
+      instances
+          .findById(entity.getProcessInstanceId())
+          .ifPresent(
+              pi -> {
+                UUID envId = pi.getEnvironmentId();
+                if (envId == null) {
+                  return;
+                }
+
+                // ───── ĐỒNG BỘ STATUS THEO INCIDENT INTENT ─────
+                boolean statusChanged = false;
+                if ("CREATED".equals(intent)) {
+                  String before = pi.getStatus();
+                  pi.markIncident();
+                  if (!before.equals(pi.getStatus())) {
+                    instances.save(pi);
+                    statusChanged = true;
+                  }
+                } else if ("RESOLVED".equals(intent)) {
+                  long remaining = incidents.countByProcessInstanceIdAndStatus(pi.getId(), "open");
+                  if (remaining == 0) {
+                    String before = pi.getStatus();
+                    pi.markRecoveredFromIncident();
+                    if (!before.equals(pi.getStatus())) {
+                      instances.save(pi);
+                      statusChanged = true;
+                    }
+                  }
+                }
+
+                // Publish WS: status + openIncidentCount
+                long openCount = incidents.countByProcessInstanceIdAndStatus(pi.getId(), "open");
+                realtime.publishInstanceStatus(
+                    envId, pi.getId(), pi.getStatus(), (int) openCount, pi.getEndTime());
+
+                TimelineEventType type =
+                    "CREATED".equals(intent)
+                        ? TimelineEventType.INCIDENT_OPENED
+                        : TimelineEventType.INCIDENT_RESOLVED;
+
+                timeline.append(
+                    AppendTimelineEventRequest.builder()
+                        .processInstanceId(pi.getId())
+                        .environmentId(envId)
+                        .occurredAt(record.timestamp() == null ? Instant.now() : record.timestamp())
+                        .zeebePosition(position)
+                        .eventType(type)
+                        .source(TimelineEventSource.ZEEBE_EXPORT)
+                        .elementId(entity.getElementId())
+                        .elementInstanceKey(entity.getElementInstanceKey())
+                        .jobKey(entity.getZeebeJobKey())
+                        .errorMessage(entity.getIncidentMessage())
+                        .metadata(
+                            Map.of(
+                                "incidentKey", key,
+                                "incidentType",
+                                    entity.getIncidentType() == null
+                                        ? ""
+                                        : entity.getIncidentType(),
+                                "intent", intent))
+                        .build());
+
+                if ("CREATED".equals(intent)) {
+                  realtime.publishIncidentOpened(
+                      envId,
+                      pi.getId(),
+                      entity.getId(),
+                      entity.getIncidentType(),
+                      entity.getElementId(),
+                      entity.getElementInstanceKey(),
+                      entity.getIncidentMessage(),
+                      record.timestamp() == null ? Instant.now() : record.timestamp());
+                }
+              });
     }
   }
 }

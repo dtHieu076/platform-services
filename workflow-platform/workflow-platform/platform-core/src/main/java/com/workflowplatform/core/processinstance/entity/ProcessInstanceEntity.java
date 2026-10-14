@@ -141,6 +141,19 @@ public class ProcessInstanceEntity {
     this.status = ProcessInstanceStatus.RUNNING.dbValue();
   }
 
+  /** Đánh dấu instance có incident mở. Idempotent, không đổi nếu đã ended. */
+  public void markIncident() {
+    if (isEnded()) return;
+    if (statusEnum() == ProcessInstanceStatus.INCIDENT) return;
+    this.status = ProcessInstanceStatus.INCIDENT.dbValue();
+  }
+
+  /** Phục hồi về RUNNING khi hết incident. Idempotent, chỉ áp dụng nếu đang INCIDENT. */
+  public void markRecoveredFromIncident() {
+    if (statusEnum() != ProcessInstanceStatus.INCIDENT) return;
+    this.status = ProcessInstanceStatus.RUNNING.dbValue();
+  }
+
   public void terminate(String reason, Instant now) {
     ensureNotEnded();
     validateTerminateReason(reason);

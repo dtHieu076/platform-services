@@ -1,4 +1,4 @@
-﻿import { Component, OnInit, OnDestroy, signal, computed, inject, effect } from '@angular/core';
+﻿import { Component, OnInit, OnDestroy, signal, computed, inject, effect, DestroyRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
   FormsModule,
@@ -18,6 +18,9 @@ import { ProcessInstanceListState } from '../types/process-instance-list.state';
 import { ProcessInstanceListItemResponse } from '../../models';
 import { DateRelativePipe } from '../../../../share/pipes/date-relative.pipe';
 import { toUtcIsoOrUndefined } from '../../../../core/utils/datetime.util';
+import { ProcessInstanceStatusStore } from '../../process-instance-status.store';
+import { RealtimeService } from '../../../../core/realtime/realtime.service';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 type StatusFilter = 'running' | 'suspended' | 'completed' | 'terminated' | 'incident';
 
@@ -31,13 +34,37 @@ type StatusFilter = 'running' | 'suspended' | 'completed' | 'terminated' | 'inci
 export class ProcessInstanceListComponent implements OnInit, OnDestroy {
   private readonly store = inject(Store<{ processInstanceList: ProcessInstanceListState }>);
   private readonly fb = inject(FormBuilder);
+  private readonly instanceStatusStore = inject(ProcessInstanceStatusStore);
+  private readonly realtime = inject(RealtimeService);
 
   private readonly listState = this.store.selectSignal((s) => s.processInstanceList);
+  private readonly realtimeRefresh$ = new Subject<void>();
+  private readonly refreshedForInstanceIds = new Set<string>();
 
   // ==========================================================================
   // View selectors
   // ==========================================================================
-  protected readonly items = computed<ProcessInstanceListItemResponse[]>(() => this.listState()?.list?.items || []);
+  protected readonly items = computed<ProcessInstanceListItemResponse[]>(() => {
+    const httpItems: ProcessInstanceListItemResponse[] = this.listState()?.list?.items ?? [];
+    const patches = this.instanceStatusStore.patches();
+
+    return httpItems.map((item: ProcessInstanceListItemResponse) => {
+      const patch = item.id ? patches.get(item.id) : null;
+      if (!patch) {
+        return item;
+      }
+
+      return {
+        ...item,
+        status: patch.status ?? item.status,
+        openIncidentCount: patch.openIncidentCount !== undefined ? patch.openIncidentCount : item.openIncidentCount,
+        endTime: patch.endTime !== undefined ? (patch.endTime ?? undefined) : item.endTime,
+      };
+    });
+  });
+
+  /** Signal realtime connection — dùng cho indicator trên UI. */
+  protected readonly realtimeConnected = this.realtime.connected;
   protected readonly listStatus = computed(() => this.listState()?.list?.status || 'idle');
   protected readonly listError = computed(() => this.listState()?.list?.error);
   protected readonly pagination = computed(() => this.listState()?.list?.pagination || null);
@@ -108,6 +135,29 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy {
       businessKey: [''],
       variablesJson: ['{}', [this.jsonValidator, this.maxSizeValidator(1024 * 1024)]],
     });
+
+    // Debounce refresh: nhiều WS event dồn dập → 1 lần refetch
+    this.realtimeRefresh$.pipe(debounceTime(300), takeUntilDestroyed(inject(DestroyRef))).subscribe(() => {
+      this.store.dispatch(ProcessInstanceListActions.refreshList());
+    });
+
+    // Effect: WS event cho instance chưa có trong list → refresh
+    effect(
+      () => {
+        const evt = this.instanceStatusStore.lastEvent();
+        if (!evt) return;
+
+        const knownIds = new Set(this.items().map((i) => i.id));
+        if (knownIds.has(evt.instanceId)) return;
+
+        // Chỉ trigger 1 lần cho mỗi instanceId (tránh loop khi filter loại instance)
+        if (this.refreshedForInstanceIds.has(evt.instanceId)) return;
+        this.refreshedForInstanceIds.add(evt.instanceId);
+
+        this.realtimeRefresh$.next();
+      },
+      { allowSignalWrites: true },
+    );
 
     this.bulkTerminateForm = this.fb.group({
       reason: ['', [Validators.required, Validators.minLength(10)]],
@@ -319,15 +369,15 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy {
   protected statusLabel(status: string): string {
     switch (status) {
       case 'running':
-        return '🟢 Đang chạy';
+        return 'Đang chạy';
       case 'suspended':
-        return '⏸ Tạm dừng';
+        return 'Tạm dừng';
       case 'completed':
-        return '✅ Hoàn tất';
+        return 'Hoàn tất';
       case 'terminated':
-        return '⛔ Đã hủy';
+        return 'Đã hủy';
       case 'incident':
-        return '⚠️ Sự cố';
+        return 'Sự cố';
       default:
         return status;
     }

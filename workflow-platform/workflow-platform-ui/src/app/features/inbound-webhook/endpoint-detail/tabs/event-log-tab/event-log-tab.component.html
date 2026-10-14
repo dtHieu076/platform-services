@@ -1,0 +1,140 @@
+<div class="event-log-tab">
+  <!-- Filter bar -->
+  <div class="filter-bar">
+    <div class="filter-group">
+      <label class="filter-label">Trạng thái</label>
+      <select
+        class="filter-select"
+        [value]="filter().status ?? ''"
+        (change)="onStatusChange($any($event.target).value)">
+        @for (opt of statusOptions; track opt.value) {
+          <option [value]="opt.value">{{ opt.label }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filter-actions">
+      <button
+        type="button"
+        class="btn btn--secondary btn--sm"
+        [disabled]="status() === 'loading'"
+        (click)="onRefresh()">
+        Làm mới
+      </button>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  @if (status() === 'loading' && events().length === 0) {
+    <div class="loading-state">
+      <div class="spinner"></div>
+      <p>Đang tải event log...</p>
+    </div>
+  }
+
+  <!-- Error -->
+  @if (status() === 'failed') {
+    <div class="error-banner">
+      <strong>Không tải được event log</strong>
+      <p>{{ error()?.message }}</p>
+      <button type="button" class="btn btn--secondary btn--sm" (click)="onRefresh()">Thử lại</button>
+    </div>
+  }
+
+  <!-- Empty -->
+  @if (status() === 'succeeded' && events().length === 0) {
+    <div class="empty-state">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path
+          d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+      </svg>
+      <h3>Chưa có event nào</h3>
+      <p>Endpoint chưa nhận được webhook nào từ bên thứ 3.</p>
+    </div>
+  }
+
+  <!-- Data table -->
+  @if (events().length > 0) {
+    <div class="table-card">
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Thời gian</th>
+              <th>Status</th>
+              <th>HTTP</th>
+              <th>Event ID</th>
+              <th>Process instance</th>
+              <th>Duration</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (event of events(); track event.id) {
+              <tr class="row-clickable" (click)="onRowClick(event)">
+                <td>{{ event.receivedAt | dateRelative }}</td>
+                <td>
+                  <span class="status-pill" [class]="getStatusClass(event.status)">
+                    {{ getStatusLabel(event.status) }}
+                  </span>
+                </td>
+                <td>
+                  <code class="mono">{{ event.httpResponseCode ?? '—' }}</code>
+                </td>
+                <td>
+                  <code class="mono">{{ truncateId(event.id) }}</code>
+                </td>
+                <td>
+                  @if (event.triggeredInstanceId) {
+                    <code class="mono">{{ truncateId(event.triggeredInstanceId) }}</code>
+                  } @else {
+                    <span class="text-muted">—</span>
+                  }
+                </td>
+                <td>
+                  @if (event.processingDurationMs !== null) {
+                    <span>{{ event.processingDurationMs }} ms</span>
+                  } @else {
+                    <span class="text-muted">—</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (pagination(); as p) {
+        <div class="pagination-footer">
+          <div class="pagination-info">
+            Trang {{ p.page ?? 1 }} / {{ p.totalPages ?? 1 }} · {{ p.totalItems ?? events().length }} event
+          </div>
+          <div class="pagination-actions">
+            <select
+              class="filter-select filter-select--sm"
+              [value]="filter().pageSize"
+              (change)="onPageSizeChange(+$any($event.target).value)">
+              <option [value]="10">10 / trang</option>
+              <option [value]="20">20 / trang</option>
+              <option [value]="50">50 / trang</option>
+              <option [value]="100">100 / trang</option>
+            </select>
+            <button
+              type="button"
+              class="btn btn--secondary btn--sm"
+              [disabled]="(p.page ?? 1) <= 1"
+              (click)="onPageChange((p.page ?? 1) - 1)">
+              ← Trước
+            </button>
+            <button
+              type="button"
+              class="btn btn--secondary btn--sm"
+              [disabled]="(p.page ?? 1) >= (p.totalPages ?? 1)"
+              (click)="onPageChange((p.page ?? 1) + 1)">
+              Sau →
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  }
+</div>

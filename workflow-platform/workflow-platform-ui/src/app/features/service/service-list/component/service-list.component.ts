@@ -318,7 +318,24 @@ export class ServiceListComponent implements OnInit, OnDestroy {
     });
     this.loadServices();
   }
-
+  protected statusLabel(status: ServiceLifecycleStatus): string {
+    switch (status) {
+      case 'active':
+        return 'Đang hoạt động';
+      case 'suspended':
+        return 'Tạm ngưng';
+      case 'inactive':
+        return 'Chưa hoạt động';
+      default:
+        return status;
+    }
+  }
+  protected clearSelection(): void {
+    this.selectedServiceIds.set(new Set<string>());
+  }
+  protected lifecycleLabel(status: ServiceLifecycleStatus): string {
+    return this.statusLabel(status);
+  }
   protected onResetFilters(): void {
     this.searchTerm.set('');
     this.statusFilter.set('');

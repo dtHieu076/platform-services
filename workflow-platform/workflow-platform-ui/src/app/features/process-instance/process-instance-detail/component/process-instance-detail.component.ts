@@ -24,27 +24,21 @@ import {
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { Subject } from 'rxjs';
-
-// ---------------------------------------------------------------------------
-// App imports
-// ---------------------------------------------------------------------------
 import { FEATURE_FLAGS } from '../../../../core/feature-flags/feature-flag.token';
-import { DateRelativePipe } from '../../../../share/pipes/date-relative.pipe';
 import { BpmnViewerComponent } from '../../../../share/ui/bpmn-viewer/bpmn-viewer.component';
-
 import { JobService } from '../../../task/services/job.service';
-
 import { ActiveElement, ElementHistoryItem, VariableItem } from '../../models';
 import { JobResponse } from '../../models/jobResponse';
-
 import { ProcessInstanceDetailActions, ProcessInstanceDetailTab } from '../store/process-instance-detail.action';
 import { ProcessInstanceDetailState } from '../types/process-instance-detail.state';
-
 import { LinkToDiagramService } from '../timeline/link-to-diagram.service';
-import { TimelineComponent } from '../timeline/component/timeline.component';
-
 import { ElementHoverTooltipComponent } from './element-inspector/element-hover-tooltip.component';
 import { ElementInspectorComponent } from './element-inspector/element-inspector.component';
+import { HeroProgressStep, InstanceHeroComponent } from './hero/instance-hero.component';
+import { DataTabComponent } from './tabs/data-tab.component';
+import { StoryTabComponent } from './tabs/story-tab.component';
+import { ProblemsTabComponent } from './tabs/problems-tab.component';
+import { ProcessInstanceRealtimeStore } from '../../process-instance-realtime.store';
 
 @Component({
   selector: 'app-process-instance-detail',
@@ -53,12 +47,13 @@ import { ElementInspectorComponent } from './element-inspector/element-inspector
     CommonModule,
     FormsModule,
     ReactiveFormsModule,
-    RouterLink,
-    DateRelativePipe,
     BpmnViewerComponent,
-    TimelineComponent,
     ElementInspectorComponent,
     ElementHoverTooltipComponent,
+    InstanceHeroComponent,
+    StoryTabComponent,
+    DataTabComponent,
+    ProblemsTabComponent,
   ],
   templateUrl: './process-instance-detail.component.html',
   styleUrl: './process-instance-detail.component.scss',
@@ -73,7 +68,7 @@ export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
   private readonly fb = inject(FormBuilder);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
-
+  private readonly realtimeStore = inject(ProcessInstanceRealtimeStore);
   private readonly flags = inject(FEATURE_FLAGS);
   private readonly linkToDiagram = inject(LinkToDiagramService);
   private readonly jobService = inject(JobService);
@@ -112,13 +107,7 @@ export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
   protected readonly detail = computed(() => this.load()?.detail);
   protected readonly loadError = computed(() => this.load()?.error);
 
-  protected readonly activeTab = computed(() => this.detailState()?.activeTab || 'overview');
-
-  // ==========================================================================
-  // 4. STORE SELECTORS — Feature flags
-  // ==========================================================================
-  protected readonly timelineEnabled = this.flags.timelineEnabled;
-
+  protected readonly activeTab = computed(() => this.detailState()?.activeTab || 'story');
   // ==========================================================================
   // 5. STORE SELECTORS — Suspend / Resume
   // ==========================================================================
@@ -160,20 +149,110 @@ export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
   protected readonly bpmnXml = computed(() => this.bpmnUi()?.xml);
   protected readonly bpmnError = computed(() => this.bpmnUi()?.error);
 
+  protected readonly realtimeState = computed(() => this.detailState()?.realtime);
+  protected readonly activeElementIds = computed<string[]>(() => {
+    const rt = this.realtimeState();
+
+    const httpActive: string[] = (this.detail()?.activeElements ?? [])
+      .map((e: ActiveElement) => e.elementId)
+      .filter((id: string | undefined): id is string => !!id);
+
+    if (!rt) return httpActive;
+
+    const rtActive: string[] = Array.from(rt.activeElementIds as Set<string>);
+    return Array.from(new Set<string>([...httpActive, ...rtActive]));
+  });
+
+  protected readonly completedElementIds = computed<string[]>(() =>
+    Array.from(this.realtimeState()?.completedElementIds ?? new Set<string>()),
+  );
+
+  protected readonly terminatedElementIds = computed<string[]>(() =>
+    Array.from(this.realtimeState()?.terminatedElementIds ?? new Set<string>()),
+  );
+
+  protected readonly flashingElementIds = computed<string[]>(() =>
+    Array.from(this.realtimeState()?.flashingElementIds ?? new Set<string>()),
+  );
+  protected readonly heroSteps = computed<HeroProgressStep[]>(() => {
+    const d = this.detail();
+    if (!d) return [];
+
+    const rt = this.realtimeState();
+    const active = new Set(this.activeElementIds());
+    const completed = new Set(this.completedElementIds());
+    const terminated = new Set(this.terminatedElementIds());
+
+    const instanceEnded = d.status === 'completed' || d.status === 'terminated';
+    const finalState: HeroProgressStep['state'] = d.status === 'terminated' ? 'terminated' : 'completed';
+
+    const byId = new Map<string, HeroProgressStep>();
+
+    for (const h of this.elementHistory()) {
+      if (!h.elementId) continue;
+      if (h.elementType === 'SEQUENCE_FLOW') continue;
+
+      const resolved: HeroProgressStep['state'] =
+        instanceEnded && h.state === 'active'
+          ? finalState
+          : this.resolveHeroState(h.elementId, h.state, active, completed, terminated);
+
+      byId.set(h.elementId, {
+        elementId: h.elementId,
+        elementName: h.elementName || h.elementId,
+        state: resolved,
+      });
+    }
+
+    for (const el of d.activeElements ?? []) {
+      if (!el.elementId || byId.has(el.elementId)) continue;
+      if (el.elementType === 'SEQUENCE_FLOW') continue;
+
+      byId.set(el.elementId, {
+        elementId: el.elementId,
+        elementName: el.elementName || el.elementId,
+        state: instanceEnded ? finalState : 'running',
+      });
+    }
+
+    if (rt?.elementMeta) {
+      for (const [elementId, meta] of rt.elementMeta) {
+        if (byId.has(elementId)) continue;
+        if (meta.type === 'SEQUENCE_FLOW') continue;
+
+        const st: HeroProgressStep['state'] = instanceEnded
+          ? finalState
+          : active.has(elementId)
+            ? 'running'
+            : completed.has(elementId)
+              ? 'completed'
+              : terminated.has(elementId)
+                ? 'terminated'
+                : 'pending';
+
+        byId.set(elementId, {
+          elementId,
+          elementName: meta.name || elementId,
+          state: st,
+        });
+      }
+    }
+
+    return Array.from(byId.values());
+  });
+  protected readonly elementHistory = computed(() => this.detailState()?.elementHistory?.elements ?? []);
+  // Failed jobs (dùng để feed ProblemsTab)
+  protected readonly failedJobs = computed(() => this.jobsHistory().filter((j) => j.status === 'failed'));
+  // Admin actions (nếu store có, không thì [])
+  protected readonly adminActions = computed(() => (this.detailState() as any)?.adminActions ?? []);
+  protected readonly realtimeConnected = computed(() => this.realtimeState()?.connected ?? false);
+
   /** XML dạng string để render trong <details> fallback. */
   protected readonly bpmnXmlAsString = computed<string>(() => {
     const raw = this.bpmnXml();
     if (!raw) return '';
     if (typeof raw === 'string') return raw;
     return '[Không thể hiển thị: định dạng không phải string]';
-  });
-
-  /** Danh sách element ID đang active → truyền vào BpmnViewer để highlight. */
-  protected readonly activeElementIds = computed<string[]>(() => {
-    const d = this.detail();
-    if (!d) return [];
-    const list = (d as any).activeElements ?? (d as any).active_elements ?? [];
-    return list.map((el: any) => el?.elementId ?? el?.element_id).filter((id: any): id is string => !!id);
   });
 
   // ==========================================================================
@@ -303,7 +382,7 @@ export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
       () => {
         const key = this.linkToDiagram.consume();
         if (key != null) {
-          this.setActiveTab('diagram');
+          this.setActiveTab('story');
           const el = this.detail()?.activeElements?.find((e: ActiveElement) => e.elementInstanceKey === key);
           if (el?.elementId) {
             this.store.dispatch(ProcessInstanceDetailActions.selectDiagramElement({ elementId: el.elementId }));
@@ -320,6 +399,8 @@ export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id') || '';
     this.instanceId.set(id);
+
+    this.realtimeStore.connect(id);
 
     this.store.dispatch(
       ProcessInstanceDetailActions.loadDetail({
@@ -338,6 +419,8 @@ export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.destroy$.next();
     this.destroy$.complete();
+
+    this.realtimeStore.disconnect();
 
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.onVisibilityChange);
@@ -451,7 +534,30 @@ export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
   protected onResume(): void {
     this.store.dispatch(ProcessInstanceDetailActions.resume({ id: this.instanceId() }));
   }
+  // ==== THÊM ==== — Hero callbacks
+  protected onHeroStepClick(elementId: string): void {
+    this.store.dispatch(ProcessInstanceDetailActions.selectDiagramElement({ elementId }));
+  }
 
+  protected onHeroRefresh(): void {
+    this.store.dispatch(ProcessInstanceDetailActions.refreshDetail());
+  }
+
+  protected onHeroSuspend(): void {
+    this.store.dispatch(ProcessInstanceDetailActions.suspend({ id: this.instanceId() }));
+  }
+
+  protected onHeroResume(): void {
+    this.store.dispatch(ProcessInstanceDetailActions.resume({ id: this.instanceId() }));
+  }
+
+  protected onHeroTerminate(): void {
+    this.openTerminateModal();
+  }
+
+  protected onHeroOpenVariableModal(): void {
+    this.openUpdateVarModal();
+  }
   // ==========================================================================
   // 20. TERMINATE  (US-015)
   // ==========================================================================
@@ -589,8 +695,7 @@ export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
 
   protected onViewInTimeline(): void {
     if (!this.selectedElementId()) return;
-    this.setActiveTab('timeline');
-    // (tuỳ chọn) có thể dispatch thêm action scroll tới row tương ứng trong Timeline.
+    this.setActiveTab('story');
   }
 
   protected onElementHover(event: { elementId: string; x: number; y: number } | null): void {
@@ -737,5 +842,37 @@ export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
     } catch {
       return { invalidJson: true };
     }
+  }
+
+  private resolveHeroState(
+    elementId: string,
+    httpState: string | undefined,
+    active: Set<string>,
+    completed: Set<string>,
+    terminated: Set<string>,
+  ): HeroProgressStep['state'] {
+    if (active.has(elementId)) return 'running';
+    if (completed.has(elementId)) return 'completed';
+    if (terminated.has(elementId)) return 'terminated';
+    if (httpState === 'active') return 'running';
+    if (httpState === 'completed') return 'completed';
+    if (httpState === 'terminated') return 'terminated';
+    return 'pending';
+  }
+
+  // Problems count cho badge
+  protected readonly problemsCount = computed(() => {
+    const d = this.detail();
+    if (!d) return 0;
+    const incidents = d.openIncidents?.length ?? 0;
+    const realtimeInc = this.realtimeState()?.recentIncidents?.length ?? 0;
+    const failed = this.failedJobs().length;
+    const admin = this.adminActions().length;
+    return incidents + realtimeInc + failed + admin;
+  });
+
+  // Chuyển sang story tab + scroll tới element
+  protected onViewInStoryTab(): void {
+    this.setActiveTab('story');
   }
 }

@@ -2,6 +2,7 @@
 import {
   ProcessInstanceDetailState,
   initialProcessInstanceDetailState,
+  initialRealtimeState,
 } from '../types/process-instance-detail.state';
 import { ProcessInstanceDetailActions } from './process-instance-detail.action';
 
@@ -422,6 +423,127 @@ export const processInstanceDetailReducer = createReducer(
   // ==========================================================================
   on(ProcessInstanceDetailActions.reset, () => ({
     ...initialProcessInstanceDetailState,
+  })),
+
+  // ==========================================================================
+  // Realtime WS events
+  // ==========================================================================
+  on(ProcessInstanceDetailActions.realtimeConnectionChanged, (state, { connected }) => ({
+    ...state,
+    realtime: { ...state.realtime, connected },
+  })),
+
+  on(ProcessInstanceDetailActions.realtimeElementActivated, (state, { elementId, elementName, elementType }) => {
+    const active = new Set(state.realtime.activeElementIds);
+    active.add(elementId);
+    const completed = new Set(state.realtime.completedElementIds);
+    completed.delete(elementId);
+    const terminated = new Set(state.realtime.terminatedElementIds);
+    terminated.delete(elementId);
+
+    const elementMeta = new Map(state.realtime.elementMeta);
+    if (elementName || elementType) {
+      elementMeta.set(elementId, { name: elementName ?? null, type: elementType ?? null });
+    }
+
+    return {
+      ...state,
+      realtime: {
+        ...state.realtime,
+        activeElementIds: active,
+        completedElementIds: completed,
+        terminatedElementIds: terminated,
+        elementMeta,
+      },
+    };
+  }),
+
+  on(
+    ProcessInstanceDetailActions.realtimeElementCompleted,
+    (state, { elementId, elementName, elementType, state: endState }) => {
+      const active = new Set(state.realtime.activeElementIds);
+      active.delete(elementId);
+      const completed = new Set(state.realtime.completedElementIds);
+      const terminated = new Set(state.realtime.terminatedElementIds);
+      const flashing = new Set(state.realtime.flashingElementIds);
+
+      if (endState === 'completed') {
+        completed.add(elementId);
+        terminated.delete(elementId);
+        flashing.add(elementId);
+      } else {
+        terminated.add(elementId);
+        completed.delete(elementId);
+      }
+
+      const elementMeta = new Map(state.realtime.elementMeta);
+      if (elementName || elementType) {
+        elementMeta.set(elementId, { name: elementName ?? null, type: elementType ?? null });
+      }
+
+      return {
+        ...state,
+        realtime: {
+          ...state.realtime,
+          activeElementIds: active,
+          completedElementIds: completed,
+          terminatedElementIds: terminated,
+          flashingElementIds: flashing,
+          elementMeta,
+        },
+      };
+    },
+  ),
+
+  on(ProcessInstanceDetailActions.realtimeClearFlash, (state, { elementId }) => {
+    const flashing = new Set(state.realtime.flashingElementIds);
+    flashing.delete(elementId);
+    return {
+      ...state,
+      realtime: { ...state.realtime, flashingElementIds: flashing },
+    };
+  }),
+
+  on(ProcessInstanceDetailActions.realtimeJobCompleted, (state, { event }) => {
+    const recentJobs = new Map(state.realtime.recentJobs);
+    const key = String(event.jobKey);
+    recentJobs.set(key, event);
+    return {
+      ...state,
+      realtime: { ...state.realtime, recentJobs },
+    };
+  }),
+
+  on(ProcessInstanceDetailActions.realtimeVariableUpdated, (state, { event }) => {
+    const latestVariables = new Map(state.realtime.latestVariables);
+    latestVariables.set(event.variableName, event);
+    return {
+      ...state,
+      realtime: { ...state.realtime, latestVariables },
+    };
+  }),
+
+  on(ProcessInstanceDetailActions.realtimeIncidentOpened, (state, { event }) => {
+    const incidentElementIds = new Set(state.realtime.incidentElementIds);
+    if (event.elementId) {
+      incidentElementIds.add(event.elementId);
+    }
+    return {
+      ...state,
+      realtime: {
+        ...state.realtime,
+        incidentElementIds,
+        recentIncidents: [event, ...state.realtime.recentIncidents].slice(0, 50),
+      },
+    };
+  }),
+
+  on(ProcessInstanceDetailActions.realtimeReset, (state) => ({
+    ...state,
+    realtime: {
+      ...initialRealtimeState,
+      connected: state.realtime.connected,
+    },
   })),
 
   // ==========================================================================

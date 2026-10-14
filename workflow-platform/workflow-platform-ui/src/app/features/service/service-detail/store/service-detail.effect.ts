@@ -504,4 +504,105 @@ export class ServiceDetailEffects {
       ),
     { dispatch: false },
   );
+
+  // ==========================================================================
+  // Service metrics — Range query (Phase 2)
+  // ==========================================================================
+
+  /**
+   * Trigger load khi user đổi preset, custom range, granularity, hoặc toggle compare.
+   * Dùng `withLatestFrom` để lấy filter mới nhất từ state sau khi reducer đã apply.
+   *
+   * Lưu ý: reducer của `setMetricsRangePreset`/`setMetricsRangeCustom`/... chỉ
+   * cập nhật filter, KHÔNG đổi status. Effect này chịu trách nhiệm dispatch
+   * `loadServiceMetricsRange` để bắt đầu chu kỳ load.
+   */
+  readonly reloadMetricsRangeOnFilterChange$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(
+        ServiceDetailActions.setMetricsRangePreset,
+        ServiceDetailActions.setMetricsRangeCustom,
+        ServiceDetailActions.setMetricsGranularity,
+        ServiceDetailActions.toggleMetricsCompare,
+      ),
+      withLatestFrom(this.store.select(selectServiceDetailState)),
+      filter(([, state]) => !!state?.detail?.service?.id),
+      map(([, state]) =>
+        ServiceDetailActions.loadServiceMetricsRange({
+          serviceId: state.detail!.service!.id,
+        }),
+      ),
+    ),
+  );
+
+  /**
+   * Gọi API range query. `serviceId` được truyền vào action, còn `from/to/granularity`
+   * được lấy từ state — đảm bảo dùng filter mới nhất sau khi reducer apply.
+   */
+  readonly loadServiceMetricsRange$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ServiceDetailActions.loadServiceMetricsRange),
+      withLatestFrom(this.store.select(selectServiceDetailState)),
+      switchMap(([{ serviceId }, state]) => {
+        const filter = state.metricsRange.filter;
+
+        if (!filter.from || !filter.to) {
+          return of(
+            ServiceDetailActions.loadServiceMetricsRangeFailure({
+              error: {
+                code: 'METRICS_RANGE_MISSING',
+                message: 'Khoảng thời gian chưa được xác định.',
+              },
+            }),
+          );
+        }
+
+        return this.integrationService
+          .integrationGetServiceMetricsRange(this.env.current(), serviceId, {
+            from: filter.from,
+            to: filter.to,
+            granularity: filter.granularity,
+            comparePrevious: filter.comparePrevious,
+          })
+          .pipe(
+            map((res) => {
+              if (!res.data) {
+                return ServiceDetailActions.loadServiceMetricsRangeFailure({
+                  error: {
+                    code: 'EMPTY_METRICS_RANGE',
+                    message: 'Backend trả về dữ liệu metrics rỗng.',
+                  },
+                });
+              }
+              return ServiceDetailActions.loadServiceMetricsRangeSuccess({
+                response: res.data,
+              });
+            }),
+            catchError((error) =>
+              of(
+                ServiceDetailActions.loadServiceMetricsRangeFailure({
+                  error: normalizeApiError(error),
+                }),
+              ),
+            ),
+          );
+      }),
+    ),
+  );
+
+  /**
+   * Tự động load metrics range lần đầu khi detail load xong.
+   * Reducer của `loadServiceMetricsRange` sẽ tự resolve from/to từ preset mặc định (7d).
+   */
+  readonly autoLoadMetricsRangeOnDetail$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ServiceDetailActions.loadDetailSuccess),
+      filter(({ response }) => !!response.service?.id),
+      map(({ response }) =>
+        ServiceDetailActions.loadServiceMetricsRange({
+          serviceId: response.service.id,
+        }),
+      ),
+    ),
+  );
 }

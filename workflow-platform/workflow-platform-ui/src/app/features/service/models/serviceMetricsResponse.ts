@@ -8,4 +8,5 @@ export interface ServiceMetricsResponse {
   readonly p95Ms: number | null;
   readonly p99Ms: number | null;
   readonly avgMs: number | null;
+  readonly bucket?: string | null;
 }

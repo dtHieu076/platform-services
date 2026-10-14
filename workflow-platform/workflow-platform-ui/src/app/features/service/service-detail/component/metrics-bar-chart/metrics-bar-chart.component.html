@@ -1,0 +1,124 @@
+<section class="bar-chart">
+  @if (title()) {
+    <header class="bar-chart__header">
+      <h4 class="bar-chart__title">
+        @if (titleIsI18nKey()) {
+          {{ title() | translate }}
+        } @else {
+          {{ title() }}
+        }
+      </h4>
+
+      @if (previousItems().length > 0) {
+        <div class="bar-chart__legend">
+          <span class="legend-item">
+            <span class="legend-item__swatch" [style.background]="barColor()"></span>
+            <span>{{ 'service.metrics.chart.currentPeriod' | translate }}</span>
+          </span>
+          <span class="legend-item">
+            <span class="legend-item__swatch" [style.background]="previousBarColor()"></span>
+            <span>{{ 'service.metrics.chart.previousPeriod' | translate }}</span>
+          </span>
+        </div>
+      }
+    </header>
+  }
+
+  @if (!hasData()) {
+    <div class="bar-chart__empty">
+      {{ 'service.metrics.chart.empty' | translate }}
+    </div>
+  } @else {
+    <div class="bar-chart__body" [style.height.px]="heightValue()">
+      <svg
+        class="bar-chart__svg"
+        [attr.viewBox]="'0 0 ' + viewBoxWidth + ' ' + heightValue()"
+        preserveAspectRatio="none"
+        role="img"
+        [attr.aria-label]="title()">
+        <!-- ============ GRID NGANG ============ -->
+        @for (t of yTicks(); track t.value) {
+          <line
+            class="grid-line"
+            [attr.x1]="paddingLeft"
+            [attr.x2]="viewBoxWidth - paddingRight"
+            [attr.y1]="t.y"
+            [attr.y2]="t.y"
+            [attr.stroke]="gridColor" />
+        }
+
+        <!-- ============ Y LABELS ============ -->
+        @for (t of yTicks(); track t.value) {
+          <text
+            class="axis-label axis-label--y"
+            [attr.x]="paddingLeft - 8"
+            [attr.y]="t.y + 4"
+            text-anchor="end"
+            [attr.fill]="textColor">
+            {{ t.label }}
+          </text>
+        }
+
+        <!-- ============ BARS ============ -->
+        @for (slot of slots(); track slot.index) {
+          <!-- Previous bar (nếu có) -->
+          @if (slot.previous) {
+            <rect
+              class="bar bar--previous"
+              [attr.x]="slot.previous.x"
+              [attr.y]="slot.previous.y"
+              [attr.width]="slot.previous.width"
+              [attr.height]="slot.previous.height"
+              [attr.fill]="previousBarColor()"
+              rx="2"
+              ry="2" />
+          }
+
+          <!-- Main bar -->
+          <rect
+            class="bar bar--main"
+            [class.bar--hovered]="hoveredIndex() === slot.index"
+            [attr.x]="slot.main.x"
+            [attr.y]="slot.main.y"
+            [attr.width]="slot.main.width"
+            [attr.height]="slot.main.height"
+            [attr.fill]="barColor()"
+            rx="2"
+            ry="2"
+            (mouseenter)="onBarHover(slot.index)"
+            (mouseleave)="onBarLeave()"
+            (click)="onBarClick(slot)" />
+        }
+
+        <!-- ============ X LABELS ============ -->
+        @for (t of xLabels(); track t.index) {
+          <text
+            class="axis-label axis-label--x"
+            [attr.x]="t.x"
+            [attr.y]="heightValue() - paddingBottom + 18"
+            text-anchor="middle"
+            [attr.fill]="textColor">
+            {{ t.label }}
+          </text>
+        }
+      </svg>
+
+      <!-- ============ TOOLTIP ============ -->
+      @if (hoveredSlot(); as slot) {
+        <div class="chart-tooltip" [style.left.%]="(slot.centerX / viewBoxWidth) * 100">
+          <div class="chart-tooltip__header">{{ slot.label }}</div>
+          <div class="chart-tooltip__row">
+            <span class="chart-tooltip__swatch" [style.background]="barColor()"></span>
+            <span class="chart-tooltip__value">{{ slot.main.item.value }}</span>
+          </div>
+          @if (slot.previous) {
+            <div class="chart-tooltip__row">
+              <span class="chart-tooltip__swatch" [style.background]="previousBarColor()"></span>
+              <span class="chart-tooltip__value">{{ slot.previous.item.value }}</span>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+</section>

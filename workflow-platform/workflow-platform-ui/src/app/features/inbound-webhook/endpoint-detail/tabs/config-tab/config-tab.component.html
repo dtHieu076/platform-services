@@ -1,0 +1,220 @@
+<div class="config-tab">
+  <!-- ============================================================ -->
+  <!-- Stats 24h                                                     -->
+  <!-- ============================================================ -->
+  @if (statsData(); as s) {
+    <section class="stats-grid">
+      <div class="stat-card">
+        <span class="stat-card__label">Tổng 24h</span>
+        <span class="stat-card__value">{{ s.totalLast24h }}</span>
+      </div>
+      <div class="stat-card stat-card--success">
+        <span class="stat-card__label">Thành công</span>
+        <span class="stat-card__value">{{ s.successLast24h }}</span>
+      </div>
+      <div class="stat-card stat-card--danger">
+        <span class="stat-card__label">Thất bại</span>
+        <span class="stat-card__value">{{ s.failedLast24h }}</span>
+      </div>
+      <div class="stat-card stat-card--warning">
+        <span class="stat-card__label">Bị từ chối</span>
+        <span class="stat-card__value">{{ s.rejectedLast24h }}</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-card__label">Tỷ lệ thành công</span>
+        <span class="stat-card__value">{{ formatPercent(s.successRate) }}</span>
+      </div>
+    </section>
+  } @else if (statsStatus() === 'loading') {
+    <section class="stats-grid stats-grid--loading">
+      @for (i of [1, 2, 3, 4, 5]; track i) {
+        <div class="stat-card stat-card--skeleton"></div>
+      }
+    </section>
+  }
+
+  <!-- ============================================================ -->
+  <!-- Endpoint URL                                                 -->
+  <!-- ============================================================ -->
+  <section class="panel">
+    <header class="panel__header">
+      <h3>Webhook URL</h3>
+      <p class="panel__hint">Dán URL này vào dashboard của bên thứ 3 (PayOS/Stripe/...)</p>
+    </header>
+    <div class="panel__body">
+      <div class="url-box">
+        <code>{{ endpointUrl() }}</code>
+        <button
+          type="button"
+          class="btn-copy"
+          [class.btn-copy--success]="copiedField() === 'url'"
+          (click)="copyField('url', endpointUrl())">
+          {{ copiedField() === 'url' ? '✓ Copied' : 'Copy' }}
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <!-- Signature + Key                                              -->
+  <!-- ============================================================ -->
+  <section class="panel">
+    <header class="panel__header">
+      <h3>Bảo mật & Signature</h3>
+      <p class="panel__hint">Checksum Key chỉ hiển thị prefix, không bao giờ trả về plaintext sau khi tạo.</p>
+    </header>
+
+    <div class="panel__body">
+      <dl class="info-list">
+        <div class="info-row">
+          <dt>Checksum Key (prefix)</dt>
+          <dd>
+            <code class="mono">{{ endpoint().checksumKeyPrefix }}</code>
+            <button
+              type="button"
+              class="btn-copy btn-copy--sm"
+              [class.btn-copy--success]="copiedField() === 'prefix'"
+              (click)="copyField('prefix', endpoint().checksumKeyPrefix)">
+              {{ copiedField() === 'prefix' ? '✓' : 'Copy' }}
+            </button>
+            <button type="button" class="btn btn--secondary btn--sm" style="margin-left: 8px" (click)="onRotateKey()">
+              Rotate Key
+            </button>
+          </dd>
+        </div>
+
+        <div class="info-row">
+          <dt>Signature Header</dt>
+          <dd>
+            <code class="mono">{{ endpoint().signatureHeader }}</code>
+            <button
+              type="button"
+              class="btn-copy btn-copy--sm"
+              [class.btn-copy--success]="copiedField() === 'header'"
+              (click)="copyField('header', endpoint().signatureHeader)">
+              {{ copiedField() === 'header' ? '✓' : 'Copy' }}
+            </button>
+          </dd>
+        </div>
+
+        <div class="info-row">
+          <dt>Signature Algorithm</dt>
+          <dd>
+            <code class="mono">{{ endpoint().signatureAlgorithm }}</code>
+          </dd>
+        </div>
+
+        <div class="info-row">
+          <dt>IP Allowlist</dt>
+          <dd>
+            <span>{{ allowlistLabel() }}</span>
+            @if (ipList().length > 0) {
+              <ul class="ip-list">
+                @for (ip of ipList(); track ip) {
+                  <li>
+                    <code class="mono">{{ ip }}</code>
+                  </li>
+                }
+              </ul>
+            }
+          </dd>
+        </div>
+
+        <div class="info-row">
+          <dt>Rate limit</dt>
+          <dd>{{ rateLimitLabel() }}</dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <!-- Action                                                        -->
+  <!-- ============================================================ -->
+  <section class="panel">
+    <header class="panel__header">
+      <h3>Hành động khi nhận webhook</h3>
+    </header>
+    <div class="panel__body">
+      <dl class="info-list">
+        <div class="info-row">
+          <dt>Action Type</dt>
+          <dd>{{ endpoint().actionType }}</dd>
+        </div>
+        <div class="info-row">
+          <dt>Target</dt>
+          <dd>
+            <code class="mono">{{ actionTarget() }}</code>
+          </dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <!-- Payload Mapping                                              -->
+  <!-- ============================================================ -->
+  <section class="panel">
+    <header class="panel__header">
+      <h3>Payload Mapping</h3>
+      <p class="panel__hint">Ánh xạ từ payload JSON của bên thứ 3 → biến workflow (dot-notation).</p>
+    </header>
+    <div class="panel__body">
+      @if (mappingRows().length === 0) {
+        <div class="empty-mini">Chưa có mapping nào</div>
+      } @else {
+        <table class="mapping-table">
+          <thead>
+            <tr>
+              <th style="width: 40%">Variable workflow</th>
+              <th style="width: 60%">Đường dẫn trong payload</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of mappingRows(); track row.variable) {
+              <tr>
+                <td>
+                  <code class="mono">{{ row.variable }}</code>
+                </td>
+                <td>
+                  <code class="mono">{{ row.path }}</code>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <!-- Meta                                                          -->
+  <!-- ============================================================ -->
+  <section class="panel">
+    <header class="panel__header">
+      <h3>Thông tin khác</h3>
+    </header>
+    <div class="panel__body">
+      <dl class="info-list">
+        <div class="info-row">
+          <dt>Endpoint ID</dt>
+          <dd>
+            <code class="mono">{{ endpoint().id }}</code>
+          </dd>
+        </div>
+        <div class="info-row">
+          <dt>Provider</dt>
+          <dd>{{ endpoint().provider }}</dd>
+        </div>
+        <div class="info-row">
+          <dt>Tạo lúc</dt>
+          <dd>{{ endpoint().createdAt | dateRelative }}</dd>
+        </div>
+        <div class="info-row">
+          <dt>Cập nhật cuối</dt>
+          <dd>{{ endpoint().updatedAt | dateRelative }}</dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+</div>

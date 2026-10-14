@@ -405,6 +405,7 @@ public class StreamLifecycleManager {
 
       try {
         session.send(buildJobMessage(job));
+        registry.trackJobDispatch(jobKey, session.getWorkerId());
         jobFlowMetrics.recordDispatched();
 
         LOG.info(
@@ -511,6 +512,7 @@ public class StreamLifecycleManager {
 
           try {
             session.send(buildJobMessage(job));
+            registry.trackJobDispatch(jobKey, session.getWorkerId());
 
             jobFlowMetrics.recordDispatched();
             jobFlowMetrics.recordDequeued();

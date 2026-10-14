@@ -1,0 +1,78 @@
+<div class="test-tab">
+  <section class="panel">
+    <header class="panel__header">
+      <h3>Gửi test webhook</h3>
+      <p class="panel__hint">
+        Hệ thống sẽ gửi một request mẫu tới chính endpoint này để kiểm tra pipeline verify → map → trigger. Không tạo
+        event thật trong hệ thống, chỉ ghi lại kết quả.
+      </p>
+    </header>
+
+    <div class="panel__body">
+      <button type="button" class="btn btn--primary" [disabled]="status() === 'loading'" (click)="onTest()">
+        @if (status() === 'loading') {
+          <span class="spinner-sm"></span>
+          Đang gửi...
+        } @else {
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          Gửi test webhook
+        }
+      </button>
+    </div>
+  </section>
+
+  <!-- Error -->
+  @if (status() === 'failed' && error()) {
+    <section class="panel panel--error">
+      <header class="panel__header">
+        <h3>Lỗi khi gửi test</h3>
+      </header>
+      <div class="panel__body">
+        <p class="error-msg">{{ error()!.message }}</p>
+      </div>
+    </section>
+  }
+
+  <!-- Result -->
+  @if (result(); as r) {
+    <section
+      class="panel panel--result"
+      [class.panel--result-ok]="r.triggered && r.signatureValid"
+      [class.panel--result-fail]="!r.triggered || !r.signatureValid">
+      <header class="panel__header">
+        <h3>Kết quả</h3>
+        <span class="result-time">{{ r.occurredAt | dateRelative }}</span>
+      </header>
+      <div class="panel__body">
+        <dl class="result-grid">
+          <div class="result-item">
+            <span class="result-label">HTTP Status</span>
+            <span class="result-value">{{ r.httpStatus }}</span>
+          </div>
+          <div class="result-item">
+            <span class="result-label">Response time</span>
+            <span class="result-value">{{ r.responseTimeMs }} ms</span>
+          </div>
+          <div class="result-item">
+            <span class="result-label">Signature</span>
+            <span class="result-value" [class.text-success]="r.signatureValid" [class.text-danger]="!r.signatureValid">
+              {{ r.signatureValid ? '✓ Hợp lệ' : '✗ Không hợp lệ' }}
+            </span>
+          </div>
+          <div class="result-item">
+            <span class="result-label">Trigger</span>
+            <span class="result-value" [class.text-success]="r.triggered" [class.text-danger]="!r.triggered">
+              {{ r.triggered ? '✓ Đã trigger workflow' : '✗ Chưa trigger' }}
+            </span>
+          </div>
+        </dl>
+
+        @if (r.message) {
+          <p class="result-message">{{ r.message }}</p>
+        }
+      </div>
+    </section>
+  }
+</div>

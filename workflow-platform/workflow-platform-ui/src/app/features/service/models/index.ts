@@ -21,3 +21,7 @@ export * from './recentFailureItemResponse';
 export * from './serviceMetricsResponse';
 export * from './serviceProcessPermissionResponse';
 export * from './serviceLiveStatsResponse';
+export * from './metricsGranularity';
+export * from './serviceMetricsSummary';
+export * from './serviceMetricsComparison';
+export * from './serviceMetricsRangeResponse';

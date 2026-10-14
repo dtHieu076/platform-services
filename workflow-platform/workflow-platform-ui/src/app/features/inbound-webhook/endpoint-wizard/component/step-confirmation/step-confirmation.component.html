@@ -1,0 +1,106 @@
+<div class="step">
+  <header class="step__header">
+    <h2>Xác nhận cấu hình</h2>
+    <p>Kiểm tra lại thông tin trước khi tạo endpoint. Checksum key sẽ hiển thị ở bước tiếp theo.</p>
+  </header>
+
+  @if (submitError(); as error) {
+    <div class="error-banner">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 9v2m0 4h.01" />
+      </svg>
+      <div>
+        <strong>Không thể tạo endpoint</strong>
+        <p>{{ error.message }}</p>
+      </div>
+    </div>
+  }
+
+  <!-- ============================================================ -->
+  <!-- Summary                                                       -->
+  <!-- ============================================================ -->
+  @if (draft(); as d) {
+    <dl class="summary">
+      <div class="summary__row">
+        <dt>Provider</dt>
+        <dd>{{ getProviderLabel(d.provider) }}</dd>
+      </div>
+
+      <div class="summary__row">
+        <dt>Tên endpoint</dt>
+        <dd>{{ d.name }}</dd>
+      </div>
+
+      @if (d.description) {
+        <div class="summary__row">
+          <dt>Mô tả</dt>
+          <dd>{{ d.description }}</dd>
+        </div>
+      }
+
+      <div class="summary__row">
+        <dt>Hành động</dt>
+        <dd>{{ getActionLabel(d.actionType) }}</dd>
+      </div>
+
+      <div class="summary__row">
+        <dt>Đích</dt>
+        <dd>
+          <code>{{ getTargetLabel() }}</code>
+        </dd>
+      </div>
+
+      <div class="summary__row">
+        <dt>Payload mapping</dt>
+        <dd>{{ mappingCount() }} biến</dd>
+      </div>
+
+      @if (d.ipAllowlist) {
+        <div class="summary__row">
+          <dt>IP Allowlist</dt>
+          <dd>
+            <pre class="ip-list">{{ d.ipAllowlist }}</pre>
+          </dd>
+        </div>
+      }
+
+      <div class="summary__row">
+        <dt>Rate limit</dt>
+        <dd>{{ d.rateLimitPerMin }} req/phút</dd>
+      </div>
+    </dl>
+
+    <div class="warning-box">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+      </svg>
+      <p>
+        Sau khi bấm
+        <strong>Tạo endpoint</strong>
+        , hệ thống sẽ sinh
+        <strong>Checksum Key</strong>
+        và chỉ hiển thị
+        <strong>MỘT LẦN DUY NHẤT</strong>
+        . Hãy chuẩn bị sẵn sàng để sao chép.
+      </p>
+    </div>
+  }
+
+  <!-- ============================================================ -->
+  <!-- Footer                                                        -->
+  <!-- ============================================================ -->
+  <footer class="step__footer">
+    <button type="button" class="btn btn--secondary" [disabled]="submitStatus() === 'loading'" (click)="onBack()">
+      ← Quay lại
+    </button>
+
+    <button type="button" class="btn btn--primary" [disabled]="submitStatus() === 'loading'" (click)="onSubmit()">
+      @if (submitStatus() === 'loading') {
+        <span class="spinner-sm"></span>
+        Đang tạo...
+      } @else {
+        Tạo Endpoint
+      }
+    </button>
+  </footer>
+</div>

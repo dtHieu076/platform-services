@@ -199,4 +199,26 @@ public interface JobRepository
       @Param("envId") UUID environmentId,
       @Param("topicNames") Collection<String> topicNames,
       @Param("since") Instant since);
+
+  @Query(
+      value =
+          """
+          SELECT
+              COUNT(*)                                           AS total_jobs,
+              COUNT(*) FILTER (WHERE j.status = 'completed')     AS success_count,
+              COUNT(*) FILTER (WHERE j.status = 'failed')        AS failure_count,
+              PERCENTILE_DISC(0.5)  WITHIN GROUP (ORDER BY j.processing_duration_ms) AS p50_ms,
+              PERCENTILE_DISC(0.95) WITHIN GROUP (ORDER BY j.processing_duration_ms) AS p95_ms,
+              PERCENTILE_DISC(0.99) WITHIN GROUP (ORDER BY j.processing_duration_ms) AS p99_ms,
+              AVG(j.processing_duration_ms)::int                 AS avg_ms
+          FROM jobs j
+          WHERE j.locked_by_service_id = :serviceId
+            AND j.status IN ('completed', 'failed')
+            AND j.completed_at >= :from
+            AND j.completed_at < :to
+            AND j.processing_duration_ms IS NOT NULL
+          """,
+      nativeQuery = true)
+  List<Object[]> aggregateServiceMetricsForService(
+      @Param("serviceId") UUID serviceId, @Param("from") Instant from, @Param("to") Instant to);
 }

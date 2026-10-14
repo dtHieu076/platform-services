@@ -116,6 +116,12 @@
       "list": "Audit Logs"
     },
 
+    "inboundWebhook": {
+      "list": "Inbound Webhooks",
+      "create": "Create Endpoint",
+      "detail": "Endpoint Detail"
+    },
+
     "system": {
       "settings": "System Settings",
       "logs": "System Logs",
@@ -123,6 +129,27 @@
       "alerting": "Alerting",
       "webhooks": "Webhooks",
       "environments": "Environments"
+    }
+  },
+  "processInstanceDetail": {
+    "hero": {
+      "elapsed": "Elapsed",
+      "startedBy": "By",
+      "startedAt": "Started",
+      "terminateReason": "Termination reason",
+      "stepsCompleted": "{{done}}/{{total}} steps completed",
+      "runningStep": "Running:"
+    },
+    "diagram": {
+      "title": "Process diagram",
+      "hint": "Click a node to view details. Running nodes are highlighted in realtime.",
+      "realtimeOn": "Realtime",
+      "realtimeOff": "Offline"
+    },
+    "tabs": {
+      "story": "Story",
+      "data": "Data",
+      "problems": "Problems"
     }
   },
   "team": {
@@ -259,6 +286,58 @@
       "active": "🟢 Active",
       "suspended": "⚪ Suspended",
       "archived": "📦 Archived"
+    }
+  },
+  "service": {
+    "metrics": {
+      "loading": "Loading metrics...",
+      "preset": {
+        "today": "Today",
+        "7d": "7 days",
+        "30d": "30 days",
+        "90d": "90 days",
+        "ytd": "Year to date",
+        "custom": "Custom"
+      },
+      "custom": {
+        "from": "From",
+        "to": "To"
+      },
+      "granularity": {
+        "label": "Granularity",
+        "auto": "Auto",
+        "hour": "Hourly",
+        "day": "Daily",
+        "week": "Weekly",
+        "month": "Monthly"
+      },
+      "compare": {
+        "label": "Compare",
+        "tooltip": "Compare with the previous period of equal length"
+      },
+      "kpi": {
+        "totalJobs": "Total jobs",
+        "successRate": "Success rate",
+        "failureCount": "Failures",
+        "p95Latency": "P95 latency",
+        "avgLatency": "Avg latency"
+      },
+      "chart": {
+        "throughput": "Throughput",
+        "successRate": "Success rate (%)",
+        "latency": "Latency percentiles (ms)",
+        "failures": "Failures",
+        "empty": "No data in this range",
+        "currentPeriod": "Current",
+        "previousPeriod": "Previous"
+      },
+      "error": {
+        "title": "Failed to load metrics"
+      },
+      "empty": {
+        "title": "No data yet",
+        "description": "No metrics recorded in the selected range. Try expanding the time range."
+      }
     }
   }
 }

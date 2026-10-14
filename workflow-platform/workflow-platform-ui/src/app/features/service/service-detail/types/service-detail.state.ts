@@ -14,6 +14,7 @@ import {
   ServiceLiveStatsResponse,
 } from '../../models';
 import { ServiceDetailTab } from '../store/service-detail.action';
+import { initialMetricsRangeState, MetricsRangeState } from './metrics-range.interface';
 
 // ============================================================================
 // Sub-slice — Grouped topic permissions (split view + bulk grant)
@@ -113,6 +114,7 @@ export interface ServiceDetailState {
   metrics: ServiceMetricsState;
   processPermissions: ProcessPermissionsState;
   liveStats: LiveStatsState;
+  metricsRange: MetricsRangeState;
 }
 
 export const initialServiceDetailState: ServiceDetailState = {
@@ -138,4 +140,5 @@ export const initialServiceDetailState: ServiceDetailState = {
   metrics: { status: 'idle', items: [], error: null },
   processPermissions: { status: 'idle', items: [], error: null },
   liveStats: initialLiveStatsState,
+  metricsRange: initialMetricsRangeState,
 };

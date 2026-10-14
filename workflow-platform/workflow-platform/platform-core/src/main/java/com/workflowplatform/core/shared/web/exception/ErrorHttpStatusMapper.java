@@ -35,15 +35,20 @@ public final class ErrorHttpStatusMapper {
           INVALID_TEAM_SLUG,
           INVALID_HIGH_RISK_CONFIRMATION,
           NO_LOCAL_PASSWORD,
-          VARIABLE_SIZE_EXCEEDED ->
+          VARIABLE_SIZE_EXCEEDED,
+          WEBHOOK_PAYLOAD_MAPPING_INVALID,
+          WEBHOOK_ACTION_TARGET_MISSING ->
           HttpStatus.BAD_REQUEST;
 
-      case UNAUTHENTICATED, INVALID_API_KEY, CREDENTIAL_EXPIRED -> HttpStatus.UNAUTHORIZED;
+      case UNAUTHENTICATED, INVALID_API_KEY, CREDENTIAL_EXPIRED, WEBHOOK_SIGNATURE_INVALID ->
+          HttpStatus.UNAUTHORIZED;
 
       case ACCESS_DENIED,
           SERVICE_NOT_AUTHORIZED,
           CANNOT_DISABLE_SELF,
           CANNOT_REMOVE_LAST_ADMIN,
+          WEBHOOK_ENDPOINT_DISABLED,
+          WEBHOOK_IP_NOT_ALLOWED,
           CANNOT_REVOKE_OWN_ADMIN_ROLE ->
           HttpStatus.FORBIDDEN;
 
@@ -57,6 +62,8 @@ public final class ErrorHttpStatusMapper {
           INCIDENT_NOT_FOUND,
           SERVICE_NOT_FOUND,
           USER_NOT_FOUND,
+          WEBHOOK_ENDPOINT_NOT_FOUND,
+          WEBHOOK_TARGET_PROCESS_NOT_FOUND,
           USER_TASK_NOT_FOUND ->
           HttpStatus.NOT_FOUND;
 
@@ -74,6 +81,7 @@ public final class ErrorHttpStatusMapper {
           TEAM_SLUG_ALREADY_EXISTS,
           TEAM_SLUG_IMMUTABLE,
           UNKNOWN_CONFIG_KEY,
+          WEBHOOK_ENDPOINT_NAME_EXISTS,
           WORKER_ID_OWNED_BY_ANOTHER_SERVICE ->
           HttpStatus.CONFLICT;
 

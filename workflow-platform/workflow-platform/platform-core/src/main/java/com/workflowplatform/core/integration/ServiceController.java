@@ -1,6 +1,7 @@
 package com.workflowplatform.core.integration;
 
 import com.workflowplatform.core.integration.dto.request.ListRecentFailuresRequest;
+import com.workflowplatform.core.integration.dto.request.ListServiceMetricsRequest;
 import com.workflowplatform.core.integration.dto.request.ListServicesRequest;
 import com.workflowplatform.core.integration.dto.request.LookupServicesRequest;
 import com.workflowplatform.core.integration.dto.request.RegisterServiceRequest;
@@ -11,9 +12,11 @@ import com.workflowplatform.core.integration.dto.response.ServiceDetailResponse;
 import com.workflowplatform.core.integration.dto.response.ServiceListItemResponse;
 import com.workflowplatform.core.integration.dto.response.ServiceLiveStatsResponse;
 import com.workflowplatform.core.integration.dto.response.ServiceLookupResponse;
+import com.workflowplatform.core.integration.dto.response.ServiceMetricsRangeResponse;
 import com.workflowplatform.core.integration.dto.response.ServiceMetricsResponse;
 import com.workflowplatform.core.integration.dto.response.ServicePageResponse;
 import com.workflowplatform.core.integration.dto.response.ServiceResponse;
+import com.workflowplatform.core.integration.entity.enums.MetricsGranularity;
 import com.workflowplatform.core.integration.service.ServiceCommandService;
 import com.workflowplatform.core.integration.service.ServiceMetricsService;
 import com.workflowplatform.core.integration.service.ServiceQueryService;
@@ -28,6 +31,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.net.URI;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -228,6 +232,34 @@ public class ServiceController {
 
     UUID environmentId = environmentResolver.resolve(environment);
     return ResponseEntity.ok(ApiResponse.success(metricsService.list(environmentId, id, days)));
+  }
+
+  @Operation(
+      summary = "Get service metrics by time range",
+      description =
+          "Returns daily/hourly/weekly/monthly aggregated metrics for a range."
+              + " Auto-detects granularity if not specified."
+              + " Supports comparison with the previous period of equal length.")
+  @GetMapping("/{id}/metrics/range")
+  public ResponseEntity<ApiResponse<ServiceMetricsRangeResponse>> metricsRange(
+      @RequestHeader("X-Environment") String environment,
+      @PathVariable UUID id,
+      @RequestParam Instant from,
+      @RequestParam Instant to,
+      @RequestParam(required = false) String granularity,
+      @RequestParam(required = false) Boolean comparePrevious) {
+
+    UUID environmentId = environmentResolver.resolve(environment);
+
+    ListServiceMetricsRequest request =
+        new ListServiceMetricsRequest(
+            from,
+            to,
+            granularity == null ? null : MetricsGranularity.from(granularity),
+            comparePrevious);
+
+    return ResponseEntity.ok(
+        ApiResponse.success(metricsService.listRange(environmentId, id, request)));
   }
 
   // ============================================================

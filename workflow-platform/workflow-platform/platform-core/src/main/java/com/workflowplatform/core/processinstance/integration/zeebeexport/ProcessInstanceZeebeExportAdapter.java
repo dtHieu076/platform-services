@@ -15,6 +15,7 @@ import com.workflowplatform.core.processinstance.entity.enums.TimelineEventType;
 import com.workflowplatform.core.processinstance.repository.ProcessInstanceRepository;
 import com.workflowplatform.core.processinstance.service.ProcessInstanceSyncService;
 import com.workflowplatform.core.processinstance.service.ProcessInstanceTimelineService;
+import com.workflowplatform.core.realtime.UiRealtimePublisher;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
@@ -36,6 +37,7 @@ public class ProcessInstanceZeebeExportAdapter implements ZeebeExportRecordHandl
   private final ProcessInstanceRepository instances;
   private final ProcessInstanceSyncService sync;
   private final ProcessInstanceTimelineService timeline;
+  private final UiRealtimePublisher realtime;
   private final ObjectMapper objectMapper;
 
   @Override
@@ -126,6 +128,14 @@ public class ProcessInstanceZeebeExportAdapter implements ZeebeExportRecordHandl
       return;
     }
 
+    // Publish WS để FE cập nhật status = completed/terminated
+    realtime.publishInstanceStatus(
+        instance.getEnvironmentId(),
+        instance.getId(),
+        instance.getStatus(),
+        null,
+        instance.getEndTime());
+
     timeline.append(
         AppendTimelineEventRequest.builder()
             .processInstanceId(instance.getId())
@@ -146,6 +156,11 @@ public class ProcessInstanceZeebeExportAdapter implements ZeebeExportRecordHandl
       long position) {
 
     JsonNode value = record.value();
+    // SEQUENCE_FLOW là connector, không phải step người dùng cần thấy trong Story/Progress.
+    // Zeebe không emit ELEMENT_COMPLETED cho nó → nếu persist sẽ kẹt state=active mãi.
+    if ("SEQUENCE_FLOW".equals(value.path("bpmnElementType").asText(""))) {
+      return;
+    }
     ProcessInstanceEntity instance = resolveInstanceOrRetry(processInstanceKey);
 
     if (instance == null) {
@@ -208,6 +223,48 @@ public class ProcessInstanceZeebeExportAdapter implements ZeebeExportRecordHandl
             .metadata(
                 Map.of("elementType", value.path("bpmnElementType").asText(""), "intent", intent))
             .build());
+
+    String elementId = value.path("elementId").asText(null);
+    String elementName = value.path("bpmnElementName").asText(null);
+    String elementType = value.path("bpmnElementType").asText("");
+
+    switch (event) {
+      case ELEMENT_ACTIVATED ->
+          realtime.publishElementActivated(
+              instance.getEnvironmentId(),
+              instance.getId(),
+              elementId,
+              elementName,
+              elementType,
+              elementInstanceKey,
+              occurredAt);
+
+      case ELEMENT_COMPLETED ->
+          realtime.publishElementCompleted(
+              instance.getEnvironmentId(),
+              instance.getId(),
+              elementId,
+              elementName,
+              elementType,
+              elementInstanceKey,
+              "completed",
+              occurredAt);
+
+      case ELEMENT_TERMINATED ->
+          realtime.publishElementCompleted(
+              instance.getEnvironmentId(),
+              instance.getId(),
+              elementId,
+              elementName,
+              elementType,
+              elementInstanceKey,
+              "terminated",
+              occurredAt);
+
+      default -> {
+        // no-op cho các event khác
+      }
+    }
   }
 
   // ============================================================
@@ -278,6 +335,14 @@ public class ProcessInstanceZeebeExportAdapter implements ZeebeExportRecordHandl
             .variablesEmitted(parsed.value())
             .metadata(Map.of("variableName", variableName))
             .build());
+
+    realtime.publishVariableUpdated(
+        instance.getEnvironmentId(),
+        instance.getId(),
+        variableName,
+        parsed.value(),
+        scopeKey <= 0L ? null : scopeKey,
+        occurredAt);
   }
 
   // ============================================================

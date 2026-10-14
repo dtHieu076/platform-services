@@ -29,6 +29,7 @@ import { ServiceLiveMonitorComponent } from './service-live-monitor/service-live
 import { ServiceTopicSummaryComponent } from './service-topic-summary/service-topic-summary.component';
 import { ServiceSummary24hComponent } from './service-summary-24h/service-summary-24h.component';
 import { LiveLayoutMode } from '../utils/layout.util';
+import { ServiceMetricsDashboardComponent } from './service-metrics-dashboard/service-metrics-dashboard.component';
 
 @Component({
   selector: 'app-service-detail',
@@ -49,6 +50,7 @@ import { LiveLayoutMode } from '../utils/layout.util';
     ServiceLiveMonitorComponent,
     ServiceTopicSummaryComponent,
     ServiceSummary24hComponent,
+    ServiceMetricsDashboardComponent,
   ],
   templateUrl: './service-detail.component.html',
   styleUrl: './service-detail.component.scss',
@@ -84,7 +86,21 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
   protected readonly selectedLiveWorkerId = computed(() => this.state()?.liveStats?.selectedWorkerId ?? null);
   protected readonly liveLayoutOverride = computed(() => this.state()?.liveStats?.layoutOverride ?? null);
   protected readonly highlightedLiveTopic = computed(() => this.state()?.liveStats?.highlightedTopic ?? null);
-
+  protected readonly metricsRange = computed(
+    () =>
+      this.state()?.metricsRange ?? {
+        filter: {
+          preset: '7d' as const,
+          from: '',
+          to: '',
+          granularity: 'auto' as const,
+          comparePrevious: false,
+        },
+        status: 'idle' as const,
+        data: null,
+        error: null,
+      },
+  );
   /**
    * Merge workers từ WS store (realtime) và live-stats (polling snapshot).
    * WS là source of truth khi đã có data.
@@ -435,6 +451,11 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
   }
   protected onSetTab(tab: ServiceDetailTab): void {
     this.store.dispatch(ServiceDetailActions.setActiveTab({ tab }));
+  }
+
+  protected onFailureBucketClick(payload: { bucket: string; value: number }): void {
+    // Phase 3: mở side panel list job failed thuộc bucket này.
+    // Tạm thời no-op để không gây nhầm lẫn.
   }
 
   protected onViewJobs(): void {

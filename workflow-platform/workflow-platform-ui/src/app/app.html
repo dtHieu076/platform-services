@@ -1,8 +1,12 @@
 @if (isLoggedIn()) {
   <div class="layout-container">
-    <app-sidebar [title]="title()" (collapsedChange)="onSidebarCollapseChange($event)"></app-sidebar>
+    <app-sidebar
+      [title]="title()"
+      (collapsedChange)="onSidebarCollapseChange($event)"
+      (mobileOpenChange)="onSidebarMobileOpenChange($event)" />
+
     <main class="layout-content" [class.expanded]="sidebarCollapsed()">
-      <app-topbar></app-topbar>
+      <app-topbar (menuToggle)="onTopbarMenuToggle()"></app-topbar>
       <app-tab-history></app-tab-history>
       <div class="content-wrapper">
         <router-outlet></router-outlet>

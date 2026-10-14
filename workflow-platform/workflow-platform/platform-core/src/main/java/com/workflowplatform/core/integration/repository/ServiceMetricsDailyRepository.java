@@ -15,4 +15,14 @@ public interface ServiceMetricsDailyRepository
 
   List<ServiceMetricsDailyEntity> findByServiceIdAndMetricDateGreaterThanEqualOrderByMetricDateAsc(
       UUID serviceId, LocalDate since);
+
+  /**
+   * Truy vấn range [fromDate, toDate] (inclusive cả 2 đầu) — phục vụ granularity=day/week/month.
+   * Sort ASC để frontend render chart theo thứ tự thời gian.
+   */
+  List<ServiceMetricsDailyEntity> findByServiceIdAndMetricDateBetweenOrderByMetricDateAsc(
+      UUID serviceId, LocalDate fromDate, LocalDate toDate);
+
+  /** Lấy ngày mới nhất có metrics của service — dùng để tính "gần nhất có dữ liệu". */
+  Optional<ServiceMetricsDailyEntity> findTopByServiceIdOrderByMetricDateDesc(UUID serviceId);
 }

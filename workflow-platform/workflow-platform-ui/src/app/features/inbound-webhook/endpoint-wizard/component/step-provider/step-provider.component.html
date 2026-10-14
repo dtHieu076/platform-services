@@ -1,0 +1,39 @@
+<div class="step">
+  <header class="step__header">
+    <h2>Chọn Provider</h2>
+    <p>Provider xác định scheme ký (signature) mà hệ thống sẽ dùng để verify webhook.</p>
+  </header>
+
+  <div class="provider-grid">
+    @for (option of options; track option.key) {
+      <button
+        type="button"
+        class="provider-card"
+        [class.provider-card--selected]="selected() === option.key"
+        (click)="onSelect(option.key)">
+        <div class="provider-card__icon">
+          <span>{{ option.title.charAt(0) }}</span>
+        </div>
+
+        <div class="provider-card__body">
+          <h3>{{ option.title }}</h3>
+          <p class="provider-card__subtitle">{{ option.subtitle }}</p>
+          <p class="provider-card__signature">{{ option.signatureInfo }}</p>
+        </div>
+
+        @if (selected() === option.key) {
+          <span class="provider-card__check">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+              <path d="M5 13l4 4L19 7" />
+            </svg>
+          </span>
+        }
+      </button>
+    }
+  </div>
+
+  <footer class="step__footer">
+    <button type="button" class="btn btn--secondary" (click)="onCancel()">Hủy</button>
+    <button type="button" class="btn btn--primary" [disabled]="!selected()" (click)="onContinue()">Tiếp tục →</button>
+  </footer>
+</div>

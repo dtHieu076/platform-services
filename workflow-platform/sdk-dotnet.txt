@@ -1,0 +1,3209 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+src/
+  WorkflowPlatform.Sdk/
+    Api/
+      Exceptions/
+        BpmnErrorException.cs
+        CircuitOpenException.cs
+        MissingVariableException.cs
+        PlatformAuthException.cs
+        PlatformException.cs
+        VariableTypeException.cs
+      Job.cs
+      JobKey.cs
+      JobResult.cs
+    Attributes/
+      JobWorkerAttribute.cs
+      VariableAttribute.cs
+      VariablesAttribute.cs
+    Client/
+      Operations/
+        IMessageOperations.cs
+        IProcessInstanceOperations.cs
+        ISignalOperations.cs
+        IUserTaskOperations.cs
+        MessageOperations.cs
+        ProcessInstanceOperations.cs
+        SignalOperations.cs
+        UserTaskOperations.cs
+      WorkflowPlatformClient.cs
+    DependencyInjection/
+      ServiceCollectionExtensions.cs
+      WorkflowPlatformOptions.cs
+    Diagnostics/
+      Metrics.cs
+      WorkflowPlatformActivitySource.cs
+    Dto/
+      Common/
+        ApiResponse.cs
+      Message/
+        PublishMessageRequest.cs
+        PublishMessageResponse.cs
+      Process/
+        CancelInstanceRequest.cs
+        CancelInstanceResponse.cs
+        ProcessInstanceDetailResponse.cs
+        ProcessInstanceHistoryResponse.cs
+        ProcessInstanceResponse.cs
+        StartProcessInstanceRequest.cs
+      Signal/
+        BroadcastSignalRequest.cs
+        BroadcastSignalResponse.cs
+      UserTask/
+        AssignUserTaskRequest.cs
+        CompleteUserTaskRequest.cs
+        UserTaskResponse.cs
+    Transport/
+      Retry/
+        RetryDelegatingHandler.cs
+        RetryPolicy.cs
+      CorrelationContext.cs
+      CorrelationDelegatingHandler.cs
+      EnvelopeParser.cs
+      JsonDefaults.cs
+    Worker/
+      Resilience/
+        BackoffPolicy.cs
+        CircuitBreaker.cs
+        ReconnectStrategy.cs
+      HeartbeatLoop.cs
+      IJobStream.cs
+      JobDispatcher.cs
+      JobWorkerHostedService.cs
+      JobWorkerRegistrationExtensions.cs
+      WebSocketJobStream.cs
+      WorkerConfig.cs
+      WorkerRegistry.cs
+      WsMessage.cs
+      WsMessageSerializer.cs
+    WorkflowPlatform.Sdk.csproj
+  WorkflowPlatform.Sdk.Generators/
+    Diagnostics/
+      DiagnosticDescriptors.cs
+    Emit/
+      SourceTextBuilder.cs
+    Model/
+      HandlerCandidate.cs
+    Properties/
+      AnalyzerReleases.Shipped.md
+    JobWorkerGenerator.cs
+    WorkflowPlatform.Sdk.Generators.csproj
+.gitignore
+Directory.Build.props
+WorkflowPlatform.Sdk.DotNet.sln
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="src/WorkflowPlatform.Sdk/Api/Exceptions/BpmnErrorException.cs">
+namespace WorkflowPlatform.Sdk.Api.Exceptions;
+
+/// <summary>
+/// Lỗi nghiệp vụ BPMN do handler cố ý throw — không phải thất bại kỹ thuật.
+/// Cố ý KHÔNG kế thừa PlatformException để catch (PlatformException) không nuốt mất.
+/// </summary>
+public sealed class BpmnErrorException : Exception
+{
+    public string ErrorCode { get; }
+    public IReadOnlyDictionary<string, object?> Variables { get; }
+
+    public BpmnErrorException(string errorCode, string message)
+        : this(errorCode, message, null) { }
+
+    public BpmnErrorException(
+        string errorCode,
+        string message,
+        IReadOnlyDictionary<string, object?>? variables)
+        : base(message)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(errorCode);
+        ErrorCode = errorCode;
+        Variables = variables ?? new Dictionary<string, object?>();
+    }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Api/Exceptions/CircuitOpenException.cs">
+namespace WorkflowPlatform.Sdk.Api.Exceptions;
+
+public sealed class CircuitOpenException : PlatformException
+{
+    public DateTimeOffset RetryAfter { get; }
+    public int FailureCount { get; }
+
+    public CircuitOpenException(string message, DateTimeOffset retryAfter, int failureCount)
+        : base(-1, "CIRCUIT_OPEN", message)
+    {
+        RetryAfter = retryAfter;
+        FailureCount = failureCount;
+    }
+
+    public TimeSpan RetryAfterDuration
+    {
+        get
+        {
+            var remaining = RetryAfter - DateTimeOffset.UtcNow;
+            return remaining < TimeSpan.Zero ? TimeSpan.Zero : remaining;
+        }
+    }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Api/Exceptions/MissingVariableException.cs">
+namespace WorkflowPlatform.Sdk.Api.Exceptions;
+
+public sealed class MissingVariableException : Exception
+{
+    public string VariableName { get; }
+    public IReadOnlyList<string> AvailableVariables { get; }
+    public long? JobKey { get; }
+
+    public MissingVariableException(
+        string variableName,
+        IReadOnlyList<string>? availableVariables = null,
+        long? jobKey = null,
+        string? message = null)
+        : base(message ?? BuildMessage(variableName, availableVariables, jobKey))
+    {
+        VariableName = variableName;
+        AvailableVariables = availableVariables ?? Array.Empty<string>();
+        JobKey = jobKey;
+    }
+
+    private static string BuildMessage(string name, IReadOnlyList<string>? available, long? jobKey)
+    {
+        var keys = available is null || available.Count == 0
+            ? "(none)"
+            : string.Join(", ", available);
+        return $"Required variable '{name}' is missing on job {jobKey}. Available: [{keys}]";
+    }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Api/Exceptions/PlatformAuthException.cs">
+namespace WorkflowPlatform.Sdk.Api.Exceptions;
+
+public sealed class PlatformAuthException : PlatformException
+{
+    public PlatformAuthException(int httpStatus, string errorCode, string message)
+        : base(httpStatus, errorCode, message) { }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Api/Exceptions/PlatformException.cs">
+namespace WorkflowPlatform.Sdk.Api.Exceptions;
+
+public class PlatformException : Exception
+{
+    public int HttpStatus { get; }
+    public string ErrorCode { get; }
+    public IReadOnlyList<object?> Details { get; }
+
+    public PlatformException(
+        int httpStatus,
+        string errorCode,
+        string message,
+        IReadOnlyList<object?>? details = null)
+        : base(message)
+    {
+        HttpStatus = httpStatus;
+        ErrorCode = errorCode;
+        Details = details ?? Array.Empty<object?>();
+    }
+
+    public PlatformException(string message, Exception inner)
+        : base(message, inner)
+    {
+        HttpStatus = -1;
+        ErrorCode = "TRANSPORT_ERROR";
+        Details = Array.Empty<object?>();
+    }
+
+    public override string ToString()
+        => $"{GetType().Name}[httpStatus={HttpStatus}, errorCode={ErrorCode}, message={Message}]";
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Api/Exceptions/VariableTypeException.cs">
+namespace WorkflowPlatform.Sdk.Api.Exceptions;
+
+public sealed class VariableTypeException : Exception
+{
+    public string VariableName { get; }
+    public object? ReceivedValue { get; }
+    public Type ExpectedType { get; }
+    public long? JobKey { get; }
+
+    public VariableTypeException(
+        string message,
+        string variableName,
+        object? receivedValue,
+        Type expectedType,
+        long? jobKey = null,
+        Exception? inner = null)
+        : base(message, inner)
+    {
+        VariableName = variableName;
+        ReceivedValue = receivedValue;
+        ExpectedType = expectedType;
+        JobKey = jobKey;
+    }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Api/Job.cs">
+using System.Text.Json;
+using WorkflowPlatform.Sdk.Api.Exceptions;
+using WorkflowPlatform.Sdk.Transport;
+
+namespace WorkflowPlatform.Sdk.Api;
+
+public sealed class Job
+{
+    private readonly IReadOnlyDictionary<string, object?> _variables;
+
+    public Job(
+        JobKey key,
+        string topicName,
+        IReadOnlyDictionary<string, object?>? variables = null,
+        string? processInstanceId = null,
+        string? processKey = null,
+        int? processVersion = null,
+        string? elementId = null,
+        string? elementName = null,
+        long? elementInstanceKey = null,
+        DateTimeOffset? deadline = null,
+        int? retryCount = null,
+        string? correlationId = null)
+    {
+        ArgumentNullException.ThrowIfNull(topicName);
+        Key = key;
+        TopicName = topicName;
+        _variables = variables ?? new Dictionary<string, object?>();
+        ProcessInstanceId = processInstanceId;
+        ProcessKey = processKey;
+        ProcessVersion = processVersion;
+        ElementId = elementId;
+        ElementName = elementName;
+        ElementInstanceKey = elementInstanceKey;
+        Deadline = deadline;
+        RetryCount = retryCount;
+        CorrelationId = correlationId;
+    }
+
+    public JobKey Key { get; }
+    public string TopicName { get; }
+    public IReadOnlyDictionary<string, object?> Variables => _variables;
+    public string? ProcessInstanceId { get; }
+    public string? ProcessKey { get; }
+    public int? ProcessVersion { get; }
+    public string? ElementId { get; }
+    public string? ElementName { get; }
+    public long? ElementInstanceKey { get; }
+    public DateTimeOffset? Deadline { get; }
+    public int? RetryCount { get; }
+    public string? CorrelationId { get; }
+
+    public bool HasVariable(string name) => _variables.ContainsKey(name);
+
+    public T GetRequired<T>(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (!_variables.TryGetValue(name, out var raw) || raw is null)
+            throw new MissingVariableException(name, _variables.Keys.ToList(), Key.Value);
+        return Coerce<T>(name, raw);
+    }
+
+    public T? Get<T>(string name, T? defaultValue = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (!_variables.TryGetValue(name, out var raw) || raw is null) return defaultValue;
+        return Coerce<T>(name, raw);
+    }
+
+    public bool TryGet<T>(string name, out T? value)
+    {
+        value = default;
+        if (!_variables.TryGetValue(name, out var raw) || raw is null) return false;
+        try
+        {
+            value = Coerce<T>(name, raw);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public T GetAs<T>() where T : class
+    {
+        try
+        {
+            var json = JsonSerializer.Serialize(_variables, JsonDefaults.Options);
+            return JsonSerializer.Deserialize<T>(json, JsonDefaults.Options)
+                ?? throw new InvalidOperationException("Deserialization returned null");
+        }
+        catch (Exception ex)
+        {
+            throw new VariableTypeException(
+                $"Cannot deserialize variables into {typeof(T).Name}: {ex.Message}",
+                "<root>", _variables, typeof(T), Key.Value, ex);
+        }
+    }
+
+    private T Coerce<T>(string name, object? raw)
+    {
+        if (raw is T typed) return typed;
+
+        try
+        {
+            if (raw is JsonElement el)
+                return el.Deserialize<T>(JsonDefaults.Options)
+                    ?? throw new InvalidOperationException("Deserialization returned null");
+
+            var json = JsonSerializer.Serialize(raw, JsonDefaults.Options);
+            return JsonSerializer.Deserialize<T>(json, JsonDefaults.Options)
+                ?? throw new InvalidOperationException("Deserialization returned null");
+        }
+        catch (Exception ex)
+        {
+            throw new VariableTypeException(
+                $"Cannot convert variable '{name}' to {typeof(T).Name}. Received: {Describe(raw)}",
+                name, raw, typeof(T), Key.Value, ex);
+        }
+    }
+
+    private static string Describe(object? v) => v is null ? "null" : $"'{v}' (type: {v.GetType().Name})";
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Api/JobKey.cs">
+namespace WorkflowPlatform.Sdk.Api;
+
+public readonly record struct JobKey(long Value)
+{
+    public static JobKey Of(long value)
+    {
+        if (value <= 0L)
+            throw new ArgumentOutOfRangeException(nameof(value), value, "Job key must be positive");
+        return new JobKey(value);
+    }
+
+    public override string ToString() => $"JobKey[{Value}]";
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Api/JobResult.cs">
+using System.Text.Json;
+using WorkflowPlatform.Sdk.Transport;
+
+namespace WorkflowPlatform.Sdk.Api;
+
+public abstract record JobResult
+{
+    public static CompleteResult Complete(IReadOnlyDictionary<string, object?>? variables = null)
+        => new(variables ?? new Dictionary<string, object?>());
+
+    public static CompleteResult Complete(object? variables)
+        => new(ToDictionary(variables));
+
+    public static FailResult Fail(string message, string? details = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(message);
+        return new FailResult(message, details, null);
+    }
+
+    public static BpmnErrorResult BpmnError(
+        string code, string message, IReadOnlyDictionary<string, object?>? variables = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(code);
+        ArgumentException.ThrowIfNullOrWhiteSpace(message);
+        return new BpmnErrorResult(code, message, variables ?? new Dictionary<string, object?>());
+    }
+
+    private static IReadOnlyDictionary<string, object?> ToDictionary(object? obj)
+    {
+        if (obj is null) return new Dictionary<string, object?>();
+        if (obj is IReadOnlyDictionary<string, object?> ro) return ro;
+        if (obj is IDictionary<string, object?> d) return new Dictionary<string, object?>(d);
+
+        var json = JsonSerializer.Serialize(obj, JsonDefaults.Options);
+        return JsonSerializer.Deserialize<Dictionary<string, object?>>(json, JsonDefaults.Options)
+            ?? new Dictionary<string, object?>();
+    }
+}
+
+public sealed record CompleteResult(IReadOnlyDictionary<string, object?> Variables) : JobResult;
+
+public sealed record FailResult(string Message, string? Details, TimeSpan? RetryBackoff) : JobResult;
+
+public sealed record BpmnErrorResult(
+    string Code,
+    string Message,
+    IReadOnlyDictionary<string, object?> Variables) : JobResult;
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Attributes/JobWorkerAttribute.cs">
+namespace WorkflowPlatform.Sdk;
+
+[AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
+public sealed class JobWorkerAttribute : Attribute
+{
+    public JobWorkerAttribute(string topic)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(topic);
+        Topic = topic;
+    }
+
+    public string Topic { get; }
+    public int MaxJobsActive { get; init; } = 10;
+    public long JobTimeoutMs { get; init; } = 300_000;
+    public string WorkerId { get; init; } = "";
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Attributes/VariableAttribute.cs">
+namespace WorkflowPlatform.Sdk;
+
+[AttributeUsage(AttributeTargets.Parameter, AllowMultiple = false)]
+public sealed class VariableAttribute : Attribute
+{
+    public VariableAttribute(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        Name = name;
+    }
+
+    public string Name { get; }
+    public bool Required { get; init; } = true;
+    public string DefaultValue { get; init; } = "";
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Attributes/VariablesAttribute.cs">
+namespace WorkflowPlatform.Sdk;
+
+[AttributeUsage(AttributeTargets.Parameter, AllowMultiple = false)]
+public sealed class VariablesAttribute : Attribute
+{
+    public string Path { get; init; } = "";
+    public bool Required { get; init; } = true;
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Client/Operations/IMessageOperations.cs">
+using WorkflowPlatform.Sdk.Dto.Message;
+
+namespace WorkflowPlatform.Sdk.Client.Operations;
+
+public interface IMessageOperations
+{
+    Task<PublishMessageResponse> PublishAsync(
+        PublishMessageRequest request, CancellationToken ct = default);
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Client/Operations/IProcessInstanceOperations.cs">
+using WorkflowPlatform.Sdk.Dto.Process;
+
+namespace WorkflowPlatform.Sdk.Client.Operations;
+
+public interface IProcessInstanceOperations
+{
+    Task<ProcessInstanceResponse> StartAsync(
+        StartProcessInstanceRequest request, CancellationToken ct = default);
+
+    Task<ProcessInstanceDetailResponse> GetAsync(string instanceId, CancellationToken ct = default);
+
+    Task<CancelInstanceResponse> CancelAsync(
+        string instanceId, CancelInstanceRequest request, CancellationToken ct = default);
+
+    Task<string> GetBpmnXmlAsync(string instanceId, CancellationToken ct = default);
+
+    Task<ProcessInstanceHistoryResponse> GetHistoryAsync(
+        string instanceId, CancellationToken ct = default);
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Client/Operations/ISignalOperations.cs">
+using WorkflowPlatform.Sdk.Dto.Signal;
+
+namespace WorkflowPlatform.Sdk.Client.Operations;
+
+public interface ISignalOperations
+{
+    Task<BroadcastSignalResponse> BroadcastAsync(
+        BroadcastSignalRequest request, CancellationToken ct = default);
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Client/Operations/IUserTaskOperations.cs">
+using WorkflowPlatform.Sdk.Dto.UserTask;
+
+namespace WorkflowPlatform.Sdk.Client.Operations;
+
+public interface IUserTaskOperations
+{
+    Task<UserTaskResponse> GetByKeyAsync(long userTaskKey, CancellationToken ct = default);
+
+    Task<IReadOnlyList<UserTaskResponse>> ListAsync(
+        string? assignee = null,
+        string? candidateGroup = null,
+        string? bpmnProcessId = null,
+        string? state = null,
+        CancellationToken ct = default);
+
+    Task<UserTaskResponse> ClaimAsync(
+        long userTaskKey, AssignUserTaskRequest request, CancellationToken ct = default);
+
+    Task<UserTaskResponse> UnclaimAsync(
+        long userTaskKey, AssignUserTaskRequest request, CancellationToken ct = default);
+
+    Task<UserTaskResponse> CompleteAsync(
+        long userTaskKey, CompleteUserTaskRequest request, CancellationToken ct = default);
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Client/Operations/MessageOperations.cs">
+using System.Net.Http.Json;
+using WorkflowPlatform.Sdk.Api.Exceptions;
+using WorkflowPlatform.Sdk.Dto.Message;
+using WorkflowPlatform.Sdk.Transport;
+
+namespace WorkflowPlatform.Sdk.Client.Operations;
+
+internal sealed class MessageOperations : IMessageOperations
+{
+    private readonly HttpClient _http;
+
+    public MessageOperations(HttpClient http) => _http = http;
+
+    public async Task<PublishMessageResponse> PublishAsync(
+        PublishMessageRequest request, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.Name);
+
+        using var content = JsonContent.Create(request, options: JsonDefaults.Options);
+        using var response = await _http.PostAsync("messages/publish", content, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+
+        return EnvelopeParser.Parse<PublishMessageResponse>(response, body)
+            ?? throw new PlatformException((int)response.StatusCode, "NULL_DATA",
+                "Empty response data");
+    }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Client/Operations/ProcessInstanceOperations.cs">
+using System.Net.Http.Json;
+using WorkflowPlatform.Sdk.Api.Exceptions;
+using WorkflowPlatform.Sdk.Dto.Process;
+using WorkflowPlatform.Sdk.Transport;
+
+namespace WorkflowPlatform.Sdk.Client.Operations;
+
+internal sealed class ProcessInstanceOperations : IProcessInstanceOperations
+{
+    private readonly HttpClient _http;
+
+    public ProcessInstanceOperations(HttpClient http) => _http = http;
+
+    public async Task<ProcessInstanceResponse> StartAsync(
+        StartProcessInstanceRequest request, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.ProcessKey);
+
+        using var content = JsonContent.Create(request, options: JsonDefaults.Options);
+        using var response = await _http.PostAsync("process-instances", content, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+
+        return EnvelopeParser.Parse<ProcessInstanceResponse>(response, body)
+            ?? throw new PlatformException((int)response.StatusCode, "NULL_DATA",
+                "Empty response data");
+    }
+
+    public async Task<ProcessInstanceDetailResponse> GetAsync(
+        string instanceId, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(instanceId);
+
+        using var response = await _http.GetAsync($"process-instances/{instanceId}", ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+
+        return EnvelopeParser.Parse<ProcessInstanceDetailResponse>(response, body)
+            ?? throw new PlatformException((int)response.StatusCode, "NULL_DATA",
+                "Empty response data");
+    }
+
+    public async Task<CancelInstanceResponse> CancelAsync(
+        string instanceId, CancelInstanceRequest request, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(instanceId);
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.Reason);
+
+        using var content = JsonContent.Create(request, options: JsonDefaults.Options);
+        using var response = await _http.PostAsync(
+            $"process-instances/{instanceId}/terminate", content, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+
+        return EnvelopeParser.Parse<CancelInstanceResponse>(response, body)
+            ?? throw new PlatformException((int)response.StatusCode, "NULL_DATA",
+                "Empty response data");
+    }
+
+    public async Task<string> GetBpmnXmlAsync(string instanceId, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(instanceId);
+
+        using var response = await _http.GetAsync($"process-instances/{instanceId}/bpmn", ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+
+        return EnvelopeParser.Parse<string>(response, body) ?? string.Empty;
+    }
+
+    public async Task<ProcessInstanceHistoryResponse> GetHistoryAsync(
+        string instanceId, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(instanceId);
+
+        using var response = await _http.GetAsync(
+            $"process-instances/{instanceId}/history", ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+
+        return EnvelopeParser.Parse<ProcessInstanceHistoryResponse>(response, body)
+            ?? throw new PlatformException((int)response.StatusCode, "NULL_DATA",
+                "Empty response data");
+    }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Client/Operations/SignalOperations.cs">
+using System.Net.Http.Json;
+using WorkflowPlatform.Sdk.Api.Exceptions;
+using WorkflowPlatform.Sdk.Dto.Signal;
+using WorkflowPlatform.Sdk.Transport;
+
+namespace WorkflowPlatform.Sdk.Client.Operations;
+
+internal sealed class SignalOperations : ISignalOperations
+{
+    private readonly HttpClient _http;
+
+    public SignalOperations(HttpClient http) => _http = http;
+
+    public async Task<BroadcastSignalResponse> BroadcastAsync(
+        BroadcastSignalRequest request, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.Name);
+
+        using var content = JsonContent.Create(request, options: JsonDefaults.Options);
+        using var response = await _http.PostAsync("signals/broadcast", content, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+
+        return EnvelopeParser.Parse<BroadcastSignalResponse>(response, body)
+            ?? throw new PlatformException((int)response.StatusCode, "NULL_DATA",
+                "Empty response data");
+    }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Client/Operations/UserTaskOperations.cs">
+using System.Net.Http.Json;
+using WorkflowPlatform.Sdk.Api.Exceptions;
+using WorkflowPlatform.Sdk.Dto.UserTask;
+using WorkflowPlatform.Sdk.Transport;
+
+namespace WorkflowPlatform.Sdk.Client.Operations;
+
+internal sealed class UserTaskOperations : IUserTaskOperations
+{
+    private readonly HttpClient _http;
+
+    public UserTaskOperations(HttpClient http) => _http = http;
+
+    public async Task<UserTaskResponse> GetByKeyAsync(
+        long userTaskKey, CancellationToken ct = default)
+    {
+        using var response = await _http.GetAsync($"user-tasks/{userTaskKey}", ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+
+        return EnvelopeParser.Parse<UserTaskResponse>(response, body)
+            ?? throw new PlatformException((int)response.StatusCode, "NULL_DATA",
+                "Empty response data");
+    }
+
+    public async Task<IReadOnlyList<UserTaskResponse>> ListAsync(
+        string? assignee = null,
+        string? candidateGroup = null,
+        string? bpmnProcessId = null,
+        string? state = null,
+        CancellationToken ct = default)
+    {
+        var query = new List<string>();
+        if (!string.IsNullOrWhiteSpace(assignee))
+            query.Add($"assignee={Uri.EscapeDataString(assignee)}");
+        if (!string.IsNullOrWhiteSpace(candidateGroup))
+            query.Add($"candidateGroup={Uri.EscapeDataString(candidateGroup)}");
+        if (!string.IsNullOrWhiteSpace(bpmnProcessId))
+            query.Add($"bpmnProcessId={Uri.EscapeDataString(bpmnProcessId)}");
+        if (!string.IsNullOrWhiteSpace(state))
+            query.Add($"state={Uri.EscapeDataString(state)}");
+
+        var url = query.Count == 0 ? "user-tasks" : $"user-tasks?{string.Join("&", query)}";
+        using var response = await _http.GetAsync(url, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+
+        return EnvelopeParser.Parse<List<UserTaskResponse>>(response, body)
+            ?? new List<UserTaskResponse>();
+    }
+
+    public async Task<UserTaskResponse> ClaimAsync(
+        long userTaskKey, AssignUserTaskRequest request, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        using var content = JsonContent.Create(request, options: JsonDefaults.Options);
+        using var response = await _http.PostAsync($"user-tasks/{userTaskKey}/claim", content, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+
+        return EnvelopeParser.Parse<UserTaskResponse>(response, body)
+            ?? throw new PlatformException((int)response.StatusCode, "NULL_DATA",
+                "Empty response data");
+    }
+
+    public async Task<UserTaskResponse> UnclaimAsync(
+        long userTaskKey, AssignUserTaskRequest request, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        using var content = JsonContent.Create(request, options: JsonDefaults.Options);
+        using var response = await _http.PostAsync(
+            $"user-tasks/{userTaskKey}/unclaim", content, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+
+        return EnvelopeParser.Parse<UserTaskResponse>(response, body)
+            ?? throw new PlatformException((int)response.StatusCode, "NULL_DATA",
+                "Empty response data");
+    }
+
+    public async Task<UserTaskResponse> CompleteAsync(
+        long userTaskKey, CompleteUserTaskRequest request, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        using var content = JsonContent.Create(request, options: JsonDefaults.Options);
+        using var response = await _http.PostAsync(
+            $"user-tasks/{userTaskKey}/complete", content, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+
+        return EnvelopeParser.Parse<UserTaskResponse>(response, body)
+            ?? throw new PlatformException((int)response.StatusCode, "NULL_DATA",
+                "Empty response data");
+    }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Client/WorkflowPlatformClient.cs">
+namespace WorkflowPlatform.Sdk.Client;
+
+using WorkflowPlatform.Sdk.Client.Operations;
+
+/// <summary>
+/// Facade chính cho mọi REST API call tới Platform.
+/// Được đăng ký trong DI bởi AddWorkflowPlatform().
+/// </summary>
+public sealed class WorkflowPlatformClient
+{
+    public WorkflowPlatformClient(HttpClient http)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        Messages = new MessageOperations(http);
+        Signals = new SignalOperations(http);
+        ProcessInstances = new ProcessInstanceOperations(http);
+        UserTasks = new UserTaskOperations(http);
+    }
+
+    public IMessageOperations Messages { get; }
+    public ISignalOperations Signals { get; }
+    public IProcessInstanceOperations ProcessInstances { get; }
+    public IUserTaskOperations UserTasks { get; }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/DependencyInjection/ServiceCollectionExtensions.cs">
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using WorkflowPlatform.Sdk.Client;
+using WorkflowPlatform.Sdk.Transport;
+using WorkflowPlatform.Sdk.Transport.Retry;
+using WorkflowPlatform.Sdk.Worker;
+
+namespace WorkflowPlatform.Sdk.DependencyInjection;
+
+public static class ServiceCollectionExtensions
+{
+    public const string HttpClientName = "WorkflowPlatform";
+
+    /// <summary>Đăng ký SDK từ IConfiguration section "WorkflowPlatform".</summary>
+    public static IServiceCollection AddWorkflowPlatform(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        services.AddOptions<WorkflowPlatformOptions>()
+            .Bind(configuration.GetSection("WorkflowPlatform"))
+            .Validate(o => !string.IsNullOrWhiteSpace(o.Url),
+                "WorkflowPlatform.Url is required")
+            .Validate(o => !string.IsNullOrWhiteSpace(o.ApiKey),
+                "WorkflowPlatform.ApiKey is required")
+            .ValidateOnStart();
+
+        return services.AddWorkflowPlatformCore();
+    }
+
+    /// <summary>Đăng ký SDK với configure action (dùng cho test hoặc override thủ công).</summary>
+    public static IServiceCollection AddWorkflowPlatform(
+        this IServiceCollection services,
+        Action<WorkflowPlatformOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        services.Configure(configure);
+        return services.AddWorkflowPlatformCore();
+    }
+
+    private static IServiceCollection AddWorkflowPlatformCore(this IServiceCollection services)
+    {
+        services.AddTransient<CorrelationDelegatingHandler>();
+
+        services.AddTransient<RetryDelegatingHandler>(sp =>
+        {
+            var opts = sp.GetRequiredService<IOptions<WorkflowPlatformOptions>>().Value;
+            var policy = new RetryPolicy
+            {
+                MaxAttempts = opts.Retry.MaxAttempts,
+                InitialBackoff = opts.Retry.InitialBackoff,
+                Multiplier = opts.Retry.Multiplier,
+                MaxBackoff = opts.Retry.MaxBackoff,
+                Jitter = opts.Retry.Jitter,
+            };
+            return new RetryDelegatingHandler(policy);
+        });
+
+        services.AddHttpClient(HttpClientName, (sp, http) =>
+        {
+            var opts = sp.GetRequiredService<IOptions<WorkflowPlatformOptions>>().Value;
+            var baseUrl = opts.Url.TrimEnd('/');
+            http.BaseAddress = new Uri($"{baseUrl}/api/{opts.ApiVersion}/");
+            http.Timeout = opts.DefaultTimeout;
+            http.DefaultRequestHeaders.TryAddWithoutValidation("X-Api-Key", opts.ApiKey);
+            http.DefaultRequestHeaders.TryAddWithoutValidation("X-Environment", opts.Environment);
+            http.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json");
+        })
+        .AddHttpMessageHandler<CorrelationDelegatingHandler>()
+        .AddHttpMessageHandler<RetryDelegatingHandler>();
+
+        services.AddTransient<WorkflowPlatformClient>(sp =>
+        {
+            var factory = sp.GetRequiredService<IHttpClientFactory>();
+            return new WorkflowPlatformClient(factory.CreateClient(HttpClientName));
+        });
+
+        return services;
+    }
+
+    private static IServiceCollection AddWorkflowPlatformCore(this IServiceCollection services)
+{
+    services.AddTransient<CorrelationDelegatingHandler>();
+
+    services.AddTransient<RetryDelegatingHandler>(sp =>
+    {
+        var opts = sp.GetRequiredService<IOptions<WorkflowPlatformOptions>>().Value;
+        var policy = new RetryPolicy
+        {
+            MaxAttempts = opts.Retry.MaxAttempts,
+            InitialBackoff = opts.Retry.InitialBackoff,
+            Multiplier = opts.Retry.Multiplier,
+            MaxBackoff = opts.Retry.MaxBackoff,
+            Jitter = opts.Retry.Jitter,
+        };
+        return new RetryDelegatingHandler(policy);
+    });
+
+    services.AddHttpClient(HttpClientName, (sp, http) =>
+    {
+        var opts = sp.GetRequiredService<IOptions<WorkflowPlatformOptions>>().Value;
+        var baseUrl = opts.Url.TrimEnd('/');
+        http.BaseAddress = new Uri($"{baseUrl}/api/{opts.ApiVersion}/");
+        http.Timeout = opts.DefaultTimeout;
+        http.DefaultRequestHeaders.TryAddWithoutValidation("X-Api-Key", opts.ApiKey);
+        http.DefaultRequestHeaders.TryAddWithoutValidation("X-Environment", opts.Environment);
+        http.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json");
+    })
+    .AddHttpMessageHandler<CorrelationDelegatingHandler>()
+    .AddHttpMessageHandler<RetryDelegatingHandler>();
+
+    services.AddTransient<WorkflowPlatformClient>(sp =>
+    {
+        var factory = sp.GetRequiredService<IHttpClientFactory>();
+        return new WorkflowPlatformClient(factory.CreateClient(HttpClientName));
+    });
+
+    // ============= PHASE 5 additions =============
+    services.AddSingleton<WorkerRegistry>();
+    services.AddHostedService<Worker.JobWorkerHostedService>();
+
+    // Gọi generated registration nếu có (Phase 6)
+    services.AddGeneratedJobWorkersIfPresent();
+
+    return services;
+}
+
+/// <summary>
+/// Reflection-based fallback: gọi Generated.JobWorkerRegistry.RegisterAll nếu assembly
+/// có class này (do source generator sinh ra). Nếu chưa dùng generator, method này no-op.
+/// </summary>
+private static IServiceCollection AddGeneratedJobWorkersIfPresent(this IServiceCollection services)
+{
+    var generatedType = Type.GetType(
+        "WorkflowPlatform.Sdk.Generated.JobWorkerRegistry, " +
+        services.GetType().Assembly.GetName().Name);
+
+    // Fallback: tìm trong tất cả loaded assemblies
+    if (generatedType is null)
+    {
+        foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            generatedType = asm.GetType("WorkflowPlatform.Sdk.Generated.JobWorkerRegistry");
+            if (generatedType is not null) break;
+        }
+    }
+
+    if (generatedType is null) return services;
+
+    var method = generatedType.GetMethod("RegisterAll",
+        System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+    method?.Invoke(null, new object[] { services });
+    return services;
+}
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/DependencyInjection/WorkflowPlatformOptions.cs">
+namespace WorkflowPlatform.Sdk.DependencyInjection;
+
+public sealed class WorkflowPlatformOptions
+{
+    public string Url { get; set; } = string.Empty;
+    public string ApiVersion { get; set; } = "v1";
+    public string ApiKey { get; set; } = string.Empty;
+    public string Environment { get; set; } = "dev";
+    public TimeSpan DefaultTimeout { get; set; } = TimeSpan.FromSeconds(15);
+
+    public RetryOptions Retry { get; set; } = new();
+    public WebSocketOptions WebSocket { get; set; } = new();
+    public WorkerIdentityOptions Worker { get; set; } = new();
+}
+
+public sealed class RetryOptions
+{
+    public int MaxAttempts { get; set; } = 3;
+    public TimeSpan InitialBackoff { get; set; } = TimeSpan.FromMilliseconds(500);
+    public double Multiplier { get; set; } = 2.0;
+    public TimeSpan MaxBackoff { get; set; } = TimeSpan.FromSeconds(30);
+    public double Jitter { get; set; } = 0.2;
+}
+
+public sealed class WebSocketOptions
+{
+    public TimeSpan HeartbeatInterval { get; set; } = TimeSpan.FromSeconds(30);
+    public TimeSpan ReconnectInitialDelay { get; set; } = TimeSpan.FromSeconds(1);
+    public TimeSpan ReconnectMaxDelay { get; set; } = TimeSpan.FromSeconds(30);
+}
+
+public sealed class WorkerIdentityOptions
+{
+    public string? ServiceName { get; set; }
+    public string? PodName { get; set; }
+    public string? Version { get; set; }
+    public string? Zone { get; set; }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Diagnostics/Metrics.cs">
+using System.Diagnostics.Metrics;
+
+namespace WorkflowPlatform.Sdk.Diagnostics;
+
+public static class Metrics
+{
+    public const string MeterName = "WorkflowPlatform.Sdk";
+
+    private static readonly Meter _meter = new(MeterName);
+
+    public static readonly Counter<long> JobsProcessed = _meter.CreateCounter<long>(
+        "workflow_sdk_jobs_processed_total",
+        description: "Total jobs processed by the SDK worker");
+
+    public static readonly Counter<long> JobsFailed = _meter.CreateCounter<long>(
+        "workflow_sdk_jobs_failed_total",
+        description: "Total jobs that failed (technical failure)");
+
+    public static readonly Counter<long> BpmnErrors = _meter.CreateCounter<long>(
+        "workflow_sdk_bpmn_errors_total",
+        description: "Total BPMN errors thrown by handlers");
+
+    public static readonly Histogram<double> HandlerDuration = _meter.CreateHistogram<double>(
+        "workflow_sdk_handler_duration_seconds",
+        unit: "s",
+        description: "Handler execution duration in seconds");
+
+    public static readonly Counter<long> HttpRetries = _meter.CreateCounter<long>(
+        "workflow_sdk_http_retries_total",
+        description: "Total HTTP retry attempts");
+
+    public static readonly Counter<long> WsReconnects = _meter.CreateCounter<long>(
+        "workflow_sdk_ws_reconnects_total",
+        description: "Total WebSocket reconnection attempts");
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Diagnostics/WorkflowPlatformActivitySource.cs">
+using System.Diagnostics;
+
+namespace WorkflowPlatform.Sdk.Diagnostics;
+
+public static class WorkflowPlatformActivitySource
+{
+    public const string Name = "WorkflowPlatform.Sdk";
+    public static readonly ActivitySource Instance = new(Name);
+
+    public static Activity? StartJobHandling(string topic, long jobKey)
+    {
+        var activity = Instance.StartActivity("job.handle", ActivityKind.Consumer);
+        if (activity is null) return null;
+
+        activity.SetTag("messaging.system", "workflow-platform");
+        activity.SetTag("messaging.destination", topic);
+        activity.SetTag("workflow.job_key", jobKey);
+        return activity;
+    }
+
+    public static Activity? StartHttpCall(string method, string path)
+    {
+        var activity = Instance.StartActivity("http.client", ActivityKind.Client);
+        activity?.SetTag("http.method", method);
+        activity?.SetTag("http.url", path);
+        return activity;
+    }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Dto/Common/ApiResponse.cs">
+using System.Text.Json.Serialization;
+
+namespace WorkflowPlatform.Sdk.Dto.Common;
+
+public sealed class ApiResponse<T>
+{
+    [JsonPropertyName("success")] public bool Success { get; set; }
+    [JsonPropertyName("data")] public T? Data { get; set; }
+    [JsonPropertyName("error")] public ErrorDetail? Error { get; set; }
+    [JsonPropertyName("meta")] public ResponseMeta? Meta { get; set; }
+}
+
+public sealed class ErrorDetail
+{
+    [JsonPropertyName("code")] public string? Code { get; set; }
+    [JsonPropertyName("message")] public string? Message { get; set; }
+    [JsonPropertyName("details")] public List<object?>? Details { get; set; }
+}
+
+public sealed class ResponseMeta
+{
+    [JsonPropertyName("requestId")] public string? RequestId { get; set; }
+    [JsonPropertyName("timestamp")] public DateTimeOffset? Timestamp { get; set; }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Dto/Message/PublishMessageRequest.cs">
+namespace WorkflowPlatform.Sdk.Dto.Message;
+
+public sealed class PublishMessageRequest
+{
+    public string Name { get; set; } = string.Empty;
+    public string? CorrelationKey { get; set; }
+    public Dictionary<string, object?>? Variables { get; set; }
+    public TimeSpan? TimeToLive { get; set; }
+    public string? MessageId { get; set; }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Dto/Message/PublishMessageResponse.cs">
+namespace WorkflowPlatform.Sdk.Dto.Message;
+
+public sealed class PublishMessageResponse
+{
+    public long? MessageKey { get; set; }
+    public DateTimeOffset? PublishedAt { get; set; }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Dto/Process/CancelInstanceRequest.cs">
+namespace WorkflowPlatform.Sdk.Dto.Process;
+
+public sealed class CancelInstanceRequest
+{
+    public string Reason { get; set; } = string.Empty;
+    public bool? NotifyActiveWorkers { get; set; }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Dto/Process/CancelInstanceResponse.cs">
+namespace WorkflowPlatform.Sdk.Dto.Process;
+
+public sealed class CancelInstanceResponse
+{
+    public string? InstanceId { get; set; }
+    public string? Status { get; set; }
+    public DateTimeOffset? CancelledAt { get; set; }
+    public List<long>? CancelledJobKeys { get; set; }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Dto/Process/ProcessInstanceDetailResponse.cs">
+namespace WorkflowPlatform.Sdk.Dto.Process;
+
+public sealed class ProcessInstanceDetailResponse
+{
+    public string? Id { get; set; }
+    public long? ZeebeProcessInstanceKey { get; set; }
+    public string? ProcessKey { get; set; }
+    public string? ProcessName { get; set; }
+    public int? ProcessVersion { get; set; }
+    public string? BusinessKey { get; set; }
+    public string? Status { get; set; }
+    public string? StartedByType { get; set; }
+    public DateTimeOffset? StartTime { get; set; }
+    public DateTimeOffset? EndTime { get; set; }
+    public List<Dictionary<string, object?>>? ActiveElements { get; set; }
+    public List<Dictionary<string, object?>>? Variables { get; set; }
+    public List<Dictionary<string, object?>>? ActiveJobs { get; set; }
+    public List<Dictionary<string, object?>>? OpenIncidents { get; set; }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Dto/Process/ProcessInstanceHistoryResponse.cs">
+namespace WorkflowPlatform.Sdk.Dto.Process;
+
+public sealed class ProcessInstanceHistoryResponse
+{
+    public string? InstanceId { get; set; }
+    public string? ProcessKey { get; set; }
+    public string? BusinessKey { get; set; }
+    public DateTimeOffset? StartTime { get; set; }
+    public DateTimeOffset? EndTime { get; set; }
+    public string? Status { get; set; }
+    public List<ElementHistoryItem>? ElementHistory { get; set; }
+    public List<VariableHistoryItem>? VariableHistory { get; set; }
+    public List<IncidentHistoryItem>? IncidentHistory { get; set; }
+    public List<AdminActionItem>? AdminActions { get; set; }
+}
+
+public sealed class ElementHistoryItem
+{
+    public long? ElementInstanceKey { get; set; }
+    public string? ElementId { get; set; }
+    public string? ElementName { get; set; }
+    public string? ElementType { get; set; }
+    public string? State { get; set; }
+    public DateTimeOffset? EnteredAt { get; set; }
+    public DateTimeOffset? ExitedAt { get; set; }
+    public string? AssigneeServiceName { get; set; }
+}
+
+public sealed class VariableHistoryItem
+{
+    public string? VariableName { get; set; }
+    public object? OldValue { get; set; }
+    public object? NewValue { get; set; }
+    public string? ChangeReason { get; set; }
+    public string? ChangedBy { get; set; }
+    public DateTimeOffset? ChangedAt { get; set; }
+}
+
+public sealed class IncidentHistoryItem
+{
+    public string? IncidentId { get; set; }
+    public string? IncidentType { get; set; }
+    public string? IncidentMessage { get; set; }
+    public string? Status { get; set; }
+    public int? RetryAttempts { get; set; }
+    public DateTimeOffset? ResolvedAt { get; set; }
+    public string? ResolutionNote { get; set; }
+}
+
+public sealed class AdminActionItem
+{
+    public string? Action { get; set; }
+    public string? Description { get; set; }
+    public string? PerformedBy { get; set; }
+    public DateTimeOffset? PerformedAt { get; set; }
+    public string? Reason { get; set; }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Dto/Process/ProcessInstanceResponse.cs">
+namespace WorkflowPlatform.Sdk.Dto.Process;
+
+public sealed class ProcessInstanceResponse
+{
+    public string? Id { get; set; }
+    public long? ZeebeProcessInstanceKey { get; set; }
+    public string? ProcessDefinitionId { get; set; }
+    public string? ProcessKey { get; set; }
+    public int? ProcessVersion { get; set; }
+    public string? BusinessKey { get; set; }
+    public string? Status { get; set; }
+    public string? StartedByType { get; set; }
+    public DateTimeOffset? StartTime { get; set; }
+    public DateTimeOffset? EndTime { get; set; }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Dto/Process/StartProcessInstanceRequest.cs">
+namespace WorkflowPlatform.Sdk.Dto.Process;
+
+public sealed class StartProcessInstanceRequest
+{
+    public string ProcessKey { get; set; } = string.Empty;
+    public Dictionary<string, object?>? Variables { get; set; }
+    public string? BusinessKey { get; set; }
+    public string? CallerReference { get; set; }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Dto/Signal/BroadcastSignalRequest.cs">
+namespace WorkflowPlatform.Sdk.Dto.Signal;
+
+public sealed class BroadcastSignalRequest
+{
+    public string Name { get; set; } = string.Empty;
+    public Dictionary<string, object?>? Variables { get; set; }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Dto/Signal/BroadcastSignalResponse.cs">
+namespace WorkflowPlatform.Sdk.Dto.Signal;
+
+public sealed class BroadcastSignalResponse
+{
+    public long? SignalKey { get; set; }
+    public int? SubscriberCount { get; set; }
+    public DateTimeOffset? BroadcastedAt { get; set; }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Dto/UserTask/AssignUserTaskRequest.cs">
+namespace WorkflowPlatform.Sdk.Dto.UserTask;
+
+public sealed class AssignUserTaskRequest
+{
+    public string? Assignee { get; set; }
+    public string? Action { get; set; }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Dto/UserTask/CompleteUserTaskRequest.cs">
+namespace WorkflowPlatform.Sdk.Dto.UserTask;
+
+public sealed class CompleteUserTaskRequest
+{
+    public Dictionary<string, object?>? Variables { get; set; }
+    public string? Action { get; set; }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Dto/UserTask/UserTaskResponse.cs">
+namespace WorkflowPlatform.Sdk.Dto.UserTask;
+
+public sealed class UserTaskResponse
+{
+    public Guid? Id { get; set; }
+    public long? ZeebeUserTaskKey { get; set; }
+    public Guid? ProcessInstanceId { get; set; }
+    public long? ElementInstanceKey { get; set; }
+    public string? BpmnElementId { get; set; }
+    public string? BpmnProcessId { get; set; }
+    public string? State { get; set; }
+    public string? Assignee { get; set; }
+    public List<string>? CandidateGroups { get; set; }
+    public List<string>? CandidateUsers { get; set; }
+    public Dictionary<string, object?>? Variables { get; set; }
+    public string? FormKey { get; set; }
+    public int? Priority { get; set; }
+    public DateTimeOffset? DueDate { get; set; }
+    public DateTimeOffset? FollowUpDate { get; set; }
+    public DateTimeOffset? ClaimedAt { get; set; }
+    public DateTimeOffset? CompletedAt { get; set; }
+    public DateTimeOffset? CreatedAt { get; set; }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Transport/Retry/RetryDelegatingHandler.cs">
+using Microsoft.Extensions.Logging;
+
+namespace WorkflowPlatform.Sdk.Transport.Retry;
+
+public sealed class RetryDelegatingHandler : DelegatingHandler
+{
+    private static readonly HashSet<int> RetryableStatusCodes = new() { 429, 500, 502, 503, 504 };
+
+    private readonly RetryPolicy _policy;
+    private readonly ILogger<RetryDelegatingHandler>? _logger;
+
+    public RetryDelegatingHandler(RetryPolicy policy, ILogger<RetryDelegatingHandler>? logger = null)
+    {
+        _policy = policy;
+        _logger = logger;
+    }
+
+    protected override async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        HttpResponseMessage? response = null;
+        Exception? lastEx = null;
+
+        for (var attempt = 1; attempt <= _policy.MaxAttempts; attempt++)
+        {
+            var req = attempt == 1
+                ? request
+                : await CloneRequestAsync(request, cancellationToken);
+
+            try
+            {
+                response = await base.SendAsync(req, cancellationToken);
+                if (!RetryableStatusCodes.Contains((int)response.StatusCode))
+                    return response;
+                if (attempt == _policy.MaxAttempts)
+                    return response;
+
+                response.Dispose();
+                response = null;
+            }
+            catch (HttpRequestException ex)
+            {
+                lastEx = ex;
+                if (attempt == _policy.MaxAttempts) throw;
+            }
+
+            var backoff = _policy.NextBackoff(attempt + 1);
+            _logger?.LogWarning(
+                "HTTP retry {Attempt}/{Max} for {Method} {Uri} in {Backoff}ms",
+                attempt, _policy.MaxAttempts, request.Method, request.RequestUri,
+                backoff.TotalMilliseconds);
+
+            await Task.Delay(backoff, cancellationToken);
+        }
+
+        if (response is not null) return response;
+        if (lastEx is not null) throw lastEx;
+        throw new InvalidOperationException("Retry loop exited without result");
+    }
+
+    private static async Task<HttpRequestMessage> CloneRequestAsync(
+        HttpRequestMessage request, CancellationToken ct)
+    {
+        var clone = new HttpRequestMessage(request.Method, request.RequestUri)
+        {
+            Version = request.Version,
+            VersionPolicy = request.VersionPolicy,
+        };
+
+        foreach (var header in request.Headers)
+            clone.Headers.TryAddWithoutValidation(header.Key, header.Value);
+
+        if (request.Content is not null)
+        {
+            var bytes = await request.Content.ReadAsByteArrayAsync(ct);
+            clone.Content = new ByteArrayContent(bytes);
+            foreach (var header in request.Content.Headers)
+                clone.Content.Headers.TryAddWithoutValidation(header.Key, header.Value);
+        }
+
+        return clone;
+    }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Transport/Retry/RetryPolicy.cs">
+using WorkflowPlatform.Sdk.Api.Exceptions;
+
+namespace WorkflowPlatform.Sdk.Transport.Retry;
+
+public sealed record RetryPolicy
+{
+    public int MaxAttempts { get; init; } = 3;
+    public TimeSpan InitialBackoff { get; init; } = TimeSpan.FromMilliseconds(500);
+    public double Multiplier { get; init; } = 2.0;
+    public TimeSpan MaxBackoff { get; init; } = TimeSpan.FromSeconds(30);
+    public double Jitter { get; init; } = 0.2;
+
+    public static RetryPolicy Default => new();
+    public static RetryPolicy NoRetry => new() { MaxAttempts = 1 };
+
+    public TimeSpan BaseBackoff(int attempt)
+    {
+        if (attempt <= 1) return TimeSpan.Zero;
+        var ms = InitialBackoff.TotalMilliseconds * Math.Pow(Multiplier, attempt - 2);
+        var capped = Math.Min(ms, MaxBackoff.TotalMilliseconds);
+        return TimeSpan.FromMilliseconds(Math.Max(0, capped));
+    }
+
+    public TimeSpan NextBackoff(int attempt)
+    {
+        var baseDelay = BaseBackoff(attempt);
+        if (baseDelay == TimeSpan.Zero || Jitter <= 0) return baseDelay;
+        var factor = 1.0 + Jitter * (Random.Shared.NextDouble() * 2.0 - 1.0);
+        return TimeSpan.FromMilliseconds(Math.Max(0, baseDelay.TotalMilliseconds * factor));
+    }
+
+    public bool IsRetryable(PlatformException ex)
+    {
+        if (ex is PlatformAuthException) return false;
+        if (ex.HttpStatus == -1) return true;
+        if (ex.HttpStatus is 429 or 500 or 502 or 503 or 504) return true;
+        return false;
+    }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Transport/CorrelationContext.cs">
+namespace WorkflowPlatform.Sdk.Transport;
+
+public static class CorrelationContext
+{
+    public const string HeaderName = "X-Correlation-Id";
+    public const string MdcKey = "sdk.correlationId";
+
+    private static readonly AsyncLocal<string?> _current = new();
+
+    public static string? Current => _current.Value;
+
+    public static string CurrentOr(string fallback) => _current.Value ?? fallback;
+
+    public static Scope Set(string correlationId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(correlationId);
+        var previous = _current.Value;
+        _current.Value = correlationId;
+        return new Scope(previous);
+    }
+
+    public static Scope SetIfAbsent()
+        => SetIfAbsent(Guid.NewGuid().ToString());
+
+    public static Scope SetIfAbsent(string fallback)
+    {
+        var existing = _current.Value;
+        if (existing is not null) return new Scope(existing);
+        _current.Value = fallback;
+        return new Scope(null);
+    }
+
+    public sealed class Scope : IDisposable
+    {
+        private readonly string? _previous;
+        private bool _disposed;
+
+        internal Scope(string? previous) => _previous = previous;
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _current.Value = _previous;
+        }
+    }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Transport/CorrelationDelegatingHandler.cs">
+namespace WorkflowPlatform.Sdk.Transport;
+
+public sealed class CorrelationDelegatingHandler : DelegatingHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        if (!request.Headers.Contains(CorrelationContext.HeaderName))
+        {
+            var cid = CorrelationContext.Current ?? Guid.NewGuid().ToString();
+            request.Headers.TryAddWithoutValidation(CorrelationContext.HeaderName, cid);
+        }
+        return base.SendAsync(request, cancellationToken);
+    }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Transport/EnvelopeParser.cs">
+using System.Text.Json;
+using WorkflowPlatform.Sdk.Api.Exceptions;
+using WorkflowPlatform.Sdk.Dto.Common;
+
+namespace WorkflowPlatform.Sdk.Transport;
+
+public static class EnvelopeParser
+{
+    private static readonly HashSet<string> AuthErrorCodes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "INVALID_API_KEY", "CREDENTIAL_EXPIRED", "UNAUTHENTICATED",
+        "SERVICE_NOT_AUTHORIZED", "ACCESS_DENIED"
+    };
+
+    public static T? Parse<T>(HttpResponseMessage response, string? body)
+    {
+        var status = (int)response.StatusCode;
+
+        // Bypass envelope for raw string responses (e.g. BPMN XML)
+        if (typeof(T) == typeof(string))
+        {
+            if (status >= 400)
+                throw new PlatformException(status, "ERROR_RESPONSE", body ?? string.Empty);
+            return (T)(object)(body ?? string.Empty);
+        }
+
+        ApiResponse<T>? envelope = null;
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(body))
+                envelope = JsonSerializer.Deserialize<ApiResponse<T>>(body, JsonDefaults.Options);
+        }
+        catch (JsonException)
+        {
+            if (status >= 400)
+                throw new PlatformException(status, "MALFORMED_RESPONSE",
+                    $"Server returned HTTP {status} with an unparseable body");
+            throw;
+        }
+
+        if (envelope is null)
+        {
+            if (status is >= 200 and < 300) return default;
+            throw new PlatformException(status, "EMPTY_RESPONSE", "Server returned an empty body");
+        }
+
+        var success = envelope.Success || status is >= 200 and < 300;
+        if (success) return envelope.Data;
+
+        var code = envelope.Error?.Code ?? "UNKNOWN_ERROR";
+        var message = envelope.Error?.Message ?? $"Request failed with HTTP {status}";
+        var details = envelope.Error?.Details;
+
+        if (AuthErrorCodes.Contains(code) || status is 401 or 403)
+            throw new PlatformAuthException(status, code, message);
+
+        throw new PlatformException(status, code, message, details);
+    }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Transport/JsonDefaults.cs">
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace WorkflowPlatform.Sdk.Transport;
+
+public static class JsonDefaults
+{
+    public static readonly JsonSerializerOptions Options = BuildOptions();
+
+    private static JsonSerializerOptions BuildOptions() => new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        WriteIndented = false,
+    };
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Worker/Resilience/BackoffPolicy.cs">
+namespace WorkflowPlatform.Sdk.Worker.Resilience;
+
+public sealed record BackoffPolicy
+{
+    public TimeSpan Initial { get; init; } = TimeSpan.FromSeconds(1);
+    public double Multiplier { get; init; } = 2.0;
+    public TimeSpan Cap { get; init; } = TimeSpan.FromSeconds(30);
+    public double Jitter { get; init; } = 0.2;
+
+    public static BackoffPolicy Default => new();
+
+    public TimeSpan BaseDelay(int attempt)
+    {
+        if (attempt <= 0) return TimeSpan.Zero;
+        var ms = Initial.TotalMilliseconds * Math.Pow(Multiplier, attempt - 1);
+        return TimeSpan.FromMilliseconds(Math.Min(ms, Cap.TotalMilliseconds));
+    }
+
+    public TimeSpan NextDelay(int attempt)
+    {
+        var baseDelay = BaseDelay(attempt);
+        if (baseDelay == TimeSpan.Zero || Jitter <= 0) return baseDelay;
+        var factor = 1.0 + Jitter * (Random.Shared.NextDouble() * 2.0 - 1.0);
+        return TimeSpan.FromMilliseconds(Math.Max(0, baseDelay.TotalMilliseconds * factor));
+    }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Worker/Resilience/CircuitBreaker.cs">
+using Microsoft.Extensions.Logging;
+using WorkflowPlatform.Sdk.Api.Exceptions;
+
+namespace WorkflowPlatform.Sdk.Worker.Resilience;
+
+public sealed class CircuitBreaker
+{
+    public enum State { Closed, Open, HalfOpen }
+
+    private readonly int _failureThreshold;
+    private readonly TimeSpan _initialRecoveryDelay;
+    private readonly TimeSpan _maxRecoveryDelay;
+    private readonly double _recoveryMultiplier;
+    private readonly string _workerId;
+    private readonly ILogger<CircuitBreaker>? _logger;
+
+    private readonly object _lock = new();
+    private State _state = State.Closed;
+    private int _failureCount;
+    private int _openIteration;
+    private DateTimeOffset _nextRetryAt;
+
+    public CircuitBreaker(
+        string workerId,
+        int failureThreshold = 20,
+        TimeSpan? initialRecoveryDelay = null,
+        TimeSpan? maxRecoveryDelay = null,
+        double recoveryMultiplier = 2.0,
+        ILogger<CircuitBreaker>? logger = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(workerId);
+        _workerId = workerId;
+        _failureThreshold = failureThreshold;
+        _initialRecoveryDelay = initialRecoveryDelay ?? TimeSpan.FromSeconds(60);
+        _maxRecoveryDelay = maxRecoveryDelay ?? TimeSpan.FromSeconds(600);
+        _recoveryMultiplier = recoveryMultiplier;
+        _logger = logger;
+    }
+
+    public State Current
+    {
+        get { lock (_lock) return _state; }
+    }
+
+    public void BeforeAttempt()
+    {
+        lock (_lock)
+        {
+            if (_state != State.Open) return;
+            var now = DateTimeOffset.UtcNow;
+            if (now < _nextRetryAt)
+                throw new CircuitOpenException(
+                    $"Circuit is OPEN for worker={_workerId}; next probe at {_nextRetryAt}",
+                    _nextRetryAt, _failureCount);
+
+            _state = State.HalfOpen;
+            _logger?.LogInformation("worker={WorkerId} — circuit HALF_OPEN, permitting probe", _workerId);
+        }
+    }
+
+    public void RecordSuccess()
+    {
+        lock (_lock)
+        {
+            if (_state == State.Closed)
+            {
+                _failureCount = 0;
+                return;
+            }
+            if (_state == State.HalfOpen)
+            {
+                _state = State.Closed;
+                _failureCount = 0;
+                _openIteration = 0;
+                _logger?.LogInformation("worker={WorkerId} — circuit CLOSED (recovered)", _workerId);
+            }
+        }
+    }
+
+    public void RecordFailure()
+    {
+        lock (_lock)
+        {
+            if (_state == State.HalfOpen)
+            {
+                OpenCircuit();
+                return;
+            }
+            if (_state == State.Closed)
+            {
+                _failureCount++;
+                if (_failureCount >= _failureThreshold) OpenCircuit();
+            }
+        }
+    }
+
+    private void OpenCircuit()
+    {
+        _openIteration++;
+        var ms = _initialRecoveryDelay.TotalMilliseconds *
+                 Math.Pow(_recoveryMultiplier, _openIteration - 1);
+        var capped = Math.Min(ms, _maxRecoveryDelay.TotalMilliseconds);
+        _nextRetryAt = DateTimeOffset.UtcNow.AddMilliseconds(capped);
+        _state = State.Open;
+        _logger?.LogError(
+            "worker={WorkerId} — circuit OPEN (iteration={Iter}, failures={Failures}); next probe at {Next}",
+            _workerId, _openIteration, _failureCount, _nextRetryAt);
+    }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Worker/Resilience/ReconnectStrategy.cs">
+namespace WorkflowPlatform.Sdk.Worker.Resilience;
+
+public sealed class ReconnectStrategy
+{
+    private readonly BackoffPolicy _backoff;
+    private int _consecutiveFailures;
+    private readonly object _lock = new();
+
+    public ReconnectStrategy(BackoffPolicy backoff) => _backoff = backoff;
+
+    public int ConsecutiveFailures
+    {
+        get { lock (_lock) return _consecutiveFailures; }
+    }
+
+    public void RecordSuccess()
+    {
+        lock (_lock) _consecutiveFailures = 0;
+    }
+
+    public void RecordFailure()
+    {
+        lock (_lock) _consecutiveFailures++;
+    }
+
+    public TimeSpan NextBackoff()
+    {
+        lock (_lock)
+        {
+            if (_consecutiveFailures == 0) return TimeSpan.Zero;
+            return _backoff.NextDelay(_consecutiveFailures);
+        }
+    }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Worker/HeartbeatLoop.cs">
+using Microsoft.Extensions.Logging;
+
+namespace WorkflowPlatform.Sdk.Worker;
+
+public sealed class HeartbeatLoop : IAsyncDisposable
+{
+    private readonly string _workerId;
+    private readonly IJobStream _stream;
+    private readonly JobDispatcher _dispatcher;
+    private readonly TimeSpan _interval;
+    private readonly ILogger<HeartbeatLoop>? _logger;
+    private CancellationTokenSource? _cts;
+    private Task? _runTask;
+
+    public HeartbeatLoop(
+        string workerId, IJobStream stream, JobDispatcher dispatcher,
+        TimeSpan interval, ILogger<HeartbeatLoop>? logger = null)
+    {
+        _workerId = workerId;
+        _stream = stream;
+        _dispatcher = dispatcher;
+        _interval = interval;
+        _logger = logger;
+    }
+
+    public Task StartAsync(CancellationToken ct)
+    {
+        _cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        _runTask = Task.Run(() => RunLoopAsync(_cts.Token), _cts.Token);
+        _logger?.LogInformation("heartbeat_loop_started workerId={WorkerId} interval={Interval}",
+            _workerId, _interval);
+        return Task.CompletedTask;
+    }
+
+    public async Task StopAsync()
+    {
+        _cts?.Cancel();
+        if (_runTask is not null)
+        {
+            try { await _runTask.WaitAsync(TimeSpan.FromSeconds(5)); }
+            catch { /* timeout */ }
+        }
+        _logger?.LogInformation("heartbeat_loop_stopped workerId={WorkerId}", _workerId);
+    }
+
+    private async Task RunLoopAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(_interval);
+        while (await timer.WaitForNextTickAsync(ct))
+        {
+            try
+            {
+                var active = _dispatcher.ActiveJobKeys;
+                _stream.ReportHeartbeat(active);
+                _logger?.LogDebug("heartbeat_sent workerId={WorkerId} active={Count}",
+                    _workerId, active.Count);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogWarning(ex, "heartbeat_failed workerId={WorkerId}", _workerId);
+            }
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await StopAsync();
+        _cts?.Dispose();
+    }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Worker/IJobStream.cs">
+using WorkflowPlatform.Sdk.Api;
+
+namespace WorkflowPlatform.Sdk.Worker;
+
+public interface IJobStream : IAsyncDisposable
+{
+    Task StartAsync(Func<Job, CancellationToken, Task> onJobReceived, CancellationToken ct);
+    Task StopAsync(CancellationToken ct = default);
+    bool IsRunning { get; }
+
+    void ReportCapacity(int availableSlots);
+    void ReportComplete(long jobKey, IReadOnlyDictionary<string, object?> variables);
+    void ReportFail(long jobKey, string errorMessage, string? errorDetails, long? retryBackoffMs);
+    void ReportBpmnError(long jobKey, string errorCode, string errorMessage,
+        IReadOnlyDictionary<string, object?> variables);
+    void ReportHeartbeat(IReadOnlyList<long> activeJobKeys);
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Worker/JobDispatcher.cs">
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using WorkflowPlatform.Sdk.Api;
+using WorkflowPlatform.Sdk.Api.Exceptions;
+using WorkflowPlatform.Sdk.Transport;
+
+namespace WorkflowPlatform.Sdk.Worker;
+
+public sealed class JobDispatcher
+{
+    private readonly string _workerId;
+    private readonly IJobStream _stream;
+    private readonly IServiceProvider _services;
+    private readonly ILogger<JobDispatcher>? _logger;
+
+    private readonly Dictionary<string, JobWorkerHandler> _handlers = new();
+    private readonly HashSet<long> _activeJobs = new();
+    private readonly object _lock = new();
+
+    public JobDispatcher(
+        string workerId,
+        IJobStream stream,
+        IServiceProvider services,
+        IEnumerable<JobWorkerRegistration> registrations,
+        ILogger<JobDispatcher>? logger = null)
+    {
+        _workerId = workerId;
+        _stream = stream;
+        _services = services;
+        _logger = logger;
+
+        foreach (var reg in registrations)
+            _handlers[reg.Topic] = reg.Handler;
+    }
+
+    public async Task DispatchAsync(Job job, CancellationToken ct)
+{
+    var jobKey = job.Key.Value;
+    lock (_lock) _activeJobs.Add(jobKey);
+
+    using var activity = Diagnostics.WorkflowPlatformActivitySource
+        .StartJobHandling(job.TopicName, jobKey);
+
+    var handler = _handlers.GetValueOrDefault(job.TopicName);
+    if (handler is null)
+    {
+        Diagnostics.Metrics.JobsFailed.Add(1, new KeyValuePair<string, object?>("topic", job.TopicName));
+        _stream.ReportFail(jobKey, $"No handler for topic '{job.TopicName}'", null, null);
+        lock (_lock) _activeJobs.Remove(jobKey);
+        return;
+    }
+
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    JobResult result;
+    try
+    {
+        using var scope = CorrelationContext.SetIfAbsent(job.CorrelationId ?? Guid.NewGuid().ToString());
+        using var diScope = _services.CreateScope();
+        result = await handler(diScope.ServiceProvider, job, ct);
+    }
+    catch (BpmnErrorException ex)
+    {
+        result = JobResult.BpmnError(ex.ErrorCode, ex.Message, ex.Variables);
+    }
+    catch (MissingVariableException ex) { result = JobResult.Fail(ex.Message); }
+    catch (VariableTypeException ex) { result = JobResult.Fail(ex.Message); }
+    catch (Exception ex)
+    {
+        _logger?.LogError(ex, "job_handler_failed workerId={WorkerId} jobKey={JobKey}",
+            _workerId, jobKey);
+        result = JobResult.Fail($"{ex.GetType().Name}: {ex.Message}");
+    }
+    finally
+    {
+        sw.Stop();
+        Diagnostics.Metrics.HandlerDuration.Record(
+            sw.Elapsed.TotalSeconds,
+            new KeyValuePair<string, object?>("topic", job.TopicName));
+    }
+
+    try
+    {
+        switch (result)
+        {
+            case CompleteResult c:
+                Diagnostics.Metrics.JobsProcessed.Add(1,
+                    new KeyValuePair<string, object?>("topic", job.TopicName));
+                _stream.ReportComplete(jobKey, c.Variables);
+                break;
+            case BpmnErrorResult b:
+                Diagnostics.Metrics.BpmnErrors.Add(1,
+                    new KeyValuePair<string, object?>("error_code", b.Code));
+                _stream.ReportBpmnError(jobKey, b.Code, b.Message, b.Variables);
+                break;
+            case FailResult f:
+                Diagnostics.Metrics.JobsFailed.Add(1,
+                    new KeyValuePair<string, object?>("topic", job.TopicName));
+                _stream.ReportFail(jobKey, f.Message, f.Details,
+                    f.RetryBackoff is null ? null : (long?)f.RetryBackoff.Value.TotalMilliseconds);
+                break;
+            default:
+                _stream.ReportFail(jobKey, $"Unknown JobResult: {result.GetType().Name}", null, null);
+                break;
+        }
+    }
+    finally
+    {
+        lock (_lock) _activeJobs.Remove(jobKey);
+        _stream.ReportCapacity(0);
+    }
+}
+    public IReadOnlyList<long> ActiveJobKeys
+    {
+        get { lock (_lock) return _activeJobs.ToList(); }
+    }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Worker/JobWorkerHostedService.cs">
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using WorkflowPlatform.Sdk.DependencyInjection;
+using WorkflowPlatform.Sdk.Worker.Resilience;
+
+namespace WorkflowPlatform.Sdk.Worker;
+
+public sealed class JobWorkerHostedService : BackgroundService
+{
+    private readonly IServiceProvider _services;
+    private readonly WorkerRegistry _registry;
+    private readonly WorkflowPlatformOptions _options;
+    private readonly ILogger<JobWorkerHostedService>? _logger;
+
+    private readonly List<WorkerRuntime> _runtimes = new();
+
+    public JobWorkerHostedService(
+        IServiceProvider services,
+        WorkerRegistry registry,
+        IOptions<WorkflowPlatformOptions> options,
+        ILogger<JobWorkerHostedService>? logger = null)
+    {
+        _services = services;
+        _registry = registry;
+        _options = options.Value;
+        _logger = logger;
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        var registrations = _registry.All;
+        if (registrations.Count == 0)
+        {
+            _logger?.LogInformation("No @JobWorker registered — worker host idle");
+            return;
+        }
+
+        var wsUrl = DeriveWsUrl(_options.Url, _options.ApiVersion);
+        _logger?.LogInformation("Starting {Count} worker(s) at {WsUrl}",
+            registrations.Count, wsUrl);
+
+        foreach (var reg in registrations)
+        {
+            var workerId = string.IsNullOrWhiteSpace(reg.WorkerId)
+                ? GenerateWorkerId(_options.Worker.ServiceName, reg.Topic)
+                : reg.WorkerId;
+
+            var config = new WorkerConfig
+            {
+                WorkerId = workerId,
+                ServiceName = _options.Worker.ServiceName,
+                PodName = _options.Worker.PodName,
+                Version = _options.Worker.Version,
+                Zone = _options.Worker.Zone,
+                Topics = new[] { reg.Topic },
+                MaxJobsActive = reg.MaxJobsActive,
+                JobTimeoutMs = reg.JobTimeoutMs,
+            };
+
+            var circuit = new CircuitBreaker(workerId);
+            var reconnect = new ReconnectStrategy(new BackoffPolicy
+            {
+                Initial = _options.WebSocket.ReconnectInitialDelay,
+                Cap = _options.WebSocket.ReconnectMaxDelay,
+            });
+
+            var stream = new WebSocketJobStream(
+                config, wsUrl, _options.ApiKey, _options.Environment, reconnect, circuit);
+
+            var dispatcher = new JobDispatcher(
+                workerId, stream, _services, new[] { reg });
+
+            var heartbeat = new HeartbeatLoop(
+                workerId, stream, dispatcher, _options.WebSocket.HeartbeatInterval);
+
+            await stream.StartAsync(dispatcher.DispatchAsync, stoppingToken);
+            await heartbeat.StartAsync(stoppingToken);
+
+            _runtimes.Add(new WorkerRuntime(workerId, stream, heartbeat));
+            _logger?.LogInformation("Worker {WorkerId} started on topic '{Topic}'",
+                workerId, reg.Topic);
+        }
+
+        // Block until host asks to stop
+        try
+        {
+            await Task.Delay(Timeout.Infinite, stoppingToken);
+        }
+        catch (OperationCanceledException) { /* expected */ }
+    }
+
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        _logger?.LogInformation("Stopping {Count} worker(s)", _runtimes.Count);
+        foreach (var rt in _runtimes)
+        {
+            try
+            {
+                await rt.Heartbeat.DisposeAsync();
+                await rt.Stream.DisposeAsync();
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogWarning(ex, "Error stopping worker {WorkerId}", rt.WorkerId);
+            }
+        }
+        _runtimes.Clear();
+        await base.StopAsync(cancellationToken);
+    }
+
+    private static string DeriveWsUrl(string baseUrl, string apiVersion)
+    {
+        var wsScheme = baseUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+            ? "wss://" : "ws://";
+        var stripped = baseUrl.Replace("https://", "").Replace("http://", "").TrimEnd('/');
+        return $"{wsScheme}{stripped}/api/{apiVersion}/sdk/workers/ws";
+    }
+
+    private static string GenerateWorkerId(string? serviceName, string topic)
+    {
+        var svc = string.IsNullOrWhiteSpace(serviceName) ? "sdk" : serviceName;
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        return $"{svc}-{topic}-{suffix}";
+    }
+
+    private sealed record WorkerRuntime(
+        string WorkerId, WebSocketJobStream Stream, HeartbeatLoop Heartbeat);
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Worker/JobWorkerRegistrationExtensions.cs">
+using Microsoft.Extensions.DependencyInjection;
+
+namespace WorkflowPlatform.Sdk.Worker;
+
+public static class JobWorkerRegistrationExtensions
+{
+    /// <summary>
+    /// Đăng ký một job worker thủ công (escape hatch khi không dùng source generator).
+    /// Generator sẽ gọi method này tự động — user không cần gọi trực tiếp.
+    /// </summary>
+    public static IServiceCollection AddJobWorker(
+        this IServiceCollection services,
+        string topic,
+        int maxJobsActive,
+        long jobTimeoutMs,
+        JobWorkerHandler handler,
+        string? workerId = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(topic);
+        ArgumentNullException.ThrowIfNull(handler);
+
+        services.AddSingleton(sp =>
+        {
+            var registry = sp.GetRequiredService<WorkerRegistry>();
+            var registration = new JobWorkerRegistration(
+                topic, maxJobsActive, jobTimeoutMs, workerId, handler);
+            registry.Register(registration);
+            return registration;
+        });
+
+        return services;
+    }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Worker/WebSocketJobStream.cs">
+using System.Buffers;
+using System.Net.WebSockets;
+using System.Text;
+using Microsoft.Extensions.Logging;
+using WorkflowPlatform.Sdk.Api;
+using WorkflowPlatform.Sdk.Api.Exceptions;
+using WorkflowPlatform.Sdk.Worker.Resilience;
+
+namespace WorkflowPlatform.Sdk.Worker;
+
+public sealed class WebSocketJobStream : IJobStream
+{
+    private readonly WorkerConfig _config;
+    private readonly string _wsUrl;
+    private readonly string _apiKey;
+    private readonly string _environment;
+    private readonly ReconnectStrategy _reconnect;
+    private readonly CircuitBreaker _circuit;
+    private readonly WsMessageSerializer _serializer = new();
+    private readonly ILogger<WebSocketJobStream>? _logger;
+
+    private ClientWebSocket? _socket;
+    private Task? _runTask;
+    private CancellationTokenSource? _cts;
+    private Func<Job, CancellationToken, Task>? _onJob;
+    private readonly SemaphoreSlim _sendLock = new(1, 1);
+    private volatile bool _registered;
+
+    public bool IsRunning => _runTask is { IsCompleted: false };
+
+    public WebSocketJobStream(
+        WorkerConfig config,
+        string wsUrl,
+        string apiKey,
+        string environment,
+        ReconnectStrategy reconnect,
+        CircuitBreaker circuit,
+        ILogger<WebSocketJobStream>? logger = null)
+    {
+        _config = config;
+        _wsUrl = wsUrl;
+        _apiKey = apiKey;
+        _environment = environment;
+        _reconnect = reconnect;
+        _circuit = circuit;
+        _logger = logger;
+    }
+
+    public Task StartAsync(Func<Job, CancellationToken, Task> onJobReceived, CancellationToken ct)
+    {
+        _onJob = onJobReceived;
+        _cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        _runTask = Task.Run(() => RunLoopAsync(_cts.Token), _cts.Token);
+        _logger?.LogInformation("ws_stream_started workerId={WorkerId} url={Url}",
+            _config.WorkerId, _wsUrl);
+        return Task.CompletedTask;
+    }
+
+    public async Task StopAsync(CancellationToken ct = default)
+    {
+        _cts?.Cancel();
+        if (_socket is { State: WebSocketState.Open } && _registered)
+        {
+            try { await SendAsync(WsMessage.Deregister.Of("graceful"), ct); }
+            catch { /* best-effort */ }
+        }
+
+        try
+        {
+            if (_socket is { State: WebSocketState.Open })
+                await _socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "shutdown", ct);
+        }
+        catch { /* ignore */ }
+
+        if (_runTask is not null)
+        {
+            try { await _runTask.WaitAsync(TimeSpan.FromSeconds(10), ct); }
+            catch { /* timeout or cancellation */ }
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await StopAsync();
+        _socket?.Dispose();
+        _sendLock.Dispose();
+        _cts?.Dispose();
+    }
+
+    public void ReportCapacity(int slots) => FireAndForget(WsMessage.Capacity.Of(slots));
+    public void ReportComplete(long jobKey, IReadOnlyDictionary<string, object?> vars)
+        => FireAndForget(WsMessage.Complete.Of(jobKey, vars));
+    public void ReportFail(long jobKey, string msg, string? details, long? backoff)
+        => FireAndForget(WsMessage.Fail.Of(jobKey, msg, details, backoff));
+    public void ReportBpmnError(long jobKey, string code, string msg,
+        IReadOnlyDictionary<string, object?> vars)
+        => FireAndForget(WsMessage.BpmnError.Of(jobKey, code, msg, vars));
+    public void ReportHeartbeat(IReadOnlyList<long> keys)
+        => FireAndForget(WsMessage.Heartbeat.Of(keys));
+
+    // ==================== Internals ====================
+
+    private void FireAndForget(object message)
+    {
+        if (!_registered || _socket is null) return;
+        _ = Task.Run(async () =>
+        {
+            try { await SendAsync(message, CancellationToken.None); }
+            catch (Exception ex)
+            {
+                _logger?.LogWarning(ex, "ws_send_failed workerId={WorkerId}", _config.WorkerId);
+            }
+        });
+    }
+
+    private async Task SendAsync(object message, CancellationToken ct)
+    {
+        var socket = _socket;
+        if (socket is null || socket.State != WebSocketState.Open) return;
+
+        await _sendLock.WaitAsync(ct);
+        try
+        {
+            var json = _serializer.Serialize(message);
+            var bytes = Encoding.UTF8.GetBytes(json);
+            await socket.SendAsync(
+                new ArraySegment<byte>(bytes),
+                WebSocketMessageType.Text, true, ct);
+        }
+        finally
+        {
+            _sendLock.Release();
+        }
+    }
+
+    private async Task RunLoopAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                _circuit.BeforeAttempt();
+                await ConnectAndProcessAsync(ct);
+                _reconnect.RecordSuccess();
+                _circuit.RecordSuccess();
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
+            catch (CircuitOpenException ex)
+            {
+                _logger?.LogWarning("ws_circuit_open workerId={WorkerId}: {Msg}",
+                    _config.WorkerId, ex.Message);
+                try { await Task.Delay(TimeSpan.FromSeconds(1), ct); } catch { break; }
+                continue;
+            }
+            catch (PlatformException ex)
+            {
+                _reconnect.RecordFailure();
+                _circuit.RecordFailure();
+                _logger?.LogWarning("ws_connection_failed workerId={WorkerId} error={Msg}",
+                    _config.WorkerId, ex.Message);
+            }
+            catch (Exception ex)
+            {
+                _reconnect.RecordFailure();
+                _circuit.RecordFailure();
+                _logger?.LogError(ex, "ws_loop_iteration_error workerId={WorkerId}",
+                    _config.WorkerId);
+            }
+            finally
+            {
+                _registered = false;
+                _socket?.Dispose();
+                _socket = null;
+            }
+
+            if (ct.IsCancellationRequested) break;
+            var backoff = _reconnect.NextBackoff();
+            if (backoff > TimeSpan.Zero)
+            {
+                _logger?.LogInformation("ws_reconnect_scheduled workerId={WorkerId} backoffMs={Ms}",
+                    _config.WorkerId, backoff.TotalMilliseconds);
+                try { await Task.Delay(backoff, ct); } catch { break; }
+            }
+        }
+        _logger?.LogInformation("ws_loop_exited workerId={WorkerId}", _config.WorkerId);
+    }
+
+    private async Task ConnectAndProcessAsync(CancellationToken ct)
+    {
+        var socket = new ClientWebSocket();
+        socket.Options.SetRequestHeader("X-Api-Key", _apiKey);
+        socket.Options.SetRequestHeader("X-Environment", _environment);
+
+        await socket.ConnectAsync(new Uri(_wsUrl), ct);
+        _socket = socket;
+
+        await SendAsync(WsMessage.Register.Of(
+            _config.WorkerId, _config.Topics, _config.MaxJobsActive,
+            _config.JobTimeoutMs, _config.ToMetadata()), ct);
+
+        _logger?.LogInformation("ws_register_sent workerId={WorkerId}", _config.WorkerId);
+
+        await ReceiveLoopAsync(socket, ct);
+    }
+
+    private async Task ReceiveLoopAsync(ClientWebSocket socket, CancellationToken ct)
+    {
+        var buffer = ArrayPool<byte>.Shared.Rent(8192);
+        try
+        {
+            while (socket.State == WebSocketState.Open && !ct.IsCancellationRequested)
+            {
+                using var ms = new MemoryStream();
+                WebSocketReceiveResult result;
+                do
+                {
+                    result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), ct);
+                    if (result.MessageType == WebSocketMessageType.Close)
+                    {
+                        _logger?.LogInformation("ws_closed_by_server workerId={WorkerId}",
+                            _config.WorkerId);
+                        return;
+                    }
+                    ms.Write(buffer, 0, result.Count);
+                } while (!result.EndOfMessage);
+
+                var payload = Encoding.UTF8.GetString(ms.ToArray());
+                try { HandleMessage(payload); }
+                catch (Exception ex)
+                {
+                    _logger?.LogError(ex, "ws_message_handler_error workerId={WorkerId}",
+                        _config.WorkerId);
+                }
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    private void HandleMessage(string payload)
+    {
+        var incoming = _serializer.Deserialize(payload);
+        switch (incoming)
+        {
+            case WsMessage.Registered r:
+                _registered = true;
+                _logger?.LogInformation(
+                    "ws_registered workerId={WorkerId} sessionId={Session} granted={Granted}",
+                    _config.WorkerId, r.SessionId, r.GrantedTopics);
+                ReportCapacity(_config.MaxJobsActive);
+                break;
+
+            case WsMessage.IncomingJob j:
+                var job = ToJob(j);
+                _onJob?.Invoke(job, CancellationToken.None);
+                break;
+
+            case WsMessage.Ping:
+                _ = SendAsync(WsMessage.Pong.Of(), CancellationToken.None);
+                break;
+
+            case WsMessage.Shutdown s:
+                _logger?.LogWarning("ws_shutdown_received workerId={WorkerId} reason={Reason}",
+                    _config.WorkerId, s.Reason);
+                _cts?.Cancel();
+                break;
+
+            case WsMessage.ReRegisterRequired r:
+                _logger?.LogWarning("ws_reregister_required workerId={WorkerId} reason={Reason}",
+                    _config.WorkerId, r.Reason);
+                _cts?.Cancel();
+                break;
+        }
+    }
+
+    private Job ToJob(WsMessage.IncomingJob j)
+    {
+        string? correlationId = null;
+        if (j.Variables.TryGetValue("correlationId", out var cid) && cid is not null)
+            correlationId = cid.ToString();
+
+        return new Job(
+            JobKey.Of(j.JobKey), j.TopicName,
+            j.Variables, j.ProcessInstanceId, j.ProcessKey,
+            null, j.ElementId, j.ElementName, j.ElementInstanceKey,
+            j.Deadline, j.RetryCount, correlationId);
+    }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Worker/WorkerConfig.cs">
+namespace WorkflowPlatform.Sdk.Worker;
+
+public sealed class WorkerConfig
+{
+    public required string WorkerId { get; init; }
+    public string? ServiceName { get; init; }
+    public string? PodName { get; init; }
+    public string? Version { get; init; }
+    public string? Zone { get; init; }
+    public required IReadOnlyList<string> Topics { get; init; }
+    public required int MaxJobsActive { get; init; }
+    public required long JobTimeoutMs { get; init; }
+
+    public IReadOnlyDictionary<string, object?> ToMetadata()
+    {
+        var md = new Dictionary<string, object?>();
+        if (!string.IsNullOrWhiteSpace(ServiceName)) md["serviceName"] = ServiceName;
+        if (!string.IsNullOrWhiteSpace(PodName)) md["podName"] = PodName;
+        if (!string.IsNullOrWhiteSpace(Version)) md["version"] = Version;
+        if (!string.IsNullOrWhiteSpace(Zone)) md["zone"] = Zone;
+        md["startedAt"] = DateTimeOffset.UtcNow.ToString("O");
+        md["sdkVersion"] = typeof(WorkerConfig).Assembly.GetName().Version?.ToString() ?? "unknown";
+        return md;
+    }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Worker/WorkerRegistry.cs">
+using WorkflowPlatform.Sdk.Api;
+
+namespace WorkflowPlatform.Sdk.Worker;
+
+public delegate Task<JobResult> JobWorkerHandler(
+    IServiceProvider services, Job job, CancellationToken ct);
+
+public sealed record JobWorkerRegistration(
+    string Topic,
+    int MaxJobsActive,
+    long JobTimeoutMs,
+    string? WorkerId,
+    JobWorkerHandler Handler);
+
+public sealed class WorkerRegistry
+{
+    private readonly Dictionary<string, JobWorkerRegistration> _registrations = new();
+    private readonly object _lock = new();
+
+    public void Register(JobWorkerRegistration registration)
+    {
+        lock (_lock)
+        {
+            if (_registrations.ContainsKey(registration.Topic))
+                throw new InvalidOperationException(
+                    $"Duplicate @JobWorker topic '{registration.Topic}'");
+            _registrations[registration.Topic] = registration;
+        }
+    }
+
+    public IReadOnlyList<JobWorkerRegistration> All
+    {
+        get { lock (_lock) return _registrations.Values.ToList(); }
+    }
+
+    public int Count
+    {
+        get { lock (_lock) return _registrations.Count; }
+    }
+
+    public JobWorkerRegistration? FindByTopic(string topic)
+    {
+        lock (_lock) return _registrations.GetValueOrDefault(topic);
+    }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Worker/WsMessage.cs">
+using System.Text.Json.Serialization;
+
+namespace WorkflowPlatform.Sdk.Worker;
+
+public static class WsMessage
+{
+    // ============= OUTGOING (Worker → Core) =============
+    public sealed record Register(
+        string Type, string WorkerId, IReadOnlyList<string> Topics,
+        int MaxJobsActive, long JobTimeoutMs,
+        IReadOnlyDictionary<string, object?> Metadata)
+    {
+        public static Register Of(string workerId, IReadOnlyList<string> topics,
+            int maxJobs, long timeoutMs, IReadOnlyDictionary<string, object?> metadata)
+            => new("register", workerId, topics, maxJobs, timeoutMs, metadata);
+    }
+
+    public sealed record Capacity(string Type, int AvailableSlots)
+    {
+        public static Capacity Of(int slots) => new("capacity", slots);
+    }
+
+    public sealed record Complete(string Type, long JobKey, IReadOnlyDictionary<string, object?> Variables)
+    {
+        public static Complete Of(long jobKey, IReadOnlyDictionary<string, object?> vars)
+            => new("complete", jobKey, vars);
+    }
+
+    public sealed record Fail(
+        string Type, long JobKey, string ErrorMessage,
+        string? ErrorDetails, long? RetryBackoffMs)
+    {
+        public static Fail Of(long jobKey, string msg, string? details, long? backoffMs)
+            => new("fail", jobKey, msg, details, backoffMs);
+    }
+
+    public sealed record BpmnError(
+        string Type, long JobKey, string ErrorCode, string ErrorMessage,
+        IReadOnlyDictionary<string, object?> Variables)
+    {
+        public static BpmnError Of(long jobKey, string code, string msg,
+            IReadOnlyDictionary<string, object?> vars)
+            => new("bpmn-error", jobKey, code, msg, vars);
+    }
+
+    public sealed record Heartbeat(string Type, IReadOnlyList<long> ActiveJobKeys)
+    {
+        public static Heartbeat Of(IReadOnlyList<long> keys) => new("heartbeat", keys);
+    }
+
+    public sealed record Deregister(string Type, string Reason)
+    {
+        public static Deregister Of(string reason) => new("deregister", reason);
+    }
+
+    public sealed record Pong(string Type)
+    {
+        public static Pong Of() => new("pong");
+    }
+
+    // ============= INCOMING (Core → Worker) =============
+    [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+    [JsonDerivedType(typeof(Registered), "registered")]
+    [JsonDerivedType(typeof(IncomingJob), "job")]
+    [JsonDerivedType(typeof(Ping), "ping")]
+    [JsonDerivedType(typeof(Shutdown), "shutdown")]
+    [JsonDerivedType(typeof(ReRegisterRequired), "re-register-required")]
+    public abstract record Incoming;
+
+    public sealed record Registered(
+        string SessionId, IReadOnlyList<string> GrantedTopics,
+        IReadOnlyList<RejectedTopic> RejectedTopics, DateTimeOffset ServerTime) : Incoming;
+
+    public sealed record RejectedTopic(string TopicName, string Reason);
+
+    public sealed record IncomingJob(
+        long JobKey, string TopicName, string? ProcessInstanceId, string? ProcessKey,
+        string? ElementId, string? ElementName, long? ElementInstanceKey,
+        IReadOnlyDictionary<string, object?> Variables,
+        DateTimeOffset? Deadline, int? RetryCount) : Incoming;
+
+    public sealed record Ping : Incoming;
+
+    public sealed record Shutdown(string Reason, long GracePeriodMs) : Incoming;
+
+    public sealed record ReRegisterRequired(string Reason) : Incoming;
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/Worker/WsMessageSerializer.cs">
+using System.Text.Json;
+using WorkflowPlatform.Sdk.Transport;
+
+namespace WorkflowPlatform.Sdk.Worker;
+
+public sealed class WsMessageSerializer
+{
+    public string Serialize(object message)
+        => JsonSerializer.Serialize(message, JsonDefaults.Options);
+
+    public WsMessage.Incoming Deserialize(string payload)
+        => JsonSerializer.Deserialize<WsMessage.Incoming>(payload, JsonDefaults.Options)
+           ?? throw new InvalidOperationException("Deserialization returned null");
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk/WorkflowPlatform.Sdk.csproj">
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>WorkflowPlatform.Sdk</RootNamespace>
+    <AssemblyName>WorkflowPlatform.Sdk</AssemblyName>
+    <PackageId>WorkflowPlatform.Sdk.DotNet</PackageId>
+    <Description>.NET SDK for Workflow Platform — async-first, source-generator based.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="8.0.0" />
+     <ProjectReference Include="..\WorkflowPlatform.Sdk.Generators\WorkflowPlatform.Sdk.Generators.csproj"
+                    OutputItemType="Analyzer"
+                    ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+<PropertyGroup>
+  <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+  <PackageOutputPath>$(MSBuildThisFileDirectory)..\..\artifacts</PackageOutputPath>
+  <IncludeSymbols>true</IncludeSymbols>
+  <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  <RepositoryType>git</RepositoryType>
+  <PackageLicenseExpression>MIT</PackageLicenseExpression>
+</PropertyGroup>
+
+<!-- Đảm bảo generator được nhúng vào NuGet dưới analyzers/dotnet/cs/ -->
+<ItemGroup>
+  <None Include="$(OutputPath)\WorkflowPlatform.Sdk.Generators.dll"
+        Pack="true"
+        PackagePath="analyzers/dotnet/cs"
+        Visible="false"
+        Condition="Exists('$(OutputPath)\WorkflowPlatform.Sdk.Generators.dll')" />
+</ItemGroup>
+</Project>
+</file>
+
+<file path="src/WorkflowPlatform.Sdk.Generators/Diagnostics/DiagnosticDescriptors.cs">
+using Microsoft.CodeAnalysis;
+
+namespace WorkflowPlatform.Sdk.Generators.Diagnostics;
+
+internal static class DiagnosticDescriptors
+{
+    public static readonly DiagnosticDescriptor MustReturnTaskOfJobResult = new(
+        id: "WFPSDK001",
+        title: "[JobWorker] method must return Task<JobResult>",
+        messageFormat: "Method '{0}' returns '{1}', but must return Task<JobResult>",
+        category: "WorkflowPlatform.Sdk",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor InvalidParameter = new(
+        id: "WFPSDK002",
+        title: "[JobWorker] parameter must have [Variable], [Variables], Job, or CancellationToken",
+        messageFormat: "Parameter '{0}' of method '{1}' has no recognized binding",
+        category: "WorkflowPlatform.Sdk",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor DuplicateTopic = new(
+        id: "WFPSDK003",
+        title: "Duplicate [JobWorker] topic",
+        messageFormat: "Topic '{0}' is registered by both '{1}' and '{2}'",
+        category: "WorkflowPlatform.Sdk",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk.Generators/Emit/SourceTextBuilder.cs">
+using System.Text;
+using WorkflowPlatform.Sdk.Generators.Model;
+
+namespace WorkflowPlatform.Sdk.Generators.Emit;
+
+internal static class SourceTextBuilder
+{
+    public static string Build(IReadOnlyList<HandlerCandidate> candidates)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("// <auto-generated/>");
+        sb.AppendLine("#nullable enable");
+        sb.AppendLine();
+        sb.AppendLine("namespace WorkflowPlatform.Sdk.Generated;");
+        sb.AppendLine();
+        sb.AppendLine("internal static class JobWorkerRegistry");
+        sb.AppendLine("{");
+        sb.AppendLine("    public static void RegisterAll(");
+        sb.AppendLine("        global::Microsoft.Extensions.DependencyInjection.IServiceCollection services)");
+        sb.AppendLine("    {");
+
+        foreach (var c in candidates)
+        {
+            // Đăng ký handler type vào DI
+            sb.AppendLine($"        services.AddTransient<global::{c.FullClassName}>();");
+        }
+
+        foreach (var c in candidates)
+        {
+            sb.AppendLine();
+            sb.AppendLine($"        // Topic: {c.Topic} → {c.FullClassName}.{c.MethodName}");
+            sb.AppendLine($"        services.AddJobWorker(");
+            sb.AppendLine($"            topic: \"{c.Topic}\",");
+            sb.AppendLine($"            maxJobsActive: {c.MaxJobsActive},");
+            sb.AppendLine($"            jobTimeoutMs: {c.JobTimeoutMs}L,");
+            sb.AppendLine($"            handler: static async (sp, job, ct) =>");
+            sb.AppendLine("            {");
+            sb.AppendLine($"                var handler = sp.GetRequiredService<global::{c.FullClassName}>();");
+            foreach (var p in c.Parameters)
+            {
+                var line = BuildArgumentResolveLine(p);
+                if (line is not null) sb.AppendLine(line);
+            }
+            var argList = BuildArgumentList(c.Parameters);
+            sb.AppendLine($"                return await handler.{c.MethodName}({argList});");
+            sb.AppendLine("            },");
+            var workerIdArg = string.IsNullOrEmpty(c.WorkerId)
+                ? "null"
+                : $"\"{c.WorkerId}\"";
+            sb.AppendLine($"            workerId: {workerIdArg});");
+        }
+
+        sb.AppendLine("    }");
+        sb.AppendLine("}");
+
+        return sb.ToString();
+    }
+
+    private static string? BuildArgumentResolveLine(ParameterBinding p)
+    {
+        var argName = ToLocalName(p.Name);
+        return p.Kind switch
+        {
+            BindingKind.CancellationToken => null,
+            BindingKind.Job => $"                var {argName} = job;",
+            BindingKind.Variable => BuildVariableResolve(p, argName),
+            BindingKind.Variables => BuildVariablesResolve(p, argName),
+            _ => null
+        };
+    }
+
+    private static string BuildVariableResolve(ParameterBinding p, string argName)
+    {
+        if (p.Required && string.IsNullOrEmpty(p.DefaultValue))
+            return $"                var {argName} = job.GetRequired<{p.TypeFullName}>(\"{p.VariableName}\");";
+
+        if (!string.IsNullOrEmpty(p.DefaultValue))
+            return $"                var {argName} = job.Get<{p.TypeFullName}>(\"{p.VariableName}\") ?? {p.DefaultValue};";
+
+        return $"                var {argName} = job.Get<{p.TypeFullName}>(\"{p.VariableName}\");";
+    }
+
+    private static string BuildVariablesResolve(ParameterBinding p, string argName)
+    {
+        if (!string.IsNullOrEmpty(p.Path))
+            return $"                var {argName} = job.Get<{p.TypeFullName}>(\"{p.Path}\");";
+
+        // Whole map deserialization
+        return $"                var {argName} = job.GetAs<{p.TypeFullName}>();";
+    }
+
+    private static string BuildArgumentList(IReadOnlyList<ParameterBinding> parameters)
+    {
+        var args = new List<string>();
+        foreach (var p in parameters)
+        {
+            if (p.Kind == BindingKind.CancellationToken) args.Add("ct");
+            else if (p.Kind == BindingKind.Job) args.Add("job");
+            else args.Add(ToLocalName(p.Name));
+        }
+        return string.Join(", ", args);
+    }
+
+    private static string ToLocalName(string name)
+    {
+        if (name.Length > 0 && char.IsUpper(name[0]))
+            return char.ToLowerInvariant(name[0]) + name.Substring(1);
+        return name;
+    }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk.Generators/Model/HandlerCandidate.cs">
+using System.Collections.Generic;
+
+namespace WorkflowPlatform.Sdk.Generators.Model;
+
+internal sealed class HandlerCandidate
+{
+    public string ClassName { get; set; } = "";
+    public string Namespace { get; set; } = "";
+    public string MethodName { get; set; } = "";
+    public string Topic { get; set; } = "";
+    public int MaxJobsActive { get; set; } = 10;
+    public long JobTimeoutMs { get; set; } = 300_000;
+    public string WorkerId { get; set; } = "";
+    public string ReturnTypeIsTask { get; set; } = "Task<global::WorkflowPlatform.Sdk.Api.JobResult>";
+    public List<ParameterBinding> Parameters { get; set; } = new();
+    public string FullClassName => string.IsNullOrEmpty(Namespace)
+        ? ClassName : $"{Namespace}.{ClassName}";
+}
+
+internal sealed class ParameterBinding
+{
+    public string Name { get; set; } = "";
+    public string TypeFullName { get; set; } = "";
+    public BindingKind Kind { get; set; }
+    public string VariableName { get; set; } = "";
+    public bool Required { get; set; } = true;
+    public string DefaultValue { get; set; } = "";
+    public string Path { get; set; } = "";
+}
+
+internal enum BindingKind
+{
+    Job,               // tham số kiểu Job
+    Variable,          // [Variable("x")]
+    Variables,         // [Variables(Path="...")]
+    CancellationToken, // tham số CancellationToken
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk.Generators/Properties/AnalyzerReleases.Shipped.md">
+## Release 0.1.0
+
+### New Rules
+
+| Rule ID   | Category             | Severity | Notes                                                      |
+| --------- | -------------------- | -------- | ---------------------------------------------------------- |
+| WFPSDK001 | WorkflowPlatform.Sdk | Error    | [JobWorker] method must return Task<JobResult></jobresult> |
+| WFPSDK002 | WorkflowPlatform.Sdk | Error    | Invalid parameter binding                                  |
+| WFPSDK003 | WorkflowPlatform.Sdk | Error    | Duplicate [JobWorker] topic                                |
+</file>
+
+<file path="src/WorkflowPlatform.Sdk.Generators/JobWorkerGenerator.cs">
+using System.Collections.Immutable;
+using System.Linq;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using WorkflowPlatform.Sdk.Generators.Diagnostics;
+using WorkflowPlatform.Sdk.Generators.Emit;
+using WorkflowPlatform.Sdk.Generators.Model;
+
+namespace WorkflowPlatform.Sdk.Generators;
+
+[Generator(LanguageNames.CSharp)]
+public sealed class JobWorkerGenerator : IIncrementalGenerator
+{
+    private const string JobWorkerAttribute = "WorkflowPlatform.Sdk.JobWorkerAttribute";
+    private const string VariableAttribute = "WorkflowPlatform.Sdk.VariableAttribute";
+    private const string VariablesAttribute = "WorkflowPlatform.Sdk.VariablesAttribute";
+    private const string JobType = "WorkflowPlatform.Sdk.Api.Job";
+
+    public void Initialize(IncrementalGeneratorInitializationContext context)
+    {
+        var candidates = context.SyntaxProvider.ForAttributeWithMetadataName(
+            JobWorkerAttribute,
+            predicate: static (node, _) => node is MethodDeclarationSyntax,
+            transform: static (ctx, ct) => ExtractCandidate(ctx, ct))
+            .Where(static c => c is not null)
+            .Collect();
+
+        context.RegisterSourceOutput(candidates, static (spc, list) =>
+        {
+            var valid = list.Where(c => c is not null).Select(c => c!).ToList();
+            if (valid.Count == 0) return;
+
+            // Check duplicate topics
+            var duplicates = valid.GroupBy(c => c.Topic).Where(g => g.Count() > 1);
+            foreach (var group in duplicates)
+            {
+                var first = group.First();
+                var second = group.Skip(1).First();
+                spc.ReportDiagnostic(Diagnostic.Create(
+                    DiagnosticDescriptors.DuplicateTopic,
+                    Location.None,
+                    group.Key, first.FullClassName, second.FullClassName));
+            }
+
+            var source = SourceTextBuilder.Build(valid);
+            spc.AddSource("JobWorkerRegistry.g.cs", source);
+        });
+    }
+
+    private static HandlerCandidate? ExtractCandidate(
+        GeneratorAttributeSyntaxContext ctx, CancellationToken ct)
+    {
+        if (ctx.TargetSymbol is not IMethodSymbol method) return null;
+
+        var attr = ctx.Attributes.FirstOrDefault();
+        if (attr is null) return null;
+
+        var candidate = new HandlerCandidate
+        {
+            ClassName = method.ContainingType.Name,
+            Namespace = method.ContainingNamespace.ToDisplayString(),
+            MethodName = method.Name,
+            Topic = attr.ConstructorArguments.FirstOrDefault().Value?.ToString() ?? "",
+        };
+
+        foreach (var named in attr.NamedArguments)
+        {
+            switch (named.Key)
+            {
+                case "MaxJobsActive":
+                    candidate.MaxJobsActive = (int)(named.Value.Value ?? 10);
+                    break;
+                case "JobTimeoutMs":
+                    candidate.JobTimeoutMs = (long)(named.Value.Value ?? 300_000L);
+                    break;
+                case "WorkerId":
+                    candidate.WorkerId = named.Value.Value?.ToString() ?? "";
+                    break;
+            }
+        }
+
+        // Validate return type
+        var returnType = method.ReturnType;
+        if (returnType is not INamedTypeSymbol named ||
+            named.Name != "Task" ||
+            named.TypeArguments.Length != 1 ||
+            named.TypeArguments[0].ToDisplayString() != "WorkflowPlatform.Sdk.Api.JobResult")
+        {
+            // Không throw, chỉ skip — diagnostic có thể add sau
+            return candidate;
+        }
+
+        // Extract parameters
+        foreach (var p in method.Parameters)
+        {
+            var binding = new ParameterBinding
+            {
+                Name = p.Name,
+                TypeFullName = p.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
+                    .Replace("global::", ""),
+            };
+
+            if (p.Type.ToDisplayString() == JobType)
+            {
+                binding.Kind = BindingKind.Job;
+            }
+            else if (p.Type.ToDisplayString() == "System.Threading.CancellationToken")
+            {
+                binding.Kind = BindingKind.CancellationToken;
+            }
+            else
+            {
+                var varAttr = p.GetAttributes().FirstOrDefault(a =>
+                    a.AttributeClass?.ToDisplayString() == VariableAttribute);
+                var varsAttr = p.GetAttributes().FirstOrDefault(a =>
+                    a.AttributeClass?.ToDisplayString() == VariablesAttribute);
+
+                if (varAttr is not null)
+                {
+                    binding.Kind = BindingKind.Variable;
+                    binding.VariableName = varAttr.ConstructorArguments.FirstOrDefault()
+                        .Value?.ToString() ?? "";
+                    foreach (var named in varAttr.NamedArguments)
+                    {
+                        if (named.Key == "Required") binding.Required = (bool)(named.Value.Value ?? true);
+                        if (named.Key == "DefaultValue") binding.DefaultValue = named.Value.Value?.ToString() ?? "";
+                    }
+                }
+                else if (varsAttr is not null)
+                {
+                    binding.Kind = BindingKind.Variables;
+                    foreach (var named in varsAttr.NamedArguments)
+                    {
+                        if (named.Key == "Path") binding.Path = named.Value.Value?.ToString() ?? "";
+                        if (named.Key == "Required") binding.Required = (bool)(named.Value.Value ?? true);
+                    }
+                }
+                else
+                {
+                    // Skip unrecognized — diagnostic later
+                    continue;
+                }
+            }
+
+            candidate.Parameters.Add(binding);
+        }
+
+        return candidate;
+    }
+}
+</file>
+
+<file path="src/WorkflowPlatform.Sdk.Generators/WorkflowPlatform.Sdk.Generators.csproj">
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <RootNamespace>WorkflowPlatform.Sdk.Generators</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="3.3.4" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>
+</file>
+
+<file path=".gitignore">
+bin/
+obj/
+*.user
+.vs/
+.idea/
+*.nupkg
+*.snupkg
+TestResults/
+</file>
+
+<file path="Directory.Build.props">
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>0.1.0-alpha</Version>
+    <Authors>Workflow Platform Team</Authors>
+    <Company>Workflow Platform</Company>
+    <Product>Workflow Platform .NET SDK</Product>
+  </PropertyGroup>
+</Project>
+</file>
+
+<file path="WorkflowPlatform.Sdk.DotNet.sln">
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72D-47B6-A68D-7590B98EB39B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WorkflowPlatform.Sdk", "src\WorkflowPlatform.Sdk\WorkflowPlatform.Sdk.csproj", "{5623FD3B-6B4F-4660-B51C-4A3C0C4CD654}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WorkflowPlatform.Sdk.Generators", "src\WorkflowPlatform.Sdk.Generators\WorkflowPlatform.Sdk.Generators.csproj", "{685F7E0C-0E74-442A-A95A-830042355870}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Debug|x64 = Debug|x64
+		Debug|x86 = Debug|x86
+		Release|Any CPU = Release|Any CPU
+		Release|x64 = Release|x64
+		Release|x86 = Release|x86
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{5623FD3B-6B4F-4660-B51C-4A3C0C4CD654}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5623FD3B-6B4F-4660-B51C-4A3C0C4CD654}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5623FD3B-6B4F-4660-B51C-4A3C0C4CD654}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{5623FD3B-6B4F-4660-B51C-4A3C0C4CD654}.Debug|x64.Build.0 = Debug|Any CPU
+		{5623FD3B-6B4F-4660-B51C-4A3C0C4CD654}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{5623FD3B-6B4F-4660-B51C-4A3C0C4CD654}.Debug|x86.Build.0 = Debug|Any CPU
+		{5623FD3B-6B4F-4660-B51C-4A3C0C4CD654}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5623FD3B-6B4F-4660-B51C-4A3C0C4CD654}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5623FD3B-6B4F-4660-B51C-4A3C0C4CD654}.Release|x64.ActiveCfg = Release|Any CPU
+		{5623FD3B-6B4F-4660-B51C-4A3C0C4CD654}.Release|x64.Build.0 = Release|Any CPU
+		{5623FD3B-6B4F-4660-B51C-4A3C0C4CD654}.Release|x86.ActiveCfg = Release|Any CPU
+		{5623FD3B-6B4F-4660-B51C-4A3C0C4CD654}.Release|x86.Build.0 = Release|Any CPU
+		{685F7E0C-0E74-442A-A95A-830042355870}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{685F7E0C-0E74-442A-A95A-830042355870}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{685F7E0C-0E74-442A-A95A-830042355870}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{685F7E0C-0E74-442A-A95A-830042355870}.Debug|x64.Build.0 = Debug|Any CPU
+		{685F7E0C-0E74-442A-A95A-830042355870}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{685F7E0C-0E74-442A-A95A-830042355870}.Debug|x86.Build.0 = Debug|Any CPU
+		{685F7E0C-0E74-442A-A95A-830042355870}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{685F7E0C-0E74-442A-A95A-830042355870}.Release|Any CPU.Build.0 = Release|Any CPU
+		{685F7E0C-0E74-442A-A95A-830042355870}.Release|x64.ActiveCfg = Release|Any CPU
+		{685F7E0C-0E74-442A-A95A-830042355870}.Release|x64.Build.0 = Release|Any CPU
+		{685F7E0C-0E74-442A-A95A-830042355870}.Release|x86.ActiveCfg = Release|Any CPU
+		{685F7E0C-0E74-442A-A95A-830042355870}.Release|x86.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{5623FD3B-6B4F-4660-B51C-4A3C0C4CD654} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{685F7E0C-0E74-442A-A95A-830042355870} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+	EndGlobalSection
+EndGlobal
+</file>
+
+</files>

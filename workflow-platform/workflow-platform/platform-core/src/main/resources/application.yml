@@ -68,12 +68,27 @@ springdoc:
   default-consumes-media-type: application/json
 
 platform:
+  inbound-webhook:
+    # Base URL để build URL public trả về khi tạo endpoint / rotate secret.
+    # Trên production nên set qua ENV: PUBLIC_BASE_URL=https://api.example.com
+    public-base-url: ${PUBLIC_BASE_URL:http://localhost:8080}
+    cleanup:
+      cron: "${WEBHOOK_CLEANUP_CRON:0 30 2 * * *}"
+      retention-days: ${WEBHOOK_CLEANUP_RETENTION_DAYS:90}
+      batch-limit: ${WEBHOOK_CLEANUP_BATCH_LIMIT:50000}
+
   worker-ws:
     enabled: true
     ping-interval-ms: ${WS_PING_INTERVAL_MS:30000}
     session-idle-timeout-ms: ${WS_SESSION_IDLE_TIMEOUT_MS:90000}
     shutdown-grace-period-ms: ${WS_SHUTDOWN_GRACE_MS:25000}
     metrics-throttle-ms: ${WS_METRICS_THROTTLE_MS:500}
+
+  integration:
+    metrics:
+      aggregation-cron: "${METRICS_DAILY_CRON:0 0 2 * * *}"
+      hourly-aggregation-cron: "${METRICS_HOURLY_CRON:0 5 * * * *}"
+      hourly-backfill-hours: ${METRICS_HOURLY_BACKFILL_HOURS:48}
 
   zeebe:
     # Unary command path (complete/fail/bpmn-error) vẫn dùng như cũ

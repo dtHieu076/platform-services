@@ -1,21 +1,14 @@
 <header class="hero">
-  <div class="hero__top">
-    <a routerLink="/services" class="hero__back">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-        <path d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-      </svg>
-      <span>Services</span>
-    </a>
-  </div>
-
   <div class="hero__row">
     <div class="hero__title-row">
-      <h1 class="hero__title">{{ service().displayName }}</h1>
-      <span class="badge badge--{{ statusVariant() }}">{{ service().lifecycleStatus }}</span>
-      <span
-        class="dot dot--{{ connectionVariant() }}"
-        [attr.aria-label]="isOnline() ? 'Online' : 'Offline'"
-        [attr.title]="isOnline() ? 'Online' : 'Offline'"></span>
+      <div class="hero__title-group">
+        <span
+          class="dot dot--{{ connectionVariant() }}"
+          [attr.aria-label]="isOnline() ? 'Online' : 'Offline'"
+          [attr.title]="isOnline() ? 'Online' : 'Offline'"></span>
+        <h1 class="hero__title">{{ service().displayName }}</h1>
+        <span class="badge badge--{{ statusVariant() }}">{{ service().lifecycleStatus }}</span>
+      </div>
     </div>
 
     <div class="hero__actions">

@@ -1,140 +1,120 @@
 // features/process-definition/shared/styles/_pd-mixins.scss
-// -----------------------------------------------------------------------------
-// Mixin dùng chung cho feature Process Definition.
-// Nạp qua @use "…/shared/styles" as pd;
-// -----------------------------------------------------------------------------
 
 @mixin card($padding: var(--pd-space-lg)) {
-    background: #ffffff;
-    border: 1px solid var(--pd-border-color);
-    border-radius: var(--pd-radius-lg);
-    box-shadow: var(--pd-shadow-panel);
-    padding: $padding;
+  background: var(--bg-surface, #ffffff);
+  border: 1px solid var(--pd-border-color);
+  border-radius: var(--pd-radius-lg);
+  box-shadow: var(--pd-shadow-panel);
+  padding: $padding;
 }
 
 @mixin panel-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: var(--pd-space-md) var(--pd-space-lg);
-    border-bottom: 1px solid var(--pd-border-subtle);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--pd-space-md) var(--pd-space-lg);
+  border-bottom: 1px solid var(--pd-border-subtle);
 
-    h3 {
-        margin: 0;
-        font-size: var(--pd-font-size-lg);
-        font-weight: var(--pd-font-weight-semibold);
-    }
+  h3 {
+    margin: 0;
+    font-size: var(--pd-font-size-xl);
+    font-weight: var(--pd-font-weight-semibold);
+    color: var(--color-gray-900, #111827);
+  }
 }
 
 @mixin spinner($size: 32px, $color: var(--pd-color-loading-fg)) {
-    width: $size;
-    height: $size;
-    border: 3px solid var(--pd-border-subtle);
-    border-top-color: $color;
-    border-radius: 50%;
-    animation: pd-spin 800ms linear infinite;
+  width: $size;
+  height: $size;
+  border: 3px solid var(--pd-border-subtle);
+  border-top-color: $color;
+  border-radius: 50%;
+  animation: pd-spin 800ms linear infinite;
 }
 
 @keyframes pd-spin {
-    to {
-        transform: rotate(360deg);
-    }
+  to { transform: rotate(360deg); }
 }
 
 @mixin focus-ring($color: var(--pd-color-loading-fg)) {
-    outline: 2px solid transparent;
-    outline-offset: 2px;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
 
-    &:focus-visible {
-        outline-color: $color;
-    }
+  &:focus-visible {
+    outline-color: $color;
+  }
 }
 
 @mixin truncate($lines: 1) {
-    @if $lines ==1 {
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    @else {
-        display: -webkit-box;
-        -webkit-line-clamp: $lines;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-    }
-}
-
-@mixin visually-hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
+  @if $lines == 1 {
     white-space: nowrap;
-    border: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  } @else {
+    display: -webkit-box;
+    -webkit-line-clamp: $lines;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
 }
 
 @mixin stack($gap: var(--pd-space-md)) {
-    display: flex;
-    flex-direction: column;
-    gap: $gap;
+  display: flex;
+  flex-direction: column;
+  gap: $gap;
 }
 
 @mixin cluster($gap: var(--pd-space-sm)) {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: $gap;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $gap;
 }
 
 @mixin badge-base {
-    display: inline-flex;
-    align-items: center;
-    padding: 2px var(--pd-space-sm);
-    border-radius: var(--pd-radius-sm);
-    font-size: var(--pd-font-size-xs);
-    font-weight: var(--pd-font-weight-semibold);
-    line-height: 1.4;
-    white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--pd-space-sm);
+  border-radius: var(--pd-radius-sm);
+  font-size: var(--pd-font-size-sm);
+  font-weight: var(--pd-font-weight-semibold);
+  line-height: 1.4;
+  white-space: nowrap;
 }
 
 @mixin modal-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.45);
-    z-index: var(--pd-z-modal-overlay);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    animation: pd-fade-in var(--pd-motion-fast) var(--pd-easing-standard);
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.5);
+  backdrop-filter: blur(3px);
+  z-index: var(--pd-z-modal-overlay);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: pd-fade-in var(--pd-motion-fast) var(--pd-easing-standard);
 }
 
 @keyframes pd-fade-in {
-    from {
-        opacity: 0;
-    }
-
-    to {
-        opacity: 1;
-    }
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }
 
+// ============================================================================
 // Modal-level utility classes — dùng chung cho mọi modal
+// ============================================================================
+
 .pd-modal__hint {
-    margin: 0 0 var(--pd-space-md);
-    font-size: var(--pd-font-size-md);
-    color: var(--color-gray-600, #4b5563);
-    line-height: 1.5;
+  margin: 0 0 var(--pd-space-md);
+  font-size: var(--pd-font-size-lg);
+  color: var(--color-gray-600, #4b5563);
+  line-height: 1.5;
 }
 
 .modal-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--pd-space-sm);
-    margin-top: var(--pd-space-lg);
-    padding-top: var(--pd-space-md);
-    border-top: 1px solid var(--pd-border-subtle);
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--pd-space-sm);
+  margin-top: var(--pd-space-lg);
+  padding-top: var(--pd-space-md);
+  border-top: 1px solid var(--pd-border-subtle);
 }

@@ -33,6 +33,7 @@ import com.workflowplatform.core.processinstance.policy.StartProcessInstancePoli
 import com.workflowplatform.core.processinstance.repository.ProcessInstanceRepository;
 import com.workflowplatform.core.processinstance.service.ProcessInstanceCommandService;
 import com.workflowplatform.core.processinstance.service.ProcessInstanceTimelineService;
+import com.workflowplatform.core.realtime.UiRealtimePublisher;
 import com.workflowplatform.core.shared.error.BusinessException;
 import com.workflowplatform.core.shared.error.ErrorCode;
 import com.workflowplatform.core.shared.port.ClockPort;
@@ -71,6 +72,7 @@ public class ProcessInstanceCommandServiceImpl implements ProcessInstanceCommand
   // Cross-module + shared
   private final ProcessInstanceTimelineService timeline;
   private final AuditLogWriter auditLog;
+  private final UiRealtimePublisher realtime;
   private final ActorContextPort actorContext;
   private final ClockPort clock;
   private final ObjectMapper objectMapper;
@@ -158,6 +160,9 @@ public class ProcessInstanceCommandServiceImpl implements ProcessInstanceCommand
                 effectiveVariables,
                 clock.now()));
 
+    realtime.publishInstanceStatus(
+        environmentId, saved.getId(), saved.getStatus(), 0, saved.getEndTime());
+
     Map<String, Object> auditDetails = new HashMap<>();
     if (request.callerReference() != null && !request.callerReference().isBlank()) {
       auditDetails.put("callerReference", request.callerReference());
@@ -205,6 +210,9 @@ public class ProcessInstanceCommandServiceImpl implements ProcessInstanceCommand
     entity.suspend(); // validates state, throws INSTANCE_ALREADY_ENDED
     ProcessInstanceEntity saved = repo.save(entity);
 
+    realtime.publishInstanceStatus(
+        environmentId, saved.getId(), saved.getStatus(), null, saved.getEndTime());
+
     auditLog.write(
         AppendAuditLogRequest.forCurrentActorAction(
             environmentId,
@@ -240,6 +248,9 @@ public class ProcessInstanceCommandServiceImpl implements ProcessInstanceCommand
 
     entity.resume(); // validates state, throws INSTANCE_NOT_RUNNING
     ProcessInstanceEntity saved = repo.save(entity);
+
+    realtime.publishInstanceStatus(
+        environmentId, saved.getId(), saved.getStatus(), null, saved.getEndTime());
 
     auditLog.write(
         AppendAuditLogRequest.forCurrentActorAction(
