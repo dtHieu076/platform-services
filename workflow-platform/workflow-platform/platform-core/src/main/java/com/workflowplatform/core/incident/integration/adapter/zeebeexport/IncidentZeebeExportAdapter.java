@@ -152,4 +152,12 @@ public class IncidentZeebeExportAdapter implements ZeebeExportRecordHandler {
               });
     }
   }
+
+  @Override
+  public void handleBatch(java.util.List<ZeebeExportedRecord> records) {
+    if (records == null || records.isEmpty()) return;
+    for (ZeebeExportedRecord r : records) {
+      handle(r);
+    }
+  }
 }

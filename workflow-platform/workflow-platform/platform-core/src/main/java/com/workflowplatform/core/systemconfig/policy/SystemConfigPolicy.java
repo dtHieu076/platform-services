@@ -73,6 +73,8 @@ public class SystemConfigPolicy {
 
   private static Map<String, Set<String>> createWhitelist() {
     Map<String, Set<String>> values = new HashMap<>();
+
+    // ── Infrastructure: kết nối hạ tầng (Zeebe gateway, Operate) ──
     values.put(
         "infrastructure",
         keys(
@@ -80,6 +82,8 @@ public class SystemConfigPolicy {
             "zeebe.client.security.plaintext",
             "zeebe.client.security.cert_path",
             "operate.rest.base_url"));
+
+    // ── Engine: xác thực & cấu hình engine ──
     values.put(
         "engine",
         keys(
@@ -89,9 +93,17 @@ public class SystemConfigPolicy {
             "zeebe.oauth.client_secret",
             "zeebe.oauth.audience",
             "zeebe.job.default_timeout_ms"));
+
+    // ── Security: chính sách bảo mật tài khoản ──
     values.put(
         "security", keys("token.ttl_minutes", "password.min_length", "account.lockout_attempts"));
+
+    // ── Communication: kênh thông báo ──
     values.put("communication", keys("smtp.host", "smtp.port"));
+
+    // ── Zeebe Export Queue: cấu hình theo % heap ──
+    values.put("zeebe-export", keys("queue.heap-allocation-pct", "queue.high-watermark-pct"));
+
     return Map.copyOf(values);
   }
 

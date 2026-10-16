@@ -27,6 +27,7 @@ public final class ProcessInstanceSpecification {
       List<Predicate> predicates = new ArrayList<>();
 
       predicates.add(criteriaBuilder.equal(root.get("environmentId"), environmentId));
+      predicates.add(criteriaBuilder.notEqual(root.get("status"), "placeholder"));
 
       if (request.status() != null && !request.status().isEmpty()) {
         List<String> lowered =

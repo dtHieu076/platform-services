@@ -48,10 +48,6 @@ public class EnvironmentEntity {
   @Column(name = "updated_at", nullable = false)
   private Instant updatedAt;
 
-  // ============================================================
-  // FACTORY
-  // ============================================================
-
   public static EnvironmentEntity create(
       String name, String displayName, String description, boolean production) {
 
@@ -73,7 +69,7 @@ public class EnvironmentEntity {
   }
 
   // ============================================================
-  // VALIDATION
+  // private
   // ============================================================
 
   private static String validateAndNormalizeName(String value) {

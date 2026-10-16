@@ -115,8 +115,28 @@ platform:
         new-timeout-ms: ${ZEEBE_STREAM_LOCK_EXTEND_NEW_TIMEOUT_MS:300000}
 
   zeebe-export:
-    ingest:
-      queue-high-watermark: ${ZEEBE_EXPORT_QUEUE_HIGH_WATERMARK:500}
+    pipeline:
+      wal:
+        dir: ${WAL_DIR:./wal}
+        segment-size-mb: ${WAL_SEGMENT_SIZE_MB:64}
+        fsync-policy: ${WAL_FSYNC_POLICY:batch-5ms}
+        fsync-interval-ms: ${WAL_FSYNC_INTERVAL_MS:5}
+        retention-hours: ${WAL_RETENTION_HOURS:72}
+        recovery-scan-timeout-ms: ${WAL_RECOVERY_SCAN_TIMEOUT_MS:30000}
+        max-open-segments: ${WAL_MAX_OPEN_SEGMENTS:16}
+      partition:
+        virtual-shard-count: ${VSHARD_COUNT:1024}
+        physical-shard-count: ${PSHARD_COUNT:16}
+        queue-capacity-per-v-shard: ${VSHARD_QUEUE_CAP:10000}
+      batch:
+        size: ${BATCH_SIZE:100}
+        linger-ms: ${BATCH_LINGER_MS:5}
+        max-batch-bytes: ${BATCH_MAX_BYTES:262144}
+        checkpoint-interval-batches: ${CHECKPOINT_INTERVAL:10}
+      backpressure:
+        max-inflight-records: ${MAX_INFLIGHT:50000}
+        reject-policy: ${REJECT_POLICY:reject}
+        block-timeout-ms: ${BLOCK_TIMEOUT_MS:1000}
 
   reports:
     output-dir: ${REPORTS_OUTPUT_DIR:/tmp/platform-reports}

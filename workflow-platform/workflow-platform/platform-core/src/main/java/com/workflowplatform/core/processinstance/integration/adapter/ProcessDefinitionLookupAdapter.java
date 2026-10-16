@@ -5,6 +5,7 @@ import com.workflowplatform.core.processinstance.integration.port.ProcessDefinit
 import com.workflowplatform.core.shared.error.BusinessException;
 import com.workflowplatform.core.shared.error.ErrorCode;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -40,5 +41,23 @@ public class ProcessDefinitionLookupAdapter implements ProcessDefinitionLookupPo
         entity.getLatestVersion(),
         active,
         entity.getOwnerTeamId());
+  }
+
+  @Override
+  public Optional<DefinitionInfo> findByProcessKey(UUID environmentId, String processKey) {
+    if (environmentId == null || processKey == null || processKey.isBlank()) {
+      return Optional.empty();
+    }
+    return repository
+        .findByEnvironmentIdAndBpmnProcessIdAndArchivedAtIsNull(environmentId, processKey)
+        .map(
+            entity ->
+                new DefinitionInfo(
+                    entity.getId(),
+                    entity.getBpmnProcessId(),
+                    entity.getName(),
+                    entity.getLatestVersion(),
+                    ACTIVE_STATUS.equalsIgnoreCase(entity.getStatus()),
+                    entity.getOwnerTeamId()));
   }
 }

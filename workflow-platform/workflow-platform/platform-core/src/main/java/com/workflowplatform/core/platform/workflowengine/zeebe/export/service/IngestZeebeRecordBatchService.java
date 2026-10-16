@@ -4,6 +4,5 @@ import com.workflowplatform.core.platform.workflowengine.zeebe.export.dto.reques
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.dto.response.ZeebeIngestReceiptResponse;
 
 public interface IngestZeebeRecordBatchService {
-
   ZeebeIngestReceiptResponse ingest(IngestZeebeRecordBatchRequest request);
 }

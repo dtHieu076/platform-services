@@ -19,6 +19,15 @@ platform:
     grpc-address: ${ZEEBE_GRPC_ADDRESS}
     plaintext: false
 
+  zeebe-export:
+    pipeline:
+      wal:
+        dir: /var/lib/platform-core/wal
+        fsync-policy: batch-5ms
+        retention-hours: 168
+      partition:
+        physical-shard-count: 16
+
 management:
   endpoint:
     health:

@@ -39,8 +39,7 @@ kubectl -n argocd get svc argocd-server-nodeport
 kubectl -n argocd get pods
 
 # 5. Lấy password admin
-kubectl -n argocd get secret argocd-initial-admin-secret \
-  -o jsonpath="{.data.password}" | base64 -d && echo
+kubectl -n argocd get secret argocd-initial-admin-secret -o go-template="{{.data.password | base64decode}}"
 ```
 
 ## Ghi chú
@@ -222,6 +221,7 @@ Path phải khớp **chính xác** cấu trúc thư mục thật trong repo. Cá
 1. Vào `https://github.com/<YOUR_USER>/<YOUR_REPO>`.
 2. Click dần vào các thư mục đến khi thấy được `namespace.yaml`, `ingress.yaml`, `payment-k8s/`...
 3. Nhìn URL trên thanh địa chỉ:
+
    ```
    https://github.com/<USER>/<REPO>/tree/<branch>/<PATH>
                                                  ↑
@@ -229,6 +229,7 @@ Path phải khớp **chính xác** cấu trúc thư mục thật trong repo. Cá
    ```
 
    Ví dụ:- URL: `.../tree/main/demo-services/demo-k8s/gitops/apps` → Path = `demo-services/demo-k8s/gitops/apps`
+
    - URL: `.../tree/main/demo-k8s/gitops/apps` → Path = `demo-k8s/gitops/apps`
    - URL: `.../tree/main/gitops/apps` → Path = `gitops/apps`
 

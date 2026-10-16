@@ -18,6 +18,14 @@ platform:
     grpc-address: ${ZEEBE_GRPC_ADDRESS:zeebe-gateway.staging.internal:26500}
     plaintext: false
 
+  zeebe-export:
+    pipeline:
+      wal:
+        dir: /var/lib/platform-core/wal
+        fsync-policy: batch-10ms
+      partition:
+        physical-shard-count: 8
+
 logging:
   level:
     root: INFO

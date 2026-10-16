@@ -303,7 +303,22 @@
   <!-- ============================================================ -->
   @if (listStatus() === 'succeeded' && items().length > 0) {
     <div class="table-card">
-      <div class="table-wrapper">
+      @if (pendingCount() > 0 && isScrolled()) {
+        <button type="button" class="new-items-banner" (click)="onDismissBanner()">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            width="14"
+            height="14"
+            aria-hidden="true">
+            <path d="M12 19V5M5 12l7-7 7 7" />
+          </svg>
+          <span>Có {{ pendingCount() }} instance mới — Tải lại</span>
+        </button>
+      }
+      <div class="table-wrapper" #tableWrapper>
         <table class="data-table">
           <thead>
             <tr>
@@ -327,7 +342,7 @@
           </thead>
           <tbody>
             @for (item of items(); track item.id) {
-              <tr>
+              <tr [class.row-new]="isNewlyInserted(item.id)">
                 <td>
                   <span class="id-badge" [title]="item.id">{{ item.id?.slice(0, 8) }}…</span>
                 </td>

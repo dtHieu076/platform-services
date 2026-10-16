@@ -1,5 +1,6 @@
 package com.workflowplatform.core.processinstance.integration.port;
 
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -9,6 +10,8 @@ import java.util.UUID;
 public interface ProcessDefinitionLookupPort {
 
   DefinitionInfo requireActiveByProcessKey(UUID environmentId, String processKey);
+
+  Optional<DefinitionInfo> findByProcessKey(UUID environmentId, String processKey);
 
   record DefinitionInfo(
       UUID processDefinitionId,

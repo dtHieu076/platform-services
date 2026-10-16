@@ -1,5 +1,7 @@
 package com.workflowplatform.core.platform.workflowengine.zeebe.export.integration;
 
+import java.util.List;
+
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.entity.ZeebeExportedRecord;
 
 /**
@@ -17,4 +19,11 @@ public interface ZeebeExportRecordHandler {
   }
 
   void handle(ZeebeExportedRecord record);
+
+  default void handleBatch(List<ZeebeExportedRecord> records) {
+    if (records == null || records.isEmpty()) return;
+    for (ZeebeExportedRecord r : records) {
+      handle(r);
+    }
+  }
 }

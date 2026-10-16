@@ -1512,6 +1512,96 @@
   }
 }
 
+// ==========================================================================
+// Realtime insert — row mới trượt vào mượt, không chớp
+// ==========================================================================
+
+@keyframes row-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cell-flash {
+  0% {
+    background: var(--color-primary-soft);
+  }
+  60% {
+    background: var(--color-primary-soft);
+  }
+  100% {
+    background: transparent;
+  }
+}
+
+tr.row-new {
+  animation: row-slide-in 380ms var(--easing-standard);
+
+  td {
+    animation: cell-flash 1800ms ease-out;
+  }
+}
+
+// Banner "N instance mới"
+.new-items-banner {
+  position: sticky;
+  top: 8px;
+  z-index: 5;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+
+  margin: 8px auto 0;
+  padding: 6px 16px;
+
+  background: var(--color-primary);
+  color: #ffffff;
+  border: 0;
+  border-radius: var(--radius-pill);
+
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+
+  box-shadow: 0 4px 14px rgba(79, 70, 229, 0.32);
+  animation: row-slide-in 300ms var(--easing-standard);
+
+  svg {
+    flex-shrink: 0;
+  }
+
+  &:hover {
+    background: var(--color-primary-dark);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(79, 70, 229, 0.4);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus), 0 4px 14px rgba(79, 70, 229, 0.32);
+  }
+}
+
+// Table wrapper cần position cho banner sticky
+.table-card {
+  position: relative;
+}
+
+.table-wrapper {
+  max-height: 70vh;          // bật scroll để banner sticky có ý nghĩa
+  overflow-y: auto;
+  overflow-x: auto;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1519,7 +1609,12 @@
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+
+  tr.row-new td {
+    background: var(--color-primary-soft);
+  }
 }
+
 .meta-chip--live {
   background: var(--color-success-soft);
   border-color: var(--color-success-border);

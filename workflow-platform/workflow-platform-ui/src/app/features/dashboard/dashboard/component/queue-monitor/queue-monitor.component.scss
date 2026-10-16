@@ -1,0 +1,234 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.pipeline-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: var(--space-7) var(--space-8);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+
+.pipeline-card__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.pipeline-card__title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.pipeline-card__title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-tight);
+  color: var(--color-gray-900);
+}
+
+.pipeline-card__subtitle {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-gray-500);
+}
+
+/* ===== Status pill (theo DESIGN_SYSTEM.md §8.3) ===== */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 3px 9px 3px 8px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.status-pill__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.status-pill--healthy {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.status-pill--warning {
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+
+.status-pill--critical {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+/* ===== Gauge ===== */
+.pipeline-card__gauge {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.pipeline-card__gauge-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.pipeline-card__metric {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.pipeline-card__metric-value {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  color: var(--color-gray-900);
+}
+
+.pipeline-card__metric-divider,
+.pipeline-card__metric-capacity {
+  font-size: var(--text-sm);
+  color: var(--color-gray-400);
+}
+
+.pipeline-card__usage {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-gray-700);
+  font-variant-numeric: tabular-nums;
+}
+
+.pipeline-card__sparkline {
+  width: 80px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.pipeline-card__bar {
+  position: relative;
+  height: 8px;
+  background: var(--color-gray-100);
+  border-radius: var(--radius-pill);
+}
+
+.pipeline-card__bar-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--color-success);
+  transition:
+    width 300ms var(--easing-standard),
+    background-color 300ms var(--easing-standard);
+}
+
+.pipeline-card[data-status='warning'] .pipeline-card__bar-fill {
+  background: var(--color-warning);
+}
+
+.pipeline-card[data-status='critical'] .pipeline-card__bar-fill {
+  background: var(--color-danger);
+}
+
+.pipeline-card__bar-marker {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: var(--color-gray-400);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.pipeline-card__bar-marker::after {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-gray-400);
+}
+
+/* ===== Stats grid ===== */
+.pipeline-card__stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-gray-100);
+}
+
+.pipeline-card__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pipeline-card__stat dt {
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-bold);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-widest);
+  color: var(--color-gray-500);
+}
+
+.pipeline-card__stat dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-gray-900);
+  font-variant-numeric: tabular-nums;
+}
+
+.pipeline-card__stat dd.is-danger {
+  color: var(--color-danger);
+}
+
+@media (max-width: 600px) {
+  .pipeline-card__stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* ===== Metric unit — "MB" nhỏ sau số ===== */
+.pipeline-card__metric-unit {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  color: var(--color-gray-400);
+  margin-left: 2px;
+}
+
+.pipeline-card__stats--compact {
+  padding-top: var(--space-4);
+  border-top: 1px dashed var(--color-gray-100);
+}
+
+.pipeline-card__stat dd.is-warning {
+  color: var(--color-warning);
+}

@@ -594,6 +594,7 @@ src/
           healthCheckResponse.ts
           index.ts
           issueCredentialRequest.ts
+          metricsGranularity.ts
           permittedTopic.ts
           probeResult.ts
           recentFailureItemResponse.ts
@@ -603,7 +604,10 @@ src/
           serviceListItemResponse.ts
           serviceLiveStatsResponse.ts
           serviceLookupResponse.ts
+          serviceMetricsComparison.ts
+          serviceMetricsRangeResponse.ts
           serviceMetricsResponse.ts
+          serviceMetricsSummary.ts
           serviceProcessPermissionResponse.ts
           serviceResponse.ts
           stats.ts
@@ -612,6 +616,26 @@ src/
           workerResponse.ts
         service-detail/
           component/
+            metrics-area-chart/
+              metrics-area-chart.component.html
+              metrics-area-chart.component.scss
+              metrics-area-chart.component.ts
+            metrics-bar-chart/
+              metrics-bar-chart.component.html
+              metrics-bar-chart.component.scss
+              metrics-bar-chart.component.ts
+            metrics-kpi-card/
+              metrics-kpi-card.component.html
+              metrics-kpi-card.component.scss
+              metrics-kpi-card.component.ts
+            metrics-line-chart/
+              metrics-line-chart.component.html
+              metrics-line-chart.component.scss
+              metrics-line-chart.component.ts
+            metrics-range-picker/
+              metrics-range-picker.component.html
+              metrics-range-picker.component.scss
+              metrics-range-picker.component.ts
             process-picker-list/
               process-picker-list.component.html
               process-picker-list.component.scss
@@ -650,6 +674,10 @@ src/
               service-metrics-chart.component.html
               service-metrics-chart.component.scss
               service-metrics-chart.component.ts
+            service-metrics-dashboard/
+              service-metrics-dashboard.component.html
+              service-metrics-dashboard.component.scss
+              service-metrics-dashboard.component.ts
             service-process-permissions/
               service-process-permissions.component.html
               service-process-permissions.component.scss
@@ -689,10 +717,15 @@ src/
             service-detail.effect.ts
             service-detail.reducer.ts
           types/
+            metrics-range.interface.ts
             service-detail.interface.ts
             service-detail.state.ts
           utils/
+            chart-color.util.ts
+            chart-scale.util.ts
             layout.util.ts
+            metrics-formatter.util.ts
+            metrics-range.util.ts
             topic-color.util.ts
         service-list/
           component/
@@ -18906,25 +18939,6 @@ export const initialProcessDefinitionDeployFormState:
 
   @if (detail(); as d) {
     <!-- ============================================================ -->
-    <!-- BREADCRUMB                                                     -->
-    <!-- ============================================================ -->
-    <nav class="breadcrumb">
-      <a routerLink="/process-definitions" class="breadcrumb__link">
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true">
-          <path d="M15 19l-7-7 7-7" />
-        </svg>
-        <span>{{ 'processDefinition.detail.backToList' | translate }}</span>
-      </a>
-    </nav>
-
-    <!-- ============================================================ -->
     <!-- PAGE HERO                                                      -->
     <!-- ============================================================ -->
     <header class="page-hero">
@@ -19620,34 +19634,6 @@ export const initialProcessDefinitionDeployFormState:
   font-family: var(--font-sans);
   font-size: var(--text-base);
   color: var(--color-gray-900);
-}
-
-// ==========================================================================
-// Breadcrumb
-// ==========================================================================
-.breadcrumb {
-  display: flex;
-  align-items: center;
-
-  &__link {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    color: var(--color-gray-500);
-    font-size: var(--text-sm);
-    font-weight: var(--weight-medium);
-    text-decoration: none;
-    transition: color 120ms ease;
-
-    svg {
-      width: 14px;
-      height: 14px;
-    }
-
-    &:hover {
-      color: var(--color-primary);
-    }
-  }
 }
 
 // ==========================================================================
@@ -24337,16 +24323,12 @@ import { ProcessDefinitionListActions } from '../store/process-definition-list.a
 import { SharedCacheService } from '../../../../core/cache/shared-cache.service';
 import { ProcessDefinitionListItemResponse, ProcessDefinitionStatus } from '../../models';
 import { ProcessDefinitionListQuery, ProcessDefinitionSortField } from '../types/process-definition-list.interface';
+import { PdTeamSelectComponent } from '../../share/ui/pd-team-select/pd-team-select.component';
 
 @Component({
   selector: 'app-process-definition-list',
   standalone: true,
-  imports: [
-    CommonModule,
-    FormsModule,
-    RouterLink,
-    TranslatePipe,
-  ],
+  imports: [CommonModule, FormsModule, RouterLink, TranslatePipe, PdTeamSelectComponent],
   templateUrl: './process-definition-list.component.html',
   styleUrl: './process-definition-list.component.scss',
 })
@@ -27139,33 +27121,52 @@ export class PdTagPillComponent {
 </file>
 
 <file path="src/app/features/process-definition/share/ui/pd-team-select/pd-team-select.component.scss">
-@use "../../styles" as pd;
+@use '../../styles' as pd;
 
 :host {
-    display: block; // Ép custom element hiển thị dạng khối để nhận đủ width 100%
-    width: 100%;
+  display: block;
+  width: 100%;
 }
 
 .pd-team-select {
-    width: 100%;
-    padding: var(--pd-space-sm) var(--pd-space-md);
-    border: 1px solid var(--pd-border-color);
-    border-radius: var(--pd-radius-md);
-    background: #ffffff;
-    font-size: var(--pd-font-size-md);
-    cursor: pointer;
-    transition: border-color var(--pd-motion-fast) var(--pd-easing-standard);
+  width: 100%;
+  height: 38px;
+  padding: 0 32px 0 12px;
+  background: #ffffff;
+  border: 1px solid var(--color-gray-300);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: var(--text-base);
+  color: var(--color-gray-900);
+  cursor: pointer;
+  outline: none;
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--color-gray-500) 50%),
+    linear-gradient(135deg, var(--color-gray-500) 50%, transparent 50%);
+  background-position:
+    calc(100% - 16px) 50%,
+    calc(100% - 11px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  transition:
+    border-color 150ms var(--easing-standard),
+    box-shadow 150ms var(--easing-standard);
 
-    @include pd.focus-ring;
+  &:hover:not(:focus):not(:disabled) {
+    border-color: var(--color-gray-400);
+  }
 
-    &:focus {
-        border-color: var(--color-primary, #2563eb);
-    }
+  &:focus {
+    border-color: var(--color-primary);
+    box-shadow: var(--shadow-focus-soft);
+  }
 
-    &:disabled {
-        background: var(--color-gray-50, #f9fafb);
-        cursor: not-allowed;
-    }
+  &:disabled {
+    background-color: var(--color-gray-50);
+    color: var(--color-gray-500);
+    cursor: not-allowed;
+  }
 }
 </file>
 
@@ -42708,6 +42709,10 @@ export * from './recentFailureItemResponse';
 export * from './serviceMetricsResponse';
 export * from './serviceProcessPermissionResponse';
 export * from './serviceLiveStatsResponse';
+export * from './metricsGranularity';
+export * from './serviceMetricsSummary';
+export * from './serviceMetricsComparison';
+export * from './serviceMetricsRangeResponse';
 </file>
 
 <file path="src/app/features/service/models/issueCredentialRequest.ts">
@@ -42732,6 +42737,32 @@ export interface IssueCredentialRequest {
    * trước khi cấp credential mới.
    */
   readonly revokeExisting?: boolean;
+}
+</file>
+
+<file path="src/app/features/service/models/metricsGranularity.ts">
+/**
+ * Độ chi tiết của metrics khi truy vấn theo range.
+ * - hour : range ngắn (≤ 48h), backend rollup từ service_metrics_hourly
+ * - day  : range trung bình (≤ 90 ngày)
+ * - week : range dài (≤ 365 ngày), backend rollup từ daily
+ * - month: range rất dài (> 365 ngày), backend rollup từ daily
+ */
+export type MetricsGranularity = 'hour' | 'day' | 'week' | 'month';
+
+/**
+ * Giá trị "auto" cho phép backend tự chọn granularity theo độ dài range.
+ * FE gửi 'auto' → BE resolve → response trả về granularity thực tế đã dùng.
+ */
+export type MetricsGranularityInput = MetricsGranularity | 'auto';
+
+/** Preset khoảng thời gian trên UI range picker. */
+export type MetricsPreset = 'today' | '7d' | '30d' | '90d' | 'ytd' | 'custom';
+
+export const METRICS_PRESETS: readonly MetricsPreset[] = ['today', '7d', '30d', '90d', 'ytd', 'custom'] as const;
+
+export function isMetricsPreset(value: unknown): value is MetricsPreset {
+  return typeof value === 'string' && (METRICS_PRESETS as readonly string[]).includes(value);
 }
 </file>
 
@@ -43018,6 +43049,59 @@ export interface ServiceLookupResponse {
 }
 </file>
 
+<file path="src/app/features/service/models/serviceMetricsComparison.ts">
+/**
+ * Delta % so với kỳ liền trước (cùng độ dài range).
+ * null = không có dữ liệu kỳ trước, hoặc không tính được delta (previous = 0).
+ */
+export interface ServiceMetricsComparison {
+  readonly throughputDeltaPct: number | null;
+  readonly successRateDeltaPct: number | null;
+  readonly p95DeltaPct: number | null;
+}
+
+export const EMPTY_SERVICE_METRICS_COMPARISON: ServiceMetricsComparison = {
+  throughputDeltaPct: null,
+  successRateDeltaPct: null,
+  p95DeltaPct: null,
+};
+</file>
+
+<file path="src/app/features/service/models/serviceMetricsRangeResponse.ts">
+import { ServiceMetricsResponse } from './serviceMetricsResponse';
+import { ServiceMetricsSummary, EMPTY_SERVICE_METRICS_SUMMARY } from './serviceMetricsSummary';
+import { ServiceMetricsComparison, EMPTY_SERVICE_METRICS_COMPARISON } from './serviceMetricsComparison';
+import { MetricsGranularity } from './metricsGranularity';
+
+/**
+ * Response của GET /api/v1/services/{id}/metrics/range.
+ *
+ * - items        : dữ liệu theo granularity đã chọn
+ * - previousItems: cùng range lùi về trước (rỗng nếu comparePrevious=false)
+ * - summary      : tổng hợp items + sparkline arrays
+ * - comparison   : delta % so với previousItems
+ */
+export interface ServiceMetricsRangeResponse {
+  readonly from: string; // ISO instant
+  readonly to: string; // ISO instant
+  readonly granularity: MetricsGranularity;
+  readonly items: readonly ServiceMetricsResponse[];
+  readonly previousItems: readonly ServiceMetricsResponse[];
+  readonly summary: ServiceMetricsSummary;
+  readonly comparison: ServiceMetricsComparison;
+}
+
+export const EMPTY_SERVICE_METRICS_RANGE: ServiceMetricsRangeResponse = {
+  from: '',
+  to: '',
+  granularity: 'day',
+  items: [],
+  previousItems: [],
+  summary: EMPTY_SERVICE_METRICS_SUMMARY,
+  comparison: EMPTY_SERVICE_METRICS_COMPARISON,
+};
+</file>
+
 <file path="src/app/features/service/models/serviceMetricsResponse.ts">
 export interface ServiceMetricsResponse {
   readonly date: string;
@@ -43029,7 +43113,40 @@ export interface ServiceMetricsResponse {
   readonly p95Ms: number | null;
   readonly p99Ms: number | null;
   readonly avgMs: number | null;
+  readonly bucket?: string | null;
 }
+</file>
+
+<file path="src/app/features/service/models/serviceMetricsSummary.ts">
+/**
+ * Tổng hợp metrics cho toàn bộ range — phục vụ KPI cards.
+ * Sparkline arrays cho phép FE render mini-chart không cần đọc lại items.
+ */
+export interface ServiceMetricsSummary {
+  readonly totalJobs: number;
+  readonly successCount: number;
+  readonly failureCount: number;
+  readonly avgSuccessRate: number;
+  readonly avgP50Ms: number | null;
+  readonly avgP95Ms: number | null;
+  readonly avgP99Ms: number | null;
+  readonly avgMs: number | null;
+  readonly sparklineTotalJobs: readonly number[];
+  readonly sparklineSuccessRate: readonly number[];
+}
+
+export const EMPTY_SERVICE_METRICS_SUMMARY: ServiceMetricsSummary = {
+  totalJobs: 0,
+  successCount: 0,
+  failureCount: 0,
+  avgSuccessRate: 0,
+  avgP50Ms: null,
+  avgP95Ms: null,
+  avgP99Ms: null,
+  avgMs: null,
+  sparklineTotalJobs: [],
+  sparklineSuccessRate: [],
+};
 </file>
 
 <file path="src/app/features/service/models/serviceProcessPermissionResponse.ts">
@@ -43117,6 +43234,2809 @@ export interface WorkerResponse {
   readonly registeredAt: string;
   readonly lastHeartbeat: string | null;
   readonly metadata: Record<string, unknown> | null;
+}
+</file>
+
+<file path="src/app/features/service/service-detail/component/metrics-area-chart/metrics-area-chart.component.html">
+<section class="area-chart">
+  @if (title()) {
+    <header class="area-chart__header">
+      <h4 class="area-chart__title">
+        @if (titleIsI18nKey()) {
+          {{ title() | translate }}
+        } @else {
+          {{ title() }}
+        }
+      </h4>
+    </header>
+  }
+
+  @if (!hasData()) {
+    <div class="area-chart__empty">
+      {{ 'service.metrics.chart.empty' | translate }}
+    </div>
+  } @else {
+    <div class="area-chart__body" [style.height.px]="heightValue()">
+      <svg
+        class="area-chart__svg"
+        [attr.viewBox]="'0 0 ' + viewBoxWidth + ' ' + heightValue()"
+        preserveAspectRatio="none"
+        role="img"
+        [attr.aria-label]="title()"
+        (mousemove)="onSvgMouseMove($event)"
+        (mouseleave)="onSvgMouseLeave()">
+        <!-- ============ GRID NGANG ============ -->
+        @for (t of yTicks(); track t.value) {
+          <line
+            class="grid-line"
+            [attr.x1]="paddingLeft"
+            [attr.x2]="viewBoxWidth - paddingRight"
+            [attr.y1]="t.y"
+            [attr.y2]="t.y"
+            [attr.stroke]="gridColor" />
+        }
+
+        <!-- ============ Y LABELS ============ -->
+        @for (t of yTicks(); track t.value) {
+          <text
+            class="axis-label axis-label--y"
+            [attr.x]="paddingLeft - 8"
+            [attr.y]="t.y + 4"
+            text-anchor="end"
+            [attr.fill]="textColor">
+            {{ t.label }}
+          </text>
+        }
+
+        <!-- ============ AREA FILL ============ -->
+        <path class="area-fill" [attr.d]="areaPath()" [attr.fill]="fillColor()" />
+
+        <!-- ============ LINE ============ -->
+        <path
+          class="area-line"
+          [attr.d]="linePath()"
+          fill="none"
+          [attr.stroke]="lineColor()"
+          stroke-width="2"
+          stroke-linejoin="round"
+          stroke-linecap="round" />
+
+        <!-- ============ HOVER CROSSHAIR + DOT ============ -->
+        @if (hoveredPoint(); as hp) {
+          <line
+            class="hover-line"
+            [attr.x1]="hp.x"
+            [attr.x2]="hp.x"
+            [attr.y1]="paddingTop"
+            [attr.y2]="heightValue() - paddingBottom"
+            [attr.stroke]="textColor"
+            stroke-dasharray="2 3"
+            opacity="0.5" />
+
+          <circle
+            class="hover-dot"
+            [attr.cx]="hp.x"
+            [attr.cy]="hp.y"
+            r="4"
+            [attr.fill]="lineColor()"
+            stroke="#fff"
+            stroke-width="2" />
+        }
+
+        <!-- ============ X LABELS ============ -->
+        @for (t of xTicks(); track t.index) {
+          <text
+            class="axis-label axis-label--x"
+            [attr.x]="t.x"
+            [attr.y]="heightValue() - paddingBottom + 18"
+            text-anchor="middle"
+            [attr.fill]="textColor">
+            {{ t.label }}
+          </text>
+        }
+      </svg>
+
+      <!-- ============ TOOLTIP ============ -->
+      @if (hoveredPoint(); as hp) {
+        <div class="chart-tooltip" [style.left.%]="(hp.x / viewBoxWidth) * 100">
+          <div class="chart-tooltip__header">
+            {{ hp.bucket }}
+          </div>
+          <div class="chart-tooltip__row">
+            <span class="chart-tooltip__swatch" [style.background]="lineColor()"></span>
+            <span class="chart-tooltip__value">{{ hp.value }}</span>
+          </div>
+        </div>
+      }
+    </div>
+  }
+</section>
+</file>
+
+<file path="src/app/features/service/service-detail/component/metrics-area-chart/metrics-area-chart.component.scss">
+:host {
+  display: block;
+}
+
+.area-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  background: var(--bg-surface, #fff);
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: var(--radius-lg, 10px);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(15, 23, 42, 0.04));
+}
+
+.area-chart__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.area-chart__title {
+  margin: 0;
+  font-size: var(--text-sm, 12px);
+  font-weight: var(--weight-bold, 700);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-gray-600, #4b5563);
+}
+
+.area-chart__empty {
+  padding: 48px 20px;
+  text-align: center;
+  color: var(--color-gray-400, #9ca3af);
+  font-size: var(--text-sm, 12px);
+}
+
+.area-chart__body {
+  position: relative;
+  width: 100%;
+  min-height: 120px;
+}
+
+.area-chart__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.grid-line {
+  stroke-width: 1;
+  opacity: 0.5;
+}
+
+.axis-label {
+  font-family: var(--font-sans, sans-serif);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.area-fill {
+  pointer-events: none;
+}
+
+.area-line {
+  pointer-events: none;
+}
+
+.hover-line {
+  transition: none;
+}
+
+.hover-dot {
+  pointer-events: none;
+}
+
+.chart-tooltip {
+  position: absolute;
+  top: 8px;
+  transform: translateX(-50%);
+  z-index: 10;
+  min-width: 100px;
+  padding: 8px 10px;
+  background: var(--color-gray-900, #111827);
+  color: #fff;
+  border-radius: var(--radius-sm, 6px);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2);
+  pointer-events: none;
+  font-size: var(--text-xs, 11px);
+  line-height: 1.4;
+  animation: tooltip-in 100ms ease-out;
+}
+
+@keyframes tooltip-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -4px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.chart-tooltip__header {
+  font-weight: 700;
+  font-size: var(--text-xs, 11px);
+  color: rgba(255, 255, 255, 0.75);
+  margin-bottom: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-tooltip__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart-tooltip__swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.chart-tooltip__value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+</file>
+
+<file path="src/app/features/service/service-detail/component/metrics-area-chart/metrics-area-chart.component.ts">
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+
+import { niceScale, projectX, projectY } from '../../utils/chart-scale.util';
+import { CHART_PALETTE } from '../../utils/chart-color.util';
+import { formatBucketLabel } from '../../utils/metrics-formatter.util';
+import { TranslatePipe } from '@ngx-translate/core';
+
+export interface AreaChartPoint {
+  readonly bucket: string;
+  readonly value: number;
+}
+
+export interface AreaChartYFormat {
+  readonly type: 'integer' | 'compact' | 'percent' | 'duration-ms';
+  readonly decimals?: number;
+}
+
+@Component({
+  selector: 'app-metrics-area-chart',
+  standalone: true,
+  imports: [CommonModule, TranslatePipe],
+  templateUrl: './metrics-area-chart.component.html',
+  styleUrl: './metrics-area-chart.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class MetricsAreaChartComponent {
+  // ============================================================
+  // INPUTS
+  // ============================================================
+
+  readonly title = input<string>('');
+  readonly titleIsI18nKey = input<boolean>(true);
+
+  readonly data = input.required<readonly AreaChartPoint[]>();
+
+  readonly granularity = input<'hour' | 'day' | 'week' | 'month'>('day');
+  readonly height = input<number>(200);
+  readonly yFormat = input<AreaChartYFormat>({ type: 'compact' });
+
+  /** Màu đường chính. */
+  readonly lineColor = input<string>(CHART_PALETTE.primary);
+
+  /** Màu vùng fill bên dưới đường. */
+  readonly fillColor = input<string>(CHART_PALETTE.primarySoft);
+
+  readonly yTickCount = input<number>(4);
+
+  // ============================================================
+  // OUTPUTS
+  // ============================================================
+
+  readonly pointClick = output<AreaChartPoint>();
+
+  // ============================================================
+  // CONSTANTS
+  // ============================================================
+
+  protected readonly viewBoxWidth = 800;
+  protected readonly paddingLeft = 56;
+  protected readonly paddingRight = 16;
+  protected readonly paddingTop = 12;
+  protected readonly paddingBottom = 32;
+
+  protected readonly gridColor = CHART_PALETTE.grid;
+  protected readonly textColor = CHART_PALETTE.text;
+
+  // ============================================================
+  // LOCAL UI STATE
+  // ============================================================
+
+  protected readonly hoveredIndex = signal<number | null>(null);
+
+  // ============================================================
+  // COMPUTED
+  // ============================================================
+
+  protected readonly hasData = computed(() => this.data().length > 0);
+  protected readonly heightValue = computed(() => Math.max(120, this.height()));
+
+  protected readonly yScale = computed(() => {
+    let max = 0;
+    for (const p of this.data()) {
+      if (Number.isFinite(p.value) && p.value > max) max = p.value;
+    }
+    if (max <= 0) max = 1;
+    return niceScale(0, max, this.yTickCount());
+  });
+
+  protected readonly yTicks = computed(() =>
+    this.yScale().ticks.map((t) => ({
+      value: t,
+      y: this.projectYValue(t),
+      label: this.formatYValue(t),
+    })),
+  );
+
+  protected readonly points = computed(() =>
+    this.data().map((p, i) => ({
+      x: this.projectXIndex(i),
+      y: this.projectYValue(p.value),
+      bucket: p.bucket,
+      value: p.value,
+    })),
+  );
+
+  /** Path line: M...L... */
+  protected readonly linePath = computed(() => {
+    const pts = this.points();
+    if (pts.length === 0) return '';
+    return pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ');
+  });
+
+  /** Path area: line path + line xuống baseline + đóng lại. */
+  protected readonly areaPath = computed(() => {
+    const pts = this.points();
+    if (pts.length === 0) return '';
+    const baselineY = this.heightValue() - this.paddingBottom;
+    const first = pts[0];
+    const last = pts[pts.length - 1];
+
+    const top = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ');
+    return `${top} L${last.x.toFixed(2)},${baselineY.toFixed(2)} L${first.x.toFixed(2)},${baselineY.toFixed(2)} Z`;
+  });
+
+  protected readonly xTicks = computed(() => {
+    const pts = this.points();
+    const n = pts.length;
+    if (n === 0) return [];
+
+    const maxLabels = 8;
+    const step = Math.max(1, Math.ceil(n / maxLabels));
+    const labels = [];
+    for (let i = 0; i < n; i += step) {
+      labels.push({
+        index: i,
+        x: pts[i].x,
+        label: formatBucketLabel(pts[i].bucket, pts[i].bucket, this.granularity()),
+      });
+    }
+    if (labels.length > 0 && labels[labels.length - 1].index !== n - 1) {
+      labels.push({
+        index: n - 1,
+        x: pts[n - 1].x,
+        label: formatBucketLabel(pts[n - 1].bucket, pts[n - 1].bucket, this.granularity()),
+      });
+    }
+    return labels;
+  });
+
+  protected readonly hoveredPoint = computed(() => {
+    const idx = this.hoveredIndex();
+    if (idx === null) return null;
+    return this.points()[idx] ?? null;
+  });
+
+  // ============================================================
+  // HANDLERS
+  // ============================================================
+
+  protected onSvgMouseMove(event: MouseEvent): void {
+    const svg = event.currentTarget as SVGSVGElement | null;
+    if (!svg) return;
+
+    const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0) return;
+
+    const relativeX = ((event.clientX - rect.left) / rect.width) * this.viewBoxWidth;
+    const usableWidth = this.viewBoxWidth - this.paddingLeft - this.paddingRight;
+    const n = this.points().length;
+    if (n === 0) {
+      this.hoveredIndex.set(null);
+      return;
+    }
+    if (n === 1) {
+      this.hoveredIndex.set(0);
+      return;
+    }
+    const ratio = Math.max(0, Math.min(1, (relativeX - this.paddingLeft) / usableWidth));
+    this.hoveredIndex.set(Math.round(ratio * (n - 1)));
+  }
+
+  protected onSvgMouseLeave(): void {
+    this.hoveredIndex.set(null);
+  }
+
+  protected onPointClick(): void {
+    const p = this.hoveredPoint();
+    if (p) {
+      this.pointClick.emit({ bucket: p.bucket, value: p.value });
+    }
+  }
+
+  // ============================================================
+  // HELPERS
+  // ============================================================
+
+  private projectYValue(value: number): number {
+    return projectY(value, this.yScale(), this.heightValue(), this.paddingTop, this.paddingBottom);
+  }
+
+  private projectXIndex(index: number): number {
+    return projectX(index, this.points().length, this.viewBoxWidth, this.paddingLeft, this.paddingRight);
+  }
+
+  private formatYValue(value: number): string {
+    const fmt = this.yFormat();
+    const decimals = fmt.decimals ?? 0;
+    switch (fmt.type) {
+      case 'integer':
+        return new Intl.NumberFormat('vi-VN').format(Math.round(value));
+      case 'compact':
+        return this.compactNumber(value);
+      case 'percent':
+        return `${(value * 100).toFixed(decimals)}%`;
+      case 'duration-ms':
+        if (value >= 1000) return `${(value / 1000).toFixed(1)}s`;
+        return `${Math.round(value)}ms`;
+    }
+  }
+
+  private compactNumber(value: number): string {
+    const abs = Math.abs(value);
+    if (abs < 1000) return String(Math.round(value));
+    if (abs < 1_000_000) return `${(value / 1000).toFixed(abs < 10_000 ? 1 : 0)}k`;
+    if (abs < 1_000_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
+    return `${(value / 1_000_000_000).toFixed(2)}B`;
+  }
+}
+</file>
+
+<file path="src/app/features/service/service-detail/component/metrics-bar-chart/metrics-bar-chart.component.html">
+<section class="bar-chart">
+  @if (title()) {
+    <header class="bar-chart__header">
+      <h4 class="bar-chart__title">
+        @if (titleIsI18nKey()) {
+          {{ title() | translate }}
+        } @else {
+          {{ title() }}
+        }
+      </h4>
+
+      @if (previousItems().length > 0) {
+        <div class="bar-chart__legend">
+          <span class="legend-item">
+            <span class="legend-item__swatch" [style.background]="barColor()"></span>
+            <span>{{ 'service.metrics.chart.currentPeriod' | translate }}</span>
+          </span>
+          <span class="legend-item">
+            <span class="legend-item__swatch" [style.background]="previousBarColor()"></span>
+            <span>{{ 'service.metrics.chart.previousPeriod' | translate }}</span>
+          </span>
+        </div>
+      }
+    </header>
+  }
+
+  @if (!hasData()) {
+    <div class="bar-chart__empty">
+      {{ 'service.metrics.chart.empty' | translate }}
+    </div>
+  } @else {
+    <div class="bar-chart__body" [style.height.px]="heightValue()">
+      <svg
+        class="bar-chart__svg"
+        [attr.viewBox]="'0 0 ' + viewBoxWidth + ' ' + heightValue()"
+        preserveAspectRatio="none"
+        role="img"
+        [attr.aria-label]="title()">
+        <!-- ============ GRID NGANG ============ -->
+        @for (t of yTicks(); track t.value) {
+          <line
+            class="grid-line"
+            [attr.x1]="paddingLeft"
+            [attr.x2]="viewBoxWidth - paddingRight"
+            [attr.y1]="t.y"
+            [attr.y2]="t.y"
+            [attr.stroke]="gridColor" />
+        }
+
+        <!-- ============ Y LABELS ============ -->
+        @for (t of yTicks(); track t.value) {
+          <text
+            class="axis-label axis-label--y"
+            [attr.x]="paddingLeft - 8"
+            [attr.y]="t.y + 4"
+            text-anchor="end"
+            [attr.fill]="textColor">
+            {{ t.label }}
+          </text>
+        }
+
+        <!-- ============ BARS ============ -->
+        @for (slot of slots(); track slot.index) {
+          <!-- Previous bar (nếu có) -->
+          @if (slot.previous) {
+            <rect
+              class="bar bar--previous"
+              [attr.x]="slot.previous.x"
+              [attr.y]="slot.previous.y"
+              [attr.width]="slot.previous.width"
+              [attr.height]="slot.previous.height"
+              [attr.fill]="previousBarColor()"
+              rx="2"
+              ry="2" />
+          }
+
+          <!-- Main bar -->
+          <rect
+            class="bar bar--main"
+            [class.bar--hovered]="hoveredIndex() === slot.index"
+            [attr.x]="slot.main.x"
+            [attr.y]="slot.main.y"
+            [attr.width]="slot.main.width"
+            [attr.height]="slot.main.height"
+            [attr.fill]="barColor()"
+            rx="2"
+            ry="2"
+            (mouseenter)="onBarHover(slot.index)"
+            (mouseleave)="onBarLeave()"
+            (click)="onBarClick(slot)" />
+        }
+
+        <!-- ============ X LABELS ============ -->
+        @for (t of xLabels(); track t.index) {
+          <text
+            class="axis-label axis-label--x"
+            [attr.x]="t.x"
+            [attr.y]="heightValue() - paddingBottom + 18"
+            text-anchor="middle"
+            [attr.fill]="textColor">
+            {{ t.label }}
+          </text>
+        }
+      </svg>
+
+      <!-- ============ TOOLTIP ============ -->
+      @if (hoveredSlot(); as slot) {
+        <div class="chart-tooltip" [style.left.%]="(slot.centerX / viewBoxWidth) * 100">
+          <div class="chart-tooltip__header">{{ slot.label }}</div>
+          <div class="chart-tooltip__row">
+            <span class="chart-tooltip__swatch" [style.background]="barColor()"></span>
+            <span class="chart-tooltip__value">{{ slot.main.item.value }}</span>
+          </div>
+          @if (slot.previous) {
+            <div class="chart-tooltip__row">
+              <span class="chart-tooltip__swatch" [style.background]="previousBarColor()"></span>
+              <span class="chart-tooltip__value">{{ slot.previous.item.value }}</span>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+</section>
+</file>
+
+<file path="src/app/features/service/service-detail/component/metrics-bar-chart/metrics-bar-chart.component.scss">
+:host {
+  display: block;
+}
+
+.bar-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  background: var(--bg-surface, #fff);
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: var(--radius-lg, 10px);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(15, 23, 42, 0.04));
+}
+
+.bar-chart__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.bar-chart__title {
+  margin: 0;
+  font-size: var(--text-sm, 12px);
+  font-weight: var(--weight-bold, 700);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-gray-600, #4b5563);
+}
+
+.bar-chart__legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--text-xs, 11px);
+  color: var(--color-gray-500, #6b7280);
+}
+
+.legend-item__swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.bar-chart__empty {
+  padding: 48px 20px;
+  text-align: center;
+  color: var(--color-gray-400, #9ca3af);
+  font-size: var(--text-sm, 12px);
+}
+
+.bar-chart__body {
+  position: relative;
+  width: 100%;
+  min-height: 120px;
+}
+
+.bar-chart__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.grid-line {
+  stroke-width: 1;
+  opacity: 0.5;
+}
+
+.axis-label {
+  font-family: var(--font-sans, sans-serif);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.bar {
+  transition:
+    opacity 120ms ease,
+    filter 120ms ease;
+
+  &--main {
+    cursor: pointer;
+
+    &:hover,
+    &.bar--hovered {
+      filter: brightness(1.08);
+    }
+  }
+
+  &--previous {
+    opacity: 0.7;
+  }
+}
+
+.chart-tooltip {
+  position: absolute;
+  top: 8px;
+  transform: translateX(-50%);
+  z-index: 10;
+  min-width: 120px;
+  padding: 8px 10px;
+  background: var(--color-gray-900, #111827);
+  color: #fff;
+  border-radius: var(--radius-sm, 6px);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2);
+  pointer-events: none;
+  font-size: var(--text-xs, 11px);
+  line-height: 1.4;
+  animation: tooltip-in 100ms ease-out;
+}
+
+@keyframes tooltip-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -4px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.chart-tooltip__header {
+  font-weight: 700;
+  font-size: var(--text-xs, 11px);
+  color: rgba(255, 255, 255, 0.75);
+  margin-bottom: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-tooltip__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+
+.chart-tooltip__swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.chart-tooltip__value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+</file>
+
+<file path="src/app/features/service/service-detail/component/metrics-bar-chart/metrics-bar-chart.component.ts">
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+
+import { niceScale, projectX, projectY } from '../../utils/chart-scale.util';
+import { CHART_PALETTE } from '../../utils/chart-color.util';
+import { formatBucketLabel } from '../../utils/metrics-formatter.util';
+import { TranslatePipe } from '@ngx-translate/core';
+
+export interface BarChartItem {
+  /** ISO instant hoặc ISO date. */
+  readonly bucket: string;
+  readonly value: number;
+  /** Label optional override — mặc định format theo granularity. */
+  readonly label?: string;
+  /** Có phải "kỳ trước" không (hiển thị mờ hơn). */
+  readonly isPrevious?: boolean;
+}
+
+export interface BarChartYFormat {
+  readonly type: 'integer' | 'compact' | 'percent' | 'duration-ms';
+  readonly decimals?: number;
+}
+
+@Component({
+  selector: 'app-metrics-bar-chart',
+  standalone: true,
+  imports: [CommonModule, TranslatePipe],
+  templateUrl: './metrics-bar-chart.component.html',
+  styleUrl: './metrics-bar-chart.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class MetricsBarChartComponent {
+  // ============================================================
+  // INPUTS
+  // ============================================================
+
+  readonly title = input<string>('');
+  readonly titleIsI18nKey = input<boolean>(true);
+
+  /** Items chính. */
+  readonly items = input.required<readonly BarChartItem[]>();
+
+  /** Items kỳ trước (optional — hiển thị cạnh items chính). */
+  readonly previousItems = input<readonly BarChartItem[]>([]);
+
+  readonly granularity = input<'hour' | 'day' | 'week' | 'month'>('day');
+
+  readonly height = input<number>(200);
+  readonly yFormat = input<BarChartYFormat>({ type: 'compact' });
+
+  /** Màu bar chính. */
+  readonly barColor = input<string>(CHART_PALETTE.primary);
+
+  /** Màu bar kỳ trước. */
+  readonly previousBarColor = input<string>('#c7d2fe');
+
+  /** Số tick Y. */
+  readonly yTickCount = input<number>(4);
+
+  // ============================================================
+  // OUTPUTS
+  // ============================================================
+
+  readonly barClick = output<BarChartItem>();
+
+  // ============================================================
+  // CONSTANTS
+  // ============================================================
+
+  protected readonly viewBoxWidth = 800;
+  protected readonly paddingLeft = 56;
+  protected readonly paddingRight = 16;
+  protected readonly paddingTop = 12;
+  protected readonly paddingBottom = 32;
+
+  protected readonly gridColor = CHART_PALETTE.grid;
+  protected readonly textColor = CHART_PALETTE.text;
+
+  // ============================================================
+  // LOCAL UI STATE
+  // ============================================================
+
+  protected readonly hoveredIndex = signal<number | null>(null);
+
+  // ============================================================
+  // COMPUTED
+  // ============================================================
+
+  protected readonly hasData = computed(() => this.items().length > 0);
+
+  protected readonly heightValue = computed(() => Math.max(120, this.height()));
+
+  protected readonly yScale = computed(() => {
+    let max = 0;
+    for (const it of this.items()) {
+      if (Number.isFinite(it.value) && it.value > max) max = it.value;
+    }
+    for (const it of this.previousItems()) {
+      if (Number.isFinite(it.value) && it.value > max) max = it.value;
+    }
+    if (max <= 0) {
+      max = 1;
+    }
+    return niceScale(0, max, this.yTickCount());
+  });
+
+  protected readonly yTicks = computed(() =>
+    this.yScale().ticks.map((t) => ({
+      value: t,
+      y: this.projectYValue(t),
+      label: this.formatYValue(t),
+    })),
+  );
+
+  /**
+   * Mỗi slot = 1 bucket. Nếu có previousItems, mỗi slot render 2 bar cạnh nhau.
+   * Width của slot tính theo số items chính (previous phải cùng length).
+   */
+  protected readonly slots = computed(() => {
+    const mainItems = this.items();
+    const prevItems = this.previousItems();
+    const n = mainItems.length;
+    if (n === 0) return [];
+
+    const usableWidth = this.viewBoxWidth - this.paddingLeft - this.paddingRight;
+    const slotWidth = usableWidth / n;
+    const hasPrevious = prevItems.length === n;
+
+    // Bar chiếm 70% slot, chia đôi nếu có previous.
+    const groupWidth = slotWidth * 0.7;
+    const barWidth = hasPrevious ? groupWidth / 2 - 1 : groupWidth;
+
+    const result = [];
+    for (let i = 0; i < n; i++) {
+      const slotCenter = projectX(i, n, this.viewBoxWidth, this.paddingLeft, this.paddingRight);
+      const groupLeft = slotCenter - groupWidth / 2;
+
+      const main = mainItems[i];
+      const mainX = hasPrevious ? groupLeft + barWidth + 2 : groupLeft;
+      const mainBar = {
+        x: mainX,
+        width: barWidth,
+        y: this.projectYValue(main.value),
+        height: this.barHeight(main.value),
+        item: main,
+      };
+
+      const prevBar =
+        hasPrevious && prevItems[i]
+          ? {
+              x: groupLeft,
+              width: barWidth,
+              y: this.projectYValue(prevItems[i].value),
+              height: this.barHeight(prevItems[i].value),
+              item: prevItems[i],
+            }
+          : null;
+
+      result.push({
+        index: i,
+        centerX: slotCenter,
+        main: mainBar,
+        previous: prevBar,
+        label: this.formatBucket(main),
+      });
+    }
+    return result;
+  });
+
+  protected readonly xLabels = computed(() => {
+    const slots = this.slots();
+    const n = slots.length;
+    if (n === 0) return [];
+
+    const maxLabels = 8;
+    const step = Math.max(1, Math.ceil(n / maxLabels));
+    const labels = [];
+    for (let i = 0; i < n; i += step) {
+      labels.push({ index: slots[i].index, x: slots[i].centerX, label: slots[i].label });
+    }
+    if (labels.length > 0 && labels[labels.length - 1].index !== n - 1) {
+      labels.push({
+        index: slots[n - 1].index,
+        x: slots[n - 1].centerX,
+        label: slots[n - 1].label,
+      });
+    }
+    return labels;
+  });
+
+  protected readonly hoveredSlot = computed(() => {
+    const idx = this.hoveredIndex();
+    if (idx === null) return null;
+    return this.slots()[idx] ?? null;
+  });
+
+  // ============================================================
+  // HANDLERS
+  // ============================================================
+
+  protected onBarHover(index: number): void {
+    this.hoveredIndex.set(index);
+  }
+
+  protected onBarLeave(): void {
+    this.hoveredIndex.set(null);
+  }
+
+  protected onBarClick(slot: { main: { item: BarChartItem } }): void {
+    this.barClick.emit(slot.main.item);
+  }
+
+  // ============================================================
+  // HELPERS
+  // ============================================================
+
+  private barHeight(value: number): number {
+    const h = this.heightValue() - this.paddingTop - this.paddingBottom;
+    const scale = this.yScale();
+    const span = scale.max - scale.min;
+    if (span <= 0) return 0;
+    const ratio = Math.max(0, Math.min(1, (value - scale.min) / span));
+    return ratio * h;
+  }
+
+  private projectYValue(value: number): number {
+    return projectY(value, this.yScale(), this.heightValue(), this.paddingTop, this.paddingBottom);
+  }
+
+  private formatBucket(item: BarChartItem): string {
+    if (item.label) return item.label;
+    return formatBucketLabel(item.bucket, item.bucket, this.granularity());
+  }
+
+  private formatYValue(value: number): string {
+    const fmt = this.yFormat();
+    const decimals = fmt.decimals ?? 0;
+
+    switch (fmt.type) {
+      case 'integer':
+        return new Intl.NumberFormat('vi-VN').format(Math.round(value));
+      case 'compact':
+        return this.compactNumber(value);
+      case 'percent':
+        return `${(value * 100).toFixed(decimals)}%`;
+      case 'duration-ms':
+        if (value >= 1000) return `${(value / 1000).toFixed(1)}s`;
+        return `${Math.round(value)}ms`;
+    }
+  }
+
+  private compactNumber(value: number): string {
+    const abs = Math.abs(value);
+    if (abs < 1000) return String(Math.round(value));
+    if (abs < 1_000_000) return `${(value / 1000).toFixed(abs < 10_000 ? 1 : 0)}k`;
+    if (abs < 1_000_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
+    return `${(value / 1_000_000_000).toFixed(2)}B`;
+  }
+}
+</file>
+
+<file path="src/app/features/service/service-detail/component/metrics-kpi-card/metrics-kpi-card.component.html">
+<div class="kpi-card" [class]="'kpi-card--' + tone()">
+  <div class="kpi-card__head">
+    <div class="kpi-card__label-row">
+      @if (iconPath(); as path) {
+        <svg
+          class="kpi-card__icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true">
+          <path [attr.d]="path" />
+        </svg>
+      }
+      <span class="kpi-card__label">
+        @if (labelIsI18nKey()) {
+          {{ label() | translate }}
+        } @else {
+          {{ label() }}
+        }
+      </span>
+    </div>
+
+    @if (hasDelta()) {
+      <span class="kpi-card__delta" [class]="deltaClass()" [title]="'service.metrics.compare.tooltip' | translate">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+          @switch (deltaIcon()) {
+            @case ('up') {
+              <path d="M7 17l5-5 5 5M12 12V4" />
+            }
+            @case ('down') {
+              <path d="M7 7l5 5 5-5M12 12v8" />
+            }
+            @default {
+              <path d="M5 12h14" />
+            }
+          }
+        </svg>
+        <span>{{ delta().text }}</span>
+      </span>
+    }
+  </div>
+
+  <div class="kpi-card__value">{{ displayValue() }}</div>
+
+  @if (subtitle(); as sub) {
+    <div class="kpi-card__subtitle">{{ sub }}</div>
+  }
+
+  @if (hasSparkline()) {
+    <div class="kpi-card__sparkline" aria-hidden="true">
+      <app-mini-sparkline [data]="sparkline()" [color]="sparklineColor()" [width]="120" [height]="28" />
+    </div>
+  }
+</div>
+</file>
+
+<file path="src/app/features/service/service-detail/component/metrics-kpi-card/metrics-kpi-card.component.scss">
+:host {
+  display: block;
+}
+
+.kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  background: var(--bg-surface, #fff);
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: var(--radius-lg, 10px);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(15, 23, 42, 0.04));
+  min-height: 108px;
+  position: relative;
+  overflow: hidden;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+
+  // Accent bar bên trái để phân biệt theme màu.
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 3px;
+    background: transparent;
+    transition: background-color 150ms ease;
+  }
+
+  &:hover {
+    border-color: var(--color-gray-300, #d1d5db);
+    box-shadow: var(--shadow-md, 0 1px 3px rgba(15, 23, 42, 0.06));
+  }
+
+  // ---- Tones ----
+
+  &--neutral {
+    &::before {
+      background: var(--color-gray-300, #d1d5db);
+    }
+  }
+
+  &--primary {
+    &::before {
+      background: var(--color-primary, #4f46e5);
+    }
+    .kpi-card__value {
+      color: var(--color-primary, #4f46e5);
+    }
+  }
+
+  &--success {
+    &::before {
+      background: var(--color-success, #047857);
+    }
+    .kpi-card__value {
+      color: var(--color-success, #047857);
+    }
+  }
+
+  &--danger {
+    &::before {
+      background: var(--color-danger, #b91c1c);
+    }
+    .kpi-card__value {
+      color: var(--color-danger, #b91c1c);
+    }
+  }
+
+  &--warning {
+    &::before {
+      background: var(--color-warning, #92400e);
+    }
+    .kpi-card__value {
+      color: var(--color-warning, #92400e);
+    }
+  }
+}
+
+.kpi-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kpi-card__label-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.kpi-card__icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--color-gray-400, #9ca3af);
+}
+
+.kpi-card__label {
+  font-size: var(--text-2xs, 10px);
+  font-weight: var(--weight-bold, 700);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-gray-500, #6b7280);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kpi-card__delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm, 6px);
+  font-size: var(--text-xs, 11px);
+  font-weight: var(--weight-bold, 700);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+
+  svg {
+    width: 10px;
+    height: 10px;
+    flex-shrink: 0;
+  }
+
+  &--good {
+    background: var(--color-success-soft, #d1fae5);
+    color: var(--color-success, #047857);
+  }
+
+  &--bad {
+    background: var(--color-danger-soft, #fee2e2);
+    color: var(--color-danger, #b91c1c);
+  }
+
+  &--unknown {
+    background: var(--color-gray-100, #f3f4f6);
+    color: var(--color-gray-500, #6b7280);
+  }
+}
+
+.kpi-card__value {
+  font-size: 24px;
+  font-weight: var(--weight-bold, 700);
+  color: var(--color-gray-900, #111827);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  word-break: break-word;
+}
+
+.kpi-card__subtitle {
+  font-size: var(--text-xs, 11px);
+  color: var(--color-gray-500, #6b7280);
+  line-height: 1.4;
+}
+
+.kpi-card__sparkline {
+  margin-top: auto;
+  height: 28px;
+  display: flex;
+  align-items: flex-end;
+
+  app-mini-sparkline {
+    width: 100%;
+    height: 100%;
+  }
+}
+</file>
+
+<file path="src/app/features/service/service-detail/component/metrics-kpi-card/metrics-kpi-card.component.ts">
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { CommonModule } from '@angular/common';
+
+import {
+  DeltaDisplay,
+  formatCompactNumber,
+  formatDelta,
+  formatDurationMs,
+  formatInteger,
+  formatPercent,
+} from '../../utils/metrics-formatter.util';
+import { MiniSparklineComponent } from '../service-live-monitor/mini-sparkline/mini-sparkline.component';
+import { TranslatePipe } from '@ngx-translate/core';
+
+export type KpiValueFormat = 'integer' | 'compact' | 'percent' | 'duration-ms' | 'plain';
+
+@Component({
+  selector: 'app-metrics-kpi-card',
+  standalone: true,
+  imports: [CommonModule, TranslatePipe, MiniSparklineComponent],
+  templateUrl: './metrics-kpi-card.component.html',
+  styleUrl: './metrics-kpi-card.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class MetricsKpiCardComponent {
+  // ============================================================
+  // INPUTS
+  // ============================================================
+
+  /** Nhãn i18n key hoặc text thuần — component không tự dịch. */
+  readonly label = input.required<string>();
+  readonly labelIsI18nKey = input<boolean>(true);
+
+  /** Giá trị thô. */
+  readonly value = input<number | null>(null);
+
+  /** Cách format giá trị. */
+  readonly format = input<KpiValueFormat>('integer');
+
+  /** Chuỗi hiển thị thay thế khi value = null (mặc định "—"). */
+  readonly emptyText = input<string>('—');
+
+  /** Sparkline data (optional). */
+  readonly sparkline = input<readonly number[]>([]);
+  readonly sparklineColor = input<string>('#4f46e5');
+
+  /** Delta % so với kỳ trước (optional). */
+  readonly deltaPct = input<number | null>(null);
+  /** true nếu metric giảm là tốt (latency). */
+  readonly lowerIsBetter = input<boolean>(false);
+
+  /** Theme màu của card (accent border + màu value). */
+  readonly tone = input<'neutral' | 'success' | 'danger' | 'warning' | 'primary'>('neutral');
+
+  /** Icon SVG path (Lucide). */
+  readonly iconPath = input<string | null>(null);
+
+  /** Subtitle hiển thị bên dưới value (optional). */
+  readonly subtitle = input<string | null>(null);
+
+  // ============================================================
+  // COMPUTED
+  // ============================================================
+
+  protected readonly displayValue = computed<string>(() => {
+    const v = this.value();
+    if (v === null || v === undefined || !Number.isFinite(v)) {
+      return this.emptyText();
+    }
+
+    switch (this.format()) {
+      case 'integer':
+        return formatInteger(v);
+      case 'compact':
+        return formatCompactNumber(v);
+      case 'percent':
+        return formatPercent(v);
+      case 'duration-ms':
+        return formatDurationMs(v);
+      case 'plain':
+        return String(v);
+    }
+  });
+
+  protected readonly delta = computed<DeltaDisplay>(() => formatDelta(this.deltaPct(), this.lowerIsBetter()));
+
+  protected readonly hasSparkline = computed(() => this.sparkline().length > 1);
+
+  protected readonly hasDelta = computed(() => this.delta().direction !== 'unknown');
+
+  protected readonly deltaClass = computed(() => {
+    const d = this.delta();
+    if (d.direction === 'unknown') return 'kpi-card__delta--unknown';
+    return d.positive ? 'kpi-card__delta--good' : 'kpi-card__delta--bad';
+  });
+
+  protected readonly deltaIcon = computed<'up' | 'down' | 'flat'>(() => {
+    const dir = this.delta().direction;
+    if (dir === 'up') return 'up';
+    if (dir === 'down') return 'down';
+    return 'flat';
+  });
+}
+</file>
+
+<file path="src/app/features/service/service-detail/component/metrics-line-chart/metrics-line-chart.component.html">
+<section class="line-chart">
+  @if (title()) {
+    <header class="line-chart__header">
+      <h4 class="line-chart__title">
+        @if (titleIsI18nKey()) {
+          {{ title() | translate }}
+        } @else {
+          {{ title() }}
+        }
+      </h4>
+
+      <div class="line-chart__legend">
+        @for (s of series(); track s.key) {
+          <span class="legend-item">
+            <span
+              class="legend-item__swatch"
+              [style.background]="s.color"
+              [class.legend-item__swatch--dashed]="s.dashed"></span>
+            <span class="legend-item__label">{{ s.label }}</span>
+          </span>
+        }
+      </div>
+    </header>
+  }
+
+  @if (!hasData()) {
+    <div class="line-chart__empty">
+      {{ 'service.metrics.chart.empty' | translate }}
+    </div>
+  } @else {
+    <div class="line-chart__body" [style.height.px]="heightValue()">
+      <svg
+        class="line-chart__svg"
+        [attr.viewBox]="'0 0 ' + viewBoxWidth + ' ' + heightValue()"
+        preserveAspectRatio="none"
+        role="img"
+        [attr.aria-label]="title()"
+        (mousemove)="onSvgMouseMove($event)"
+        (mouseleave)="onSvgMouseLeave()">
+        <!-- ============ GRID NGANG ============ -->
+        @for (t of yTicks(); track t.value) {
+          <line
+            class="grid-line"
+            [attr.x1]="paddingLeft"
+            [attr.x2]="viewBoxWidth - paddingRight"
+            [attr.y1]="t.y"
+            [attr.y2]="t.y"
+            [attr.stroke]="gridColor" />
+        }
+
+        <!-- ============ GRID DỌC ============ -->
+        @if (showGrid()) {
+          @for (t of xTicks(); track t.index) {
+            <line
+              class="grid-line grid-line--vertical"
+              [attr.x1]="t.x"
+              [attr.x2]="t.x"
+              [attr.y1]="paddingTop"
+              [attr.y2]="heightValue() - paddingBottom"
+              [attr.stroke]="gridColor" />
+          }
+        }
+
+        <!-- ============ Y LABELS ============ -->
+        @for (t of yTicks(); track t.value) {
+          <text
+            class="axis-label axis-label--y"
+            [attr.x]="paddingLeft - 8"
+            [attr.y]="t.y + 4"
+            text-anchor="end"
+            [attr.fill]="textColor">
+            {{ t.label }}
+          </text>
+        }
+
+        <!-- ============ X LABELS ============ -->
+        @for (t of xTicks(); track t.index) {
+          <text
+            class="axis-label axis-label--x"
+            [attr.x]="t.x"
+            [attr.y]="heightValue() - paddingBottom + 18"
+            text-anchor="middle"
+            [attr.fill]="textColor">
+            {{ t.label }}
+          </text>
+        }
+
+        <!-- ============ THRESHOLD ============ -->
+        @if (thresholdY(); as ty) {
+          <line
+            class="threshold-line"
+            [attr.x1]="paddingLeft"
+            [attr.x2]="viewBoxWidth - paddingRight"
+            [attr.y1]="ty"
+            [attr.y2]="ty"
+            [attr.stroke]="thresholdColor()"
+            stroke-dasharray="4 4"
+            stroke-width="1.5" />
+          @if (thresholdLabelText(); as lbl) {
+            <text
+              class="threshold-label"
+              [attr.x]="viewBoxWidth - paddingRight - 4"
+              [attr.y]="thresholdLabelY()"
+              text-anchor="end"
+              [attr.fill]="thresholdColor()">
+              {{ lbl }}
+            </text>
+          }
+        }
+
+        <!-- ============ SERIES ============ -->
+        @for (s of seriesPaths(); track s.key) {
+          <path
+            class="series-path"
+            [attr.d]="s.path"
+            fill="none"
+            [attr.stroke]="s.color"
+            stroke-width="2"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+            [attr.stroke-dasharray]="s.dashed ? '5 4' : null" />
+        }
+
+        <!-- ============ HOVER CROSSHAIR ============ -->
+        @if (hoveredIndex() !== null) {
+          <line
+            class="hover-line"
+            [attr.x1]="hoveredX()"
+            [attr.x2]="hoveredX()"
+            [attr.y1]="paddingTop"
+            [attr.y2]="heightValue() - paddingBottom"
+            [attr.stroke]="axisColor"
+            stroke-dasharray="2 3"
+            opacity="0.6" />
+
+          @for (s of seriesPaths(); track s.key) {
+            @for (p of s.points; track p.bucket) {
+              @if (p.x === hoveredX()) {
+                <circle
+                  class="hover-dot"
+                  [attr.cx]="p.x"
+                  [attr.cy]="p.y"
+                  r="4"
+                  [attr.fill]="s.color"
+                  stroke="#fff"
+                  stroke-width="2" />
+              }
+            }
+          }
+        }
+      </svg>
+
+      <!-- ============ TOOLTIP ============ -->
+      @if (hoveredIndex() !== null && hoverValues().length > 0) {
+        <div
+          class="chart-tooltip"
+          [style.left.px]="(hoveredX() / viewBoxWidth) * 100"
+          style="transform: translateX(-50%)">
+          <div class="chart-tooltip__header">{{ hoverBucketLabel() }}</div>
+          @for (hv of hoverValues(); track hv.key) {
+            <div class="chart-tooltip__row">
+              <span class="chart-tooltip__swatch" [style.background]="hv.color"></span>
+              <span class="chart-tooltip__label">{{ hv.label }}</span>
+              <span class="chart-tooltip__value">
+                {{ hv.value !== null ? hv.value : '—' }}
+              </span>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+</section>
+</file>
+
+<file path="src/app/features/service/service-detail/component/metrics-line-chart/metrics-line-chart.component.scss">
+:host {
+  display: block;
+}
+
+.line-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  background: var(--bg-surface, #fff);
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: var(--radius-lg, 10px);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(15, 23, 42, 0.04));
+}
+
+.line-chart__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.line-chart__title {
+  margin: 0;
+  font-size: var(--text-sm, 12px);
+  font-weight: var(--weight-bold, 700);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-gray-600, #4b5563);
+}
+
+.line-chart__legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--text-xs, 11px);
+  color: var(--color-gray-500, #6b7280);
+  white-space: nowrap;
+}
+
+.legend-item__swatch {
+  width: 10px;
+  height: 3px;
+  border-radius: 2px;
+  flex-shrink: 0;
+
+  &--dashed {
+    background-image: linear-gradient(to right, currentColor 0, currentColor 4px, transparent 4px, transparent 7px);
+    background-size: 7px 100%;
+  }
+}
+
+.line-chart__empty {
+  padding: 48px 20px;
+  text-align: center;
+  color: var(--color-gray-400, #9ca3af);
+  font-size: var(--text-sm, 12px);
+}
+
+.line-chart__body {
+  position: relative;
+  width: 100%;
+  min-height: 120px;
+}
+
+.line-chart__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.grid-line {
+  stroke-width: 1;
+  opacity: 0.5;
+
+  &--vertical {
+    opacity: 0.35;
+  }
+}
+
+.axis-label {
+  font-family: var(--font-sans, sans-serif);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.series-path {
+  transition: opacity 150ms ease;
+}
+
+.threshold-line {
+  opacity: 0.85;
+}
+
+.threshold-label {
+  font-family: var(--font-mono, monospace);
+  font-size: 10px;
+  font-weight: 700;
+  user-select: none;
+}
+
+.hover-line {
+  transition: none;
+}
+
+.hover-dot {
+  pointer-events: none;
+}
+
+// ============================================================
+// Tooltip
+// ============================================================
+.chart-tooltip {
+  position: absolute;
+  top: 8px;
+  z-index: 10;
+  min-width: 160px;
+  padding: 8px 10px;
+  background: var(--color-gray-900, #111827);
+  color: #fff;
+  border-radius: var(--radius-sm, 6px);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2);
+  pointer-events: none;
+  font-size: var(--text-xs, 11px);
+  line-height: 1.4;
+  animation: tooltip-in 100ms ease-out;
+}
+
+@keyframes tooltip-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -4px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.chart-tooltip__header {
+  font-weight: 700;
+  font-size: var(--text-xs, 11px);
+  color: rgba(255, 255, 255, 0.75);
+  margin-bottom: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-tooltip__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+
+.chart-tooltip__swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.chart-tooltip__label {
+  flex: 1;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.chart-tooltip__value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+</file>
+
+<file path="src/app/features/service/service-detail/component/metrics-line-chart/metrics-line-chart.component.ts">
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+
+import { niceScale, projectX, projectY } from '../../utils/chart-scale.util';
+import { CHART_PALETTE } from '../../utils/chart-color.util';
+import { formatBucketLabel } from '../../utils/metrics-formatter.util';
+import { TranslatePipe } from '@ngx-translate/core';
+
+export interface LineChartSeries {
+  /** Key định danh series. */
+  readonly key: string;
+  /** Nhãn hiển thị (đã i18n hoặc text thuần). */
+  readonly label: string;
+  readonly color: string;
+  /** Nét đứt (dashed) — dùng cho line kỳ trước khi compare. */
+  readonly dashed?: boolean;
+  readonly data: readonly LineChartPoint[];
+}
+
+export interface LineChartPoint {
+  /** ISO instant hoặc ISO date. */
+  readonly bucket: string;
+  readonly value: number;
+}
+
+export interface LineChartYFormat {
+  readonly type: 'integer' | 'compact' | 'percent' | 'duration-ms';
+  readonly decimals?: number;
+}
+
+@Component({
+  selector: 'app-metrics-line-chart',
+  standalone: true,
+  imports: [CommonModule, TranslatePipe],
+  templateUrl: './metrics-line-chart.component.html',
+  styleUrl: './metrics-line-chart.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class MetricsLineChartComponent {
+  // ============================================================
+  // INPUTS
+  // ============================================================
+
+  readonly title = input<string>('');
+  readonly titleIsI18nKey = input<boolean>(true);
+
+  readonly series = input.required<readonly LineChartSeries[]>();
+
+  /** Granularity — dùng để format label trục X. */
+  readonly granularity = input<'hour' | 'day' | 'week' | 'month'>('day');
+
+  readonly height = input<number>(220);
+  readonly yFormat = input<LineChartYFormat>({ type: 'compact' });
+
+  /** Đường threshold ngang (optional). */
+  readonly thresholdValue = input<number | null>(null);
+  readonly thresholdLabel = input<string | null>(null);
+  readonly thresholdColor = input<string>('#dc2626');
+
+  /** Bật/tắt hiển thị vùng grid dọc. */
+  readonly showGrid = input<boolean>(true);
+
+  /** Force min Y về 0 (thường dùng cho throughput/failure). */
+  readonly forceZeroBaseline = input<boolean>(false);
+
+  /** Số tick trục Y mong muốn. */
+  readonly yTickCount = input<number>(4);
+
+  // ============================================================
+  // OUTPUTS
+  // ============================================================
+
+  readonly pointClick = output<{ bucket: string; value: number; seriesKey: string }>();
+
+  // ============================================================
+  // CONSTANTS
+  // ============================================================
+
+  protected readonly viewBoxWidth = 800;
+  protected readonly paddingLeft = 56;
+  protected readonly paddingRight = 16;
+  protected readonly paddingTop = 16;
+  protected readonly paddingBottom = 32;
+
+  protected readonly gridColor = CHART_PALETTE.grid;
+  protected readonly axisColor = CHART_PALETTE.axis;
+  protected readonly textColor = CHART_PALETTE.text;
+
+  // ============================================================
+  // LOCAL UI STATE (hover tooltip)
+  // ============================================================
+
+  protected readonly hoveredIndex = signal<number | null>(null);
+
+  protected readonly hoveredX = signal<number>(0);
+
+  // ============================================================
+  // COMPUTED — DOMAIN
+  // ============================================================
+
+  /** Toàn bộ bucket duy nhất trên trục X — sort theo thời gian. */
+  protected readonly allBuckets = computed<string[]>(() => {
+    const buckets = new Set<string>();
+    for (const s of this.series()) {
+      for (const p of s.data) {
+        buckets.add(p.bucket);
+      }
+    }
+    return Array.from(buckets).sort((a, b) => {
+      const am = Date.parse(a);
+      const bm = Date.parse(b);
+      if (!Number.isFinite(am) || !Number.isFinite(bm)) return a.localeCompare(b);
+      return am - bm;
+    });
+  });
+
+  protected readonly bucketCount = computed(() => this.allBuckets().length);
+
+  protected readonly hasData = computed(() => this.bucketCount() > 0);
+
+  // ============================================================
+  // COMPUTED — SCALE
+  // ============================================================
+
+  protected readonly yScale = computed(() => {
+    let min = Number.POSITIVE_INFINITY;
+    let max = Number.NEGATIVE_INFINITY;
+
+    for (const s of this.series()) {
+      for (const p of s.data) {
+        if (Number.isFinite(p.value)) {
+          if (p.value < min) min = p.value;
+          if (p.value > max) max = p.value;
+        }
+      }
+    }
+
+    if (!Number.isFinite(min) || !Number.isFinite(max)) {
+      min = 0;
+      max = 1;
+    }
+
+    if (this.forceZeroBaseline() && min > 0) {
+      min = 0;
+    }
+
+    if (min === max) {
+      max = min + Math.max(1, Math.abs(min) * 0.1);
+    }
+
+    return niceScale(min, max, this.yTickCount());
+  });
+
+  // ============================================================
+  // COMPUTED — SVG PRIMITIVES
+  // ============================================================
+
+  protected readonly heightValue = computed(() => Math.max(120, this.height()));
+
+  protected readonly yTicks = computed(() =>
+    this.yScale().ticks.map((t) => ({
+      value: t,
+      y: this.projectYValue(t),
+      label: this.formatYValue(t),
+    })),
+  );
+
+  protected readonly xTicks = computed(() => {
+    const buckets = this.allBuckets();
+    const n = buckets.length;
+    if (n === 0) return [];
+
+    // Hiển thị tối đa 8 nhãn trục X để không chồng chữ.
+    const maxLabels = 8;
+    const step = Math.max(1, Math.ceil(n / maxLabels));
+    const indices: number[] = [];
+    for (let i = 0; i < n; i += step) {
+      indices.push(i);
+    }
+    // Luôn hiển thị bucket cuối nếu chưa có.
+    if (indices[indices.length - 1] !== n - 1) {
+      indices.push(n - 1);
+    }
+
+    return indices.map((i) => ({
+      index: i,
+      x: this.projectXIndex(i),
+      label: this.formatBucket(buckets[i]),
+    }));
+  });
+
+  protected readonly seriesPaths = computed(() =>
+    this.series().map((s) => ({
+      key: s.key,
+      color: s.color,
+      dashed: s.dashed === true,
+      points: this.buildSeriesPoints(s),
+      path: this.buildSeriesPath(s),
+    })),
+  );
+
+  protected readonly thresholdY = computed<number | null>(() => {
+    const v = this.thresholdValue();
+    if (v === null || v === undefined || !Number.isFinite(v)) return null;
+    return this.projectYValue(v);
+  });
+
+  protected readonly thresholdLabelText = computed(() => this.thresholdLabel());
+
+  protected readonly thresholdLabelY = computed<number | null>(() => {
+    const y = this.thresholdY();
+    if (y === null) return null;
+    return Math.max(12, y - 4);
+  });
+
+  // ============================================================
+  // HOVER — mỗi index tương ứng 1 bucket trên trục X
+  // ============================================================
+
+  protected readonly hoverValues = computed(() => {
+    const idx = this.hoveredIndex();
+    if (idx === null) return [];
+    const buckets = this.allBuckets();
+    if (idx < 0 || idx >= buckets.length) return [];
+    const bucket = buckets[idx];
+
+    return this.series().map((s) => {
+      const point = s.data.find((p) => p.bucket === bucket);
+      return {
+        key: s.key,
+        label: s.label,
+        color: s.color,
+        value: point?.value ?? null,
+      };
+    });
+  });
+
+  protected readonly hoverBucketLabel = computed(() => {
+    const idx = this.hoveredIndex();
+    if (idx === null) return '';
+    const buckets = this.allBuckets();
+    if (idx < 0 || idx >= buckets.length) return '';
+    return this.formatBucket(buckets[idx]);
+  });
+
+  // ============================================================
+  // HANDLERS
+  // ============================================================
+
+  protected onSvgMouseMove(event: MouseEvent): void {
+    const svg = event.currentTarget as SVGSVGElement | null;
+    if (!svg) return;
+
+    const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0) return;
+
+    // Chuyển toạ độ chuột → index bucket gần nhất.
+    const relativeX = ((event.clientX - rect.left) / rect.width) * this.viewBoxWidth;
+    const usableWidth = this.viewBoxWidth - this.paddingLeft - this.paddingRight;
+    const n = this.bucketCount();
+
+    if (n === 0) {
+      this.hoveredIndex.set(null);
+      return;
+    }
+
+    let idx: number;
+    if (n === 1) {
+      idx = 0;
+    } else {
+      const ratio = Math.max(0, Math.min(1, (relativeX - this.paddingLeft) / usableWidth));
+      idx = Math.round(ratio * (n - 1));
+    }
+
+    this.hoveredIndex.set(idx);
+    this.hoveredX.set(this.projectXIndex(idx));
+  }
+
+  protected onSvgMouseLeave(): void {
+    this.hoveredIndex.set(null);
+  }
+
+  protected onPointClick(seriesKey: string, point: LineChartPoint): void {
+    this.pointClick.emit({ bucket: point.bucket, value: point.value, seriesKey });
+  }
+
+  // ============================================================
+  // HELPERS
+  // ============================================================
+
+  private buildSeriesPoints(
+    series: LineChartSeries,
+  ): Array<{ x: number; y: number; bucket: string; value: number; key: string }> {
+    const bucketIndex = new Map<string, number>();
+    this.allBuckets().forEach((b, i) => bucketIndex.set(b, i));
+
+    return series.data
+      .filter((p) => Number.isFinite(p.value) && bucketIndex.has(p.bucket))
+      .map((p) => {
+        const i = bucketIndex.get(p.bucket)!;
+        return {
+          x: this.projectXIndex(i),
+          y: this.projectYValue(p.value),
+          bucket: p.bucket,
+          value: p.value,
+          key: series.key,
+        };
+      });
+  }
+
+  private buildSeriesPath(series: LineChartSeries): string {
+    const points = this.buildSeriesPoints(series);
+    if (points.length === 0) return '';
+    return points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ');
+  }
+
+  private projectYValue(value: number): number {
+    return projectY(value, this.yScale(), this.heightValue(), this.paddingTop, this.paddingBottom);
+  }
+
+  private projectXIndex(index: number): number {
+    return projectX(index, this.bucketCount(), this.viewBoxWidth, this.paddingLeft, this.paddingRight);
+  }
+
+  private formatBucket(bucket: string): string {
+    return formatBucketLabel(bucket, bucket, this.granularity());
+  }
+
+  private formatYValue(value: number): string {
+    const fmt = this.yFormat();
+    const decimals = fmt.decimals ?? 0;
+
+    switch (fmt.type) {
+      case 'integer':
+        return new Intl.NumberFormat('vi-VN').format(Math.round(value));
+      case 'compact':
+        return this.compactNumber(value);
+      case 'percent':
+        return `${(value * 100).toFixed(decimals)}%`;
+      case 'duration-ms':
+        if (value >= 1000) return `${(value / 1000).toFixed(1)}s`;
+        return `${Math.round(value)}ms`;
+    }
+  }
+
+  private compactNumber(value: number): string {
+    const abs = Math.abs(value);
+    if (abs < 1000) return String(Math.round(value));
+    if (abs < 1_000_000) return `${(value / 1000).toFixed(abs < 10_000 ? 1 : 0)}k`;
+    if (abs < 1_000_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
+    return `${(value / 1_000_000_000).toFixed(2)}B`;
+  }
+}
+</file>
+
+<file path="src/app/features/service/service-detail/component/metrics-range-picker/metrics-range-picker.component.html">
+<div class="range-picker" [class.range-picker--disabled]="disabled()">
+  <!-- ============================================================ -->
+  <!-- PRESET BUTTONS                                                -->
+  <!-- ============================================================ -->
+  <div class="range-picker__presets" role="group" aria-label="Khoảng thời gian">
+    @for (p of presets; track p) {
+      <button
+        type="button"
+        class="preset-btn"
+        [class.preset-btn--active]="preset() === p"
+        [disabled]="disabled()"
+        [attr.aria-pressed]="preset() === p"
+        (click)="onSelectPreset(p)">
+        {{ presetLabelKey(p) | translate }}
+      </button>
+    }
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- CUSTOM PANEL (dropdown)                                       -->
+  <!-- ============================================================ -->
+  @if (customPanelOpen()) {
+    <div class="range-picker__custom">
+      <div class="custom-field">
+        <label class="custom-field__label" for="metrics-from">
+          {{ 'service.metrics.custom.from' | translate }}
+        </label>
+        <input
+          id="metrics-from"
+          type="date"
+          class="custom-field__input"
+          [value]="customFromDate()"
+          (input)="onCustomFromChange($any($event.target).value)" />
+      </div>
+
+      <div class="custom-field">
+        <label class="custom-field__label" for="metrics-to">
+          {{ 'service.metrics.custom.to' | translate }}
+        </label>
+        <input
+          id="metrics-to"
+          type="date"
+          class="custom-field__input"
+          [value]="customToDate()"
+          (input)="onCustomToChange($any($event.target).value)" />
+      </div>
+
+      @if (customError(); as err) {
+        <div class="custom-error">{{ err }}</div>
+      }
+
+      <div class="custom-actions">
+        <button type="button" class="btn btn--ghost btn--sm" (click)="closeCustomPanel()">
+          {{ 'common.actions.cancel' | translate }}
+        </button>
+        <button type="button" class="btn btn--primary btn--sm" (click)="applyCustomRange()">
+          {{ 'common.actions.confirm' | translate }}
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- ============================================================ -->
+  <!-- META: range label + granularity + compare                     -->
+  <!-- ============================================================ -->
+  <div class="range-picker__meta">
+    <span class="range-label" [title]="rangeLabel()">{{ rangeLabel() }}</span>
+
+    <div class="granularity-group">
+      <span class="granularity-label">{{ 'service.metrics.granularity.label' | translate }}:</span>
+      <select
+        class="granularity-select"
+        [value]="granularity()"
+        [disabled]="disabled()"
+        (change)="onGranularityChange($any($event.target).value)">
+        <option value="auto">
+          {{ 'service.metrics.granularity.auto' | translate }}
+          @if (granularity() === 'auto' && resolvedGranularity()) {
+            <span>({{ granularityLabelKey() | translate }})</span>
+          }
+        </option>
+        <option value="hour">{{ 'service.metrics.granularity.hour' | translate }}</option>
+        <option value="day">{{ 'service.metrics.granularity.day' | translate }}</option>
+        <option value="week">{{ 'service.metrics.granularity.week' | translate }}</option>
+        <option value="month">{{ 'service.metrics.granularity.month' | translate }}</option>
+      </select>
+    </div>
+
+    <button
+      type="button"
+      class="compare-toggle"
+      [class.compare-toggle--active]="comparePrevious()"
+      [disabled]="disabled()"
+      [attr.aria-pressed]="comparePrevious()"
+      (click)="onCompareToggle()"
+      [title]="'service.metrics.compare.tooltip' | translate">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M3 3v18h18" />
+        <path d="M7 14l4-4 4 4 5-6" />
+      </svg>
+      <span>{{ 'service.metrics.compare.label' | translate }}</span>
+    </button>
+  </div>
+</div>
+</file>
+
+<file path="src/app/features/service/service-detail/component/metrics-range-picker/metrics-range-picker.component.scss">
+.range-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--bg-surface, #fff);
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: var(--radius-lg, 10px);
+  position: relative;
+
+  &--disabled {
+    opacity: 0.6;
+    pointer-events: none;
+  }
+}
+
+// ============================================================
+// Preset buttons
+// ============================================================
+.range-picker__presets {
+  display: inline-flex;
+  padding: 2px;
+  background: var(--color-gray-100, #f3f4f6);
+  border-radius: var(--radius-md, 8px);
+  gap: 2px;
+}
+
+.preset-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: var(--radius-sm, 6px);
+  background: transparent;
+  color: var(--color-gray-600, #4b5563);
+  font: inherit;
+  font-size: var(--text-sm, 12px);
+  font-weight: var(--weight-semibold, 600);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+
+  &:hover:not(:disabled):not(.preset-btn--active) {
+    background: rgba(255, 255, 255, 0.6);
+    color: var(--color-gray-900, #111827);
+  }
+
+  &--active {
+    background: var(--bg-surface, #fff);
+    color: var(--color-primary, #4f46e5);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary, #4f46e5);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+}
+
+// ============================================================
+// Custom panel
+// ============================================================
+.range-picker__custom {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 16px;
+  z-index: var(--z-dropdown, 100);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 280px;
+  padding: 14px;
+  background: var(--bg-surface, #fff);
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: var(--radius-lg, 10px);
+  box-shadow: var(--shadow-lg, 0 8px 28px rgba(15, 23, 42, 0.08));
+  animation: custom-panel-in 150ms ease-out;
+}
+
+@keyframes custom-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.custom-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.custom-field__label {
+  font-size: var(--text-xs, 11px);
+  font-weight: var(--weight-semibold, 600);
+  color: var(--color-gray-600, #4b5563);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.custom-field__input {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--color-gray-300, #d1d5db);
+  border-radius: var(--radius-md, 8px);
+  background: var(--bg-surface, #fff);
+  font: inherit;
+  font-size: var(--text-base, 13px);
+  color: var(--color-gray-900, #111827);
+  outline: none;
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+
+  &:focus {
+    border-color: var(--color-primary, #4f46e5);
+    box-shadow: var(--shadow-focus-soft, 0 0 0 3px rgba(79, 70, 229, 0.12));
+  }
+}
+
+.custom-error {
+  padding: 8px 10px;
+  background: var(--color-danger-soft, #fee2e2);
+  border: 1px solid var(--color-danger-border, #fecaca);
+  border-radius: var(--radius-sm, 6px);
+  color: var(--color-danger, #b91c1c);
+  font-size: var(--text-sm, 12px);
+  line-height: 1.5;
+}
+
+.custom-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+// ============================================================
+// Meta row
+// ============================================================
+.range-picker__meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.range-label {
+  font-size: var(--text-sm, 12px);
+  color: var(--color-gray-500, #6b7280);
+  font-family: var(--font-mono, monospace);
+  white-space: nowrap;
+}
+
+.granularity-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.granularity-label {
+  font-size: var(--text-xs, 11px);
+  color: var(--color-gray-500, #6b7280);
+  white-space: nowrap;
+}
+
+.granularity-select {
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--color-gray-300, #d1d5db);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--bg-surface, #fff);
+  font: inherit;
+  font-size: var(--text-sm, 12px);
+  color: var(--color-gray-700, #374151);
+  cursor: pointer;
+  outline: none;
+
+  &:focus {
+    border-color: var(--color-primary, #4f46e5);
+    box-shadow: var(--shadow-focus-soft, 0 0 0 3px rgba(79, 70, 229, 0.12));
+  }
+}
+
+.compare-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--color-gray-300, #d1d5db);
+  border-radius: var(--radius-md, 8px);
+  background: var(--bg-surface, #fff);
+  color: var(--color-gray-700, #374151);
+  font: inherit;
+  font-size: var(--text-sm, 12px);
+  font-weight: var(--weight-semibold, 600);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+
+  svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+  }
+
+  &:hover:not(:disabled):not(.compare-toggle--active) {
+    background: var(--color-gray-50, #f9fafb);
+    border-color: var(--color-gray-400, #9ca3af);
+  }
+
+  &--active {
+    background: var(--color-primary-soft, #eef2ff);
+    border-color: var(--color-primary-border, #c7d2fe);
+    color: var(--color-primary-dark, #4338ca);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary, #4f46e5);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+}
+
+// ============================================================
+// Buttons (local fallback — phòng khi chưa load global style)
+// ============================================================
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md, 8px);
+  font: inherit;
+  font-size: var(--text-sm, 12px);
+  font-weight: var(--weight-semibold, 600);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+
+  svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  &--sm {
+    height: 30px;
+    padding: 0 12px;
+  }
+
+  &--primary {
+    background: var(--color-primary, #4f46e5);
+    color: #fff;
+
+    &:hover:not(:disabled) {
+      background: var(--color-primary-dark, #4338ca);
+    }
+  }
+
+  &--ghost {
+    background: transparent;
+    color: var(--color-gray-600, #4b5563);
+
+    &:hover:not(:disabled) {
+      background: var(--color-gray-100, #f3f4f6);
+      color: var(--color-gray-900, #111827);
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary, #4f46e5);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+// ============================================================
+// Responsive
+// ============================================================
+@media (max-width: 768px) {
+  .range-picker {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .range-picker__presets {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+
+  .range-picker__meta {
+    margin-left: 0;
+    justify-content: space-between;
+  }
+
+  .range-picker__custom {
+    left: 0;
+    right: 0;
+    min-width: auto;
+  }
+}
+</file>
+
+<file path="src/app/features/service/service-detail/component/metrics-range-picker/metrics-range-picker.component.ts">
+import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { TranslatePipe } from '@ngx-translate/core';
+
+import {
+  MetricsGranularity,
+  MetricsGranularityInput,
+  MetricsPreset,
+  METRICS_PRESETS,
+} from '../../../models/metricsGranularity';
+import {
+  formatRangeLabel,
+  resolveRangeForPreset,
+  suggestGranularity,
+  validateCustomRange,
+} from '../../utils/metrics-range.util';
+
+export interface RangePickerValue {
+  readonly preset: MetricsPreset;
+  readonly from: string;
+  readonly to: string;
+  readonly granularity: MetricsGranularityInput;
+  readonly comparePrevious: boolean;
+}
+
+@Component({
+  selector: 'app-metrics-range-picker',
+  standalone: true,
+  imports: [CommonModule, FormsModule, TranslatePipe],
+  templateUrl: './metrics-range-picker.component.html',
+  styleUrl: './metrics-range-picker.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class MetricsRangePickerComponent {
+  // ============================================================
+  // INPUTS
+  // ============================================================
+
+  readonly preset = input.required<MetricsPreset>();
+  readonly from = input.required<string>();
+  readonly to = input.required<string>();
+  readonly granularity = input.required<MetricsGranularityInput>();
+  readonly comparePrevious = input<boolean>(false);
+  /** Granularity thực tế backend đã dùng — hiển thị khi user để 'auto'. */
+  readonly resolvedGranularity = input<MetricsGranularity | null>(null);
+  readonly disabled = input<boolean>(false);
+
+  // ============================================================
+  // OUTPUTS
+  // ============================================================
+
+  readonly presetChange = output<{
+    preset: MetricsPreset;
+    from: string;
+    to: string;
+  }>();
+
+  readonly customRangeChange = output<{ from: string; to: string }>();
+
+  readonly granularityChange = output<MetricsGranularityInput>();
+
+  readonly compareChange = output<boolean>();
+
+  // ============================================================
+  // LOCAL UI STATE
+  // ============================================================
+
+  protected readonly presets = METRICS_PRESETS;
+
+  protected readonly customPanelOpen = signal(false);
+
+  /** Input dạng `YYYY-MM-DD` cho `<input type="date">`. */
+  protected readonly customFromDate = signal<string>('');
+  protected readonly customToDate = signal<string>('');
+
+  protected readonly customError = signal<string | null>(null);
+
+  // ============================================================
+  // COMPUTED
+  // ============================================================
+
+  protected readonly rangeLabel = computed(() => {
+    const from = this.from();
+    const to = this.to();
+    if (!from || !to) return '';
+    return formatRangeLabel(from, to);
+  });
+
+  /**
+   * Nhãn hiển thị cho granularity badge.
+   * - Nếu user chọn 'auto' → hiển thị granularity thực tế backend đã dùng.
+   * - Nếu user chọn cụ thể → hiển thị lựa chọn của user.
+   */
+  protected readonly granularityLabelKey = computed(() => {
+    const userChoice = this.granularity();
+    if (userChoice !== 'auto') {
+      return `service.metrics.granularity.${userChoice}`;
+    }
+    const resolved = this.resolvedGranularity();
+    return resolved ? `service.metrics.granularity.${resolved}` : 'service.metrics.granularity.auto';
+  });
+
+  protected readonly suggestedGranularity = computed<MetricsGranularityInput>(() => {
+    const from = this.from();
+    const to = this.to();
+    if (!from || !to) return 'auto';
+    return suggestGranularity(from, to);
+  });
+
+  // ============================================================
+  // CONSTRUCTOR
+  // ============================================================
+
+  constructor() {
+    // Sync custom date inputs khi from/to thay đổi từ bên ngoài.
+    effect(() => {
+      const from = this.from();
+      const to = this.to();
+      this.customFromDate.set(toDateInputValue(from));
+      this.customToDate.set(toDateInputValue(to));
+    });
+  }
+
+  // ============================================================
+  // HANDLERS — PRESET
+  // ============================================================
+
+  protected onSelectPreset(preset: MetricsPreset): void {
+    if (this.disabled() || preset === this.preset()) {
+      // Nếu đang chọn preset khác mà click lại chính nó → không làm gì.
+      if (preset === 'custom') {
+        this.openCustomPanel();
+      }
+      return;
+    }
+
+    if (preset === 'custom') {
+      this.openCustomPanel();
+      return;
+    }
+
+    const range = resolveRangeForPreset(preset);
+    this.customPanelOpen.set(false);
+    this.customError.set(null);
+    this.presetChange.emit({ preset, from: range.from, to: range.to });
+  }
+
+  // ============================================================
+  // HANDLERS — CUSTOM
+  // ============================================================
+
+  protected openCustomPanel(): void {
+    if (this.disabled()) return;
+    this.customPanelOpen.set(true);
+  }
+
+  protected closeCustomPanel(): void {
+    this.customPanelOpen.set(false);
+    this.customError.set(null);
+  }
+
+  protected onCustomFromChange(value: string): void {
+    this.customFromDate.set(value);
+    this.customError.set(null);
+  }
+
+  protected onCustomToChange(value: string): void {
+    this.customToDate.set(value);
+    this.customError.set(null);
+  }
+
+  protected applyCustomRange(): void {
+    const fromDate = this.customFromDate();
+    const toDate = this.customToDate();
+
+    // Date input trả về `YYYY-MM-DD` → chuyển sang ISO instant.
+    const fromIso = toIsoInstant(fromDate, 'start');
+    const toIso = toIsoInstant(toDate, 'end');
+
+    const error = validateCustomRange(fromIso, toIso);
+    if (error) {
+      this.customError.set(error);
+      return;
+    }
+
+    this.customError.set(null);
+    this.customPanelOpen.set(false);
+    this.customRangeChange.emit({ from: fromIso, to: toIso });
+  }
+
+  // ============================================================
+  // HANDLERS — GRANULARITY
+  // ============================================================
+
+  protected onGranularityChange(value: string): void {
+    if (this.disabled()) return;
+    const normalized = value as MetricsGranularityInput;
+    if (normalized !== this.granularity()) {
+      this.granularityChange.emit(normalized);
+    }
+  }
+
+  // ============================================================
+  // HANDLERS — COMPARE
+  // ============================================================
+
+  protected onCompareToggle(): void {
+    if (this.disabled()) return;
+    this.compareChange.emit(!this.comparePrevious());
+  }
+
+  // ============================================================
+  // TEMPLATE HELPERS
+  // ============================================================
+
+  protected presetLabelKey(preset: MetricsPreset): string {
+    return `service.metrics.preset.${preset}`;
+  }
+
+  protected isCustomActive(): boolean {
+    return this.preset() === 'custom';
+  }
+}
+
+// ============================================================
+// PRIVATE HELPERS
+// ============================================================
+
+/**
+ * Chuyển ISO instant → giá trị cho `<input type="date">` (`YYYY-MM-DD`).
+ * Dùng UTC để khớp với backend (LocalDate.ofInstant(..., UTC)).
+ */
+function toDateInputValue(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return '';
+  const d = new Date(ms);
+  const yyyy = d.getUTCFullYear();
+  const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(d.getUTCDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+/**
+ * Chuyển `YYYY-MM-DD` thành ISO instant.
+ * - start: 00:00:00 UTC
+ * - end  : 23:59:59.999 UTC
+ */
+function toIsoInstant(dateValue: string, boundary: 'start' | 'end'): string {
+  if (!dateValue) return '';
+  const parts = dateValue.split('-');
+  if (parts.length !== 3) return '';
+  const y = Number(parts[0]);
+  const m = Number(parts[1]);
+  const d = Number(parts[2]);
+  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) {
+    return '';
+  }
+  const date =
+    boundary === 'start'
+      ? new Date(Date.UTC(y, m - 1, d, 0, 0, 0, 0))
+      : new Date(Date.UTC(y, m - 1, d, 23, 59, 59, 999));
+  return date.toISOString();
 }
 </file>
 
@@ -44259,23 +47179,16 @@ export class ServiceFailuresPanelComponent {
 
 <file path="src/app/features/service/service-detail/component/service-hero/service-hero.component.html">
 <header class="hero">
-  <div class="hero__top">
-    <a routerLink="/services" class="hero__back">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-        <path d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-      </svg>
-      <span>Services</span>
-    </a>
-  </div>
-
   <div class="hero__row">
     <div class="hero__title-row">
-      <h1 class="hero__title">{{ service().displayName }}</h1>
-      <span class="badge badge--{{ statusVariant() }}">{{ service().lifecycleStatus }}</span>
-      <span
-        class="dot dot--{{ connectionVariant() }}"
-        [attr.aria-label]="isOnline() ? 'Online' : 'Offline'"
-        [attr.title]="isOnline() ? 'Online' : 'Offline'"></span>
+      <div class="hero__title-group">
+        <span
+          class="dot dot--{{ connectionVariant() }}"
+          [attr.aria-label]="isOnline() ? 'Online' : 'Offline'"
+          [attr.title]="isOnline() ? 'Online' : 'Offline'"></span>
+        <h1 class="hero__title">{{ service().displayName }}</h1>
+        <span class="badge badge--{{ statusVariant() }}">{{ service().lifecycleStatus }}</span>
+      </div>
     </div>
 
     <div class="hero__actions">
@@ -44352,7 +47265,7 @@ export class ServiceFailuresPanelComponent {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 20px 24px;
+  padding: 28px 32px;
   background: #fff;
   border: 1px solid var(--color-gray-200, #e5e7eb);
   border-radius: 12px;
@@ -44408,12 +47321,32 @@ export class ServiceFailuresPanelComponent {
   width: 100%;
 }
 
+.hero__title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
 .hero__title {
   margin: 0;
   font-size: 22px;
   font-weight: 700;
   color: #111827;
   letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
 }
 
 .hero__actions {
@@ -44632,12 +47565,11 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { CommonModule } from '@angular/common';
 import { ServiceResponse } from '../../../models';
 import { DateRelativePipe } from '../../../../../share/pipes/date-relative.pipe';
-import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-service-hero',
   standalone: true,
-  imports: [CommonModule, RouterLink, DateRelativePipe],
+  imports: [CommonModule, DateRelativePipe],
   templateUrl: './service-hero.component.html',
   styleUrl: './service-hero.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -46977,6 +49909,639 @@ export class ServiceMetricsChartComponent {
 
   protected formatPct(value: number): string {
     return `${(value * 100).toFixed(2)}%`;
+  }
+}
+</file>
+
+<file path="src/app/features/service/service-detail/component/service-metrics-dashboard/service-metrics-dashboard.component.html">
+<section class="metrics-dashboard">
+  <!-- ============================================================ -->
+  <!-- RANGE PICKER                                                  -->
+  <!-- ============================================================ -->
+  <app-metrics-range-picker
+    [preset]="filter().preset"
+    [from]="filter().from"
+    [to]="filter().to"
+    [granularity]="filter().granularity"
+    [comparePrevious]="filter().comparePrevious"
+    [resolvedGranularity]="data()?.granularity ?? null"
+    [disabled]="loading()"
+    (presetChange)="onPresetChange($event)"
+    (customRangeChange)="onCustomRangeChange($event)"
+    (granularityChange)="onGranularityChange($event)"
+    (compareChange)="onCompareChange($event)" />
+
+  <!-- ============================================================ -->
+  <!-- ERROR STATE                                                   -->
+  <!-- ============================================================ -->
+  @if (status() === 'failed' && error(); as err) {
+    <div class="metrics-dashboard__error">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 8v5M12 16.5h.01" />
+      </svg>
+      <div class="metrics-dashboard__error-body">
+        <strong>{{ 'service.metrics.error.title' | translate }}</strong>
+        <p>{{ err.message }}</p>
+      </div>
+      <button type="button" class="btn btn--secondary btn--sm" (click)="onRetry()">
+        {{ 'common.actions.refresh' | translate }}
+      </button>
+    </div>
+  }
+
+  <!-- ============================================================ -->
+  <!-- LOADING STATE (lần đầu — chưa có data)                        -->
+  <!-- ============================================================ -->
+  @if (loading() && !data()) {
+    <div class="metrics-dashboard__loading">
+      <div class="spinner"></div>
+      <span>{{ 'service.metrics.loading' | translate }}</span>
+    </div>
+  }
+
+  <!-- ============================================================ -->
+  <!-- EMPTY STATE                                                   -->
+  <!-- ============================================================ -->
+  @if (!loading() && data() && !hasData()) {
+    <div class="metrics-dashboard__empty">
+      <div class="metrics-dashboard__empty-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path d="M3 3v18h18" />
+          <path d="M7 14l4-4 4 4 5-6" />
+        </svg>
+      </div>
+      <p class="metrics-dashboard__empty-title">
+        {{ 'service.metrics.empty.title' | translate }}
+      </p>
+      <p class="metrics-dashboard__empty-desc">
+        {{ 'service.metrics.empty.description' | translate }}
+      </p>
+    </div>
+  }
+
+  <!-- ============================================================ -->
+  <!-- KPI CARDS                                                     -->
+  <!-- ============================================================ -->
+  @if (hasData() && summary(); as s) {
+    <div class="kpi-grid">
+      <app-metrics-kpi-card
+        label="service.metrics.kpi.totalJobs"
+        [value]="s.totalJobs"
+        format="integer"
+        tone="primary"
+        [sparkline]="s.sparklineTotalJobs"
+        [deltaPct]="comparison()?.throughputDeltaPct ?? null"
+        [iconPath]="'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2'" />
+
+      <app-metrics-kpi-card
+        label="service.metrics.kpi.successRate"
+        [value]="s.avgSuccessRate"
+        format="percent"
+        tone="success"
+        [sparkline]="s.sparklineSuccessRate"
+        [deltaPct]="comparison()?.successRateDeltaPct ?? null"
+        [iconPath]="'M20 6L9 17l-5-5'" />
+
+      <app-metrics-kpi-card
+        label="service.metrics.kpi.failureCount"
+        [value]="s.failureCount"
+        format="integer"
+        tone="danger"
+        [iconPath]="'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z'" />
+
+      <app-metrics-kpi-card
+        label="service.metrics.kpi.p95Latency"
+        [value]="s.avgP95Ms"
+        format="duration-ms"
+        tone="warning"
+        [deltaPct]="comparison()?.p95DeltaPct ?? null"
+        [lowerIsBetter]="true"
+        [iconPath]="'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z'" />
+
+      <app-metrics-kpi-card
+        label="service.metrics.kpi.avgLatency"
+        [value]="s.avgMs"
+        format="duration-ms"
+        tone="neutral"
+        [lowerIsBetter]="true"
+        [iconPath]="'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z'" />
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- CHARTS                                                        -->
+    <!-- ============================================================ -->
+    <div class="charts-grid">
+      <!-- Throughput — full width -->
+      <div class="charts-grid__full">
+        <app-metrics-area-chart
+          title="service.metrics.chart.throughput"
+          [data]="throughputPoints()"
+          [granularity]="granularity()"
+          [height]="220"
+          [yFormat]="{ type: 'compact' }"
+          [lineColor]="CHART_COLORS.primary"
+          [fillColor]="CHART_COLORS.primarySoft" />
+      </div>
+
+      <!-- Success rate -->
+      <app-metrics-line-chart
+        title="service.metrics.chart.successRate"
+        [series]="successRateSeries()"
+        [granularity]="granularity()"
+        [height]="220"
+        [yFormat]="{ type: 'percent', decimals: 1 }"
+        [thresholdValue]="0.95"
+        thresholdLabel="95%"
+        [forceZeroBaseline]="false" />
+
+      <!-- Latency percentiles -->
+      @if (latencySeries().length > 0) {
+        <app-metrics-line-chart
+          title="service.metrics.chart.latency"
+          [series]="latencySeries()"
+          [granularity]="granularity()"
+          [height]="220"
+          [yFormat]="{ type: 'duration-ms' }"
+          [forceZeroBaseline]="true" />
+      }
+
+      <!-- Failure count -->
+      <div class="charts-grid__full">
+        <app-metrics-bar-chart
+          title="service.metrics.chart.failures"
+          [items]="failureItems()"
+          [previousItems]="previousFailureItems()"
+          [granularity]="granularity()"
+          [height]="200"
+          [yFormat]="{ type: 'compact' }"
+          [barColor]="CHART_COLORS.danger"
+          [previousBarColor]="CHART_COLORS.dangerSoft"
+          (barClick)="onFailureBarClick($event)" />
+      </div>
+    </div>
+  }
+</section>
+</file>
+
+<file path="src/app/features/service/service-detail/component/service-metrics-dashboard/service-metrics-dashboard.component.scss">
+:host {
+  display: block;
+}
+
+.metrics-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+// ============================================================
+// KPI GRID
+// ============================================================
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+
+  @media (max-width: 1200px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  @media (max-width: 768px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (max-width: 480px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+// ============================================================
+// CHARTS GRID
+// ============================================================
+.charts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+
+  @media (max-width: 1024px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.charts-grid__full {
+  grid-column: 1 / -1;
+}
+
+// ============================================================
+// STATES
+// ============================================================
+.metrics-dashboard__loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 60px 20px;
+  color: var(--color-gray-500, #6b7280);
+  font-size: var(--text-base, 13px);
+  background: var(--bg-surface, #fff);
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: var(--radius-lg, 10px);
+}
+
+.spinner {
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--color-gray-200, #e5e7eb);
+  border-top-color: var(--color-primary, #4f46e5);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.metrics-dashboard__error {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  background: #fef2f2;
+  border: 1px solid var(--color-danger-border, #fecaca);
+  border-radius: var(--radius-lg, 10px);
+  color: var(--color-danger, #b91c1c);
+  font-size: var(--text-base, 13px);
+
+  svg {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+  }
+}
+
+.metrics-dashboard__error-body {
+  flex: 1;
+  min-width: 0;
+
+  strong {
+    display: block;
+    font-size: var(--text-base, 13px);
+  }
+
+  p {
+    margin: 2px 0 0;
+    font-size: var(--text-sm, 12px);
+    color: #991b1b;
+  }
+}
+
+.metrics-dashboard__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 60px 20px;
+  text-align: center;
+  background: var(--bg-surface, #fff);
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: var(--radius-lg, 10px);
+}
+
+.metrics-dashboard__empty-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-lg, 10px);
+  background: var(--color-primary-soft, #eef2ff);
+  color: var(--color-primary, #4f46e5);
+  margin-bottom: 4px;
+
+  svg {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+.metrics-dashboard__empty-title {
+  margin: 0;
+  font-size: var(--text-lg, 15px);
+  font-weight: var(--weight-semibold, 600);
+  color: var(--color-gray-800, #1f2937);
+}
+
+.metrics-dashboard__empty-desc {
+  margin: 0;
+  font-size: var(--text-base, 13px);
+  color: var(--color-gray-500, #6b7280);
+  max-width: 400px;
+}
+
+// ============================================================
+// Button fallback
+// ============================================================
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md, 8px);
+  font: inherit;
+  font-size: var(--text-sm, 12px);
+  font-weight: var(--weight-semibold, 600);
+  cursor: pointer;
+  white-space: nowrap;
+
+  &--secondary {
+    background: #fff;
+    color: var(--color-gray-700, #374151);
+    border-color: var(--color-gray-300, #d1d5db);
+
+    &:hover {
+      background: var(--color-gray-50, #f9fafb);
+    }
+  }
+
+  &--sm {
+    height: 30px;
+    padding: 0 12px;
+  }
+}
+</file>
+
+<file path="src/app/features/service/service-detail/component/service-metrics-dashboard/service-metrics-dashboard.component.ts">
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { TranslatePipe } from '@ngx-translate/core';
+
+import { Store } from '@ngrx/store';
+
+import { MetricsGranularity, MetricsGranularityInput, MetricsPreset } from '../../../models/metricsGranularity';
+import { ServiceMetricsRangeResponse } from '../../../models/serviceMetricsRangeResponse';
+import { ServiceMetricsResponse } from '../../../models/serviceMetricsResponse';
+import { MetricsRangePickerComponent } from '../metrics-range-picker/metrics-range-picker.component';
+import { MetricsKpiCardComponent } from '../metrics-kpi-card/metrics-kpi-card.component';
+import { MetricsLineChartComponent } from '../metrics-line-chart/metrics-line-chart.component';
+import { MetricsBarChartComponent } from '../metrics-bar-chart/metrics-bar-chart.component';
+import { MetricsAreaChartComponent } from '../metrics-area-chart/metrics-area-chart.component';
+import { BarChartItem } from '../metrics-bar-chart/metrics-bar-chart.component';
+import { AreaChartPoint } from '../metrics-area-chart/metrics-area-chart.component';
+import { LineChartSeries } from '../metrics-line-chart/metrics-line-chart.component';
+import { CHART_PALETTE, PERCENTILE_COLORS } from '../../utils/chart-color.util';
+import { ServiceDetailActions } from '../../store/service-detail.action';
+import { ServiceDetailState } from '../../types/service-detail.state';
+
+interface MetricsRangeSlice {
+  filter: {
+    preset: MetricsPreset;
+    from: string;
+    to: string;
+    granularity: MetricsGranularityInput;
+    comparePrevious: boolean;
+  };
+  status: 'idle' | 'loading' | 'succeeded' | 'failed';
+  data: ServiceMetricsRangeResponse | null;
+  error: { code: string; message: string } | null;
+}
+
+@Component({
+  selector: 'app-service-metrics-dashboard',
+  standalone: true,
+  imports: [
+    CommonModule,
+    TranslatePipe,
+    MetricsRangePickerComponent,
+    MetricsKpiCardComponent,
+    MetricsLineChartComponent,
+    MetricsBarChartComponent,
+    MetricsAreaChartComponent,
+  ],
+  templateUrl: './service-metrics-dashboard.component.html',
+  styleUrl: './service-metrics-dashboard.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ServiceMetricsDashboardComponent {
+  private readonly store = inject(Store<{ serviceDetail: ServiceDetailState }>);
+
+  // ============================================================
+  // INPUTS
+  // ============================================================
+
+  /** Slice metricsRange từ service detail state. */
+  readonly metricsRange = input.required<MetricsRangeSlice>();
+
+  // ============================================================
+  // OUTPUTS
+  // ============================================================
+
+  /** Emit khi user click 1 bar failure → parent mở drilldown panel. */
+  readonly failureBucketClick = output<{ bucket: string; value: number }>();
+
+  protected readonly CHART_COLORS = {
+    primary: CHART_PALETTE.primary,
+    primarySoft: CHART_PALETTE.primarySoft,
+    success: CHART_PALETTE.success,
+    danger: CHART_PALETTE.danger,
+    dangerSoft: CHART_PALETTE.dangerSoft,
+    warning: CHART_PALETTE.warning,
+  } as const;
+
+  // ============================================================
+  // COMPUTED
+  // ============================================================
+
+  protected readonly filter = computed(() => this.metricsRange().filter);
+  protected readonly status = computed(() => this.metricsRange().status);
+  protected readonly data = computed(() => this.metricsRange().data);
+  protected readonly error = computed(() => this.metricsRange().error);
+
+  protected readonly loading = computed(() => this.status() === 'loading');
+  protected readonly hasData = computed(() => {
+    const d = this.data();
+    return !!d && d.items.length > 0;
+  });
+
+  protected readonly granularity = computed<MetricsGranularity>(() => {
+    const d = this.data();
+    return d ? d.granularity : 'day';
+  });
+
+  protected readonly showPrevious = computed(
+    () => this.filter().comparePrevious && (this.data()?.previousItems?.length ?? 0) > 0,
+  );
+
+  // ============================================================
+  // KPI CARDS
+  // ============================================================
+
+  protected readonly summary = computed(() => {
+    const d = this.data();
+    return d ? d.summary : null;
+  });
+
+  protected readonly comparison = computed(() => {
+    const d = this.data();
+    return d ? d.comparison : null;
+  });
+
+  // ============================================================
+  // CHART DATA — THROUGHPUT (area)
+  // ============================================================
+
+  protected readonly throughputPoints = computed<readonly AreaChartPoint[]>(() => {
+    const d = this.data();
+    if (!d) return [];
+    return d.items.map((item) => ({
+      bucket: this.bucketOf(item),
+      value: item.totalJobs,
+    }));
+  });
+
+  // ============================================================
+  // CHART DATA — SUCCESS RATE (line)
+  // ============================================================
+
+  protected readonly successRateSeries = computed<readonly LineChartSeries[]>(() => {
+    const d = this.data();
+    if (!d) return [];
+
+    const currentData = d.items.map((item) => ({
+      bucket: this.bucketOf(item),
+      value: item.successRate,
+    }));
+
+    const series: LineChartSeries[] = [
+      {
+        key: 'current',
+        label: 'Hiện tại',
+        color: CHART_PALETTE.success,
+        data: currentData,
+      },
+    ];
+
+    if (this.showPrevious()) {
+      series.push({
+        key: 'previous',
+        label: 'Kỳ trước',
+        color: CHART_PALETTE.axis,
+        dashed: true,
+        data: d.previousItems.map((item) => ({
+          bucket: this.bucketOf(item),
+          value: item.successRate,
+        })),
+      });
+    }
+
+    return series;
+  });
+
+  // ============================================================
+  // CHART DATA — LATENCY PERCENTILES (line)
+  // ============================================================
+
+  protected readonly latencySeries = computed<readonly LineChartSeries[]>(() => {
+    const d = this.data();
+    if (!d) return [];
+
+    const buildSeries = (
+      key: 'p50' | 'p95' | 'p99',
+      color: string,
+      selector: (item: ServiceMetricsResponse) => number | null,
+    ): LineChartSeries => ({
+      key,
+      label: key.toUpperCase(),
+      color,
+      data: d.items
+        .map((item) => ({ bucket: this.bucketOf(item), value: selector(item) }))
+        .filter((p): p is { bucket: string; value: number } => p.value !== null),
+    });
+
+    return [
+      buildSeries('p50', PERCENTILE_COLORS.p50, (i) => i.p50Ms),
+      buildSeries('p95', PERCENTILE_COLORS.p95, (i) => i.p95Ms),
+      buildSeries('p99', PERCENTILE_COLORS.p99, (i) => i.p99Ms),
+    ].filter((s) => s.data.length > 0);
+  });
+
+  // ============================================================
+  // CHART DATA — FAILURE (bar)
+  // ============================================================
+
+  protected readonly failureItems = computed<readonly BarChartItem[]>(() => {
+    const d = this.data();
+    if (!d) return [];
+    return d.items.map((item) => ({
+      bucket: this.bucketOf(item),
+      value: item.failureCount,
+    }));
+  });
+
+  protected readonly previousFailureItems = computed<readonly BarChartItem[]>(() => {
+    const d = this.data();
+    if (!d || !this.showPrevious()) return [];
+    return d.previousItems.map((item) => ({
+      bucket: this.bucketOf(item),
+      value: item.failureCount,
+    }));
+  });
+
+  // ============================================================
+  // HANDLERS
+  // ============================================================
+
+  protected onPresetChange(payload: { preset: MetricsPreset; from: string; to: string }): void {
+    this.store.dispatch(ServiceDetailActions.setMetricsRangePreset(payload));
+  }
+
+  protected onCustomRangeChange(payload: { from: string; to: string }): void {
+    this.store.dispatch(ServiceDetailActions.setMetricsRangeCustom(payload));
+  }
+
+  protected onGranularityChange(granularity: MetricsGranularityInput): void {
+    this.store.dispatch(ServiceDetailActions.setMetricsGranularity({ granularity }));
+  }
+
+  protected onCompareChange(comparePrevious: boolean): void {
+    this.store.dispatch(ServiceDetailActions.toggleMetricsCompare({ comparePrevious }));
+  }
+
+  protected onFailureBarClick(item: BarChartItem): void {
+    this.failureBucketClick.emit({ bucket: item.bucket, value: item.value });
+  }
+
+  protected onRetry(): void {
+    const data = this.data();
+    if (!data) return;
+    // Dispatch load lại — serviceId lấy từ filter hiện tại thông qua effect.
+    // Cách đơn giản nhất: dispatch lại chính range hiện tại.
+    this.store.dispatch(
+      ServiceDetailActions.setMetricsRangeCustom({
+        from: data.from,
+        to: data.to,
+      }),
+    );
+  }
+
+  // ============================================================
+  // PRIVATE HELPERS
+  // ============================================================
+
+  /**
+   * Chọn key cho trục X:
+   * - granularity=hour → dùng `bucket` (ISO instant) để phân biệt các giờ trong cùng ngày.
+   * - granularity khác → dùng `date` (ISO date, đủ để phân biệt).
+   */
+  private bucketOf(item: ServiceMetricsResponse): string {
+    if (this.granularity() === 'hour' && item.bucket) {
+      return item.bucket;
+    }
+    return item.date;
   }
 }
 </file>
@@ -49851,7 +53416,12 @@ export class WorkerLiveDetailPanelComponent {
               [workers]="liveWorkers()"
               (hoverTopic)="onHoverLiveTopic($event)" />
 
-            <!-- 24h summary -->
+            <!-- Metrics dashboard -->
+            <app-service-metrics-dashboard
+              [metricsRange]="metricsRange()"
+              (failureBucketClick)="onFailureBucketClick($event)" />
+
+            <!-- 24h summary (legacy — sẽ xoá ở sprint sau) -->
             <app-service-summary-24h [summary]="liveStats()?.summary24h ?? null" />
 
             <!-- Existing components -->
@@ -50619,6 +54189,7 @@ import { ServiceLiveMonitorComponent } from './service-live-monitor/service-live
 import { ServiceTopicSummaryComponent } from './service-topic-summary/service-topic-summary.component';
 import { ServiceSummary24hComponent } from './service-summary-24h/service-summary-24h.component';
 import { LiveLayoutMode } from '../utils/layout.util';
+import { ServiceMetricsDashboardComponent } from './service-metrics-dashboard/service-metrics-dashboard.component';
 
 @Component({
   selector: 'app-service-detail',
@@ -50639,6 +54210,7 @@ import { LiveLayoutMode } from '../utils/layout.util';
     ServiceLiveMonitorComponent,
     ServiceTopicSummaryComponent,
     ServiceSummary24hComponent,
+    ServiceMetricsDashboardComponent,
   ],
   templateUrl: './service-detail.component.html',
   styleUrl: './service-detail.component.scss',
@@ -50674,7 +54246,21 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
   protected readonly selectedLiveWorkerId = computed(() => this.state()?.liveStats?.selectedWorkerId ?? null);
   protected readonly liveLayoutOverride = computed(() => this.state()?.liveStats?.layoutOverride ?? null);
   protected readonly highlightedLiveTopic = computed(() => this.state()?.liveStats?.highlightedTopic ?? null);
-
+  protected readonly metricsRange = computed(
+    () =>
+      this.state()?.metricsRange ?? {
+        filter: {
+          preset: '7d' as const,
+          from: '',
+          to: '',
+          granularity: 'auto' as const,
+          comparePrevious: false,
+        },
+        status: 'idle' as const,
+        data: null,
+        error: null,
+      },
+  );
   /**
    * Merge workers từ WS store (realtime) và live-stats (polling snapshot).
    * WS là source of truth khi đã có data.
@@ -51027,6 +54613,11 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
     this.store.dispatch(ServiceDetailActions.setActiveTab({ tab }));
   }
 
+  protected onFailureBucketClick(payload: { bucket: string; value: number }): void {
+    // Phase 3: mở side panel list job failed thuộc bucket này.
+    // Tạm thời no-op để không gây nhầm lẫn.
+  }
+
   protected onViewJobs(): void {
     void this.router.navigate(['/tasks'], { queryParams: { lockedByServiceId: this.serviceId } });
   }
@@ -51230,6 +54821,9 @@ import {
   ServiceMetricsResponse,
   ServiceProcessPermissionResponse,
   ServiceLiveStatsResponse,
+  MetricsPreset,
+  MetricsGranularityInput,
+  ServiceMetricsRangeResponse,
 } from '../../models';
 
 export type ServiceDetailTab = 'operations' | 'topic-permissions' | 'process-permissions' | 'audit-log';
@@ -51353,6 +54947,28 @@ export const ServiceDetailActions = createActionGroup({
     'Unregister Service': props<{ id: string; reason: string; confirmId: string }>(),
     'Unregister Service Success': props<{ id: string }>(),
     'Unregister Service Failure': props<{ error: ApplicationError }>(),
+    // ======================================================================
+    // Service metrics — Range query (Phase 2)
+    // ======================================================================
+    'Set Metrics Range Preset': props<{
+      preset: MetricsPreset;
+      from: string;
+      to: string;
+    }>(),
+    'Set Metrics Range Custom': props<{
+      from: string;
+      to: string;
+    }>(),
+    'Set Metrics Granularity': props<{
+      granularity: MetricsGranularityInput;
+    }>(),
+    'Toggle Metrics Compare': props<{ comparePrevious: boolean }>(),
+
+    'Load Service Metrics Range': props<{ serviceId: string }>(),
+    'Load Service Metrics Range Success': props<{
+      response: ServiceMetricsRangeResponse;
+    }>(),
+    'Load Service Metrics Range Failure': props<{ error: ApplicationError }>(),
     Reset: emptyProps(),
   },
 });
@@ -51865,6 +55481,107 @@ export class ServiceDetailEffects {
       ),
     { dispatch: false },
   );
+
+  // ==========================================================================
+  // Service metrics — Range query (Phase 2)
+  // ==========================================================================
+
+  /**
+   * Trigger load khi user đổi preset, custom range, granularity, hoặc toggle compare.
+   * Dùng `withLatestFrom` để lấy filter mới nhất từ state sau khi reducer đã apply.
+   *
+   * Lưu ý: reducer của `setMetricsRangePreset`/`setMetricsRangeCustom`/... chỉ
+   * cập nhật filter, KHÔNG đổi status. Effect này chịu trách nhiệm dispatch
+   * `loadServiceMetricsRange` để bắt đầu chu kỳ load.
+   */
+  readonly reloadMetricsRangeOnFilterChange$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(
+        ServiceDetailActions.setMetricsRangePreset,
+        ServiceDetailActions.setMetricsRangeCustom,
+        ServiceDetailActions.setMetricsGranularity,
+        ServiceDetailActions.toggleMetricsCompare,
+      ),
+      withLatestFrom(this.store.select(selectServiceDetailState)),
+      filter(([, state]) => !!state?.detail?.service?.id),
+      map(([, state]) =>
+        ServiceDetailActions.loadServiceMetricsRange({
+          serviceId: state.detail!.service!.id,
+        }),
+      ),
+    ),
+  );
+
+  /**
+   * Gọi API range query. `serviceId` được truyền vào action, còn `from/to/granularity`
+   * được lấy từ state — đảm bảo dùng filter mới nhất sau khi reducer apply.
+   */
+  readonly loadServiceMetricsRange$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ServiceDetailActions.loadServiceMetricsRange),
+      withLatestFrom(this.store.select(selectServiceDetailState)),
+      switchMap(([{ serviceId }, state]) => {
+        const filter = state.metricsRange.filter;
+
+        if (!filter.from || !filter.to) {
+          return of(
+            ServiceDetailActions.loadServiceMetricsRangeFailure({
+              error: {
+                code: 'METRICS_RANGE_MISSING',
+                message: 'Khoảng thời gian chưa được xác định.',
+              },
+            }),
+          );
+        }
+
+        return this.integrationService
+          .integrationGetServiceMetricsRange(this.env.current(), serviceId, {
+            from: filter.from,
+            to: filter.to,
+            granularity: filter.granularity,
+            comparePrevious: filter.comparePrevious,
+          })
+          .pipe(
+            map((res) => {
+              if (!res.data) {
+                return ServiceDetailActions.loadServiceMetricsRangeFailure({
+                  error: {
+                    code: 'EMPTY_METRICS_RANGE',
+                    message: 'Backend trả về dữ liệu metrics rỗng.',
+                  },
+                });
+              }
+              return ServiceDetailActions.loadServiceMetricsRangeSuccess({
+                response: res.data,
+              });
+            }),
+            catchError((error) =>
+              of(
+                ServiceDetailActions.loadServiceMetricsRangeFailure({
+                  error: normalizeApiError(error),
+                }),
+              ),
+            ),
+          );
+      }),
+    ),
+  );
+
+  /**
+   * Tự động load metrics range lần đầu khi detail load xong.
+   * Reducer của `loadServiceMetricsRange` sẽ tự resolve from/to từ preset mặc định (7d).
+   */
+  readonly autoLoadMetricsRangeOnDetail$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ServiceDetailActions.loadDetailSuccess),
+      filter(({ response }) => !!response.service?.id),
+      map(({ response }) =>
+        ServiceDetailActions.loadServiceMetricsRange({
+          serviceId: response.service.id,
+        }),
+      ),
+    ),
+  );
 }
 </file>
 
@@ -51873,6 +55590,7 @@ import { createFeatureSelector } from '@ngrx/store';
 import { createReducer, on } from '@ngrx/store';
 import { ServiceDetailState, initialServiceDetailState } from '../types/service-detail.state';
 import { ServiceDetailActions } from './service-detail.action';
+import { resolveRangeForPreset } from '../utils/metrics-range.util';
 
 export const serviceDetailReducer = createReducer(
   initialServiceDetailState,
@@ -52268,9 +55986,148 @@ export const serviceDetailReducer = createReducer(
     liveStats: { ...state.liveStats, highlightedTopic: topicName },
   })),
   on(ServiceDetailActions.reset, () => ({ ...initialServiceDetailState })),
+  // ==========================================================================
+  // Service metrics — Range query (Phase 2)
+  // ==========================================================================
+  on(ServiceDetailActions.setMetricsRangePreset, (state, { preset, from, to }): ServiceDetailState => ({
+    ...state,
+    metricsRange: {
+      ...state.metricsRange,
+      filter: {
+        ...state.metricsRange.filter,
+        preset,
+        from,
+        to,
+      },
+    },
+  })),
+
+  on(ServiceDetailActions.setMetricsRangeCustom, (state, { from, to }): ServiceDetailState => ({
+    ...state,
+    metricsRange: {
+      ...state.metricsRange,
+      filter: {
+        ...state.metricsRange.filter,
+        preset: 'custom',
+        from,
+        to,
+      },
+    },
+  })),
+
+  on(ServiceDetailActions.setMetricsGranularity, (state, { granularity }): ServiceDetailState => ({
+    ...state,
+    metricsRange: {
+      ...state.metricsRange,
+      filter: {
+        ...state.metricsRange.filter,
+        granularity,
+      },
+    },
+  })),
+
+  on(ServiceDetailActions.toggleMetricsCompare, (state, { comparePrevious }): ServiceDetailState => ({
+    ...state,
+    metricsRange: {
+      ...state.metricsRange,
+      filter: {
+        ...state.metricsRange.filter,
+        comparePrevious,
+      },
+    },
+  })),
+
+  on(ServiceDetailActions.loadServiceMetricsRange, (state): ServiceDetailState => {
+    // Nếu filter chưa có from/to (khởi tạo lần đầu) → fill từ preset.
+    const filter = state.metricsRange.filter;
+    const needsResolve = !filter.from || !filter.to;
+    const resolved = needsResolve ? resolveRangeForPreset(filter.preset) : { from: filter.from, to: filter.to };
+
+    return {
+      ...state,
+      metricsRange: {
+        ...state.metricsRange,
+        filter: {
+          ...filter,
+          from: resolved.from,
+          to: resolved.to,
+        },
+        status: 'loading',
+        error: null,
+      },
+    };
+  }),
+
+  on(ServiceDetailActions.loadServiceMetricsRangeSuccess, (state, { response }): ServiceDetailState => ({
+    ...state,
+    metricsRange: {
+      ...state.metricsRange,
+      status: 'succeeded',
+      data: response,
+      error: null,
+    },
+  })),
+
+  on(ServiceDetailActions.loadServiceMetricsRangeFailure, (state, { error }): ServiceDetailState => ({
+    ...state,
+    metricsRange: {
+      ...state.metricsRange,
+      status: 'failed',
+      error,
+    },
+  })),
 );
 
 export const selectServiceDetailState = createFeatureSelector<ServiceDetailState>('serviceDetail');
+</file>
+
+<file path="src/app/features/service/service-detail/types/metrics-range.interface.ts">
+import { ApplicationError } from '../../../../core/http/http-error.util';
+import { OperationStatus } from '../../../../share/state/operation-status';
+import { MetricsGranularityInput, MetricsPreset } from '../../models/metricsGranularity';
+import { ServiceMetricsRangeResponse } from '../../models/serviceMetricsRangeResponse';
+
+/**
+ * Filter cho range query metrics.
+ *
+ * - `from` / `to` là ISO instant. Khi user chọn preset (7d, 30d...), FE tự tính
+ *   from/to và cập nhật lại vào filter để có single source of truth.
+ * - `granularity = 'auto'` → BE tự chọn theo độ dài range.
+ * - `comparePrevious = true` → BE trả thêm previousItems + delta.
+ */
+export interface MetricsRangeFilter {
+  readonly preset: MetricsPreset;
+  readonly from: string;
+  readonly to: string;
+  readonly granularity: MetricsGranularityInput;
+  readonly comparePrevious: boolean;
+}
+
+export interface MetricsRangeState {
+  readonly filter: MetricsRangeFilter;
+  readonly status: OperationStatus;
+  readonly data: ServiceMetricsRangeResponse | null;
+  readonly error: ApplicationError | null;
+}
+
+/**
+ * Range mặc định: 7 ngày gần nhất, granularity auto, không so sánh.
+ * `from`/`to` để rỗng — sẽ được `resolveRange` fill khi component khởi tạo.
+ */
+export const initialMetricsRangeFilter: MetricsRangeFilter = {
+  preset: '7d',
+  from: '',
+  to: '',
+  granularity: 'auto',
+  comparePrevious: false,
+};
+
+export const initialMetricsRangeState: MetricsRangeState = {
+  filter: initialMetricsRangeFilter,
+  status: 'idle',
+  data: null,
+  error: null,
+};
 </file>
 
 <file path="src/app/features/service/service-detail/types/service-detail.interface.ts">
@@ -52294,6 +56151,7 @@ import {
   ServiceLiveStatsResponse,
 } from '../../models';
 import { ServiceDetailTab } from '../store/service-detail.action';
+import { initialMetricsRangeState, MetricsRangeState } from './metrics-range.interface';
 
 // ============================================================================
 // Sub-slice — Grouped topic permissions (split view + bulk grant)
@@ -52393,6 +56251,7 @@ export interface ServiceDetailState {
   metrics: ServiceMetricsState;
   processPermissions: ProcessPermissionsState;
   liveStats: LiveStatsState;
+  metricsRange: MetricsRangeState;
 }
 
 export const initialServiceDetailState: ServiceDetailState = {
@@ -52418,7 +56277,188 @@ export const initialServiceDetailState: ServiceDetailState = {
   metrics: { status: 'idle', items: [], error: null },
   processPermissions: { status: 'idle', items: [], error: null },
   liveStats: initialLiveStatsState,
+  metricsRange: initialMetricsRangeState,
 };
+</file>
+
+<file path="src/app/features/service/service-detail/utils/chart-color.util.ts">
+/**
+ * Palette cho chart metrics. Chỉ dùng trong context data-visualization
+ * (ngoại lệ DESIGN_SYSTEM.md section 17) — không áp dụng cho UI thường.
+ */
+
+export const CHART_PALETTE = {
+  /** Màu chính (throughput, line chính) — indigo. */
+  primary: '#4f46e5',
+  /** Màu area fill dưới đường chính. */
+  primarySoft: 'rgba(79, 70, 229, 0.12)',
+
+  /** Success — xanh lá. */
+  success: '#059669',
+  successSoft: 'rgba(5, 150, 105, 0.12)',
+
+  /** Failure — đỏ. */
+  danger: '#dc2626',
+  dangerSoft: 'rgba(220, 38, 38, 0.12)',
+
+  /** Warning — vàng cam. */
+  warning: '#d97706',
+  warningSoft: 'rgba(217, 119, 6, 0.12)',
+
+  /** Neutral line (grid, baseline). */
+  grid: '#e5e7eb',
+  axis: '#9ca3af',
+  text: '#6b7280',
+} as const;
+
+/**
+ * Màu cho percentile lines theo thứ tự p50 < p95 < p99.
+ * p50 xanh, p95 vàng, p99 đỏ — đọc theo mức độ "nghiêm trọng".
+ */
+export const PERCENTILE_COLORS = {
+  p50: CHART_PALETTE.success,
+  p95: CHART_PALETTE.warning,
+  p99: CHART_PALETTE.danger,
+} as const;
+
+/**
+ * Palette cho nhiều series (dùng khi breakdown theo topic).
+ * 8 màu đủ phân biệt, đồng bộ hue với palette của service-topology.
+ */
+export const SERIES_PALETTE: readonly string[] = [
+  '#4f46e5', // indigo
+  '#0891b2', // cyan
+  '#059669', // emerald
+  '#d97706', // amber
+  '#dc2626', // red
+  '#7c3aed', // violet
+  '#db2777', // pink
+  '#65a30d', // lime
+];
+
+export function seriesColor(index: number): string {
+  if (index < 0) return SERIES_PALETTE[0];
+  return SERIES_PALETTE[index % SERIES_PALETTE.length];
+}
+</file>
+
+<file path="src/app/features/service/service-detail/utils/chart-scale.util.ts">
+/**
+ * Kết quả scale cho trục Y của chart.
+ * - min/max đã được "nice" (làm tròn lên mốc chia đẹp).
+ * - ticks là các mốc chia đều từ min đến max.
+ */
+export interface NiceScale {
+  readonly min: number;
+  readonly max: number;
+  readonly ticks: readonly number[];
+}
+
+/**
+ * Sinh scale "nice" cho trục Y.
+ *
+ * Ví dụ:
+ *   niceScale(0, 12847, 4) → { min: 0, max: 15000, ticks: [0, 5000, 10000, 15000] }
+ *   niceScale(0, 0.992, 4) → { min: 0, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1] }
+ *
+ * - Nếu min === max → mở rộng quanh giá trị đó để tránh chia cho 0.
+ * - Nếu min < 0 → giữ nguyên dấu (dùng cho chart có baseline 0).
+ */
+export function niceScale(minValue: number, maxValue: number, tickCount = 4): NiceScale {
+  let min = Number.isFinite(minValue) ? minValue : 0;
+  let max = Number.isFinite(maxValue) ? maxValue : 0;
+
+  if (min === max) {
+    if (max === 0) {
+      return { min: 0, max: 1, ticks: buildTicks(0, 1, tickCount) };
+    }
+    const padding = Math.abs(max) * 0.1;
+    min = max - padding;
+    max = max + padding;
+  }
+
+  if (min > max) {
+    [min, max] = [max, min];
+  }
+
+  const range = niceNum(max - min, false);
+  const step = niceNum(range / Math.max(1, tickCount - 1), true);
+  const niceMin = Math.floor(min / step) * step;
+  const niceMax = Math.ceil(max / step) * step;
+
+  return {
+    min: niceMin,
+    max: niceMax,
+    ticks: buildTicks(niceMin, niceMax, tickCount),
+  };
+}
+
+/**
+ * Map giá trị thô sang tọa độ Y trong viewport.
+ * Viewport dùng hệ tọa độ SVG (y tăng xuống dưới), nên giá trị max → y = topPad,
+ * giá trị min → y = height - bottomPad.
+ */
+export function projectY(value: number, scale: NiceScale, height: number, topPad = 0, bottomPad = 0): number {
+  const usable = height - topPad - bottomPad;
+  if (usable <= 0) return topPad;
+
+  const span = scale.max - scale.min;
+  if (span <= 0) return topPad + usable;
+
+  const ratio = (value - scale.min) / span;
+  const clamped = Math.max(0, Math.min(1, ratio));
+  return topPad + (1 - clamped) * usable;
+}
+
+/**
+ * Map index của điểm dữ liệu sang tọa độ X trong viewport.
+ * Nếu chỉ có 1 điểm → đặt ở giữa.
+ */
+export function projectX(index: number, total: number, width: number, leftPad = 0, rightPad = 0): number {
+  const usable = width - leftPad - rightPad;
+  if (usable <= 0) return leftPad;
+  if (total <= 1) return leftPad + usable / 2;
+
+  const step = usable / (total - 1);
+  return leftPad + index * step;
+}
+
+// ============================================================
+// PRIVATE
+// ============================================================
+
+function niceNum(value: number, round: boolean): number {
+  if (value <= 0) return 1;
+  const exponent = Math.floor(Math.log10(value));
+  const fraction = value / Math.pow(10, exponent);
+  let niceFraction: number;
+
+  if (round) {
+    if (fraction < 1.5) niceFraction = 1;
+    else if (fraction < 3) niceFraction = 2;
+    else if (fraction < 7) niceFraction = 5;
+    else niceFraction = 10;
+  } else {
+    if (fraction <= 1) niceFraction = 1;
+    else if (fraction <= 2) niceFraction = 2;
+    else if (fraction <= 5) niceFraction = 5;
+    else niceFraction = 10;
+  }
+
+  return niceFraction * Math.pow(10, exponent);
+}
+
+function buildTicks(min: number, max: number, tickCount: number): number[] {
+  const span = max - min;
+  if (span <= 0 || tickCount < 2) return [min, max];
+
+  const step = span / (tickCount - 1);
+  const ticks: number[] = [];
+  for (let i = 0; i < tickCount; i++) {
+    ticks.push(min + i * step);
+  }
+  return ticks;
+}
 </file>
 
 <file path="src/app/features/service/service-detail/utils/layout.util.ts">
@@ -52438,6 +56478,279 @@ export function resolveLayoutMode(podCount: number, override: LiveLayoutMode | n
 export function computeBusWidth(podCount: number): number {
   if (podCount <= 1) return 0;
   return (podCount - 1) * (POD_WIDTH + POD_GAP);
+}
+</file>
+
+<file path="src/app/features/service/service-detail/utils/metrics-formatter.util.ts">
+/**
+ * Format số lớn thành dạng ngắn gọn.
+ * 12847 → "12.8k"
+ * 1234567 → "1.23M"
+ * 999 → "999"
+ */
+export function formatCompactNumber(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return '—';
+  }
+  const abs = Math.abs(value);
+  if (abs < 1000) {
+    return String(Math.round(value));
+  }
+  if (abs < 1_000_000) {
+    return `${(value / 1000).toFixed(abs < 10_000 ? 1 : 0)}k`;
+  }
+  if (abs < 1_000_000_000) {
+    return `${(value / 1_000_000).toFixed(abs < 10_000_000 ? 2 : 1)}M`;
+  }
+  return `${(value / 1_000_000_000).toFixed(2)}B`;
+}
+
+/**
+ * Format số nguyên có phân tách hàng nghìn theo locale.
+ * 12847 → "12.847" (vi-VN) hoặc "12,847" (en-US)
+ */
+export function formatInteger(value: number | null | undefined, locale = 'vi-VN'): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return '—';
+  }
+  return new Intl.NumberFormat(locale).format(Math.round(value));
+}
+
+/**
+ * Format tỉ lệ [0..1] thành phần trăm.
+ * 0.992 → "99.20%" (mặc định 2 chữ số thập phân)
+ */
+export function formatPercent(value: number | null | undefined, decimals = 2): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return '—';
+  }
+  return `${(value * 100).toFixed(decimals)}%`;
+}
+
+/**
+ * Format duration ms thành chuỗi ngắn gọn.
+ * 1250 → "1.25s"
+ * 320 → "320ms"
+ * 65432 → "65.4s"
+ */
+export function formatDurationMs(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return '—';
+  }
+  if (value < 1000) {
+    return `${Math.round(value)}ms`;
+  }
+  const seconds = value / 1000;
+  if (seconds < 60) {
+    return `${seconds.toFixed(seconds < 10 ? 2 : 1)}s`;
+  }
+  const minutes = seconds / 60;
+  return `${minutes.toFixed(1)}m`;
+}
+
+export type DeltaDirection = 'up' | 'down' | 'flat' | 'unknown';
+
+export interface DeltaDisplay {
+  readonly direction: DeltaDirection;
+  readonly text: string;
+  /** true nếu delta theo hướng "tốt lên" (tùy metric — ví dụ p95 tăng là xấu). */
+  readonly positive: boolean;
+}
+
+/**
+ * Format delta % cho KPI badge.
+ * - delta null → direction 'unknown', text '—'
+ * - delta > 0.5 → 'up'
+ * - delta < -0.5 → 'down'
+ * - còn lại → 'flat'
+ *
+ * @param lowerIsBetter true với các metric như latency (p95 giảm là tốt)
+ */
+export function formatDelta(deltaPct: number | null | undefined, lowerIsBetter = false): DeltaDisplay {
+  if (deltaPct === null || deltaPct === undefined || !Number.isFinite(deltaPct)) {
+    return { direction: 'unknown', text: '—', positive: false };
+  }
+
+  const abs = Math.abs(deltaPct);
+  const direction: DeltaDirection = abs < 0.5 ? 'flat' : deltaPct > 0 ? 'up' : 'down';
+
+  const sign = deltaPct > 0 ? '+' : '';
+  const text = direction === 'flat' ? '0%' : `${sign}${deltaPct.toFixed(1)}%`;
+
+  const positive = direction === 'flat' ? true : lowerIsBetter ? direction === 'down' : direction === 'up';
+
+  return { direction, text, positive };
+}
+
+/**
+ * Format nhãn trục X cho chart theo granularity.
+ * - hour : "14:00 08/10" (giờ + ngày/tháng)
+ * - day  : "08/10"
+ * - week : "Tuần 08/10"
+ * - month: "10/2026"
+ */
+export function formatBucketLabel(
+  bucketIso: string,
+  dateIso: string,
+  granularity: 'hour' | 'day' | 'week' | 'month',
+  locale = 'vi-VN',
+): string {
+  const bucketMs = Date.parse(bucketIso);
+  const dateMs = Date.parse(dateIso);
+
+  if (granularity === 'hour' && Number.isFinite(bucketMs)) {
+    const d = new Date(bucketMs);
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mo = String(d.getMonth() + 1).padStart(2, '0');
+    return `${hh}:${mm} ${dd}/${mo}`;
+  }
+
+  if (!Number.isFinite(dateMs)) {
+    return dateIso;
+  }
+  const d = new Date(dateMs);
+
+  if (granularity === 'month') {
+    return `${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+  }
+
+  if (granularity === 'week') {
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mo = String(d.getMonth() + 1).padStart(2, '0');
+    return `Tuần ${dd}/${mo}`;
+  }
+
+  // day (default)
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mo = String(d.getMonth() + 1).padStart(2, '0');
+  return `${dd}/${mo}`;
+}
+</file>
+
+<file path="src/app/features/service/service-detail/utils/metrics-range.util.ts">
+import { MetricsGranularityInput, MetricsPreset } from '../../models/metricsGranularity';
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+export interface ResolvedRange {
+  readonly from: string; // ISO instant
+  readonly to: string; // ISO instant
+}
+
+/**
+ * Tính from/to từ preset. `to` luôn là "bây giờ" (hoặc cuối ngày hôm nay),
+ * `from` lùi về quá khứ theo preset.
+ *
+ * Quy ước timezone: dùng UTC để khớp backend (LocalDate.ofInstant(..., UTC)).
+ * FE hiển thị ngày theo UTC+local tùy nhu cầu — util này không phụ thuộc timezone.
+ */
+export function resolveRangeForPreset(preset: MetricsPreset, now: Date = new Date()): ResolvedRange {
+  const to = now.toISOString();
+
+  switch (preset) {
+    case 'today': {
+      const start = startOfUtcDay(now);
+      return { from: start.toISOString(), to };
+    }
+    case '7d': {
+      const start = startOfUtcDay(new Date(now.getTime() - 6 * MS_PER_DAY));
+      return { from: start.toISOString(), to };
+    }
+    case '30d': {
+      const start = startOfUtcDay(new Date(now.getTime() - 29 * MS_PER_DAY));
+      return { from: start.toISOString(), to };
+    }
+    case '90d': {
+      const start = startOfUtcDay(new Date(now.getTime() - 89 * MS_PER_DAY));
+      return { from: start.toISOString(), to };
+    }
+    case 'ytd': {
+      const start = new Date(Date.UTC(now.getUTCFullYear(), 0, 1, 0, 0, 0, 0));
+      return { from: start.toISOString(), to };
+    }
+    case 'custom':
+      // Custom range phải được cung cấp bởi caller — fallback về 7d nếu gọi nhầm.
+      return resolveRangeForPreset('7d', now);
+  }
+}
+
+function startOfUtcDay(d: Date): Date {
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 0, 0, 0, 0));
+}
+
+/**
+ * Kiểm tra custom range hợp lệ.
+ * - from < to
+ * - độ dài ≤ 366 ngày (khớp backend MAX_RANGE)
+ * - to không vượt quá "bây giờ" quá 5 phút (dung sai clock skew)
+ */
+export function validateCustomRange(from: string, to: string): string | null {
+  if (!from || !to) {
+    return 'Vui lòng chọn đủ ngày bắt đầu và kết thúc.';
+  }
+  const fromMs = Date.parse(from);
+  const toMs = Date.parse(to);
+
+  if (!Number.isFinite(fromMs) || !Number.isFinite(toMs)) {
+    return 'Định dạng ngày không hợp lệ.';
+  }
+  if (fromMs >= toMs) {
+    return 'Ngày bắt đầu phải trước ngày kết thúc.';
+  }
+  const lengthDays = (toMs - fromMs) / MS_PER_DAY;
+  if (lengthDays > 366) {
+    return 'Khoảng thời gian tối đa là 366 ngày.';
+  }
+  if (toMs > Date.now() + 5 * 60 * 1000) {
+    return 'Ngày kết thúc không được ở tương lai.';
+  }
+  return null;
+}
+
+/**
+ * Gợi ý granularity theo độ dài range (chỉ hiển thị tham khảo trên UI).
+ * Backend vẫn tự quyết định nếu user để 'auto'.
+ */
+export function suggestGranularity(from: string, to: string): MetricsGranularityInput {
+  const fromMs = Date.parse(from);
+  const toMs = Date.parse(to);
+  if (!Number.isFinite(fromMs) || !Number.isFinite(toMs)) {
+    return 'auto';
+  }
+  const hours = (toMs - fromMs) / (60 * 60 * 1000);
+  if (hours <= 48) return 'hour';
+  const days = hours / 24;
+  if (days <= 90) return 'day';
+  if (days <= 365) return 'week';
+  return 'month';
+}
+
+/**
+ * Format range để hiển thị ngắn gọn trên header dashboard.
+ * Ví dụ: "01/10 – 08/10/2026" hoặc "01/10/2026 – 31/12/2026".
+ */
+export function formatRangeLabel(from: string, to: string, locale: string = 'vi-VN'): string {
+  const fromMs = Date.parse(from);
+  const toMs = Date.parse(to);
+  if (!Number.isFinite(fromMs) || !Number.isFinite(toMs)) {
+    return '';
+  }
+  const f = new Date(fromMs);
+  const t = new Date(toMs);
+  const sameYear = f.getFullYear() === t.getFullYear();
+  const df = new Intl.DateTimeFormat(locale, {
+    day: '2-digit',
+    month: '2-digit',
+    year: sameYear ? undefined : 'numeric',
+  });
+  const dt = new Intl.DateTimeFormat(locale, {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+  return `${df.format(f)} – ${dt.format(t)}`;
 }
 </file>
 
@@ -54618,34 +58931,6 @@ export function topicColor(topicName: string | null | undefined): string {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
-}
-.table-wrapper {
-  // Scroll ngang mượt trên macOS
-  -webkit-overflow-scrolling: touch;
-
-  // Style scrollbar mảnh (Chrome/Edge/Safari)
-  &::-webkit-scrollbar {
-    height: 8px;
-    width: 8px;
-  }
-
-  &::-webkit-scrollbar-track {
-    background: var(--color-gray-100, #f3f4f6);
-    border-radius: 4px;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background: var(--color-gray-300, #d1d5db);
-    border-radius: 4px;
-
-    &:hover {
-      background: var(--color-gray-400, #9ca3af);
-    }
-  }
-
-  // Firefox
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-gray-300, #d1d5db) var(--color-gray-100, #f3f4f6);
 }
 </file>
 
@@ -57758,6 +62043,8 @@ import {
   ServiceMetricsResponse,
   ServiceProcessPermissionResponse,
   ServiceLiveStatsResponse,
+  MetricsGranularityInput,
+  ServiceMetricsRangeResponse,
 } from '../models';
 
 @Injectable({ providedIn: 'root' })
@@ -57945,6 +62232,26 @@ export class IntegrationService {
     return this.http.getJson<ApiResponse<ServiceLiveStatsResponse>>(
       `${this.root}/${encodeURIComponent(id)}/live-stats`,
       this.options(environment),
+    );
+  }
+  integrationGetServiceMetricsRange(
+    environment: string,
+    id: string,
+    params: {
+      from: string;
+      to: string;
+      granularity?: MetricsGranularityInput;
+      comparePrevious?: boolean;
+    },
+  ) {
+    return this.http.getJson<ApiResponse<ServiceMetricsRangeResponse>>(
+      `${this.root}/${encodeURIComponent(id)}/metrics/range`,
+      this.options(environment, {
+        from: params.from,
+        to: params.to,
+        granularity: params.granularity && params.granularity !== 'auto' ? params.granularity : undefined,
+        comparePrevious: typeof params.comparePrevious === 'boolean' ? params.comparePrevious : undefined,
+      }),
     );
   }
 }
@@ -68204,15 +72511,6 @@ export class LanguageSwitcherComponent {
   overflow-y: auto;
   padding: 1rem 0;
 
-  &::-webkit-scrollbar {
-    width: 4px;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background: #cbd5e1;
-    border-radius: 4px;
-  }
-
   .nav-list {
     list-style: none;
     padding: 0;
@@ -71884,6 +76182,58 @@ export class App {
       "suspended": "⚪ Suspended",
       "archived": "📦 Archived"
     }
+  },
+  "service": {
+    "metrics": {
+      "loading": "Loading metrics...",
+      "preset": {
+        "today": "Today",
+        "7d": "7 days",
+        "30d": "30 days",
+        "90d": "90 days",
+        "ytd": "Year to date",
+        "custom": "Custom"
+      },
+      "custom": {
+        "from": "From",
+        "to": "To"
+      },
+      "granularity": {
+        "label": "Granularity",
+        "auto": "Auto",
+        "hour": "Hourly",
+        "day": "Daily",
+        "week": "Weekly",
+        "month": "Monthly"
+      },
+      "compare": {
+        "label": "Compare",
+        "tooltip": "Compare with the previous period of equal length"
+      },
+      "kpi": {
+        "totalJobs": "Total jobs",
+        "successRate": "Success rate",
+        "failureCount": "Failures",
+        "p95Latency": "P95 latency",
+        "avgLatency": "Avg latency"
+      },
+      "chart": {
+        "throughput": "Throughput",
+        "successRate": "Success rate (%)",
+        "latency": "Latency percentiles (ms)",
+        "failures": "Failures",
+        "empty": "No data in this range",
+        "currentPeriod": "Current",
+        "previousPeriod": "Previous"
+      },
+      "error": {
+        "title": "Failed to load metrics"
+      },
+      "empty": {
+        "title": "No data yet",
+        "description": "No metrics recorded in the selected range. Try expanding the time range."
+      }
+    }
   }
 }
 </file>
@@ -72346,6 +76696,59 @@ export class App {
       "suspended": "⚪ Tạm ngưng",
       "archived": "📦 Đã lưu trữ"
     }
+  },
+
+  "service": {
+    "metrics": {
+      "loading": "Đang tải dữ liệu metrics...",
+      "preset": {
+        "today": "Hôm nay",
+        "7d": "7 ngày",
+        "30d": "30 ngày",
+        "90d": "90 ngày",
+        "ytd": "Năm nay",
+        "custom": "Tùy chọn"
+      },
+      "custom": {
+        "from": "Từ ngày",
+        "to": "Đến ngày"
+      },
+      "granularity": {
+        "label": "Độ chi tiết",
+        "auto": "Tự động",
+        "hour": "Theo giờ",
+        "day": "Theo ngày",
+        "week": "Theo tuần",
+        "month": "Theo tháng"
+      },
+      "compare": {
+        "label": "So sánh",
+        "tooltip": "So sánh với kỳ liền trước cùng độ dài"
+      },
+      "kpi": {
+        "totalJobs": "Tổng job",
+        "successRate": "Tỉ lệ thành công",
+        "failureCount": "Số lỗi",
+        "p95Latency": "P95 độ trễ",
+        "avgLatency": "Độ trễ TB"
+      },
+      "chart": {
+        "throughput": "Thông lượng",
+        "successRate": "Tỉ lệ thành công (%)",
+        "latency": "Độ trễ phân vị (ms)",
+        "failures": "Số lỗi",
+        "empty": "Chưa có dữ liệu trong khoảng thời gian này",
+        "currentPeriod": "Kỳ này",
+        "previousPeriod": "Kỳ trước"
+      },
+      "error": {
+        "title": "Không tải được metrics"
+      },
+      "empty": {
+        "title": "Chưa có dữ liệu",
+        "description": "Hệ thống chưa ghi nhận metrics nào trong khoảng thời gian đã chọn. Hãy thử mở rộng khoảng thời gian."
+      }
+    }
   }
 }
 </file>
@@ -72398,15 +76801,15 @@ app-root {
 
 :root {
   /* ===== COLOR — PRIMARY (indigo) ===== */
-  --color-primary:        #4f46e5;
-  --color-primary-dark:   #4338ca;
-  --color-primary-soft:   #eef2ff;
+  --color-primary: #4f46e5;
+  --color-primary-dark: #4338ca;
+  --color-primary-soft: #eef2ff;
   --color-primary-border: #c7d2fe;
-  --color-primary-light:  #6366f1;
-  --color-primary-light-2:#8b5cf6;
+  --color-primary-light: #6366f1;
+  --color-primary-light-2: #8b5cf6;
 
   /* ===== COLOR — NEUTRAL ===== */
-  --color-gray-50:  #f9fafb;
+  --color-gray-50: #f9fafb;
   --color-gray-100: #f3f4f6;
   --color-gray-200: #e5e7eb;
   --color-gray-300: #d1d5db;
@@ -72418,104 +76821,152 @@ app-root {
   --color-gray-900: #111827;
 
   /* ===== COLOR — SEMANTIC ===== */
-  --color-success:        #047857;
-  --color-success-soft:   #d1fae5;
+  --color-success: #047857;
+  --color-success-soft: #d1fae5;
   --color-success-border: #6ee7b7;
 
-  --color-danger:         #b91c1c;
-  --color-danger-hover:   #991b1b;
-  --color-danger-soft:    #fee2e2;
-  --color-danger-border:  #fecaca;
+  --color-danger: #b91c1c;
+  --color-danger-hover: #991b1b;
+  --color-danger-soft: #fee2e2;
+  --color-danger-border: #fecaca;
 
-  --color-warning:        #92400e;
-  --color-warning-soft:   #fef3c7;
+  --color-warning: #92400e;
+  --color-warning-soft: #fef3c7;
   --color-warning-border: #fde68a;
 
-  --color-info:           #1e40af;
-  --color-info-soft:      #dbeafe;
-  --color-info-border:    #93c5fd;
+  --color-info: #1e40af;
+  --color-info-soft: #dbeafe;
+  --color-info-border: #93c5fd;
 
   /* ===== BACKGROUND ===== */
-  --bg-app:     #f5f6f8;
+  --bg-app: #f5f6f8;
   --bg-surface: #ffffff;
-  --bg-hover:   #f9fafb;
-  --bg-inset:   #f9fafb;
+  --bg-hover: #f9fafb;
+  --bg-inset: #f9fafb;
 
   /* ===== FONT ===== */
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', 'SF Mono', 'Menlo', 'Consolas', monospace;
 
   /* ===== TYPE SCALE ===== */
-  --text-2xs:  10px;
-  --text-xs:   11px;
-  --text-sm:   12px;
+  --text-2xs: 10px;
+  --text-xs: 11px;
+  --text-sm: 12px;
   --text-base: 13px;
-  --text-md:   14px;
-  --text-lg:   15px;
-  --text-xl:   17px;
-  --text-2xl:  22px;
+  --text-md: 14px;
+  --text-lg: 15px;
+  --text-xl: 17px;
+  --text-2xl: 22px;
 
-  --weight-regular:  400;
-  --weight-medium:   500;
+  --weight-regular: 400;
+  --weight-medium: 500;
   --weight-semibold: 600;
-  --weight-bold:     700;
+  --weight-bold: 700;
 
-  --leading-tight:   1.2;
-  --leading-snug:    1.35;
-  --leading-normal:  1.5;
+  --leading-tight: 1.2;
+  --leading-snug: 1.35;
+  --leading-normal: 1.5;
   --leading-relaxed: 1.6;
 
-  --tracking-tight:  -0.02em;
+  --tracking-tight: -0.02em;
   --tracking-normal: 0;
-  --tracking-wide:   0.02em;
+  --tracking-wide: 0.02em;
   --tracking-widest: 0.06em;
 
   /* ===== SPACING ===== */
-  --space-1:  2px;
-  --space-2:  4px;
-  --space-3:  6px;
-  --space-4:  8px;
-  --space-5:  12px;
-  --space-6:  16px;
-  --space-7:  20px;
-  --space-8:  24px;
-  --space-9:  32px;
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 12px;
+  --space-6: 16px;
+  --space-7: 20px;
+  --space-8: 24px;
+  --space-9: 32px;
   --space-10: 48px;
 
   /* ===== RADIUS ===== */
-  --radius-xs:   4px;
-  --radius-sm:   6px;
-  --radius-md:   8px;
-  --radius-lg:   10px;
-  --radius-xl:   12px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
   --radius-pill: 999px;
 
   /* ===== SHADOW ===== */
-  --shadow-sm:    0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-md:    0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-lg:    0 8px 28px rgba(15, 23, 42, 0.08);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-lg: 0 8px 28px rgba(15, 23, 42, 0.08);
   --shadow-hover: 0 8px 24px rgba(79, 70, 229, 0.12);
   --shadow-modal: 0 24px 60px rgba(15, 23, 42, 0.25);
   --shadow-focus: 0 0 0 3px rgba(79, 70, 229, 0.22);
   --shadow-focus-soft: 0 0 0 3px rgba(79, 70, 229, 0.12);
 
   /* ===== BORDER ===== */
-  --border-color:        #e5e7eb;
+  --border-color: #e5e7eb;
   --border-color-strong: #d1d5db;
   --border-color-subtle: #f3f4f6;
 
   /* ===== MOTION ===== */
-  --duration-fast:   120ms;
+  --duration-fast: 120ms;
   --duration-normal: 150ms;
-  --duration-slow:   200ms;
+  --duration-slow: 200ms;
   --easing-standard: cubic-bezier(0.16, 1, 0.3, 1);
-  --easing-in-out:   cubic-bezier(0.4, 0, 0.2, 1);
+  --easing-in-out: cubic-bezier(0.4, 0, 0.2, 1);
 
   /* ===== Z-INDEX ===== */
   --z-dropdown: 100;
-  --z-sticky:   200;
-  --z-modal:    1000;
-  --z-toast:    1100;
+  --z-sticky: 200;
+  --z-modal: 1000;
+  --z-toast: 1100;
+}
+
+/* ============================================================
+   SCROLLBAR — thin & subtle (toàn cục)
+   Firefox: dùng scrollbar-width + scrollbar-color
+   Webkit (Chrome/Edge/Safari): dùng ::-webkit-scrollbar
+   ============================================================ */
+
+/* Firefox */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-gray-300) transparent;
+}
+
+/* Webkit — thanh dọc & ngang */
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--color-gray-300);
+  border-radius: 999px;
+  border: 0;
+  transition: background-color var(--duration-normal) var(--easing-standard);
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--color-gray-400);
+}
+
+*::-webkit-scrollbar-thumb:active {
+  background: var(--color-gray-500);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Ẩn mũi tên tăng/giảm (một số trình duyệt cũ vẫn hiện) */
+*::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 /* ===== Layout ===== */
@@ -75267,7 +79718,7 @@ fixMojibake();
   "$schema": "https://repomix.com/schemas/latest/schema.json",
 
   "output": {
-    "filePath": "process-instance.txt",
+    "filePath": "service.txt",
     "style": "xml",
     "fileSummary": true,
     "directoryStructure": true,
@@ -75283,13 +79734,11 @@ fixMojibake();
     "src/app/core/**/*.ts",
     "src/app/share/**/*.ts",
 
-    "src/app/features/process-instance/**/*.ts",
-    "src/app/features/process-instance/**/*.html",
-    "src/app/features/process-instance/**/*.scss",
-    "src/app/features/process-instance/**/*.json",
-    "src/app/features/process-instance/**/*.md",
-
     "src/app/features/service/**/*.ts",
+    "src/app/features/service/**/*.html",
+    "src/app/features/service/**/*.scss",
+    "src/app/features/service/**/*.json",
+    "src/app/features/service/**/*.md",
 
     "src/assets/**/*.json",
     "src/main.ts",

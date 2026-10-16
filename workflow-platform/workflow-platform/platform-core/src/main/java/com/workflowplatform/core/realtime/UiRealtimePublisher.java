@@ -19,19 +19,16 @@ public class UiRealtimePublisher {
   public static final String TOPIC_SERVICE_CONNECTION = "service.connection";
   public static final String TOPIC_TIMELINE = "instance.timeline";
   public static final String TOPIC_BACKGROUND_JOB = "background.job";
-
+  public static final String TOPIC_ZEEBE_EXPORT_QUEUE = "zeebe.export.queue";
   public static final String TOPIC_INSTANCE_ELEMENT_ACTIVATED = "instance.element.activated";
   public static final String TOPIC_INSTANCE_ELEMENT_COMPLETED = "instance.element.completed";
   public static final String TOPIC_INSTANCE_JOB_COMPLETED = "instance.job.completed";
   public static final String TOPIC_INSTANCE_INCIDENT_OPENED = "instance.incident.opened";
   public static final String TOPIC_INSTANCE_VARIABLE_UPDATED = "instance.variable.updated";
+  public static final String TOPIC_ZEEBE_EXPORT_PIPELINE = "zeebe.export.pipeline";
 
   private final UiSessionRegistry registry;
   private final WorkerRosterPort workerRoster;
-
-  // ============================================================
-  // EXISTING — broadcast tới mọi subscriber
-  // ============================================================
 
   public void publishWorkerStatus(
       UUID environmentId,
@@ -70,12 +67,6 @@ public class UiRealtimePublisher {
     registry.broadcast(TOPIC_INSTANCE_STATUS, environmentId, payload);
   }
 
-  // ==== THÊM ==== — Element-level realtime methods
-
-  /**
-   * Node vừa được activate (token vừa đi vào element). FE dùng để pulse node + cập nhật hero
-   * progress.
-   */
   public void publishElementActivated(
       UUID environmentId,
       UUID instanceId,
@@ -101,11 +92,6 @@ public class UiRealtimePublisher {
     registry.broadcast(TOPIC_INSTANCE_ELEMENT_ACTIVATED, environmentId, payload);
   }
 
-  /**
-   * Node vừa completed hoặc terminated. FE dùng để flash xanh / đỏ + chuyển node state.
-   *
-   * @param state "completed" hoặc "terminated"
-   */
   public void publishElementCompleted(
       UUID environmentId,
       UUID instanceId,
@@ -133,10 +119,6 @@ public class UiRealtimePublisher {
     registry.broadcast(TOPIC_INSTANCE_ELEMENT_COMPLETED, environmentId, payload);
   }
 
-  /**
-   * Job vừa completed hoặc failed. FE dùng để hiển thị duration, worker, error trong Story / Node
-   * Inspector.
-   */
   public void publishJobCompleted(
       UUID environmentId,
       UUID instanceId,
@@ -173,7 +155,6 @@ public class UiRealtimePublisher {
     registry.broadcast(TOPIC_INSTANCE_JOB_COMPLETED, environmentId, payload);
   }
 
-  /** Incident vừa được tạo. FE dùng để mark node đỏ + hiển thị badge + đẩy vào tab "Vấn đề". */
   public void publishIncidentOpened(
       UUID environmentId,
       UUID instanceId,
@@ -200,7 +181,6 @@ public class UiRealtimePublisher {
     registry.broadcast(TOPIC_INSTANCE_INCIDENT_OPENED, environmentId, payload);
   }
 
-  /** Variable vừa được cập nhật (từ Zeebe export). FE dùng để cập nhật tab "Dữ liệu" realtime. */
   public void publishVariableUpdated(
       UUID environmentId,
       UUID instanceId,
@@ -225,11 +205,6 @@ public class UiRealtimePublisher {
     registry.broadcast(TOPIC_INSTANCE_VARIABLE_UPDATED, environmentId, payload);
   }
 
-  /**
-   * Gửi snapshot trạng thái tất cả worker đang active trong environment tới một session cụ thể.
-   * Được gọi ngay sau khi session subscribe topic {@link #TOPIC_WORKER_STATUS} — tránh race khi UI
-   * mở muộn.
-   */
   public void sendWorkerSnapshotTo(UiSessionRegistry.UiSession session, UUID environmentId) {
     if (session == null || environmentId == null) return;
 
@@ -272,6 +247,24 @@ public class UiRealtimePublisher {
             inFlight,
             maxJobs,
             inFlightByTopic));
+  }
+
+  public void publishZeebeExportQueueStatus(Map<String, Object> payload) {
+    if (payload == null || payload.isEmpty()) {
+      return;
+    }
+    Map<String, Object> enriched = new HashMap<>(payload);
+    enriched.putIfAbsent("occurredAt", Instant.now().toString());
+    registry.broadcast(TOPIC_ZEEBE_EXPORT_QUEUE, null, enriched);
+  }
+
+  public void publishZeebeExportPipelineStatus(Map<String, Object> payload) {
+    if (payload == null || payload.isEmpty()) {
+      return;
+    }
+    Map<String, Object> enriched = new HashMap<>(payload);
+    enriched.putIfAbsent("occurredAt", Instant.now().toString());
+    registry.broadcast(TOPIC_ZEEBE_EXPORT_PIPELINE, null, enriched);
   }
 
   // ============================================================

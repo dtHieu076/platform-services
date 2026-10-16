@@ -36,6 +36,7 @@ import com.workflowplatform.core.processinstance.service.ProcessInstanceTimeline
 import com.workflowplatform.core.realtime.UiRealtimePublisher;
 import com.workflowplatform.core.shared.error.BusinessException;
 import com.workflowplatform.core.shared.error.ErrorCode;
+import com.workflowplatform.core.shared.port.CachePort;
 import com.workflowplatform.core.shared.port.ClockPort;
 import com.workflowplatform.core.shared.security.ActorContextPort;
 import com.workflowplatform.core.shared.security.ActorPrincipal;
@@ -58,6 +59,8 @@ public class ProcessInstanceCommandServiceImpl implements ProcessInstanceCommand
   private static final long MAX_VARIABLES_SIZE_BYTES = 1024L * 1024L;
   private static final String BUSINESS_KEY_VARIABLE = "businessKey";
   private static final String RESOURCE_TYPE = "process_instance";
+  private static final String ENV_CACHE_PREFIX = "zeebe:env:";
+  private static final java.time.Duration ENV_CACHE_TTL = java.time.Duration.ofMinutes(10);
 
   private final ProcessInstanceRepository repo;
 
@@ -76,6 +79,7 @@ public class ProcessInstanceCommandServiceImpl implements ProcessInstanceCommand
   private final ActorContextPort actorContext;
   private final ClockPort clock;
   private final ObjectMapper objectMapper;
+  private final CachePort cache;
 
   // Policies
   private final StartProcessInstancePolicy startPolicy;
@@ -105,9 +109,7 @@ public class ProcessInstanceCommandServiceImpl implements ProcessInstanceCommand
     validateVariablesSize(effectiveVariables);
 
     // lazy recovery khi Zeebe mất process definition
-    com.workflowplatform.core.processinstance.integration.port.ZeebeProcessInstanceCommandPort
-            .StartResult
-        started;
+    ZeebeProcessInstanceCommandPort.StartResult started;
 
     try {
       started = zeebe.start(request.processKey(), effectiveVariables, request.businessKey());
@@ -132,33 +134,67 @@ public class ProcessInstanceCommandServiceImpl implements ProcessInstanceCommand
       started = zeebe.start(request.processKey(), effectiveVariables, request.businessKey());
     }
 
-    StartedByType startedByType;
-    UUID startedByUserId = null;
-    UUID startedByServiceId = null;
+    Long zeebeKey = started.zeebeProcessInstanceKey();
+    cache.put(ENV_CACHE_PREFIX + zeebeKey, environmentId.toString(), ENV_CACHE_TTL);
+
+    final StartedByType startedByType;
+    final UUID startedByUserId;
+    final UUID startedByServiceId;
+
     if (actor.isUser()) {
       startedByType = StartedByType.USER;
       startedByUserId = actor.id();
+      startedByServiceId = null;
     } else if (actor.isService()) {
       startedByType = StartedByType.SERVICE;
+      startedByUserId = null;
       startedByServiceId = actor.id();
     } else {
       startedByType = StartedByType.SYSTEM;
+      startedByUserId = null;
+      startedByServiceId = null;
     }
 
     ProcessInstanceEntity saved =
-        repo.save(
-            ProcessInstanceEntity.create(
-                environmentId,
-                definition.processDefinitionId(),
-                definition.latestVersion(),
-                definition.processKey(),
-                request.businessKey(),
-                started.zeebeProcessInstanceKey(),
-                startedByType,
-                startedByUserId,
-                startedByServiceId,
-                effectiveVariables,
-                clock.now()));
+        repo.findByZeebeProcessInstanceKey(zeebeKey)
+            .map(
+                existing -> {
+                  if (existing.isPlaceholder()) {
+                    // Export đã đến trước → enrich placeholder
+                    existing.enrichFromStart(
+                        environmentId,
+                        definition.processDefinitionId(),
+                        definition.latestVersion(),
+                        definition.processKey(),
+                        request.businessKey(),
+                        startedByType,
+                        startedByUserId,
+                        startedByServiceId,
+                        effectiveVariables);
+                    return repo.save(existing);
+                  }
+                  // Đã có instance thật → đây là bất thường (double start)
+                  log.warn(
+                      "process_instance_start_duplicate zeebeKey={} existingStatus={}",
+                      zeebeKey,
+                      existing.getStatus());
+                  return existing;
+                })
+            .orElseGet(
+                () ->
+                    repo.save(
+                        ProcessInstanceEntity.create(
+                            environmentId,
+                            definition.processDefinitionId(),
+                            definition.latestVersion(),
+                            definition.processKey(),
+                            request.businessKey(),
+                            zeebeKey,
+                            startedByType,
+                            startedByUserId,
+                            startedByServiceId,
+                            effectiveVariables,
+                            clock.now())));
 
     realtime.publishInstanceStatus(
         environmentId, saved.getId(), saved.getStatus(), 0, saved.getEndTime());

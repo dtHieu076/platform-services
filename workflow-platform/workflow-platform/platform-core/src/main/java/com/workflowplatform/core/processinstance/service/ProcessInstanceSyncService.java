@@ -9,18 +9,12 @@ import com.workflowplatform.core.processinstance.dto.response.ProcessInstanceVar
 
 public interface ProcessInstanceSyncService {
 
-  /**
-   * Sync process instance lifecycle record from Zeebe exporter. Trả về null nếu instance chưa tồn
-   * tại trong DB (race condition với StartProcessInstance).
-   */
+  /** Sync process instance lifecycle record from Zeebe exporter. */
   ProcessInstanceResponse syncInstance(SyncProcessInstanceRecordRequest request);
 
-  /**
-   * Sync element lifecycle record from Zeebe exporter. Trả về null nếu record không hợp lệ
-   * (elementInstanceKey null/<=0).
-   */
+  /** Sync element lifecycle record from Zeebe exporter. */
   ProcessInstanceElementResponse syncElement(SyncProcessInstanceElementRecordRequest request);
 
-  /** Sync variable record from Zeebe exporter. Trả về null nếu variable name blank. */
+  /** Sync variable record from Zeebe exporter. */
   ProcessInstanceVariableResponse syncVariable(SyncProcessInstanceVariableRecordRequest request);
 }

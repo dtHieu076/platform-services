@@ -32,6 +32,14 @@ platform:
     session:
       refresh-cookie-secure: false
 
+  zeebe-export:
+    pipeline:
+      wal:
+        dir: ./target/wal
+        fsync-policy: batch-5ms
+      partition:
+        physical-shard-count: 4
+
 logging:
   level:
     root: INFO
@@ -40,3 +48,4 @@ logging:
 integration:
   service:
     heartbeat-timeout: 60s
+

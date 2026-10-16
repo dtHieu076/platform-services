@@ -9,7 +9,12 @@ public final class ZeebeExportMapper {
   private ZeebeExportMapper() {}
 
   public static ZeebeExportedRecord toDomain(JsonNode record) {
+    return toDomain(record, 0L);
+  }
+
+  public static ZeebeExportedRecord toDomain(JsonNode record, long walSequence) {
     return new ZeebeExportedRecord(
+        walSequence,
         nullableLong(record.path("key")),
         nullableLong(record.path("position")),
         nullableInt(record.path("partitionId")),

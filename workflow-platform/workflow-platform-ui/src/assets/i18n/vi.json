@@ -131,6 +131,26 @@
       "environments": "Môi trường"
     }
   },
+  "dashboard": {
+    "title": "Tổng quan hệ thống",
+    "subtitle": "Giám sát sức khỏe nền tảng theo thời gian thực",
+    "pipeline": {
+      "title": "Zeebe Export Pipeline",
+      "subtitle": "Write-Ahead Log, phân vùng, batch và checkpoint",
+      "walAppended": "WAL đã append",
+      "walDurable": "WAL đã fsync",
+      "durableLag": "Chờ fsync",
+      "deadLetters": "Dead letters",
+      "partitions": "Physical / Virtual shard",
+      "batch": "Batch",
+      "checkpoints": "Checkpoints",
+      "status": {
+        "healthy": "Ổn định",
+        "warning": "Cảnh báo",
+        "critical": "Nguy hiểm"
+      }
+    }
+  },
   "team": {
     "status": {
       "active": "Đang hoạt động",
@@ -456,7 +476,6 @@
       "archived": "📦 Đã lưu trữ"
     }
   },
-
   "service": {
     "metrics": {
       "loading": "Đang tải dữ liệu metrics...",
@@ -506,6 +525,41 @@
       "empty": {
         "title": "Chưa có dữ liệu",
         "description": "Hệ thống chưa ghi nhận metrics nào trong khoảng thời gian đã chọn. Hãy thử mở rộng khoảng thời gian."
+      }
+    }
+  },
+  "system": {
+    "settingsPage": {
+      "title": "Cấu hình hệ thống",
+      "subtitle": "Cấu hình hạ tầng và các tham số vận hành"
+    },
+    "pipeline": {
+      "title": "Zeebe Export Pipeline",
+      "subtitle": "Cấu hình WAL, phân vùng, batch và xem dead letters",
+      "stats": {
+        "walAppended": "WAL đã append",
+        "walDurable": "WAL đã fsync",
+        "durableLag": "Chờ fsync",
+        "deadLetters": "Dead letters"
+      },
+      "batch": {
+        "title": "Cấu hình Batch",
+        "size": "Kích thước batch",
+        "sizeHint": "Số record tối đa trong một transaction (1-10000)",
+        "lingerMs": "Linger (ms)",
+        "lingerHint": "Thời gian chờ gom batch trước khi xử lý (0-1000)",
+        "maxBytes": "Giới hạn bytes",
+        "maxBytesHint": "Chặn trên cho kích thước batch (1KB - 16MB)"
+      },
+      "partition": {
+        "title": "Phân vùng (Partition)",
+        "subtitle": "Virtual shard: {{virtual}} · Physical shard hiện tại: {{physical}}",
+        "apply": "Áp dụng resize"
+      },
+      "deadLetters": {
+        "title": "Dead Letters",
+        "subtitle": "Record không xử lý được — cần review và replay thủ công",
+        "empty": "Không có dead letter nào"
       }
     }
   }

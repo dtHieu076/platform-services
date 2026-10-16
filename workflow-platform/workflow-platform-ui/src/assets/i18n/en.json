@@ -131,6 +131,26 @@
       "environments": "Environments"
     }
   },
+  "dashboard": {
+    "title": "System Overview",
+    "subtitle": "Real-time platform health monitoring",
+    "pipeline": {
+      "title": "Zeebe Export Pipeline",
+      "subtitle": "Write-Ahead Log, partitioning, batching and checkpointing",
+      "walAppended": "WAL appended",
+      "walDurable": "WAL durable",
+      "durableLag": "Durability lag",
+      "deadLetters": "Dead letters",
+      "partitions": "Physical / Virtual shard",
+      "batch": "Batch",
+      "checkpoints": "Checkpoints",
+      "status": {
+        "healthy": "Healthy",
+        "warning": "Warning",
+        "critical": "Critical"
+      }
+    }
+  },
   "processInstanceDetail": {
     "hero": {
       "elapsed": "Elapsed",
@@ -337,6 +357,41 @@
       "empty": {
         "title": "No data yet",
         "description": "No metrics recorded in the selected range. Try expanding the time range."
+      }
+    }
+  },
+  "system": {
+    "settingsPage": {
+      "title": "System Settings",
+      "subtitle": "Configure infrastructure and operational parameters"
+    },
+    "pipeline": {
+      "title": "Zeebe Export Pipeline",
+      "subtitle": "Configure WAL, partitioning, batch, and inspect dead letters",
+      "stats": {
+        "walAppended": "WAL appended",
+        "walDurable": "WAL durable",
+        "durableLag": "Durability lag",
+        "deadLetters": "Dead letters"
+      },
+      "batch": {
+        "title": "Batch Configuration",
+        "size": "Batch size",
+        "sizeHint": "Max records per transaction (1-10000)",
+        "lingerMs": "Linger (ms)",
+        "lingerHint": "Delay before processing a partial batch (0-1000)",
+        "maxBytes": "Max bytes",
+        "maxBytesHint": "Upper bound for batch size (1KB - 16MB)"
+      },
+      "partition": {
+        "title": "Partitioning",
+        "subtitle": "Virtual shards: {{virtual}} · Current physical shards: {{physical}}",
+        "apply": "Apply resize"
+      },
+      "deadLetters": {
+        "title": "Dead Letters",
+        "subtitle": "Records that failed processing — require manual review and replay",
+        "empty": "No dead letters"
       }
     }
   }

@@ -1,6 +1,7 @@
 package com.workflowplatform.core.processinstance.entity.enums;
 
 public enum ProcessInstanceStatus {
+  PLACEHOLDER("placeholder"),
   RUNNING("running"),
   SUSPENDED("suspended"),
   COMPLETED("completed"),
@@ -23,6 +24,10 @@ public enum ProcessInstanceStatus {
 
   public boolean isSuspended() {
     return this == SUSPENDED;
+  }
+
+  public boolean isPlaceholder() {
+    return this == PLACEHOLDER;
   }
 
   public static ProcessInstanceStatus from(String dbValue) {

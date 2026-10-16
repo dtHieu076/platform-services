@@ -82,6 +82,10 @@ public class UiHandshakeInterceptor implements HandshakeInterceptor {
     /* no-op */
   }
 
+  // ============================================================
+  // private
+  // ============================================================
+
   private String extractToken(ServerHttpRequest request) {
     String auth = request.getHeaders().getFirst(HEADER_AUTH);
     if (auth != null && auth.startsWith(BEARER)) return auth.substring(BEARER.length()).trim();

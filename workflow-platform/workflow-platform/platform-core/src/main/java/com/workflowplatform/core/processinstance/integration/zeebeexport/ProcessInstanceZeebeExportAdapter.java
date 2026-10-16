@@ -12,13 +12,16 @@ import com.workflowplatform.core.processinstance.dto.request.SyncProcessInstance
 import com.workflowplatform.core.processinstance.entity.ProcessInstanceEntity;
 import com.workflowplatform.core.processinstance.entity.enums.TimelineEventSource;
 import com.workflowplatform.core.processinstance.entity.enums.TimelineEventType;
+import com.workflowplatform.core.processinstance.integration.port.ProcessDefinitionLookupPort;
 import com.workflowplatform.core.processinstance.repository.ProcessInstanceRepository;
 import com.workflowplatform.core.processinstance.service.ProcessInstanceSyncService;
 import com.workflowplatform.core.processinstance.service.ProcessInstanceTimelineService;
 import com.workflowplatform.core.realtime.UiRealtimePublisher;
+import com.workflowplatform.core.shared.port.CachePort;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,14 +34,15 @@ public class ProcessInstanceZeebeExportAdapter implements ZeebeExportRecordHandl
   private static final Logger LOG =
       LoggerFactory.getLogger(ProcessInstanceZeebeExportAdapter.class);
 
-  private static final int INSTANCE_LOOKUP_MAX_RETRIES = 6;
-  private static final long INSTANCE_LOOKUP_RETRY_DELAY_MS = 500L;
+  private static final String ENV_CACHE_PREFIX = "zeebe:env:";
 
   private final ProcessInstanceRepository instances;
   private final ProcessInstanceSyncService sync;
   private final ProcessInstanceTimelineService timeline;
   private final UiRealtimePublisher realtime;
   private final ObjectMapper objectMapper;
+  private final CachePort cache;
+  private final ProcessDefinitionLookupPort definitions;
 
   @Override
   public String valueType() {
@@ -64,6 +68,29 @@ public class ProcessInstanceZeebeExportAdapter implements ZeebeExportRecordHandl
       handleVariable(record);
     } else {
       handleProcessInstance(record);
+    }
+  }
+
+  @Override
+  public void handleBatch(java.util.List<ZeebeExportedRecord> records) {
+    if (records == null || records.isEmpty()) return;
+
+    // Group theo intent để giảm số transaction
+    java.util.Map<String, java.util.List<ZeebeExportedRecord>> byIntent =
+        new java.util.LinkedHashMap<>();
+    for (ZeebeExportedRecord r : records) {
+      String intent = r.intent() == null ? "UNKNOWN" : r.intent();
+      byIntent.computeIfAbsent(intent, k -> new java.util.ArrayList<>()).add(r);
+    }
+
+    // Xử lý tuần tự trong batch, mỗi record đã có walSequence đảm bảo ordering
+    for (ZeebeExportedRecord r : records) {
+      try {
+        handle(r);
+      } catch (RuntimeException e) {
+        LOG.error("batch_handle_record_failed recordKey={} error={}", r.key(), e.getMessage());
+        throw e;
+      }
     }
   }
 
@@ -94,7 +121,12 @@ public class ProcessInstanceZeebeExportAdapter implements ZeebeExportRecordHandl
     long position = extractPosition(record);
 
     if ("PROCESS".equals(bpmnElementType)) {
-      syncInstanceLifecycle(processInstanceKey, intent, occurredAt, position);
+      syncInstanceLifecycle(
+          processInstanceKey,
+          value.path("bpmnProcessId").asText(null),
+          intent,
+          occurredAt,
+          position);
       return;
     }
 
@@ -102,8 +134,13 @@ public class ProcessInstanceZeebeExportAdapter implements ZeebeExportRecordHandl
   }
 
   private void syncInstanceLifecycle(
-      long processInstanceKey, String intent, Instant occurredAt, long position) {
+      long processInstanceKey,
+      String processKey,
+      String intent,
+      Instant occurredAt,
+      long position) {
 
+    // ── 1. Sync vào DB: Update DB row — status = completed hoặc terminated.  ──
     sync.syncInstance(
         new SyncProcessInstanceRecordRequest(processInstanceKey, intent, occurredAt, position));
 
@@ -117,10 +154,11 @@ public class ProcessInstanceZeebeExportAdapter implements ZeebeExportRecordHandl
       return;
     }
 
-    ProcessInstanceEntity instance = resolveInstanceOrRetry(processInstanceKey);
+    ProcessInstanceEntity instance =
+        resolveOrCreatePlaceholder(processInstanceKey, processKey, occurredAt);
     if (instance == null) {
-      LOG.warn(
-          "process_instance_event_skipped reason=instance_unknown_after_retries "
+      LOG.debug(
+          "process_instance_event_deferred reason=no_placeholder_context "
               + "processInstanceKey={} intent={} position={}",
           processInstanceKey,
           intent,
@@ -161,12 +199,14 @@ public class ProcessInstanceZeebeExportAdapter implements ZeebeExportRecordHandl
     if ("SEQUENCE_FLOW".equals(value.path("bpmnElementType").asText(""))) {
       return;
     }
-    ProcessInstanceEntity instance = resolveInstanceOrRetry(processInstanceKey);
+
+    String processKey = value.path("bpmnProcessId").asText(null);
+    ProcessInstanceEntity instance =
+        resolveOrCreatePlaceholder(processInstanceKey, processKey, occurredAt);
 
     if (instance == null) {
-      LOG.warn(
-          "process_element_record_skipped "
-              + "reason=process_instance_not_found_after_retries "
+      LOG.debug(
+          "process_element_record_deferred reason=no_placeholder_context "
               + "processInstanceKey={} elementId={} intent={}",
           processInstanceKey,
           value.path("elementId").asText(null),
@@ -293,17 +333,20 @@ public class ProcessInstanceZeebeExportAdapter implements ZeebeExportRecordHandl
       return;
     }
 
-    ProcessInstanceEntity instance = resolveInstanceOrRetry(processInstanceKey);
+    String processKey = value.path("bpmnProcessId").asText(null);
+    ProcessInstanceEntity instance =
+        resolveOrCreatePlaceholder(
+            processInstanceKey,
+            processKey,
+            record.timestamp() == null ? Instant.now() : record.timestamp());
     if (instance == null) {
-      LOG.warn(
-          "variable_record_skipped "
-              + "reason=process_instance_not_found_after_retries "
+      LOG.debug(
+          "variable_record_deferred reason=no_placeholder_context "
               + "processInstanceKey={} variableName={}",
           processInstanceKey,
           variableName);
       return;
     }
-
     if (variableName == null || variableName.isBlank()) {
       LOG.warn(
           "variable_record_skipped reason=blank_variable_name " + "processInstanceId={}",
@@ -345,38 +388,90 @@ public class ProcessInstanceZeebeExportAdapter implements ZeebeExportRecordHandl
         occurredAt);
   }
 
-  // ============================================================
-  // RACE-CONDITION RETRY
-  // ============================================================
+  /**
+   * Tìm instance theo zeebeKey. Nếu chưa có: - Đọc environmentId từ cache (do REST start() put vào)
+   * - Nếu cache hit → tạo placeholder - Nếu cache miss → trả null (record sẽ được REST enrich sau)
+   */
+  private ProcessInstanceEntity resolveOrCreatePlaceholder(
+      long zeebeProcessInstanceKey, String processKey, Instant occurredAt) {
 
-  private ProcessInstanceEntity resolveInstanceOrRetry(long zeebeProcessInstanceKey) {
-    ProcessInstanceEntity instance =
+    // 1. Fast path
+    ProcessInstanceEntity existing =
         instances.findByZeebeProcessInstanceKey(zeebeProcessInstanceKey).orElse(null);
-    if (instance != null) {
-      return instance;
+    if (existing != null) return existing;
+
+    // 2. Cache env
+    String cachedEnvId =
+        cache.get(ENV_CACHE_PREFIX + zeebeProcessInstanceKey, String.class).orElse(null);
+    if (cachedEnvId == null) {
+      LOG.debug(
+          "placeholder_creation_skipped reason=env_cache_miss zeebeKey={} processKey={}",
+          zeebeProcessInstanceKey,
+          processKey);
+      return null;
     }
 
-    for (int attempt = 1; attempt <= INSTANCE_LOOKUP_MAX_RETRIES; attempt++) {
-      try {
-        Thread.sleep(INSTANCE_LOOKUP_RETRY_DELAY_MS);
-      } catch (InterruptedException ie) {
-        Thread.currentThread().interrupt();
-        LOG.warn(
-            "instance_lookup_retry_interrupted zeebeKey={} attempt={}",
-            zeebeProcessInstanceKey,
-            attempt);
-        return null;
-      }
-      instance = instances.findByZeebeProcessInstanceKey(zeebeProcessInstanceKey).orElse(null);
-      if (instance != null) {
-        LOG.info(
-            "process_instance_lookup_recovered zeebeKey={} afterAttempts={}",
-            zeebeProcessInstanceKey,
-            attempt);
-        return instance;
-      }
+    UUID environmentId;
+    try {
+      environmentId = UUID.fromString(cachedEnvId);
+    } catch (IllegalArgumentException ex) {
+      LOG.error(
+          "placeholder_creation_failed reason=invalid_env_id zeebeKey={} cachedEnvId={}",
+          zeebeProcessInstanceKey,
+          cachedEnvId);
+      return null;
     }
-    return null;
+
+    // 3. bắt buộc phải có processKey để lookup definition (schema NOT NULL)
+    if (processKey == null || processKey.isBlank()) {
+      LOG.debug(
+          "placeholder_creation_skipped reason=missing_process_key zeebeKey={}",
+          zeebeProcessInstanceKey);
+      return null;
+    }
+
+    // 4. lookup process_definition_id
+    var definitionOpt = definitions.findByProcessKey(environmentId, processKey);
+    if (definitionOpt.isEmpty()) {
+      LOG.debug(
+          "placeholder_creation_skipped reason=definition_not_found zeebeKey={} envId={}"
+              + " processKey={}",
+          zeebeProcessInstanceKey,
+          environmentId,
+          processKey);
+      return null;
+    }
+    var definition = definitionOpt.get();
+
+    // 5. Tạo placeholder với đầy đủ FK
+    try {
+      ProcessInstanceEntity placeholder =
+          ProcessInstanceEntity.createPlaceholder(
+              zeebeProcessInstanceKey,
+              environmentId,
+              processKey,
+              definition.processDefinitionId(),
+              definition.latestVersion(),
+              occurredAt);
+
+      ProcessInstanceEntity saved = instances.save(placeholder);
+      LOG.info(
+          "process_instance_placeholder_created zeebeKey={} envId={} processKey={} defId={}",
+          zeebeProcessInstanceKey,
+          environmentId,
+          processKey,
+          definition.processDefinitionId());
+      return saved;
+
+    } catch (RuntimeException ex) {
+      LOG.error(
+          "placeholder_creation_failed zeebeKey={} cachedEnvId={} error={}",
+          zeebeProcessInstanceKey,
+          cachedEnvId,
+          ex.getMessage(),
+          ex);
+      return null;
+    }
   }
 
   // ============================================================

@@ -27,6 +27,7 @@ import org.hibernate.type.SqlTypes;
 @NoArgsConstructor
 public class ProcessInstanceEntity {
 
+  public static final String STATUS_PLACEHOLDER = "placeholder";
   private static final int MAX_TERMINATE_REASON_LENGTH = 2000;
   private static final int MIN_TERMINATE_REASON_LENGTH = 10;
 
@@ -124,6 +125,33 @@ public class ProcessInstanceEntity {
     return entity;
   }
 
+  public static ProcessInstanceEntity createPlaceholder(
+      Long zeebeProcessInstanceKey,
+      UUID environmentId,
+      String processKey,
+      UUID processDefinitionId,
+      int processVersion,
+      Instant now) {
+
+    Objects.requireNonNull(zeebeProcessInstanceKey, "zeebeProcessInstanceKey");
+    Objects.requireNonNull(environmentId, "environmentId");
+    Objects.requireNonNull(processDefinitionId, "processDefinitionId");
+    Objects.requireNonNull(now, "now");
+
+    ProcessInstanceEntity entity = new ProcessInstanceEntity();
+    entity.setId(UUID.randomUUID());
+    entity.setEnvironmentId(environmentId);
+    entity.setZeebeProcessInstanceKey(zeebeProcessInstanceKey);
+    entity.setProcessKey(processKey);
+    entity.setProcessDefinitionId(processDefinitionId);
+    entity.setProcessVersion(processVersion);
+    entity.setStatus(STATUS_PLACEHOLDER);
+    entity.setStartedByType(StartedByType.SYSTEM.dbValue());
+    entity.setStartTime(now);
+    entity.setVariables(Map.of());
+    return entity;
+  }
+
   // ============================================================
   // BUSINESS METHODS
   // ============================================================
@@ -138,6 +166,42 @@ public class ProcessInstanceEntity {
       throw BusinessException.of(
           ErrorCode.INSTANCE_NOT_RUNNING, "Only suspended instances can be resumed");
     }
+    this.status = ProcessInstanceStatus.RUNNING.dbValue();
+  }
+
+  public boolean isPlaceholder() {
+    return STATUS_PLACEHOLDER.equalsIgnoreCase(this.status);
+  }
+
+  /**
+   * Enrich placeholder bằng thông tin đầy đủ từ REST start(). Chuyển status từ placeholder →
+   * running.
+   */
+  public void enrichFromStart(
+      UUID environmentId,
+      UUID processDefinitionId,
+      int processVersion,
+      String processKey,
+      String businessKey,
+      StartedByType startedByType,
+      UUID startedByUserId,
+      UUID startedByServiceId,
+      Map<String, Object> variables) {
+
+    if (!isPlaceholder()) {
+      throw new IllegalStateException(
+          "Cannot enrich non-placeholder instance: current status=" + this.status);
+    }
+
+    this.environmentId = environmentId;
+    this.processDefinitionId = processDefinitionId;
+    this.processVersion = processVersion;
+    this.processKey = processKey;
+    this.businessKey = businessKey;
+    this.startedByType = startedByType.dbValue();
+    this.startedByUserId = startedByUserId;
+    this.startedByServiceId = startedByServiceId;
+    this.variables = variables == null ? Map.of() : Map.copyOf(variables);
     this.status = ProcessInstanceStatus.RUNNING.dbValue();
   }
 

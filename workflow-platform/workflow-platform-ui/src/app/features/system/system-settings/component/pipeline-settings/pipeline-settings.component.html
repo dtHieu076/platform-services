@@ -1,0 +1,198 @@
+<article class="pipeline-settings">
+  <header class="pipeline-settings__header">
+    <div>
+      <h2 class="pipeline-settings__title">{{ 'system.pipeline.title' | translate }}</h2>
+      <p class="pipeline-settings__subtitle">{{ 'system.pipeline.subtitle' | translate }}</p>
+    </div>
+    <button type="button" class="btn btn--secondary btn--sm" (click)="reloadAll()" [disabled]="loading()">
+      {{ 'common.actions.refresh' | translate }}
+    </button>
+  </header>
+
+  @if (error()) {
+    <div class="pipeline-settings__error">{{ error() }}</div>
+  }
+
+  <!-- ============================================================
+       STATS OVERVIEW
+       ============================================================ -->
+  @if (stats(); as s) {
+    <section class="stats-grid">
+      <div class="stat-tile">
+        <span class="stat-tile__label">{{ 'system.pipeline.stats.walAppended' | translate }}</span>
+        <span class="stat-tile__value">{{ s.walLastAppendedSequence | number }}</span>
+      </div>
+      <div class="stat-tile">
+        <span class="stat-tile__label">{{ 'system.pipeline.stats.walDurable' | translate }}</span>
+        <span class="stat-tile__value">{{ s.walLastDurableSequence | number }}</span>
+      </div>
+      <div class="stat-tile" [class.stat-tile--warning]="s.walDurableLag > 1000">
+        <span class="stat-tile__label">{{ 'system.pipeline.stats.durableLag' | translate }}</span>
+        <span class="stat-tile__value">{{ s.walDurableLag | number }}</span>
+      </div>
+      <div class="stat-tile" [class.stat-tile--danger]="s.unresolvedDeadLetters > 0">
+        <span class="stat-tile__label">{{ 'system.pipeline.stats.deadLetters' | translate }}</span>
+        <span class="stat-tile__value">{{ s.unresolvedDeadLetters | number }}</span>
+      </div>
+    </section>
+  }
+
+  <!-- ============================================================
+       BATCH CONFIG
+       ============================================================ -->
+  @if (batch(); as b) {
+    <section class="panel">
+      <header class="panel__header">
+        <h3 class="panel__title">{{ 'system.pipeline.batch.title' | translate }}</h3>
+      </header>
+
+      <div class="form-grid">
+        <label class="field">
+          <span class="field__label">{{ 'system.pipeline.batch.size' | translate }}</span>
+          <input
+            type="number"
+            class="field__input"
+            [ngModel]="draftBatchSize()"
+            (ngModelChange)="draftBatchSize.set(+$event)"
+            min="1"
+            max="10000"
+            [disabled]="savingBatch()" />
+          <span class="field__hint">{{ 'system.pipeline.batch.sizeHint' | translate }}</span>
+        </label>
+
+        <label class="field">
+          <span class="field__label">{{ 'system.pipeline.batch.lingerMs' | translate }}</span>
+          <input
+            type="number"
+            class="field__input"
+            [ngModel]="draftLingerMs()"
+            (ngModelChange)="draftLingerMs.set(+$event)"
+            min="0"
+            max="1000"
+            [disabled]="savingBatch()" />
+          <span class="field__hint">{{ 'system.pipeline.batch.lingerHint' | translate }}</span>
+        </label>
+
+        <label class="field field--full">
+          <span class="field__label">{{ 'system.pipeline.batch.maxBytes' | translate }}</span>
+          <input
+            type="number"
+            class="field__input"
+            [ngModel]="draftMaxBatchBytes()"
+            (ngModelChange)="draftMaxBatchBytes.set(+$event)"
+            min="1024"
+            max="16777216"
+            [disabled]="savingBatch()" />
+          <span class="field__hint">{{ 'system.pipeline.batch.maxBytesHint' | translate }}</span>
+        </label>
+      </div>
+
+      <footer class="panel__footer">
+        <button
+          type="button"
+          class="btn btn--secondary"
+          (click)="resetBatch()"
+          [disabled]="!batchChanged() || savingBatch()">
+          {{ 'common.actions.cancel' | translate }}
+        </button>
+        <button
+          type="button"
+          class="btn btn--primary"
+          (click)="saveBatch()"
+          [disabled]="!batchChanged() || savingBatch()">
+          @if (savingBatch()) {
+            {{ 'common.status.saving' | translate }}
+          } @else {
+            {{ 'common.actions.save' | translate }}
+          }
+        </button>
+      </footer>
+    </section>
+  }
+
+  <!-- ============================================================
+       PARTITION RESIZE
+       ============================================================ -->
+  @if (partitions(); as p) {
+    <section class="panel">
+      <header class="panel__header">
+        <h3 class="panel__title">{{ 'system.pipeline.partition.title' | translate }}</h3>
+        <p class="panel__subtitle">
+          {{
+            'system.pipeline.partition.subtitle'
+              | translate: { virtual: p.virtualShardCount, physical: p.physicalShardCount }
+          }}
+        </p>
+      </header>
+
+      <div class="resize-control">
+        <input
+          type="range"
+          class="slider"
+          [min]="1"
+          [max]="p.virtualShardCount"
+          [step]="1"
+          [value]="draftPhysicalShardCount()"
+          (input)="draftPhysicalShardCount.set(+$any($event.target).value)"
+          [disabled]="resizing()" />
+        <span class="resize-control__value">{{ draftPhysicalShardCount() }}</span>
+      </div>
+
+      <footer class="panel__footer">
+        <button
+          type="button"
+          class="btn btn--secondary"
+          (click)="resetPartition()"
+          [disabled]="!partitionChanged() || resizing()">
+          {{ 'common.actions.cancel' | translate }}
+        </button>
+        <button
+          type="button"
+          class="btn btn--primary"
+          (click)="applyResize()"
+          [disabled]="!partitionChanged() || resizing()">
+          @if (resizing()) {
+            {{ 'common.status.saving' | translate }}
+          } @else {
+            {{ 'system.pipeline.partition.apply' | translate }}
+          }
+        </button>
+      </footer>
+    </section>
+  }
+
+  <!-- ============================================================
+       DEAD LETTERS
+       ============================================================ -->
+  <section class="panel">
+    <header class="panel__header">
+      <h3 class="panel__title">{{ 'system.pipeline.deadLetters.title' | translate }}</h3>
+      <p class="panel__subtitle">{{ 'system.pipeline.deadLetters.subtitle' | translate }}</p>
+    </header>
+
+    @if (deadLetters().length === 0) {
+      <p class="empty-text">{{ 'system.pipeline.deadLetters.empty' | translate }}</p>
+    } @else {
+      <table class="dead-letter-table">
+        <thead>
+          <tr>
+            <th>WAL Seq</th>
+            <th>Value Type</th>
+            <th>Reason</th>
+            <th>Failed At</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (d of deadLetters(); track d.id) {
+            <tr>
+              <td class="cell--mono">{{ d.walSequence }}</td>
+              <td>{{ d.valueType }}</td>
+              <td class="cell--reason">{{ d.reason }}</td>
+              <td class="cell--mono">{{ formatTime(d.failedAt) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </section>
+</article>

@@ -25,6 +25,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -42,7 +43,6 @@ public class JobZeebeExportAdapter implements ZeebeExportRecordHandler {
   private final ServiceRepository serviceRepository;
   private final UiRealtimePublisher realtime;
   private final WorkerSessionRegistry sessionRegistry;
-
 
   @Override
   public String valueType() {
@@ -250,7 +250,14 @@ public class JobZeebeExportAdapter implements ZeebeExportRecordHandler {
       }
     }
 
-    JobEntity saved = jobs.save(entity);
+    JobEntity saved;
+    try {
+      saved = jobs.save(entity);
+    } catch (DataIntegrityViolationException conflict) {
+      // Race: thread/partition khác đã INSERT cùng jobKey trước khi transaction này kịp commit.
+      // Sau Fix A (routing theo jobKey) trường hợp này KHÔNG nên xảy ra — đây chỉ là lưới an toàn.
+      saved = handleConcurrentInsertConflict(jobKey, position, entity, conflict);
+    }
 
     LOG.debug(
         "Synced JOB zeebeKey={} status={} environmentId={}"
@@ -371,6 +378,15 @@ public class JobZeebeExportAdapter implements ZeebeExportRecordHandler {
           worker,
           record.timestamp(),
           position);
+    }
+  }
+
+  @Override
+  public void handleBatch(java.util.List<ZeebeExportedRecord> records) {
+    if (records == null || records.isEmpty()) return;
+    // Sequential apply — giữ ordering per-instance
+    for (ZeebeExportedRecord r : records) {
+      handle(r);
     }
   }
 
@@ -545,5 +561,59 @@ public class JobZeebeExportAdapter implements ZeebeExportRecordHandler {
 
   private static long elapsedMillis(long startedAtNanos) {
     return (System.nanoTime() - startedAtNanos) / 1_000_000L;
+  }
+
+  /**
+   * Khi INSERT bị conflict unique (jobKey đã tồn tại): - Nếu bản ghi hiện tại đã có position >=
+   * incoming → incoming là stale, bỏ qua. - Nếu chưa → copy state từ {@code incoming} sang entity
+   * đang managed rồi save lại.
+   */
+  private JobEntity handleConcurrentInsertConflict(
+      long jobKey, long position, JobEntity incoming, DataIntegrityViolationException cause) {
+
+    LOG.warn(
+        "job_concurrent_insert_detected jobKey={} position={} error={} — reloading and re-applying",
+        jobKey,
+        position,
+        cause.getMessage());
+
+    JobEntity existing =
+        jobs.findByZeebeJobKey(jobKey)
+            .orElseThrow(
+                () ->
+                    new IllegalStateException(
+                        "Job vanished after unique-conflict: " + jobKey, cause));
+
+    if (existing.getPosition() >= position) {
+      LOG.debug(
+          "job_concurrent_insert_resolved_as_stale jobKey={} existingPos={} incomingPos={}",
+          jobKey,
+          existing.getPosition(),
+          position);
+      return existing;
+    }
+
+    copyMutableState(incoming, existing);
+    return jobs.save(existing);
+  }
+
+  /** Copy mọi field mutable từ entity này sang entity kia, giữ nguyên id + createdAt của target. */
+  private void copyMutableState(JobEntity from, JobEntity to) {
+    to.setPosition(from.getPosition());
+    to.setStatus(from.getStatus());
+    to.setTopicName(from.getTopicName());
+    to.setElementId(from.getElementId());
+    to.setElementInstanceKey(from.getElementInstanceKey());
+    to.setRetryCount(from.getRetryCount());
+    to.setErrorMessage(from.getErrorMessage());
+    to.setProcessInstanceId(from.getProcessInstanceId());
+    to.setEnvironmentId(from.getEnvironmentId());
+    to.setWorkerInstanceId(from.getWorkerInstanceId());
+    to.setLockedByServiceId(from.getLockedByServiceId());
+    to.setLockedByServiceName(from.getLockedByServiceName());
+    to.setLockedAt(from.getLockedAt());
+    to.setLockExpiryTime(from.getLockExpiryTime());
+    to.setCompletedAt(from.getCompletedAt());
+    to.setProcessingDurationMs(from.getProcessingDurationMs());
   }
 }

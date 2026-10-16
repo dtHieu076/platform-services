@@ -12,7 +12,7 @@ export const routes: Routes = [
       title: 'menu.system.settings',
       icon: 'settings',
     },
-    loadComponent: () => import('./system-settings/system-settings').then((m) => m.SystemSettings),
+    loadComponent: () => import('./system-settings/component/system-settings').then((m) => m.SystemSettings),
   },
   {
     path: 'system-logs',

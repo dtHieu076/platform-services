@@ -2,12 +2,11 @@ package com.workflowplatform.core.platform.workflowengine.zeebe.export;
 
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.dto.request.IngestZeebeRecordBatchRequest;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.dto.response.ZeebeIngestReceiptResponse;
-import com.workflowplatform.core.platform.workflowengine.zeebe.export.integration.QueuePort;
+import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.backpressure.BackpressureRejectedException;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.service.IngestZeebeRecordBatchService;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -24,20 +23,10 @@ public class ZeebeExportIngestController {
   private static final String SIGNATURE_HEADER = "X-Zeebe-Signature";
 
   private final IngestZeebeRecordBatchService ingestService;
-  private final QueuePort queuePort;
-  private final int highWatermark;
   private final AtomicLong rejected503 = new AtomicLong();
 
-  public ZeebeExportIngestController(
-      IngestZeebeRecordBatchService ingestService,
-      QueuePort queuePort,
-      @Value("${platform.zeebe-export.ingest.queue-high-watermark:500}") int highWatermark) {
+  public ZeebeExportIngestController(IngestZeebeRecordBatchService ingestService) {
     this.ingestService = Objects.requireNonNull(ingestService, "ingestService");
-    this.queuePort = Objects.requireNonNull(queuePort, "queuePort");
-    if (highWatermark < 1) {
-      throw new IllegalArgumentException("queue-high-watermark must be positive");
-    }
-    this.highWatermark = highWatermark;
   }
 
   @PostMapping("/ingest")
@@ -45,46 +34,28 @@ public class ZeebeExportIngestController {
       @RequestHeader(name = SIGNATURE_HEADER, required = false) String signature,
       @RequestBody String payload) {
 
-    int queueSizeBefore = queuePort.size();
-    int payloadBytes =
-        payload == null
-            ? 0
-            : payload.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
-
-    if (queueSizeBefore >= highWatermark) {
-      long rejected = rejected503.incrementAndGet();
-      log.warn(
-          "ingest_backpressure_rejected queueSize={} watermark={} rejectedTotal={} payloadBytes={}",
-          queueSizeBefore,
-          highWatermark,
-          rejected,
-          payloadBytes);
-      return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
-    }
-
-    long startedAtNanos = System.nanoTime();
     try {
       ZeebeIngestReceiptResponse receipt =
           ingestService.ingest(new IngestZeebeRecordBatchRequest(payload, signature));
-      long elapsedMs = (System.nanoTime() - startedAtNanos) / 1_000_000L;
-      log.info(
-          "ingest_acknowledged httpStatus=200 receipt={} queueSizeBefore={} queueSizeAfter={}"
-              + " payloadBytes={} elapsedMs={}",
-          receipt,
-          queueSizeBefore,
-          queuePort.size(),
-          payloadBytes,
-          elapsedMs);
-      return ResponseEntity.ok().build();
-    } catch (RuntimeException exception) {
-      long elapsedMs = (System.nanoTime() - startedAtNanos) / 1_000_000L;
-      log.error(
-          "ingest_failed queueSize={} payloadBytes={} signaturePresent={} elapsedMs={}",
-          queuePort.size(),
-          payloadBytes,
-          signature != null && !signature.isBlank(),
-          elapsedMs,
-          exception);
+
+      return ResponseEntity.ok()
+          .header("X-Ingest-Input-Count", String.valueOf(receipt.acceptedCount()))
+          .header("X-Ingest-Queued-Count", String.valueOf(receipt.queuedCount()))
+          .build();
+
+    } catch (BackpressureRejectedException e) {
+      long rejected = rejected503.incrementAndGet();
+      log.warn(
+          "ingest_backpressure_503 inflight={} max={} requested={} rejectedTotal={}",
+          e.currentInflight(),
+          e.maxInflight(),
+          e.requested(),
+          rejected);
+      return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+          .header("Retry-After", "1")
+          .build();
+    } catch (RuntimeException e) {
+      log.error("ingest_failed error={}", e.getMessage(), e);
       return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
     }
   }

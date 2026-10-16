@@ -1,0 +1,78 @@
+<article class="pipeline-card" [attr.data-status]="health()">
+  <header class="pipeline-card__header">
+    <div class="pipeline-card__title-row">
+      <h2 class="pipeline-card__title">{{ 'dashboard.pipeline.title' | translate }}</h2>
+      @if (hasData()) {
+        <span class="status-pill status-pill--{{ health() }}">
+          <span class="status-pill__dot"></span>
+          {{ statusLabelKey() | translate }}
+        </span>
+      }
+    </div>
+    <p class="pipeline-card__subtitle">{{ 'dashboard.pipeline.subtitle' | translate }}</p>
+  </header>
+
+  <!-- ===== Primary gauge: Backpressure ===== -->
+  <div class="pipeline-card__gauge">
+    <div class="pipeline-card__gauge-head">
+      <span class="pipeline-card__metric">
+        <span class="pipeline-card__metric-value">{{ inflightRecords() | number }}</span>
+        <span class="pipeline-card__metric-unit">records</span>
+        <span class="pipeline-card__metric-divider">/</span>
+        <span class="pipeline-card__metric-capacity">{{ maxInflightRecords() | number }}</span>
+      </span>
+      <span class="pipeline-card__usage">{{ inflightPct() | number: '1.1-1' }}%</span>
+
+      @if (inflightSeries().length > 1) {
+        <svg class="pipeline-card__sparkline" viewBox="0 0 80 20" preserveAspectRatio="none" aria-hidden="true">
+          <polyline [attr.points]="lagSparklinePath()" fill="none" stroke="#4f46e5" stroke-width="1.5" />
+        </svg>
+      }
+    </div>
+
+    <div class="pipeline-card__bar">
+      <div class="pipeline-card__bar-fill" [style.width.%]="inflightPct()"></div>
+    </div>
+  </div>
+
+  <!-- ===== WAL stats ===== -->
+  <dl class="pipeline-card__stats">
+    <div class="pipeline-card__stat">
+      <dt>{{ 'dashboard.pipeline.walAppended' | translate }}</dt>
+      <dd>{{ walLastAppended() | number }}</dd>
+    </div>
+    <div class="pipeline-card__stat">
+      <dt>{{ 'dashboard.pipeline.walDurable' | translate }}</dt>
+      <dd>{{ walLastDurable() | number }}</dd>
+    </div>
+    <div class="pipeline-card__stat">
+      <dt>{{ 'dashboard.pipeline.durableLag' | translate }}</dt>
+      <dd [class.is-warning]="walDurableLag() > 1000"
+          [class.is-danger]="walDurableLag() > 100_000">
+        {{ walDurableLag() | number }}
+      </dd>
+    </div>
+    <div class="pipeline-card__stat">
+      <dt>{{ 'dashboard.pipeline.deadLetters' | translate }}</dt>
+      <dd [class.is-danger]="unresolvedDeadLetters() > 0">
+        {{ unresolvedDeadLetters() | number }}
+      </dd>
+    </div>
+  </dl>
+
+  <!-- ===== Runtime config ===== -->
+  <dl class="pipeline-card__stats pipeline-card__stats--compact">
+    <div class="pipeline-card__stat">
+      <dt>{{ 'dashboard.pipeline.partitions' | translate }}</dt>
+      <dd>{{ physicalShardCount() }} / {{ virtualShardCount() }}</dd>
+    </div>
+    <div class="pipeline-card__stat">
+      <dt>{{ 'dashboard.pipeline.batch' | translate }}</dt>
+      <dd>{{ batchSize() }} · {{ batchLingerMs() }}ms</dd>
+    </div>
+    <div class="pipeline-card__stat">
+      <dt>{{ 'dashboard.pipeline.checkpoints' | translate }}</dt>
+      <dd>{{ checkpointCount() }}</dd>
+    </div>
+  </dl>
+</article>

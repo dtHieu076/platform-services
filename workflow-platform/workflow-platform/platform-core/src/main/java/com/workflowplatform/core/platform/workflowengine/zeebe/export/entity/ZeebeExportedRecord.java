@@ -5,15 +5,9 @@ import java.time.Instant;
 import java.util.Locale;
 import java.util.Set;
 
-/**
- * Domain model đại diện cho 1 record từ Zeebe Exporter.
- *
- * <p>Gộp các value object cũ (ZeebeRecordKey, ZeebeRecordPosition, ZeebeIntent,
- * ZeebePartitionId, ZeebeRecordType, ZeebeValueType) thành field primitive
- * để giảm boilerplate. Business method inline policy cũ
- * (ZeebeExportDedupPolicy, ZeebeExportRecordTypePolicy).
- */
+/** Domain model đại diện cho 1 record từ Zeebe Exporter. */
 public record ZeebeExportedRecord(
+    long walSequence,
     Long key,
     Long position,
     Integer partitionId,
@@ -24,21 +18,15 @@ public record ZeebeExportedRecord(
     JsonNode rawRecord,
     JsonNode value) {
 
-  /** Whitelist valueType cần persist vào shadow DB — gộp từ ZeebeValueTypeFilter. */
+  /** Danh sách 5 valueType mà Core muốn đồng bộ */
   private static final Set<String> HANDLED_VALUE_TYPES =
       Set.of("PROCESS_INSTANCE", "VARIABLE", "JOB", "INCIDENT", "USER_TASK");
 
-  // ============================================================
-  // BUSINESS METHODS
-  // ============================================================
-
-  /** Record dạng COMMAND/COMMAND_REJECTION — không cần persist. */
   public boolean commandLike() {
     return "COMMAND".equalsIgnoreCase(recordType)
         || "COMMAND_REJECTION".equalsIgnoreCase(recordType);
   }
 
-  /** Record có valueType nằm trong whitelist xử lý. */
   public boolean handled() {
     if (valueType == null || valueType.isBlank()) {
       return false;
@@ -46,7 +34,6 @@ public record ZeebeExportedRecord(
     return HANDLED_VALUE_TYPES.contains(valueType.trim().toUpperCase(Locale.ROOT));
   }
 
-  /** Dedup key: partition:position:key. */
   public String dedupKey() {
     return (partitionId == null ? "unknown" : partitionId)
         + ":"
@@ -55,9 +42,19 @@ public record ZeebeExportedRecord(
         + (key == null ? "unknown" : key);
   }
 
-  // ============================================================
-  // QUERY HELPERS (giữ nguyên semantics so với code cũ)
-  // ============================================================
+  public ZeebeExportedRecord withWalSequence(long newSequence) {
+    return new ZeebeExportedRecord(
+        newSequence,
+        key,
+        position,
+        partitionId,
+        recordType,
+        valueType,
+        intent,
+        timestamp,
+        rawRecord,
+        value);
+  }
 
   public Long jobKey() {
     return longField("jobKey");

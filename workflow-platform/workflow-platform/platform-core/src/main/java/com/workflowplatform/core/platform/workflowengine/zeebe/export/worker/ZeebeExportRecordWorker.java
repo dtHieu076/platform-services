@@ -14,6 +14,7 @@ public final class ZeebeExportRecordWorker {
   private static final Logger log = LoggerFactory.getLogger(ZeebeExportRecordWorker.class);
   private static final int SUMMARY_LOG_EVERY_N_RECORDS = 500;
   private static final long SLOW_RECORD_THRESHOLD_MS = 200L;
+  private static final long ONE_MB = 1024L * 1024L;
 
   private final QueuePort queuePort;
   private final ProcessZeebeExportedRecordService processService;
@@ -30,6 +31,15 @@ public final class ZeebeExportRecordWorker {
     this.processService = Objects.requireNonNull(processService, "processService");
   }
 
+  public long processedCount() {
+    return processedCount.get();
+  }
+
+  /** Tổng số record xử lý lỗi từ lúc start worker. */
+  public long errorCount() {
+    return errorCount.get();
+  }
+
   public void start() {
     if (running) {
       return;
@@ -39,9 +49,9 @@ public final class ZeebeExportRecordWorker {
     workerThread.setDaemon(true);
     workerThread.start();
     log.info(
-        "zeebe_export_worker_started thread={} queueSize={}",
+        "zeebe_export_worker_started thread={} queueBytes={}MB",
         workerThread.getName(),
-        queuePort.size());
+        queuePort.currentBytes() / ONE_MB);
   }
 
   public void stop() {
@@ -50,10 +60,10 @@ public final class ZeebeExportRecordWorker {
       workerThread.interrupt();
     }
     log.info(
-        "zeebe_export_worker_stop_requested processed={} errors={} queueSize={}",
+        "zeebe_export_worker_stop_requested processed={} errors={} queueBytes={}MB",
         processedCount.get(),
         errorCount.get(),
-        queuePort.size());
+        queuePort.currentBytes() / ONE_MB);
   }
 
   private void loop() {
@@ -80,7 +90,7 @@ public final class ZeebeExportRecordWorker {
         if (elapsedMs >= SLOW_RECORD_THRESHOLD_MS) {
           log.warn(
               "zeebe_export_worker_slow_record sequence={} valueType={} intent={}"
-                  + " recordKey={} position={} elapsedMs={} thresholdMs={} queueSize={}",
+                  + " recordKey={} position={} elapsedMs={} thresholdMs={} queueBytes={}MB",
               processed,
               record.valueType(),
               record.intent(),
@@ -88,20 +98,20 @@ public final class ZeebeExportRecordWorker {
               record.position(),
               elapsedMs,
               SLOW_RECORD_THRESHOLD_MS,
-              queuePort.size());
+              queuePort.currentBytes() / ONE_MB);
         }
 
         if (processed % SUMMARY_LOG_EVERY_N_RECORDS == 0) {
           long errors = errorCount.get();
-          long avgMs =
-              processed == 0 ? 0L : totalProcessingNanos.get() / 1_000_000L / processed;
+          long avgMs = processed == 0 ? 0L : totalProcessingNanos.get() / 1_000_000L / processed;
           log.info(
               "zeebe_export_worker_summary processed={} errors={} averageProcessingMs={}"
-                  + " queueSize={}",
+                  + " queueBytes={}MB capacityBytes={}MB",
               processed,
               errors,
               avgMs,
-              queuePort.size());
+              queuePort.currentBytes() / ONE_MB,
+              queuePort.capacityBytes() / ONE_MB);
         }
       } catch (InterruptedException exception) {
         Thread.currentThread().interrupt();
@@ -110,13 +120,13 @@ public final class ZeebeExportRecordWorker {
       } catch (RuntimeException exception) {
         long errors = errorCount.incrementAndGet();
         log.error(
-            "zeebe_export_worker_record_failed valueType={} intent={}"
-                + " recordKey={} position={} queueSize={} totalErrors={} errorType={} errorMessage={}",
+            "zeebe_export_worker_record_failed valueType={} intent={} recordKey={} position={}"
+                + " queueBytes={}MB totalErrors={} errorType={} errorMessage={}",
             record == null ? null : record.valueType(),
             record == null ? null : record.intent(),
             record == null ? null : record.key(),
             record == null ? null : record.position(),
-            queuePort.size(),
+            queuePort.currentBytes() / ONE_MB,
             errors,
             exception.getClass().getName(),
             exception.getMessage(),

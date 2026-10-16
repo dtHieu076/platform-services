@@ -1,4 +1,17 @@
-﻿import { Component, OnInit, OnDestroy, signal, computed, inject, effect, DestroyRef } from '@angular/core';
+﻿import {
+  Component,
+  OnInit,
+  OnDestroy,
+  signal,
+  computed,
+  inject,
+  effect,
+  DestroyRef,
+  ChangeDetectionStrategy,
+  AfterViewInit,
+  ElementRef,
+  ViewChild,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
   FormsModule,
@@ -30,15 +43,19 @@ type StatusFilter = 'running' | 'suspended' | 'completed' | 'terminated' | 'inci
   imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, DateRelativePipe],
   templateUrl: './process-instance-list.component.html',
   styleUrl: './process-instance-list.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ProcessInstanceListComponent implements OnInit, OnDestroy {
+export class ProcessInstanceListComponent implements OnInit, OnDestroy, AfterViewInit {
   private readonly store = inject(Store<{ processInstanceList: ProcessInstanceListState }>);
   private readonly fb = inject(FormBuilder);
   private readonly instanceStatusStore = inject(ProcessInstanceStatusStore);
   private readonly realtime = inject(RealtimeService);
 
+  @ViewChild('tableWrapper') private tableWrapper?: ElementRef<HTMLElement>;
+
+  private readonly scrollTop = signal(0);
+  protected readonly isScrolled = computed(() => this.scrollTop() > 80);
   private readonly listState = this.store.selectSignal((s) => s.processInstanceList);
-  private readonly realtimeRefresh$ = new Subject<void>();
   private readonly refreshedForInstanceIds = new Set<string>();
 
   // ==========================================================================
@@ -47,12 +64,12 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy {
   protected readonly items = computed<ProcessInstanceListItemResponse[]>(() => {
     const httpItems: ProcessInstanceListItemResponse[] = this.listState()?.list?.items ?? [];
     const patches = this.instanceStatusStore.patches();
+    const inserts = this.instanceStatusStore.inserts();
 
-    return httpItems.map((item: ProcessInstanceListItemResponse) => {
+    // 1) Merge HTTP items + patches
+    const merged: ProcessInstanceListItemResponse[] = httpItems.map((item) => {
       const patch = item.id ? patches.get(item.id) : null;
-      if (!patch) {
-        return item;
-      }
+      if (!patch) return item;
 
       return {
         ...item,
@@ -61,7 +78,41 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy {
         endTime: patch.endTime !== undefined ? (patch.endTime ?? undefined) : item.endTime,
       };
     });
+
+    // 2) Chỉ giữ inserts CHƯA có trong HTTP list
+    const httpIds = new Set(merged.map((i: ProcessInstanceListItemResponse) => i.id).filter(Boolean) as string[]);
+    const freshInserts = inserts.filter((i: ProcessInstanceListItemResponse) => i.id && !httpIds.has(i.id));
+
+    // 3) Sort guard
+    const sortBy = this.sortBy();
+    const sortDir = this.sortDir();
+    const canInsertAtTop = sortBy === 'startTime' && sortDir === 'desc';
+
+    return canInsertAtTop ? [...freshInserts, ...merged] : merged;
   });
+
+  private readonly insertedIds = computed<Set<string>>(() => {
+    const ids = this.instanceStatusStore
+      .inserts()
+      .map((i: ProcessInstanceListItemResponse) => i.id)
+      .filter((id): id is string => !!id);
+    return new Set(ids);
+  });
+
+  protected isNewlyInserted(id?: string): boolean {
+    return !!id && this.insertedIds().has(id);
+  }
+
+  protected readonly pendingInserts = computed<ProcessInstanceListItemResponse[]>(() => {
+    const httpItems: ProcessInstanceListItemResponse[] = this.listState()?.list?.items ?? [];
+    const httpIds = new Set(httpItems.map((i: ProcessInstanceListItemResponse) => i.id).filter(Boolean) as string[]);
+
+    return this.instanceStatusStore
+      .inserts()
+      .filter((i: ProcessInstanceListItemResponse) => i.id && !httpIds.has(i.id));
+  });
+
+  protected readonly pendingCount = computed(() => this.pendingInserts().length);
 
   /** Signal realtime connection — dùng cho indicator trên UI. */
   protected readonly realtimeConnected = this.realtime.connected;
@@ -136,34 +187,54 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy {
       variablesJson: ['{}', [this.jsonValidator, this.maxSizeValidator(1024 * 1024)]],
     });
 
-    // Debounce refresh: nhiều WS event dồn dập → 1 lần refetch
-    this.realtimeRefresh$.pipe(debounceTime(300), takeUntilDestroyed(inject(DestroyRef))).subscribe(() => {
-      this.store.dispatch(ProcessInstanceListActions.refreshList());
-    });
-
-    // Effect: WS event cho instance chưa có trong list → refresh
-    effect(
-      () => {
-        const evt = this.instanceStatusStore.lastEvent();
-        if (!evt) return;
-
-        const knownIds = new Set(this.items().map((i) => i.id));
-        if (knownIds.has(evt.instanceId)) return;
-
-        // Chỉ trigger 1 lần cho mỗi instanceId (tránh loop khi filter loại instance)
-        if (this.refreshedForInstanceIds.has(evt.instanceId)) return;
-        this.refreshedForInstanceIds.add(evt.instanceId);
-
-        this.realtimeRefresh$.next();
-      },
-      { allowSignalWrites: true },
-    );
-
     this.bulkTerminateForm = this.fb.group({
       reason: ['', [Validators.required, Validators.minLength(10)]],
       confirm: [false, Validators.requiredTrue],
       confirmedCount: ['', Validators.required],
     });
+
+    // Khi có WS event cho instance chưa từng thấy → fetch 1 lần và prepend row
+    effect(
+      () => {
+        const evt = this.instanceStatusStore.lastEvent();
+        if (!evt) return;
+
+        const httpItems: ProcessInstanceListItemResponse[] = this.listState()?.list?.items ?? [];
+        const httpIds = new Set(
+          httpItems.map((i: ProcessInstanceListItemResponse) => i.id).filter(Boolean) as string[],
+        );
+
+        const insertedIds = new Set(
+          this.instanceStatusStore
+            .inserts()
+            .map((i: ProcessInstanceListItemResponse) => i.id)
+            .filter((id): id is string => !!id),
+        );
+
+        if (httpIds.has(evt.instanceId) || insertedIds.has(evt.instanceId)) return;
+        if (this.refreshedForInstanceIds.has(evt.instanceId)) return;
+
+        this.refreshedForInstanceIds.add(evt.instanceId);
+        this.instanceStatusStore.ensureInserted(evt.instanceId);
+      },
+      { allowSignalWrites: true },
+    );
+  }
+
+  ngAfterViewInit(): void {
+    const el = this.tableWrapper?.nativeElement;
+    if (!el) return;
+
+    el.addEventListener('scroll', (e) => this.scrollTop.set((e.target as HTMLElement).scrollTop), { passive: true });
+  }
+
+  /** User bấm banner "N instance mới" → clear inserts + refresh HTTP 1 lần. */
+  protected onDismissBanner(): void {
+    this.instanceStatusStore.clearInserts();
+    this.refreshedForInstanceIds.clear();
+    this.scrollTop.set(0);
+    this.tableWrapper?.nativeElement.scrollTo({ top: 0, behavior: 'smooth' });
+    this.store.dispatch(ProcessInstanceListActions.refreshList());
   }
 
   // ==========================================================================
@@ -200,6 +271,8 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy {
   }
 
   protected applyFilter(): void {
+    this.instanceStatusStore.clearInserts();
+    this.refreshedForInstanceIds.clear();
     this.store.dispatch(ProcessInstanceListActions.applyFilter({ filter: this.buildFilter() }));
   }
 
@@ -211,6 +284,10 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy {
     this.startedAfterFilter.set('');
     this.startedBeforeFilter.set('');
     this.hasIncidentFilter.set(false);
+
+    this.instanceStatusStore.clearInserts();
+    this.refreshedForInstanceIds.clear();
+
     this.store.dispatch(ProcessInstanceListActions.resetFilter());
   }
 
