@@ -5292,3 +5292,84 @@ Caused by: java.io.IOException: An established connection was aborted by the sof
 2026-10-17 01:33:41.526 LEVEL=INFO CORRELATION_ID=REQ-FE-1792175621369-c226ec11 CLASS=c.w.c.p.o.l.f.RequestLoggingFilter MESSAGE=http_request method=GET path=/api/v1/process-instances/abb48699-0ea7-430c-8c79-dcbaa23ab06f status=200 durationMs=132 correlationId=REQ-FE-1792175621369-c226ec11
 2026-10-17 01:33:41.581 LEVEL=INFO CORRELATION_ID=REQ-FE-1792175621529-53718ad1 CLASS=c.w.c.p.o.l.f.RequestLoggingFilter MESSAGE=http_request method=GET path=/api/v1/process-instances/abb48699-0ea7-430c-8c79-dcbaa23ab06f/bpmn status=200 durationMs=45 correlationId=REQ-FE-1792175621529-53718ad1
 2026-10-17 01:33:41.598 LEVEL=INFO CORRELATION_ID=REQ-FE-1792175621530-238fd151 CLASS=c.w.c.p.o.l.f.RequestLoggingFilter MESSAGE=http_request method=GET path=/api/v1/process-instances/abb48699-0ea7-430c-8c79-dcbaa23ab06f/history status=200 durationMs=60 correlationId=REQ-FE-1792175621530-238fd151
+2026-10-17 01:37:25.607 LEVEL=INFO CORRELATION_ID=REQ-FE-1792175845136-e34c10d4 CLASS=c.w.c.p.o.l.f.RequestLoggingFilter MESSAGE=http_request method=GET path=/api/v1/zeebe-export/pipeline/stats status=200 durationMs=346 correlationId=REQ-FE-1792175845136-e34c10d4
+2026-10-17 01:38:31.773 LEVEL=WARN CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_idle_detected topic=inventory-check idleMs=321974 thresholdMs=300000 — forcing reconnect
+2026-10-17 01:38:31.780 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_cancelled topic=inventory-check reason=subscription_closed
+2026-10-17 01:38:31.781 LEVEL=WARN CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_closed topic=inventory-check cause=unknown — scheduling reconnect
+2026-10-17 01:38:31.783 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_reconnect_scheduled topic=inventory-check delayMs=2333
+2026-10-17 01:38:31.784 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_close_requested topic=inventory-check futureCancelled=true
+2026-10-17 01:38:31.785 LEVEL=WARN CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_idle_detected topic=shipping-create idleMs=319769 thresholdMs=300000 — forcing reconnect
+2026-10-17 01:38:31.785 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_cancelled topic=shipping-create reason=subscription_closed
+2026-10-17 01:38:31.785 LEVEL=WARN CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_closed topic=shipping-create cause=unknown — scheduling reconnect
+2026-10-17 01:38:31.785 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_reconnect_scheduled topic=shipping-create delayMs=2062
+2026-10-17 01:38:31.785 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_close_requested topic=shipping-create futureCancelled=true
+2026-10-17 01:38:31.786 LEVEL=WARN CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_idle_detected topic=notification-send idleMs=318699 thresholdMs=300000 — forcing reconnect
+2026-10-17 01:38:31.786 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_cancelled topic=notification-send reason=subscription_closed
+2026-10-17 01:38:31.786 LEVEL=WARN CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_closed topic=notification-send cause=unknown — scheduling reconnect
+2026-10-17 01:38:31.786 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_reconnect_scheduled topic=notification-send delayMs=2112
+2026-10-17 01:38:31.787 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_close_requested topic=notification-send futureCancelled=true
+2026-10-17 01:38:31.787 LEVEL=WARN CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_idle_detected topic=fraud-check idleMs=323019 thresholdMs=300000 — forcing reconnect
+2026-10-17 01:38:31.787 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_cancelled topic=fraud-check reason=subscription_closed
+2026-10-17 01:38:31.787 LEVEL=WARN CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_closed topic=fraud-check cause=unknown — scheduling reconnect
+2026-10-17 01:38:31.787 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_reconnect_scheduled topic=fraud-check delayMs=2203
+2026-10-17 01:38:31.787 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_close_requested topic=fraud-check futureCancelled=true
+2026-10-17 01:38:31.789 LEVEL=WARN CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_idle_detected topic=payment-process idleMs=321367 thresholdMs=300000 — forcing reconnect
+2026-10-17 01:38:31.789 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_cancelled topic=payment-process reason=subscription_closed
+2026-10-17 01:38:31.790 LEVEL=WARN CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_closed topic=payment-process cause=unknown — scheduling reconnect
+2026-10-17 01:38:31.790 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_reconnect_scheduled topic=payment-process delayMs=1986
+2026-10-17 01:38:31.790 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_close_requested topic=payment-process futureCancelled=true
+2026-10-17 01:38:33.782 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_open_requested topic=payment-process lockTimeoutMs=300000 bufferSize=7
+2026-10-17 01:38:33.799 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_open_submitted topic=payment-process lockTimeoutMs=300000 bufferSize=7 elapsedMs=17
+2026-10-17 01:38:33.799 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_opened topic=payment-process buffer=7
+2026-10-17 01:38:33.855 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_open_requested topic=shipping-create lockTimeoutMs=300000 bufferSize=7
+2026-10-17 01:38:33.856 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_open_submitted topic=shipping-create lockTimeoutMs=300000 bufferSize=7 elapsedMs=0
+2026-10-17 01:38:33.856 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_opened topic=shipping-create buffer=7
+2026-10-17 01:38:33.902 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_open_requested topic=notification-send lockTimeoutMs=300000 bufferSize=7
+2026-10-17 01:38:33.902 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_open_submitted topic=notification-send lockTimeoutMs=300000 bufferSize=7 elapsedMs=1
+2026-10-17 01:38:33.903 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_opened topic=notification-send buffer=7
+2026-10-17 01:38:33.996 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_open_requested topic=fraud-check lockTimeoutMs=300000 bufferSize=7
+2026-10-17 01:38:33.998 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_open_submitted topic=fraud-check lockTimeoutMs=300000 bufferSize=7 elapsedMs=0
+2026-10-17 01:38:33.998 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_opened topic=fraud-check buffer=7
+2026-10-17 01:38:34.119 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_open_requested topic=inventory-check lockTimeoutMs=300000 bufferSize=7
+2026-10-17 01:38:34.120 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_open_submitted topic=inventory-check lockTimeoutMs=300000 bufferSize=7 elapsedMs=1
+2026-10-17 01:38:34.121 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_opened topic=inventory-check buffer=7
+2026-10-17 01:44:01.860 LEVEL=WARN CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_idle_detected topic=inventory-check idleMs=327739 thresholdMs=300000 — forcing reconnect
+2026-10-17 01:44:01.862 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_cancelled topic=inventory-check reason=subscription_closed
+2026-10-17 01:44:01.863 LEVEL=WARN CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_closed topic=inventory-check cause=unknown — scheduling reconnect
+2026-10-17 01:44:01.863 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_reconnect_scheduled topic=inventory-check delayMs=1957
+2026-10-17 01:44:01.863 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_close_requested topic=inventory-check futureCancelled=true
+2026-10-17 01:44:01.863 LEVEL=WARN CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_idle_detected topic=shipping-create idleMs=328007 thresholdMs=300000 — forcing reconnect
+2026-10-17 01:44:01.863 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_cancelled topic=shipping-create reason=subscription_closed
+2026-10-17 01:44:01.863 LEVEL=WARN CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_closed topic=shipping-create cause=unknown — scheduling reconnect
+2026-10-17 01:44:01.863 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_reconnect_scheduled topic=shipping-create delayMs=2288
+2026-10-17 01:44:01.863 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_close_requested topic=shipping-create futureCancelled=true
+2026-10-17 01:44:01.865 LEVEL=WARN CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_idle_detected topic=notification-send idleMs=327962 thresholdMs=300000 — forcing reconnect
+2026-10-17 01:44:01.865 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_cancelled topic=notification-send reason=subscription_closed
+2026-10-17 01:44:01.865 LEVEL=WARN CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_closed topic=notification-send cause=unknown — scheduling reconnect
+2026-10-17 01:44:01.865 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_reconnect_scheduled topic=notification-send delayMs=2237
+2026-10-17 01:44:01.865 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_close_requested topic=notification-send futureCancelled=true
+2026-10-17 01:44:01.865 LEVEL=WARN CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_idle_detected topic=fraud-check idleMs=327867 thresholdMs=300000 — forcing reconnect
+2026-10-17 01:44:01.865 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_cancelled topic=fraud-check reason=subscription_closed
+2026-10-17 01:44:01.865 LEVEL=WARN CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_closed topic=fraud-check cause=unknown — scheduling reconnect
+2026-10-17 01:44:01.865 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_reconnect_scheduled topic=fraud-check delayMs=2329
+2026-10-17 01:44:01.865 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_close_requested topic=fraud-check futureCancelled=true
+2026-10-17 01:44:01.865 LEVEL=WARN CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_idle_detected topic=payment-process idleMs=328066 thresholdMs=300000 — forcing reconnect
+2026-10-17 01:44:01.865 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_cancelled topic=payment-process reason=subscription_closed
+2026-10-17 01:44:01.865 LEVEL=WARN CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_closed topic=payment-process cause=unknown — scheduling reconnect
+2026-10-17 01:44:01.865 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_reconnect_scheduled topic=payment-process delayMs=2372
+2026-10-17 01:44:01.865 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_close_requested topic=payment-process futureCancelled=true
+2026-10-17 01:44:03.824 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_open_requested topic=inventory-check lockTimeoutMs=300000 bufferSize=7
+2026-10-17 01:44:03.829 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_open_submitted topic=inventory-check lockTimeoutMs=300000 bufferSize=7 elapsedMs=5
+2026-10-17 01:44:03.829 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_opened topic=inventory-check buffer=7
+2026-10-17 01:44:04.103 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_open_requested topic=notification-send lockTimeoutMs=300000 bufferSize=7
+2026-10-17 01:44:04.104 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_open_submitted topic=notification-send lockTimeoutMs=300000 bufferSize=7 elapsedMs=1
+2026-10-17 01:44:04.105 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_opened topic=notification-send buffer=7
+2026-10-17 01:44:04.165 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_open_requested topic=shipping-create lockTimeoutMs=300000 bufferSize=7
+2026-10-17 01:44:04.166 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_open_submitted topic=shipping-create lockTimeoutMs=300000 bufferSize=7 elapsedMs=0
+2026-10-17 01:44:04.167 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_opened topic=shipping-create buffer=7
+2026-10-17 01:44:04.196 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_open_requested topic=fraud-check lockTimeoutMs=300000 bufferSize=7
+2026-10-17 01:44:04.197 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_open_submitted topic=fraud-check lockTimeoutMs=300000 bufferSize=7 elapsedMs=0
+2026-10-17 01:44:04.197 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_opened topic=fraud-check buffer=7
+2026-10-17 01:44:04.243 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_open_requested topic=payment-process lockTimeoutMs=300000 bufferSize=7
+2026-10-17 01:44:04.244 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.i.a.ZeebeJobStreamAdapter MESSAGE=zeebe_stream_open_submitted topic=payment-process lockTimeoutMs=300000 bufferSize=7 elapsedMs=1
+2026-10-17 01:44:04.244 LEVEL=INFO CORRELATION_ID= CLASS=c.w.c.j.s.StreamLifecycleManager MESSAGE=topic_stream_opened topic=payment-process buffer=7
