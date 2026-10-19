@@ -5,7 +5,7 @@ import java.util.Map;
 import java.util.UUID;
 
 public record JobDetailResponse(
-    UUID id,
+    Long id,
     Long zeebeJobKey,
     UUID topicId,
     String topicName,

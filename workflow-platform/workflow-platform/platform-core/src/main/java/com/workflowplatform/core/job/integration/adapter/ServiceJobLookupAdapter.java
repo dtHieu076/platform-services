@@ -1,8 +1,8 @@
 package com.workflowplatform.core.job.integration.adapter;
 
 import com.workflowplatform.core.integration.integration.ServiceJobLookupPort;
-import com.workflowplatform.core.job.entity.JobEntity;
-import com.workflowplatform.core.job.repository.JobRepository;
+import com.workflowplatform.core.job.entity.JobProjectionEntity;
+import com.workflowplatform.core.job.repository.JobProjectionRepository;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -17,7 +17,11 @@ public class ServiceJobLookupAdapter implements ServiceJobLookupPort {
   private static final String STATUS_LOCKED = "locked";
   private static final String STATUS_FAILED = "failed";
 
-  private final JobRepository jobs;
+  private final JobProjectionRepository jobs;
+
+  // ============================================================
+  // BASIC — service detail
+  // ============================================================
 
   @Override
   public long countInFlightJobs(UUID serviceId) {
@@ -44,10 +48,82 @@ public class ServiceJobLookupAdapter implements ServiceJobLookupPort {
         .toList();
   }
 
-  private RecentFailureItem toItem(JobEntity j) {
+  // ============================================================
+  // LIVE-STATS — service live-stats
+  // ============================================================
+
+  @Override
+  public ServiceJobSummaryProjection summary24hForService(UUID env, UUID serviceId, Instant since) {
+    if (env == null || serviceId == null || since == null) return null;
+    return jobs.summary24hForService(env, serviceId, since);
+  }
+
+  @Override
+  public List<Object[]> countPendingByTopicNames(UUID env, List<String> topicNames) {
+    if (env == null || topicNames == null || topicNames.isEmpty()) return List.of();
+    return jobs.countPendingByTopicNames(env, topicNames);
+  }
+
+  @Override
+  public Instant findOldestPendingCreatedAt(UUID env, List<String> topicNames) {
+    if (env == null || topicNames == null || topicNames.isEmpty()) return null;
+    return jobs.findOldestPendingCreatedAt(env, topicNames);
+  }
+
+  @Override
+  public List<Object[]> findOldestActiveByWorker(UUID env, UUID serviceId, List<String> workerIds) {
+    if (env == null || serviceId == null || workerIds == null || workerIds.isEmpty()) {
+      return List.of();
+    }
+    return jobs.findOldestActiveByWorker(env, serviceId, workerIds);
+  }
+
+  @Override
+  public List<Object[]> aggregateWorkerMetricsSince(
+      UUID env, UUID serviceId, List<String> workerIds, Instant since) {
+    if (env == null
+        || serviceId == null
+        || workerIds == null
+        || workerIds.isEmpty()
+        || since == null) {
+      return List.of();
+    }
+    return jobs.aggregateWorkerMetricsSince(env, serviceId, workerIds, since);
+  }
+
+  @Override
+  public List<Object[]> countCompletedByTopicSince(
+      UUID env, List<String> topicNames, Instant since) {
+    if (env == null || topicNames == null || topicNames.isEmpty() || since == null) {
+      return List.of();
+    }
+    return jobs.countCompletedByTopicSince(env, topicNames, since);
+  }
+
+  @Override
+  public List<Object[]> countFailedByTopicSince(UUID env, List<String> topicNames, Instant since) {
+    if (env == null || topicNames == null || topicNames.isEmpty() || since == null) {
+      return List.of();
+    }
+    return jobs.countFailedByTopicSince(env, topicNames, since);
+  }
+
+  @Override
+  public List<Object[]> avgDurationByTopicSince(UUID env, List<String> topicNames, Instant since) {
+    if (env == null || topicNames == null || topicNames.isEmpty() || since == null) {
+      return List.of();
+    }
+    return jobs.avgDurationByTopicSince(env, topicNames, since);
+  }
+
+  // ============================================================
+  // PRIVATE
+  // ============================================================
+
+  private RecentFailureItem toItem(JobProjectionEntity j) {
     return new RecentFailureItem(
-        j.getId(),
-        j.getZeebeJobKey(),
+        null, // ID nội bộ không còn tồn tại; zeebeKey là khóa chính
+        j.getZeebeKey(),
         j.getTopicName(),
         j.getProcessInstanceId(),
         j.effectiveElementId(),

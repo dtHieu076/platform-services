@@ -5,7 +5,7 @@ import com.workflowplatform.core.identityaccess.user.repository.UserRepository;
 import com.workflowplatform.core.incident.entity.IncidentEntity;
 import com.workflowplatform.core.integration.entity.ServiceEntity;
 import com.workflowplatform.core.integration.repository.ServiceRepository;
-import com.workflowplatform.core.job.entity.JobEntity;
+import com.workflowplatform.core.job.entity.JobProjectionEntity;
 import com.workflowplatform.core.processdefinition.entity.ProcessDefinitionEntity;
 import com.workflowplatform.core.processdefinition.repository.ProcessDefinitionRepository;
 import com.workflowplatform.core.processinstance.dto.request.GetProcessInstanceDetailRequest;
@@ -27,6 +27,7 @@ import com.workflowplatform.core.processinstance.dto.response.ProcessInstanceVar
 import com.workflowplatform.core.processinstance.dto.response.VariableHistoryResponse;
 import com.workflowplatform.core.processinstance.entity.ProcessInstanceElementEntity;
 import com.workflowplatform.core.processinstance.entity.ProcessInstanceEntity;
+import com.workflowplatform.core.processinstance.entity.ProcessInstanceTimelineEventEntity;
 import com.workflowplatform.core.processinstance.entity.ProcessInstanceVariableEntity;
 import com.workflowplatform.core.processinstance.integration.adapter.BpmnTargetElementParserAdapter;
 import com.workflowplatform.core.processinstance.integration.adapter.IncidentQueryAdapter;
@@ -35,6 +36,7 @@ import com.workflowplatform.core.processinstance.integration.adapter.ProcessDefi
 import com.workflowplatform.core.processinstance.mapper.ProcessInstanceMapper;
 import com.workflowplatform.core.processinstance.repository.ProcessInstanceElementRepository;
 import com.workflowplatform.core.processinstance.repository.ProcessInstanceRepository;
+import com.workflowplatform.core.processinstance.repository.ProcessInstanceTimelineEventRepository;
 import com.workflowplatform.core.processinstance.repository.ProcessInstanceVariableRepository;
 import com.workflowplatform.core.processinstance.repository.specification.ProcessInstanceSpecification;
 import com.workflowplatform.core.processinstance.service.ProcessInstanceQueryService;
@@ -46,6 +48,8 @@ import com.workflowplatform.core.worker.repository.WorkerRepository;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -78,6 +82,7 @@ public class ProcessInstanceQueryServiceImpl implements ProcessInstanceQueryServ
   private final ProcessDefinitionRepository processDefinitions;
   private final UserRepository users;
   private final ServiceRepository services;
+  private final ProcessInstanceTimelineEventRepository timelineEvents;
 
   // Integration adapters (của chính module processinstance)
   private final JobQueryAdapter jobs;
@@ -253,7 +258,7 @@ public class ProcessInstanceQueryServiceImpl implements ProcessInstanceQueryServ
             .map(ProcessInstanceElementEntity::getElementInstanceKey)
             .collect(Collectors.toSet());
 
-    Map<Long, JobEntity> jobByElementKey = loadJobsByElementKey(instance.getId());
+    Map<Long, JobProjectionEntity> jobByElementKey = loadJobsByElementKey(instance.getId());
 
     List<ProcessInstanceVariableEntity> allVariables =
         variables.findByProcessInstanceId(instance.getId());
@@ -284,7 +289,7 @@ public class ProcessInstanceQueryServiceImpl implements ProcessInstanceQueryServ
 
     Set<String> workerInstanceIds =
         jobByElementKey.values().stream()
-            .map(JobEntity::getWorkerInstanceId)
+            .map(JobProjectionEntity::getWorkerInstanceId)
             .filter(Objects::nonNull)
             .filter(id -> !id.isBlank())
             .collect(Collectors.toSet());
@@ -299,15 +304,18 @@ public class ProcessInstanceQueryServiceImpl implements ProcessInstanceQueryServ
                         Worker::workerId, w -> extractWorkerVersion(w.metadata()), (a, b) -> a));
 
     List<ElementHistoryResponse> elementHistory = new ArrayList<>(elementEntities.size());
+    Map<String, Object> initialVars =
+        instance.getVariables() == null ? Map.of() : instance.getVariables();
 
     for (ProcessInstanceElementEntity e : elementEntities) {
       Long key = e.getElementInstanceKey();
-      JobEntity relatedJob = jobByElementKey.get(key);
+      JobProjectionEntity relatedJob = jobByElementKey.get(key);
       Instant activatedAt = e.getActivatedAt();
       Instant completedAt = e.getCompletedAt();
 
-      // Input: root-scope vars có updatedAt TRƯỚC khi element activate.
-      Map<String, Object> inputVars = collectInputVariables(rootVariables, activatedAt);
+      // Input: initial vars + root-scope projection vars với updatedAt TRƯỚC element.
+      Map<String, Object> inputVars =
+          collectInputVariables(rootVariables, initialVars, activatedAt);
 
       // Output primary: vars scoped rõ ràng vào element này (nếu BPMN có ioMapping).
       Map<String, Object> scopedOutput =
@@ -343,13 +351,9 @@ public class ProcessInstanceQueryServiceImpl implements ProcessInstanceQueryServ
               workerVersion));
     }
 
+    // ---- variableHistory ----
     List<VariableHistoryResponse> variableHistory =
-        allVariables.stream()
-            .map(
-                v ->
-                    ProcessInstanceMapper.toVariableHistory(
-                        v, findSourceElementId(v.getScopeElementInstanceKey(), elementEntities)))
-            .toList();
+        buildVariableHistory(instance, allVariables, elementEntities);
 
     List<IncidentHistoryResponse> incidentHistory =
         elementKeys.isEmpty()
@@ -360,7 +364,7 @@ public class ProcessInstanceQueryServiceImpl implements ProcessInstanceQueryServ
                 .map(i -> ProcessInstanceMapper.toIncidentHistoryResponse(i, null))
                 .toList();
 
-    List<AdminActionItemResponse> adminActions = List.of();
+    List<AdminActionItemResponse> adminActions = buildAdminActions(instance.getId());
 
     return ProcessInstanceMapper.toHistory(
         instance, elementHistory, variableHistory, incidentHistory, adminActions, truncated);
@@ -400,6 +404,228 @@ public class ProcessInstanceQueryServiceImpl implements ProcessInstanceQueryServ
           ErrorCode.PROCESS_NOT_FOUND, "BPMN content is not available for this instance version");
     }
     return xml;
+  }
+
+  // ============================================================
+  // VARIABLE HISTORY FROM TIMELINE
+  // ============================================================
+
+  private List<VariableHistoryResponse> buildVariableHistory(
+      ProcessInstanceEntity instance,
+      List<ProcessInstanceVariableEntity> currentVars,
+      List<ProcessInstanceElementEntity> elementEntities) {
+
+    UUID instanceId = instance.getId();
+    Instant instanceStartTime = instance.getStartTime();
+    Map<String, Object> initialVars =
+        instance.getVariables() == null ? Map.of() : instance.getVariables();
+
+    List<ProcessInstanceTimelineEventEntity> events =
+        timelineEvents.findByProcessInstanceIdAndEventTypeInOrderByOccurredAtAsc(
+            instanceId, List.of("VARIABLE_UPDATED", "VARIABLE_OVERRIDDEN"));
+
+    // Group theo tên biến, giữ thứ tự thời gian
+    Map<String, List<ProcessInstanceTimelineEventEntity>> byVarName = new LinkedHashMap<>();
+    for (var e : events) {
+      String name = extractVariableName(e);
+      if (name != null) {
+        byVarName.computeIfAbsent(name, k -> new ArrayList<>()).add(e);
+      }
+    }
+
+    List<VariableHistoryResponse> result = new ArrayList<>();
+    Set<String> covered = new HashSet<>();
+
+    for (var entry : byVarName.entrySet()) {
+      String varName = entry.getKey();
+      covered.add(varName);
+      Object prevValue = null;
+
+      for (ProcessInstanceTimelineEventEntity event : entry.getValue()) {
+        Map<String, Object> emitted = event.getVariablesEmitted();
+        Map<String, Object> received = event.getVariablesReceived();
+
+        Object newValue = emitted != null ? emitted.get(varName) : null;
+        Object oldValue =
+            received != null && received.containsKey(varName)
+                ? received.get(varName)
+                : prevValue; // fallback: giá trị event trước
+
+        String changedBy = event.getActorId() != null ? event.getActorId().toString() : null;
+
+        String reason = null;
+        if (event.getMetadata() != null
+            && event.getMetadata().get("reason") instanceof String s
+            && !s.isBlank()) {
+          reason = s;
+        }
+
+        result.add(
+            new VariableHistoryResponse(
+                varName,
+                unwrapZeebeValue(oldValue),
+                unwrapZeebeValue(newValue),
+                reason,
+                changedBy,
+                event.getOccurredAt(),
+                event.getElementInstanceKey(),
+                resolveEventSourceElementId(event, instanceId, elementEntities)));
+
+        prevValue = newValue;
+      }
+    }
+
+    // Fallback cho biến có trong projection nhưng chưa có event (vd: initial variables)
+    for (ProcessInstanceVariableEntity v : currentVars) {
+      if (!covered.contains(v.getVariableName())) {
+        result.add(
+            new VariableHistoryResponse(
+                v.getVariableName(),
+                null,
+                unwrapZeebeValue(v.getValue()),
+                null,
+                null,
+                v.getUpdatedAt(),
+                v.getScopeElementInstanceKey(),
+                findSourceElementId(v.getScopeElementInstanceKey(), elementEntities)));
+      }
+    }
+
+    for (var e : initialVars.entrySet()) {
+      if (!covered.contains(e.getKey())) {
+        covered.add(e.getKey());
+        result.add(
+            new VariableHistoryResponse(
+                e.getKey(),
+                null,
+                unwrapZeebeValue(e.getValue()),
+                "Initial variable",
+                null,
+                instanceStartTime,
+                null,
+                null));
+      }
+    }
+
+    result.sort(
+        Comparator.comparing(
+            VariableHistoryResponse::changedAt, Comparator.nullsLast(Comparator.naturalOrder())));
+    return result;
+  }
+
+  private String resolveEventSourceElementId(
+      ProcessInstanceTimelineEventEntity event,
+      UUID instanceId,
+      List<ProcessInstanceElementEntity> elementEntities) {
+
+    Long scope = event.getElementInstanceKey();
+
+    // scope là element key → tra trực tiếp
+    if (scope != null) {
+      String byKey =
+          elementEntities.stream()
+              .filter(e -> scope.equals(e.getElementInstanceKey()))
+              .map(ProcessInstanceElementEntity::getElementId)
+              .findFirst()
+              .orElse(null);
+      if (byKey != null) return byKey;
+      // scope = PI key (root-scope) → rơi xuống infer by time
+    }
+
+    Instant t = event.getOccurredAt();
+    if (t == null) return null;
+    return elementEntities.stream()
+        .filter(
+            e ->
+                e.getActivatedAt() != null
+                    && e.getCompletedAt() != null
+                    && t.isAfter(e.getActivatedAt())
+                    && !t.isAfter(e.getCompletedAt()))
+        .map(ProcessInstanceElementEntity::getElementId)
+        .findFirst()
+        .orElse(null);
+  }
+
+  private String extractVariableName(ProcessInstanceTimelineEventEntity e) {
+    if (e.getMetadata() != null
+        && e.getMetadata().get("variableName") instanceof String s
+        && !s.isBlank()) {
+      return s;
+    }
+    if (e.getVariablesEmitted() != null && !e.getVariablesEmitted().isEmpty()) {
+      return e.getVariablesEmitted().keySet().iterator().next();
+    }
+    if (e.getVariablesReceived() != null && !e.getVariablesReceived().isEmpty()) {
+      return e.getVariablesReceived().keySet().iterator().next();
+    }
+    return null;
+  }
+
+  // ============================================================
+  // ADMIN ACTIONS FROM TIMELINE
+  // ============================================================
+
+  private List<AdminActionItemResponse> buildAdminActions(UUID instanceId) {
+    List<ProcessInstanceTimelineEventEntity> events =
+        timelineEvents.findByProcessInstanceIdAndEventTypeInOrderByOccurredAtAsc(
+            instanceId,
+            List.of(
+                "INSTANCE_SUSPENDED",
+                "INSTANCE_RESUMED",
+                "INSTANCE_TERMINATED",
+                "TOKEN_MOVED",
+                "VARIABLE_OVERRIDDEN"));
+
+    if (events.isEmpty()) return List.of();
+
+    Set<UUID> actorIds =
+        events.stream()
+            .map(ProcessInstanceTimelineEventEntity::getActorId)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+
+    Map<UUID, String> actorNameById =
+        actorIds.isEmpty()
+            ? Map.of()
+            : users.findAllById(actorIds).stream()
+                .collect(
+                    Collectors.toMap(UserEntity::getId, UserEntity::getDisplayName, (a, b) -> a));
+
+    return events.stream()
+        .map(
+            e -> {
+              String performedBy =
+                  e.getActorId() != null
+                      ? actorNameById.getOrDefault(e.getActorId(), e.getActorId().toString())
+                      : null;
+              String reason =
+                  e.getMetadata() != null
+                          && e.getMetadata().get("reason") instanceof String s
+                          && !s.isBlank()
+                      ? s
+                      : null;
+              return new AdminActionItemResponse(
+                  e.getEventType(), describeAdminAction(e), performedBy, e.getOccurredAt(), reason);
+            })
+        .toList();
+  }
+
+  private String describeAdminAction(ProcessInstanceTimelineEventEntity e) {
+    Map<String, Object> meta = e.getMetadata() == null ? Map.of() : e.getMetadata();
+    return switch (e.getEventType()) {
+      case "INSTANCE_SUSPENDED" -> "Instance suspended";
+      case "INSTANCE_RESUMED" -> "Instance resumed";
+      case "INSTANCE_TERMINATED" ->
+          "Instance terminated" + (meta.get("reason") instanceof String r ? ": " + r : "");
+      case "TOKEN_MOVED" ->
+          "Token moved from "
+              + meta.getOrDefault("fromElementId", "?")
+              + " to "
+              + meta.getOrDefault("toElementId", "?");
+      case "VARIABLE_OVERRIDDEN" ->
+          "Variable overridden: " + meta.getOrDefault("variableName", "<unknown>");
+      default -> e.getEventType();
+    };
   }
 
   // ============================================================
@@ -527,6 +753,29 @@ public class ProcessInstanceQueryServiceImpl implements ProcessInstanceQueryServ
   // PRIVATE — SAFE CROSS-MODULE QUERIES
   // ============================================================
 
+  private String findSourceElementId(
+      ProcessInstanceVariableEntity v,
+      Long rootScopeKey,
+      List<ProcessInstanceElementEntity> elementEntities) {
+
+    Long scope = v.getScopeElementInstanceKey();
+    if (scope != null && !scope.equals(rootScopeKey)) {
+      return findSourceElementId(scope, elementEntities);
+    }
+    Instant t = v.getUpdatedAt();
+    if (t == null) return null;
+    return elementEntities.stream()
+        .filter(
+            e ->
+                e.getActivatedAt() != null
+                    && e.getCompletedAt() != null
+                    && t.isAfter(e.getActivatedAt())
+                    && !t.isAfter(e.getCompletedAt()))
+        .map(ProcessInstanceElementEntity::getElementId)
+        .findFirst()
+        .orElse(null);
+  }
+
   private List<ProcessInstanceJobResponse> safeActiveJobs(UUID instanceId) {
     try {
       return jobs.activeJobs(instanceId);
@@ -547,27 +796,32 @@ public class ProcessInstanceQueryServiceImpl implements ProcessInstanceQueryServ
   // PRIVATE — HISTORY HELPERS
   // ============================================================
 
-  private Map<Long, JobEntity> loadJobsByElementKey(UUID instanceId) {
+  private Map<Long, JobProjectionEntity> loadJobsByElementKey(UUID instanceId) {
     return jobs.findByProcessInstanceIdAndStatusIn(instanceId, JOB_HISTORY_STATUSES).stream()
         .filter(j -> j.getElementInstanceKey() != null)
-        .collect(Collectors.toMap(JobEntity::getElementInstanceKey, j -> j, (a, b) -> a));
+        .collect(Collectors.toMap(JobProjectionEntity::getElementInstanceKey, j -> j, (a, b) -> a));
   }
 
-  /**
-   * Input variables = root-scope vars (scope = null) đã tồn tại trước thời điểm element bắt đầu.
-   * Không thể tái tạo snapshot historical đầy đủ vì bảng process_instance_variables chỉ lưu giá trị
-   * hiện tại; đây là best-effort.
-   */
   private Map<String, Object> collectInputVariables(
-      List<ProcessInstanceVariableEntity> rootVariables, Instant before) {
+      List<ProcessInstanceVariableEntity> rootVariables,
+      Map<String, Object> initialVars,
+      Instant before) {
 
-    if (rootVariables.isEmpty() || before == null) {
+    if (before == null) {
       return Map.of();
     }
 
     Map<String, Object> result = new LinkedHashMap<>();
+    if (initialVars != null) {
+      initialVars.forEach((k, v) -> result.put(k, unwrapZeebeValue(v)));
+    }
+
     for (ProcessInstanceVariableEntity v : rootVariables) {
-      if (v.getUpdatedAt() != null && !v.getUpdatedAt().isAfter(before)) {
+      Instant updated = v.getUpdatedAt();
+      if (updated == null) continue;
+      // Include nếu biến đã tồn tại tại thời điểm element activate
+      if (!updated.isAfter(before)) {
+        // Projection var override initial var (giá trị mới nhất thắng)
         result.put(v.getVariableName(), unwrapZeebeValue(v.getValue()));
       }
     }
@@ -587,7 +841,7 @@ public class ProcessInstanceQueryServiceImpl implements ProcessInstanceQueryServ
     for (ProcessInstanceVariableEntity v : rootVariables) {
       Instant updatedAt = v.getUpdatedAt();
       if (updatedAt == null) continue;
-      if (updatedAt.isBefore(activatedAt)) continue;
+      if (!updatedAt.isAfter(activatedAt)) continue;
       if (updatedAt.isAfter(upperBound)) continue;
       result.put(v.getVariableName(), unwrapZeebeValue(v.getValue()));
     }

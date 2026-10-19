@@ -76,16 +76,17 @@ public class JobController {
   }
 
   // ============================================================
-  // DETAIL
+  // DETAIL — path param giờ là zeebeKey (Long)
   // ============================================================
 
-  @GetMapping("/{id}")
+  @GetMapping("/{zeebeKey}")
   public ResponseEntity<ApiResponse<JobDetailResponse>> detail(
-      @RequestHeader("X-Environment") String environment, @PathVariable UUID id) {
+      @RequestHeader("X-Environment") String environment, @PathVariable("zeebeKey") Long zeebeKey) {
 
     UUID environmentId = environmentResolver.resolve(environment);
     ActorPrincipal actor = actorContext.requireCurrentActor();
 
-    return ResponseEntity.ok(ApiResponse.success(queryService.getById(environmentId, id, actor)));
+    return ResponseEntity.ok(
+        ApiResponse.success(queryService.getByZeebeKey(environmentId, zeebeKey, actor)));
   }
 }

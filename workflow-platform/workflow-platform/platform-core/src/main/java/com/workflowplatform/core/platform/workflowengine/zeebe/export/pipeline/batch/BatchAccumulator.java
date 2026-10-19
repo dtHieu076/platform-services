@@ -3,7 +3,9 @@ package com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.entity.ZeebeExportedRecord;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.partition.VirtualShard;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
@@ -38,54 +40,100 @@ public final class BatchAccumulator {
     this.config = Objects.requireNonNull(config, "config");
   }
 
-  public List<ZeebeExportedRecord> pollBatch(int physicalShardId) throws InterruptedException {
-    if (ownedShards.isEmpty()) {
-      TimeUnit.MILLISECONDS.sleep(50L);
-      return List.of();
-    }
-
-    int targetSize = config.size();
-    long maxBytes = config.maxBatchBytes();
-
-    List<ZeebeExportedRecord> batch = new ArrayList<>(targetSize);
-    long[] bytesCounter = {0L}; // ✅ incremental counter
-
-    // Phase 1: drain all shards without blocking
-    for (VirtualShard shard : ownedShards) {
-      int before = batch.size();
-      shard.drainTo(batch, targetSize - batch.size());
-      for (int i = before; i < batch.size(); i++) {
-        bytesCounter[0] += estimateBytes(batch.get(i));
-      }
-      if (batch.size() >= targetSize || bytesCounter[0] >= maxBytes) {
-        return batch;
-      }
-    }
-
-    if (!batch.isEmpty()) {
-      lingerDrainIncremental(batch, targetSize, maxBytes, bytesCounter);
-      return batch;
-    }
-
-    ZeebeExportedRecord first = blockForFirst();
-    if (first == null) return List.of();
-    batch.add(first);
-    bytesCounter[0] += estimateBytes(first);
-
-    for (VirtualShard shard : ownedShards) {
-      int before = batch.size();
-      shard.drainTo(batch, targetSize - batch.size());
-      for (int i = before; i < batch.size(); i++) {
-        bytesCounter[0] += estimateBytes(batch.get(i));
-      }
-      if (batch.size() >= targetSize || bytesCounter[0] >= maxBytes) {
-        break;
-      }
-    }
-
-    return batch;
+ /**
+ * Poll batch và trả về BatchContext với map sequence → vShard.
+ *
+ * <p>Map được build trong lúc drain — không tốn thêm pass. Mỗi vShard biết
+ * shardId của mình, nên khi drain xong ta có ngay mapping.
+ */
+public BatchContext pollBatchContext(int physicalShardId) throws InterruptedException {
+  if (ownedShards.isEmpty()) {
+    TimeUnit.MILLISECONDS.sleep(50L);
+    return null;
   }
 
+  int targetSize = config.size();
+  long maxBytes = config.maxBatchBytes();
+
+  List<ZeebeExportedRecord> batch = new ArrayList<>(targetSize);
+  Map<Long, Integer> seqToVShard = new HashMap<>(targetSize);
+  long[] bytesCounter = {0L};
+
+  // Phase 1: non-blocking drain
+  for (VirtualShard shard : ownedShards) {
+    drainTracked(shard, batch, seqToVShard, targetSize, maxBytes, bytesCounter);
+    if (batch.size() >= targetSize || bytesCounter[0] >= maxBytes) {
+      return BatchContext.of(physicalShardId, batch, seqToVShard);
+    }
+  }
+
+  if (!batch.isEmpty()) {
+    lingerDrainTracked(batch, seqToVShard, targetSize, maxBytes, bytesCounter);
+    return BatchContext.of(physicalShardId, batch, seqToVShard);
+  }
+
+  ZeebeExportedRecord first = blockForFirst();
+  if (first == null) return null;
+
+  // Re-offer first vào shard rồi drain có tracking
+  for (VirtualShard shard : ownedShards) {
+    if (shard.offer(first)) {
+      drainTracked(shard, batch, seqToVShard, targetSize, maxBytes, bytesCounter);
+      break;
+    }
+  }
+  if (batch.isEmpty()) return null;
+
+  for (VirtualShard shard : ownedShards) {
+    drainTracked(shard, batch, seqToVShard, targetSize, maxBytes, bytesCounter);
+    if (batch.size() >= targetSize || bytesCounter[0] >= maxBytes) break;
+  }
+
+  return BatchContext.of(physicalShardId, batch, seqToVShard);
+}
+
+private void drainTracked(
+    VirtualShard shard,
+    List<ZeebeExportedRecord> batch,
+    Map<Long, Integer> seqToVShard,
+    int targetSize,
+    long maxBytes,
+    long[] bytesCounter) {
+
+  int remaining = targetSize - batch.size();
+  if (remaining <= 0) return;
+
+  List<ZeebeExportedRecord> tmp = new ArrayList<>(remaining);
+  int drained = shard.drainTo(tmp, remaining);
+  if (drained <= 0) return;
+
+  int shardId = shard.shardId();
+  for (ZeebeExportedRecord r : tmp) {
+    batch.add(r);
+    seqToVShard.put(r.walSequence(), shardId);
+    bytesCounter[0] += estimateBytes(r);
+  }
+}
+
+private void lingerDrainTracked(
+    List<ZeebeExportedRecord> batch,
+    Map<Long, Integer> seqToVShard,
+    int targetSize,
+    long maxBytes,
+    long[] bytesCounter) {
+
+  long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(config.lingerMs());
+  while (System.nanoTime() < deadline) {
+    boolean drainedAny = false;
+    for (VirtualShard shard : ownedShards) {
+      int before = batch.size();
+      drainTracked(shard, batch, seqToVShard, targetSize, maxBytes, bytesCounter);
+      if (batch.size() > before) drainedAny = true;
+      if (batch.size() >= targetSize || bytesCounter[0] >= maxBytes) return;
+    }
+    if (!drainedAny) LockSupport.parkNanos(50_000L);
+  }
+}
   private void lingerDrainIncremental(
       List<ZeebeExportedRecord> batch, int targetSize, long maxBytes, long[] bytesCounter) {
     long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(config.lingerMs());

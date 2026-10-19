@@ -3,34 +3,35 @@ package com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
-import java.nio.MappedByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.time.Instant;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
- * Một segment file của WAL, được mmap để đọc/ghi.
+ * Segment file append-only, dùng FileChannel positional read/write (KHÔNG mmap).
  *
- * <p>Segment là append-only. Khi đầy (size vượt {@code maxSizeBytes}), segment bị đánh dấu "sealed"
- * và không nhận append nữa; WAL manager sẽ mở segment mới.
- *
- * <p><b>Thread-safety:</b> {@link #append(byte[])} chỉ được gọi từ một thread duy nhất tại một thời
- * điểm (được đảm bảo bởi {@code MmapWriteAheadLog}). {@link #read(long, int)} là read-only và an
- * toàn đa luồng.
+ * <p>Lý do bỏ mmap: mmap-toàn-bộ-file khiến file tự giãn lên max size trên Linux/macOS ngay khi
+ * open, khiến size thực trả về sai sau restart → corruption. FileChannel positional write đảm bảo
+ * file size phản ánh đúng dữ liệu đã ghi.
  */
 public final class WalSegment implements AutoCloseable {
+
+  private static final Logger LOG = LoggerFactory.getLogger(WalSegment.class);
 
   private final long segmentId;
   private final Path path;
   private final long maxSizeBytes;
-
-  private final FileChannel fileChannel;
-  private final MappedByteBuffer mappedBuffer;
-  private final AtomicInteger writePosition;
+  private final FileChannel channel;
+  private final AtomicLong writePosition;
+  private final AtomicLong durablePosition;
   private final AtomicBoolean sealed;
   private final AtomicBoolean closed;
 
@@ -38,129 +39,188 @@ public final class WalSegment implements AutoCloseable {
       long segmentId,
       Path path,
       long maxSizeBytes,
-      FileChannel fileChannel,
-      MappedByteBuffer mappedBuffer,
-      int initialWritePosition) {
+      FileChannel channel,
+      long writePos,
+      long durablePos) {
     this.segmentId = segmentId;
     this.path = path;
     this.maxSizeBytes = maxSizeBytes;
-    this.fileChannel = fileChannel;
-    this.mappedBuffer = mappedBuffer;
-    this.writePosition = new AtomicInteger(initialWritePosition);
+    this.channel = channel;
+    this.writePosition = new AtomicLong(writePos);
+    this.durablePosition = new AtomicLong(durablePos);
     this.sealed = new AtomicBoolean(false);
     this.closed = new AtomicBoolean(false);
   }
 
-  // ============================================================
-  // FACTORY
-  // ============================================================
-
-  /** Mở hoặc tạo segment. Nếu file đã tồn tại, tail được append tiếp. */
   public static WalSegment open(long segmentId, Path path, long maxSizeBytes) {
     Objects.requireNonNull(path, "path");
     try {
-      boolean exists = Files.exists(path);
-      if (!exists) {
+      if (!Files.exists(path)) {
         Files.createDirectories(path.getParent());
         Files.createFile(path);
       }
-
-      FileChannel channel =
+      FileChannel ch =
           FileChannel.open(
               path, StandardOpenOption.READ, StandardOpenOption.WRITE, StandardOpenOption.CREATE);
+      long fileSize = ch.size();
+      if (fileSize < WalSegmentHeader.SIZE) {
+        // File mới hoặc rỗng → ghi header empty
+        WalSegmentHeader header = WalSegmentHeader.empty(segmentId);
+        writeAt(ch, ByteBuffer.wrap(header.encode()), 0);
+        ch.force(true);
+        return new WalSegment(
+            segmentId, path, maxSizeBytes, ch, WalSegmentHeader.SIZE, WalSegmentHeader.SIZE);
+      }
+      ByteBuffer headerBuf = ByteBuffer.allocate(WalSegmentHeader.SIZE).order(ByteOrder.BIG_ENDIAN);
+      readFullyAt(ch, headerBuf, 0);
 
-      long currentSize = channel.size();
-      int mapSize = (int) Math.min(maxSizeBytes, Integer.MAX_VALUE);
+      // Phát hiện legacy format (WAL cũ không có header) — rename và tạo file mới
+      if (WalSegmentHeader.isLegacyHeader(headerBuf.array())) {
+        ch.close();
+        Path legacyPath =
+            path.resolveSibling(path.getFileName() + ".legacy-" + System.currentTimeMillis());
+        Files.move(path, legacyPath);
+        LOG.warn(
+            "wal_segment_legacy_detected segmentId={} path={} renamedTo={}",
+            segmentId,
+            path,
+            legacyPath.getFileName());
+        // Tạo lại file mới rỗng với header empty
+        Files.createFile(path);
+        FileChannel fresh =
+            FileChannel.open(
+                path, StandardOpenOption.READ, StandardOpenOption.WRITE, StandardOpenOption.CREATE);
+        WalSegmentHeader emptyHeader = WalSegmentHeader.empty(segmentId);
+        writeAt(fresh, ByteBuffer.wrap(emptyHeader.encode()), 0);
+        fresh.force(true);
+        return new WalSegment(
+            segmentId, path, maxSizeBytes, fresh, WalSegmentHeader.SIZE, WalSegmentHeader.SIZE);
+      }
 
-      // Map toàn bộ vùng max size; positions vượt currentSize sẽ chưa được
-      // commit xuống disk cho đến khi chúng ta append và force.
-      MappedByteBuffer buffer = channel.map(FileChannel.MapMode.READ_WRITE, 0, mapSize);
-
-      int writePos = (int) Math.min(currentSize, (long) mapSize);
-
-      return new WalSegment(segmentId, path, maxSizeBytes, channel, buffer, writePos);
+      WalSegmentHeader header;
+      try {
+        header = WalSegmentHeader.decode(headerBuf.array());
+      } catch (WalCorruptionException e) {
+        LOG.warn(
+            "wal_segment_header_corrupt segmentId={} error={} — rename and recreate",
+            segmentId,
+            e.getMessage());
+        ch.close();
+        Path corruptPath =
+            path.resolveSibling(path.getFileName() + ".corrupt-" + System.currentTimeMillis());
+        Files.move(path, corruptPath);
+        Files.createFile(path);
+        FileChannel fresh =
+            FileChannel.open(path, StandardOpenOption.READ, StandardOpenOption.WRITE);
+        writeAt(fresh, ByteBuffer.wrap(WalSegmentHeader.empty(segmentId).encode()), 0);
+        fresh.force(true);
+        return new WalSegment(
+            segmentId, path, maxSizeBytes, fresh, WalSegmentHeader.SIZE, WalSegmentHeader.SIZE);
+      }
+      if (header.segmentId() != segmentId) {
+        throw new WalCorruptionException(
+            "segment id mismatch: expected " + segmentId + " got " + header.segmentId());
+      }
+      long effectiveWritePos = Math.max(WalSegmentHeader.SIZE, fileSize);
+      long effectiveDurablePos = Math.min(header.lastDurablePosition(), fileSize);
+      return new WalSegment(
+          segmentId, path, maxSizeBytes, ch, effectiveWritePos, effectiveDurablePos);
     } catch (IOException e) {
       throw new UncheckedIOException("Failed to open WAL segment " + path, e);
     }
   }
 
-  // ============================================================
-  // APPEND
-  // ============================================================
-
-  /**
-   * Append bytes vào cuối segment. Không tự động force xuống disk; caller phải gọi {@link #force()}
-   * để đảm bảo durability.
-   *
-   * @return offset mà bytes được ghi vào.
-   * @throws SegmentFullException nếu không đủ chỗ.
-   */
   public int append(byte[] bytes) {
     Objects.requireNonNull(bytes, "bytes");
-    if (sealed.get()) {
-      throw new IllegalStateException("Segment " + segmentId + " is sealed");
+    if (sealed.get()) throw new IllegalStateException("segment " + segmentId + " sealed");
+    if (closed.get()) throw new IllegalStateException("segment " + segmentId + " closed");
+    long offset = writePosition.get();
+    if (offset + bytes.length > maxSizeBytes) {
+      throw new SegmentFullException(segmentId, offset, bytes.length, maxSizeBytes);
     }
-    if (closed.get()) {
-      throw new IllegalStateException("Segment " + segmentId + " is closed");
+    try {
+      writeAt(channel, ByteBuffer.wrap(bytes), offset);
+      writePosition.set(offset + bytes.length);
+      return (int) offset;
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
     }
-
-    int length = bytes.length;
-    int offset = writePosition.get();
-
-    if (offset + length > maxSizeBytes) {
-      throw new SegmentFullException(segmentId, offset, length, maxSizeBytes);
-    }
-
-    // mmap write — không đồng bộ, sẽ được flush bởi force() hoặc OS
-    ByteBuffer duplicate = mappedBuffer.duplicate();
-    duplicate.position(offset);
-    duplicate.put(bytes);
-
-    writePosition.addAndGet(length);
-    return offset;
   }
 
-  // ============================================================
-  // READ
-  // ============================================================
-
-  public WalEntryCodec.Header peekHeader(int offset) {
+  public WalEntryCodec.Header peekHeader(long offset) {
     if (offset < 0 || offset >= writePosition.get()) {
       throw new IllegalArgumentException("offset out of range: " + offset);
     }
-    return WalEntryCodec.decodeHeader(mappedBuffer, offset);
-  }
-
-  public WalEntry read(int offset) {
-    if (offset < 0 || offset >= writePosition.get()) {
-      throw new IllegalArgumentException("offset out of range: " + offset);
+    ByteBuffer meta;
+    try {
+      meta = ByteBuffer.allocate(45).order(ByteOrder.BIG_ENDIAN);
+      readFullyAt(channel, meta, offset);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
     }
-    return WalEntryCodec.decode(mappedBuffer, offset);
+    int magic = meta.getInt();
+    if (magic != WalEntryCodec.MAGIC) {
+      throw new WalCorruptionException("bad entry magic at " + offset);
+    }
+    byte version = meta.get();
+    if (version != WalEntryCodec.VERSION) {
+      throw new WalCorruptionException("bad entry version at " + offset);
+    }
+    long seq = meta.getLong();
+    long ts = meta.getLong();
+    long piKey = meta.getLong();
+    long recKey = meta.getLong();
+    int vTypeLen = Short.toUnsignedInt(meta.getShort());
+    int intentLen = Short.toUnsignedInt(meta.getShort());
+    int payloadLen = meta.getInt();
+    int totalSize = WalEntryCodec.FIXED_HEADER_SIZE + vTypeLen + intentLen + payloadLen;
+    if (offset + totalSize > writePosition.get()) {
+      throw new WalCorruptionException("entry exceeds writePosition at " + offset);
+    }
+    return new WalEntryCodec.Header(
+        seq,
+        Instant.ofEpochMilli(ts),
+        piKey == -1L ? null : piKey,
+        recKey == -1L ? null : recKey,
+        45,
+        vTypeLen,
+        45 + vTypeLen,
+        intentLen,
+        45 + vTypeLen + intentLen,
+        payloadLen,
+        45 + vTypeLen + intentLen + payloadLen,
+        totalSize);
   }
 
-  // ============================================================
-  // FLUSH
-  // ============================================================
+  public WalEntry read(long offset) {
+    WalEntryCodec.Header h = peekHeader(offset);
+    ByteBuffer full;
+    try {
+      full = ByteBuffer.allocate(h.totalSize()).order(ByteOrder.BIG_ENDIAN);
+      readFullyAt(channel, full, offset);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+    return WalEntryCodec.decode(full, 0);
+  }
 
   /**
-   * Force toàn bộ dữ liệu đã ghi xuống stable storage (msync). Đây là điểm chậm nhất trong
-   * pipeline; cần batch nhiều append rồi mới force.
+   * Force data xuống disk. KHÔNG ghi lại header — header ghi cố định lúc tạo file.
+   *
+   * <p>Lý do: recovery dùng {@code FileChannel.size()} làm writePosition thật, không cần
+   * header.update. Nếu ghi header mỗi fsync, có nguy cơ crash giữa lúc ghi header → header corrupt
+   * trên disk. Bỏ ghi header vừa nhanh hơn vừa an toàn hơn.
    */
   public void force() {
-    if (closed.get()) {
-      return;
+    if (closed.get()) return;
+    try {
+      channel.force(false);
+      durablePosition.set(writePosition.get());
+    } catch (IOException e) {
+      throw new UncheckedIOException("fsync failed for segment " + segmentId, e);
     }
-    mappedBuffer.force();
   }
 
-  // ============================================================
-  // SEALING
-  // ============================================================
-
-  /**
-   * Đánh dấu segment này không nhận append nữa. Sau khi seal, chỉ còn read. Không close file
-   * channel ngay để recovery vẫn đọc được.
-   */
   public void seal() {
     sealed.set(true);
   }
@@ -168,10 +228,6 @@ public final class WalSegment implements AutoCloseable {
   public boolean isSealed() {
     return sealed.get();
   }
-
-  // ============================================================
-  // STATE
-  // ============================================================
 
   public long segmentId() {
     return segmentId;
@@ -182,15 +238,23 @@ public final class WalSegment implements AutoCloseable {
   }
 
   public int writePosition() {
+    return (int) writePosition.get();
+  }
+
+  public long writePositionLong() {
     return writePosition.get();
+  }
+
+  public long durablePositionLong() {
+    return durablePosition.get();
   }
 
   public long maxSizeBytes() {
     return maxSizeBytes;
   }
 
-  public boolean isFull(int incomingBytes) {
-    return writePosition.get() + incomingBytes > maxSizeBytes;
+  public boolean isFull(int incoming) {
+    return writePosition.get() + incoming > maxSizeBytes;
   }
 
   public long ageMillis() {
@@ -201,42 +265,51 @@ public final class WalSegment implements AutoCloseable {
     }
   }
 
-  // ============================================================
-  // CLOSE
-  // ============================================================
-
   @Override
   public void close() {
-    if (!closed.compareAndSet(false, true)) {
-      return;
-    }
+    if (!closed.compareAndSet(false, true)) return;
     try {
-      mappedBuffer.force();
-    } catch (RuntimeException ignored) {
-      // best-effort
-    }
-    try {
-      fileChannel.close();
+      force();
+      channel.close();
     } catch (IOException e) {
-      throw new UncheckedIOException("Failed to close segment " + path, e);
+      throw new UncheckedIOException("close failed " + path, e);
     }
   }
 
-  /** Xóa file segment khỏi disk. Chỉ gọi khi đã chắc chắn không cần nữa. */
   public void deleteFile() {
     close();
     try {
       Files.deleteIfExists(path);
     } catch (IOException e) {
-      throw new UncheckedIOException("Failed to delete segment " + path, e);
+      throw new UncheckedIOException(e);
     }
   }
 
-  /** Ném khi segment không đủ chỗ cho lần append tiếp theo. */
+  // -------------------------------------------------------------------------
+  // Internal IO helpers
+  // -------------------------------------------------------------------------
+
+  private static void writeAt(FileChannel ch, ByteBuffer buf, long position) throws IOException {
+    long pos = position;
+    while (buf.hasRemaining()) {
+      pos += ch.write(buf, pos);
+    }
+  }
+
+  private static void readFullyAt(FileChannel ch, ByteBuffer buf, long position)
+      throws IOException {
+    long pos = position;
+    while (buf.hasRemaining()) {
+      int n = ch.read(buf, pos);
+      if (n < 0) throw new WalCorruptionException("EOF at " + pos);
+      pos += n;
+    }
+  }
+
   public static final class SegmentFullException extends RuntimeException {
-    public SegmentFullException(long segmentId, int offset, int incoming, long max) {
+    public SegmentFullException(long segmentId, long offset, int incoming, long max) {
       super(
-          "Segment "
+          "segment "
               + segmentId
               + " full: offset="
               + offset

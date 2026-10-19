@@ -1,7 +1,7 @@
 package com.workflowplatform.core.processinstance.integration.adapter;
 
-import com.workflowplatform.core.job.entity.JobEntity;
-import com.workflowplatform.core.job.repository.JobRepository;
+import com.workflowplatform.core.job.entity.JobProjectionEntity;
+import com.workflowplatform.core.job.repository.JobProjectionRepository;
 import com.workflowplatform.core.processinstance.dto.response.ProcessInstanceJobResponse;
 import java.util.Collection;
 import java.util.List;
@@ -20,7 +20,7 @@ public class JobQueryAdapter {
 
   private static final List<String> ACTIVE_STATUSES = List.of("pending", "locked");
 
-  private final JobRepository repository;
+   private final JobProjectionRepository repository;
 
   public List<ProcessInstanceJobResponse> activeJobs(UUID processInstanceId) {
     return repository.findAll().stream()
@@ -30,16 +30,15 @@ public class JobQueryAdapter {
         .toList();
   }
 
-  /** Dùng cho history — trả entity (giống code cũ JpaProcessInstanceHistoryQueryAdapter). */
-  public List<JobEntity> findByProcessInstanceIdAndStatusIn(
+  public List<JobProjectionEntity> findByProcessInstanceIdAndStatusIn(
       UUID processInstanceId, Collection<String> statuses) {
     return repository.findByProcessInstanceIdAndStatusIn(processInstanceId, statuses);
   }
 
-  private ProcessInstanceJobResponse toActiveJobResponse(JobEntity e) {
+  private ProcessInstanceJobResponse toActiveJobResponse(JobProjectionEntity e) {
     return new ProcessInstanceJobResponse(
-        e.getId(),
-        e.getZeebeJobKey(),
+        null, // ID nội bộ không còn tồn tại; zeebeKey là khóa chính
+        e.getZeebeKey(),
         e.getTopicName(),
         e.getProcessInstanceId(),
         e.effectiveElementId(),

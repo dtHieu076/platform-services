@@ -1,7 +1,7 @@
 package com.workflowplatform.core.job.integration.adapter;
 
 import com.workflowplatform.core.integration.integration.ServiceMetricsAggregationPort;
-import com.workflowplatform.core.job.repository.JobRepository;
+import com.workflowplatform.core.job.repository.JobProjectionRepository;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class ServiceMetricsAggregationAdapter implements ServiceMetricsAggregationPort {
 
-  private final JobRepository jobs;
+   private final JobProjectionRepository jobs;
 
   @Override
   public List<ServiceMetricsAggregation> aggregateByService(Instant from, Instant to) {

@@ -36,8 +36,6 @@ public class IncidentCommandServiceImpl implements IncidentCommandService {
 
   private final IncidentRepository repo;
   private final IncidentQueryService queryService;
-
-  private final JobRetryPort jobRetry;
   private final ZeebeIncidentCommandPort zeebe;
   private final IncidentAuditPort audit;
   private final BackgroundJobPort backgroundJobs;
@@ -55,18 +53,13 @@ public class IncidentCommandServiceImpl implements IncidentCommandService {
 
     IncidentEntity incident = loadOrThrow(environmentId, incidentId);
 
-    // Entity tự check state (throw nếu đã RESOLVED)
     incident.retry(clock.now());
+    // KHÔNG save. State đến từ reducer khi Zeebe phát sự kiện RESOLVED/RETRIES_UPDATED.
+    // Zeebe side effect:
+    //   - Nếu cần retry job tương ứng → gọi jobRetry qua zeebeJobKey.
 
-    // Side effect: gọi Zeebe retry job nếu có
-    if (incident.getJobId() != null) {
-      jobRetry.retryJob(incident.getJobId(), request.note());
-    }
-
-    IncidentEntity saved = repo.save(incident);
-    audit.record("incident.retry", saved.getId(), request.note(), actorId);
-
-    return IncidentMapper.toRetryResponse(saved);
+    audit.record("incident.retry", incident.getId(), request.note(), actorId);
+    return IncidentMapper.toRetryResponse(incident);
   }
 
   // ============================================================
@@ -79,18 +72,13 @@ public class IncidentCommandServiceImpl implements IncidentCommandService {
 
     IncidentEntity incident = loadOrThrow(environmentId, incidentId);
 
-    // Side effect: gọi Zeebe resolve nếu có
     if (incident.getZeebeIncidentKey() != null) {
       zeebe.resolveIncident(incident.getZeebeIncidentKey());
     }
-
-    // Entity tự check state + validate reason
     incident.resolve(actorId, request.resolutionNote(), clock.now());
-
-    IncidentEntity saved = repo.save(incident);
-    audit.record("incident.resolve", saved.getId(), request.resolutionNote(), actorId);
-
-    return IncidentMapper.toResolveResponse(saved);
+    // KHÔNG save — state đến từ reducer.
+    audit.record("incident.resolve", incident.getId(), request.resolutionNote(), actorId);
+    return IncidentMapper.toResolveResponse(incident);
   }
 
   // ============================================================

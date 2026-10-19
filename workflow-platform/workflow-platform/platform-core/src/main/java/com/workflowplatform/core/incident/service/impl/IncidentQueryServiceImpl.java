@@ -18,7 +18,9 @@ import com.workflowplatform.core.incident.integration.TopicLookupPort;
 import com.workflowplatform.core.incident.mapper.IncidentMapper;
 import com.workflowplatform.core.incident.repository.IncidentCommentRepository;
 import com.workflowplatform.core.incident.repository.IncidentRepository;
+import com.workflowplatform.core.incident.repository.specification.IncidentSpecification;
 import com.workflowplatform.core.incident.service.IncidentQueryService;
+import com.workflowplatform.core.job.repository.JobProjectionRepository;
 import com.workflowplatform.core.shared.error.BusinessException;
 import com.workflowplatform.core.shared.error.ErrorCode;
 import java.util.List;
@@ -37,6 +39,7 @@ public class IncidentQueryServiceImpl implements IncidentQueryService {
 
   private final IncidentRepository repo;
   private final IncidentCommentRepository comments;
+  private final JobProjectionRepository jobRepo;
 
   private final ProcessDefinitionLookupPort processDefinitions;
   private final TopicLookupPort topics;
@@ -98,8 +101,14 @@ public class IncidentQueryServiceImpl implements IncidentQueryService {
     String resolvedByName =
         incident.getResolvedBy() == null ? null : identities.displayName(incident.getResolvedBy());
 
-    RelatedJobResponse relatedJob =
-        incident.getJobId() == null ? null : jobs.relatedJob(incident.getJobId());
+    RelatedJobResponse relatedJob = null;
+if (incident.getZeebeJobKey() != null) {
+    // inject thêm JobProjectionRepository
+    relatedJob = jobRepo.findByZeebeKey(incident.getZeebeJobKey())
+        .map(j -> new RelatedJobResponse(null, j.getZeebeKey(), j.getTopicName(),
+                                         j.getStatus(), j.getWorkerInstanceId()))
+        .orElse(null);
+}
 
     List<IncidentCommentResponse> commentViews =
         comments.findByIncidentIdOrderByCreatedAtAsc(incidentId).stream()
@@ -139,8 +148,8 @@ public class IncidentQueryServiceImpl implements IncidentQueryService {
 
   @Override
   public int countMatching(UUID environmentId, ListIncidentsRequest request) {
-    // Code cũ: repo.count() — không filter gì cả. Giữ nguyên.
-    return (int) repo.count();
+    var spec = IncidentSpecification.fromRequest(environmentId, request);
+    return (int) repo.count(spec);
   }
 
   // ============================================================

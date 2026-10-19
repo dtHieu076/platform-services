@@ -1,6 +1,7 @@
 package com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.observability;
 
-import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.recovery.CheckpointService;
+import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.partition.PartitionConfig;
+import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.state.PShardStateStoreRegistry;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.wal.WriteAheadLog;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -26,23 +27,36 @@ public class PartitionHealthIndicator implements HealthIndicator {
   private static final long CRITICAL_LAG = 100_000L;
 
   private final WriteAheadLog wal;
-  private final CheckpointService checkpointService;
+  private final PShardStateStoreRegistry stateStores;
+  private final PartitionConfig partitionConfig;
 
-  public PartitionHealthIndicator(WriteAheadLog wal, CheckpointService checkpointService) {
+  public PartitionHealthIndicator(
+      WriteAheadLog wal, PShardStateStoreRegistry stateStores, PartitionConfig partitionConfig) {
     this.wal = wal;
-    this.checkpointService = checkpointService;
+    this.stateStores = stateStores;
+    this.partitionConfig = partitionConfig;
   }
 
   @Override
   public Health health() {
     long durableLag = wal.lastAppendedSequence() - wal.lastDurableSequence();
-    long maxCheckpointLag = computeMaxCheckpointLag();
+    long last = wal.lastAppendedSequence();
+
+    int checkpointCount = 0;
+    long maxCheckpointLag = 0L;
+    for (int p = 0; p < partitionConfig.physicalShardCount(); p++) {
+      for (long seq : stateStores.get(p).allCheckpoints().values()) {
+        checkpointCount++;
+        long lag = last - seq;
+        if (lag > maxCheckpointLag) maxCheckpointLag = lag;
+      }
+    }
 
     Map<String, Object> details = new LinkedHashMap<>();
     details.put("wal.lastAppendedSequence", wal.lastAppendedSequence());
     details.put("wal.lastDurableSequence", wal.lastDurableSequence());
     details.put("wal.durableLag", durableLag);
-    details.put("checkpoint.partitionCount", checkpointService.snapshot().size());
+    details.put("checkpoint.partitionCount", checkpointCount);
     details.put("checkpoint.maxLag", maxCheckpointLag);
 
     if (durableLag > CRITICAL_LAG || maxCheckpointLag > CRITICAL_LAG) {
@@ -52,13 +66,5 @@ public class PartitionHealthIndicator implements HealthIndicator {
       return Health.status("DEGRADED").withDetails(details).build();
     }
     return Health.up().withDetails(details).build();
-  }
-
-  private long computeMaxCheckpointLag() {
-    long last = wal.lastAppendedSequence();
-    return checkpointService.snapshot().values().stream()
-        .mapToLong(cp -> last - cp.lastWalSequence())
-        .max()
-        .orElse(0L);
   }
 }

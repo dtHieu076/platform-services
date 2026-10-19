@@ -2,22 +2,7 @@
   jpa:
     hibernate:
       ddl-auto: none
-    properties:
-      hibernate:
-        hbm2ddl:
-          schema-generation:
-            scripts:
-              action: update
-              update-target: target/schema-diff.sql
-              create-target: target/schema-create.sql
-              create-source: metadata
-              drop-source: metadata
-              drop-target: target/schema-drop.sql
-    show-sql: false
-    # properties:
-    #   hibernate:
-    #     format_sql: false
-
+    # ...
   datasource:
     hikari:
       maximum-pool-size: 5
@@ -37,6 +22,7 @@ platform:
       wal:
         dir: ./target/wal
         fsync-policy: batch-5ms
+        retention-hours: 1
       partition:
         physical-shard-count: 4
 
@@ -48,4 +34,3 @@ logging:
 integration:
   service:
     heartbeat-timeout: 60s
-

@@ -9,10 +9,14 @@ public final class ZeebeExportMapper {
   private ZeebeExportMapper() {}
 
   public static ZeebeExportedRecord toDomain(JsonNode record) {
-    return toDomain(record, 0L);
+    return toDomain(record, 0L, "");
   }
 
   public static ZeebeExportedRecord toDomain(JsonNode record, long walSequence) {
+    return toDomain(record, walSequence, "");
+  }
+
+  public static ZeebeExportedRecord toDomain(JsonNode record, long walSequence, String clusterId) {
     return new ZeebeExportedRecord(
         walSequence,
         nullableLong(record.path("key")),
@@ -23,7 +27,8 @@ public final class ZeebeExportMapper {
         text(record.path("intent")),
         timestamp(record),
         record,
-        record.path("value"));
+        record.path("value"),
+        clusterId == null ? "" : clusterId);
   }
 
   private static Long nullableLong(JsonNode node) {
@@ -40,9 +45,8 @@ public final class ZeebeExportMapper {
 
   private static Instant timestamp(JsonNode record) {
     JsonNode ts = record.path("timestamp");
-    if (ts.isMissingNode() || ts.isNull() || ts.asText().isBlank()) {
-      return null;
-    }
+    if (ts.isMissingNode() || ts.isNull()) return null;
+    if (ts.isNumber()) return Instant.ofEpochMilli(ts.asLong());
     try {
       return Instant.parse(ts.asText());
     } catch (RuntimeException ex) {

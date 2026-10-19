@@ -1,7 +1,7 @@
 package com.workflowplatform.core.processinstance.mapper;
 
 import com.workflowplatform.core.incident.entity.IncidentEntity;
-import com.workflowplatform.core.job.entity.JobEntity;
+import com.workflowplatform.core.job.entity.JobProjectionEntity;
 import com.workflowplatform.core.processinstance.dto.response.AdminActionItemResponse;
 import com.workflowplatform.core.processinstance.dto.response.ElementHistoryResponse;
 import com.workflowplatform.core.processinstance.dto.response.IncidentHistoryResponse;
@@ -35,21 +35,24 @@ public final class ProcessInstanceMapper {
   // 1. BASIC RESPONSES
   // ============================================================
 
-  public static ProcessInstanceResponse toResponse(ProcessInstanceEntity entity) {
-    if (entity == null) {
+  public static ProcessInstanceJobResponse toJobResponse(JobProjectionEntity job) {
+    if (job == null) {
       return null;
     }
-    return new ProcessInstanceResponse(
-        entity.getId(),
-        entity.getZeebeProcessInstanceKey(),
-        entity.getProcessDefinitionId(),
-        entity.getProcessKey(),
-        entity.getProcessVersion(),
-        entity.getBusinessKey(),
-        entity.getStatus(),
-        entity.getStartedByType(),
-        entity.getStartTime(),
-        entity.getEndTime());
+    return new ProcessInstanceJobResponse(
+        null,
+        job.getZeebeKey(),
+        job.getTopicName(),
+        job.getProcessInstanceId(),
+        job.effectiveElementId(),
+        job.getElementName(),
+        job.getStatus(),
+        job.getLockedByServiceId(),
+        job.getLockedByServiceName(),
+        job.getWorkerInstanceId(),
+        job.getLockExpiryTime(),
+        job.getRetryRemaining(),
+        job.getCreatedAt());
   }
 
   public static ProcessInstanceListItemResponse toListItem(
@@ -225,37 +228,13 @@ public final class ProcessInstanceMapper {
         entity.getMetadata());
   }
 
-  // ============================================================
-  // 3. CROSS-MODULE RESPONSES (job, incident)
-  // ============================================================
-
-  public static ProcessInstanceJobResponse toJobResponse(JobEntity job) {
-    if (job == null) {
-      return null;
-    }
-    return new ProcessInstanceJobResponse(
-        job.getId(),
-        job.getZeebeJobKey(),
-        job.getTopicName(),
-        job.getProcessInstanceId(),
-        job.effectiveElementId(),
-        job.getElementName(),
-        job.getStatus(),
-        job.getLockedByServiceId(),
-        job.getLockedByServiceName(),
-        job.getWorkerInstanceId(),
-        job.getLockExpiryTime(),
-        job.getRetryRemaining(),
-        job.getCreatedAt());
-  }
-
-  public static RelatedJobResponse toRelatedJobResponse(JobEntity job) {
+  public static RelatedJobResponse toRelatedJobResponse(JobProjectionEntity job) {
     if (job == null) {
       return null;
     }
     return new RelatedJobResponse(
-        job.getId(),
-        job.getZeebeJobKey(),
+        null,
+        job.getZeebeKey(),
         job.getTopicName(),
         job.getStatus(),
         job.getWorkerInstanceId(),
@@ -303,7 +282,7 @@ public final class ProcessInstanceMapper {
 
   public static ElementHistoryResponse toElementHistory(
       ProcessInstanceElementEntity element,
-      JobEntity relatedJob,
+      JobProjectionEntity relatedJob,
       String assigneeServiceName,
       Map<String, Object> inputVariables,
       Map<String, Object> outputVariables,
@@ -349,6 +328,21 @@ public final class ProcessInstanceMapper {
         variable.getUpdatedAt(),
         variable.getScopeElementInstanceKey(),
         sourceElementId);
+  }
+
+  public static ProcessInstanceResponse toResponse(ProcessInstanceEntity entity) {
+    if (entity == null) return null;
+    return new ProcessInstanceResponse(
+        entity.getId(),
+        entity.getZeebeProcessInstanceKey(),
+        entity.getProcessDefinitionId(),
+        entity.getProcessKey(),
+        entity.getProcessVersion(),
+        entity.getBusinessKey(),
+        entity.getStatus(),
+        entity.getStartedByType(),
+        entity.getStartTime(),
+        entity.getEndTime());
   }
 
   private static Object unwrapZeebeValue(Object value) {

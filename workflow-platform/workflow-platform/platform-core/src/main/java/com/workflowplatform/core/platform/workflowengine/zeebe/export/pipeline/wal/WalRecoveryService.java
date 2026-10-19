@@ -4,29 +4,20 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-/**
- * Quét thư mục WAL lúc startup để:
- *
- * <ul>
- *   <li>Liệt kê các segment hiện có, sắp xếp theo segmentId.
- *   <li>Rebuild {@link WalIndex} bằng cách đọc tuần tự từng segment.
- *   <li>Trim phần tail bị corrupt (crash giữa lúc ghi) — segment tail bị cắt ngắn tại entry cuối
- *       cùng valid.
- * </ul>
- *
- * <p><b>Chiến lược:</b> scan từ segment có id nhỏ nhất, đọc entry-by-entry. Khi gặp corruption,
- * dừng lại, cắt segment tail về offset cuối cùng valid, xóa các segment sau đó. Đây là "prefix
- * recovery" — chỉ giữ lại phần prefix liên tục của log.
- */
+/** Quét thư mục WAL lúc startup để: */
 @Service
+@RequiredArgsConstructor
 public class WalRecoveryService {
 
   private static final Logger LOG = LoggerFactory.getLogger(WalRecoveryService.class);
@@ -34,10 +25,6 @@ public class WalRecoveryService {
   private static final String SEGMENT_SUFFIX = ".wal";
 
   private final WalConfig config;
-
-  public WalRecoveryService(WalConfig config) {
-    this.config = config;
-  }
 
   /**
    * Quét toàn bộ WAL và rebuild index.
@@ -52,6 +39,8 @@ public class WalRecoveryService {
     } catch (IOException e) {
       throw new UncheckedIOException("Cannot create WAL directory " + dir, e);
     }
+
+    cleanupOrphanedFiles(dir);
 
     List<SegmentFile> segmentFiles = listSegments(dir);
     LOG.info("wal_recovery_start dir={} segmentCount={}", dir, segmentFiles.size());
@@ -77,17 +66,19 @@ public class WalRecoveryService {
       if (outcome.corrupted()) {
         corruptionFound = true;
         LOG.warn(
-            "wal_recovery_corruption_detected segmentId={} validEntries={} reason={}",
+            "wal_recovery_corruption_detected segmentId={} validEntries={} reason={} truncateAt={}",
             sf.id(),
             outcome.validEntries(),
-            outcome.corruptionReason());
-        // Cắt tại entry cuối cùng valid — segment đã bị trim xuống
-        // Do MappedByteBuffer không dễ truncate, ta đánh dấu segment là sealed
-        // và ghi lại kích thước hợp lệ bằng cách tạo marker file.
+            outcome.corruptionReason(),
+            outcome.lastValidOffset());
         segment.seal();
+        // Truncate file về cuối entry valid cuối cùng — bỏ nửa record bị crash
+        try {
+          WalSegmentTruncator.truncateTo(sf.path(), outcome.lastValidOffset());
+        } catch (RuntimeException e) {
+          LOG.warn("wal_recovery_truncate_failed segmentId={} error={}", sf.id(), e.getMessage());
+        }
         validSegments.add(segment);
-
-        // Xóa các segment tiếp theo (sau điểm corrupt)
         for (int j = i + 1; j < segmentFiles.size(); j++) {
           segmentsToDelete.add(segmentFiles.get(j).id());
         }
@@ -150,8 +141,12 @@ public class WalRecoveryService {
 
   /** Scan một segment, bổ sung entry vào index. Dừng ngay khi gặp corruption. */
   private ScanOutcome scanSegment(WalSegment segment, WalIndex index, long lastSequence) {
-    int offset = 0;
-    int writeLimit = segment.writePosition();
+    long writeLimit = segment.writePositionLong();
+    if (writeLimit <= WalSegmentHeader.SIZE) {
+      segment.seal();
+      return new ScanOutcome(lastSequence, 0, false, null, WalSegmentHeader.SIZE);
+    }
+    long offset = WalSegmentHeader.SIZE;
     int validEntries = 0;
     long lastValidSeq = lastSequence;
 
@@ -159,33 +154,73 @@ public class WalRecoveryService {
       try {
         WalEntryCodec.Header header = segment.peekHeader(offset);
         if (header.totalSize() <= 0 || offset + header.totalSize() > writeLimit) {
-          // Entry vượt quá vùng đã ghi — có thể do crash giữa chừng
-          return new ScanOutcome(lastValidSeq, validEntries, true, "entry_exceeds_write_limit");
+          return new ScanOutcome(
+              lastValidSeq, validEntries, true, "entry_exceeds_write_limit", offset);
         }
-        // Validate CRC bằng cách đọc full entry
         WalEntry entry = segment.read(offset);
-        if (entry.sequence() != lastValidSeq + 1) {
-          // Sequence gap — có thể do segment rotation hoặc corrupt
-          if (entry.sequence() <= lastValidSeq) {
-            return new ScanOutcome(
-                lastValidSeq, validEntries, true, "sequence_regression:" + entry.sequence());
-          }
-          // Gap nhỏ do rotation — chấp nhận bỏ qua
+        if (entry.sequence() <= lastValidSeq) {
+          return new ScanOutcome(
+              lastValidSeq, validEntries, true, "sequence_regression:" + entry.sequence(), offset);
         }
-        index.put(entry.sequence(), segment.segmentId(), offset);
+        index.put(entry.sequence(), segment.segmentId(), (int) offset);
         lastValidSeq = entry.sequence();
         validEntries++;
         offset += header.totalSize();
       } catch (WalCorruptionException e) {
-        return new ScanOutcome(lastValidSeq, validEntries, true, e.getMessage());
+        return new ScanOutcome(lastValidSeq, validEntries, true, e.getMessage(), offset);
       } catch (RuntimeException e) {
         return new ScanOutcome(
-            lastValidSeq, validEntries, true, "unexpected:" + e.getClass().getSimpleName());
+            lastValidSeq, validEntries, true, "unexpected:" + e.getClass().getSimpleName(), offset);
       }
     }
 
     segment.seal();
-    return new ScanOutcome(lastValidSeq, validEntries, false, null);
+    return new ScanOutcome(lastValidSeq, validEntries, false, null, offset);
+  }
+
+  // ============================================================
+  // CLEANUP — xoá file .legacy-* / .corrupt-* cũ hơn ngưỡng
+  // ============================================================
+
+  private static final Duration ORPHAN_RETENTION = Duration.ofHours(1);
+
+  private void cleanupOrphanedFiles(Path dir) {
+    try (Stream<Path> stream = Files.list(dir)) {
+      List<Path> orphans =
+          stream
+              .filter(Files::isRegularFile)
+              .filter(
+                  p -> {
+                    String n = p.getFileName().toString();
+                    return n.contains(".legacy-") || n.contains(".corrupt-");
+                  })
+              .filter(
+                  p -> {
+                    try {
+                      return Files.getLastModifiedTime(p)
+                          .toInstant()
+                          .isBefore(Instant.now().minus(ORPHAN_RETENTION));
+                    } catch (IOException e) {
+                      return false;
+                    }
+                  })
+              .toList();
+
+      for (Path p : orphans) {
+        try {
+          Files.deleteIfExists(p);
+          LOG.info("wal_orphan_deleted path={}", p.getFileName());
+        } catch (IOException e) {
+          LOG.warn("wal_orphan_delete_failed path={} error={}", p.getFileName(), e.getMessage());
+        }
+      }
+
+      if (!orphans.isEmpty()) {
+        LOG.info("wal_orphan_cleanup_done count={} retentionHours=1", orphans.size());
+      }
+    } catch (IOException e) {
+      LOG.warn("wal_orphan_cleanup_list_failed dir={} error={}", dir, e.getMessage());
+    }
   }
 
   // ============================================================
@@ -212,5 +247,9 @@ public class WalRecoveryService {
   private record SegmentFile(long id, Path path) {}
 
   private record ScanOutcome(
-      long lastValidSequence, int validEntries, boolean corrupted, String corruptionReason) {}
+      long lastValidSequence,
+      int validEntries,
+      boolean corrupted,
+      String corruptionReason,
+      long lastValidOffset) {}
 }

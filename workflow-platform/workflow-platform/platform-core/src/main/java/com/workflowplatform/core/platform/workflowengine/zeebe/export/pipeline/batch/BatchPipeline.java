@@ -1,6 +1,5 @@
 package com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.batch;
 
-import com.workflowplatform.core.platform.workflowengine.zeebe.export.entity.ZeebeExportedRecord;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.backpressure.BackpressureGate;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.partition.PartitionAssignment;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.partition.ResizeCoordinator;
@@ -8,12 +7,13 @@ import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.p
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.LockSupport;
+import lombok.NonNull;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -33,17 +33,19 @@ import org.slf4j.LoggerFactory;
  *
  * <p><b>Stop condition:</b> {@link #stop()} set running=false; loop sẽ thoát sau batch tiếp theo.
  */
+@RequiredArgsConstructor
 public final class BatchPipeline implements Runnable {
 
   private static final Logger LOG = LoggerFactory.getLogger(BatchPipeline.class);
   private static final long IDLE_PARK_NANOS = 50_000_000L; // 50 ms
 
   private final int physicalShardId;
-  private final Map<Integer, VirtualShard> virtualShards;
-  private final ResizeCoordinator resizeCoordinator;
-  private final BatchProcessingService processingService;
-  private final BackpressureGate backpressureGate;
-  private final BatchConfig batchConfig;
+
+  private final @NonNull Map<Integer, VirtualShard> virtualShards;
+  private final @NonNull ResizeCoordinator resizeCoordinator;
+  private final @NonNull BatchProcessingService processingService;
+  private final @NonNull BackpressureGate backpressureGate;
+  private final @NonNull BatchConfig batchConfig;
 
   private final AtomicBoolean running = new AtomicBoolean(false);
   private final AtomicLong processedBatches = new AtomicLong();
@@ -52,21 +54,6 @@ public final class BatchPipeline implements Runnable {
 
   private volatile CountDownLatch pauseSignal;
   private volatile CountDownLatch resumeSignal;
-
-  public BatchPipeline(
-      int physicalShardId,
-      Map<Integer, VirtualShard> virtualShards,
-      ResizeCoordinator resizeCoordinator,
-      BatchProcessingService processingService,
-      BackpressureGate backpressureGate,
-      BatchConfig batchConfig) {
-    this.physicalShardId = physicalShardId;
-    this.virtualShards = Objects.requireNonNull(virtualShards, "virtualShards");
-    this.resizeCoordinator = Objects.requireNonNull(resizeCoordinator, "resizeCoordinator");
-    this.processingService = Objects.requireNonNull(processingService, "processingService");
-    this.backpressureGate = Objects.requireNonNull(backpressureGate, "backpressureGate");
-    this.batchConfig = Objects.requireNonNull(batchConfig, "batchConfig");
-  }
 
   public int physicalShardId() {
     return physicalShardId;
@@ -150,39 +137,47 @@ public final class BatchPipeline implements Runnable {
         // 3. Poll batch
         BatchAccumulator accumulator =
             new BatchAccumulator(resolveShards(ownedVShards), batchConfig);
-        List<ZeebeExportedRecord> batch;
+        BatchContext context;
+        long pollStartNanos = System.nanoTime();
         try {
-          batch = accumulator.pollBatch(physicalShardId);
+          context = accumulator.pollBatchContext(physicalShardId);
         } catch (InterruptedException e) {
           Thread.currentThread().interrupt();
           break;
         }
+        long pollMs = (System.nanoTime() - pollStartNanos) / 1_000_000L;
 
-        if (batch.isEmpty()) {
-          continue;
+        if (context == null || context.records().isEmpty()) continue;
+
+        // M17 — poll đã có batch
+        if (LOG.isDebugEnabled()) {
+          LOG.debug(
+              "batch_polled pShard={} recordCount={} seqRange=[{}..{}] vShardCount={}"
+                  + " pollWaitMs={}",
+              physicalShardId,
+              context.recordCount(),
+              context.firstSequence(),
+              context.lastSequence(),
+              context.sequenceToVShard().size(),
+              pollMs);
         }
 
-        // 4. Process batch
         try {
-          processingService.processBatch(physicalShardId, batch);
+          processingService.processBatch(
+              physicalShardId, context.records(), context.sequenceToVShard());
           processedBatches.incrementAndGet();
-          processedRecords.addAndGet(batch.size());
-          backpressureGate.release(batch.size());
+          processedRecords.addAndGet(context.recordCount());
+          backpressureGate.release(context.recordCount());
         } catch (RuntimeException e) {
           failedBatches.incrementAndGet();
+          backpressureGate.release(context.recordCount());
           LOG.error(
               "batch_pipeline_process_failed pShardId={} recordCount={} error={}",
               physicalShardId,
-              batch.size(),
+              context.recordCount(),
               e.getMessage(),
               e);
 
-          // Record đã được dead-letter ở tầng dưới — KHÔNG release slot để
-          // tránh mất dữ liệu; thay vào đó force release để không deadlock.
-          // (Sửa #7: release luôn để không leak slot; recovery qua WAL replay.)
-          backpressureGate.release(batch.size());
-
-          // Backoff động theo số lần fail liên tiếp
           long sleepMs = Math.min(1_000L, 50L * Math.min(20L, failedBatches.get()));
           try {
             Thread.sleep(sleepMs);

@@ -2,11 +2,12 @@ package com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline;
 
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.batch.BatchPipelineLifecycle;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.partition.VirtualShard;
+import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.realtime.WsCoalescingQueue;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.wal.WriteAheadLog;
 import jakarta.annotation.PreDestroy;
-
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.annotation.Order;
@@ -24,6 +25,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @Order(0)
+@RequiredArgsConstructor
 public class PipelineShutdownHook {
 
   private static final Logger LOG = LoggerFactory.getLogger(PipelineShutdownHook.class);
@@ -32,15 +34,7 @@ public class PipelineShutdownHook {
   private final BatchPipelineLifecycle lifecycle;
   private final WriteAheadLog wal;
   private final Map<Integer, VirtualShard> virtualShards;
-
-  public PipelineShutdownHook(
-      BatchPipelineLifecycle lifecycle,
-      WriteAheadLog wal,
-      Map<Integer, VirtualShard> virtualShards) {
-    this.lifecycle = lifecycle;
-    this.wal = wal;
-    this.virtualShards = virtualShards;
-  }
+  private final WsCoalescingQueue wsQueue;
 
   @PreDestroy
   public void shutdown() {
@@ -76,6 +70,19 @@ public class PipelineShutdownHook {
 
     // 3. Stop workers (record còn lại vẫn nằm trong WAL → replay lần sau)
     lifecycle.stop();
+
+    // Drain nốt WS queue trước khi tắt
+    try {
+      int wsDrained = 0;
+      long deadline = System.currentTimeMillis() + 2000L;
+      while (wsQueue.size() > 0 && System.currentTimeMillis() < deadline) {
+        wsDrained += wsQueue.drain(500).size();
+        TimeUnit.MILLISECONDS.sleep(50L);
+      }
+      LOG.info("pipeline_shutdown_ws_drained count={}", wsDrained);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
 
     // 4. Force fsync lần cuối
     try {

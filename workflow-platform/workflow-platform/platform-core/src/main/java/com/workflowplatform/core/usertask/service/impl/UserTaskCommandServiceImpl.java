@@ -52,10 +52,9 @@ public class UserTaskCommandServiceImpl implements UserTaskCommandService {
     // Zeebe side effect
     zeebe.assign(entity.getZeebeUserTaskKey(), request.assignee());
 
-    UserTaskEntity saved = repo.save(entity);
-    audit.recordAssigned(environmentId, saved, request.reason());
-
-    return UserTaskMapper.toDetail(saved);
+    // KHÔNG save. State cập nhật qua UserTaskReducer khi Zeebe phát event.
+    audit.recordAssigned(environmentId, entity, request.reason());
+    return UserTaskMapper.toDetail(entity);
   }
 
   // ============================================================
@@ -77,10 +76,8 @@ public class UserTaskCommandServiceImpl implements UserTaskCommandService {
     // Zeebe side effect
     zeebe.claim(entity.getZeebeUserTaskKey(), claimer);
 
-    UserTaskEntity saved = repo.save(entity);
-    audit.recordClaimed(environmentId, saved, null);
-
-    return UserTaskMapper.toDetail(saved);
+    audit.recordClaimed(environmentId, entity, null);
+    return UserTaskMapper.toDetail(entity);
   }
 
   // ============================================================
@@ -100,10 +97,8 @@ public class UserTaskCommandServiceImpl implements UserTaskCommandService {
     // Zeebe side effect
     zeebe.unclaim(entity.getZeebeUserTaskKey());
 
-    UserTaskEntity saved = repo.save(entity);
-    audit.recordUnclaimed(environmentId, saved, null);
-
-    return UserTaskMapper.toDetail(saved);
+    audit.recordUnclaimed(environmentId, entity, null);
+    return UserTaskMapper.toDetail(entity);
   }
 
   // ============================================================
@@ -128,10 +123,8 @@ public class UserTaskCommandServiceImpl implements UserTaskCommandService {
     // Zeebe side effect
     zeebe.complete(entity.getZeebeUserTaskKey(), request.variables(), request.action());
 
-    UserTaskEntity saved = repo.save(entity);
-    audit.recordCompleted(environmentId, saved, request.reason());
-
-    return UserTaskMapper.toDetail(saved);
+    audit.recordCompleted(environmentId, entity, request.reason());
+    return UserTaskMapper.toDetail(entity);
   }
 
   // ============================================================

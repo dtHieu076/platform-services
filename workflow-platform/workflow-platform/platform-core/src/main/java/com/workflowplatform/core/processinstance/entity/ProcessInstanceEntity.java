@@ -7,7 +7,10 @@ import com.workflowplatform.core.shared.error.ErrorCode;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
@@ -21,7 +24,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 
 @Entity
-@Table(name = "process_instances")
+@Table(name = "process_instance_projection")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -30,6 +33,7 @@ public class ProcessInstanceEntity {
   public static final String STATUS_PLACEHOLDER = "placeholder";
   private static final int MAX_TERMINATE_REASON_LENGTH = 2000;
   private static final int MIN_TERMINATE_REASON_LENGTH = 10;
+  private static final String INSTANCE_ID_NAMESPACE = "process-instance:";
 
   @Id private UUID id;
 
@@ -85,6 +89,28 @@ public class ProcessInstanceEntity {
   private Instant updatedAt;
 
   // ============================================================
+  // NEW: projected_at — bắt buộc bởi V55 (NOT NULL)
+  // Command path (JPA) ghi trực tiếp read model nên phải set giá trị này
+  // mỗi khi INSERT/UPDATE, đồng nhất với ProjectionWriter (SQL upsert
+  // cũng set projected_at = now()).
+  // ============================================================
+
+  @Column(name = "projected_at", nullable = false)
+  private Instant projectedAt;
+
+  @PrePersist
+  @PreUpdate
+  void touchProjectedAt() {
+    this.projectedAt = Instant.now();
+  }
+
+  /** UUID xác định (deterministic) từ zeebeProcessInstanceKey. */
+  public static UUID deterministicId(long zeebeProcessInstanceKey) {
+    return UUID.nameUUIDFromBytes(
+        (INSTANCE_ID_NAMESPACE + zeebeProcessInstanceKey).getBytes(StandardCharsets.UTF_8));
+  }
+
+  // ============================================================
   // FACTORY
   // ============================================================
 
@@ -109,7 +135,7 @@ public class ProcessInstanceEntity {
     Objects.requireNonNull(now, "now");
 
     ProcessInstanceEntity entity = new ProcessInstanceEntity();
-    entity.setId(UUID.randomUUID());
+    entity.setId(deterministicId(zeebeProcessInstanceKey));
     entity.setEnvironmentId(environmentId);
     entity.setProcessDefinitionId(processDefinitionId);
     entity.setProcessVersion(processVersion);
@@ -122,6 +148,7 @@ public class ProcessInstanceEntity {
     entity.setStartedByServiceId(startedByServiceId);
     entity.setStartTime(now);
     entity.setVariables(variables == null ? Map.of() : Map.copyOf(variables));
+    // projectedAt để @PrePersist xử lý
     return entity;
   }
 
@@ -139,7 +166,7 @@ public class ProcessInstanceEntity {
     Objects.requireNonNull(now, "now");
 
     ProcessInstanceEntity entity = new ProcessInstanceEntity();
-    entity.setId(UUID.randomUUID());
+    entity.setId(deterministicId(zeebeProcessInstanceKey));
     entity.setEnvironmentId(environmentId);
     entity.setZeebeProcessInstanceKey(zeebeProcessInstanceKey);
     entity.setProcessKey(processKey);
@@ -149,6 +176,7 @@ public class ProcessInstanceEntity {
     entity.setStartedByType(StartedByType.SYSTEM.dbValue());
     entity.setStartTime(now);
     entity.setVariables(Map.of());
+    // projectedAt để @PrePersist xử lý
     return entity;
   }
 

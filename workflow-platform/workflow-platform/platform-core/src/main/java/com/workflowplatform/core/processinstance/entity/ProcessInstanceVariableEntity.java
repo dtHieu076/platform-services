@@ -16,7 +16,7 @@ import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(
-    name = "process_instance_variables",
+    name = "variable_projection",
     uniqueConstraints =
         @UniqueConstraint(
             columnNames = {"process_instance_id", "variable_name", "scope_element_instance_key"}))

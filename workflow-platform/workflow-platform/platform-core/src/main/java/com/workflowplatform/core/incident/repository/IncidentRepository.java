@@ -32,22 +32,29 @@ public interface IncidentRepository
       @Param("instanceId") UUID instanceId, @Param("keys") Collection<Long> keys);
 
   @Query(
-      "SELECT i FROM IncidentEntity i WHERE i.jobId IN "
-          + "(SELECT j.id FROM JobEntity j WHERE j.lockedByServiceId = :serviceId)")
+      value =
+          """
+          SELECT i.* FROM incident_projection i
+          JOIN job_projection j ON j.zeebe_key = i.zeebe_job_key
+          WHERE j.locked_by_service_id = :serviceId
+          """,
+      nativeQuery = true)
   Page<IncidentEntity> findByLockedByServiceId(
       @Param("serviceId") UUID serviceId, Pageable pageable);
 
   @Query(
-      """
-      SELECT i
-      FROM IncidentEntity i
-      JOIN JobEntity j ON j.id = i.jobId
-      WHERE j.environmentId = :environmentId
-        AND j.lockedByServiceId = :serviceId
-        AND j.workerInstanceId IN :workerIds
-        AND i.status IN ('open', 'retrying')
-      ORDER BY i.createdAt DESC
-      """)
+      value =
+          """
+          SELECT i.*
+          FROM incident_projection i
+          JOIN job_projection j ON j.zeebe_key = i.zeebe_job_key
+          WHERE j.environment_id = :environmentId
+            AND j.locked_by_service_id = :serviceId
+            AND j.worker_instance_id IN (:workerIds)
+            AND i.status IN ('open', 'retrying')
+          ORDER BY i.created_at DESC
+          """,
+      nativeQuery = true)
   List<IncidentEntity> findUnresolvedByWorkers(
       @Param("environmentId") UUID environmentId,
       @Param("serviceId") UUID serviceId,

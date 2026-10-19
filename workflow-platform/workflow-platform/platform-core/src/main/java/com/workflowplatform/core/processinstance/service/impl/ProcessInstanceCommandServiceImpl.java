@@ -4,6 +4,8 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.workflowplatform.core.auditlog.dto.request.AppendAuditLogRequest;
 import com.workflowplatform.core.auditlog.service.AuditLogWriter;
+import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.realtime.WsCoalescingQueue;
+import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.realtime.WsUpdate;
 import com.workflowplatform.core.processdefinition.service.ProcessDefinitionRecoveryService;
 import com.workflowplatform.core.processinstance.dto.request.AppendTimelineEventRequest;
 import com.workflowplatform.core.processinstance.dto.request.BulkTerminatePreviewRequest;
@@ -27,13 +29,13 @@ import com.workflowplatform.core.processinstance.integration.port.ServiceProcess
 import com.workflowplatform.core.processinstance.integration.port.ZeebeProcessInstanceCommandPort;
 import com.workflowplatform.core.processinstance.integration.port.ZeebeProcessInstanceModificationPort;
 import com.workflowplatform.core.processinstance.mapper.ProcessInstanceMapper;
+import com.workflowplatform.core.processinstance.pipeline.InstanceStateCommandWriter;
 import com.workflowplatform.core.processinstance.policy.BulkTerminateProcessInstancePolicy;
 import com.workflowplatform.core.processinstance.policy.HighRiskOperationPolicy;
 import com.workflowplatform.core.processinstance.policy.StartProcessInstancePolicy;
 import com.workflowplatform.core.processinstance.repository.ProcessInstanceRepository;
 import com.workflowplatform.core.processinstance.service.ProcessInstanceCommandService;
 import com.workflowplatform.core.processinstance.service.ProcessInstanceTimelineService;
-import com.workflowplatform.core.realtime.UiRealtimePublisher;
 import com.workflowplatform.core.shared.error.BusinessException;
 import com.workflowplatform.core.shared.error.ErrorCode;
 import com.workflowplatform.core.shared.port.CachePort;
@@ -49,6 +51,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Slf4j
 @Service
@@ -75,11 +79,12 @@ public class ProcessInstanceCommandServiceImpl implements ProcessInstanceCommand
   // Cross-module + shared
   private final ProcessInstanceTimelineService timeline;
   private final AuditLogWriter auditLog;
-  private final UiRealtimePublisher realtime;
+  private final WsCoalescingQueue wsQueue;
   private final ActorContextPort actorContext;
   private final ClockPort clock;
   private final ObjectMapper objectMapper;
   private final CachePort cache;
+  private final InstanceStateCommandWriter stateWriter;
 
   // Policies
   private final StartProcessInstancePolicy startPolicy;
@@ -196,8 +201,21 @@ public class ProcessInstanceCommandServiceImpl implements ProcessInstanceCommand
                             effectiveVariables,
                             clock.now())));
 
-    realtime.publishInstanceStatus(
-        environmentId, saved.getId(), saved.getStatus(), 0, saved.getEndTime());
+    afterCommit(
+        () ->
+            wsQueue.offer(
+                new WsUpdate(
+                    environmentId,
+                    saved.getId(),
+                    WsUpdate.WsEventType.INSTANCE_STATUS,
+                    Map.of(
+                        "status",
+                        saved.getStatus(),
+                        "activeElements",
+                        0,
+                        "endTime",
+                        saved.getEndTime() == null ? "" : saved.getEndTime().toString()),
+                    clock.now())));
 
     Map<String, Object> auditDetails = new HashMap<>();
     if (request.callerReference() != null && !request.callerReference().isBlank()) {
@@ -243,18 +261,30 @@ public class ProcessInstanceCommandServiceImpl implements ProcessInstanceCommand
   public ProcessInstanceResponse suspend(UUID environmentId, UUID instanceId, UUID actorId) {
     ProcessInstanceEntity entity = loadOrThrow(environmentId, instanceId);
 
-    entity.suspend(); // validates state, throws INSTANCE_ALREADY_ENDED
-    ProcessInstanceEntity saved = repo.save(entity);
+    entity.suspend();
+    // Command path ghi thẳng vào RocksDB — Zeebe không emit event riêng cho suspend.
+    stateWriter.updateStatus(entity.getZeebeProcessInstanceKey(), entity.getStatus());
 
-    realtime.publishInstanceStatus(
-        environmentId, saved.getId(), saved.getStatus(), null, saved.getEndTime());
+    afterCommit(
+        () ->
+            wsQueue.offer(
+                new WsUpdate(
+                    environmentId,
+                    entity.getId(),
+                    WsUpdate.WsEventType.INSTANCE_STATUS,
+                    Map.of(
+                        "status",
+                        entity.getStatus(),
+                        "endTime",
+                        entity.getEndTime() == null ? "" : entity.getEndTime().toString()),
+                    clock.now())));
 
     auditLog.write(
         AppendAuditLogRequest.forCurrentActorAction(
             environmentId,
             "instance.suspend",
             RESOURCE_TYPE,
-            saved.getId().toString(),
+            entity.getId().toString(),
             null,
             null,
             null,
@@ -262,7 +292,7 @@ public class ProcessInstanceCommandServiceImpl implements ProcessInstanceCommand
 
     timeline.append(
         AppendTimelineEventRequest.builder()
-            .processInstanceId(saved.getId())
+            .processInstanceId(entity.getId())
             .environmentId(environmentId)
             .occurredAt(clock.now())
             .eventType(TimelineEventType.INSTANCE_SUSPENDED)
@@ -271,7 +301,7 @@ public class ProcessInstanceCommandServiceImpl implements ProcessInstanceCommand
             .metadata(Map.of())
             .build());
 
-    return ProcessInstanceMapper.toResponse(saved);
+    return ProcessInstanceMapper.toResponse(entity);
   }
 
   // ============================================================
@@ -282,18 +312,29 @@ public class ProcessInstanceCommandServiceImpl implements ProcessInstanceCommand
   public ProcessInstanceResponse resume(UUID environmentId, UUID instanceId, UUID actorId) {
     ProcessInstanceEntity entity = loadOrThrow(environmentId, instanceId);
 
-    entity.resume(); // validates state, throws INSTANCE_NOT_RUNNING
-    ProcessInstanceEntity saved = repo.save(entity);
+    entity.resume();
+    stateWriter.updateStatus(entity.getZeebeProcessInstanceKey(), entity.getStatus());
 
-    realtime.publishInstanceStatus(
-        environmentId, saved.getId(), saved.getStatus(), null, saved.getEndTime());
+    afterCommit(
+        () ->
+            wsQueue.offer(
+                new WsUpdate(
+                    environmentId,
+                    entity.getId(),
+                    WsUpdate.WsEventType.INSTANCE_STATUS,
+                    Map.of(
+                        "status",
+                        entity.getStatus(),
+                        "endTime",
+                        entity.getEndTime() == null ? "" : entity.getEndTime().toString()),
+                    clock.now())));
 
     auditLog.write(
         AppendAuditLogRequest.forCurrentActorAction(
             environmentId,
             "instance.resume",
             RESOURCE_TYPE,
-            saved.getId().toString(),
+            entity.getId().toString(),
             null,
             null,
             null,
@@ -301,7 +342,7 @@ public class ProcessInstanceCommandServiceImpl implements ProcessInstanceCommand
 
     timeline.append(
         AppendTimelineEventRequest.builder()
-            .processInstanceId(saved.getId())
+            .processInstanceId(entity.getId())
             .environmentId(environmentId)
             .occurredAt(clock.now())
             .eventType(TimelineEventType.INSTANCE_RESUMED)
@@ -309,7 +350,7 @@ public class ProcessInstanceCommandServiceImpl implements ProcessInstanceCommand
             .actorId(actorId)
             .build());
 
-    return ProcessInstanceMapper.toResponse(saved);
+    return ProcessInstanceMapper.toResponse(entity);
   }
 
   // ============================================================
@@ -330,7 +371,22 @@ public class ProcessInstanceCommandServiceImpl implements ProcessInstanceCommand
 
     // Entity tự validate state + reason
     current.terminate(request.reason(), clock.now());
+    stateWriter.updateStatus(current.getZeebeProcessInstanceKey(), current.getStatus());
     ProcessInstanceEntity saved = repo.save(current);
+
+    afterCommit(
+        () ->
+            wsQueue.offer(
+                new WsUpdate(
+                    environmentId,
+                    saved.getId(),
+                    WsUpdate.WsEventType.INSTANCE_STATUS,
+                    Map.of(
+                        "status",
+                        saved.getStatus(),
+                        "endTime",
+                        saved.getEndTime() == null ? "" : saved.getEndTime().toString()),
+                    clock.now())));
 
     auditLog.write(
         AppendAuditLogRequest.forCurrentActorAction(
@@ -567,6 +623,20 @@ public class ProcessInstanceCommandServiceImpl implements ProcessInstanceCommand
       }
     } catch (JsonProcessingException exception) {
       throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "Variables must be JSON-serializable");
+    }
+  }
+
+  private static void afterCommit(Runnable r) {
+    if (TransactionSynchronizationManager.isSynchronizationActive()) {
+      TransactionSynchronizationManager.registerSynchronization(
+          new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+              r.run();
+            }
+          });
+    } else {
+      r.run();
     }
   }
 }

@@ -16,7 +16,8 @@ public record ZeebeExportedRecord(
     String intent,
     Instant timestamp,
     JsonNode rawRecord,
-    JsonNode value) {
+    JsonNode value,
+    String clusterId) {
 
   /** Danh sách 5 valueType mà Core muốn đồng bộ */
   private static final Set<String> HANDLED_VALUE_TYPES =
@@ -35,7 +36,9 @@ public record ZeebeExportedRecord(
   }
 
   public String dedupKey() {
-    return (partitionId == null ? "unknown" : partitionId)
+    return (clusterId == null ? "" : clusterId)
+        + ":"
+        + (partitionId == null ? "unknown" : partitionId)
         + ":"
         + (position == null ? "unknown" : position)
         + ":"
@@ -53,10 +56,12 @@ public record ZeebeExportedRecord(
         intent,
         timestamp,
         rawRecord,
-        value);
+        value,
+        clusterId);
   }
 
   public Long jobKey() {
+    if ("JOB".equalsIgnoreCase(valueType)) return key;
     return longField("jobKey");
   }
 

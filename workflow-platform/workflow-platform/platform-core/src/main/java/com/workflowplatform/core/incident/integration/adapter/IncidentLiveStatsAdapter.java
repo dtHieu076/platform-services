@@ -3,7 +3,7 @@ package com.workflowplatform.core.incident.integration.adapter;
 import com.workflowplatform.core.incident.entity.IncidentEntity;
 import com.workflowplatform.core.incident.repository.IncidentRepository;
 import com.workflowplatform.core.integration.integration.IncidentLiveStatsPort;
-import com.workflowplatform.core.job.repository.JobRepository;
+import com.workflowplatform.core.job.repository.JobProjectionRepository;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -20,8 +20,8 @@ public final class IncidentLiveStatsAdapter implements IncidentLiveStatsPort {
 
   private static final int RECENT_ID_LIMIT = 3;
 
-  private final IncidentRepository incidents;
-  private final JobRepository jobs;
+   private final IncidentRepository incidents;
+  private final JobProjectionRepository jobs;
 
   @Override
   public Map<String, WorkerIncidentStats> unresolvedByWorkers(
@@ -34,20 +34,18 @@ public final class IncidentLiveStatsAdapter implements IncidentLiveStatsPort {
     List<IncidentEntity> rows =
         incidents.findUnresolvedByWorkers(environmentId, serviceId, workerIds);
 
-    Map<UUID, String> workerByJobId = new HashMap<>();
-
+    Map<Long, String> workerByZeebeJobKey = new HashMap<>();
     jobs.findAllById(
             rows.stream()
-                .map(IncidentEntity::getJobId)
+                .map(IncidentEntity::getZeebeJobKey)
                 .filter(java.util.Objects::nonNull)
                 .distinct()
                 .toList())
-        .forEach(job -> workerByJobId.put(job.getId(), job.getWorkerInstanceId()));
+        .forEach(job -> workerByZeebeJobKey.put(job.getZeebeKey(), job.getWorkerInstanceId()));
 
     Map<String, MutableStats> grouped = new LinkedHashMap<>();
-
     for (IncidentEntity incident : rows) {
-      String workerId = workerByJobId.get(incident.getJobId());
+      String workerId = workerByZeebeJobKey.get(incident.getZeebeJobKey());
 
       if (workerId == null) {
         continue;

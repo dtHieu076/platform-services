@@ -5,8 +5,8 @@ import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.b
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.batch.BatchPipelineLifecycle;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.partition.PartitionAssignment;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.partition.ResizeCoordinator;
-import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.recovery.CheckpointService;
-import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.recovery.PartitionCheckpoint;
+import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.state.PShardStateStore;
+import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.state.PShardStateStoreRegistry;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.repository.ZeebeExportDeadLetterRepository;
 import com.workflowplatform.core.shared.web.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -15,10 +15,12 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -41,26 +43,29 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Zeebe Export Pipeline", description = "Admin API for export pipeline")
 public class PipelineAdminController {
 
-  private final CheckpointService checkpointService;
   private final BatchConfig batchConfig;
   private final ResizeCoordinator resizeCoordinator;
   private final ZeebeExportDeadLetterRepository deadLetterRepository;
   private final BatchPipelineLifecycle lifecycle;
   private final PipelineStatsService pipelineStatsService;
+  private final DeadLetterReplayService deadLetterReplayService;
+  private final PShardStateStoreRegistry stateStores;
 
   public PipelineAdminController(
-      CheckpointService checkpointService,
       BatchConfig batchConfig,
       ResizeCoordinator resizeCoordinator,
       ZeebeExportDeadLetterRepository deadLetterRepository,
       BatchPipelineLifecycle lifecycle,
-      PipelineStatsService pipelineStatsService) {
-    this.checkpointService = checkpointService;
+      PipelineStatsService pipelineStatsService,
+      PShardStateStoreRegistry stateStores,
+      DeadLetterReplayService deadLetterReplayService) {
     this.batchConfig = batchConfig;
     this.resizeCoordinator = resizeCoordinator;
     this.deadLetterRepository = deadLetterRepository;
     this.lifecycle = lifecycle;
     this.pipelineStatsService = pipelineStatsService;
+    this.stateStores = stateStores;
+    this.deadLetterReplayService = deadLetterReplayService;
   }
 
   // ============================================================
@@ -114,19 +119,11 @@ public class PipelineAdminController {
                 completedAt)));
   }
 
-  @Operation(summary = "Get checkpoints for a specific partition (all vShards)")
   @GetMapping("/partitions/{partitionId}/checkpoint")
-  public ResponseEntity<ApiResponse<List<PartitionCheckpoint>>> checkpoint(
-      @PathVariable int partitionId) {
-    List<PartitionCheckpoint> checkpoints =
-        checkpointService.snapshot().values().stream()
-            .filter(cp -> cp.partitionId() == partitionId)
-            .sorted(java.util.Comparator.comparingInt(PartitionCheckpoint::virtualShardId))
-            .toList();
-    if (checkpoints.isEmpty()) {
-      throw new IllegalArgumentException("No checkpoint for partition " + partitionId);
-    }
-    return ResponseEntity.ok(ApiResponse.success(checkpoints));
+  public ResponseEntity<ApiResponse<Map<Integer, Long>>> checkpoint(@PathVariable int partitionId) {
+    PShardStateStore store = stateStores.get(partitionId);
+    // Trả empty map khi chưa có checkpoint — không phải lỗi.
+    return ResponseEntity.ok(ApiResponse.success(store.allCheckpoints()));
   }
 
   // ============================================================
@@ -171,6 +168,22 @@ public class PipelineAdminController {
         deadLetterRepository.findByResolvedAtIsNullOrderByFailedAtDesc(
             PageRequest.of(0, Math.min(limit, 200)));
     return ResponseEntity.ok(ApiResponse.success(list));
+  }
+
+  @Operation(summary = "Replay one dead letter")
+  @PostMapping("/dead-letters/{id}/replay")
+  public ResponseEntity<ApiResponse<DeadLetterReplayService.ReplayResult>> replayDeadLetter(
+      @PathVariable UUID id) {
+    return ResponseEntity.ok(ApiResponse.success(deadLetterReplayService.replay(id)));
+  }
+
+  @Operation(summary = "Replay all unresolved dead letters")
+  @PostMapping("/dead-letters/replay-all")
+  public ResponseEntity<ApiResponse<DeadLetterReplayService.BulkReplayResult>> replayAllDeadLetters(
+      @RequestParam(value = "valueType", required = false) String valueType,
+      @RequestParam(value = "limit", defaultValue = "200") int limit) {
+    return ResponseEntity.ok(
+        ApiResponse.success(deadLetterReplayService.replayAll(valueType, limit)));
   }
 
   // ============================================================

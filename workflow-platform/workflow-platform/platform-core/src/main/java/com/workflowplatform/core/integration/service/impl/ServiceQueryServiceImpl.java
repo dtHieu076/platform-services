@@ -28,7 +28,6 @@ import com.workflowplatform.core.integration.repository.ServiceRepository;
 import com.workflowplatform.core.integration.repository.ServiceTopicPermissionRepository;
 import com.workflowplatform.core.integration.repository.specification.ServiceSpecification;
 import com.workflowplatform.core.integration.service.ServiceQueryService;
-import com.workflowplatform.core.job.repository.JobRepository;
 import com.workflowplatform.core.shared.error.BusinessException;
 import com.workflowplatform.core.shared.error.ErrorCode;
 import com.workflowplatform.core.shared.port.ClockPort;
@@ -57,31 +56,17 @@ import org.springframework.transaction.annotation.Transactional;
 public class ServiceQueryServiceImpl implements ServiceQueryService {
 
   private static final Pattern SERVICE_ID_PATTERN = Pattern.compile("^[a-z0-9_-]{3,64}$");
-
   private static final int DEFAULT_HEALTH_CHECK_LIMIT = 20;
-
   private final ServiceRepository services;
-
   private final ServiceCredentialRepository credentials;
-
   private final ServiceHealthCheckRepository healthChecks;
-
   private final ServiceJobLookupPort serviceJobs;
-
   private final CredentialUsageStatsRepository credentialUsage;
-
   private final TeamLookupPort teams;
-
   private final ServiceWorkerCountPort workers;
-
   private final IncidentLiveStatsPort incidentLiveStats;
-
   private final ServiceTopicPermissionRepository topicPermissions;
-
   private final WorkerLiveStatsPort workerLiveStats;
-
-  private final JobRepository jobs;
-
   private final ClockPort clock;
 
   @Value("${integration.service.heartbeat-timeout:60s}")
@@ -351,12 +336,14 @@ public class ServiceQueryServiceImpl implements ServiceQueryService {
     Map<String, Long> pendingByTopic =
         topicNames.isEmpty()
             ? Map.of()
-            : toLongMap(jobs.countPendingByTopicNames(environmentId, topicNames));
+            : toLongMap(serviceJobs.countPendingByTopicNames(environmentId, topicNames));
 
     long pendingJobs = pendingByTopic.values().stream().mapToLong(Long::longValue).sum();
 
     Instant oldestPendingCreatedAt =
-        topicNames.isEmpty() ? null : jobs.findOldestPendingCreatedAt(environmentId, topicNames);
+        topicNames.isEmpty()
+            ? null
+            : serviceJobs.findOldestPendingCreatedAt(environmentId, topicNames);
 
     /*
      * 3. Runtime worker metrics.
@@ -393,13 +380,15 @@ public class ServiceQueryServiceImpl implements ServiceQueryService {
     Map<String, Instant> oldestActiveByWorker =
         workerIds.isEmpty()
             ? Map.of()
-            : toInstantMap(jobs.findOldestActiveByWorker(environmentId, serviceId, workerIds));
+            : toInstantMap(
+                serviceJobs.findOldestActiveByWorker(environmentId, serviceId, workerIds));
 
     Map<String, WorkerMetrics60s> metricsByWorker =
         workerIds.isEmpty()
             ? Map.of()
             : toWorkerMetricsMap(
-                jobs.aggregateWorkerMetricsSince(environmentId, serviceId, workerIds, since60s));
+                serviceJobs.aggregateWorkerMetricsSince(
+                    environmentId, serviceId, workerIds, since60s));
 
     Map<String, IncidentLiveStatsPort.WorkerIncidentStats> incidentsByWorker =
         workerIds.isEmpty()
@@ -420,17 +409,18 @@ public class ServiceQueryServiceImpl implements ServiceQueryService {
     Map<String, Long> completed60sByTopic =
         topicNames.isEmpty()
             ? Map.of()
-            : toLongMap(jobs.countCompletedByTopicSince(environmentId, topicNames, since60s));
+            : toLongMap(
+                serviceJobs.countCompletedByTopicSince(environmentId, topicNames, since60s));
 
     Map<String, Long> failed60sByTopic =
         topicNames.isEmpty()
             ? Map.of()
-            : toLongMap(jobs.countFailedByTopicSince(environmentId, topicNames, since60s));
+            : toLongMap(serviceJobs.countFailedByTopicSince(environmentId, topicNames, since60s));
 
     Map<String, Double> avgDurationByTopic =
         topicNames.isEmpty()
             ? Map.of()
-            : toDoubleMap(jobs.avgDurationByTopicSince(environmentId, topicNames, since1h));
+            : toDoubleMap(serviceJobs.avgDurationByTopicSince(environmentId, topicNames, since1h));
 
     Map<String, Integer> inFlightByTopicFromWorkers = new HashMap<>();
 
@@ -470,8 +460,8 @@ public class ServiceQueryServiceImpl implements ServiceQueryService {
     /*
      * 6. Summary 24 giờ.
      */
-    JobRepository.ServiceJobSummaryProjection summary =
-        jobs.summary24hForService(environmentId, serviceId, since24h);
+    ServiceJobLookupPort.ServiceJobSummaryProjection summary =
+        serviceJobs.summary24hForService(environmentId, serviceId, since24h);
 
     long completed =
         summary == null || summary.getCompleted() == null ? 0L : summary.getCompleted();

@@ -5,12 +5,12 @@ import com.workflowplatform.core.job.dto.response.JobDetailResponse;
 import com.workflowplatform.core.job.dto.response.JobListItemResponse;
 import com.workflowplatform.core.job.dto.response.JobLookupResponse;
 import com.workflowplatform.core.job.dto.response.JobPageResponse;
-import com.workflowplatform.core.job.entity.JobEntity;
+import com.workflowplatform.core.job.entity.JobProjectionEntity;
 import com.workflowplatform.core.job.mapper.JobMapper;
 import com.workflowplatform.core.job.policy.JobQueryPolicy;
 import com.workflowplatform.core.job.policy.JobReadScopePolicy;
-import com.workflowplatform.core.job.repository.JobRepository;
-import com.workflowplatform.core.job.repository.specification.JobSpecification;
+import com.workflowplatform.core.job.repository.JobProjectionRepository;
+import com.workflowplatform.core.job.repository.specification.JobProjectionSpecification;
 import com.workflowplatform.core.job.service.JobQueryService;
 import com.workflowplatform.core.shared.error.BusinessException;
 import com.workflowplatform.core.shared.error.ErrorCode;
@@ -31,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class JobQueryServiceImpl implements JobQueryService {
 
-  private final JobRepository repo;
+  private final JobProjectionRepository repo;
   private final JobQueryPolicy queryPolicy;
   private final JobReadScopePolicy scopePolicy;
 
@@ -61,8 +61,8 @@ public class JobQueryServiceImpl implements JobQueryService {
             request.rawPageSize(),
             buildSort(request.rawSortBy(), request.rawSortDir()));
 
-    var spec = JobSpecification.fromRequest(environmentId, request);
-    Page<JobEntity> page = repo.findAll(spec, pageable);
+    var spec = JobProjectionSpecification.fromRequest(environmentId, request);
+    Page<JobProjectionEntity> page = repo.findAll(spec, pageable);
 
     List<JobListItemResponse> items =
         page.getContent().stream().map(JobMapper::toListItem).toList();
@@ -71,42 +71,34 @@ public class JobQueryServiceImpl implements JobQueryService {
         items, page.getTotalElements(), request.rawPage(), request.rawPageSize());
   }
 
-  // ============================================================
-  // 2. GET BY ID
-  // ============================================================
-
-  @Override
-  public JobDetailResponse getById(UUID environmentId, UUID jobId, ActorPrincipal actor) {
+  /** Overload mới — nhận zeebeKey. */
+  public JobDetailResponse getByZeebeKey(UUID environmentId, Long zeebeKey, ActorPrincipal actor) {
     Objects.requireNonNull(environmentId, "environmentId is required");
-    Objects.requireNonNull(jobId, "jobId is required");
+    Objects.requireNonNull(zeebeKey, "zeebeKey is required");
     Objects.requireNonNull(actor, "actor is required");
 
     scopePolicy.validateReadableScope(actor.isPlatformAdmin(), actor.teamScopeIds());
 
-    return repo.findById(jobId)
+    return repo.findByZeebeKey(zeebeKey)
         .filter(entity -> environmentId.equals(entity.getEnvironmentId()))
         .map(JobMapper::toDetail)
         .orElseThrow(() -> BusinessException.of(ErrorCode.JOB_NOT_FOUND, "Job not found"));
   }
 
-  // ============================================================
-  // 3. LOOKUP
-  // ============================================================
-
-  @Override
-  public List<JobLookupResponse> lookup(
-      UUID environmentId, Collection<UUID> jobIds, ActorPrincipal actor) {
+  /** Overload mới — nhận zeebeKeys. */
+  public List<JobLookupResponse> lookupByZeebeKeys(
+      UUID environmentId, Collection<Long> zeebeKeys, ActorPrincipal actor) {
 
     Objects.requireNonNull(environmentId, "environmentId is required");
     Objects.requireNonNull(actor, "actor is required");
 
     scopePolicy.validateReadableScope(actor.isPlatformAdmin(), actor.teamScopeIds());
 
-    if (jobIds == null || jobIds.isEmpty()) {
+    if (zeebeKeys == null || zeebeKeys.isEmpty()) {
       return List.of();
     }
 
-    return repo.findByEnvironmentIdAndIdIn(environmentId, jobIds).stream()
+    return repo.findByEnvironmentIdAndZeebeKeyIn(environmentId, zeebeKeys).stream()
         .map(JobMapper::toLookup)
         .toList();
   }

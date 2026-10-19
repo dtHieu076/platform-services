@@ -13,7 +13,8 @@ public interface JobQueryService {
 
   JobPageResponse list(UUID environmentId, ListJobsRequest request, ActorPrincipal actor);
 
-  JobDetailResponse getById(UUID environmentId, UUID jobId, ActorPrincipal actor);
+  JobDetailResponse getByZeebeKey(UUID environmentId, Long zeebeKey, ActorPrincipal actor);
 
-  List<JobLookupResponse> lookup(UUID environmentId, Collection<UUID> jobIds, ActorPrincipal actor);
+  List<JobLookupResponse> lookupByZeebeKeys(
+      UUID environmentId, Collection<Long> zeebeKeys, ActorPrincipal actor);
 }

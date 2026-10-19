@@ -39,7 +39,7 @@ public class ResizeCoordinator {
 
   private static final Logger LOG = LoggerFactory.getLogger(ResizeCoordinator.class);
   private static final Duration DEFAULT_DRAIN_TIMEOUT = Duration.ofSeconds(5);
-  private static final long MIN_RESIZE_INTERVAL_MS = 10_000L;
+  private static final long MIN_RESIZE_INTERVAL_MS = 2_000L;
 
   private final PartitionConfig config;
   private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock(true);

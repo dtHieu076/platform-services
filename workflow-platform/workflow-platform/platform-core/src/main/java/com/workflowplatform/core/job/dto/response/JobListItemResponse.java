@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 public record JobListItemResponse(
-    UUID id,
+    Long id,
     Long zeebeJobKey,
     String topicName,
     UUID processInstanceId,

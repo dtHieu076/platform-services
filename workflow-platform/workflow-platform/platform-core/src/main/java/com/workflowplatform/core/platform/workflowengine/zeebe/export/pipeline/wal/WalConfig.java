@@ -23,7 +23,10 @@ public record WalConfig(
     long fsyncIntervalMs,
     int retentionHours,
     long recoveryScanTimeoutMs,
-    int maxOpenSegments) {
+    int maxOpenSegments,
+    Integer coalesceQueueCapacity,
+    Integer coalesceMaxBatch,
+    Long coalesceWindowMicros) {
 
   public WalConfig {
     if (dir == null) {
@@ -47,6 +50,9 @@ public record WalConfig(
     if (maxOpenSegments <= 0) {
       maxOpenSegments = 16;
     }
+    if (coalesceQueueCapacity == null || coalesceQueueCapacity <= 0) coalesceQueueCapacity = 10_000;
+    if (coalesceMaxBatch == null || coalesceMaxBatch <= 0) coalesceMaxBatch = 500;
+    if (coalesceWindowMicros == null || coalesceWindowMicros <= 0) coalesceWindowMicros = 200L;
   }
 
   public long segmentSizeBytes() {

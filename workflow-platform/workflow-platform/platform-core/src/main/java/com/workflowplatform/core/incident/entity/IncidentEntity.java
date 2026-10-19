@@ -17,7 +17,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 @Entity
-@Table(name = "incidents")
+@Table(name = "incident_projection")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -38,9 +38,6 @@ public class IncidentEntity {
 
   @Column(name = "topic_id")
   private UUID topicId;
-
-  @Column(name = "job_id")
-  private UUID jobId;
 
   @Column(name = "zeebe_job_key")
   private Long zeebeJobKey;

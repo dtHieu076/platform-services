@@ -11,7 +11,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "process_instance_elements")
+@Table(name = "element_instance_projection")
 @Getter
 @Setter
 @NoArgsConstructor

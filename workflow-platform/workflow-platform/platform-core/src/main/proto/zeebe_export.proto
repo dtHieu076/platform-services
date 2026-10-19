@@ -1,0 +1,54 @@
+syntax = "proto3";
+
+package zeebe.export.v1;
+
+option java_package = "com.workflowplatform.core.platform.workflowengine.zeebe.export.grpc";
+option java_multiple_files = true;
+option java_outer_classname = "ZeebeExportProto";
+
+service ZeebeExportIngest {
+  rpc Ingest(stream IngestBatch) returns (stream IngestReceipt);
+  rpc Ping(PingRequest) returns (PingResponse);
+}
+
+message IngestBatch {
+  bytes hmac_signature = 1;
+  uint64 batch_seq = 2;
+  repeated ExportRecord records = 3;
+}
+
+message ExportRecord {
+  int64 key = 1;
+  int64 position = 2;
+  int32 partition_id = 3;
+  string record_type = 4;
+  string value_type = 5;
+  string intent = 6;
+  int64 timestamp_ms = 7;
+  bytes value_json = 8;
+}
+
+message IngestReceipt {
+  uint64 batch_seq = 1;
+  int32 accepted_count = 2;
+  int32 queued_count = 3;
+  RejectionReason rejection = 4;
+  string rejection_message = 5;
+}
+
+enum RejectionReason {
+  OK = 0;
+  INVALID_SIGNATURE = 1;
+  BACKPRESSURE = 2;
+  MALFORMED = 3;
+  INTERNAL_ERROR = 4;
+}
+
+message PingRequest {
+  int64 client_timestamp_ms = 1;
+}
+
+message PingResponse {
+  int64 server_timestamp_ms = 1;
+  string server_version = 2;
+}

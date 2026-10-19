@@ -1,5 +1,9 @@
 package com.workflowplatform.core.jobgateway.session;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import com.workflowplatform.core.integration.entity.ServiceEntity;
+import com.workflowplatform.core.integration.repository.ServiceRepository;
 import com.workflowplatform.core.jobgateway.domain.model.ActivatedJob;
 import com.workflowplatform.core.jobgateway.domain.valueobject.JobKey;
 import com.workflowplatform.core.jobgateway.domain.valueobject.JobTimeout;
@@ -13,6 +17,7 @@ import com.workflowplatform.core.jobgateway.integration.JobStreamPort.StreamRequ
 import com.workflowplatform.core.jobgateway.integration.JobStreamPort.StreamSubscription;
 import com.workflowplatform.core.platform.workflowengine.zeebe.config.ZeebeClientConfiguration.ZeebeClientHolder;
 import com.workflowplatform.core.realtime.UiRealtimePublisher;
+import com.workflowplatform.core.shared.port.CachePort;
 import jakarta.annotation.PreDestroy;
 import java.time.Duration;
 import java.time.Instant;
@@ -21,6 +26,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -29,6 +35,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -39,6 +46,13 @@ import org.springframework.stereotype.Component;
 public class StreamLifecycleManager {
 
   private static final Logger LOG = LoggerFactory.getLogger(StreamLifecycleManager.class);
+  private static final String WORKER_CACHE_PREFIX = "zeebe:jobw:";
+  private static final String FIELD_SEP = "\u001F";
+
+  private final CachePort cache;
+  private final ServiceRepository serviceRepository;
+  private final Function<UUID, String> serviceNameLoader;
+  private final Cache<UUID, String> serviceNameCache;
 
   private final JobStreamPort streamPort;
   private final WorkerSessionRegistry registry;
@@ -68,6 +82,8 @@ public class StreamLifecycleManager {
       PendingJobQueue pendingQueue,
       JobCommandPort jobCommandPort,
       JobFlowMetrics jobFlowMetrics,
+      CachePort cache,
+      ServiceRepository serviceRepository,
       @Value("${platform.zeebe.stream.open-timeout-ms:10000}") long openTimeoutMs,
       @Value("${platform.zeebe.stream.reconnect-delay-ms:2000}") long reconnectBaseDelayMs,
       @Value("${platform.zeebe.stream.reconnect-max-delay-ms:30000}") long reconnectMaxDelayMs,
@@ -84,13 +100,22 @@ public class StreamLifecycleManager {
     this.pendingQueue = Objects.requireNonNull(pendingQueue, "pendingQueue");
     this.jobCommandPort = Objects.requireNonNull(jobCommandPort, "jobCommandPort");
     this.jobFlowMetrics = Objects.requireNonNull(jobFlowMetrics, "jobFlowMetrics");
-
+    this.cache = Objects.requireNonNull(cache, "cache");
+    this.serviceRepository = Objects.requireNonNull(serviceRepository, "serviceRepository");
     this.openTimeout = Duration.ofMillis(Math.max(1000, openTimeoutMs));
     this.reconnectBaseDelayMs = Math.max(100, reconnectBaseDelayMs);
     this.reconnectMaxDelayMs = Math.max(this.reconnectBaseDelayMs, reconnectMaxDelayMs);
     this.bufferSlack = Math.max(1, bufferSlack);
     this.idleWatchdogMs = Math.max(10_000, idleWatchdogMs);
     this.consecutiveFailureThreshold = Math.max(1, consecutiveFailureThreshold);
+
+    this.serviceNameLoader =
+        id -> {
+          if (id == null) return "";
+          return serviceRepository.findById(id).map(ServiceEntity::getName).orElse("");
+        };
+    this.serviceNameCache =
+        Caffeine.newBuilder().maximumSize(1_000).expireAfterWrite(Duration.ofMinutes(5)).build();
 
     this.scheduler =
         Executors.newSingleThreadScheduledExecutor(
@@ -375,7 +400,7 @@ public class StreamLifecycleManager {
     // StreamListener
     // -------------------------------------------------------------
 
-        @Override
+    @Override
     public void onJob(ActivatedJob job) {
       lastJobAtMs.set(System.currentTimeMillis());
       jobFlowMetrics.recordReceived();
@@ -406,6 +431,7 @@ public class StreamLifecycleManager {
       try {
         session.send(buildJobMessage(job));
         registry.trackJobDispatch(jobKey, session.getWorkerId());
+        cacheWorkerContext(jobKey, session);
         jobFlowMetrics.recordDispatched();
 
         LOG.info(
@@ -479,8 +505,8 @@ public class StreamLifecycleManager {
     /**
      * Drain job từ pending queue xuống session có slot.
      *
-     * <p>Chỉ chạy tuần tự nhờ {@code drainInProgress} flag — tránh nhiều thread
-     * cùng poll queue gây race.
+     * <p>Chỉ chạy tuần tự nhờ {@code drainInProgress} flag — tránh nhiều thread cùng poll queue gây
+     * race.
      */
     void drainQueue() {
       if (!drainInProgress.compareAndSet(false, true)) {
@@ -513,6 +539,7 @@ public class StreamLifecycleManager {
           try {
             session.send(buildJobMessage(job));
             registry.trackJobDispatch(jobKey, session.getWorkerId());
+            cacheWorkerContext(jobKey, session);
 
             jobFlowMetrics.recordDispatched();
             jobFlowMetrics.recordDequeued();
@@ -533,10 +560,7 @@ public class StreamLifecycleManager {
             pendingQueue.offer(topic, job, job.deadline());
 
             LOG.warn(
-                "drain_send_failed topic={} jobKey={} error={}",
-                topic,
-                jobKey,
-                ex.getMessage());
+                "drain_send_failed topic={} jobKey={} error={}", topic, jobKey, ex.getMessage());
             return;
           }
         }
@@ -559,6 +583,39 @@ public class StreamLifecycleManager {
           job.deadline(),
           job.retryCount());
     }
+
+    /**
+     * Cache worker context để export path đọc được khi Zeebe emit JOB record.
+     *
+     * <p>Lý do dùng cache thay vì sửa trực tiếp RocksDB: export record tới SAU dispatch ~400ms
+     * (dispatch 17:28:06.788, ingest 17:28:07.221). Lúc dispatch, JOB state chưa tồn tại trong
+     * RocksDB. JobReducer đọc cache mỗi khi reduce record của job đó.
+     *
+     * <p>Format: {@code workerInstanceId \u001F serviceId \u001F serviceName}. Field rỗng nếu không
+     * resolve được. TTL 2h đủ cho retry thông thường.
+     */
+    private void cacheWorkerContext(long jobKey, WorkerSession session) {
+      try {
+        var principal = session.getPrincipal();
+        UUID serviceId = principal != null ? principal.serviceId() : null;
+        String serviceName =
+            serviceId != null ? serviceNameCache.get(serviceId, serviceNameLoader) : "";
+
+        String payload =
+            session.getWorkerId()
+                + FIELD_SEP
+                + (serviceId == null ? "" : serviceId.toString())
+                + FIELD_SEP
+                + (serviceName == null ? "" : serviceName);
+
+        cache.put(WORKER_CACHE_PREFIX + jobKey, payload, Duration.ofHours(2));
+      } catch (RuntimeException ex) {
+        // Không fail dispatch nếu cache write lỗi — worker vẫn nhận job,
+        // chỉ mất worker context trong history
+        LOG.warn("worker_context_cache_write_failed jobKey={} error={}", jobKey, ex.getMessage());
+      }
+    }
+
     @Override
     public void onStreamClosed(Throwable cause) {
       if (!running.get()) {

@@ -20,7 +20,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 
 @Entity
-@Table(name = "user_tasks")
+@Table(name = "user_task_projection")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -108,7 +108,7 @@ public class UserTaskEntity {
     validateAssignee(nextAssignee, "USER_TASK_ASSIGNEE_REQUIRED");
     Objects.requireNonNull(now, "now");
 
-    this.state = UserTaskState.ASSIGNED.dbValue();
+    this.state = UserTaskState.CLAIMED.dbValue();
     this.assignee = nextAssignee;
     this.claimedAt = now;
   }
@@ -122,7 +122,7 @@ public class UserTaskEntity {
     validateAssignee(claimer, "USER_TASK_CLAIMER_REQUIRED");
     Objects.requireNonNull(now, "now");
 
-    this.state = UserTaskState.ASSIGNED.dbValue();
+    this.state = UserTaskState.CLAIMED.dbValue();
     this.assignee = claimer;
     this.claimedAt = now;
   }

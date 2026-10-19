@@ -5,8 +5,7 @@ import java.util.Set;
 
 public enum UserTaskState {
   CREATED("created"),
-  ASSIGNED("assigned"), // dùng bởi assign/claim
-  CLAIMED("claimed"), // có trong migration CHECK — dùng để tương thích
+  CLAIMED("claimed"),
   COMPLETED("completed"),
   CANCELED("canceled"),
   FAILED("failed");
@@ -14,7 +13,7 @@ public enum UserTaskState {
   private final String dbValue;
 
   private static final Set<String> ALLOWED =
-      Set.of("created", "assigned", "claimed", "completed", "canceled", "failed");
+      Set.of("created", "claimed", "completed", "canceled", "failed");
 
   UserTaskState(String dbValue) {
     this.dbValue = dbValue;

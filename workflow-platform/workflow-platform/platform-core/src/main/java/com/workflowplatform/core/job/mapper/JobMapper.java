@@ -3,20 +3,18 @@ package com.workflowplatform.core.job.mapper;
 import com.workflowplatform.core.job.dto.response.JobDetailResponse;
 import com.workflowplatform.core.job.dto.response.JobListItemResponse;
 import com.workflowplatform.core.job.dto.response.JobLookupResponse;
-import com.workflowplatform.core.job.entity.JobEntity;
+import com.workflowplatform.core.job.entity.JobProjectionEntity;
 import java.util.Map;
 
 public final class JobMapper {
 
   private JobMapper() {}
 
-  public static JobDetailResponse toDetail(JobEntity entity) {
-    if (entity == null) {
-      return null;
-    }
+  public static JobDetailResponse toDetail(JobProjectionEntity entity) {
+    if (entity == null) return null;
     return new JobDetailResponse(
-        entity.getId(),
-        entity.getZeebeJobKey(),
+        entity.getZeebeKey(),
+        entity.getZeebeKey(),
         entity.getTopicId(),
         entity.getTopicName(),
         entity.getProcessDefinitionId(),
@@ -40,13 +38,11 @@ public final class JobMapper {
         entity.getCompletedAt());
   }
 
-  public static JobListItemResponse toListItem(JobEntity entity) {
-    if (entity == null) {
-      return null;
-    }
+  public static JobListItemResponse toListItem(JobProjectionEntity entity) {
+    if (entity == null) return null;
     return new JobListItemResponse(
-        entity.getId(),
-        entity.getZeebeJobKey(),
+        entity.getZeebeKey(),
+        entity.getZeebeKey(),
         entity.getTopicName(),
         entity.getProcessInstanceId(),
         entity.getProcessKey(),
@@ -66,13 +62,11 @@ public final class JobMapper {
         entity.getCompletedAt());
   }
 
-  public static JobLookupResponse toLookup(JobEntity entity) {
-    if (entity == null) {
-      return null;
-    }
+  public static JobLookupResponse toLookup(JobProjectionEntity entity) {
+    if (entity == null) return null;
     return new JobLookupResponse(
-        entity.getId(),
-        entity.getZeebeJobKey(),
+        entity.getZeebeKey(),
+        entity.getZeebeKey(),
         entity.getTopicName(),
         entity.getProcessInstanceId(),
         entity.getStatus(),
