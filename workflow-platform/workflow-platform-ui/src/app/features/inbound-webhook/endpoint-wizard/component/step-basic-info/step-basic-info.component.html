@@ -31,6 +31,31 @@
           placeholder="Mô tả mục đích của endpoint này..."></textarea>
       </div>
 
+      <div class="field field--wide">
+        <label for="wh-checksum-key">
+          Checksum Key
+          <span class="required">*</span>
+        </label>
+        <div class="input-with-toggle">
+          <input
+            id="wh-checksum-key"
+            [type]="showChecksumKey() ? 'text' : 'password'"
+            formControlName="checksumKey"
+            placeholder="Key do provider cấp sau khi đăng ký webhook"
+            autocomplete="new-password" />
+          <button type="button" class="btn-toggle-visibility" (click)="toggleChecksumKeyVisibility()">
+            {{ showChecksumKey() ? 'Ẩn' : 'Hiện' }}
+          </button>
+        </div>
+        <span class="field-hint">
+          Lấy key này từ dashboard provider (PayOS/Stripe/…) sau khi đăng ký webhook URL. Dùng để xác thực chữ ký —
+          KHÔNG chia sẻ ra ngoài.
+        </span>
+        @if (form.get('checksumKey')?.touched && form.get('checksumKey')?.invalid) {
+          <span class="field-error">Checksum Key phải có ít nhất 8 ký tự.</span>
+        }
+      </div>
+
       <div class="field">
         <label for="wh-owner">
           Owner Team

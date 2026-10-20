@@ -125,9 +125,14 @@ export const ServiceDetailActions = createActionGroup({
     'Hover Live Topic': props<{ topicName: string | null }>(),
 
     'Clear Bulk Grant Result': emptyProps(),
+
     'Update Process Permissions': props<{ id: string; request: UpdateProcessPermissionsRequest }>(),
-    'Update Process Permissions Success': props<{ serviceId: string; response: Record<string, unknown> }>(),
+    'Update Process Permissions Success': props<{
+      serviceId: string;
+      items: ServiceProcessPermissionResponse[];
+    }>(),
     'Update Process Permissions Failure': props<{ error: ApplicationError }>(),
+
     'Health Check': props<{ id: string }>(),
     'Health Check Success': props<{ serviceId: string; response: HealthCheckResponse }>(),
     'Health Check Failure': props<{ error: ApplicationError }>(),

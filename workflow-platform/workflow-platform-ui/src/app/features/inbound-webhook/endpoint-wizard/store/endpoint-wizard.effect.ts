@@ -30,7 +30,7 @@ export class EndpointWizardEffects {
             if (!response.data) {
               throw new Error('Empty response');
             }
-            return EndpointWizardActions.submitSuccess({ response: response.data });
+            return EndpointWizardActions.submitSuccess({ endpoint: response.data });
           }),
           catchError((error) =>
             of(
@@ -65,18 +65,18 @@ function buildRequest(state: EndpointWizardState): CreateWebhookEndpointRequest 
 
   if (!d.provider) throw new Error('Provider is required');
   if (!d.actionType) throw new Error('Action type is required');
+  if (!d.checksumKey || d.checksumKey.trim().length < 8) {
+    throw new Error('Checksum key is required (min 8 characters)');
+  }
 
   const mapping: Record<string, string> = {};
   for (const row of d.payloadMapping) {
     const variable = row.variable.trim();
     const path = row.path.trim();
-    if (variable && path) {
-      mapping[variable] = path;
-    }
+    if (variable && path) mapping[variable] = path;
   }
 
   const allowlist = parseAllowlist(d.ipAllowlist);
-
   const actionType = d.actionType as WebhookActionType;
   const provider = d.provider as WebhookProvider;
 
@@ -84,6 +84,7 @@ function buildRequest(state: EndpointWizardState): CreateWebhookEndpointRequest 
     name: d.name.trim(),
     description: d.description.trim() || undefined,
     provider,
+    checksumKey: d.checksumKey.trim(), // ← THÊM
     actionType,
     payloadMapping: Object.keys(mapping).length > 0 ? mapping : undefined,
     ipAllowlist: allowlist.length > 0 ? allowlist : undefined,
@@ -97,7 +98,6 @@ function buildRequest(state: EndpointWizardState): CreateWebhookEndpointRequest 
   if (actionType === 'correlate_message') {
     return { ...base, targetMessageName: d.targetMessageName.trim() };
   }
-  // broadcast_signal
   return { ...base, targetSignalName: d.targetSignalName.trim() };
 }
 

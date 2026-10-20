@@ -28,17 +28,17 @@
   &__text {
     h1 {
       margin: 0 0 4px;
-      font-size: 24px;
-      font-weight: 700;
-      color: var(--color-gray-900, #111827);
-      letter-spacing: -0.02em;
+      font-size: var(--text-2xl);
+      font-weight: var(--weight-bold);
+      color: var(--color-gray-900);
+      letter-spacing: var(--tracking-tight);
     }
 
     p {
       margin: 0;
-      font-size: 13px;
-      color: var(--color-gray-500, #6b7280);
-      max-width: 640px;
+      font-size: var(--text-base);
+      color: var(--color-gray-500);
+      max-width: 720px;
     }
   }
 
@@ -338,9 +338,9 @@
 }
 
 .endpoint-name-link {
-  font-weight: 600;
-  font-size: 14px;
-  color: var(--color-gray-900, #111827);
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-md);
+  color: var(--color-gray-900);
   text-decoration: none;
 
   &:hover {
@@ -361,31 +361,6 @@
 // ==========================================================================
 // Badges
 // ==========================================================================
-.badge-provider {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-
-  &--payos {
-    background: #dbeafe;
-    color: #1e40af;
-  }
-
-  &--stripe {
-    background: #ede9fe;
-    color: #5b21b6;
-  }
-
-  &--generic {
-    background: #f3f4f6;
-    color: #4b5563;
-  }
-}
 
 .status-badge {
   display: inline-flex;

@@ -40,13 +40,9 @@
 
         <div class="title-row">
           <h1>{{ ep.name }}</h1>
-          <span class="badge-provider" [class]="'badge-provider--' + ep.provider">
-            {{ getProviderLabel(ep.provider) }}
-          </span>
-          <span
-            class="status-badge"
-            [class.status-badge--enabled]="ep.enabled"
-            [class.status-badge--disabled]="!ep.enabled">
+          <app-provider-badge [provider]="ep.provider" />
+          <span class="status-pill" [class.status-pill--active]="ep.enabled" [class.status-pill--deleted]="!ep.enabled">
+            <span class="status-pill__dot"></span>
             {{ ep.enabled ? 'Đang bật' : 'Đã tắt' }}
           </span>
         </div>
@@ -140,16 +136,4 @@
     [loading]="state()?.eventDetail?.status === 'loading'"
     [error]="state()?.eventDetail?.error?.message ?? null"
     (close)="onCloseEventDetail()" />
-}
-
-<!-- ============================================================ -->
-<!-- Show-once secret modal (sau rotate)                           -->
-<!-- ============================================================ -->
-@if (rotatedSecret(); as secret) {
-  <app-show-secret-modal
-    title="Checksum Key mới đã được sinh!"
-    [publicUrl]="secret.publicUrl"
-    [checksumKey]="secret.checksumKey"
-    [warning]="secret.warning"
-    (close)="onDismissRotatedSecret()" />
 }

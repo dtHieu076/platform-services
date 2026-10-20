@@ -1,0 +1,2 @@
+ALTER TABLE job_projection
+    ADD COLUMN IF NOT EXISTS locked_at TIMESTAMPTZ;

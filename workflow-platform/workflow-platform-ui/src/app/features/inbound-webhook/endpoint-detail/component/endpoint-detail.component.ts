@@ -5,7 +5,6 @@ import { Store } from '@ngrx/store';
 
 import { ConfirmDialogService } from '../../../../share/ui/confirm-dialog/confirm-dialog.service';
 import { DateRelativePipe } from '../../../../share/pipes/date-relative.pipe';
-import { ShowSecretModalComponent } from '../../share/show-secret-modal.component';
 
 import { EndpointDetailActions } from '../store/endpoint-detail.action';
 import { selectEndpointDetailState } from '../store/endpoint-detail.reducer';
@@ -16,6 +15,7 @@ import { EventLogTabComponent } from '../tabs/event-log-tab/event-log-tab.compon
 import { TestTabComponent } from '../tabs/test-tab/test-tab.component';
 import { RotateKeyModalComponent } from '../modal/rotate-key-modal.component';
 import { EventDetailModalComponent } from '../modal/event-detail-modal.component';
+import { ProviderBadgeComponent } from '../../share/provider-badge.component';
 
 interface TabMeta {
   readonly key: EndpointDetailTab;
@@ -29,12 +29,12 @@ interface TabMeta {
   imports: [
     CommonModule,
     RouterLink,
-    ShowSecretModalComponent,
     ConfigTabComponent,
     EventLogTabComponent,
     TestTabComponent,
     RotateKeyModalComponent,
     EventDetailModalComponent,
+    ProviderBadgeComponent,
   ],
   templateUrl: './endpoint-detail.component.html',
   styleUrl: './endpoint-detail.component.scss',
@@ -54,7 +54,6 @@ export class EndpointDetailComponent implements OnInit, OnDestroy {
   protected readonly activeTab = computed<EndpointDetailTab>(() => this.state()?.activeTab ?? 'config');
   protected readonly toggleStatus = computed(() => this.state()?.toggleEnabled.status ?? 'idle');
   protected readonly deleteStatus = computed(() => this.state()?.delete.status ?? 'idle');
-  protected readonly rotatedSecret = computed(() => this.state()?.rotatedSecret ?? null);
   protected readonly eventCount = computed(() => this.state()?.events.pagination?.totalItems ?? 0);
 
   protected readonly endpointId = signal<string>('');
@@ -158,13 +157,15 @@ export class EndpointDetailComponent implements OnInit, OnDestroy {
     this.store.dispatch(EndpointDetailActions.closeRotateKeyModal());
   }
 
-  protected onConfirmRotate(reason: string): void {
+  protected onConfirmRotate(payload: { newChecksumKey: string; reason: string }): void {
     if (!this.endpointId()) return;
-    this.store.dispatch(EndpointDetailActions.rotateKey({ id: this.endpointId(), reason }));
-  }
-
-  protected onDismissRotatedSecret(): void {
-    this.store.dispatch(EndpointDetailActions.dismissRotatedSecret());
+    this.store.dispatch(
+      EndpointDetailActions.rotateKey({
+        id: this.endpointId(),
+        newChecksumKey: payload.newChecksumKey,
+        reason: payload.reason,
+      }),
+    );
   }
 
   // ============================================================
@@ -177,18 +178,6 @@ export class EndpointDetailComponent implements OnInit, OnDestroy {
   // ============================================================
   // Helpers cho template
   // ============================================================
-  protected getProviderLabel(provider: string | null | undefined): string {
-    switch (provider) {
-      case 'payos':
-        return 'PayOS';
-      case 'stripe':
-        return 'Stripe';
-      case 'generic':
-        return 'Generic';
-      default:
-        return '—';
-    }
-  }
 
   protected getActionLabel(actionType: string | null | undefined): string {
     switch (actionType) {

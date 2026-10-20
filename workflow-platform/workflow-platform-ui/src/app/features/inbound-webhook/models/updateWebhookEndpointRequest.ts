@@ -3,6 +3,7 @@ import { WebhookActionType } from './webhookEndpointResponse';
 export interface UpdateWebhookEndpointRequest {
   readonly name: string;
   readonly description?: string;
+  readonly checksumKey?: string;
   readonly actionType: WebhookActionType;
   readonly targetProcessKey?: string;
   readonly targetMessageName?: string;

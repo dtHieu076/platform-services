@@ -91,10 +91,10 @@ export const endpointWizardReducer = createReducer(
     submitError: null,
   })),
 
-  on(EndpointWizardActions.submitSuccess, (state, { response }): EndpointWizardState => ({
+  on(EndpointWizardActions.submitSuccess, (state, { endpoint }): EndpointWizardState => ({
     ...state,
     submitStatus: 'succeeded',
-    createdEndpoint: response,
+    createdEndpoint: endpoint,
     submitError: null,
   })),
 

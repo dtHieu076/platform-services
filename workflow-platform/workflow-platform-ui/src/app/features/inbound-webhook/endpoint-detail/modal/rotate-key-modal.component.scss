@@ -189,3 +189,42 @@
     transform: rotate(360deg);
   }
 }
+.required {
+  color: #dc2626;
+}
+
+.field-error {
+  font-size: 11px;
+  color: #dc2626;
+}
+
+.input-with-toggle {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+
+  input {
+    flex: 1;
+  }
+}
+
+.btn-toggle-visibility {
+  min-width: 60px;
+  padding: 0 12px;
+  border: 1px solid var(--color-gray-300, #d1d5db);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-gray-700, #374151);
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover:not(:disabled) {
+    background: var(--color-gray-50, #f9fafb);
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}

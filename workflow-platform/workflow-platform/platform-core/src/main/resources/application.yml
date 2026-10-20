@@ -75,9 +75,14 @@ grpc:
 
 platform:
   inbound-webhook:
-    # Base URL để build URL public trả về khi tạo endpoint / rotate secret.
-    # Trên production nên set qua ENV: PUBLIC_BASE_URL=https://api.example.com
-    public-base-url: ${PUBLIC_BASE_URL:http://localhost:8080}
+    # Bật để tin tưởng X-Forwarded-* từ proxy.
+    # CHỈ BẬT khi platform đứng sau nginx/ngrok/ingress/ALB.
+    # KHÔNG BẬT khi platform expose trực tiếp ra internet (attacker spoof header).
+    trust-forwarded-headers: ${TRUST_FORWARDED_HEADERS:false}
+
+    # Fallback khi không có header và không truy cập qua proxy.
+    # Bỏ default để buộc phải set rõ ràng.
+    public-base-url: ${PUBLIC_BASE_URL:}
     cleanup:
       cron: "${WEBHOOK_CLEANUP_CRON:0 30 2 * * *}"
       retention-days: ${WEBHOOK_CLEANUP_RETENTION_DAYS:90}

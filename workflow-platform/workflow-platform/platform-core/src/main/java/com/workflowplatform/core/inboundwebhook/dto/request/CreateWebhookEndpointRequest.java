@@ -13,6 +13,9 @@ public record CreateWebhookEndpointRequest(
         String name,
     @Size(max = 2000, message = "Description must not exceed 2000 characters") String description,
     @NotBlank(message = "Provider is required") @Size(max = 50) String provider,
+    @NotBlank(message = "Checksum key is required")
+        @Size(min = 8, max = 500, message = "Checksum key must be between 8 and 500 characters")
+        String checksumKey,
     @NotBlank(message = "Action type is required") @Size(max = 50) String actionType,
     @Size(max = 255) String targetProcessKey,
     @Size(max = 255) String targetMessageName,

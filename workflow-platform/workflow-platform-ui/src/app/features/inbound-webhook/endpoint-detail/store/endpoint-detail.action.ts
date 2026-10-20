@@ -68,14 +68,9 @@ export const EndpointDetailActions = createActionGroup({
     // ============================================================
     'Open Rotate Key Modal': emptyProps(),
     'Close Rotate Key Modal': emptyProps(),
-    'Rotate Key': props<{ id: string; reason?: string }>(),
-    'Rotate Key Success': props<{
-      publicUrl: string;
-      checksumKey: string;
-      warning: string;
-    }>(),
+    'Rotate Key': props<{ id: string; newChecksumKey: string; reason?: string }>(),
+    'Rotate Key Success': props<{ endpoint: WebhookEndpointResponse }>(),
     'Rotate Key Failure': props<{ error: ApplicationError }>(),
-    'Dismiss Rotated Secret': emptyProps(),
 
     // ============================================================
     // Enable / Disable

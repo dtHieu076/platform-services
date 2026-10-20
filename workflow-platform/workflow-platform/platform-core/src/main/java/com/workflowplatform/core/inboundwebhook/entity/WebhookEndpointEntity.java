@@ -2,7 +2,6 @@ package com.workflowplatform.core.inboundwebhook.entity;
 
 import com.workflowplatform.core.inboundwebhook.entity.enums.SignatureAlgorithm;
 import com.workflowplatform.core.inboundwebhook.entity.enums.WebhookActionType;
-import com.workflowplatform.core.inboundwebhook.entity.enums.WebhookProvider;
 import com.workflowplatform.core.shared.error.BusinessException;
 import com.workflowplatform.core.shared.error.ErrorCode;
 import jakarta.persistence.Column;
@@ -114,7 +113,7 @@ public class WebhookEndpointEntity {
       UUID environmentId,
       String name,
       String description,
-      WebhookProvider provider,
+      String provider,
       String pathSecret,
       String checksumKeyEncrypted,
       String checksumKeyPrefix,
@@ -132,7 +131,6 @@ public class WebhookEndpointEntity {
       Instant now) {
 
     Objects.requireNonNull(environmentId, "environmentId");
-    Objects.requireNonNull(provider, "provider");
     Objects.requireNonNull(actionType, "actionType");
     Objects.requireNonNull(signatureAlgorithm, "signatureAlgorithm");
     Objects.requireNonNull(now, "now");
@@ -142,7 +140,7 @@ public class WebhookEndpointEntity {
     entity.setEnvironmentId(environmentId);
     entity.setName(validateName(name));
     entity.setDescription(normalizeDescription(description));
-    entity.setProvider(provider.dbValue());
+    entity.setProvider(requireNonBlank(provider, "provider"));
     entity.setPathSecret(requireNonBlank(pathSecret, "pathSecret"));
     entity.setChecksumKeyEncrypted(requireNonBlank(checksumKeyEncrypted, "checksumKeyEncrypted"));
     entity.setChecksumKeyPrefix(requireNonBlank(checksumKeyPrefix, "checksumKeyPrefix"));
@@ -181,6 +179,8 @@ public class WebhookEndpointEntity {
       List<String> ipAllowlist,
       Integer rateLimitPerMin,
       UUID ownerTeamId,
+      String newChecksumKeyEncrypted,
+      String newChecksumKeyPrefix,
       Instant now) {
 
     ensureNotDeleted();
@@ -194,6 +194,12 @@ public class WebhookEndpointEntity {
     this.ipAllowlist = copyAllowlist(ipAllowlist);
     this.rateLimitPerMin = validateRateLimit(rateLimitPerMin);
     this.ownerTeamId = ownerTeamId;
+
+    if (newChecksumKeyEncrypted != null && !newChecksumKeyEncrypted.isBlank()) {
+      this.checksumKeyEncrypted = newChecksumKeyEncrypted;
+      this.checksumKeyPrefix = requireNonBlank(newChecksumKeyPrefix, "checksumKeyPrefix");
+    }
+
     this.updatedAt = now;
   }
 
@@ -231,10 +237,6 @@ public class WebhookEndpointEntity {
   // ============================================================
   // QUERY HELPERS
   // ============================================================
-
-  public WebhookProvider providerEnum() {
-    return WebhookProvider.from(this.provider);
-  }
 
   public WebhookActionType actionTypeEnum() {
     return WebhookActionType.from(this.actionType);

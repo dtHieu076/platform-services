@@ -2364,28 +2364,31 @@ export const dashboardReducer = createReducer(
 </file>
 
 <file path="src/app/features/dashboard/dashboard/store/pipeline-status.store.ts">
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, of, switchMap, tap, timer } from 'rxjs';
+import { Injectable, computed, inject, signal } from '@angular/core';
 
+import { RealtimeService } from '../../../../core/realtime/realtime.service';
 import { DashboardService } from '../../services/dashboard.service';
 import { PipelineHealth, PipelineStatsResponse } from '../../models/pipelineStatsResponse';
 
-const POLL_INTERVAL_MS = 5_000;
+/**
+ * Topic WS backend publish pipeline stats định kỳ (mặc định 2s).
+ * Khớp với {@code UiRealtimePublisher.TOPIC_ZEEBE_EXPORT_PIPELINE}.
+ */
+const TOPIC = 'zeebe.export.pipeline';
 const SPARKLINE_MAX_POINTS = 30;
 
 /**
  * Signal store theo dõi trạng thái Zeebe Export Pipeline.
  *
- * Kiến trúc mới: WS không còn publish pipeline stats.
- * Store poll REST mỗi 5s và giữ snapshot gần nhất.
+ * <p><b>Kiến trúc:</b> WS là nguồn chính (backend push mỗi 2s). HTTP chỉ seed 1 lần khi
+ * mount để tránh màn hình trống trong khoảng chờ WS frame đầu tiên.
  *
- * Toàn bộ metric đều số nguyên sequence — không còn byte/MB.
+ * <p>Toàn bộ metric đều số nguyên sequence — không còn byte/MB.
  */
 @Injectable({ providedIn: 'root' })
 export class PipelineStatsStore {
+  private readonly realtime = inject(RealtimeService);
   private readonly api = inject(DashboardService);
-  private readonly destroyRef = inject(DestroyRef);
 
   private readonly currentState = signal<PipelineStatsResponse | null>(null);
   private readonly durabilitySeries = signal<readonly number[]>([]);
@@ -2441,19 +2444,23 @@ export class PipelineStatsStore {
     if (this.connected) return;
     this.connected = true;
 
-    timer(0, POLL_INTERVAL_MS)
-      .pipe(
-        switchMap(() => this.api.pipelineStats().pipe(catchError(() => of(null)))),
-        tap((res) => {
-          if (res?.data) this.apply(res.data);
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe();
+    // 1. WS primary — backend push mỗi 2s
+    this.realtime.subscribe(TOPIC);
+    this.realtime.on<PipelineStatsResponse>(TOPIC).subscribe((ev) => this.apply(ev.payload as PipelineStatsResponse));
+
+    // 2. HTTP seed 1 lần — tránh màn hình trống trong ~2s đầu
+    this.api.pipelineStats().subscribe({
+      next: (res) => {
+        if (res?.data) this.apply(res.data);
+      },
+      error: () => {
+        // Giữ state hiện tại — WS sẽ fill trong vòng 2s
+      },
+    });
   }
 
   private apply(snapshot: PipelineStatsResponse): void {
-    if (typeof snapshot.walLastAppendedSequence !== 'number') return;
+    if (typeof snapshot?.walLastAppendedSequence !== 'number') return;
 
     this.currentState.set(snapshot);
     this.durabilitySeries.update((prev) => push(prev, snapshot.walDurableLag));

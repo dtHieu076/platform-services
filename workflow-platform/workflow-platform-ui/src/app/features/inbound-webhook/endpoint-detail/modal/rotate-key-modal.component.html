@@ -1,7 +1,7 @@
 <div class="modal-overlay" (click)="onCancel()">
   <div class="modal" (click)="$event.stopPropagation()">
     <header class="modal__header">
-      <h2>Rotate Checksum Key</h2>
+      <h2>Cập nhật Checksum Key</h2>
       <button type="button" class="modal__close" (click)="onCancel()">×</button>
     </header>
 
@@ -12,12 +12,34 @@
             d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
         </svg>
         <div>
-          <strong>Key mới chỉ hiển thị MỘT LẦN DUY NHẤT</strong>
+          <strong>Nhập key mới từ dashboard provider</strong>
           <p>
-            Sau khi rotate, bạn phải cập nhật key mới vào dashboard bên thứ 3 ngay. Trong lúc chờ cập nhật, webhook sẽ
-            verify thất bại.
+            Bạn phải lấy key này từ PayOS/Stripe/… TRƯỚC khi cập nhật. Sau khi thay đổi, mọi webhook gửi tới sẽ được
+            verify bằng key mới — key cũ mất hiệu lực ngay lập tức.
           </p>
         </div>
+      </div>
+
+      <div class="field">
+        <label for="rotate-checksum-key">
+          Checksum Key mới
+          <span class="required">*</span>
+        </label>
+        <div class="input-with-toggle">
+          <input
+            id="rotate-checksum-key"
+            [type]="showNewKey() ? 'text' : 'password'"
+            formControlName="newChecksumKey"
+            placeholder="Dán key do provider cấp"
+            autocomplete="new-password"
+            [disabled]="loading()" />
+          <button type="button" class="btn-toggle-visibility" (click)="toggleNewKeyVisibility()">
+            {{ showNewKey() ? 'Ẩn' : 'Hiện' }}
+          </button>
+        </div>
+        @if (form.get('newChecksumKey')?.touched && form.get('newChecksumKey')?.invalid) {
+          <span class="field-error">Checksum Key phải có ít nhất 8 ký tự.</span>
+        }
       </div>
 
       <div class="field">
@@ -32,7 +54,7 @@
 
       <label class="checkbox-label">
         <input type="checkbox" formControlName="acknowledged" [disabled]="loading()" />
-        <span>Tôi đã hiểu và sẵn sàng cập nhật key mới vào dashboard bên thứ 3.</span>
+        <span>Tôi đã lấy key mới từ dashboard provider và sẵn sàng cập nhật.</span>
       </label>
 
       <footer class="modal__footer">
@@ -40,9 +62,9 @@
         <button type="submit" class="btn btn--danger" [disabled]="form.invalid || loading()">
           @if (loading()) {
             <span class="spinner-sm"></span>
-            Đang rotate...
+            Đang cập nhật...
           } @else {
-            Xác nhận Rotate
+            Cập nhật
           }
         </button>
       </footer>

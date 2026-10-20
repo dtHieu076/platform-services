@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Store } from '@ngrx/store';
@@ -52,6 +52,7 @@ export class StepBasicInfoComponent implements OnInit {
   protected readonly form: FormGroup = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.maxLength(255)]],
     description: ['', [Validators.maxLength(2000)]],
+    checksumKey: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(500)]], // ← THÊM
     ownerTeamId: ['', Validators.required],
     actionType: ['' as WebhookActionType | '', Validators.required],
     targetProcessKey: [''],
@@ -63,11 +64,10 @@ export class StepBasicInfoComponent implements OnInit {
 
   // ✅ private -> protected (template dùng cho datalist autocomplete)
   protected processList: readonly ProcessOption[] = [];
-
-  // ❌ ĐÃ XÓA 3 computed rác gây lỗi build ban đầu:
-  //    protected readonly processes = ...        (dead code)
-  //    protected readonly processOptions = ...   (dead code)
-  //    protected readonly processLookup = ...    (lỗi TS2339 processesLoaded)
+  protected readonly showChecksumKey = signal(false);
+  protected toggleChecksumKeyVisibility(): void {
+    this.showChecksumKey.update((v) => !v);
+  }
 
   ngOnInit(): void {
     // Hydrate form từ draft
@@ -77,6 +77,7 @@ export class StepBasicInfoComponent implements OnInit {
         {
           name: d.name,
           description: d.description,
+          checksumKey: d.checksumKey,
           ownerTeamId: d.ownerTeamId,
           actionType: d.actionType ?? '',
           targetProcessKey: d.targetProcessKey,
@@ -165,11 +166,10 @@ export class StepBasicInfoComponent implements OnInit {
   private isStepValid(): boolean {
     const v = this.form.value;
     if (!v.name || !v.ownerTeamId || !v.actionType) return false;
-
+    if (!v.checksumKey || String(v.checksumKey).trim().length < 8) return false;
     if (v.actionType === 'start_process' && !v.targetProcessKey) return false;
     if (v.actionType === 'correlate_message' && !v.targetMessageName) return false;
     if (v.actionType === 'broadcast_signal' && !v.targetSignalName) return false;
-
     return this.form.valid;
   }
 
@@ -180,6 +180,7 @@ export class StepBasicInfoComponent implements OnInit {
         patch: {
           name: v.name,
           description: v.description ?? '',
+          checksumKey: v.checksumKey ?? '',
           ownerTeamId: v.ownerTeamId,
           actionType: v.actionType || null,
           targetProcessKey: v.targetProcessKey ?? '',

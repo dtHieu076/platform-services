@@ -1,0 +1,82 @@
+<div class="modal-overlay" (click)="onOverlayClick($event)">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <header class="modal-header">
+      <h2>Cấp quyền Process</h2>
+      <button type="button" class="modal-close" [disabled]="submitting()" (click)="onCancel()" aria-label="Đóng">
+        ×
+      </button>
+    </header>
+
+    <div class="modal-body">
+      @if (loading()) {
+        <div class="modal-state">
+          <div class="spinner"></div>
+          <span>Đang tải danh sách process...</span>
+        </div>
+      } @else if (loadError(); as err) {
+        <div class="modal-state modal-state--error">{{ err }}</div>
+      } @else if (options().length === 0) {
+        <div class="modal-state">Chưa có process nào trong environment này.</div>
+      } @else {
+        <p class="modal-hint">
+          Chọn các process mà service được phép khởi tạo. Có
+          <strong>{{ options().length }}</strong>
+          process trong environment.
+        </p>
+
+        <div class="process-list">
+          @for (opt of options(); track opt.id) {
+            <label class="process-item" [class.process-item--selected]="isSelected(opt.id)">
+              <input
+                type="checkbox"
+                [checked]="isSelected(opt.id)"
+                [disabled]="submitting()"
+                (change)="onToggle(opt.id)" />
+              <div class="process-item__body">
+                <div class="process-item__name">
+                  {{ opt.name || opt.bpmnProcessId }}
+                </div>
+                <div class="process-item__meta">
+                  <code>{{ opt.bpmnProcessId }}</code>
+                  <span class="version-badge">v{{ opt.latestVersion }}</span>
+                  @if (opt.status && opt.status !== 'active') {
+                    <span class="status-badge">{{ opt.status }}</span>
+                  }
+                </div>
+              </div>
+            </label>
+          }
+        </div>
+
+        <div class="form-field">
+          <label class="field-label" for="grant-reason">
+            Lý do thay đổi
+            <span class="required">*</span>
+          </label>
+          <textarea
+            id="grant-reason"
+            class="field-textarea"
+            rows="3"
+            [value]="reason()"
+            [disabled]="submitting()"
+            (input)="onReasonChange($any($event.target).value)"
+            placeholder="Tối thiểu 10 ký tự..."></textarea>
+          @if (reasonError(); as err) {
+            <div class="field-error">{{ err }}</div>
+          }
+        </div>
+      }
+    </div>
+
+    <footer class="modal-actions">
+      <button type="button" class="btn btn-secondary" [disabled]="submitting()" (click)="onCancel()">Hủy</button>
+      <button type="button" class="btn btn-primary" [disabled]="!canSubmit()" (click)="onSubmit()">
+        @if (submitting()) {
+          Đang lưu...
+        } @else {
+          Lưu thay đổi ({{ selectedCount() }})
+        }
+      </button>
+    </footer>
+  </div>
+</div>

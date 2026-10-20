@@ -30,3 +30,5 @@ export * from './bpmnServiceTaskResponse';
 export * from './topicServiceAssignmentRequest';
 export * from './validateBpmnRequest';
 export * from './processDefinitionVersionSummaryResponse';
+export * from './bpmnMessageEventResponse';
+export * from './webhookAssignment';

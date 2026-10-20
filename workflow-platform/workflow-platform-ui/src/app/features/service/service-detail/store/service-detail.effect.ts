@@ -136,17 +136,25 @@ export class ServiceDetailEffects {
       switchMap(({ id, request }) =>
         this.integrationService.integrationUpdateProcessPermissions(this.env.current(), id, request).pipe(
           map((res) => {
-            if (res.data === undefined) {
-              throw new Error('Update process permissions returned an empty response body.');
+            if (!res.data) {
+              return ServiceDetailActions.updateProcessPermissionsFailure({
+                error: {
+                  code: 'EMPTY_UPDATE_PROCESS_PERMISSIONS',
+                  message: 'Backend trả về dữ liệu rỗng.',
+                },
+              });
             }
-
             return ServiceDetailActions.updateProcessPermissionsSuccess({
               serviceId: id,
-              response: res.data,
+              items: res.data,
             });
           }),
           catchError((error) =>
-            of(ServiceDetailActions.updateProcessPermissionsFailure({ error: normalizeApiError(error) })),
+            of(
+              ServiceDetailActions.updateProcessPermissionsFailure({
+                error: normalizeApiError(error),
+              }),
+            ),
           ),
         ),
       ),
@@ -222,7 +230,6 @@ export class ServiceDetailEffects {
       ofType(
         ServiceDetailActions.issueCredentialSuccess,
         ServiceDetailActions.revokeCredentialSuccess,
-        ServiceDetailActions.updateProcessPermissionsSuccess,
         ServiceDetailActions.updateServiceSuccess,
         ServiceDetailActions.suspendServiceSuccess,
         ServiceDetailActions.activateServiceSuccess,

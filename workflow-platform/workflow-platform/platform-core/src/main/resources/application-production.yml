@@ -15,10 +15,12 @@ spring:
       minimum-idle: ${DB_POOL_MIN_IDLE:10}
 
 platform:
+  inbound-webhook:
+    trust-forwarded-headers: true
+    public-base-url: ${PUBLIC_BASE_URL:}
   zeebe:
     grpc-address: ${ZEEBE_GRPC_ADDRESS}
     plaintext: false
-
   zeebe-export:
     pipeline:
       wal:

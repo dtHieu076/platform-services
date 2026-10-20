@@ -2523,22 +2523,7 @@ spring:
   jpa:
     hibernate:
       ddl-auto: none
-    properties:
-      hibernate:
-        hbm2ddl:
-          schema-generation:
-            scripts:
-              action: update
-              update-target: target/schema-diff.sql
-              create-target: target/schema-create.sql
-              create-source: metadata
-              drop-source: metadata
-              drop-target: target/schema-drop.sql
-    show-sql: false
-    # properties:
-    #   hibernate:
-    #     format_sql: false
-
+    # ...
   datasource:
     hikari:
       maximum-pool-size: 5
@@ -2558,6 +2543,7 @@ platform:
       wal:
         dir: ./target/wal
         fsync-policy: batch-5ms
+        retention-hours: 1
       partition:
         physical-shard-count: 4
 
@@ -6229,19 +6215,21 @@ public class ProcessInstanceCommandServiceImpl implements ProcessInstanceCommand
                             effectiveVariables,
                             clock.now())));
 
-    wsQueue.offer(
-        new WsUpdate(
-            environmentId,
-            saved.getId(),
-            WsUpdate.WsEventType.INSTANCE_STATUS,
-            Map.of(
-                "status",
-                saved.getStatus(),
-                "activeElements",
-                0,
-                "endTime",
-                saved.getEndTime() == null ? "" : saved.getEndTime().toString()),
-            clock.now()));
+    afterCommit(
+        () ->
+            wsQueue.offer(
+                new WsUpdate(
+                    environmentId,
+                    saved.getId(),
+                    WsUpdate.WsEventType.INSTANCE_STATUS,
+                    Map.of(
+                        "status",
+                        saved.getStatus(),
+                        "activeElements",
+                        0,
+                        "endTime",
+                        saved.getEndTime() == null ? "" : saved.getEndTime().toString()),
+                    clock.now())));
 
     Map<String, Object> auditDetails = new HashMap<>();
     if (request.callerReference() != null && !request.callerReference().isBlank()) {
@@ -6291,17 +6279,19 @@ public class ProcessInstanceCommandServiceImpl implements ProcessInstanceCommand
     // Command path ghi thẳng vào RocksDB — Zeebe không emit event riêng cho suspend.
     stateWriter.updateStatus(entity.getZeebeProcessInstanceKey(), entity.getStatus());
 
-    wsQueue.offer(
-        new WsUpdate(
-            environmentId,
-            entity.getId(),
-            WsUpdate.WsEventType.INSTANCE_STATUS,
-            Map.of(
-                "status",
-                entity.getStatus(),
-                "endTime",
-                entity.getEndTime() == null ? "" : entity.getEndTime().toString()),
-            clock.now()));
+    afterCommit(
+        () ->
+            wsQueue.offer(
+                new WsUpdate(
+                    environmentId,
+                    entity.getId(),
+                    WsUpdate.WsEventType.INSTANCE_STATUS,
+                    Map.of(
+                        "status",
+                        entity.getStatus(),
+                        "endTime",
+                        entity.getEndTime() == null ? "" : entity.getEndTime().toString()),
+                    clock.now())));
 
     auditLog.write(
         AppendAuditLogRequest.forCurrentActorAction(
@@ -6339,17 +6329,19 @@ public class ProcessInstanceCommandServiceImpl implements ProcessInstanceCommand
     entity.resume();
     stateWriter.updateStatus(entity.getZeebeProcessInstanceKey(), entity.getStatus());
 
-    wsQueue.offer(
-        new WsUpdate(
-            environmentId,
-            entity.getId(),
-            WsUpdate.WsEventType.INSTANCE_STATUS,
-            Map.of(
-                "status",
-                entity.getStatus(),
-                "endTime",
-                entity.getEndTime() == null ? "" : entity.getEndTime().toString()),
-            clock.now()));
+    afterCommit(
+        () ->
+            wsQueue.offer(
+                new WsUpdate(
+                    environmentId,
+                    entity.getId(),
+                    WsUpdate.WsEventType.INSTANCE_STATUS,
+                    Map.of(
+                        "status",
+                        entity.getStatus(),
+                        "endTime",
+                        entity.getEndTime() == null ? "" : entity.getEndTime().toString()),
+                    clock.now())));
 
     auditLog.write(
         AppendAuditLogRequest.forCurrentActorAction(
@@ -6395,6 +6387,20 @@ public class ProcessInstanceCommandServiceImpl implements ProcessInstanceCommand
     current.terminate(request.reason(), clock.now());
     stateWriter.updateStatus(current.getZeebeProcessInstanceKey(), current.getStatus());
     ProcessInstanceEntity saved = repo.save(current);
+
+    afterCommit(
+        () ->
+            wsQueue.offer(
+                new WsUpdate(
+                    environmentId,
+                    saved.getId(),
+                    WsUpdate.WsEventType.INSTANCE_STATUS,
+                    Map.of(
+                        "status",
+                        saved.getStatus(),
+                        "endTime",
+                        saved.getEndTime() == null ? "" : saved.getEndTime().toString()),
+                    clock.now())));
 
     auditLog.write(
         AppendAuditLogRequest.forCurrentActorAction(
@@ -13709,18 +13715,25 @@ import com.workflowplatform.core.platform.workflowengine.zeebe.export.integratio
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.wal.WalConfig;
 import com.workflowplatform.core.shared.port.CachePort;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
 
-/**
- * Cấu hình DedupPort 2 tầng (Caffeine L1 + Redis L2), key namespace theo cluster id.
- *
- * <p>Được tách khỏi DispatcherConfig cũ để dễ quản lý khi số tầng cache tăng.
- */
 @Configuration
 public class DedupConfig {
+
+  private static final Logger LOG = LoggerFactory.getLogger(DedupConfig.class);
+  private static final String DEDUP_PREFIX = "zeebe:export:dedup:";
+
+  /** Giữ context để scheduled keep-alive dùng lại. */
+  private final AtomicReference<WarmupContext> warmupContext = new AtomicReference<>();
 
   @Bean
   DedupPort dedupPort(
@@ -13735,8 +13748,84 @@ public class DedupConfig {
     RedisDedupAdapter redisLayer =
         new RedisDedupAdapter(cache, redisTemplate, ttl, clusterIdentity.clusterId());
 
+    // Warmup NGAY — RedisDedupAdapter không phải Spring bean nên @PostConstruct
+    // trên nó không được gọi. Truyền đủ ttl cho cả 3 path.
+    String prefix = resolvePrefix(clusterIdentity.clusterId());
+    warmupRedis(redisTemplate, prefix, ttl);
+
+    // Lưu context cho scheduled keep-alive
+    warmupContext.set(new WarmupContext(redisTemplate, prefix));
+
     return new LayeredDedupAdapter(redisLayer, 100_000L, Duration.ofMinutes(30));
   }
+
+  /**
+   * Keep-alive: ping Redis mỗi 30s để tránh connection idle → MGET cold ~1s khi user quay lại bấm
+   * POST sau vài phút không hoạt động.
+   */
+  @Scheduled(fixedDelayString = "${platform.zeebe-export.dedup.keepalive-ms:30000}")
+  void keepAlive() {
+    WarmupContext ctx = warmupContext.get();
+    if (ctx == null || ctx.redisTemplate() == null) {
+      return;
+    }
+    try {
+      ctx.redisTemplate().opsForValue().get(ctx.prefix() + "__keepalive__");
+    } catch (RuntimeException e) {
+      LOG.debug("dedup_keepalive_failed error={}", e.getMessage());
+    }
+  }
+
+  // ============================================================
+  // PRIVATE
+  // ============================================================
+
+  private static String resolvePrefix(String clusterId) {
+    return (clusterId == null || clusterId.isBlank())
+        ? DEDUP_PREFIX
+        : DEDUP_PREFIX + clusterId + ":";
+  }
+
+  /**
+   * Warmup cả 3 code path khác nhau của RedisTemplate:
+   *
+   * <ul>
+   *   <li>{@code get} — dùng bởi {@code alreadyProcessed()}
+   *   <li>{@code multiGet} — dùng bởi {@code filterAlreadyProcessed()} (khác code path,
+   *       buffer/connection dùng riêng)
+   *   <li>{@code set with TTL} — dùng bởi {@code markProcessedBatch()} (pipeline SET)
+   * </ul>
+   */
+  private void warmupRedis(
+      RedisTemplate<String, Object> redisTemplate, String prefix, Duration ttl) {
+    if (redisTemplate == null) {
+      LOG.warn("redis_dedup_warmup_skipped reason=no_redis_template");
+      return;
+    }
+    try {
+      long start = System.nanoTime();
+
+      // 1. Warm single GET
+      redisTemplate.opsForValue().get(prefix + "__warmup__");
+
+      // 2. Warm multiGet — shape giống batch thật (10 keys)
+      List<String> warmKeys = new ArrayList<>(10);
+      for (int i = 0; i < 10; i++) {
+        warmKeys.add(prefix + "__warmup_" + i + "__");
+      }
+      redisTemplate.opsForValue().multiGet(warmKeys);
+
+      // 3. Warm pipeline SET — có ttl
+      redisTemplate.opsForValue().set(prefix + "__warmup_pipeline__", "1", ttl);
+
+      long elapsedMs = (System.nanoTime() - start) / 1_000_000L;
+      LOG.info("redis_dedup_warmed_up elapsedMs={} paths=get,multiGet,set", elapsedMs);
+    } catch (RuntimeException e) {
+      LOG.warn("redis_dedup_warmup_failed error={}", e.getMessage());
+    }
+  }
+
+  private record WarmupContext(RedisTemplate<String, Object> redisTemplate, String prefix) {}
 }
 </file>
 
@@ -14540,6 +14629,7 @@ package com.workflowplatform.core.platform.workflowengine.zeebe.export.integrati
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.entity.ZeebeExportedRecord;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.integration.DedupPort;
 import com.workflowplatform.core.shared.port.CachePort;
+import jakarta.annotation.PostConstruct;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -14547,14 +14637,22 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.RedisTemplate;
 
 /** Redis-backed dedup với batch MGET + pipeline SET. */
 public final class RedisDedupAdapter implements DedupPort {
 
+  private static final Logger LOG = LoggerFactory.getLogger(RedisDedupAdapter.class);
+
   private static final String PREFIX = "zeebe:export:dedup:";
   private static final Duration DEFAULT_TTL = Duration.ofHours(96); // 4 ngày
+
+  /** Ngưỡng log warning cho MGET (ms) — phát hiện cold-start/Redis chậm. */
+  private static final long MGET_SLOW_THRESHOLD_MS = 200L;
+
   private final String clusterPrefix;
 
   private final CachePort cache;
@@ -14585,6 +14683,29 @@ public final class RedisDedupAdapter implements DedupPort {
     this.clusterPrefix = clusterPrefix == null ? "" : clusterPrefix;
   }
 
+  // ============================================================
+  // WARMUP — tránh cold-start penalty cho MGET đầu tiên
+  // ============================================================
+
+  @PostConstruct
+  void warmup() {
+    if (redisTemplate == null) {
+      return;
+    }
+    try {
+      long start = System.nanoTime();
+      redisTemplate.opsForValue().get(PREFIX + "__warmup__");
+      long elapsedMs = (System.nanoTime() - start) / 1_000_000L;
+      LOG.info("redis_dedup_warmed_up elapsedMs={}", elapsedMs);
+    } catch (RuntimeException e) {
+      LOG.warn("redis_dedup_warmup_failed error={}", e.getMessage());
+    }
+  }
+
+  // ============================================================
+  // SINGLE
+  // ============================================================
+
   @Override
   public boolean alreadyProcessed(ZeebeExportedRecord record) {
     if (record == null) {
@@ -14601,6 +14722,10 @@ public final class RedisDedupAdapter implements DedupPort {
     cache.put(buildKey(record.dedupKey()), "1", ttl);
   }
 
+  // ============================================================
+  // BATCH
+  // ============================================================
+
   @Override
   public Set<String> filterAlreadyProcessed(List<String> dedupKeys) {
     if (dedupKeys == null || dedupKeys.isEmpty()) {
@@ -14616,11 +14741,23 @@ public final class RedisDedupAdapter implements DedupPort {
     }
 
     List<Object> values;
+    long startNanos = System.nanoTime();
     try {
       values = redisTemplate.opsForValue().multiGet(redisKeys);
     } catch (RuntimeException e) {
-      // Fallback nếu Redis lỗi
+      // ✅ Log khi fallback — trước đây im lặng, khiến cold-start khó phát hiện
+      long ms = (System.nanoTime() - startNanos) / 1_000_000L;
+      LOG.warn(
+          "dedup_mget_failed_fallback keys={} elapsedMs={} error={}",
+          redisKeys.size(),
+          ms,
+          e.getMessage());
       return filterSequential(dedupKeys);
+    }
+
+    long elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L;
+    if (elapsedMs > MGET_SLOW_THRESHOLD_MS) {
+      LOG.warn("dedup_mget_slow keys={} elapsedMs={}", redisKeys.size(), elapsedMs);
     }
 
     if (values == null) {
@@ -14661,12 +14798,16 @@ public final class RedisDedupAdapter implements DedupPort {
                 return null;
               });
     } catch (RuntimeException e) {
-      // Fallback
+      LOG.warn("dedup_pipeline_failed_fallback keys={} error={}", records.size(), e.getMessage());
       for (ZeebeExportedRecord r : records) {
         markProcessed(r);
       }
     }
   }
+
+  // ============================================================
+  // PRIVATE
+  // ============================================================
 
   private Set<String> filterSequential(List<String> dedupKeys) {
     Set<String> seen = new HashSet<>();
@@ -16530,6 +16671,7 @@ import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.s
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.state.PShardStateStoreRegistry;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.state.ReducerRegistry;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.state.StoreWriteLock;
+import com.workflowplatform.core.processinstance.pipeline.ProcessInstanceState;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
@@ -16540,6 +16682,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.rocksdb.RocksDBException;
@@ -16698,29 +16841,27 @@ public class BatchProcessingService {
                       new ProjectionPendingEntry(
                           record.walSequence(), "ELEMENT_INSTANCE", elementKey),
                       batch);
-                  // Timeline outbox cho tất cả side effects
-                  if (timelineOutboxBuilder != null) {
-                    String timelinePayload = timelineOutboxBuilder.buildFromRecord(record);
-                    if (timelinePayload != null) {
-                      long piHash =
-                          Math.abs(
-                              record.processInstanceKey() == null
-                                  ? 0L
-                                  : record.processInstanceKey());
-                      store.putTimelinePending(
-                          record.walSequence(), piHash, timelinePayload, batch);
-                    }
-                  }
                 }
               }
             }
           }
 
-          String timelinePayload = timelineOutboxBuilder.buildFromRecord(record);
-          if (timelinePayload != null) {
-            long piHash =
-                Math.abs(record.processInstanceKey() == null ? 0L : record.processInstanceKey());
-            store.putTimelinePending(record.walSequence(), piHash, timelinePayload, batch);
+          // Timeline pending — MỘT LẦN duy nhất, tra environmentId từ ProcessInstanceState
+          if (timelineOutboxBuilder != null) {
+            Long piKey = record.processInstanceKey();
+            if (piKey != null && piKey > 0L) {
+              ProcessInstanceState pi =
+                  store
+                      .get(KeySpace.PROCESS_INSTANCE, piKey, ProcessInstanceState.class)
+                      .orElse(null);
+              UUID envId = pi != null ? pi.environmentId() : null;
+
+              String timelinePayload = timelineOutboxBuilder.buildFromRecord(record, envId);
+              if (timelinePayload != null) {
+                store.putTimelinePending(
+                    record.walSequence(), Math.abs(piKey), timelinePayload, batch);
+              }
+            }
           }
 
           succeeded.add(record);
@@ -18525,7 +18666,10 @@ public class ProjectionWriter {
                   "projected_at"),
               chunk.size(),
               "(zeebe_process_instance_key)",
-              List.of("status", "end_time", "business_key", "projected_at"));
+              // BỎ "business_key" — command path đã set đúng khi INSERT.
+              // ProjectionWorker KHÔNG được ghi đè vì ProcessInstanceState.businessKey
+              // luôn null (Zeebe không emit field này top-level trong PROCESS_INSTANCE event).
+              List.of("status", "end_time", "projected_at"));
 
       List<Object> params = new ArrayList<>(chunk.size() * 12);
       Instant now = Instant.now();
@@ -19052,18 +19196,12 @@ public class TimelineBatchWriter {
         // FIX: environment_id là NOT NULL trong DB. Entry thiếu env KHÔNG được
         // đẩy vào statement (nếu không cả batch fail). Skip + trả lại cho caller.
         if (row.environmentId() == null) {
-          LOG.warn(
-              "timeline_row_missing_env seq={} piId={} eventType={}",
-              entry.sequence(),
-              row.processInstanceId(),
-              row.eventType());
           skippedOut.add(entry);
           continue;
         }
         rows.add(row);
         rowEntries.add(entry);
       } catch (Exception e) {
-        LOG.warn("timeline_row_parse_failed seq={} error={}", entry.sequence(), e.getMessage());
         skippedOut.add(entry);
       }
     }
@@ -19171,6 +19309,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.entity.ZeebeExportedRecord;
+import com.workflowplatform.core.processinstance.entity.ProcessInstanceEntity;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -19186,8 +19325,10 @@ public class TimelineOutboxBuilder {
 
   private final ObjectMapper objectMapper;
 
-  public String buildFromRecord(ZeebeExportedRecord record) {
-    if (record == null || record.value() == null || record.value().isMissingNode()) return null;
+  public String buildFromRecord(ZeebeExportedRecord record, UUID environmentId) {
+    if (record == null || environmentId == null) return null;
+    if (record.value() == null || record.value().isMissingNode()) return null;
+
     String valueType = record.valueType() == null ? "" : record.valueType().trim().toUpperCase();
     String intent = record.intent() == null ? "" : record.intent();
 
@@ -19196,13 +19337,12 @@ public class TimelineOutboxBuilder {
 
     long piKey = record.processInstanceKey() == null ? 0L : record.processInstanceKey();
     if (piKey <= 0L) return null;
-    UUID piId =
-        com.workflowplatform.core.processinstance.entity.ProcessInstanceEntity.deterministicId(
-            piKey);
+    UUID piId = ProcessInstanceEntity.deterministicId(piKey);
 
     try {
       ObjectNode node = objectMapper.createObjectNode();
       node.put("processInstanceId", piId.toString());
+      node.put("environmentId", environmentId.toString());
       node.put("zeebePosition", record.position());
       node.put("eventType", eventType);
       node.put("source", "ZEEBE_EXPORT");
@@ -19310,21 +19450,16 @@ package com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.partition.PartitionConfig;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.state.PShardStateStore;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.state.PShardStateStoreRegistry;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/**
- * Drain TIMELINE_PENDING từ RocksDB mỗi 200ms và INSERT batch vào PostgreSQL. Độc lập với
- * ProjectionWorker — PostgreSQL chậm không chặn write path, và timeline chậm không chặn projection.
- *
- * <p>Chỉ xoá khỏi pending những entry đã được {@link TimelineBatchWriter} xử lý xong ({@link
- * TimelineBatchWriter.WriteResult#written()}). Entry bị skip (thiếu environmentId hoặc parse lỗi)
- * được GIỮ LẠI trong pending để retry sau khi fix producer — tránh silent data loss.
- */
 @Component
 @RequiredArgsConstructor
 public class TimelineWorker {
@@ -19332,9 +19467,15 @@ public class TimelineWorker {
   private static final Logger LOG = LoggerFactory.getLogger(TimelineWorker.class);
   private static final int MAX_PER_SHARD = 1000;
 
+  /** Số cycle liên tiếp tối đa trước khi give up entry không recover được. */
+  private static final int MAX_SKIP_ATTEMPTS = 5;
+
   private final PShardStateStoreRegistry stateStores;
   private final PartitionConfig partitionConfig;
   private final TimelineBatchWriter writer;
+
+  /** (pShardId:sequence) → số cycle liên tiếp bị skip. */
+  private final ConcurrentMap<String, Integer> skipCounts = new ConcurrentHashMap<>();
 
   @Scheduled(fixedDelayString = "${platform.zeebe-export.timeline.poll-interval-ms:200}")
   public void drainAndWrite() {
@@ -19343,9 +19484,11 @@ public class TimelineWorker {
     long totalWritten = 0L;
     long totalFailed = 0L;
     long totalSkipped = 0L;
+    long totalDeadLettered = 0L;
 
     for (int p = 0; p < pCount; p++) {
-      PShardStateStore store = stateStores.get(p);
+      final int pShardId = p; // ✅ effectively final — dùng được trong lambda
+      PShardStateStore store = stateStores.get(pShardId);
       List<TimelinePendingEntry> entries = store.scanTimelinePending(MAX_PER_SHARD);
       if (entries.isEmpty()) continue;
       totalDrained += entries.size();
@@ -19353,40 +19496,76 @@ public class TimelineWorker {
       try {
         TimelineBatchWriter.WriteResult result = writer.writeBatch(entries);
 
-        // FIX: chỉ delete entry đã xử lý xong. Entry bị skip (thiếu env / parse fail)
-        // phải giữ lại trong pending — nếu delete sẽ mất event vĩnh viễn.
+        // ---- 1. Ghi thành công → delete + clear skip counter ----
         if (!result.written().isEmpty()) {
           store.deleteTimelinePending(result.written());
           totalWritten += result.written().size();
+          result.written().forEach(e -> skipCounts.remove(skipKey(pShardId, e.sequence())));
         }
 
+        // ---- 2. Skip → track, give up nếu vượt MAX_SKIP_ATTEMPTS ----
         if (!result.skipped().isEmpty()) {
           totalSkipped += result.skipped().size();
-          LOG.warn(
-              "timeline_skipped pShard={} count={} reason=missing_or_invalid_env",
-              p,
-              result.skipped().size());
+
+          List<TimelinePendingEntry> giveUp = new ArrayList<>();
+          for (TimelinePendingEntry e : result.skipped()) {
+            String key = skipKey(pShardId, e.sequence());
+            int n = skipCounts.merge(key, 1, Integer::sum);
+            if (n >= MAX_SKIP_ATTEMPTS) {
+              giveUp.add(e);
+            }
+          }
+
+          if (!giveUp.isEmpty()) {
+            store.deleteTimelinePending(giveUp);
+            giveUp.forEach(e -> skipCounts.remove(skipKey(pShardId, e.sequence())));
+            totalDeadLettered += giveUp.size();
+            LOG.error(
+                "timeline_dead_letter pShard={} count={} afterAttempts={} sampleSeq={}"
+                    + " — payload thiếu environmentId, không thể recover",
+                pShardId,
+                giveUp.size(),
+                MAX_SKIP_ATTEMPTS,
+                giveUp.get(0).sequence());
+          } else {
+            TimelinePendingEntry sample = result.skipped().get(0);
+            int attempt = skipCounts.getOrDefault(skipKey(pShardId, sample.sequence()), 0);
+            LOG.warn(
+                "timeline_skipped pShard={} count={} sampleSeq={} attempt={}/{}"
+                    + " reason=missing_or_invalid_env",
+                pShardId,
+                result.skipped().size(),
+                sample.sequence(),
+                attempt,
+                MAX_SKIP_ATTEMPTS);
+          }
         }
       } catch (RuntimeException e) {
         totalFailed += entries.size();
         LOG.error(
-            "timeline_batch_failed pShard={} count={} error={}", p, entries.size(), e.getMessage());
+            "timeline_batch_failed pShard={} count={} error={}",
+            pShardId,
+            entries.size(),
+            e.getMessage());
       }
     }
 
-    if (totalFailed > 0 || totalSkipped > 0) {
+    // ---- 3. Aggregate log — 1 dòng/cycle ----
+    if (totalFailed > 0 || totalSkipped > 0 || totalDeadLettered > 0) {
       LOG.warn(
-          "timeline_cycle_completed drained={} written={} failed={} skipped={}",
+          "timeline_cycle_completed drained={} written={} failed={} skipped={} deadLettered={}",
           totalDrained,
           totalWritten,
           totalFailed,
-          totalSkipped);
-    } else if (totalDrained > 0) {
-      LOG.debug(
-          "timeline_cycle_completed drained={} written={} failed=0 skipped=0",
-          totalDrained,
-          totalWritten);
+          totalSkipped,
+          totalDeadLettered);
+    } else if (totalDrained > 0 && LOG.isDebugEnabled()) {
+      LOG.debug("timeline_cycle_completed drained={} written={}", totalDrained, totalWritten);
     }
+  }
+
+  private static String skipKey(int pShardId, long sequence) {
+    return pShardId + ":" + sequence;
   }
 
   public long totalPending() {
@@ -21935,6 +22114,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -21944,9 +22125,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-/**
- * Quét thư mục WAL lúc startup để:
- */
+/** Quét thư mục WAL lúc startup để: */
 @Service
 @RequiredArgsConstructor
 public class WalRecoveryService {
@@ -21970,6 +22149,8 @@ public class WalRecoveryService {
     } catch (IOException e) {
       throw new UncheckedIOException("Cannot create WAL directory " + dir, e);
     }
+
+    cleanupOrphanedFiles(dir);
 
     List<SegmentFile> segmentFiles = listSegments(dir);
     LOG.info("wal_recovery_start dir={} segmentCount={}", dir, segmentFiles.size());
@@ -22105,6 +22286,51 @@ public class WalRecoveryService {
 
     segment.seal();
     return new ScanOutcome(lastValidSeq, validEntries, false, null, offset);
+  }
+
+  // ============================================================
+  // CLEANUP — xoá file .legacy-* / .corrupt-* cũ hơn ngưỡng
+  // ============================================================
+
+  private static final Duration ORPHAN_RETENTION = Duration.ofHours(1);
+
+  private void cleanupOrphanedFiles(Path dir) {
+    try (Stream<Path> stream = Files.list(dir)) {
+      List<Path> orphans =
+          stream
+              .filter(Files::isRegularFile)
+              .filter(
+                  p -> {
+                    String n = p.getFileName().toString();
+                    return n.contains(".legacy-") || n.contains(".corrupt-");
+                  })
+              .filter(
+                  p -> {
+                    try {
+                      return Files.getLastModifiedTime(p)
+                          .toInstant()
+                          .isBefore(Instant.now().minus(ORPHAN_RETENTION));
+                    } catch (IOException e) {
+                      return false;
+                    }
+                  })
+              .toList();
+
+      for (Path p : orphans) {
+        try {
+          Files.deleteIfExists(p);
+          LOG.info("wal_orphan_deleted path={}", p.getFileName());
+        } catch (IOException e) {
+          LOG.warn("wal_orphan_delete_failed path={} error={}", p.getFileName(), e.getMessage());
+        }
+      }
+
+      if (!orphans.isEmpty()) {
+        LOG.info("wal_orphan_cleanup_done count={} retentionHours=1", orphans.size());
+      }
+    } catch (IOException e) {
+      LOG.warn("wal_orphan_cleanup_list_failed dir={} error={}", dir, e.getMessage());
+    }
   }
 
   // ============================================================

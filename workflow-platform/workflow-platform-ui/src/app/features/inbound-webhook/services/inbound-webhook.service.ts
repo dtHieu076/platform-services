@@ -8,7 +8,6 @@ import {
   CreateWebhookEndpointRequest,
   RotateWebhookSecretRequest,
   UpdateWebhookEndpointRequest,
-  WebhookEndpointCreatedResponse,
   WebhookEndpointResponse,
   WebhookEventDetailResponse,
   WebhookEventResponse,
@@ -72,7 +71,7 @@ export class InboundWebhookService {
   }
 
   create(body: CreateWebhookEndpointRequest) {
-    return this.http.postJson<ApiResponse<WebhookEndpointCreatedResponse>, CreateWebhookEndpointRequest>(
+    return this.http.postJson<ApiResponse<WebhookEndpointResponse>, CreateWebhookEndpointRequest>(
       this.root,
       body,
       this.opts(),
@@ -87,8 +86,8 @@ export class InboundWebhookService {
     );
   }
 
-  rotateSecret(id: string, body: RotateWebhookSecretRequest = {}) {
-    return this.http.postJson<ApiResponse<WebhookEndpointCreatedResponse>, RotateWebhookSecretRequest>(
+  rotateSecret(id: string, body: RotateWebhookSecretRequest) {
+    return this.http.postJson<ApiResponse<WebhookEndpointResponse>, RotateWebhookSecretRequest>(
       `${this.root}/${encodeURIComponent(id)}/rotate-secret`,
       body,
       this.opts(),

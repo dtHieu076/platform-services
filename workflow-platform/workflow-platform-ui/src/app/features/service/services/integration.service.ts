@@ -30,6 +30,7 @@ import {
   MetricsGranularityInput,
   ServiceMetricsRangeResponse,
 } from '../models';
+import { Observable } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })
 export class IntegrationService {
@@ -161,9 +162,8 @@ export class IntegrationService {
     environment: string,
     id: string,
     body: UpdateProcessPermissionsRequest,
-    ..._: unknown[]
-  ) {
-    return this.http.putJson<ApiResponse<Record<string, unknown>>, UpdateProcessPermissionsRequest>(
+  ): Observable<ApiResponse<ServiceProcessPermissionResponse[]>> {
+    return this.http.putJson<ApiResponse<ServiceProcessPermissionResponse[]>, UpdateProcessPermissionsRequest>(
       `${this.root}/${encodeURIComponent(id)}/permissions/processes`,
       body,
       this.options(environment),

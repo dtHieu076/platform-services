@@ -5,7 +5,10 @@
   <header class="wizard-header">
     <div class="wizard-header__text">
       <h1>Tạo Inbound Webhook Endpoint</h1>
-      <p>Chọn provider và cấu hình điểm nhận webhook từ bên thứ 3.</p>
+      <p>
+        Chọn scheme xác thực và cấu hình điểm nhận sự kiện từ bất kỳ hệ thống bên ngoài — payment gateway, e-commerce,
+        CI/CD, monitoring, partner API, IoT...
+      </p>
     </div>
 
     <button type="button" class="btn btn--ghost" (click)="onCancel()">Hủy</button>
@@ -58,16 +61,4 @@
       }
     }
   </div>
-
-  <!-- ============================================================ -->
-  <!-- Show-once secret modal (sau khi submit thành công)            -->
-  <!-- ============================================================ -->
-  @if (createdEndpoint(); as created) {
-    <app-show-secret-modal
-      [title]="'Endpoint đã tạo thành công!'"
-      [publicUrl]="created.publicUrl"
-      [checksumKey]="created.checksumKey"
-      [warning]="created.warning"
-      (close)="onCloseSecretModal()" />
-  }
 </div>

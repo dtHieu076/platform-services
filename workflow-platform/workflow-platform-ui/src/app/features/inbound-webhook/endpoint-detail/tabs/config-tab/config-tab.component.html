@@ -67,18 +67,25 @@
     <div class="panel__body">
       <dl class="info-list">
         <div class="info-row">
+          <dt>Provider</dt>
+          <dd>
+            <app-provider-badge [provider]="endpoint().provider" />
+          </dd>
+        </div>
+
+        <div class="info-row">
+          <dt>Scheme</dt>
+          <dd>
+            <code class="mono">{{ schemeDescription() }}</code>
+          </dd>
+        </div>
+
+        <div class="info-row">
           <dt>Checksum Key (prefix)</dt>
           <dd>
             <code class="mono">{{ endpoint().checksumKeyPrefix }}</code>
-            <button
-              type="button"
-              class="btn-copy btn-copy--sm"
-              [class.btn-copy--success]="copiedField() === 'prefix'"
-              (click)="copyField('prefix', endpoint().checksumKeyPrefix)">
-              {{ copiedField() === 'prefix' ? '✓' : 'Copy' }}
-            </button>
             <button type="button" class="btn btn--secondary btn--sm" style="margin-left: 8px" (click)="onRotateKey()">
-              Rotate Key
+              Cập nhật Checksum Key
             </button>
           </dd>
         </div>
@@ -147,6 +154,15 @@
             <code class="mono">{{ actionTarget() }}</code>
           </dd>
         </div>
+
+        @if (correlationKeyHint(); as hint) {
+          <div class="info-row">
+            <dt>Correlation key</dt>
+            <dd>
+              <code class="mono">{{ hint }}</code>
+            </dd>
+          </div>
+        }
       </dl>
     </div>
   </section>

@@ -3,10 +3,15 @@
     <div>
       <h3 class="process-perms__title">Quyền khởi tạo Process</h3>
       <p class="process-perms__hint">
-        Service này được phép start các process definition dưới đây. Muốn thay đổi, liên hệ Platform Admin.
+        Service này được phép start các process definition dưới đây. Quyền được cấp/thu hồi bởi Platform Admin.
       </p>
     </div>
-    <span class="process-perms__count">{{ permissions().length }} quyền</span>
+    <div class="process-perms__header-actions">
+      <span class="process-perms__count">{{ permissions().length }} quyền</span>
+      <button type="button" class="btn-grant" [disabled]="loading()" (click)="onGrantClick()">
+        + Cấp quyền Process
+      </button>
+    </div>
   </header>
 
   @if (loading()) {

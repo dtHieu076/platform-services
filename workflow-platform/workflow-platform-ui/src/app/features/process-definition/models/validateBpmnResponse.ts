@@ -1,6 +1,5 @@
-import {
-  BpmnServiceTaskResponse
-} from './bpmnServiceTaskResponse';
+import { BpmnServiceTaskResponse } from './bpmnServiceTaskResponse';
+import { BpmnMessageEventResponse } from './bpmnMessageEventResponse';
 
 export interface ValidateBpmnResponse {
   valid: boolean;
@@ -8,4 +7,5 @@ export interface ValidateBpmnResponse {
   errors: string[];
   warnings: string[];
   serviceTasks: BpmnServiceTaskResponse[];
+  messageEvents: BpmnMessageEventResponse[];
 }

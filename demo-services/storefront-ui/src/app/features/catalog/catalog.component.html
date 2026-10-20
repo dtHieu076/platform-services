@@ -1,0 +1,15 @@
+<div class="catalog">
+  <header class="catalog__header">
+    <h1 class="catalog__title">Demo Store</h1>
+    <p class="catalog__subtitle">
+      Chọn sản phẩm và thanh toán qua PayOS — đơn hàng được xử lý tự động
+      qua workflow engine.
+    </p>
+  </header>
+
+  <div class="catalog__grid">
+    @for (product of products; track product.id) {
+      <app-product-card [product]="product" (buy)="onBuy($event)" />
+    }
+  </div>
+</div>

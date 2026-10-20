@@ -12,6 +12,7 @@ public record WebhookEndpointResponse(
     String description,
     String provider,
     String pathSecret,
+    String publicUrl,
     String checksumKeyPrefix,
     String signatureHeader,
     String signatureAlgorithm,

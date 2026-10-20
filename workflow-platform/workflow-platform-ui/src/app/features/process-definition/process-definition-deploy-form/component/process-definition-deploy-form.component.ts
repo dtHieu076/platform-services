@@ -7,9 +7,11 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { SharedCacheService } from '../../../../core/cache/shared-cache.service';
 import {
   AssignableServiceOption,
+  AssignableWebhookOption,
   BpmnServiceTaskResponse,
   DeployProcessDefinitionRequest,
   TopicServiceAssignmentRequest,
+  WebhookAssignment,
 } from '../../models';
 import { PdBackLinkComponent } from '../../share/ui/pd-back-link/pd-back-link.component';
 import { PdBpmnViewerPanelComponent } from '../../share/ui/pd-bpmn-viewer-panel/pd-bpmn-viewer-panel.component';
@@ -22,13 +24,11 @@ import {
   VersionMigrationPolicy,
 } from '../store/process-definition-deploy-form.action';
 import { selectProcessDefinitionDeployFormState } from '../store/process-definition-deploy-form.reducer';
-import { DetectedTopic } from '../types/process-definition-deploy-form.interface';
+import { DetectedMessageEvent, DetectedTopic } from '../types/process-definition-deploy-form.interface';
 
 @Component({
   selector: 'app-process-definition-deploy-form',
-
   standalone: true,
-
   imports: [
     CommonModule,
     ReactiveFormsModule,
@@ -40,7 +40,6 @@ import { DetectedTopic } from '../types/process-definition-deploy-form.interface
     PdTeamSelectComponent,
     PdBpmnViewerPanelComponent,
   ],
-
   templateUrl: './process-definition-deploy-form.component.html',
   styleUrl: './process-definition-deploy-form.component.scss',
 })
@@ -101,6 +100,28 @@ export class ProcessDefinitionDeployFormComponent implements OnInit {
 
   protected readonly hasUnassignedTopic = computed(() =>
     this.detectedTopics().some((topic) => !this.topicAssignments()[topic.topicName]),
+  );
+
+  protected readonly webhookList = computed(() => this.state()?.webhookList ?? []);
+  protected readonly webhookListStatus = computed(() => this.state()?.webhookListStatus ?? 'idle');
+  protected readonly webhookListError = computed(() => this.state()?.webhookListError ?? null);
+  protected readonly webhookAssignments = computed(() => this.state()?.webhookAssignments ?? {});
+
+  protected readonly detectedMessageEvents = computed<DetectedMessageEvent[]>(() => {
+    const raw = this.validateResult()?.messageEvents ?? [];
+    return raw
+      .filter((ev) => ev.messageName && ev.messageName.trim().length > 0)
+      .map<DetectedMessageEvent>((ev) => ({
+        elementId: ev.elementId,
+        elementName: ev.elementName,
+        messageName: ev.messageName.trim(),
+        correlationKeyExpr: ev.correlationKeyExpr,
+        elementType: ev.elementType,
+      }));
+  });
+
+  protected readonly hasUnassignedMessageEvent = computed(() =>
+    this.detectedMessageEvents().some((ev) => !this.webhookAssignments()[ev.elementId]),
   );
 
   constructor() {
@@ -266,6 +287,33 @@ export class ProcessDefinitionDeployFormComponent implements OnInit {
     );
   }
 
+  protected onWebhookSelected(elementId: string, event: Event): void {
+    const target = event.target as HTMLSelectElement;
+    const webhookId = target.value.trim();
+
+    if (!webhookId) {
+      this.store.dispatch(ProcessDefinitionDeployFormActions.clearWebhookAssignment({ elementId }));
+      return;
+    }
+
+    this.store.dispatch(ProcessDefinitionDeployFormActions.setWebhookAssignment({ elementId, webhookId }));
+  }
+
+  protected webhookAssignmentValue(elementId: string): string {
+    return this.webhookAssignments()[elementId] ?? '';
+  }
+
+  /** Danh sách webhook phù hợp với element type của event. */
+  protected webhooksForEvent(ev: DetectedMessageEvent): readonly AssignableWebhookOption[] {
+    const expectedAction = ev.elementType === 'startEvent' ? 'start_process' : 'correlate_message';
+    return this.webhookList().filter((w) => w.actionType === expectedAction);
+  }
+
+  /** True nếu webhook có targetMessageName trùng với message name (để mark ✅). */
+  protected webhookMatchesMessage(webhook: AssignableWebhookOption, ev: DetectedMessageEvent): boolean {
+    return webhook.targetMessageName === ev.messageName;
+  }
+
   protected serviceAssignmentValue(topicName: string): string {
     return this.topicAssignments()[topicName] ?? '';
   }
@@ -281,9 +329,15 @@ export class ProcessDefinitionDeployFormComponent implements OnInit {
 
     const formValue = this.deployForm.getRawValue();
 
-    const assignments: TopicServiceAssignmentRequest[] = this.detectedTopics().map((topic) => ({
+    const topicAssignments: TopicServiceAssignmentRequest[] = this.detectedTopics().map((topic) => ({
       topicName: topic.topicName,
       primaryServiceId: this.topicAssignments()[topic.topicName]!,
+    }));
+
+    const webhookAssignments: WebhookAssignment[] = this.detectedMessageEvents().map((ev) => ({
+      elementId: ev.elementId,
+      messageName: ev.messageName,
+      webhookEndpointId: this.webhookAssignments()[ev.elementId]!,
     }));
 
     const request: DeployProcessDefinitionRequest = {
@@ -292,7 +346,8 @@ export class ProcessDefinitionDeployFormComponent implements OnInit {
       changeSummary: formValue.changeSummary?.trim() || undefined,
       migrationPolicy: this.migrationPolicy(),
       deploySource: 'MANUAL',
-      topicAssignments: assignments,
+      topicAssignments: topicAssignments,
+      webhookAssignments: webhookAssignments,
     };
 
     if (this.isNewVersionMode() && this.forProcessId()) {
@@ -304,7 +359,6 @@ export class ProcessDefinitionDeployFormComponent implements OnInit {
           migrationPolicy: this.migrationPolicy(),
         }),
       );
-
       return;
     }
 
@@ -321,29 +375,33 @@ export class ProcessDefinitionDeployFormComponent implements OnInit {
 
     const invalidForm = this.deployForm.invalid;
     const missingFile = !this.selectedFile;
-
     const invalidValidation = this.validateStatus() !== 'succeeded' || !validateResult?.valid;
 
     const servicesLoading = this.assignableServicesStatus() === 'loading';
-
     const servicesFailed = this.assignableServicesStatus() === 'failed';
-
     const hasUnassignedTopic = this.hasUnassignedTopic();
+
+    const hasMessageEvents = this.detectedMessageEvents().length > 0;
+    const webhooksLoading = hasMessageEvents && this.webhookListStatus() === 'loading';
+    const webhooksFailed = hasMessageEvents && this.webhookListStatus() === 'failed';
+    const hasUnassignedMessageEvent = this.hasUnassignedMessageEvent();
 
     const preflightFailed = this.migrationPolicy() === 'MIGRATE' && this.preflightResult()?.compatible === false;
 
     const deployLoading = this.deployStatus() === 'loading';
 
-    const disabled =
+    return (
       invalidForm ||
       missingFile ||
       invalidValidation ||
       servicesLoading ||
       servicesFailed ||
       hasUnassignedTopic ||
+      webhooksLoading ||
+      webhooksFailed ||
+      hasUnassignedMessageEvent ||
       preflightFailed ||
-      deployLoading;
-
-    return disabled;
+      deployLoading
+    );
   }
 }

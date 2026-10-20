@@ -9,14 +9,15 @@ import { debounceTime, takeUntil } from 'rxjs/operators';
 import { ConfirmDialogService } from '../../../../share/ui/confirm-dialog/confirm-dialog.service';
 import { DateRelativePipe } from '../../../../share/pipes/date-relative.pipe';
 
-import { WebhookEndpointResponse, WebhookProvider } from '../../models';
+import { WebhookEndpointResponse } from '../../models';
 import { InboundWebhookListActions } from '../store/inbound-webhook-list.action';
 import { selectInboundWebhookListState } from '../store/inbound-webhook-list.reducer';
+import { ProviderBadgeComponent } from '../../share/provider-badge.component';
 
 @Component({
   selector: 'app-inbound-webhook-endpoint-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, DateRelativePipe],
+  imports: [CommonModule, FormsModule, RouterLink, DateRelativePipe, ProviderBadgeComponent],
   templateUrl: './endpoint-list.component.html',
   styleUrl: './endpoint-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -39,7 +40,6 @@ export class EndpointListComponent implements OnInit, OnDestroy {
   protected readonly rowActionStatus = computed(() => this.state()?.rowActionStatus ?? {});
 
   protected readonly searchTerm = signal('');
-  protected readonly providerFilter = signal<WebhookProvider | ''>('');
   protected readonly enabledFilter = signal<'all' | 'enabled' | 'disabled'>('all');
 
   ngOnInit(): void {
@@ -66,11 +66,6 @@ export class EndpointListComponent implements OnInit, OnDestroy {
     this.searchDebounce$.next(value);
   }
 
-  protected onProviderChange(value: WebhookProvider | ''): void {
-    this.providerFilter.set(value);
-    this.applyFilter({ provider: value || undefined, page: 1 });
-  }
-
   protected onEnabledChange(value: 'all' | 'enabled' | 'disabled'): void {
     this.enabledFilter.set(value);
     const enabled = value === 'all' ? undefined : value === 'enabled';
@@ -93,11 +88,9 @@ export class EndpointListComponent implements OnInit, OnDestroy {
 
   protected onClearFilters(): void {
     this.searchTerm.set('');
-    this.providerFilter.set('');
     this.enabledFilter.set('all');
     this.applyFilter({
       search: undefined,
-      provider: undefined,
       enabled: undefined,
       page: 1,
     });
@@ -162,12 +155,12 @@ export class EndpointListComponent implements OnInit, OnDestroy {
   protected async onRotateSecret(endpoint: WebhookEndpointResponse): Promise<void> {
     const ok = await this.confirm
       .confirm({
-        title: 'Rotate Checksum Key?',
+        title: 'Cập nhật Checksum Key?',
         message:
-          `Checksum key mới sẽ được sinh và hiển thị DUY NHẤT một lần. ` +
-          `Bạn phải cập nhật key mới vào dashboard ${endpoint.provider} ngay. ` +
-          `Trong lúc chờ cập nhật, webhook sẽ verify thất bại.`,
-        confirmLabel: 'Rotate',
+          `Bạn sẽ được yêu cầu nhập Checksum Key MỚI do ${endpoint.provider} cấp. ` +
+          `Key cũ sẽ mất hiệu lực ngay sau khi cập nhật. ` +
+          `Hãy chắc chắn bạn đã có key mới từ dashboard provider trước khi tiếp tục.`,
+        confirmLabel: 'Tiếp tục',
       })
       .toPromise();
     if (!ok) return;
@@ -184,17 +177,6 @@ export class EndpointListComponent implements OnInit, OnDestroy {
     return this.rowActionStatus()[id] === 'loading';
   }
 
-  protected getProviderLabel(provider: WebhookProvider): string {
-    switch (provider) {
-      case 'payos':
-        return 'PayOS';
-      case 'stripe':
-        return 'Stripe';
-      default:
-        return 'Generic';
-    }
-  }
-
   protected getActionLabel(actionType: string): string {
     switch (actionType) {
       case 'start_process':
@@ -206,9 +188,5 @@ export class EndpointListComponent implements OnInit, OnDestroy {
       default:
         return actionType;
     }
-  }
-
-  protected getProviderBadgeClass(provider: WebhookProvider): string {
-    return `badge-provider badge-provider--${provider}`;
   }
 }

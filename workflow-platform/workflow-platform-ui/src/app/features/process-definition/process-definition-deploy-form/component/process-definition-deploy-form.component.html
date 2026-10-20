@@ -229,6 +229,87 @@
           </section>
         }
 
+        <!-- PHÂN CÔNG INBOUND WEBHOOK -->
+        @if (validateStatus() === 'succeeded' && validateResult()?.valid && detectedMessageEvents().length > 0) {
+          <section class="webhook-assignment-panel full-width">
+            <div class="webhook-assignment-header">
+              <div>
+                <h3>Phân công Inbound Webhook</h3>
+                <p>
+                  Chọn webhook sẽ trigger các message catch event trong BPMN. Chỉ webhook có action type phù hợp mới
+                  được chọn.
+                </p>
+              </div>
+
+              @if (webhookListStatus() === 'loading') {
+                <span class="lookup-status">Đang tải webhook...</span>
+              }
+            </div>
+
+            @if (webhookListError()) {
+              <div class="service-lookup-error">
+                Không tải được danh sách webhook: {{ webhookListError()!.message }}
+              </div>
+            }
+
+            @if (webhookListStatus() === 'succeeded' && webhookList().length === 0) {
+              <div class="service-empty-state">
+                Environment hiện tại chưa có Inbound Webhook nào phù hợp.
+                <a routerLink="/inbound-webhooks/new" target="_blank" rel="noopener">Tạo Inbound Webhook mới →</a>
+              </div>
+            }
+
+            <div class="webhook-assignment-list">
+              @for (ev of detectedMessageEvents(); track ev.elementId) {
+                <article class="webhook-assignment-item">
+                  <div class="event-info">
+                    <div class="event-message-row">
+                      <code class="message-name">{{ ev.messageName }}</code>
+                      <span class="event-element-name">
+                        {{ ev.elementName || ev.elementId }}
+                      </span>
+                    </div>
+
+                    <div class="event-meta">
+                      <span class="event-type-chip">{{ ev.elementType }}</span>
+                      @if (ev.correlationKeyExpr) {
+                        <code class="correlation-key">correlation: {{ ev.correlationKeyExpr }}</code>
+                      }
+                    </div>
+                  </div>
+
+                  <div class="webhook-field">
+                    <label [for]="'webhook-' + ev.elementId">Webhook trigger</label>
+
+                    <select
+                      [id]="'webhook-' + ev.elementId"
+                      [value]="webhookAssignmentValue(ev.elementId)"
+                      [disabled]="webhookListStatus() !== 'succeeded' || webhooksForEvent(ev).length === 0"
+                      (change)="onWebhookSelected(ev.elementId, $event)">
+                      <option value="">— Chọn webhook —</option>
+
+                      @for (wh of webhooksForEvent(ev); track wh.id) {
+                        <option [value]="wh.id">
+                          {{ wh.name }} · {{ wh.provider }}
+                          @if (webhookMatchesMessage(wh, ev)) {
+                            ✅ (match)
+                          }
+                        </option>
+                      }
+                    </select>
+
+                    @if (!webhookAssignmentValue(ev.elementId)) {
+                      <span class="assignment-required">
+                        ⚠️ Chưa gán webhook — message sẽ không bao giờ được trigger
+                      </span>
+                    }
+                  </div>
+                </article>
+              }
+            </div>
+          </section>
+        }
+
         <!-- Migration Policy Panel (US-004) -->
         @if (isNewVersionMode()) {
           <div class="form-field full-width migration-policy-box">

@@ -1,23 +1,17 @@
-import {
-  ApplicationError
-} from '../../../../core/http/http-error.util';
+import { ApplicationError } from '../../../../core/http/http-error.util';
 
-import {
-  OperationStatus
-} from '../../../../share/state/operation-status';
+import { OperationStatus } from '../../../../share/state/operation-status';
 
 import {
   AssignableServiceOption,
+  AssignableWebhookOption,
   MigratePreflightResponse,
   ProcessDefinitionDetailResponse,
-  ValidateBpmnResponse
+  ValidateBpmnResponse,
 } from '../../models';
 import { VersionMigrationPolicy } from '../store/process-definition-deploy-form.action';
 
-
-import {
-  TopicServiceAssignmentMap
-} from './process-definition-deploy-form.interface';
+import { TopicServiceAssignmentMap } from './process-definition-deploy-form.interface';
 
 export interface ProcessDefinitionDeployFormState {
   file: File | null;
@@ -45,33 +39,45 @@ export interface ProcessDefinitionDeployFormState {
   parentProcessError: ApplicationError | null;
 
   migrationPolicy: VersionMigrationPolicy;
+
+  // Webhook lookup state
+  webhookListStatus: OperationStatus;
+  webhookList: AssignableWebhookOption[];
+  webhookListError: ApplicationError | null;
+
+  // Map elementId → webhookEndpointId | null
+  webhookAssignments: Readonly<Record<string, string | null>>;
 }
 
-export const initialProcessDefinitionDeployFormState:
-  ProcessDefinitionDeployFormState = {
-    file: null,
+export const initialProcessDefinitionDeployFormState: ProcessDefinitionDeployFormState = {
+  file: null,
 
-    deployStatus: 'idle',
-    deployResult: null,
-    deployError: null,
+  deployStatus: 'idle',
+  deployResult: null,
+  deployError: null,
 
-    validateStatus: 'idle',
-    validateResult: null,
-    validateError: null,
+  validateStatus: 'idle',
+  validateResult: null,
+  validateError: null,
 
-    assignableServicesStatus: 'idle',
-    assignableServices: [],
-    assignableServicesError: null,
+  assignableServicesStatus: 'idle',
+  assignableServices: [],
+  assignableServicesError: null,
 
-    topicAssignments: {},
+  topicAssignments: {},
 
-    preflightStatus: 'idle',
-    preflightResult: null,
-    preflightError: null,
+  preflightStatus: 'idle',
+  preflightResult: null,
+  preflightError: null,
 
-    parentProcess: null,
-    parentProcessStatus: 'idle',
-    parentProcessError: null,
+  parentProcess: null,
+  parentProcessStatus: 'idle',
+  parentProcessError: null,
 
-    migrationPolicy: 'KEEP_OLD'
-  };
+  migrationPolicy: 'KEEP_OLD',
+
+  webhookListStatus: 'idle',
+  webhookList: [],
+  webhookListError: null,
+  webhookAssignments: {},
+};

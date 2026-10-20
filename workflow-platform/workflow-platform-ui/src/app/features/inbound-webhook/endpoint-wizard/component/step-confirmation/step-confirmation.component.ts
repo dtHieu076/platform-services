@@ -4,6 +4,7 @@ import { Store } from '@ngrx/store';
 
 import { EndpointWizardActions } from '../../store/endpoint-wizard.action';
 import { selectEndpointWizardState } from '../../store/endpoint-wizard.reducer';
+import { providerLabel } from '../../../share/provider-presets';
 
 @Component({
   selector: 'app-step-confirmation',
@@ -36,16 +37,7 @@ export class StepConfirmationComponent {
   }
 
   protected getProviderLabel(provider: string | null): string {
-    switch (provider) {
-      case 'payos':
-        return 'PayOS';
-      case 'stripe':
-        return 'Stripe';
-      case 'generic':
-        return 'Generic';
-      default:
-        return '—';
-    }
+    return providerLabel(provider);
   }
 
   protected getTargetLabel(): string {
@@ -69,5 +61,12 @@ export class StepConfirmationComponent {
 
   protected onSubmit(): void {
     this.store.dispatch(EndpointWizardActions.submit());
+  }
+
+  protected maskChecksumKey(key: string | null | undefined): string {
+    if (!key) return '—';
+    const trimmed = key.trim();
+    if (trimmed.length <= 8) return '••••••••';
+    return trimmed.substring(0, 8) + '••••••••';
   }
 }

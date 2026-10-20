@@ -4,6 +4,7 @@ export interface CreateWebhookEndpointRequest {
   readonly name: string;
   readonly description?: string;
   readonly provider: WebhookProvider;
+  readonly checksumKey: string;
   readonly actionType: WebhookActionType;
   readonly targetProcessKey?: string;
   readonly targetMessageName?: string;

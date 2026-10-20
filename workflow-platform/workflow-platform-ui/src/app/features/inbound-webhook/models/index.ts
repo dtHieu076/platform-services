@@ -1,5 +1,4 @@
 export * from './webhookEndpointResponse';
-export * from './webhookEndpointCreatedResponse';
 export * from './webhookEventResponse';
 export * from './webhookEventDetailResponse';
 export * from './webhookTestResultResponse';

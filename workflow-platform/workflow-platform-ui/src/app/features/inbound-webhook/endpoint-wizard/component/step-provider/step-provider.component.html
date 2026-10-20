@@ -1,24 +1,83 @@
 <div class="step">
   <header class="step__header">
-    <h2>Chọn Provider</h2>
-    <p>Provider xác định scheme ký (signature) mà hệ thống sẽ dùng để verify webhook.</p>
+    <h2>Chọn scheme xác thực chữ ký</h2>
+    <p>
+      Scheme quyết định cách platform verify request từ bên gửi. Hỗ trợ mọi loại nguồn — payment gateway, sàn TMĐT,
+      CI/CD, observability, partner API, IoT webhook, ... đều dùng được.
+    </p>
   </header>
 
-  <div class="provider-grid">
-    @for (option of options; track option.key) {
+  <!-- ============ NHÓM 1: PRESET ============ -->
+  <section class="provider-group">
+    <h3 class="section-label">Preset có sẵn (adapter chuyên biệt)</h3>
+
+    <div class="provider-grid">
+      @for (option of presetOptions; track option.key) {
+        <button
+          type="button"
+          class="provider-card"
+          [class.provider-card--selected]="selected() === option.key"
+          (click)="onSelect(option.key)">
+          <div class="provider-card__icon">
+            <span>{{ option.title.charAt(0) }}</span>
+          </div>
+
+          <div class="provider-card__body">
+            <h3>{{ option.title }}</h3>
+            <p class="provider-card__signature">{{ option.schemeDescription }}</p>
+            <p class="provider-card__header">
+              Header:
+              <code>{{ option.signatureHeader }}</code>
+            </p>
+            <p class="provider-card__scope">→ Chỉ dùng cho {{ option.exampleSources[0] }}</p>
+          </div>
+
+          @if (selected() === option.key) {
+            <span class="provider-card__check">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                <path d="M5 13l4 4L19 7" />
+              </svg>
+            </span>
+          }
+        </button>
+      }
+    </div>
+  </section>
+
+  <!-- ============ NHÓM 2: GENERIC ============ -->
+  <section class="provider-group">
+    <h3 class="section-label">Dùng chung cho mọi bên khác</h3>
+
+    @for (option of genericOptions; track option.key) {
       <button
         type="button"
-        class="provider-card"
+        class="provider-card provider-card--generic"
         [class.provider-card--selected]="selected() === option.key"
         (click)="onSelect(option.key)">
+        @if (option.recommended) {
+          <span class="recommended-badge">Khuyến nghị</span>
+        }
+
         <div class="provider-card__icon">
-          <span>{{ option.title.charAt(0) }}</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          </svg>
         </div>
 
         <div class="provider-card__body">
           <h3>{{ option.title }}</h3>
-          <p class="provider-card__subtitle">{{ option.subtitle }}</p>
-          <p class="provider-card__signature">{{ option.signatureInfo }}</p>
+          <p class="provider-card__signature">{{ option.schemeDescription }}</p>
+          <p class="provider-card__header">
+            Header:
+            <code>{{ option.signatureHeader }}</code>
+          </p>
+
+          <p class="provider-card__sources-title">Dùng được cho:</p>
+          <ul class="provider-card__sources">
+            @for (source of option.exampleSources; track source) {
+              <li>{{ source }}</li>
+            }
+          </ul>
         </div>
 
         @if (selected() === option.key) {
@@ -30,7 +89,7 @@
         }
       </button>
     }
-  </div>
+  </section>
 
   <footer class="step__footer">
     <button type="button" class="btn btn--secondary" (click)="onCancel()">Hủy</button>

@@ -199,15 +199,11 @@ export class EndpointDetailEffects {
   readonly rotateKey$ = createEffect(() =>
     this.actions$.pipe(
       ofType(EndpointDetailActions.rotateKey),
-      switchMap(({ id, reason }) =>
-        this.service.rotateSecret(id, { reason }).pipe(
+      switchMap(({ id, newChecksumKey, reason }) =>
+        this.service.rotateSecret(id, { newChecksumKey, reason }).pipe(
           map((res) => {
             if (!res.data) throw new Error('Empty response');
-            return EndpointDetailActions.rotateKeySuccess({
-              publicUrl: res.data.publicUrl,
-              checksumKey: res.data.checksumKey,
-              warning: res.data.warning,
-            });
+            return EndpointDetailActions.rotateKeySuccess({ endpoint: res.data });
           }),
           catchError((error) => of(EndpointDetailActions.rotateKeyFailure({ error: normalizeApiError(error) }))),
         ),
@@ -219,7 +215,7 @@ export class EndpointDetailEffects {
     () =>
       this.actions$.pipe(
         ofType(EndpointDetailActions.rotateKeySuccess),
-        tap(() => this.toast.success('Đã rotate Checksum Key. Hãy copy key mới và cập nhật vào dashboard bên thứ 3.')),
+        tap(() => this.toast.success('Checksum key đã được cập nhật.')),
       ),
     { dispatch: false },
   );

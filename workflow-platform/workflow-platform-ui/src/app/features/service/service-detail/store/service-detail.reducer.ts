@@ -102,9 +102,14 @@ export const serviceDetailReducer = createReducer(
     actionStatus: 'loading',
     actionError: null,
   })),
-  on(ServiceDetailActions.updateProcessPermissionsSuccess, (state) => ({
+  on(ServiceDetailActions.updateProcessPermissionsSuccess, (state, { items }): ServiceDetailState => ({
     ...state,
     actionStatus: 'succeeded',
+    processPermissions: {
+      status: 'succeeded',
+      items,
+      error: null,
+    },
   })),
   on(ServiceDetailActions.updateProcessPermissionsFailure, (state, { error }) => ({
     ...state,

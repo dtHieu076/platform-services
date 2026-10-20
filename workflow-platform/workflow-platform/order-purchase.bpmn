@@ -1,0 +1,300 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xmlns:zeebe="http://camunda.org/schema/zeebe/1.0"
+                  xmlns:modeler="http://camunda.org/schema/modeler/1.0"
+                  id="Definitions_OrderPurchaseV3"
+                  targetNamespace="http://bpmn.io/schema/bpmn"
+                  exporter="Camunda Modeler" exporterVersion="5.20.0"
+                  modeler:executionPlatform="Camunda Cloud"
+                  modeler:executionPlatformVersion="8.4.0">
+
+  <bpmn:error id="Error_OutOfStock" errorCode="OUT_OF_STOCK" name="Out Of Stock"/>
+  <bpmn:message id="Message_PaymentCallback" name="payment-callback">
+    <bpmn:extensionElements>
+      <zeebe:subscription correlationKey="=payosOrderCode"/>
+    </bpmn:extensionElements>
+  </bpmn:message>
+
+  <bpmn:process id="order-purchase-v3" name="Order Purchase V3" isExecutable="true">
+
+    <!-- 1. START -->
+    <bpmn:startEvent id="StartEvent_OrderStarted" name="Order Started">
+      <bpmn:outgoing>Flow_Start_To_Fraud</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <!-- 2. FRAUD CHECK -->
+    <bpmn:serviceTask id="Task_CheckFraud" name="Check Fraud">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="fraud-check" retries="3"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Start_To_Fraud</bpmn:incoming>
+      <bpmn:outgoing>Flow_Fraud_To_Gateway</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_FraudPassed" name="Fraud Passed?" default="Flow_FraudPass">
+      <bpmn:incoming>Flow_Fraud_To_Gateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_FraudPass</bpmn:outgoing>
+      <bpmn:outgoing>Flow_FraudFail</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:endEvent id="EndEvent_OrderRejected" name="Order Rejected">
+      <bpmn:incoming>Flow_FraudFail</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <!-- 3. RESERVE STOCK -->
+    <bpmn:serviceTask id="Task_ReserveStock" name="Reserve Stock">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="inventory-check" retries="3"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_FraudPass</bpmn:incoming>
+      <bpmn:outgoing>Flow_Stock_To_PaymentCreate</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:boundaryEvent id="Boundary_StockError" attachedToRef="Task_ReserveStock">
+      <bpmn:outgoing>Flow_StockError_To_Cancelled</bpmn:outgoing>
+      <bpmn:errorEventDefinition errorRef="Error_OutOfStock"/>
+    </bpmn:boundaryEvent>
+
+    <bpmn:endEvent id="EndEvent_OrderCancelled" name="Order Cancelled">
+      <bpmn:incoming>Flow_StockError_To_Cancelled</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <!-- 4. CREATE PAYMENT LINK -->
+    <bpmn:serviceTask id="Task_CreatePaymentLink" name="Create Payment Link">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="payment-create" retries="3"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Stock_To_PaymentCreate</bpmn:incoming>
+      <bpmn:outgoing>Flow_PaymentCreate_To_SendLink</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <!-- 5. SEND PAYMENT LINK — topic riêng cho PAYMENT_LINK mode -->
+    <bpmn:serviceTask id="Task_SendPaymentLink" name="Send Payment Link">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="notification-payment-link" retries="2"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_PaymentCreate_To_SendLink</bpmn:incoming>
+      <bpmn:outgoing>Flow_SendLink_To_Wait</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <!-- 6. WAIT-OR-TIMEOUT bằng EVENT-BASED GATEWAY -->
+    <bpmn:eventBasedGateway id="Gateway_WaitOrTimeout" name="Wait or Timeout">
+      <bpmn:incoming>Flow_SendLink_To_Wait</bpmn:incoming>
+      <bpmn:outgoing>Flow_To_Message</bpmn:outgoing>
+      <bpmn:outgoing>Flow_To_Timeout</bpmn:outgoing>
+    </bpmn:eventBasedGateway>
+
+    <!-- Nhánh 1: nhận webhook callback -->
+    <bpmn:intermediateCatchEvent id="WaitPaymentCallback" name="Wait Payment Callback">
+      <bpmn:incoming>Flow_To_Message</bpmn:incoming>
+      <bpmn:outgoing>Flow_Wait_To_Gateway</bpmn:outgoing>
+      <bpmn:messageEventDefinition messageRef="Message_PaymentCallback"/>
+    </bpmn:intermediateCatchEvent>
+
+    <!-- Nhánh 2: timeout 15 phút -->
+    <bpmn:intermediateCatchEvent id="WaitPaymentTimeout" name="Payment Timeout">
+      <bpmn:incoming>Flow_To_Timeout</bpmn:incoming>
+      <bpmn:outgoing>Flow_Timeout_To_End</bpmn:outgoing>
+      <bpmn:timerEventDefinition>
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">PT15M</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+
+    <bpmn:endEvent id="EndEvent_PaymentTimeout" name="Payment Timeout">
+      <bpmn:incoming>Flow_Timeout_To_End</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <!-- 7. PAYMENT RESULT GATEWAY — check paymentCode = "00" -->
+    <bpmn:exclusiveGateway id="Gateway_PaymentResult" name="Payment Successful?" default="Flow_PaymentFailed">
+      <bpmn:incoming>Flow_Wait_To_Gateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_PaymentSuccess</bpmn:outgoing>
+      <bpmn:outgoing>Flow_PaymentFailed</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <!-- 8. HAPPY PATH -->
+    <bpmn:serviceTask id="Task_CreateShipment" name="Create Shipment">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="shipping-create" retries="3"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_PaymentSuccess</bpmn:incoming>
+      <bpmn:outgoing>Flow_Shipment_To_Notify</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <!-- topic riêng cho ORDER_CONFIRMED mode -->
+    <bpmn:serviceTask id="Task_NotifyOrderConfirmed" name="Notify Order Confirmed">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="notification-order-confirmed" retries="2"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Shipment_To_Notify</bpmn:incoming>
+      <bpmn:outgoing>Flow_Notify_To_Completed</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="EndEvent_OrderCompleted" name="Order Completed">
+      <bpmn:incoming>Flow_Notify_To_Completed</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <!-- 9. DECLINED PATH — topic riêng cho PAYMENT_FAILED mode -->
+    <bpmn:serviceTask id="Task_NotifyPaymentFailed" name="Notify Payment Failed">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="notification-payment-failed" retries="2"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_PaymentFailed</bpmn:incoming>
+      <bpmn:outgoing>Flow_NotifyFailed_To_EndFailed</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="EndEvent_PaymentFailed" name="Payment Failed">
+      <bpmn:incoming>Flow_NotifyFailed_To_EndFailed</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <!-- ===================== SEQUENCE FLOWS ===================== -->
+    <bpmn:sequenceFlow id="Flow_Start_To_Fraud" sourceRef="StartEvent_OrderStarted" targetRef="Task_CheckFraud"/>
+    <bpmn:sequenceFlow id="Flow_Fraud_To_Gateway" sourceRef="Task_CheckFraud" targetRef="Gateway_FraudPassed"/>
+    <bpmn:sequenceFlow id="Flow_FraudPass" sourceRef="Gateway_FraudPassed" targetRef="Task_ReserveStock"/>
+    <bpmn:sequenceFlow id="Flow_FraudFail" name="Fraud Failed" sourceRef="Gateway_FraudPassed" targetRef="EndEvent_OrderRejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=fraudPassed = false</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+
+    <bpmn:sequenceFlow id="Flow_Stock_To_PaymentCreate" sourceRef="Task_ReserveStock" targetRef="Task_CreatePaymentLink"/>
+    <bpmn:sequenceFlow id="Flow_StockError_To_Cancelled" sourceRef="Boundary_StockError" targetRef="EndEvent_OrderCancelled"/>
+
+    <bpmn:sequenceFlow id="Flow_PaymentCreate_To_SendLink" sourceRef="Task_CreatePaymentLink" targetRef="Task_SendPaymentLink"/>
+    <bpmn:sequenceFlow id="Flow_SendLink_To_Wait" sourceRef="Task_SendPaymentLink" targetRef="Gateway_WaitOrTimeout"/>
+
+    <bpmn:sequenceFlow id="Flow_To_Message" sourceRef="Gateway_WaitOrTimeout" targetRef="WaitPaymentCallback"/>
+    <bpmn:sequenceFlow id="Flow_To_Timeout" sourceRef="Gateway_WaitOrTimeout" targetRef="WaitPaymentTimeout"/>
+
+    <bpmn:sequenceFlow id="Flow_Wait_To_Gateway" sourceRef="WaitPaymentCallback" targetRef="Gateway_PaymentResult"/>
+    <bpmn:sequenceFlow id="Flow_Timeout_To_End" sourceRef="WaitPaymentTimeout" targetRef="EndEvent_PaymentTimeout"/>
+
+    <!-- FIX: dùng paymentCode = "00" thay vì paymentSuccess = true -->
+    <bpmn:sequenceFlow id="Flow_PaymentSuccess" name="Success" sourceRef="Gateway_PaymentResult" targetRef="Task_CreateShipment">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=paymentCode = &quot;00&quot;</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_PaymentFailed" name="Declined" sourceRef="Gateway_PaymentResult" targetRef="Task_NotifyPaymentFailed"/>
+
+    <bpmn:sequenceFlow id="Flow_NotifyFailed_To_EndFailed" sourceRef="Task_NotifyPaymentFailed" targetRef="EndEvent_PaymentFailed"/>
+    <bpmn:sequenceFlow id="Flow_Shipment_To_Notify" sourceRef="Task_CreateShipment" targetRef="Task_NotifyOrderConfirmed"/>
+    <bpmn:sequenceFlow id="Flow_Notify_To_Completed" sourceRef="Task_NotifyOrderConfirmed" targetRef="EndEvent_OrderCompleted"/>
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_OrderPurchaseV3">
+    <bpmndi:BPMNPlane id="BPMNPlane_OrderPurchaseV3" bpmnElement="order-purchase-v3">
+
+      <bpmndi:BPMNShape id="StartEvent_OrderStarted_di" bpmnElement="StartEvent_OrderStarted">
+        <dc:Bounds x="100" y="202" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_CheckFraud_di" bpmnElement="Task_CheckFraud">
+        <dc:Bounds x="180" y="180" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_FraudPassed_di" bpmnElement="Gateway_FraudPassed" isMarkerVisible="true">
+        <dc:Bounds x="330" y="195" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ReserveStock_di" bpmnElement="Task_ReserveStock">
+        <dc:Bounds x="440" y="180" width="110" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Boundary_StockError_di" bpmnElement="Boundary_StockError">
+        <dc:Bounds x="502" y="242" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_CreatePaymentLink_di" bpmnElement="Task_CreatePaymentLink">
+        <dc:Bounds x="600" y="180" width="110" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_SendPaymentLink_di" bpmnElement="Task_SendPaymentLink">
+        <dc:Bounds x="770" y="180" width="110" height="80"/>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Gateway_WaitOrTimeout_di" bpmnElement="Gateway_WaitOrTimeout">
+        <dc:Bounds x="920" y="195" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="WaitPaymentCallback_di" bpmnElement="WaitPaymentCallback">
+        <dc:Bounds x="1010" y="202" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="WaitPaymentTimeout_di" bpmnElement="WaitPaymentTimeout">
+        <dc:Bounds x="927" y="285" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_PaymentTimeout_di" bpmnElement="EndEvent_PaymentTimeout">
+        <dc:Bounds x="927" y="380" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_PaymentResult_di" bpmnElement="Gateway_PaymentResult" isMarkerVisible="true">
+        <dc:Bounds x="1090" y="195" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_CreateShipment_di" bpmnElement="Task_CreateShipment">
+        <dc:Bounds x="1200" y="180" width="110" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_NotifyOrderConfirmed_di" bpmnElement="Task_NotifyOrderConfirmed">
+        <dc:Bounds x="1370" y="180" width="110" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_OrderCompleted_di" bpmnElement="EndEvent_OrderCompleted">
+        <dc:Bounds x="1540" y="202" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_OrderRejected_di" bpmnElement="EndEvent_OrderRejected">
+        <dc:Bounds x="337" y="360" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_OrderCancelled_di" bpmnElement="EndEvent_OrderCancelled">
+        <dc:Bounds x="502" y="380" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_NotifyPaymentFailed_di" bpmnElement="Task_NotifyPaymentFailed">
+        <dc:Bounds x="1050" y="360" width="130" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_PaymentFailed_di" bpmnElement="EndEvent_PaymentFailed">
+        <dc:Bounds x="1370" y="382" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNEdge id="Flow_Start_To_Fraud_di" bpmnElement="Flow_Start_To_Fraud">
+        <di:waypoint x="136" y="220"/><di:waypoint x="180" y="220"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Fraud_To_Gateway_di" bpmnElement="Flow_Fraud_To_Gateway">
+        <di:waypoint x="280" y="220"/><di:waypoint x="330" y="220"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_FraudPass_di" bpmnElement="Flow_FraudPass">
+        <di:waypoint x="380" y="220"/><di:waypoint x="440" y="220"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_FraudFail_di" bpmnElement="Flow_FraudFail">
+        <di:waypoint x="355" y="245"/><di:waypoint x="355" y="360"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Stock_To_PaymentCreate_di" bpmnElement="Flow_Stock_To_PaymentCreate">
+        <di:waypoint x="550" y="220"/><di:waypoint x="600" y="220"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_StockError_To_Cancelled_di" bpmnElement="Flow_StockError_To_Cancelled">
+        <di:waypoint x="520" y="278"/><di:waypoint x="520" y="380"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_PaymentCreate_To_SendLink_di" bpmnElement="Flow_PaymentCreate_To_SendLink">
+        <di:waypoint x="710" y="220"/><di:waypoint x="770" y="220"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_SendLink_To_Wait_di" bpmnElement="Flow_SendLink_To_Wait">
+        <di:waypoint x="880" y="220"/><di:waypoint x="920" y="220"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_To_Message_di" bpmnElement="Flow_To_Message">
+        <di:waypoint x="970" y="220"/><di:waypoint x="1010" y="220"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_To_Timeout_di" bpmnElement="Flow_To_Timeout">
+        <di:waypoint x="945" y="245"/><di:waypoint x="945" y="285"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Wait_To_Gateway_di" bpmnElement="Flow_Wait_To_Gateway">
+        <di:waypoint x="1046" y="220"/><di:waypoint x="1090" y="220"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Timeout_To_End_di" bpmnElement="Flow_Timeout_To_End">
+        <di:waypoint x="945" y="321"/><di:waypoint x="945" y="380"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_PaymentSuccess_di" bpmnElement="Flow_PaymentSuccess">
+        <di:waypoint x="1140" y="220"/><di:waypoint x="1200" y="220"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_PaymentFailed_di" bpmnElement="Flow_PaymentFailed">
+        <di:waypoint x="1115" y="245"/><di:waypoint x="1115" y="360"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_NotifyFailed_To_EndFailed_di" bpmnElement="Flow_NotifyFailed_To_EndFailed">
+        <di:waypoint x="1180" y="400"/><di:waypoint x="1370" y="400"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Shipment_To_Notify_di" bpmnElement="Flow_Shipment_To_Notify">
+        <di:waypoint x="1310" y="220"/><di:waypoint x="1370" y="220"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Notify_To_Completed_di" bpmnElement="Flow_Notify_To_Completed">
+        <di:waypoint x="1480" y="220"/><di:waypoint x="1540" y="220"/>
+      </bpmndi:BPMNEdge>
+
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

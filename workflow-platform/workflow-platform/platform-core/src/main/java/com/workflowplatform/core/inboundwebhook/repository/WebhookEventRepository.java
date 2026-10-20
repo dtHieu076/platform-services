@@ -18,7 +18,14 @@ public interface WebhookEventRepository
   Optional<WebhookEventEntity> findByIdAndEndpointIdAndEnvironmentId(
       UUID id, UUID endpointId, UUID environmentId);
 
-  boolean existsByEndpointIdAndDedupKey(UUID endpointId, String dedupKey);
+  @Query(
+      "SELECT COUNT(e) > 0 FROM WebhookEventEntity e "
+          + "WHERE e.endpointId = :endpointId AND e.dedupKey = :dedupKey "
+          + "AND e.status = :status")
+  boolean existsByEndpointIdAndDedupKeyAndStatus(
+      @Param("endpointId") UUID endpointId,
+      @Param("dedupKey") String dedupKey,
+      @Param("status") String status);
 
   Page<WebhookEventEntity> findByEndpointIdOrderByReceivedAtDesc(
       UUID endpointId, Pageable pageable);

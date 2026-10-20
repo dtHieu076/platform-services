@@ -1,6 +1,7 @@
 package com.workflowplatform.core.processdefinition.policy;
 
 import com.workflowplatform.core.processdefinition.dto.request.DeployProcessDefinitionRequest;
+import com.workflowplatform.core.processdefinition.integration.BpmnParserPort;
 import com.workflowplatform.core.shared.error.BusinessException;
 import com.workflowplatform.core.shared.error.ErrorCode;
 import java.util.HashSet;
@@ -8,6 +9,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -82,6 +84,58 @@ public class ProcessDeploymentPolicy {
       throw BusinessException.of(
           ErrorCode.VALIDATION_ERROR,
           TOPIC_MISMATCH_PREFIX + " Missing=" + missingTopics + ", unexpected=" + unexpectedTopics);
+    }
+  }
+
+  /**
+   * Assignment webhook phải cover CHÍNH XÁC tập message event được parse từ BPMN: - Không được
+   * thiếu (message sẽ treo vĩnh viễn) - Không được thừa (element không tồn tại) - Không được trùng
+   * elementId
+   */
+  public void validateWebhookAssignments(
+      List<BpmnParserPort.ParsedMessageEvent> parsedEvents,
+      List<DeployProcessDefinitionRequest.WebhookAssignment> assignments) {
+
+    List<BpmnParserPort.ParsedMessageEvent> safeEvents =
+        parsedEvents == null ? List.of() : parsedEvents;
+    List<DeployProcessDefinitionRequest.WebhookAssignment> safeAssignments =
+        assignments == null ? List.of() : assignments;
+
+    Set<String> expectedElementIds =
+        safeEvents.stream()
+            .map(BpmnParserPort.ParsedMessageEvent::elementId)
+            .collect(Collectors.toSet());
+
+    Set<String> assignedElementIds = new HashSet<>();
+    for (var a : safeAssignments) {
+      if (a == null) {
+        throw BusinessException.of(
+            ErrorCode.VALIDATION_ERROR, "Webhook assignment must not be null");
+      }
+      String elementId = a.elementId() == null ? "" : a.elementId().trim();
+      if (elementId.isEmpty()) {
+        throw BusinessException.of(
+            ErrorCode.VALIDATION_ERROR, "Webhook assignment elementId is required");
+      }
+      if (!assignedElementIds.add(elementId)) {
+        throw BusinessException.of(
+            ErrorCode.VALIDATION_ERROR, "Duplicate webhook assignment for element: " + elementId);
+      }
+    }
+
+    if (!assignedElementIds.equals(expectedElementIds)) {
+      Set<String> missing = new HashSet<>(expectedElementIds);
+      missing.removeAll(assignedElementIds);
+
+      Set<String> unexpected = new HashSet<>(assignedElementIds);
+      unexpected.removeAll(expectedElementIds);
+
+      throw BusinessException.of(
+          ErrorCode.VALIDATION_ERROR,
+          "Webhook assignments do not cover all message events. Missing="
+              + missing
+              + ", unexpected="
+              + unexpected);
     }
   }
 }

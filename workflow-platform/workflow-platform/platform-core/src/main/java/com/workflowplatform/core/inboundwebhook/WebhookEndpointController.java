@@ -5,7 +5,6 @@ import com.workflowplatform.core.inboundwebhook.dto.request.ListWebhookEndpoints
 import com.workflowplatform.core.inboundwebhook.dto.request.ListWebhookEventsRequest;
 import com.workflowplatform.core.inboundwebhook.dto.request.RotateWebhookSecretRequest;
 import com.workflowplatform.core.inboundwebhook.dto.request.UpdateWebhookEndpointRequest;
-import com.workflowplatform.core.inboundwebhook.dto.response.WebhookEndpointCreatedResponse;
 import com.workflowplatform.core.inboundwebhook.dto.response.WebhookEndpointPageResponse;
 import com.workflowplatform.core.inboundwebhook.dto.response.WebhookEndpointResponse;
 import com.workflowplatform.core.inboundwebhook.dto.response.WebhookEventDetailResponse;
@@ -52,14 +51,14 @@ public class WebhookEndpointController {
   // ============================================================
 
   @PostMapping
-  public ResponseEntity<ApiResponse<WebhookEndpointCreatedResponse>> create(
+  public ResponseEntity<ApiResponse<WebhookEndpointResponse>> create(
       @RequestHeader("X-Environment") String environment,
       @Valid @RequestBody CreateWebhookEndpointRequest request) {
 
     ActorPrincipal actor = requirePlatformAdmin();
     UUID environmentId = environmentResolver.resolve(environment);
 
-    WebhookEndpointCreatedResponse view = commandService.create(environmentId, request, actor.id());
+    WebhookEndpointResponse view = commandService.create(environmentId, request, actor.id());
 
     return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(view));
   }
@@ -126,20 +125,16 @@ public class WebhookEndpointController {
   // ============================================================
 
   @PostMapping("/{id}/rotate-secret")
-  public ResponseEntity<ApiResponse<WebhookEndpointCreatedResponse>> rotateSecret(
+  public ResponseEntity<ApiResponse<WebhookEndpointResponse>> rotateSecret(
       @RequestHeader("X-Environment") String environment,
       @PathVariable UUID id,
-      @RequestBody(required = false) RotateWebhookSecretRequest request) {
+      @Valid @RequestBody RotateWebhookSecretRequest request) {
 
     ActorPrincipal actor = requirePlatformAdmin();
     UUID environmentId = environmentResolver.resolve(environment);
 
-    RotateWebhookSecretRequest safeRequest =
-        request == null ? new RotateWebhookSecretRequest(null) : request;
-
     return ResponseEntity.ok(
-        ApiResponse.success(
-            commandService.rotateSecret(environmentId, id, safeRequest, actor.id())));
+        ApiResponse.success(commandService.rotateSecret(environmentId, id, request, actor.id())));
   }
 
   // ============================================================

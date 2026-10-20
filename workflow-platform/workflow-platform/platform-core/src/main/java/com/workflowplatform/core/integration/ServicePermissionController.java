@@ -54,7 +54,7 @@ public class ServicePermissionController {
   }
 
   @PutMapping("/processes")
-  public ResponseEntity<List<ServiceProcessPermissionResponse>> replaceProcess(
+  public ResponseEntity<ApiResponse<List<ServiceProcessPermissionResponse>>> replaceProcess(
       @RequestHeader("X-Environment") String environment,
       @PathVariable UUID serviceId,
       @RequestBody ReplaceServiceProcessPermissionsRequest request) {
@@ -62,8 +62,10 @@ public class ServicePermissionController {
     UUID environmentId = environmentResolver.resolve(environment);
     UUID actorId = requirePlatformAdmin();
 
-    return ResponseEntity.ok(
-        permissionService.replaceProcessPermissions(environmentId, serviceId, request, actorId));
+    List<ServiceProcessPermissionResponse> result =
+        permissionService.replaceProcessPermissions(environmentId, serviceId, request, actorId);
+
+    return ResponseEntity.ok(ApiResponse.success(result));
   }
 
   // ============================================================
@@ -79,7 +81,7 @@ public class ServicePermissionController {
   }
 
   @PutMapping("/topics")
-  public ResponseEntity<List<ServiceTopicPermissionResponse>> replaceTopic(
+  public ResponseEntity<ApiResponse<List<ServiceTopicPermissionResponse>>> replaceTopic(
       @RequestHeader("X-Environment") String environment,
       @PathVariable UUID serviceId,
       @RequestBody ReplaceServiceTopicPermissionsRequest request) {
@@ -87,8 +89,10 @@ public class ServicePermissionController {
     UUID environmentId = environmentResolver.resolve(environment);
     UUID actorId = requirePlatformAdmin();
 
-    return ResponseEntity.ok(
-        permissionService.replaceTopicPermissions(environmentId, serviceId, request, actorId));
+    List<ServiceTopicPermissionResponse> result =
+        permissionService.replaceTopicPermissions(environmentId, serviceId, request, actorId);
+
+    return ResponseEntity.ok(ApiResponse.success(result));
   }
 
   @PostMapping("/topics")

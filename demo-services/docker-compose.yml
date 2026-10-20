@@ -1,33 +1,22 @@
 services:
 
   payment-service:
-    build:
-      context: .
-      dockerfile: payment-service-demo/Dockerfile
-      args:
-        SERVICE_DIR: payment-service-demo
-      extra_hosts:
-        - "host.docker.internal:host-gateway"
-    image: demo/payment-service:1.0.0
+    image: dthieudocker/payment-service:2.0.0
     container_name: payment-service
     ports:
       - "8081:8081"
     environment:
       SERVER_PORT: 8081
       WORKFLOW_PLATFORM_URL: http://host.docker.internal:8080
+      PAYOS_CLIENT_ID: "9ac160d0-0dc6-4e12-8c42-588c7aeb0fda"
+      PAYOS_API_KEY: "a32f207e-e277-4af0-bbec-0693928aa29a"
+      PAYOS_CHECKSUM_KEY: "f153db8adfb814f0799faefbf0decde44fb492f188521b5516c2f19d75e26f7d"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
 
   fraud-service:
-    build:
-      context: .
-      dockerfile: fraud-service-demo/Dockerfile
-      args:
-        SERVICE_DIR: fraud-service-demo
-      extra_hosts:
-        - "host.docker.internal:host-gateway"
-    image: demo/fraud-service:1.0.0
+    image: dthieudocker/fraud-service:2.0.0
     container_name: fraud-service
     ports:
       - "8082:8082"
@@ -39,14 +28,7 @@ services:
     restart: unless-stopped
 
   inventory-service:
-    build:
-      context: .
-      dockerfile: inventory-service-demo/Dockerfile
-      args:
-        SERVICE_DIR: inventory-service-demo
-      extra_hosts:
-        - "host.docker.internal:host-gateway"
-    image: demo/inventory-service:1.0.0
+    image: dthieudocker/inventory-service:2.0.0
     container_name: inventory-service
     ports:
       - "8083:8083"
@@ -58,14 +40,7 @@ services:
     restart: unless-stopped
 
   shipping-service:
-    build:
-      context: .
-      dockerfile: shipping-service-demo/Dockerfile
-      args:
-        SERVICE_DIR: shipping-service-demo
-      extra_hosts:
-        - "host.docker.internal:host-gateway"
-    image: demo/shipping-service:1.0.0
+    image: dthieudocker/shipping-service:2.0.0
     container_name: shipping-service
     ports:
       - "8084:8084"
@@ -77,14 +52,7 @@ services:
     restart: unless-stopped
 
   notification-service:
-    build:
-      context: .
-      dockerfile: notification-service-demo/Dockerfile
-      args:
-        SERVICE_DIR: notification-service-demo
-      extra_hosts:
-        - "host.docker.internal:host-gateway"
-    image: demo/notification-service:1.0.0
+    image: dthieudocker/notification-service:2.0.0
     container_name: notification-service
     ports:
       - "8085:8085"

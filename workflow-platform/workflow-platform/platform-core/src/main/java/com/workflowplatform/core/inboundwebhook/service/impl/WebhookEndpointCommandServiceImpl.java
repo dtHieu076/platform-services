@@ -5,13 +5,11 @@ import com.workflowplatform.core.auditlog.service.AuditLogWriter;
 import com.workflowplatform.core.inboundwebhook.dto.request.CreateWebhookEndpointRequest;
 import com.workflowplatform.core.inboundwebhook.dto.request.RotateWebhookSecretRequest;
 import com.workflowplatform.core.inboundwebhook.dto.request.UpdateWebhookEndpointRequest;
-import com.workflowplatform.core.inboundwebhook.dto.response.WebhookEndpointCreatedResponse;
 import com.workflowplatform.core.inboundwebhook.dto.response.WebhookEndpointResponse;
 import com.workflowplatform.core.inboundwebhook.dto.response.WebhookTestResultResponse;
 import com.workflowplatform.core.inboundwebhook.entity.WebhookEndpointEntity;
 import com.workflowplatform.core.inboundwebhook.entity.enums.SignatureAlgorithm;
 import com.workflowplatform.core.inboundwebhook.entity.enums.WebhookActionType;
-import com.workflowplatform.core.inboundwebhook.entity.enums.WebhookProvider;
 import com.workflowplatform.core.inboundwebhook.integration.adapter.SignatureVerifierRegistry;
 import com.workflowplatform.core.inboundwebhook.integration.port.SignatureVerifierPort;
 import com.workflowplatform.core.inboundwebhook.mapper.WebhookEndpointMapper;
@@ -20,6 +18,7 @@ import com.workflowplatform.core.inboundwebhook.policy.WebhookEndpointUpdatePoli
 import com.workflowplatform.core.inboundwebhook.policy.WebhookPayloadMappingPolicy;
 import com.workflowplatform.core.inboundwebhook.repository.WebhookEndpointRepository;
 import com.workflowplatform.core.inboundwebhook.service.WebhookEndpointCommandService;
+import com.workflowplatform.core.inboundwebhook.service.WebhookPublicUrlResolver;
 import com.workflowplatform.core.inboundwebhook.util.PathSecretGenerator;
 import com.workflowplatform.core.platform.security.crypto.AesGcmCipher;
 import com.workflowplatform.core.shared.error.BusinessException;
@@ -32,7 +31,6 @@ import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -56,30 +54,30 @@ public class WebhookEndpointCommandServiceImpl implements WebhookEndpointCommand
   private final WebhookEndpointUpdatePolicy updatePolicy;
   private final WebhookPayloadMappingPolicy mappingPolicy;
 
-  @Value("${platform.inbound-webhook.public-base-url:http://localhost:8080}")
-  private String publicBaseUrl;
+  private final WebhookPublicUrlResolver publicUrlResolver;
 
   // ============================================================
   // CREATE
   // ============================================================
 
   @Override
-  public WebhookEndpointCreatedResponse create(
+  public WebhookEndpointResponse create(
       UUID environmentId, CreateWebhookEndpointRequest request, UUID actorId) {
 
     creationPolicy.validateUniqueName(
         repo.existsByEnvironmentIdAndNameAndDeletedAtIsNull(environmentId, request.name()));
-
     mappingPolicy.validate(request.payloadMapping());
 
-    WebhookProvider provider = WebhookProvider.from(request.provider());
+    SignatureVerifierPort verifier = verifierRegistry.resolve(request.provider());
+    String canonicalProvider = verifier.provider();
     WebhookActionType actionType = WebhookActionType.from(request.actionType());
 
     String pathSecret = pathSecretGenerator.generate();
-    String checksumKeyPlain =
-        pathSecretGenerator.generate() + pathSecretGenerator.generate(); // 64 chars
+
+    String checksumKeyPlain = request.checksumKey().trim();
     String checksumKeyEncrypted = cipher.encrypt(checksumKeyPlain);
-    String checksumKeyPrefix = checksumKeyPlain.substring(0, 8);
+    String checksumKeyPrefix =
+        checksumKeyPlain.substring(0, Math.min(8, checksumKeyPlain.length()));
 
     Instant now = clock.now();
 
@@ -88,11 +86,11 @@ public class WebhookEndpointCommandServiceImpl implements WebhookEndpointCommand
             environmentId,
             request.name(),
             request.description(),
-            provider,
+            canonicalProvider,
             pathSecret,
             checksumKeyEncrypted,
             checksumKeyPrefix,
-            defaultSignatureHeader(provider),
+            defaultSignatureHeader(canonicalProvider),
             SignatureAlgorithm.HMAC_SHA256,
             actionType,
             request.targetProcessKey(),
@@ -119,12 +117,13 @@ public class WebhookEndpointCommandServiceImpl implements WebhookEndpointCommand
             Map.of(
                 "provider", saved.getProvider(),
                 "actionType", saved.getActionType(),
-                "enabled", saved.isEnabled()),
+                "enabled", saved.isEnabled(),
+                "checksumKeyPrefix", saved.getChecksumKeyPrefix()),
             null,
             null,
             null));
 
-    return WebhookEndpointMapper.toCreatedResponse(saved, publicBaseUrl, checksumKeyPlain);
+    return WebhookEndpointMapper.toResponse(saved, publicUrlResolver.resolve());
   }
 
   // ============================================================
@@ -137,15 +136,21 @@ public class WebhookEndpointCommandServiceImpl implements WebhookEndpointCommand
 
     WebhookEndpointEntity entity = loadOrThrow(environmentId, endpointId);
     updatePolicy.validateNotDeleted(entity);
-
     updatePolicy.validateUniqueName(
         repo.existsByEnvironmentIdAndNameAndDeletedAtIsNullAndIdNot(
             environmentId, request.name(), endpointId));
-
     mappingPolicy.validate(request.payloadMapping());
 
     WebhookActionType actionType = WebhookActionType.from(request.actionType());
     Map<String, Object> before = snapshot(entity);
+
+    String newChecksumKeyEncrypted = null;
+    String newChecksumKeyPrefix = null;
+    if (request.checksumKey() != null && !request.checksumKey().isBlank()) {
+      String plain = request.checksumKey().trim();
+      newChecksumKeyEncrypted = cipher.encrypt(plain);
+      newChecksumKeyPrefix = plain.substring(0, Math.min(8, plain.length()));
+    }
 
     entity.update(
         request.name(),
@@ -158,6 +163,8 @@ public class WebhookEndpointCommandServiceImpl implements WebhookEndpointCommand
         request.ipAllowlist(),
         request.rateLimitPerMin(),
         request.ownerTeamId(),
+        newChecksumKeyEncrypted,
+        newChecksumKeyPrefix,
         clock.now());
 
     WebhookEndpointEntity saved = repo.save(entity);
@@ -176,7 +183,7 @@ public class WebhookEndpointCommandServiceImpl implements WebhookEndpointCommand
             null,
             null));
 
-    return WebhookEndpointMapper.toResponse(saved);
+    return WebhookEndpointMapper.toResponse(saved, publicUrlResolver.resolve());
   }
 
   // ============================================================
@@ -184,14 +191,14 @@ public class WebhookEndpointCommandServiceImpl implements WebhookEndpointCommand
   // ============================================================
 
   @Override
-  public WebhookEndpointCreatedResponse rotateSecret(
+  public WebhookEndpointResponse rotateSecret(
       UUID environmentId, UUID endpointId, RotateWebhookSecretRequest request, UUID actorId) {
 
     WebhookEndpointEntity entity = loadOrThrow(environmentId, endpointId);
 
-    String newPlain = pathSecretGenerator.generate() + pathSecretGenerator.generate();
+    String newPlain = request.newChecksumKey().trim();
     String newEncrypted = cipher.encrypt(newPlain);
-    String newPrefix = newPlain.substring(0, 8);
+    String newPrefix = newPlain.substring(0, Math.min(8, newPlain.length()));
 
     entity.rotateChecksumKey(newEncrypted, newPrefix, clock.now());
     WebhookEndpointEntity saved = repo.save(entity);
@@ -210,7 +217,7 @@ public class WebhookEndpointCommandServiceImpl implements WebhookEndpointCommand
             null,
             null));
 
-    return WebhookEndpointMapper.toCreatedResponse(saved, publicBaseUrl, newPlain);
+    return WebhookEndpointMapper.toResponse(saved, publicUrlResolver.resolve());
   }
 
   // ============================================================
@@ -317,11 +324,12 @@ public class WebhookEndpointCommandServiceImpl implements WebhookEndpointCommand
                     "Webhook endpoint not found: " + endpointId));
   }
 
-  private static String defaultSignatureHeader(WebhookProvider provider) {
-    return switch (provider) {
-      case PAYOS -> "x-payos-signature";
-      case STRIPE -> "stripe-signature";
-      case GENERIC -> "x-webhook-signature";
+  private static String defaultSignatureHeader(String provider) {
+    if (provider == null) return "x-webhook-signature";
+    return switch (provider.toLowerCase()) {
+      case "payos" -> "x-payos-signature";
+      case "stripe" -> "stripe-signature";
+      default -> "x-webhook-signature";
     };
   }
 
@@ -340,10 +348,12 @@ public class WebhookEndpointCommandServiceImpl implements WebhookEndpointCommand
   }
 
   private static String buildSamplePayload(WebhookEndpointEntity entity) {
-    return switch (entity.providerEnum()) {
-      case PAYOS -> "{\"code\":\"00\",\"data\":{\"orderCode\":12345,\"amount\":500000}}";
-      case STRIPE -> "{\"id\":\"evt_test\",\"type\":\"payment_intent.succeeded\"}";
-      case GENERIC -> "{\"event\":\"test\",\"data\":{}}";
+    String provider = entity.getProvider();
+    String key = provider == null ? "" : provider.toLowerCase();
+    return switch (key) {
+      case "payos" -> "{\"code\":\"00\",\"data\":{\"orderCode\":12345,\"amount\":500000}}";
+      case "stripe" -> "{\"id\":\"evt_test\",\"type\":\"payment_intent.succeeded\"}";
+      default -> "{\"event\":\"test\",\"data\":{}}";
     };
   }
 }

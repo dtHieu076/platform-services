@@ -11,6 +11,7 @@ export interface WebhookEndpointResponse {
   readonly description: string | null;
   readonly provider: WebhookProvider;
   readonly pathSecret: string;
+  readonly publicUrl: string;
   readonly checksumKeyPrefix: string;
   readonly signatureHeader: string;
   readonly signatureAlgorithm: string;

@@ -144,6 +144,15 @@ public class WebhookInboundServiceImpl implements WebhookInboundService {
           null);
     }
 
+    String dedupKey = computeDedupKey(request.rawBody(), null);
+    if (dedupKey != null
+        && events.existsByEndpointIdAndDedupKeyAndStatus(
+            endpoint.getId(), dedupKey, WebhookEventStatus.PROCESSED.dbValue())) {
+      log.info(
+          "webhook_event_dedup_detected endpointId={} dedupKey={}", endpoint.getId(), dedupKey);
+      return InboundWebhookResult.ok(WebhookEventStatus.DUPLICATED);
+    }
+
     // 6. Verify signature
     String signatureHeader = endpoint.getSignatureHeader();
     String signatureValue =
@@ -172,22 +181,6 @@ public class WebhookInboundServiceImpl implements WebhookInboundService {
           401,
           signatureValue,
           "Invalid signature",
-          Map.of(),
-          null);
-    }
-
-    // 7. Dedup
-    String dedupKey = computeDedupKey(request.rawBody(), signatureValue);
-    if (dedupKey != null && events.existsByEndpointIdAndDedupKey(endpoint.getId(), dedupKey)) {
-      return persistAndRespond(
-          endpoint,
-          request,
-          receivedAt,
-          startNanos,
-          WebhookEventStatus.DUPLICATED,
-          200,
-          signatureValue,
-          null,
           Map.of(),
           null);
     }
@@ -308,6 +301,10 @@ public class WebhookInboundServiceImpl implements WebhookInboundService {
         (int) Math.min(Integer.MAX_VALUE, (System.nanoTime() - startNanos) / 1_000_000L);
     Instant now = clock.now();
 
+    // Dedup key vẫn được lưu cho mọi status (audit trail), nhưng:
+    //  - Chỉ PROCESSED mới tham gia unique index uq_we_endpoint_dedup_processed.
+    //  - Các status khác (rejected_signature, processing_failed, ...) được phép
+    //    trùng dedup_key → retry với cùng body có thể chạy lại bình thường.
     String dedupKey = computeDedupKey(request.rawBody(), signatureValue);
 
     WebhookEventEntity event =
@@ -318,7 +315,7 @@ public class WebhookInboundServiceImpl implements WebhookInboundService {
             request.sourceIp(),
             request.userAgent(),
             sanitizeHeaders(request.headers()),
-            truncate(request.rawBody(), 512 * 1024), // cap at 512KB trong DB
+            truncate(request.rawBody(), 512 * 1024),
             request.rawBody() == null ? 0 : request.rawBody().length(),
             signatureValue,
             dedupKey,
@@ -327,7 +324,6 @@ public class WebhookInboundServiceImpl implements WebhookInboundService {
     switch (status) {
       case PROCESSED ->
           event.markProcessed(mappedVariables, triggeredInstanceId, httpStatus, durationMs, now);
-      case DUPLICATED -> event.markDuplicated(httpStatus, durationMs);
       case REJECTED_SIGNATURE -> event.markRejectedSignature(httpStatus, durationMs);
       case REJECTED_IP -> event.markRejectedIp(httpStatus, durationMs);
       case REJECTED_RATE_LIMIT -> event.markRejectedRateLimit(httpStatus, durationMs);
@@ -340,8 +336,13 @@ public class WebhookInboundServiceImpl implements WebhookInboundService {
     try {
       events.save(event);
     } catch (DataIntegrityViolationException e) {
-      // Race condition trên unique (endpoint_id, dedup_key)
-      log.info("webhook_event_dedup_race endpointId={} dedupKey={}", endpoint.getId(), dedupKey);
+      // Race condition trên unique (endpoint_id, dedup_key) KHI status = PROCESSED.
+      // Rejected status không nằm trong unique index nên không bị exception.
+      log.info(
+          "webhook_event_dedup_race endpointId={} dedupKey={} status={}",
+          endpoint.getId(),
+          dedupKey,
+          status);
       return InboundWebhookResult.ok(WebhookEventStatus.DUPLICATED);
     }
 

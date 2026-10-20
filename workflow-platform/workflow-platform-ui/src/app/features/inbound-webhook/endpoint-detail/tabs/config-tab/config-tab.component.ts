@@ -5,6 +5,8 @@ import { Store } from '@ngrx/store';
 import { DateRelativePipe } from '../../../../../share/pipes/date-relative.pipe';
 import { WebhookEndpointResponse } from '../../../models';
 import { EndpointDetailState } from '../../types/endpoint-detail.state';
+import { findPreset } from '../../../share/provider-presets';
+import { ProviderBadgeComponent } from '../../../share/provider-badge.component';
 
 interface MappingRow {
   readonly variable: string;
@@ -14,7 +16,7 @@ interface MappingRow {
 @Component({
   selector: 'app-config-tab',
   standalone: true,
-  imports: [CommonModule, DateRelativePipe],
+  imports: [CommonModule, DateRelativePipe, ProviderBadgeComponent],
   templateUrl: './config-tab.component.html',
   styleUrl: './config-tab.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -25,7 +27,7 @@ export class ConfigTabComponent {
   readonly endpoint = input.required<WebhookEndpointResponse>();
   readonly rotateKey = output<void>();
 
-  protected readonly endpointUrl = computed(() => this.buildPublicUrl(this.endpoint()));
+  protected readonly endpointUrl = computed(() => this.endpoint().publicUrl);
 
   protected readonly mappingRows = computed<MappingRow[]>(() => {
     const map = this.endpoint().payloadMapping ?? {};
@@ -44,6 +46,20 @@ export class ConfigTabComponent {
       default:
         return '—';
     }
+  });
+
+  protected readonly schemeDescription = computed(() => {
+    const ep = this.endpoint();
+    return findPreset(ep.provider)?.schemeDescription ?? 'HMAC-SHA256 (custom)';
+  });
+
+  protected readonly correlationKeyHint = computed<string | null>(() => {
+    const ep = this.endpoint();
+    if (ep.actionType !== 'correlate_message') return null;
+    const map = ep.payloadMapping ?? {};
+    if (map['correlationKey']) return `=correlationKey (${map['correlationKey']})`;
+    if (map['businessKey']) return `=businessKey (${map['businessKey']})`;
+    return '⚠ Chưa map biến correlationKey / businessKey — webhook sẽ fail khi trigger';
   });
 
   private readonly statsState = this.store.selectSignal((s) => s.endpointDetail?.stats);

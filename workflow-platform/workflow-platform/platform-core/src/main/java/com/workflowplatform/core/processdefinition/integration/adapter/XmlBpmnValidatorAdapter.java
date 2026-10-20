@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
+import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 
 @Component
@@ -96,6 +97,7 @@ public class XmlBpmnValidatorAdapter implements BpmnValidatorPort {
       }
 
       // 4. FEEL Expressions trong Condition Expression (US-009 Scenario 3)
+      //    FEEL dùng '=' cho phép so sánh bằng — KHÔNG phải '=='.
       NodeList conditionExpressions = doc.getElementsByTagNameNS("*", "conditionExpression");
       for (int i = 0; i < conditionExpressions.getLength(); i++) {
         Element cond = (Element) conditionExpressions.item(i);
@@ -108,18 +110,40 @@ public class XmlBpmnValidatorAdapter implements BpmnValidatorPort {
                     + "dấu '=': '"
                     + expr
                     + "'");
-          } else if (trimmed.contains(" = ")
-              && !trimmed.contains(" == ")
-              && !trimmed.contains(" >= ")
-              && !trimmed.contains(" <= ")
-              && !trimmed.contains(" != ")) {
-            warnings.add(
-                "Phát hiện biểu thức so sánh có thể sai cú pháp FEEL: "
-                    + "dùng '==' thay vì '=' tại: '"
-                    + expr
-                    + "'");
           }
         }
+      }
+
+      // 5. Message catch events (intermediateCatchEvent / boundaryEvent) phải
+      //    có đúng 1 zeebe:subscription bên trong <bpmn:message> được tham chiếu.
+      //    Start event KHÔNG cần — chỉ correlate instance mới.
+      NodeList messageDefs = doc.getElementsByTagNameNS("*", "messageEventDefinition");
+      for (int i = 0; i < messageDefs.getLength(); i++) {
+        Element def = (Element) messageDefs.item(i);
+        Node parentNode = def.getParentNode();
+        if (!(parentNode instanceof Element owner)) {
+          continue;
+        }
+        String ownerType = owner.getLocalName();
+        if (!"intermediateCatchEvent".equals(ownerType) && !"boundaryEvent".equals(ownerType)) {
+          continue;
+        }
+        String ref = def.getAttribute("messageRef");
+        if (ref == null || ref.isBlank()) {
+          continue;
+        }
+        validateMessageSubscription(doc, ref, owner.getAttribute("id"), errors);
+      }
+
+      // 6. receiveTask: messageRef là attribute trực tiếp trên thẻ <receiveTask>.
+      NodeList receiveTasks = doc.getElementsByTagNameNS("*", "receiveTask");
+      for (int i = 0; i < receiveTasks.getLength(); i++) {
+        Element task = (Element) receiveTasks.item(i);
+        String ref = task.getAttribute("messageRef");
+        if (ref == null || ref.isBlank()) {
+          continue;
+        }
+        validateMessageSubscription(doc, ref, task.getAttribute("id"), errors);
       }
 
     } catch (Exception ex) {
@@ -131,6 +155,7 @@ public class XmlBpmnValidatorAdapter implements BpmnValidatorPort {
     }
 
     BpmnParserPort.ParsedBpmn parsedBpmn = parser.parse(bpmnContent);
+
     List<ValidateBpmnResponse.BpmnServiceTaskResponse> serviceTasks =
         parsedBpmn.serviceTasks().stream()
             .map(
@@ -139,6 +164,75 @@ public class XmlBpmnValidatorAdapter implements BpmnValidatorPort {
                         t.elementId(), t.elementName(), t.topicName()))
             .toList();
 
-    return ValidateBpmnResponse.success(processId, warnings, serviceTasks);
+    List<ValidateBpmnResponse.BpmnMessageEventResponse> messageEvents =
+        parsedBpmn.messageEvents().stream()
+            .map(
+                e ->
+                    new ValidateBpmnResponse.BpmnMessageEventResponse(
+                        e.elementId(),
+                        e.elementName(),
+                        e.messageName(),
+                        e.correlationKeyExpr(),
+                        e.elementType()))
+            .toList();
+
+    return ValidateBpmnResponse.success(processId, warnings, serviceTasks, messageEvents);
+  }
+
+  /**
+   * Validate message subscription theo yêu cầu deploy của Zeebe.
+   *
+   * <p>Zeebe báo lỗi <em>"Must have exactly one zeebe:subscription extension element"</em> khi
+   * message tham chiếu bởi catch/boundary/receive không có đúng 1 subscription. Subscription phải
+   * nằm trong {@code <bpmn:message>}, không phải trong event.
+   */
+  private void validateMessageSubscription(
+      Document document, String messageRef, String ownerId, List<String> errors) {
+
+    NodeList messages = document.getElementsByTagNameNS("*", "message");
+    Element target = null;
+    for (int i = 0; i < messages.getLength(); i++) {
+      Element msg = (Element) messages.item(i);
+      if (messageRef.equals(msg.getAttribute("id"))) {
+        target = msg;
+        break;
+      }
+    }
+
+    if (target == null) {
+      errors.add(
+          "Message '"
+              + messageRef
+              + "' (referenced by '"
+              + ownerId
+              + "') không tồn tại trong BPMN");
+      return;
+    }
+
+    // Đếm zeebe:subscription là con của <bpmn:extensionElements> trong <bpmn:message>.
+    int subscriptionCount = 0;
+    NodeList children = target.getChildNodes();
+    for (int i = 0; i < children.getLength(); i++) {
+      Node child = children.item(i);
+      if (child.getNodeType() != Node.ELEMENT_NODE) {
+        continue;
+      }
+      if (!"extensionElements".equals(child.getLocalName())) {
+        continue;
+      }
+      Element ext = (Element) child;
+      subscriptionCount += ext.getElementsByTagNameNS("*", "subscription").getLength();
+    }
+
+    if (subscriptionCount != 1) {
+      errors.add(
+          "Message '"
+              + messageRef
+              + "' (referenced by '"
+              + ownerId
+              + "') phải có đúng 1 zeebe:subscription với correlationKey trong thẻ"
+              + " <bpmn:message>, hiện có "
+              + subscriptionCount);
+    }
   }
 }

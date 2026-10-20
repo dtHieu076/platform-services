@@ -14,6 +14,7 @@ import com.workflowplatform.core.inboundwebhook.mapper.WebhookEventMapper;
 import com.workflowplatform.core.inboundwebhook.repository.WebhookEndpointRepository;
 import com.workflowplatform.core.inboundwebhook.repository.WebhookEventRepository;
 import com.workflowplatform.core.inboundwebhook.service.WebhookEndpointQueryService;
+import com.workflowplatform.core.inboundwebhook.service.WebhookPublicUrlResolver;
 import com.workflowplatform.core.shared.error.BusinessException;
 import com.workflowplatform.core.shared.error.ErrorCode;
 import com.workflowplatform.core.shared.port.ClockPort;
@@ -39,12 +40,15 @@ public class WebhookEndpointQueryServiceImpl implements WebhookEndpointQueryServ
   private final WebhookEventRepository events;
   private final ClockPort clock;
 
+  private final WebhookPublicUrlResolver publicUrlResolver;
+
   // ============================================================
   // LIST ENDPOINTS
   // ============================================================
 
   @Override
   public WebhookEndpointPageResponse list(UUID environmentId, ListWebhookEndpointsRequest request) {
+    String baseUrl = publicUrlResolver.resolve();
 
     var pageable =
         PageRequest.of(
@@ -55,7 +59,7 @@ public class WebhookEndpointQueryServiceImpl implements WebhookEndpointQueryServ
     var page = endpoints.findAll(spec(environmentId, request), pageable);
 
     List<WebhookEndpointResponse> items =
-        page.getContent().stream().map(WebhookEndpointMapper::toResponse).toList();
+        page.getContent().stream().map(e -> WebhookEndpointMapper.toResponse(e, baseUrl)).toList();
 
     return new WebhookEndpointPageResponse(
         items, page.getTotalElements(), request.safePage(), request.safePageSize());
@@ -67,7 +71,8 @@ public class WebhookEndpointQueryServiceImpl implements WebhookEndpointQueryServ
 
   @Override
   public WebhookEndpointResponse detail(UUID environmentId, UUID endpointId) {
-    return WebhookEndpointMapper.toResponse(loadOrThrow(environmentId, endpointId));
+    String baseUrl = publicUrlResolver.resolve();
+    return WebhookEndpointMapper.toResponse(loadOrThrow(environmentId, endpointId), baseUrl);
   }
 
   // ============================================================

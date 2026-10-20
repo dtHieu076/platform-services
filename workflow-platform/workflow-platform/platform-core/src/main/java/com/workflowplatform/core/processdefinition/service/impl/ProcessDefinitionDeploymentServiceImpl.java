@@ -6,11 +6,13 @@ import com.workflowplatform.core.processdefinition.dto.response.ProcessDefinitio
 import com.workflowplatform.core.processdefinition.dto.response.ValidateBpmnResponse;
 import com.workflowplatform.core.processdefinition.entity.ProcessDefinitionEntity;
 import com.workflowplatform.core.processdefinition.entity.ProcessDefinitionVersionEntity;
+import com.workflowplatform.core.processdefinition.entity.ProcessMessageEventReferenceEntity;
 import com.workflowplatform.core.processdefinition.entity.enums.DeploySource;
 import com.workflowplatform.core.processdefinition.entity.enums.MigrationPolicy;
 import com.workflowplatform.core.processdefinition.integration.BpmnHashPort;
 import com.workflowplatform.core.processdefinition.integration.BpmnParserPort;
 import com.workflowplatform.core.processdefinition.integration.BpmnValidatorPort;
+import com.workflowplatform.core.processdefinition.integration.MessageEventWebhookPort;
 import com.workflowplatform.core.processdefinition.integration.ProcessDefinitionAuditPort;
 import com.workflowplatform.core.processdefinition.integration.ProcessDefinitionDeploymentPort;
 import com.workflowplatform.core.processdefinition.integration.ProcessTopicPort;
@@ -20,6 +22,7 @@ import com.workflowplatform.core.processdefinition.policy.BpmnValidationPolicy;
 import com.workflowplatform.core.processdefinition.policy.ProcessDeploymentPolicy;
 import com.workflowplatform.core.processdefinition.repository.ProcessDefinitionRepository;
 import com.workflowplatform.core.processdefinition.repository.ProcessDefinitionVersionRepository;
+import com.workflowplatform.core.processdefinition.repository.ProcessMessageEventReferenceRepository;
 import com.workflowplatform.core.processdefinition.service.ProcessDefinitionDeploymentService;
 import com.workflowplatform.core.shared.port.ClockPort;
 import java.util.List;
@@ -55,6 +58,8 @@ public class ProcessDefinitionDeploymentServiceImpl implements ProcessDefinition
   private final BpmnValidationPolicy validationPolicy;
 
   private final ClockPort clock;
+  private final MessageEventWebhookPort messageEventWebhookPort;
+  private final ProcessMessageEventReferenceRepository messageEventReferenceRepository;
 
   // ============================================================
   // 1. DEPLOY
@@ -86,6 +91,9 @@ public class ProcessDefinitionDeploymentServiceImpl implements ProcessDefinition
     // 3. Topic assignments phải khớp chính xác
     deploymentPolicy.validateTopicAssignments(
         parsedBpmn.referencedTopics(), request.topicAssignments());
+
+    deploymentPolicy.validateWebhookAssignments(
+        parsedBpmn.messageEvents(), request.webhookAssignments());
 
     // 4. Load hoặc tạo mới Process Definition
     var now = clock.now();
@@ -148,6 +156,16 @@ public class ProcessDefinitionDeploymentServiceImpl implements ProcessDefinition
             parsedBpmn.serviceTasks(),
             now);
 
+    // 8.5. Sync message event → webhook references
+    if (!parsedBpmn.messageEvents().isEmpty()) {
+      syncMessageEventWebhookReferences(
+          environmentId,
+          processDefinition,
+          version,
+          parsedBpmn.messageEvents(),
+          request.webhookAssignments());
+    }
+
     Map<String, UUID> topicIdsByName =
         topicReferences.stream()
             .collect(
@@ -183,6 +201,10 @@ public class ProcessDefinitionDeploymentServiceImpl implements ProcessDefinition
   // 2. VALIDATE (dry-run)
   // ============================================================
 
+  // ============================================================
+  // 2. VALIDATE (dry-run)
+  // ============================================================
+
   @Override
   public ValidateBpmnResponse validate(ValidateBpmnRequest request, UUID actorId) {
     Objects.requireNonNull(request, "request");
@@ -194,13 +216,13 @@ public class ProcessDefinitionDeploymentServiceImpl implements ProcessDefinition
     // 2. Validate syntax + structure
     ValidateBpmnResponse validationResult = bpmnValidator.validate(request.bpmnContent());
 
-    // 3. Nếu invalid → audit + return luôn
+    // 3. Nếu invalid → audit + return luôn (đã có messageEvents từ validator nếu fail sau parse)
     if (!validationResult.valid()) {
       audit.validated(actorId, validationResult.bpmnProcessId(), false);
       return validationResult;
     }
 
-    // 4. Parse metadata + service tasks
+    // 4. Parse metadata + service tasks + message events
     BpmnParserPort.ParsedBpmn parsedBpmn = bpmnParser.parse(request.bpmnContent());
 
     List<ValidateBpmnResponse.BpmnServiceTaskResponse> serviceTasks =
@@ -211,10 +233,25 @@ public class ProcessDefinitionDeploymentServiceImpl implements ProcessDefinition
                         t.elementId(), t.elementName(), t.topicName()))
             .toList();
 
-    // 5. Build success response — dùng processId từ parser (SSOT với deploy)
+    List<ValidateBpmnResponse.BpmnMessageEventResponse> messageEvents =
+        parsedBpmn.messageEvents().stream()
+            .map(
+                e ->
+                    new ValidateBpmnResponse.BpmnMessageEventResponse(
+                        e.elementId(),
+                        e.elementName(),
+                        e.messageName(),
+                        e.correlationKeyExpr(),
+                        e.elementType()))
+            .toList();
+
+    // 5. Build success response — processId từ parser (SSOT với deploy)
     ValidateBpmnResponse result =
         ValidateBpmnResponse.success(
-            parsedBpmn.bpmnProcessId(), validationResult.warnings(), serviceTasks);
+            parsedBpmn.bpmnProcessId(),
+            validationResult.warnings(),
+            serviceTasks,
+            messageEvents); // ← THÊM tham số thứ 4
 
     audit.validated(actorId, result.bpmnProcessId(), true);
 
@@ -265,5 +302,46 @@ public class ProcessDefinitionDeploymentServiceImpl implements ProcessDefinition
         List.of(), // tags: deploy path không enrich tags
         List.of(versionSummary),
         ProcessDefinitionDetailResponse.ProcessInstanceStats.EMPTY);
+  }
+
+  private void syncMessageEventWebhookReferences(
+      UUID environmentId,
+      ProcessDefinitionEntity definition,
+      ProcessDefinitionVersionEntity version,
+      List<BpmnParserPort.ParsedMessageEvent> parsedEvents,
+      List<DeployProcessDefinitionRequest.WebhookAssignment> assignments) {
+
+    Map<String, BpmnParserPort.ParsedMessageEvent> parsedByElementId =
+        parsedEvents.stream()
+            .collect(
+                Collectors.toMap(
+                    BpmnParserPort.ParsedMessageEvent::elementId, Function.identity()));
+
+    for (var assignment : assignments) {
+      var parsed = parsedByElementId.get(assignment.elementId());
+      if (parsed == null) {
+        // validateWebhookAssignments đã bắt trường hợp này, nhưng defensive check
+        throw new IllegalStateException(
+            "Webhook assignment references unknown element: " + assignment.elementId());
+      }
+
+      messageEventWebhookPort.validateForMessageEvent(
+          environmentId,
+          assignment.webhookEndpointId(),
+          assignment.messageName(),
+          parsed.elementType());
+
+      ProcessMessageEventReferenceEntity ref =
+          ProcessMessageEventReferenceEntity.create(
+              definition.getId(),
+              version.getId(),
+              assignment.webhookEndpointId(),
+              parsed.elementId(),
+              parsed.elementName(),
+              parsed.messageName(),
+              parsed.correlationKeyExpr());
+
+      messageEventReferenceRepository.save(ref);
+    }
   }
 }

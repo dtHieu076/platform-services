@@ -1,24 +1,16 @@
 import { inject, Injectable } from '@angular/core';
-
 import { Actions, createEffect, ofType } from '@ngrx/effects';
-
 import { from, of } from 'rxjs';
-
 import { catchError, filter, map, switchMap, tap } from 'rxjs/operators';
-
 import { normalizeApiError } from '../../../../core/http/http-error.util';
 import { EnvContextService } from '../../../../core/context/env-context.service';
 import { ToastService } from '../../../../share/ui/toast/toast.service';
-
 import { IntegrationService } from '../../../service/services/integration.service';
-
-import { AssignableServiceOption, AssignableServiceStatus } from '../../models';
-
+import { AssignableServiceOption, AssignableServiceStatus, AssignableWebhookOption } from '../../models';
 import { ServiceLookupResponse } from '../../../service/models';
-
 import { ProcessDefinitionService } from '../../services/process-definition.service';
-
 import { ProcessDefinitionDeployFormActions } from './process-definition-deploy-form.action';
+import { InboundWebhookService } from '../../../inbound-webhook/services/inbound-webhook.service';
 
 function isAssignableService(service: ServiceLookupResponse): service is ServiceLookupResponse & {
   status: AssignableServiceStatus;
@@ -33,6 +25,7 @@ export class ProcessDefinitionDeployFormEffects {
   private readonly integrationApi = inject(IntegrationService);
   private readonly env = inject(EnvContextService);
   private readonly toast = inject(ToastService);
+  private readonly inboundWebhookApi = inject(InboundWebhookService);
 
   readonly validate$ = createEffect(() =>
     this.actions$.pipe(
@@ -260,5 +253,51 @@ export class ProcessDefinitionDeployFormEffects {
         }),
       ),
     { dispatch: false },
+  );
+
+  // ============================================================
+  // Webhook lookup
+  // ============================================================
+  readonly loadAssignableWebhooks$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ProcessDefinitionDeployFormActions.loadAssignableWebhooks),
+      switchMap(() =>
+        this.inboundWebhookApi.list({ page: 1, pageSize: 200, enabled: true }).pipe(
+          map((response) => {
+            const webhooks: AssignableWebhookOption[] = (response.data?.items ?? [])
+              .filter((w) => w.actionType === 'correlate_message' || w.actionType === 'start_process')
+              .map((w): AssignableWebhookOption => ({
+                id: w.id,
+                name: w.name,
+                provider: w.provider,
+                targetMessageName: w.targetMessageName,
+                publicUrl: w.publicUrl,
+                actionType: w.actionType,
+                enabled: w.enabled,
+              }));
+
+            return ProcessDefinitionDeployFormActions.loadAssignableWebhooksSuccess({
+              webhooks,
+            });
+          }),
+          catchError((error) =>
+            of(
+              ProcessDefinitionDeployFormActions.loadAssignableWebhooksFailure({
+                error: normalizeApiError(error),
+              }),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  // Trigger load webhook khi validate thành công VÀ có message events
+  readonly loadWebhooksAfterValidation$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ProcessDefinitionDeployFormActions.validateSuccess),
+      filter(({ response }) => response.valid && (response.messageEvents?.length ?? 0) > 0),
+      map(() => ProcessDefinitionDeployFormActions.loadAssignableWebhooks()),
+    ),
   );
 }

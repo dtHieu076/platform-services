@@ -13,10 +13,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
- * PayOS: signature = HMAC-SHA256(canonical, checksumKey).
+ * PayOS: signature = HMAC-SHA256(canonical, checksumKey). Canonical = các cặp key=value của object
+ * `data`, sort alphabetically, nối bằng `&`.
  *
- * <p>Canonical = các cặp key=value của object `data` trong payload, sort key alphabetically, nối
- * bằng `&`. Ví dụ: amount=500000&orderCode=12345&status=PAID
+ * <p><b>Chữ ký nằm trong BODY field top-level `signature`</b> — KHÔNG phải header.
  */
 @Slf4j
 @Component
@@ -35,7 +35,7 @@ public class PayosSignatureAdapter implements SignatureVerifierPort {
   public boolean verify(
       WebhookEndpointEntity endpoint, String rawBody, String signature, String signatureHeader) {
 
-    if (endpoint == null || rawBody == null || signature == null || signature.isBlank()) {
+    if (endpoint == null || rawBody == null || rawBody.isBlank()) {
       return false;
     }
 
@@ -47,26 +47,60 @@ public class PayosSignatureAdapter implements SignatureVerifierPort {
         return false;
       }
 
+      String bodySignature = root.path("signature").asText(null);
+      String effective = firstNonBlank(bodySignature, signature);
+      if (effective == null) {
+        log.warn("payos_signature_skip reason=missing_signature");
+        return false;
+      }
+
       String canonical = buildCanonical(data);
       String secret = endpoint.getChecksumKeyEncrypted();
-      return hmacSigner.verify(canonical, secret, signature.trim());
+
+      String expected = hmacSigner.sign(canonical, secret);
+      boolean valid = expected.equalsIgnoreCase(effective.trim());
+
+      if (!valid) {
+        log.warn(
+            "payos_signature_mismatch keyPrefix={} canonical={} expected={} received={}",
+            endpoint.getChecksumKeyPrefix(),
+            canonical,
+            expected,
+            effective.trim());
+      }
+      return valid;
     } catch (Exception e) {
       log.warn("payos_signature_verify_failed error={}", e.getMessage());
       return false;
     }
   }
 
+  private static String firstNonBlank(String a, String b) {
+    if (a != null && !a.isBlank()) return a.trim();
+    if (b != null && !b.isBlank()) return b.trim();
+    return null;
+  }
+
   private String buildCanonical(JsonNode data) {
-    // TreeMap để sort key alphabetically
     TreeMap<String, String> sorted = new TreeMap<>();
     Iterator<Map.Entry<String, JsonNode>> it = data.fields();
     while (it.hasNext()) {
       Map.Entry<String, JsonNode> entry = it.next();
       JsonNode value = entry.getValue();
+
+      String text;
       if (value == null || value.isNull()) {
-        continue;
+        text = "";
+      } else if (value.isTextual()) {
+        text = value.asText();
+      } else if (value.isNumber()) {
+        text = value.asText();
+      } else if (value.isBoolean()) {
+        text = String.valueOf(value.asBoolean());
+      } else {
+        text = value.toString();
       }
-      String text = value.isTextual() ? value.asText() : value.toString();
+
       sorted.put(entry.getKey(), text);
     }
 

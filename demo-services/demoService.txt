@@ -40,14 +40,14 @@ The content is organized as follows:
 </file_summary>
 
 <directory_structure>
-fraud-service-demo/
+[fraud-service-demo]/
   src/
     main/
       java/
         com/
           fraud_service_demo/
             api/
-              OrderController.java
+              OrderControllerV2.java
               StartOrderRequest.java
               test.txt
             FraudHandler.java
@@ -56,10 +56,8 @@ fraud-service-demo/
         application.properties
   Dockerfile
   pom.xml
-infra/
-  docker-compose.infra.yml
-  maven-settings.xml
-inventory-service-demo/
+
+[inventory-service-demo]/
   src/
     main/
       java/
@@ -71,7 +69,8 @@ inventory-service-demo/
         application.properties
   Dockerfile
   pom.xml
-notification-service-demo/
+
+[notification-service-demo]/
   src/
     main/
       java/
@@ -79,23 +78,28 @@ notification-service-demo/
           notification_service_demo/
             NotificationHandler.java
             NotificationServiceApplication.java
+            SseController.java
+            SseEmitterRegistry.java
       resources/
         application.properties
   Dockerfile
   pom.xml
-payment-service-demo/
+
+[payment-service-demo]/
   src/
     main/
       java/
         com/
           payment_service_demo/
-            PaymentHandler.java
+            PaymentCreateHandler.java
             PaymentServiceApplication.java
+            PayOsConfig.java
       resources/
         application.properties
   Dockerfile
   pom.xml
-shipping-service-demo/
+
+[shipping-service-demo]/
   src/
     main/
       java/
@@ -107,14 +111,72 @@ shipping-service-demo/
         application.properties
   Dockerfile
   pom.xml
-.dockerignore
-docker-compose.yml
+
+[storefront-ui]/
+  public/
+    favicon.ico
+  src/
+    app/
+      core/
+        config/
+          api.config.ts
+        data/
+          products.data.ts
+        models/
+          index.ts
+          order.model.ts
+          product.model.ts
+        services/
+          order-status.service.ts
+          order.service.ts
+          payment-realtime.service.ts
+      features/
+        catalog/
+          catalog.component.html
+          catalog.component.scss
+          catalog.component.ts
+        checkout/
+          checkout.component.html
+          checkout.component.scss
+          checkout.component.ts
+        payment-cancel/
+          payment-cancel.component.html
+          payment-cancel.component.scss
+          payment-cancel.component.ts
+        payment-return/
+          payment-return.component.html
+          payment-return.component.scss
+          payment-return.component.ts
+      shared/
+        components/
+          product-card/
+            product-card.component.html
+            product-card.component.scss
+            product-card.component.ts
+      app.config.ts
+      app.html
+      app.routes.ts
+      app.scss
+      app.ts
+    index.html
+    main.ts
+    styles.scss
+  .editorconfig
+  .gitignore
+  .prettierrc
+  angular.json
+  package.json
+  proxy.conf.json
+  README.md
+  tsconfig.app.json
+  tsconfig.json
+  tsconfig.spec.json
 </directory_structure>
 
 <files>
 This section contains the contents of the repository's files.
 
-<file path="fraud-service-demo/src/main/java/com/fraud_service_demo/api/OrderController.java">
+<file path="fraud-service-demo/src/main/java/com/fraud_service_demo/api/OrderControllerV2.java">
 package com.fraud_service_demo.api;
 
 import com.workflowplatform.sdk.client.WorkflowPlatformClient;
@@ -132,33 +194,36 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Entry point cho BPMN mới {@code order-purchase} (có webhook payment).
+ * Tách riêng khỏi {@link OrderController} để test flow cũ không bị ảnh hưởng.
+ */
 @RestController
-@RequestMapping("/api/orders")
-public class OrderController {
+@RequestMapping("/api/orders/v2")
+public class OrderControllerV2 {
 
-  private static final Logger LOG = LoggerFactory.getLogger(OrderController.class);
+  private static final Logger LOG = LoggerFactory.getLogger(OrderControllerV2.class);
 
-  /** BPMN process id — phải khớp <bpmn:process id="..."> trong file BPMN. */
-  private static final String PROCESS_KEY = "order-fulfillment-v2";
+  private static final String PROCESS_KEY = "order-purchase-v3";
 
   private final WorkflowPlatformClient client;
 
-  public OrderController(WorkflowPlatformClient client) {
+  public OrderControllerV2(WorkflowPlatformClient client) {
     this.client = client;
   }
 
   @PostMapping
   public ResponseEntity<ProcessInstanceResponse> startOrder(@RequestBody StartOrderRequest req) {
 
-    // 1. Chuẩn hóa dữ liệu — orderId có thể để trống cho tiện demo.
     String orderId =
         (req.orderId() != null && !req.orderId().isBlank())
             ? req.orderId()
             : "ORD-" + UUID.randomUUID().toString().substring(0, 8);
     String businessKey =
-        (req.businessKey() != null && !req.businessKey().isBlank()) ? req.businessKey() : orderId;
+        (req.businessKey() != null && !req.businessKey().isBlank())
+            ? req.businessKey()
+            : orderId;
 
-    // 2. Gom biến đúng theo những gì BPMN/handler đang đọc.
     Map<String, Object> variables = new HashMap<>();
     variables.put("orderId", orderId);
     variables.put("customerId", req.customerId());
@@ -167,14 +232,9 @@ public class OrderController {
     variables.put("shippingAddress", req.shippingAddress());
     variables.put("items", req.items() == null ? List.of() : req.items());
 
-    LOG.info(
-        "[ORDER] Starting process '{}' businessKey={} orderId={} amount={}",
-        PROCESS_KEY,
-        businessKey,
-        orderId,
-        req.amount());
+    LOG.info("[ORDER-V2] Starting process '{}' businessKey={} orderId={} amount={}",
+        PROCESS_KEY, businessKey, orderId, req.amount());
 
-    // 3. Build request + gọi SDK.
     StartProcessInstanceRequest sdkRequest =
         StartProcessInstanceRequest.builder()
             .processKey(PROCESS_KEY)
@@ -185,11 +245,8 @@ public class OrderController {
 
     ProcessInstanceResponse response = client.processInstance().start(sdkRequest);
 
-    LOG.info(
-        "[ORDER] Started instance id={} zeebeKey={} status={}",
-        response.getId(),
-        response.getZeebeProcessInstanceKey(),
-        response.getStatus());
+    LOG.info("[ORDER-V2] Started instance id={} zeebeKey={} status={}",
+        response.getId(), response.getZeebeProcessInstanceKey(), response.getStatus());
 
     return ResponseEntity.accepted().body(response);
   }
@@ -220,16 +277,13 @@ public record StartOrderRequest(
 
 <file path="fraud-service-demo/src/main/java/com/fraud_service_demo/api/test.txt">
 # Đơn hàng bình thường (amount <= 10 triệu → fraud pass)
-curl.exe -X POST http://localhost:8082/api/orders -H "Content-Type: application/json" -d "{\"orderId\":\"ORD-001\",\"customerId\":\"CUST-123\",\"customerEmail\":\"buyer@example.com\",\"amount\":500000,\"shippingAddress\":\"123 Nguyen Trai, Q1, HCM\",\"items\":[{\"sku\":\"SKU-A\",\"qty\":1},{\"sku\":\"SKU-B\",\"qty\":2}]}"
+curl.exe -X POST http://localhost:8082/api/orders/v2 -H "Content-Type: application/json" -d "{\"orderId\":\"ORD-001\",\"customerId\":\"CUST-123\",\"customerEmail\":\"buyer@example.com\",\"amount\":500000,\"shippingAddress\":\"123 Nguyen Trai, Q1, HCM\",\"items\":[{\"sku\":\"SKU-A\",\"qty\":1}]}"
 
 # Đơn bị chặn do fraud (amount > 10 triệu)
-curl.exe -X POST http://localhost:8082/api/orders -H "Content-Type: application/json" -d "{\"amount\":20000000,\"customerId\":\"C1\",\"customerEmail\":\"c@e.com\",\"items\":[{\"sku\":\"SKU-A\",\"qty\":1}]}"
+curl.exe -X POST http://localhost:8082/api/orders/v2 -H "Content-Type: application/json" -d "{\"orderId\":\"ORD-002\",\"amount\":20000000,\"customerId\":\"C1\",\"customerEmail\":\"c@e.com\",\"items\":[{\"sku\":\"SKU-A\",\"qty\":1}]}"
 
 # Đơn bị OUT_OF_STOCK (chứa SKU-Z)
-curl.exe -X POST http://localhost:8082/api/orders -H "Content-Type: application/json" -d "{\"amount\":100000,\"customerId\":\"C2\",\"customerEmail\":\"c@e.com\",\"items\":[{\"sku\":\"SKU-Z\",\"qty\":1}]}"
-
-# Đơn bị PAYMENT_DECLINED (amount kết thúc .99)
-curl.exe -X POST http://localhost:8082/api/orders -H "Content-Type: application/json" -d "{\"amount\":1500.99,\"customerId\":\"C3\",\"customerEmail\":\"c@e.com\",\"items\":[{\"sku\":\"SKU-A\",\"qty\":1}]}"
+curl.exe -X POST http://localhost:8082/api/orders/v2 -H "Content-Type: application/json" -d "{\"orderId\":\"ORD-003\",\"amount\":100000,\"customerId\":\"C2\",\"customerEmail\":\"c@e.com\",\"items\":[{\"sku\":\"SKU-Z\",\"qty\":1}]}"
 </file>
 
 <file path="fraud-service-demo/src/main/java/com/fraud_service_demo/FraudHandler.java">
@@ -237,8 +291,9 @@ package com.fraud_service_demo;
 
 import com.workflowplatform.sdk.annotation.JobWorker;
 import com.workflowplatform.sdk.annotation.Variable;
-import com.workflowplatform.sdk.api.Job;
-import com.workflowplatform.sdk.api.JobResult;
+import com.workflowplatform.sdk.api.model.Job;
+import com.workflowplatform.sdk.api.result.JobResult;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -361,13 +416,13 @@ ENTRYPOINT ["java","-XX:+UseContainerSupport","-jar","/app/app.jar"]
     </properties>
 
     <dependencies>
-        <!-- Spring Boot Web: cho phÃ©p app cháº¡y nhÆ° web app (cÃ³ embedded Tomcat) -->
+        <!-- Spring Boot Web -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
 
-        <!-- SDK Spring: kÃ©o theo platform-sdk core + auto-config + @JobWorker -->
+        <!-- Thư viện platform -->
         <dependency>
             <groupId>com.workflowplatform</groupId>
             <artifactId>platform-sdk-spring</artifactId>
@@ -386,85 +441,15 @@ ENTRYPOINT ["java","-XX:+UseContainerSupport","-jar","/app/app.jar"]
 </project>
 </file>
 
-<file path="infra/docker-compose.infra.yml">
-services:
-  nexus:
-    image: sonatype/nexus3:3.68.0
-    container_name: nexus
-    ports:
-      - "8090:8081"
-    volumes:
-      - nexus-data:/nexus-data
-    environment:
-      - INSTALL4J_ADD_VM_PARAMS=-Xms512m -Xmx1024m -XX:MaxDirectMemorySize=1024m
-    restart: unless-stopped
-
-volumes:
-  nexus-data:
-</file>
-
-<file path="infra/maven-settings.xml">
-<?xml version="1.0" encoding="UTF-8"?>
-<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
-          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0
-                              https://maven.apache.org/xsd/settings-1.0.0.xsd">
-
-  <mirrors>
-    <mirror>
-      <id>nexus</id>
-      <name>Nexus Public Group</name>
-      <url>http://host.docker.internal:8090/repository/maven-public/</url>
-      <mirrorOf>*</mirrorOf>
-    </mirror>
-  </mirrors>
-
-  <profiles>
-    <profile>
-      <id>nexus-snapshots-enabled</id>
-      <repositories>
-        <repository>
-          <id>nexus</id>
-          <url>http://host.docker.internal:8090/repository/maven-public/</url>
-          <releases>
-            <enabled>true</enabled>
-          </releases>
-          <snapshots>
-            <enabled>true</enabled>
-            <updatePolicy>always</updatePolicy>
-          </snapshots>
-        </repository>
-      </repositories>
-      <pluginRepositories>
-        <pluginRepository>
-          <id>nexus</id>
-          <url>http://host.docker.internal:8090/repository/maven-public/</url>
-          <releases>
-            <enabled>true</enabled>
-          </releases>
-          <snapshots>
-            <enabled>true</enabled>
-            <updatePolicy>always</updatePolicy>
-          </snapshots>
-        </pluginRepository>
-      </pluginRepositories>
-    </profile>
-  </profiles>
-
-  <activeProfiles>
-    <activeProfile>nexus-snapshots-enabled</activeProfile>
-  </activeProfiles>
-</settings>
-</file>
-
 <file path="inventory-service-demo/src/main/java/com/inventory_service_demo/InventoryHandler.java">
 package com.inventory_service_demo;
 
 import com.workflowplatform.sdk.annotation.JobWorker;
 import com.workflowplatform.sdk.annotation.Variable;
-import com.workflowplatform.sdk.api.Job;
-import com.workflowplatform.sdk.api.JobResult;
 import com.workflowplatform.sdk.api.exception.BpmnErrorException;
+import com.workflowplatform.sdk.api.model.Job;
+import com.workflowplatform.sdk.api.result.JobResult;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -599,13 +584,13 @@ ENTRYPOINT ["java","-XX:+UseContainerSupport","-jar","/app/app.jar"]
     </properties>
 
     <dependencies>
-        <!-- Spring Boot Web: cho phÃ©p app cháº¡y nhÆ° web app (cÃ³ embedded Tomcat) -->
+        <!-- Spring Boot Web -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
 
-        <!-- SDK Spring: kÃ©o theo platform-sdk core + auto-config + @JobWorker -->
+        <!-- SDK Spring -->
         <dependency>
             <groupId>com.workflowplatform</groupId>
             <artifactId>platform-sdk-spring</artifactId>
@@ -629,62 +614,128 @@ ENTRYPOINT ["java","-XX:+UseContainerSupport","-jar","/app/app.jar"]
 package com.notification_service_demo;
 
 import com.workflowplatform.sdk.annotation.JobWorker;
-import com.workflowplatform.sdk.api.Job;
-import com.workflowplatform.sdk.api.JobResult;
+import com.workflowplatform.sdk.api.model.Job;
+import com.workflowplatform.sdk.api.result.JobResult;
+
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-import java.time.Instant;
-import java.util.Map;
-
-/**
- * Notification Service — dùng chung cho 2 điểm trong BPMN:
- *   1. Sau khi shipment tạo xong → gửi xác nhận đơn hàng.
- *   2. Khi payment bị declined → gửi thông báo thất bại.
- *
- * Phân biệt bằng cách kiểm tra variables:
- *   - Có `trackingNumber` → ORDER_CONFIRMED
- *   - Không có `paymentId` → PAYMENT_FAILED
- */
 @Component
 public class NotificationHandler {
 
     private static final Logger LOG = LoggerFactory.getLogger(NotificationHandler.class);
 
-    @JobWorker(topic = "notification-send", maxJobsActive = 5, jobTimeoutMs = 30_000L)
-    public JobResult handle(Job job) {
+    private final SseEmitterRegistry sse;
 
+    public NotificationHandler(SseEmitterRegistry sse) {
+        this.sse = sse;
+    }
+
+    // ────────────────────────────────────────────────────────────
+    // Mode 1 — PAYMENT_LINK (topic riêng)
+    // ────────────────────────────────────────────────────────────
+    @JobWorker(topic = "notification-payment-link", maxJobsActive = 5, jobTimeoutMs = 30_000L)
+    public JobResult handlePaymentLink(Job job) {
         String orderId = job.getString("orderId", "N/A");
         String customerEmail = job.getString("customerEmail", "unknown@example.com");
-        String trackingNumber = job.getString("trackingNumber", null);
-        String paymentId = job.getString("paymentId", null);
+        String paymentUrl = job.getString("paymentUrl", null);
 
-        sleep(300);
-
-        String type;
-        if (trackingNumber != null && !trackingNumber.isBlank()) {
-            type = "ORDER_CONFIRMED";
-            LOG.info("[NOTIFICATION][{}] to={} orderId={} tracking={}",
-                    type, customerEmail, orderId, trackingNumber);
-        } else if (paymentId == null || paymentId.isBlank()) {
-            type = "PAYMENT_FAILED";
-            LOG.info("[NOTIFICATION][{}] to={} orderId={} reason=payment declined",
-                    type, customerEmail, orderId);
-        } else {
-            type = "GENERIC";
-            LOG.info("[NOTIFICATION][{}] to={} orderId={}",
-                    type, customerEmail, orderId);
+        if (paymentUrl == null || paymentUrl.isBlank()) {
+            LOG.error("[NOTIFICATION][PAYMENT_LINK] missing paymentUrl orderId={} jobKey={}",
+                    orderId, job.getJobKey().asLong());
+            return JobResult.fail("paymentUrl missing for order " + orderId);
         }
 
+        LOG.info("[NOTIFICATION][PAYMENT_LINK] to={} orderId={} url={}",
+                customerEmail, orderId, paymentUrl);
+
+        sendEmail(customerEmail,
+                "Link thanh toán cho đơn " + orderId,
+                "Vui lòng thanh toán tại: " + paymentUrl);
+
+        sse.publishAndClose(orderId, "payment-ready", Map.of(
+                "orderId", orderId,
+                "paymentUrl", paymentUrl,
+                "occurredAt", Instant.now().toString()));
+
         return JobResult.complete(Map.of(
-                "notificationType", type,
+                "notificationType", "PAYMENT_LINK",
                 "notificationStatus", "sent",
                 "notificationSentAt", Instant.now().toString()));
     }
 
-    private void sleep(long millis) {
-        try { Thread.sleep(millis); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+    // ────────────────────────────────────────────────────────────
+    // Mode 2 — ORDER_CONFIRMED (topic riêng)
+    // ────────────────────────────────────────────────────────────
+    @JobWorker(topic = "notification-order-confirmed", maxJobsActive = 5, jobTimeoutMs = 30_000L)
+    public JobResult handleOrderConfirmed(Job job) {
+        String orderId = job.getString("orderId", "N/A");
+        String customerEmail = job.getString("customerEmail", "unknown@example.com");
+        String trackingNumber = job.getString("trackingNumber", null);
+
+        if (trackingNumber == null || trackingNumber.isBlank()) {
+            LOG.error("[NOTIFICATION][ORDER_CONFIRMED] missing trackingNumber orderId={} jobKey={}",
+                    orderId, job.getJobKey().asLong());
+            return JobResult.fail("trackingNumber missing for order " + orderId);
+        }
+
+        LOG.info("[NOTIFICATION][ORDER_CONFIRMED] to={} orderId={} tracking={}",
+                customerEmail, orderId, trackingNumber);
+
+        sendEmail(customerEmail,
+                "Đơn hàng " + orderId + " đã được xác nhận",
+                "Mã vận đơn của bạn: " + trackingNumber);
+
+        sse.publishAndClose(orderId, "order-completed", Map.of(
+                "orderId", orderId,
+                "trackingNumber", trackingNumber,
+                "status", "COMPLETED",
+                "occurredAt", Instant.now().toString()));
+
+        return JobResult.complete(Map.of(
+                "notificationType", "ORDER_CONFIRMED",
+                "notificationStatus", "sent",
+                "notificationSentAt", Instant.now().toString()));
+    }
+
+    // ────────────────────────────────────────────────────────────
+    // Mode 3 — PAYMENT_FAILED (topic riêng)
+    // ────────────────────────────────────────────────────────────
+    @JobWorker(topic = "notification-payment-failed", maxJobsActive = 3, jobTimeoutMs = 30_000L)
+    public JobResult handlePaymentFailed(Job job) {
+        String orderId = job.getString("orderId", "N/A");
+        String customerEmail = job.getString("customerEmail", "unknown@example.com");
+        String errorMessage = job.getString("errorMessage", null);
+
+        LOG.info("[NOTIFICATION][PAYMENT_FAILED] to={} orderId={} reason={}",
+                customerEmail, orderId, errorMessage);
+
+        sendEmail(customerEmail,
+                "Thanh toán thất bại cho đơn " + orderId,
+                errorMessage != null ? errorMessage : "Giao dịch không thành công");
+
+        Map<String, Object> failedPayload = new HashMap<>();
+        failedPayload.put("orderId", orderId);
+        failedPayload.put("status", "FAILED");
+        failedPayload.put("occurredAt", Instant.now().toString());
+        if (errorMessage != null) {
+            failedPayload.put("message", errorMessage);
+        }
+
+        sse.publishAndClose(orderId, "order-failed", failedPayload);
+
+        return JobResult.complete(Map.of(
+                "notificationType", "PAYMENT_FAILED",
+                "notificationStatus", "sent",
+                "notificationSentAt", Instant.now().toString()));
+    }
+
+    private void sendEmail(String to, String subject, String body) {
+        LOG.info("[EMAIL] to={} subject='{}' body='{}'", to, subject, body);
     }
 }
 </file>
@@ -703,10 +754,156 @@ public class NotificationServiceApplication {
 }
 </file>
 
+<file path="notification-service-demo/src/main/java/com/notification_service_demo/SseController.java">
+package com.notification_service_demo;
+
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+/**
+ * SSE endpoint cho storefront subscribe trạng thái đơn hàng.
+ *
+ * <p><b>Client:</b>
+ * <pre>
+ *   const es = new EventSource('http://localhost:8085/sse/orders/ORD-xxx');
+ *   es.addEventListener('payment-ready', ev => {
+ *     const data = JSON.parse(ev.data);
+ *     window.location.href = data.paymentUrl;
+ *   });
+ *   es.addEventListener('order-completed', ev => { ... });
+ *   es.addEventListener('order-failed', ev => { ... });
+ * </pre>
+ *
+ * <p><b>Security:</b> {@code @CrossOrigin(originPatterns = "*")} chỉ dùng cho demo.
+ * Production phải whitelist origin cụ thể (vd {@code https://store.example.com}).
+ */
+@RestController
+@RequestMapping("/sse")
+@CrossOrigin(originPatterns = "*")
+public class SseController {
+
+  private final SseEmitterRegistry registry;
+
+  public SseController(SseEmitterRegistry registry) {
+    this.registry = registry;
+  }
+
+  @GetMapping(value = "/orders/{orderId}", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+  public SseEmitter subscribe(@PathVariable String orderId) {
+    return registry.register(orderId);
+  }
+}
+</file>
+
+<file path="notification-service-demo/src/main/java/com/notification_service_demo/SseEmitterRegistry.java">
+package com.notification_service_demo;
+
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+/**
+ * Quản lý các SSE connection đang mở, key = orderId.
+ *
+ * <p><b>Thread-safety:</b> dùng {@link ConcurrentHashMap} + {@link CopyOnWriteArrayList}
+ * để cho phép register/unregister/publish đồng thời từ nhiều thread.
+ *
+ * <p><b>Vòng đời:</b> emitter tự remove khỏi registry khi complete / timeout / error.
+ */
+@Component
+public class SseEmitterRegistry {
+
+  private static final Logger LOG = LoggerFactory.getLogger(SseEmitterRegistry.class);
+
+  private final Map<String, List<SseEmitter>> emitters = new ConcurrentHashMap<>();
+
+  @Value("${sse.timeout-ms:300000}")
+  private long timeoutMs;
+
+  /** Đăng ký connection mới cho orderId. Trả về emitter cho controller gửi xuống browser. */
+  public SseEmitter register(String orderId) {
+    SseEmitter emitter = new SseEmitter(timeoutMs);
+
+    emitters.computeIfAbsent(orderId, k -> new CopyOnWriteArrayList<>()).add(emitter);
+
+    emitter.onCompletion(() -> remove(orderId, emitter, "completed"));
+    emitter.onTimeout(() -> remove(orderId, emitter, "timeout"));
+    emitter.onError(e -> remove(orderId, emitter, "error"));
+
+    int total = emitters.getOrDefault(orderId, List.of()).size();
+    LOG.info("[SSE] registered orderId={} totalForOrder={}", orderId, total);
+    return emitter;
+  }
+
+  /**
+   * Phát event đến tất cả connection đang mở của orderId.
+   * Đóng connection sau khi phát (event kiểu "terminal" — chỉ gửi 1 lần).
+   *
+   * @param eventName tên event — client phải addEventListener(eventName, ...)
+   * @param payload   object sẽ được serialize thành JSON
+   */
+  public void publishAndClose(String orderId, String eventName, Object payload) {
+    List<SseEmitter> list = emitters.get(orderId);
+    if (list == null || list.isEmpty()) {
+      LOG.info("[SSE] publish skip: no subscriber orderId={} event={}", orderId, eventName);
+      return;
+    }
+
+    int sent = 0;
+    for (SseEmitter emitter : list) {
+      try {
+        emitter.send(
+            SseEmitter.event()
+                .name(eventName)
+                .data(payload, org.springframework.http.MediaType.APPLICATION_JSON));
+        emitter.complete();
+        sent++;
+      } catch (Exception e) {
+        LOG.warn("[SSE] send failed orderId={} event={} error={}",
+            orderId, eventName, e.getMessage());
+        remove(orderId, emitter, "send-failed");
+      }
+    }
+
+    LOG.info("[SSE] published event={} orderId={} recipients={}/{}",
+        eventName, orderId, sent, list.size());
+  }
+
+  private void remove(String orderId, SseEmitter emitter, String reason) {
+    List<SseEmitter> list = emitters.get(orderId);
+    if (list != null) {
+      list.remove(emitter);
+      if (list.isEmpty()) {
+        emitters.remove(orderId);
+      }
+    }
+    LOG.debug("[SSE] removed orderId={} reason={} remaining={}",
+        orderId, reason, list == null ? 0 : list.size());
+  }
+
+  /** Số connection đang mở — dùng cho health/metrics. */
+  public int activeConnections() {
+    return emitters.values().stream().mapToInt(List::size).sum();
+  }
+}
+</file>
+
 <file path="notification-service-demo/src/main/resources/application.properties">
 spring.application.name=notification-service
 server.port=8085
 
+# ───── Workflow Platform ─────
 workflow-platform.url=http://localhost:8080
 workflow-platform.api-version=v1
 workflow-platform.api-key=wfp_UA7O32oLOK9ta1Zv-Y5mByWxYHjn4-Abm5YbMuEEFvM
@@ -716,8 +913,14 @@ workflow-platform.long-poll-timeout=30s
 workflow-platform.worker.service-name=notification-service
 workflow-platform.worker.version=1.0.0
 
-logging.level.com.workflowplatform.sdk=DEBUG
-logging.level.com.demo=DEBUG
+# ───── SSE ─────
+# Thời gian giữ kết nối SSE tối đa (ms). Nếu không có event trong khoảng này,
+# connection tự đóng — client phải reconnect.
+sse.timeout-ms=300000
+
+# ───── Logging ─────
+logging.level.com.workflowplatform.sdk=INFO
+logging.level.com.notification_service_demo=DEBUG
 </file>
 
 <file path="notification-service-demo/Dockerfile">
@@ -769,13 +972,13 @@ ENTRYPOINT ["java","-XX:+UseContainerSupport","-jar","/app/app.jar"]
     </properties>
 
     <dependencies>
-        <!-- Spring Boot Web: cho phÃ©p app cháº¡y nhÆ° web app (cÃ³ embedded Tomcat) -->
+        <!-- Spring Boot Web -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
 
-        <!-- SDK Spring: kÃ©o theo platform-sdk core + auto-config + @JobWorker -->
+        <!-- SDK Spring -->
         <dependency>
             <groupId>com.workflowplatform</groupId>
             <artifactId>platform-sdk-spring</artifactId>
@@ -794,56 +997,136 @@ ENTRYPOINT ["java","-XX:+UseContainerSupport","-jar","/app/app.jar"]
 </project>
 </file>
 
-<file path="payment-service-demo/src/main/java/com/payment_service_demo/PaymentHandler.java">
+<file path="payment-service-demo/src/main/java/com/payment_service_demo/PaymentCreateHandler.java">
 package com.payment_service_demo;
 
 import com.workflowplatform.sdk.annotation.JobWorker;
 import com.workflowplatform.sdk.annotation.Variable;
-import com.workflowplatform.sdk.api.Job;
-import com.workflowplatform.sdk.api.JobResult;
-import com.workflowplatform.sdk.api.exception.BpmnErrorException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
+import com.workflowplatform.sdk.api.model.Job;
+import com.workflowplatform.sdk.api.result.JobResult;
 
 import java.math.BigDecimal;
-import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import vn.payos.PayOS;
+import vn.payos.model.v2.paymentRequests.CreatePaymentLinkRequest;
+import vn.payos.model.v2.paymentRequests.CreatePaymentLinkResponse;
+import vn.payos.model.v2.paymentRequests.PaymentLinkItem;
 
 @Component
-public class PaymentHandler {
+public class PaymentCreateHandler {
 
-    private static final Logger LOG = LoggerFactory.getLogger(PaymentHandler.class);
+    private static final Logger LOG = LoggerFactory.getLogger(PaymentCreateHandler.class);
+    private static final int PAYOS_DESCRIPTION_MAX = 25;
 
-    @JobWorker(topic = "payment-process", maxJobsActive = 5, jobTimeoutMs = 60_000L)
+    private final PayOS payOS;
+
+    @Value("${payos.return-url}")
+    private String returnUrl;
+
+    @Value("${payos.cancel-url}")
+    private String cancelUrl;
+
+    public PaymentCreateHandler(PayOS payOS) {
+        this.payOS = payOS;
+    }
+
+    @JobWorker(topic = "payment-create", maxJobsActive = 5, jobTimeoutMs = 60_000L)
     public JobResult handle(
             Job job,
             @Variable("orderId") String orderId,
-            @Variable("amount") BigDecimal amount) {
+            @Variable("amount") BigDecimal amount,
+            @Variable(value = "customerEmail", required = false, defaultValue = "unknown@example.com") String customerEmail) {
 
-        LOG.info("[PAYMENT] Start: jobKey={} orderId={} amount={}",
-                job.getJobKey().asLong(), orderId, amount);
+        LOG.info("[PAYMENT-CREATE] Start: jobKey={} orderId={} amount={} email={}",
+                job.getJobKey().asLong(), orderId, amount, customerEmail);
 
-        sleep(1500);
-
-        // Demo: nếu amount kết thúc bằng .99 → PAYMENT_DECLINED
-        if (amount.remainder(BigDecimal.ONE).compareTo(new BigDecimal("0.99")) == 0) {
-            LOG.warn("[PAYMENT] Declined: orderId={} amount={}", orderId, amount);
-            throw new BpmnErrorException(
-                    "PAYMENT_DECLINED",
-                    "Ngân hàng từ chối giao dịch với số tiền " + amount);
+        if (amount == null || amount.signum() <= 0) {
+            throw new IllegalArgumentException(
+                    "Số tiền không hợp lệ cho order " + orderId + ": " + amount);
         }
 
-        String paymentId = "PAY-" + job.getJobKey().asLong();
-        LOG.info("[PAYMENT] Success: orderId={} paymentId={}", orderId, paymentId);
+        // FIX #6 — check overflow trước khi cast long (v2 dùng long)
+        if (amount.compareTo(new BigDecimal(Integer.MAX_VALUE)) > 0) {
+            throw new IllegalArgumentException(
+                    "Amount " + amount + " vượt PayOS limit (2,147,483,647 VND) cho order " + orderId);
+        }
 
-        return JobResult.complete(Map.of(
-                "paymentId", paymentId,
-                "paidAt", Instant.now().toString()));
+        long orderCode = generateOrderCode();
+        LOG.info("[PAYMENT-CREATE] orderCode={} orderId={}", orderCode, orderId);
+
+        try {
+            // FIX #7 — separator ? hoặc & cho URL
+            String effectiveReturnUrl = appendOrderId(returnUrl, orderId);
+            String effectiveCancelUrl = appendOrderId(cancelUrl, orderId);
+
+            // FIX #3 — description ≤ 25 ký tự
+            String description = buildSafeDescription(orderId);
+
+            // SDK v2.0.1 sử dụng CreatePaymentLinkRequest và PaymentLinkItem
+            PaymentLinkItem item = PaymentLinkItem.builder()
+                    .name("Don hang " + orderId)
+                    .quantity(1)
+                    .price(amount.longValue())
+                    .build();
+
+            CreatePaymentLinkRequest paymentRequest = CreatePaymentLinkRequest.builder()
+                    .orderCode(orderCode)
+                    .amount(amount.longValue()) // v2 yêu cầu long
+                    .description(description)
+                    .returnUrl(effectiveReturnUrl)
+                    .cancelUrl(effectiveCancelUrl)
+                    .items(List.of(item))
+                    .build();
+
+            // Gọi API theo chuẩn v2
+            CreatePaymentLinkResponse response = payOS.paymentRequests().create(paymentRequest);
+
+            // v2 sẽ throw Exception nếu lỗi, nếu tới đây là thành công
+            LOG.info("[PAYMENT-CREATE] Success: orderId={} orderCode={} url={}",
+                    orderId, orderCode, response.getCheckoutUrl());
+
+            Map<String, Object> result = new HashMap<>();
+            result.put("paymentUrl", response.getCheckoutUrl());
+            result.put("paymentLinkId", response.getPaymentLinkId());
+            result.put("payosOrderCode", String.valueOf(orderCode));
+            result.put("paymentProvider", "payos");
+            result.put("paymentCreatedAt", java.time.Instant.now().toString());
+            return JobResult.complete(result);
+
+        } catch (Exception e) {
+            LOG.error("[PAYMENT-CREATE] Failed: orderId={} error={}", orderId, e.getMessage(), e);
+            throw new RuntimeException("PayOS createPaymentLink failed for order " + orderId, e);
+        }
     }
 
-    private void sleep(long millis) {
-        try { Thread.sleep(millis); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+    private static long generateOrderCode() {
+        long timestampMs = System.currentTimeMillis();
+        int randomSuffix = ThreadLocalRandom.current().nextInt(10);
+        return timestampMs * 10 + randomSuffix;
+    }
+
+    private static String appendOrderId(String baseUrl, String orderId) {
+        if (baseUrl == null || baseUrl.isBlank()) {
+            return baseUrl;
+        }
+        String sep = baseUrl.contains("?") ? "&" : "?";
+        return baseUrl + sep + "orderId=" + orderId;
+    }
+
+    private static String buildSafeDescription(String orderId) {
+        String raw = "Thanh toan " + orderId;
+        if (raw.length() <= PAYOS_DESCRIPTION_MAX) {
+            return raw;
+        }
+        // Giữ tối đa 25 ký tự, ưu tiên prefix "TT " + tail của orderId để còn nhận diện
+        return "TT " + orderId.substring(Math.max(0, orderId.length() - (PAYOS_DESCRIPTION_MAX - 3)));
     }
 }
 </file>
@@ -863,28 +1146,72 @@ public class PaymentServiceApplication {
 }
 </file>
 
+<file path="payment-service-demo/src/main/java/com/payment_service_demo/PayOsConfig.java">
+package com.payment_service_demo;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import vn.payos.PayOS;
+
+/**
+ * Đăng ký PayOS client như 1 Spring bean — inject vào PaymentCreateHandler.
+ *
+ * <p>Credentials lấy từ my.payos.vn. Nếu chưa cấu hình, app vẫn khởi động
+ * (bean vẫn tạo) nhưng handler sẽ fail khi gọi createPaymentLink — giúp
+ * debug dễ hơn so với crash lúc startup.
+ */
+@Configuration
+public class PayOsConfig {
+
+    @Bean
+    public PayOS payOS(
+            @Value("${payos.client-id}") String clientId,
+            @Value("${payos.api-key}") String apiKey,
+            @Value("${payos.checksum-key}") String checksumKey) {
+
+        if (clientId == null || clientId.isBlank()
+                || apiKey == null || apiKey.isBlank()
+                || checksumKey == null || checksumKey.isBlank()) {
+            throw new IllegalStateException(
+                    "PayOS credentials chưa được cấu hình. Set PAYOS_CLIENT_ID, "
+                            + "PAYOS_API_KEY, PAYOS_CHECKSUM_KEY qua environment variable.");
+        }
+
+        return new PayOS(clientId, apiKey, checksumKey);
+    }
+}
+</file>
+
 <file path="payment-service-demo/src/main/resources/application.properties">
-# ───── Tên service ─────
-spring.application.name=payment-service-demo
+spring.application.name=payment-service
 server.port=8081
 
-# ───── Kết nối Workflow Platform ─────
+# ───── Workflow Platform ─────
 workflow-platform.url=http://localhost:8080
 workflow-platform.api-version=v1
 workflow-platform.api-key=wfp_dMwU1qhy6kFdjKKz_zsBEyLInz7puTiZAkVuPQcNLVw
 workflow-platform.environment=dev
-
-# ───── Timeout ─────
 workflow-platform.default-timeout=10s
 workflow-platform.long-poll-timeout=30s
-
-# ───── Worker identity ─────
 workflow-platform.worker.service-name=payment-service
 workflow-platform.worker.version=1.0.0
 
+# ───── PayOS Credentials ─────
+# Lấy từ my.payos.vn → Kênh thanh toán → Thông tin kết nối
+payos.client-id=${PAYOS_CLIENT_ID:}
+payos.api-key=${PAYOS_API_KEY:}
+payos.checksum-key=${PAYOS_CHECKSUM_KEY:}
+
+# ───── PayOS Return URLs ─────
+# URL mà PayOS redirect khách về sau khi thanh toán xong/huỷ
+payos.return-url=${PAYOS_RETURN_URL:http://localhost:4201/payment/return}
+payos.cancel-url=${PAYOS_CANCEL_URL:http://localhost:4201/payment/cancel}
+
 # ───── Logging ─────
-logging.level.com.workflowplatform.sdk=DEBUG
+logging.level.com.workflowplatform.sdk=INFO
 logging.level.com.payment_service_demo=DEBUG
+logging.level.vn.payos=DEBUG
 </file>
 
 <file path="payment-service-demo/Dockerfile">
@@ -923,7 +1250,7 @@ ENTRYPOINT ["java","-XX:+UseContainerSupport","-jar","/app/app.jar"]
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.2.5</version>
+        <version>3.2.12</version>
         <relativePath/>
     </parent>
 
@@ -936,13 +1263,19 @@ ENTRYPOINT ["java","-XX:+UseContainerSupport","-jar","/app/app.jar"]
     </properties>
 
     <dependencies>
-        <!-- Spring Boot Web: cho phÃ©p app cháº¡y nhÆ° web app (cÃ³ embedded Tomcat) -->
+        <!-- Spring Boot Web -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
 
-        <!-- SDK Spring: kÃ©o theo platform-sdk core + auto-config + @JobWorker -->
+        <dependency>
+            <groupId>vn.payos</groupId>
+            <artifactId>payos-java</artifactId>
+            <version>2.0.1</version>
+        </dependency>
+
+        <!-- SDK Spring -->
         <dependency>
             <groupId>com.workflowplatform</groupId>
             <artifactId>platform-sdk-spring</artifactId>
@@ -966,8 +1299,9 @@ package com.shipping_service_demo;
 
 import com.workflowplatform.sdk.annotation.JobWorker;
 import com.workflowplatform.sdk.annotation.Variable;
-import com.workflowplatform.sdk.api.Job;
-import com.workflowplatform.sdk.api.JobResult;
+import com.workflowplatform.sdk.api.model.Job;
+import com.workflowplatform.sdk.api.result.JobResult;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -1090,13 +1424,13 @@ ENTRYPOINT ["java","-XX:+UseContainerSupport","-jar","/app/app.jar"]
     </properties>
 
     <dependencies>
-        <!-- Spring Boot Web: cho phÃ©p app cháº¡y nhÆ° web app (cÃ³ embedded Tomcat) -->
+        <!-- Spring Boot Web -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
 
-        <!-- SDK Spring: kÃ©o theo platform-sdk core + auto-config + @JobWorker -->
+        <!-- SDK Spring -->
         <dependency>
             <groupId>com.workflowplatform</groupId>
             <artifactId>platform-sdk-spring</artifactId>
@@ -1115,123 +1449,1887 @@ ENTRYPOINT ["java","-XX:+UseContainerSupport","-jar","/app/app.jar"]
 </project>
 </file>
 
-<file path=".dockerignore">
-# Bỏ qua tất cả target build cũ
-**/target/
+<file path="storefront-ui/src/app/core/config/api.config.ts">
+export const API_CONFIG = {
+  /** Proxy → fraud-service (port 8082). */
+  fraudServiceBaseUrl: '/api',
 
-# IDE
-**/.idea/
-**/*.iml
-**/.vscode/
-
-# Git
-**/.git/
-
-# Log
-logs/
-*.log
-
-# Thư mục .m2-repo cũ (không còn dùng nữa)
-.m2-repo/
+  /** Gọi trực tiếp notification-service (SSE, không qua proxy). */
+  notificationServiceBaseUrl: 'http://localhost:8085',
+} as const;
 </file>
 
-<file path="docker-compose.yml">
-services:
+<file path="storefront-ui/src/app/core/data/products.data.ts">
+import { Product } from '../models';
 
-  payment-service:
-    build:
-      context: .
-      dockerfile: payment-service-demo/Dockerfile
-      args:
-        SERVICE_DIR: payment-service-demo
-      extra_hosts:
-        - "host.docker.internal:host-gateway"
-    image: demo/payment-service:1.0.0
-    container_name: payment-service
-    ports:
-      - "8081:8081"
-    environment:
-      SERVER_PORT: 8081
-      WORKFLOW_PLATFORM_URL: http://host.docker.internal:8080
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    restart: unless-stopped
+function placeholder(color: string, label: string): string {
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">` +
+    `<rect fill="${color}" width="400" height="300"/>` +
+    `<text x="200" y="170" text-anchor="middle" font-family="Arial,sans-serif" ` +
+    `font-size="28" font-weight="700" fill="white">${label}</text>` +
+    `</svg>`;
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+}
 
-  fraud-service:
-    build:
-      context: .
-      dockerfile: fraud-service-demo/Dockerfile
-      args:
-        SERVICE_DIR: fraud-service-demo
-      extra_hosts:
-        - "host.docker.internal:host-gateway"
-    image: demo/fraud-service:1.0.0
-    container_name: fraud-service
-    ports:
-      - "8082:8082"
-    environment:
-      SERVER_PORT: 8082
-      WORKFLOW_PLATFORM_URL: http://host.docker.internal:8080
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    restart: unless-stopped
+export const PRODUCTS: readonly Product[] = [
+  {
+    id: 'p-01',
+    sku: 'SKU-A',
+    name: 'Áo thun cotton',
+    description: 'Áo thun cotton 100%, form rộng, thấm hút tốt',
+    price: 2_000,
+    imageUrl: placeholder('#6366f1', 'Áo thun'),
+    stock: 100,
+  },
+  {
+    id: 'p-02',
+    sku: 'SKU-B',
+    name: 'Quần jeans',
+    description: 'Quần jeans xanh, form suông, co giãn nhẹ',
+    price: 2_000,
+    imageUrl: placeholder('#8b5cf6', 'Jeans'),
+    stock: 50,
+  },
+  {
+    id: 'p-03',
+    sku: 'SKU-C',
+    name: 'Giày sneaker',
+    description: 'Giày sneaker trắng, đế cao su, đệm êm',
+    price: 2_000,
+    imageUrl: placeholder('#0ea5e9', 'Sneaker'),
+    stock: 30,
+  },
+  {
+    id: 'p-04',
+    sku: 'SKU-D',
+    name: 'Balo laptop',
+    description: 'Balo chống nước, ngăn laptop 15 inch',
+    price: 2_000,
+    imageUrl: placeholder('#10b981', 'Balo'),
+    stock: 20,
+  },
+  {
+    id: 'p-05',
+    sku: 'SKU-E',
+    name: 'Mũ lưỡi trai',
+    description: 'Mũ lưỡi trai cotton, unisex',
+    price: 2_000,
+    imageUrl: placeholder('#f59e0b', 'Mũ'),
+    stock: 200,
+  },
+  {
+    id: 'p-06',
+    sku: 'SKU-F',
+    name: 'Tai nghe Bluetooth',
+    description: 'Tai nghe không dây, pin 20h — test nhánh FRAUD_FAIL (>10tr)',
+    price: 2_000,
+    imageUrl: placeholder('#ef4444', 'Tai nghe'),
+    stock: 5,
+  },
+  {
+    id: 'p-07',
+    sku: 'SKU-Z',
+    name: 'Sản phẩm hiếm',
+    description: 'Sản phẩm giới hạn — test nhánh OUT_OF_STOCK',
+    price: 2_000,
+    imageUrl: placeholder('#6b7280', 'Hiếm'),
+    stock: 1,
+  },
+];
 
-  inventory-service:
-    build:
-      context: .
-      dockerfile: inventory-service-demo/Dockerfile
-      args:
-        SERVICE_DIR: inventory-service-demo
-      extra_hosts:
-        - "host.docker.internal:host-gateway"
-    image: demo/inventory-service:1.0.0
-    container_name: inventory-service
-    ports:
-      - "8083:8083"
-    environment:
-      SERVER_PORT: 8083
-      WORKFLOW_PLATFORM_URL: http://host.docker.internal:8080
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    restart: unless-stopped
+export function findProduct(id: string): Product | undefined {
+  return PRODUCTS.find((p) => p.id === id);
+}
+</file>
 
-  shipping-service:
-    build:
-      context: .
-      dockerfile: shipping-service-demo/Dockerfile
-      args:
-        SERVICE_DIR: shipping-service-demo
-      extra_hosts:
-        - "host.docker.internal:host-gateway"
-    image: demo/shipping-service:1.0.0
-    container_name: shipping-service
-    ports:
-      - "8084:8084"
-    environment:
-      SERVER_PORT: 8084
-      WORKFLOW_PLATFORM_URL: http://host.docker.internal:8080
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    restart: unless-stopped
+<file path="storefront-ui/src/app/core/models/index.ts">
+export * from './product.model';
+export * from './order.model';
+</file>
 
-  notification-service:
-    build:
-      context: .
-      dockerfile: notification-service-demo/Dockerfile
-      args:
-        SERVICE_DIR: notification-service-demo
-      extra_hosts:
-        - "host.docker.internal:host-gateway"
-    image: demo/notification-service:1.0.0
-    container_name: notification-service
-    ports:
-      - "8085:8085"
-    environment:
-      SERVER_PORT: 8085
-      WORKFLOW_PLATFORM_URL: http://host.docker.internal:8080
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    restart: unless-stopped
+<file path="storefront-ui/src/app/core/models/order.model.ts">
+export interface CustomerInfo {
+  readonly name: string;
+  readonly email: string;
+  readonly phone?: string;
+}
+
+export interface OrderItem {
+  readonly sku: string;
+  readonly qty: number;
+}
+
+export interface PlaceOrderRequest {
+  readonly orderId: string;
+  readonly customer: CustomerInfo;
+  readonly shippingAddress: string;
+  readonly items: readonly OrderItem[];
+  readonly amount: number;
+}
+
+/** Response từ fraud-service — `ProcessInstanceResponse` của SDK, permissive. */
+export interface PlaceOrderResponse {
+  readonly id: string;
+  readonly zeebeProcessInstanceKey?: number;
+  readonly status?: string;
+  readonly processKey?: string;
+  readonly businessKey?: string | null;
+  readonly [key: string]: unknown;
+}
+
+export type OrderRealtimeStatus = 'PAYMENT_READY' | 'COMPLETED' | 'FAILED';
+
+export interface OrderRealtimeEvent {
+  readonly orderId: string;
+  readonly status: OrderRealtimeStatus;
+  readonly paymentUrl?: string;
+  readonly trackingNumber?: string;
+  readonly message?: string;
+  readonly occurredAt?: string;
+}
+</file>
+
+<file path="storefront-ui/src/app/core/models/product.model.ts">
+export interface Product {
+  readonly id: string;
+  readonly sku: string;
+  readonly name: string;
+  readonly description: string;
+  readonly price: number;      // VND
+  readonly imageUrl: string;
+  readonly stock: number;
+}
+</file>
+
+<file path="storefront-ui/src/app/core/services/order-status.service.ts">
+import { inject, Injectable } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Observable, catchError, map, of } from 'rxjs';
+
+import { API_CONFIG } from '../config/api.config';
+
+export type OrderStatusValue = 'RUNNING' | 'COMPLETED' | 'TERMINATED' | 'INCIDENT' | 'UNKNOWN';
+
+export interface OrderStatusResult {
+  readonly orderId: string;
+  readonly status: OrderStatusValue;
+  readonly processInstanceId?: string;
+}
+
+/**
+ * Fallback polling khi SSE không khả dụng hoặc khi user mở return page
+ * sau khi đơn đã xong (SSE không phát lại event cũ).
+ *
+ * NOTE: Endpoint `GET /api/orders/{orderId}/status` cần fraud-service cung cấp.
+ * Nếu chưa có → trả về UNKNOWN (storefront sẽ rely vào SSE).
+ */
+@Injectable({ providedIn: 'root' })
+export class OrderStatusService {
+  private readonly http = inject(HttpClient);
+
+  fetchStatus(orderId: string): Observable<OrderStatusResult> {
+    return this.http
+      .get<unknown>(`${API_CONFIG.fraudServiceBaseUrl}/orders/${encodeURIComponent(orderId)}/status`)
+      .pipe(
+        map((res) => {
+          const data = (res as { data?: unknown })?.data ?? res;
+          const value = (data as { status?: string })?.status ?? 'UNKNOWN';
+          return {
+            orderId,
+            status: (value.toUpperCase() as OrderStatusValue) ?? 'UNKNOWN',
+            processInstanceId: (data as { processInstanceId?: string })?.processInstanceId,
+          };
+        }),
+        catchError(() =>
+          of<OrderStatusResult>({ orderId, status: 'UNKNOWN' }),
+        ),
+      );
+  }
+}
+</file>
+
+<file path="storefront-ui/src/app/core/services/order.service.ts">
+import { inject, Injectable } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Observable } from 'rxjs';
+
+import { API_CONFIG } from '../config/api.config';
+import { PlaceOrderRequest, PlaceOrderResponse } from '../models';
+
+@Injectable({ providedIn: 'root' })
+export class OrderService {
+  private readonly http = inject(HttpClient);
+
+  /**
+   * Gọi POST /api/orders → fraud-service (qua proxy).
+   * Body map vào StartOrderRequest của fraud-service.
+   */
+  placeOrder(req: PlaceOrderRequest): Observable<PlaceOrderResponse> {
+    const body = {
+      orderId: req.orderId,
+      customerId: req.customer.email,
+      customerEmail: req.customer.email,
+      amount: req.amount,
+      shippingAddress: req.shippingAddress,
+      items: req.items,
+      businessKey: req.orderId,
+    };
+    return this.http.post<PlaceOrderResponse>(
+      `${API_CONFIG.fraudServiceBaseUrl}/orders/v2`,
+      body,
+    );
+  }
+}
+</file>
+
+<file path="storefront-ui/src/app/core/services/payment-realtime.service.ts">
+import { Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
+
+import { API_CONFIG } from '../config/api.config';
+import { OrderRealtimeEvent } from '../models';
+
+/**
+ * SSE client đến notification-service.
+ *
+ * Server phải phát các event (đặt tên qua `SseEmitter.event().name(...)`):
+ *   - `payment-ready`   → { orderId, paymentUrl }
+ *   - `order-completed` → { orderId, trackingNumber, status }
+ *   - `order-failed`    → { orderId, status, message? }
+ */
+@Injectable({ providedIn: 'root' })
+export class PaymentRealtimeService {
+  connect(orderId: string): Observable<OrderRealtimeEvent> {
+    return new Observable<OrderRealtimeEvent>((subscriber) => {
+      const url =
+        `${API_CONFIG.notificationServiceBaseUrl}/sse/orders/${encodeURIComponent(orderId)}`;
+      const es = new EventSource(url);
+
+      const wrap = (status: OrderRealtimeEvent['status']) =>
+        (ev: MessageEvent) => {
+          try {
+            const payload = JSON.parse(ev.data) as Partial<OrderRealtimeEvent>;
+            subscriber.next({
+              orderId: payload.orderId ?? orderId,
+              status,
+              paymentUrl: payload.paymentUrl,
+              trackingNumber: payload.trackingNumber,
+              message: payload.message,
+              occurredAt: payload.occurredAt,
+            });
+          } catch {
+            // Bỏ qua frame malformed
+          }
+        };
+
+      const onPaymentReady = wrap('PAYMENT_READY');
+      const onCompleted = wrap('COMPLETED');
+      const onFailed = wrap('FAILED');
+
+      es.addEventListener('payment-ready', onPaymentReady);
+      es.addEventListener('order-completed', onCompleted);
+      es.addEventListener('order-failed', onFailed);
+
+      es.onerror = () => {
+        // EventSource tự retry; chỉ log
+        console.warn('[SSE] error for order', orderId);
+      };
+
+      return () => {
+        es.removeEventListener('payment-ready', onPaymentReady);
+        es.removeEventListener('order-completed', onCompleted);
+        es.removeEventListener('order-failed', onFailed);
+        es.close();
+      };
+    });
+  }
+}
+</file>
+
+<file path="storefront-ui/src/app/features/catalog/catalog.component.html">
+<div class="catalog">
+  <header class="catalog__header">
+    <h1 class="catalog__title">Demo Store</h1>
+    <p class="catalog__subtitle">
+      Chọn sản phẩm và thanh toán qua PayOS — đơn hàng được xử lý tự động
+      qua workflow engine.
+    </p>
+  </header>
+
+  <div class="catalog__grid">
+    @for (product of products; track product.id) {
+      <app-product-card [product]="product" (buy)="onBuy($event)" />
+    }
+  </div>
+</div>
+</file>
+
+<file path="storefront-ui/src/app/features/catalog/catalog.component.scss">
+:host {
+  display: block;
+  min-height: 100vh;
+  background: #f5f6f8;
+}
+
+.catalog {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 32px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+
+  &__header { display: flex; flex-direction: column; gap: 8px; }
+
+  &__title {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 700;
+    color: #111827;
+    letter-spacing: -0.02em;
+  }
+
+  &__subtitle {
+    margin: 0;
+    font-size: 14px;
+    color: #6b7280;
+    max-width: 640px;
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 20px;
+  }
+}
+</file>
+
+<file path="storefront-ui/src/app/features/catalog/catalog.component.ts">
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { Router } from '@angular/router';
+
+import { PRODUCTS } from '../../core/data/products.data';
+import { Product } from '../../core/models';
+import { ProductCardComponent } from '../../shared/components/product-card/product-card.component';
+
+@Component({
+  selector: 'app-catalog',
+  standalone: true,
+  imports: [CommonModule, ProductCardComponent],
+  templateUrl: './catalog.component.html',
+  styleUrl: './catalog.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CatalogComponent {
+  private readonly router = inject(Router);
+
+  protected readonly products = PRODUCTS;
+
+  protected onBuy(product: Product): void {
+    void this.router.navigate(['/checkout', product.id]);
+  }
+}
+</file>
+
+<file path="storefront-ui/src/app/features/checkout/checkout.component.html">
+<div class="checkout">
+  <a routerLink="/" class="back-link">← Quay lại danh sách sản phẩm</a>
+
+  @if (product(); as p) {
+    <div class="checkout__layout">
+      <section class="checkout__form-section">
+        <h1 class="checkout__title">Thông tin đặt hàng</h1>
+
+        <form [formGroup]="form" (ngSubmit)="submit()" class="checkout__form">
+          <label class="field">
+            <span class="field__label">Họ tên *</span>
+            <input type="text" formControlName="name" placeholder="Nguyễn Văn A" />
+            @if (form.controls.name.touched && form.controls.name.invalid) {
+              <span class="field__error">Vui lòng nhập họ tên (tối thiểu 2 ký tự)</span>
+            }
+          </label>
+
+          <label class="field">
+            <span class="field__label">Email *</span>
+            <input type="email" formControlName="email" placeholder="email@example.com" />
+            @if (form.controls.email.touched && form.controls.email.invalid) {
+              <span class="field__error">Email không hợp lệ</span>
+            }
+          </label>
+
+          <label class="field">
+            <span class="field__label">Số điện thoại</span>
+            <input type="tel" formControlName="phone" placeholder="0901 234 567" />
+          </label>
+
+          <label class="field">
+            <span class="field__label">Địa chỉ giao hàng *</span>
+            <textarea formControlName="address" rows="2"
+              placeholder="Số nhà, đường, quận, thành phố"></textarea>
+            @if (form.controls.address.touched && form.controls.address.invalid) {
+              <span class="field__error">Vui lòng nhập địa chỉ</span>
+            }
+          </label>
+
+          <button type="submit" class="btn btn--primary btn--lg" [disabled]="state() !== 'form'">
+            @if (state() === 'form') { Đặt hàng & Thanh toán } @else { Đang xử lý... }
+          </button>
+        </form>
+      </section>
+
+      <aside class="checkout__summary">
+        <h2 class="summary__title">Đơn hàng</h2>
+
+        <div class="summary__product">
+          <img [src]="p.imageUrl" [alt]="p.name" class="summary__image" />
+          <div>
+            <div class="summary__name">{{ p.name }}</div>
+            <div class="summary__desc">{{ p.description }}</div>
+          </div>
+        </div>
+
+        <div class="summary__qty">
+          <span>Số lượng</span>
+          <div class="qty-control">
+            <button type="button" (click)="changeQty(-1)"
+              [disabled]="quantity() <= 1 || state() !== 'form'">−</button>
+            <span>{{ quantity() }}</span>
+            <button type="button" (click)="changeQty(1)"
+              [disabled]="quantity() >= p.stock || state() !== 'form'">+</button>
+          </div>
+        </div>
+
+        <div class="summary__total">
+          <span>Tổng cộng</span>
+          <strong>{{ formatVnd(total()) }}</strong>
+        </div>
+      </aside>
+    </div>
+
+    @if (state() === 'submitting' || state() === 'waiting-payment-url' || state() === 'redirecting') {
+      <div class="overlay">
+        <div class="overlay__card">
+          <div class="spinner"></div>
+          <h3>
+            @if (state() === 'submitting') { Đang tạo đơn hàng... }
+            @else if (state() === 'waiting-payment-url') { Đang chuẩn bị thanh toán... }
+            @else { Đang chuyển đến PayOS... }
+          </h3>
+          <p>Vui lòng không đóng trình duyệt.</p>
+        </div>
+      </div>
+    }
+
+    @if (state() === 'check-email') {
+      <div class="overlay">
+        <div class="overlay__card">
+          <h3>Chưa nhận được link thanh toán</h3>
+          <p>
+            Vui lòng kiểm tra email <strong>{{ form.getRawValue().email }}</strong>
+            để nhận link thanh toán từ PayOS.
+          </p>
+          @if (orderId()) {
+            <p class="hint"><code>Mã đơn: {{ orderId() }}</code></p>
+          }
+          <button type="button" class="btn btn--secondary"
+            (click)="state.set('form')">Quay lại</button>
+        </div>
+      </div>
+    }
+
+    @if (state() === 'error') {
+      <div class="overlay">
+        <div class="overlay__card overlay__card--error">
+          <h3>Có lỗi xảy ra</h3>
+          <p>{{ errorMessage() }}</p>
+          <button type="button" class="btn btn--secondary"
+            (click)="state.set('form')">Thử lại</button>
+        </div>
+      </div>
+    }
+  }
+</div>
+</file>
+
+<file path="storefront-ui/src/app/features/checkout/checkout.component.scss">
+:host {
+  display: block;
+  min-height: 100vh;
+  background: #f5f6f8;
+}
+
+.checkout {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 32px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  position: relative;
+
+  &__layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 24px;
+
+    @media (max-width: 768px) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  &__title {
+    margin: 0 0 16px;
+    font-size: 22px;
+    font-weight: 700;
+    color: #111827;
+  }
+
+  &__form-section {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    padding: 24px;
+  }
+
+  &__form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  &__summary {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    padding: 20px;
+    height: fit-content;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+}
+
+.back-link {
+  font-size: 13px;
+  font-weight: 500;
+  color: #4f46e5;
+  text-decoration: none;
+  &:hover { text-decoration: underline; }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  &__label { font-size: 12px; font-weight: 600; color: #374151; }
+
+  input, textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 14px;
+    box-sizing: border-box;
+    &:focus {
+      outline: none;
+      border-color: #4f46e5;
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+    }
+  }
+
+  &__error { font-size: 11px; color: #b91c1c; }
+}
+
+.summary {
+  &__title { margin: 0; font-size: 15px; font-weight: 700; color: #111827; }
+
+  &__product {
+    display: flex;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #f3f4f6;
+  }
+
+  &__image {
+    width: 64px; height: 64px;
+    object-fit: cover;
+    border-radius: 8px;
+    background: #f3f4f6;
+    flex-shrink: 0;
+  }
+
+  &__name { font-size: 14px; font-weight: 600; color: #111827; }
+  &__desc { font-size: 12px; color: #6b7280; margin-top: 2px; }
+
+  &__qty {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    color: #374151;
+  }
+
+  &__total {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding-top: 12px;
+    border-top: 1px solid #f3f4f6;
+    strong {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 18px;
+      color: #b91c1c;
+    }
+  }
+}
+
+.qty-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+
+  button {
+    width: 28px; height: 28px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    background: #fff;
+    cursor: pointer;
+    font-weight: 700;
+    &:disabled { opacity: 0.4; cursor: not-allowed; }
+  }
+
+  span { min-width: 24px; text-align: center; font-weight: 600; }
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  padding: 0 20px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 120ms ease;
+
+  &--primary {
+    background: #4f46e5;
+    color: #fff;
+    &:hover:not(:disabled) { background: #4338ca; }
+    &:disabled { opacity: 0.5; cursor: not-allowed; }
+  }
+  &--secondary {
+    background: #fff;
+    color: #374151;
+    border-color: #d1d5db;
+    &:hover { background: #f9fafb; }
+  }
+  &--lg { height: 44px; font-size: 15px; margin-top: 8px; }
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+
+  &__card {
+    background: #fff;
+    border-radius: 12px;
+    padding: 32px;
+    max-width: 420px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+
+    h3 { margin: 0; font-size: 16px; font-weight: 700; color: #111827; }
+    p { margin: 0; font-size: 13px; color: #6b7280; line-height: 1.5; }
+
+    &--error h3 { color: #b91c1c; }
+
+    .hint code {
+      font-family: 'JetBrains Mono', monospace;
+      background: #f3f4f6;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+    }
+  }
+}
+
+.spinner {
+  width: 36px;
+  height: 36px;
+  border: 3px solid #e5e7eb;
+  border-top-color: #4f46e5;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+</file>
+
+<file path="storefront-ui/src/app/features/checkout/checkout.component.ts">
+import {
+  ChangeDetectionStrategy, Component, OnDestroy, OnInit,
+  inject, signal,
+} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Subject, Subscription, takeUntil } from 'rxjs';
+
+import { findProduct } from '../../core/data/products.data';
+import { Product } from '../../core/models';
+import { OrderService } from '../../core/services/order.service';
+import { PaymentRealtimeService } from '../../core/services/payment-realtime.service';
+
+type CheckoutState =
+  | 'form'
+  | 'submitting'
+  | 'waiting-payment-url'
+  | 'redirecting'
+  | 'check-email'
+  | 'error';
+
+const PAYMENT_URL_TIMEOUT_MS = 30_000;
+
+@Component({
+  selector: 'app-checkout',
+  standalone: true,
+  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  templateUrl: './checkout.component.html',
+  styleUrl: './checkout.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CheckoutComponent implements OnInit, OnDestroy {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly fb = inject(FormBuilder);
+  private readonly orderService = inject(OrderService);
+  private readonly realtime = inject(PaymentRealtimeService);
+
+  private readonly destroy$ = new Subject<void>();
+  private sseSub?: Subscription;
+  private urlTimeout?: ReturnType<typeof setTimeout>;
+
+  protected readonly product = signal<Product | null>(null);
+  protected readonly quantity = signal(1);
+  protected readonly state = signal<CheckoutState>('form');
+  protected readonly errorMessage = signal<string | null>(null);
+  protected readonly orderId = signal<string | null>(null);
+
+protected readonly form = this.fb.nonNullable.group({
+  name: ['Đặng Thanh Hiếu', [Validators.required, Validators.minLength(2)]],
+  email: ['2224802010076@student.tdmu.edu.vn', [Validators.required, Validators.email]],
+  phone: ['0399399667'],
+  address: ['Thuận An', [Validators.required, Validators.minLength(5)]],
+});
+
+  ngOnInit(): void {
+    const productId = this.route.snapshot.paramMap.get('productId');
+    if (!productId) { void this.router.navigate(['/']); return; }
+
+    const p = findProduct(productId);
+    if (!p) { void this.router.navigate(['/']); return; }
+
+    this.product.set(p);
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+    this.sseSub?.unsubscribe();
+    if (this.urlTimeout) clearTimeout(this.urlTimeout);
+  }
+
+  protected total(): number {
+    return (this.product()?.price ?? 0) * this.quantity();
+  }
+
+  protected formatVnd(n: number): string {
+    return n.toLocaleString('vi-VN') + ' đ';
+  }
+
+  protected changeQty(delta: number): void {
+    const p = this.product();
+    if (!p) return;
+    this.quantity.set(Math.max(1, Math.min(p.stock, this.quantity() + delta)));
+  }
+
+  protected submit(): void {
+    const product = this.product();
+    if (this.form.invalid || !product || this.state() !== 'form') {
+      this.form.markAllAsTouched();
+      return;
+    }
+
+    const orderId = this.generateOrderId();
+    this.orderId.set(orderId);
+    const customer = this.form.getRawValue();
+
+    this.state.set('submitting');
+    this.errorMessage.set(null);
+
+    // 1. Mở SSE trước khi POST — tránh miss event payment-ready
+    this.sseSub = this.realtime.connect(orderId).subscribe({
+      next: (ev) => {
+        if (ev.status === 'PAYMENT_READY' && ev.paymentUrl) {
+          this.state.set('redirecting');
+          if (this.urlTimeout) clearTimeout(this.urlTimeout);
+          // Cho user thấy trạng thái "Đang chuyển..." 300ms trước khi redirect
+          setTimeout(() => { window.location.href = ev.paymentUrl!; }, 300);
+        } else if (ev.status === 'FAILED') {
+          this.state.set('error');
+          this.errorMessage.set(ev.message ?? 'Đơn hàng đã bị huỷ trước khi thanh toán.');
+        }
+      },
+      error: () => {
+        // SSE down → vẫn chờ URL qua fallback
+      },
+    });
+
+    // 2. Timeout nếu không nhận được payment-ready
+    this.urlTimeout = setTimeout(() => {
+      if (this.state() === 'waiting-payment-url') {
+        this.state.set('check-email');
+      }
+    }, PAYMENT_URL_TIMEOUT_MS);
+
+    // 3. POST /api/orders
+    this.orderService
+      .placeOrder({
+        orderId,
+        customer: { name: customer.name, email: customer.email, phone: customer.phone },
+        shippingAddress: customer.address,
+        items: [{ sku: product.sku, qty: this.quantity() }],
+        amount: this.total(),
+      })
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: () => this.state.set('waiting-payment-url'),
+        error: (err) => {
+          this.state.set('error');
+          this.errorMessage.set(
+            err?.error?.error?.message ?? 'Không tạo được đơn hàng. Vui lòng thử lại.',
+          );
+          if (this.urlTimeout) clearTimeout(this.urlTimeout);
+        },
+      });
+  }
+
+  private generateOrderId(): string {
+    const ts = Date.now().toString(36);
+    const rnd = crypto.randomUUID().substring(0, 6);
+    return `ORD-${ts}-${rnd}`.toUpperCase();
+  }
+}
+</file>
+
+<file path="storefront-ui/src/app/features/payment-cancel/payment-cancel.component.html">
+<div class="cancel">
+  <div class="cancel__card">
+    <div class="cancel__icon">✕</div>
+    <h1>Đã huỷ thanh toán</h1>
+    <p>Bạn đã huỷ quá trình thanh toán. Đơn hàng chưa được xác nhận.</p>
+    @if (orderId) {
+      <p class="cancel__hint"><code>Mã đơn: {{ orderId }}</code></p>
+    }
+    <a routerLink="/" class="btn btn--primary">Quay lại cửa hàng</a>
+  </div>
+</div>
+</file>
+
+<file path="storefront-ui/src/app/features/payment-cancel/payment-cancel.component.scss">
+:host {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  background: #f5f6f8;
+  padding: 24px;
+}
+
+.cancel {
+  max-width: 480px;
+  width: 100%;
+
+  &__card {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 16px;
+    padding: 40px 32px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+
+    h1 { margin: 8px 0 0; font-size: 20px; font-weight: 700; color: #111827; }
+    p {
+      margin: 0;
+      font-size: 14px;
+      color: #6b7280;
+      line-height: 1.5;
+      max-width: 360px;
+    }
+  }
+
+  &__icon {
+    width: 56px;
+    height: 56px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #fee2e2;
+    color: #b91c1c;
+    font-size: 28px;
+    font-weight: 700;
+  }
+
+  &__hint {
+    font-size: 12px;
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      background: #f3f4f6;
+      padding: 2px 8px;
+      border-radius: 4px;
+      color: #374151;
+    }
+  }
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  padding: 0 20px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  margin-top: 8px;
+
+  &--primary {
+    background: #4f46e5;
+    color: #fff;
+    &:hover { background: #4338ca; }
+  }
+}
+</file>
+
+<file path="storefront-ui/src/app/features/payment-cancel/payment-cancel.component.ts">
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+
+@Component({
+  selector: 'app-payment-cancel',
+  standalone: true,
+  imports: [CommonModule, RouterLink],
+  templateUrl: './payment-cancel.component.html',
+  styleUrl: './payment-cancel.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class PaymentCancelComponent {
+  private readonly route = inject(ActivatedRoute);
+  protected readonly orderId = this.route.snapshot.queryParamMap.get('orderId');
+}
+</file>
+
+<file path="storefront-ui/src/app/features/payment-return/payment-return.component.html">
+<div class="return">
+  <div class="return__card">
+    @switch (state()) {
+      @case ('loading') {
+        <div class="spinner"></div>
+        <h1>Đang kiểm tra đơn hàng...</h1>
+      }
+
+      @case ('waiting') {
+        <div class="spinner"></div>
+        <h1>Đang xác nhận thanh toán...</h1>
+        <p>Vui lòng chờ trong giây lát, hệ thống đang xử lý đơn hàng.</p>
+        @if (orderId()) {
+          <p class="return__hint"><code>Mã đơn: {{ orderId() }}</code></p>
+        }
+      }
+
+      @case ('success') {
+        <div class="return__icon return__icon--success">✓</div>
+        <h1>Thanh toán thành công!</h1>
+        <p>Đơn hàng đã được xác nhận và đang được chuẩn bị giao.</p>
+        @if (trackingNumber()) {
+          <p class="return__tracking">
+            Mã vận đơn: <strong>{{ trackingNumber() }}</strong>
+          </p>
+        }
+        @if (orderId()) {
+          <p class="return__hint"><code>Mã đơn: {{ orderId() }}</code></p>
+        }
+        <a routerLink="/" class="btn btn--primary">Tiếp tục mua sắm</a>
+      }
+
+      @case ('failed') {
+        <div class="return__icon return__icon--failed">✕</div>
+        <h1>Thanh toán thất bại</h1>
+        <p>Đơn hàng đã bị huỷ hoặc thanh toán không thành công.</p>
+        <a routerLink="/" class="btn btn--primary">Quay lại cửa hàng</a>
+      }
+
+      @case ('check-email') {
+        <div class="return__icon return__icon--info">⏳</div>
+        <h1>Đang xử lý đơn hàng</h1>
+        <p>Chúng tôi đã nhận thông tin thanh toán. Vui lòng kiểm tra email để xem xác nhận.</p>
+        @if (orderId()) {
+          <p class="return__hint"><code>Mã đơn: {{ orderId() }}</code></p>
+        }
+        <a routerLink="/" class="btn btn--secondary">Về trang chủ</a>
+      }
+    }
+  </div>
+</div>
+</file>
+
+<file path="storefront-ui/src/app/features/payment-return/payment-return.component.scss">
+:host {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  background: #f5f6f8;
+  padding: 24px;
+}
+
+.return {
+  max-width: 480px;
+  width: 100%;
+
+  &__card {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 16px;
+    padding: 40px 32px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+
+    h1 { margin: 8px 0 0; font-size: 20px; font-weight: 700; color: #111827; }
+    p {
+      margin: 0;
+      font-size: 14px;
+      color: #6b7280;
+      line-height: 1.5;
+      max-width: 360px;
+    }
+  }
+
+  &__hint {
+    font-size: 12px;
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      background: #f3f4f6;
+      padding: 2px 8px;
+      border-radius: 4px;
+      color: #374151;
+    }
+  }
+
+  &__tracking {
+    margin-top: 8px !important;
+    padding: 8px 16px;
+    background: #f0fdf4;
+    border-radius: 8px;
+    font-size: 13px;
+    strong {
+      font-family: 'JetBrains Mono', monospace;
+      color: #047857;
+    }
+  }
+
+  &__icon {
+    width: 56px;
+    height: 56px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    font-size: 28px;
+    font-weight: 700;
+
+    &--success { background: #d1fae5; color: #047857; }
+    &--failed { background: #fee2e2; color: #b91c1c; }
+    &--info { background: #fef3c7; color: #92400e; }
+  }
+}
+
+.spinner {
+  width: 40px;
+  height: 40px;
+  border: 3px solid #e5e7eb;
+  border-top-color: #4f46e5;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  padding: 0 20px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  margin-top: 8px;
+
+  &--primary {
+    background: #4f46e5;
+    color: #fff;
+    &:hover { background: #4338ca; }
+  }
+  &--secondary {
+    background: #fff;
+    color: #374151;
+    border-color: #d1d5db;
+    &:hover { background: #f9fafb; }
+  }
+}
+</file>
+
+<file path="storefront-ui/src/app/features/payment-return/payment-return.component.ts">
+import {
+  ChangeDetectionStrategy, Component, OnDestroy, OnInit,
+  inject, signal,
+} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Subject, Subscription, takeUntil } from 'rxjs';
+
+import { PaymentRealtimeService } from '../../core/services/payment-realtime.service';
+import { OrderStatusService } from '../../core/services/order-status.service';
+import { OrderRealtimeEvent } from '../../core/models';
+
+type ReturnState = 'loading' | 'waiting' | 'success' | 'failed' | 'check-email';
+
+const GLOBAL_TIMEOUT_MS = 60_000;
+
+@Component({
+  selector: 'app-payment-return',
+  standalone: true,
+  imports: [CommonModule, RouterLink],
+  templateUrl: './payment-return.component.html',
+  styleUrl: './payment-return.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class PaymentReturnComponent implements OnInit, OnDestroy {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly realtime = inject(PaymentRealtimeService);
+  private readonly statusService = inject(OrderStatusService);
+
+  private readonly destroy$ = new Subject<void>();
+  private sseSub?: Subscription;
+  private timeoutHandle?: ReturnType<typeof setTimeout>;
+
+  protected readonly state = signal<ReturnState>('loading');
+  protected readonly orderId = signal<string | null>(null);
+  protected readonly trackingNumber = signal<string | null>(null);
+
+  ngOnInit(): void {
+    const orderId = this.route.snapshot.queryParamMap.get('orderId');
+    if (!orderId) { void this.router.navigate(['/']); return; }
+    this.orderId.set(orderId);
+
+    // 1. Polling 1 lần — fallback khi user mở trang sau khi đơn đã xong
+    this.statusService
+      .fetchStatus(orderId)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (result) => {
+          if (result.status === 'COMPLETED') { this.state.set('success'); return; }
+          if (result.status === 'TERMINATED') { this.state.set('failed'); return; }
+          this.openSse(orderId);
+        },
+        error: () => this.openSse(orderId),
+      });
+
+    // 2. Timeout tổng
+    this.timeoutHandle = setTimeout(() => {
+      if (this.state() === 'loading' || this.state() === 'waiting') {
+        this.state.set('check-email');
+        this.sseSub?.unsubscribe();
+      }
+    }, GLOBAL_TIMEOUT_MS);
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+    this.sseSub?.unsubscribe();
+    if (this.timeoutHandle) clearTimeout(this.timeoutHandle);
+  }
+
+  private openSse(orderId: string): void {
+    this.state.set('waiting');
+
+    this.sseSub = this.realtime.connect(orderId).subscribe({
+      next: (ev: OrderRealtimeEvent) => {
+        if (ev.status === 'COMPLETED') {
+          this.trackingNumber.set(ev.trackingNumber ?? null);
+          this.state.set('success');
+          if (this.timeoutHandle) clearTimeout(this.timeoutHandle);
+        } else if (ev.status === 'FAILED') {
+          this.state.set('failed');
+          if (this.timeoutHandle) clearTimeout(this.timeoutHandle);
+        }
+      },
+      error: () => {
+        if (this.state() !== 'success') this.state.set('check-email');
+      },
+    });
+  }
+}
+</file>
+
+<file path="storefront-ui/src/app/shared/components/product-card/product-card.component.html">
+<article class="product-card">
+  <div class="product-card__image">
+    <img [src]="product().imageUrl" [alt]="product().name" loading="lazy" />
+  </div>
+
+  <div class="product-card__body">
+    <h3 class="product-card__name">{{ product().name }}</h3>
+    <p class="product-card__desc">{{ product().description }}</p>
+
+    <div class="product-card__footer">
+      <span class="product-card__price">{{ formatVnd(product().price) }}</span>
+      <button type="button" class="btn btn--primary" (click)="onBuy()">Mua ngay</button>
+    </div>
+  </div>
+</article>
+</file>
+
+<file path="storefront-ui/src/app/shared/components/product-card/product-card.component.scss">
+:host { display: block; }
+
+.product-card {
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: box-shadow 150ms ease, transform 150ms ease;
+
+  &:hover {
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    transform: translateY(-2px);
+  }
+
+  &__image {
+    aspect-ratio: 4 / 3;
+    background: #f3f4f6;
+    overflow: hidden;
+
+    img { width: 100%; height: 100%; object-fit: cover; }
+  }
+
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px;
+  }
+
+  &__name {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: #111827;
+  }
+
+  &__desc {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #6b7280;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  &__footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-top: 8px;
+  }
+
+  &__price {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 15px;
+    font-weight: 700;
+    color: #b91c1c;
+  }
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 120ms ease;
+
+  &--primary {
+    background: #4f46e5;
+    color: #fff;
+    &:hover { background: #4338ca; }
+  }
+}
+</file>
+
+<file path="storefront-ui/src/app/shared/components/product-card/product-card.component.ts">
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { CommonModule } from '@angular/common';
+
+import { Product } from '../../../core/models';
+
+@Component({
+  selector: 'app-product-card',
+  standalone: true,
+  imports: [CommonModule],
+  templateUrl: './product-card.component.html',
+  styleUrl: './product-card.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ProductCardComponent {
+  readonly product = input.required<Product>();
+  readonly buy = output<Product>();
+
+  protected onBuy(): void {
+    this.buy.emit(this.product());
+  }
+
+  protected formatVnd(n: number): string {
+    return n.toLocaleString('vi-VN') + ' đ';
+  }
+}
+</file>
+
+<file path="storefront-ui/src/app/app.config.ts">
+import { ApplicationConfig, provideZonelessChangeDetection } from '@angular/core';
+import { provideRouter } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+
+import { routes } from './app.routes';
+
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideZonelessChangeDetection(),
+    provideRouter(routes),
+    provideHttpClient(),
+  ],
+};
+</file>
+
+<file path="storefront-ui/src/app/app.html">
+<router-outlet />
+</file>
+
+<file path="storefront-ui/src/app/app.routes.ts">
+import { Routes } from '@angular/router';
+
+export const routes: Routes = [
+  {
+    path: '',
+    loadComponent: () =>
+      import('./features/catalog/catalog.component').then((m) => m.CatalogComponent),
+    title: 'Demo Store — Sản phẩm',
+  },
+  {
+    path: 'checkout/:productId',
+    loadComponent: () =>
+      import('./features/checkout/checkout.component').then((m) => m.CheckoutComponent),
+    title: 'Đặt hàng',
+  },
+  {
+    path: 'payment/return',
+    loadComponent: () =>
+      import('./features/payment-return/payment-return.component')
+        .then((m) => m.PaymentReturnComponent),
+    title: 'Kết quả thanh toán',
+  },
+  {
+    path: 'payment/cancel',
+    loadComponent: () =>
+      import('./features/payment-cancel/payment-cancel.component')
+        .then((m) => m.PaymentCancelComponent),
+    title: 'Đã huỷ thanh toán',
+  },
+  { path: '**', redirectTo: '' },
+];
+</file>
+
+<file path="storefront-ui/src/app/app.scss">
+
+</file>
+
+<file path="storefront-ui/src/app/app.ts">
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { RouterOutlet } from '@angular/router';
+
+@Component({
+  selector: 'app-root',
+  standalone: true,
+  imports: [RouterOutlet],
+  templateUrl: './app.html',
+  styleUrl: './app.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class App {}
+</file>
+
+<file path="storefront-ui/src/index.html">
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <title>Demo Store</title>
+  <base href="/">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+</head>
+<body>
+  <app-root></app-root>
+</body>
+</html>
+</file>
+
+<file path="storefront-ui/src/main.ts">
+import { bootstrapApplication } from '@angular/platform-browser';
+import { appConfig } from './app/app.config';
+import { App } from './app/app';
+
+bootstrapApplication(App, appConfig)
+  .catch((err) => console.error(err));
+</file>
+
+<file path="storefront-ui/src/styles.scss">
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #111827;
+  background: #f5f6f8;
+  -webkit-font-smoothing: antialiased;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+button, input, select, textarea { font-family: inherit; }
+</file>
+
+<file path="storefront-ui/.editorconfig">
+# Editor configuration, see https://editorconfig.org
+root = true
+
+[*]
+charset = utf-8
+indent_style = space
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.ts]
+quote_type = single
+ij_typescript_use_double_quotes = false
+
+[*.md]
+max_line_length = off
+trim_trailing_whitespace = false
+</file>
+
+<file path="storefront-ui/.gitignore">
+# See https://docs.github.com/get-started/getting-started-with-git/ignoring-files for more about ignoring files.
+
+# Compiled output
+/dist
+/tmp
+/out-tsc
+/bazel-out
+
+# Node
+/node_modules
+npm-debug.log
+yarn-error.log
+
+# IDEs and editors
+.idea/
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+
+# Visual Studio Code
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+!.vscode/mcp.json
+.history/*
+
+# Miscellaneous
+/.angular/cache
+.sass-cache/
+/connect.lock
+/coverage
+/libpeerconnection.log
+testem.log
+/typings
+__screenshots__/
+
+# System files
+.DS_Store
+Thumbs.db
+</file>
+
+<file path="storefront-ui/.prettierrc">
+{
+  "printWidth": 100,
+  "singleQuote": true,
+  "overrides": [
+    {
+      "files": "*.html",
+      "options": {
+        "parser": "angular"
+      }
+    }
+  ]
+}
+</file>
+
+<file path="storefront-ui/angular.json">
+{
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "cli": {
+    "packageManager": "npm"
+  },
+  "newProjectRoot": "projects",
+  "projects": {
+    "storefront-ui": {
+      "projectType": "application",
+      "schematics": {
+        "@schematics/angular:component": {
+          "style": "scss",
+          "skipTests": true
+        },
+        "@schematics/angular:class": {
+          "skipTests": true
+        },
+        "@schematics/angular:directive": {
+          "skipTests": true
+        },
+        "@schematics/angular:guard": {
+          "skipTests": true
+        },
+        "@schematics/angular:interceptor": {
+          "skipTests": true
+        },
+        "@schematics/angular:pipe": {
+          "skipTests": true
+        },
+        "@schematics/angular:resolver": {
+          "skipTests": true
+        },
+        "@schematics/angular:service": {
+          "skipTests": true
+        }
+      },
+      "root": "",
+      "sourceRoot": "src",
+      "prefix": "app",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "src/main.ts",
+            "tsConfig": "tsconfig.app.json",
+            "inlineStyleLanguage": "scss",
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "public"
+              }
+            ],
+            "styles": [
+              "src/styles.scss"
+            ]
+          },
+          "configurations": {
+            "production": {
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "500kB",
+                  "maximumError": "1MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "4kB",
+                  "maximumError": "8kB"
+                }
+              ],
+              "outputHashing": "all"
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "options": {
+            "proxyConfig": "proxy.conf.json",
+            "port": 4201
+          },
+          "configurations": {
+            "production": {
+              "buildTarget": "storefront-ui:build:production"
+            },
+            "development": {
+              "buildTarget": "storefront-ui:build:development"
+            }
+          },
+          "defaultConfiguration": "development"
+        }
+      }
+    }
+  }
+}
+</file>
+
+<file path="storefront-ui/package.json">
+{
+  "name": "storefront-ui",
+  "version": "0.0.0",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "build": "ng build",
+    "watch": "ng build --watch --configuration development",
+    "test": "ng test"
+  },
+  "private": true,
+  "packageManager": "npm@11.12.1",
+  "dependencies": {
+    "@angular/common": "^22.0.0",
+    "@angular/compiler": "^22.0.0",
+    "@angular/core": "^22.0.0",
+    "@angular/forms": "^22.0.0",
+    "@angular/platform-browser": "^22.0.0",
+    "@angular/router": "^22.0.0",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.0.5",
+    "@angular/cli": "^22.0.5",
+    "@angular/compiler-cli": "^22.0.0",
+    "prettier": "^3.8.1",
+    "typescript": "~6.0.2"
+  }
+}
+</file>
+
+<file path="storefront-ui/proxy.conf.json">
+{
+  "/api": {
+    "target": "http://localhost:8082",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  }
+}
+</file>
+
+<file path="storefront-ui/README.md">
+# StorefrontUi
+
+This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.0.5.
+
+## Development server
+
+To start a local development server, run:
+
+```bash
+ng serve
+```
+
+Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+
+## Code scaffolding
+
+Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+
+```bash
+ng generate component component-name
+```
+
+For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+
+```bash
+ng generate --help
+```
+
+## Building
+
+To build the project run:
+
+```bash
+ng build
+```
+
+This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+
+## Running unit tests
+
+To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+
+```bash
+ng test
+```
+
+## Running end-to-end tests
+
+For end-to-end (e2e) testing, run:
+
+```bash
+ng e2e
+```
+
+Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+
+## Additional Resources
+
+For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+</file>
+
+<file path="storefront-ui/tsconfig.app.json">
+/* To learn more about Typescript configuration file: https://www.typescriptlang.org/docs/handbook/tsconfig-json.html. */
+/* To learn more about Angular compiler options: https://angular.dev/reference/configs/angular-compiler-options. */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": []
+  },
+  "include": [
+    "src/**/*.ts"
+  ],
+  "exclude": [
+    "src/**/*.spec.ts"
+  ]
+}
+</file>
+
+<file path="storefront-ui/tsconfig.json">
+/* To learn more about Typescript configuration file: https://www.typescriptlang.org/docs/handbook/tsconfig-json.html. */
+/* To learn more about Angular compiler options: https://angular.dev/reference/configs/angular-compiler-options. */
+{
+  "compileOnSave": false,
+  "compilerOptions": {
+    "noImplicitOverride": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "experimentalDecorators": true,
+    "importHelpers": true,
+    "target": "ES2022",
+    "module": "preserve"
+  },
+  "angularCompilerOptions": {
+    "enableI18nLegacyMessageIdFormat": false,
+    "strictInjectionParameters": true,
+    "strictInputAccessModifiers": true
+  },
+  "files": [],
+  "references": [
+    {
+      "path": "./tsconfig.app.json"
+    }
+  ]
+}
+</file>
+
+<file path="storefront-ui/tsconfig.spec.json">
+/* To learn more about Typescript configuration file: https://www.typescriptlang.org/docs/handbook/tsconfig-json.html. */
+/* To learn more about Angular compiler options: https://angular.dev/reference/configs/angular-compiler-options. */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./out-tsc/spec",
+    "types": [
+      "vitest/globals"
+    ]
+  },
+  "include": [
+    "src/**/*.d.ts",
+    "src/**/*.spec.ts"
+  ]
+}
 </file>
 
 </files>

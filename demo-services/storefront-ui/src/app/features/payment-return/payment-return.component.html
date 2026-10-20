@@ -1,0 +1,51 @@
+<div class="return">
+  <div class="return__card">
+    @switch (state()) {
+      @case ('loading') {
+        <div class="spinner"></div>
+        <h1>Đang kiểm tra đơn hàng...</h1>
+      }
+
+      @case ('waiting') {
+        <div class="spinner"></div>
+        <h1>Đang xác nhận thanh toán...</h1>
+        <p>Vui lòng chờ trong giây lát, hệ thống đang xử lý đơn hàng.</p>
+        @if (orderId()) {
+          <p class="return__hint"><code>Mã đơn: {{ orderId() }}</code></p>
+        }
+      }
+
+      @case ('success') {
+        <div class="return__icon return__icon--success">✓</div>
+        <h1>Thanh toán thành công!</h1>
+        <p>Đơn hàng đã được xác nhận và đang được chuẩn bị giao.</p>
+        @if (trackingNumber()) {
+          <p class="return__tracking">
+            Mã vận đơn: <strong>{{ trackingNumber() }}</strong>
+          </p>
+        }
+        @if (orderId()) {
+          <p class="return__hint"><code>Mã đơn: {{ orderId() }}</code></p>
+        }
+        <a routerLink="/" class="btn btn--primary">Tiếp tục mua sắm</a>
+      }
+
+      @case ('failed') {
+        <div class="return__icon return__icon--failed">✕</div>
+        <h1>Thanh toán thất bại</h1>
+        <p>Đơn hàng đã bị huỷ hoặc thanh toán không thành công.</p>
+        <a routerLink="/" class="btn btn--primary">Quay lại cửa hàng</a>
+      }
+
+      @case ('check-email') {
+        <div class="return__icon return__icon--info">⏳</div>
+        <h1>Đang xử lý đơn hàng</h1>
+        <p>Chúng tôi đã nhận thông tin thanh toán. Vui lòng kiểm tra email để xem xác nhận.</p>
+        @if (orderId()) {
+          <p class="return__hint"><code>Mã đơn: {{ orderId() }}</code></p>
+        }
+        <a routerLink="/" class="btn btn--secondary">Về trang chủ</a>
+      }
+    }
+  </div>
+</div>

@@ -4,10 +4,12 @@
   <!-- ============================================================ -->
   <header class="page-header">
     <div class="page-header__text">
-      <h1>Inbound Webhooks</h1>
-      <p>Cấu hình điểm nhận webhook từ bên thứ 3 (PayOS, Stripe, ...) để tự động trigger workflow.</p>
+      <h1>Inbound Webhook Endpoints</h1>
+      <p>
+        Cấu hình endpoint nhận sự kiện từ bất kỳ hệ thống bên ngoài — payment gateway, e-commerce, CI/CD, monitoring,
+        partner API, IoT, ...
+      </p>
     </div>
-
     <div class="page-header__actions">
       <button type="button" class="btn btn--secondary" [disabled]="status() === 'loading'" (click)="onRefresh()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -15,7 +17,6 @@
         </svg>
         <span>Làm mới</span>
       </button>
-
       <button type="button" class="btn btn--primary" (click)="onCreate()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
           <path d="M12 5v14M5 12h14" />
@@ -45,17 +46,6 @@
             (input)="onSearchInput($event)" />
         </div>
       </div>
-
-      <div class="filter-field">
-        <label class="field-label">Provider</label>
-        <select class="form-control" [ngModel]="providerFilter()" (ngModelChange)="onProviderChange($event)">
-          <option value="">Tất cả provider</option>
-          <option value="payos">PayOS</option>
-          <option value="stripe">Stripe</option>
-          <option value="generic">Generic</option>
-        </select>
-      </div>
-
       <div class="filter-field">
         <label class="field-label">Trạng thái</label>
         <select class="form-control" [ngModel]="enabledFilter()" (ngModelChange)="onEnabledChange($event)">
@@ -65,7 +55,6 @@
         </select>
       </div>
     </div>
-
     <div class="filter-actions">
       <button type="button" class="btn btn--ghost btn--sm" (click)="onClearFilters()">Xóa bộ lọc</button>
     </div>
@@ -107,7 +96,9 @@
         <path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" />
       </svg>
       <h3>Chưa có webhook endpoint nào</h3>
-      <p>Tạo endpoint đầu tiên để bắt đầu nhận webhook từ bên thứ 3.</p>
+      <p>
+        Endpoint dùng chung cho mọi nguồn: payment gateway, e-commerce, CI/CD, alerting (Slack), partner API, IoT, ...
+      </p>
       <button type="button" class="btn btn--primary" (click)="onCreate()">Tạo Endpoint mới</button>
     </div>
   }
@@ -144,9 +135,7 @@
                 </td>
 
                 <td>
-                  <span [class]="getProviderBadgeClass(endpoint.provider)">
-                    {{ getProviderLabel(endpoint.provider) }}
-                  </span>
+                  <app-provider-badge [provider]="endpoint.provider" />
                 </td>
 
                 <td>
@@ -207,7 +196,7 @@
                       class="row-action"
                       [disabled]="actionLoading(endpoint.id)"
                       (click)="onRotateSecret(endpoint)">
-                      Rotate Key
+                      Cập nhật Key
                     </button>
                     <a
                       [routerLink]="['/inbound-webhooks', endpoint.id]"

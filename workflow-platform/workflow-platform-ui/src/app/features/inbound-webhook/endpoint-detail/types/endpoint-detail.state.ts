@@ -62,13 +62,6 @@ export interface EndpointDetailActionState {
   readonly error: ApplicationError | null;
 }
 
-/** Secret được trả về sau khi rotate key (show-once). */
-export interface RotatedSecretState {
-  readonly publicUrl: string;
-  readonly checksumKey: string;
-  readonly warning: string;
-}
-
 export interface EndpointDetailState {
   readonly activeTab: EndpointDetailTab;
   readonly endpointId: string | null;
@@ -84,7 +77,6 @@ export interface EndpointDetailState {
 
   readonly showRotateKeyModal: boolean;
   readonly rotateKey: EndpointDetailActionState;
-  readonly rotatedSecret: RotatedSecretState | null;
 
   readonly toggleEnabled: EndpointDetailActionState;
   readonly delete: EndpointDetailActionState;
@@ -116,7 +108,6 @@ export const initialEndpointDetailState: EndpointDetailState = {
 
   showRotateKeyModal: false,
   rotateKey: { status: 'idle', error: null },
-  rotatedSecret: null,
 
   toggleEnabled: { status: 'idle', error: null },
   delete: { status: 'idle', error: null },

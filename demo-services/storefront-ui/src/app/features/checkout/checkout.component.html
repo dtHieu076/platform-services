@@ -1,0 +1,117 @@
+<div class="checkout">
+  <a routerLink="/" class="back-link">← Quay lại danh sách sản phẩm</a>
+
+  @if (product(); as p) {
+    <div class="checkout__layout">
+      <section class="checkout__form-section">
+        <h1 class="checkout__title">Thông tin đặt hàng</h1>
+
+        <form [formGroup]="form" (ngSubmit)="submit()" class="checkout__form">
+          <label class="field">
+            <span class="field__label">Họ tên *</span>
+            <input type="text" formControlName="name" placeholder="Nguyễn Văn A" />
+            @if (form.controls.name.touched && form.controls.name.invalid) {
+              <span class="field__error">Vui lòng nhập họ tên (tối thiểu 2 ký tự)</span>
+            }
+          </label>
+
+          <label class="field">
+            <span class="field__label">Email *</span>
+            <input type="email" formControlName="email" placeholder="email@example.com" />
+            @if (form.controls.email.touched && form.controls.email.invalid) {
+              <span class="field__error">Email không hợp lệ</span>
+            }
+          </label>
+
+          <label class="field">
+            <span class="field__label">Số điện thoại</span>
+            <input type="tel" formControlName="phone" placeholder="0901 234 567" />
+          </label>
+
+          <label class="field">
+            <span class="field__label">Địa chỉ giao hàng *</span>
+            <textarea formControlName="address" rows="2"
+              placeholder="Số nhà, đường, quận, thành phố"></textarea>
+            @if (form.controls.address.touched && form.controls.address.invalid) {
+              <span class="field__error">Vui lòng nhập địa chỉ</span>
+            }
+          </label>
+
+          <button type="submit" class="btn btn--primary btn--lg" [disabled]="state() !== 'form'">
+            @if (state() === 'form') { Đặt hàng & Thanh toán } @else { Đang xử lý... }
+          </button>
+        </form>
+      </section>
+
+      <aside class="checkout__summary">
+        <h2 class="summary__title">Đơn hàng</h2>
+
+        <div class="summary__product">
+          <img [src]="p.imageUrl" [alt]="p.name" class="summary__image" />
+          <div>
+            <div class="summary__name">{{ p.name }}</div>
+            <div class="summary__desc">{{ p.description }}</div>
+          </div>
+        </div>
+
+        <div class="summary__qty">
+          <span>Số lượng</span>
+          <div class="qty-control">
+            <button type="button" (click)="changeQty(-1)"
+              [disabled]="quantity() <= 1 || state() !== 'form'">−</button>
+            <span>{{ quantity() }}</span>
+            <button type="button" (click)="changeQty(1)"
+              [disabled]="quantity() >= p.stock || state() !== 'form'">+</button>
+          </div>
+        </div>
+
+        <div class="summary__total">
+          <span>Tổng cộng</span>
+          <strong>{{ formatVnd(total()) }}</strong>
+        </div>
+      </aside>
+    </div>
+
+    @if (state() === 'submitting' || state() === 'waiting-payment-url' || state() === 'redirecting') {
+      <div class="overlay">
+        <div class="overlay__card">
+          <div class="spinner"></div>
+          <h3>
+            @if (state() === 'submitting') { Đang tạo đơn hàng... }
+            @else if (state() === 'waiting-payment-url') { Đang chuẩn bị thanh toán... }
+            @else { Đang chuyển đến PayOS... }
+          </h3>
+          <p>Vui lòng không đóng trình duyệt.</p>
+        </div>
+      </div>
+    }
+
+    @if (state() === 'check-email') {
+      <div class="overlay">
+        <div class="overlay__card">
+          <h3>Chưa nhận được link thanh toán</h3>
+          <p>
+            Vui lòng kiểm tra email <strong>{{ form.getRawValue().email }}</strong>
+            để nhận link thanh toán từ PayOS.
+          </p>
+          @if (orderId()) {
+            <p class="hint"><code>Mã đơn: {{ orderId() }}</code></p>
+          }
+          <button type="button" class="btn btn--secondary"
+            (click)="state.set('form')">Quay lại</button>
+        </div>
+      </div>
+    }
+
+    @if (state() === 'error') {
+      <div class="overlay">
+        <div class="overlay__card overlay__card--error">
+          <h3>Có lỗi xảy ra</h3>
+          <p>{{ errorMessage() }}</p>
+          <button type="button" class="btn btn--secondary"
+            (click)="state.set('form')">Thử lại</button>
+        </div>
+      </div>
+    }
+  }
+</div>

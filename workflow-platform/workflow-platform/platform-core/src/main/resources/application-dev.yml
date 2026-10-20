@@ -12,11 +12,9 @@ platform:
   zeebe:
     grpc-address: ${ZEEBE_GRPC_ADDRESS:localhost:26500}
     plaintext: true
-
   security:
     session:
       refresh-cookie-secure: false
-
   zeebe-export:
     pipeline:
       wal:
@@ -25,6 +23,9 @@ platform:
         retention-hours: 1
       partition:
         physical-shard-count: 4
+  inbound-webhook:
+    trust-forwarded-headers: true
+    public-base-url: http://localhost:8080
 
 logging:
   level:

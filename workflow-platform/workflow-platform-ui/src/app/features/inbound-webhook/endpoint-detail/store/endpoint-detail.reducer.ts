@@ -163,21 +163,16 @@ export const endpointDetailReducer = createReducer(
     rotateKey: { status: 'loading', error: null },
   })),
 
-  on(EndpointDetailActions.rotateKeySuccess, (state, { publicUrl, checksumKey, warning }): EndpointDetailState => ({
+  on(EndpointDetailActions.rotateKeySuccess, (state, { endpoint }): EndpointDetailState => ({
     ...state,
     showRotateKeyModal: false,
     rotateKey: { status: 'succeeded', error: null },
-    rotatedSecret: { publicUrl, checksumKey, warning },
+    load: { ...state.load, endpoint },
   })),
 
   on(EndpointDetailActions.rotateKeyFailure, (state, { error }): EndpointDetailState => ({
     ...state,
     rotateKey: { status: 'failed', error },
-  })),
-
-  on(EndpointDetailActions.dismissRotatedSecret, (state): EndpointDetailState => ({
-    ...state,
-    rotatedSecret: null,
   })),
 
   // ============================================================

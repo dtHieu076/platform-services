@@ -4,6 +4,7 @@ import { createActionGroup, emptyProps, props } from '@ngrx/store';
 
 import {
   AssignableServiceOption,
+  AssignableWebhookOption,
   DeployProcessDefinitionRequest,
   MigratePreflightResponse,
   ProcessDefinitionDetailResponse,
@@ -74,5 +75,16 @@ export const ProcessDefinitionDeployFormActions = createActionGroup({
     // Configuration state
     'Set Migration Policy': props<{ policy: VersionMigrationPolicy }>(),
     Reset: emptyProps(),
+
+    // Webhook lookup
+    'Load Assignable Webhooks': emptyProps(),
+    'Load Assignable Webhooks Success': props<{ webhooks: AssignableWebhookOption[] }>(),
+    'Load Assignable Webhooks Failure': props<{ error: ApplicationError }>(),
+    'Reset Assignable Webhooks': emptyProps(),
+
+    // Webhook assignments
+    'Set Webhook Assignment': props<{ elementId: string; webhookId: string }>(),
+    'Clear Webhook Assignment': props<{ elementId: string }>(),
+    'Reset Webhook Assignments': emptyProps(),
   },
 });

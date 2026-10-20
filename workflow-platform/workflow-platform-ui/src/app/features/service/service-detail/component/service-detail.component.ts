@@ -30,6 +30,7 @@ import { ServiceTopicSummaryComponent } from './service-topic-summary/service-to
 import { ServiceSummary24hComponent } from './service-summary-24h/service-summary-24h.component';
 import { LiveLayoutMode } from '../utils/layout.util';
 import { ServiceMetricsDashboardComponent } from './service-metrics-dashboard/service-metrics-dashboard.component';
+import { ProcessGrantModalComponent } from './process-grant-modal/process-grant-modal.component';
 
 @Component({
   selector: 'app-service-detail',
@@ -51,6 +52,7 @@ import { ServiceMetricsDashboardComponent } from './service-metrics-dashboard/se
     ServiceTopicSummaryComponent,
     ServiceSummary24hComponent,
     ServiceMetricsDashboardComponent,
+    ProcessGrantModalComponent,
   ],
   templateUrl: './service-detail.component.html',
   styleUrl: './service-detail.component.scss',
@@ -72,6 +74,7 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
   // Store signals
   // ==========================================================================
   private readonly state = this.store.selectSignal((s) => s.serviceDetail);
+  protected readonly showProcessGrantModal = signal(false);
 
   protected readonly detail = computed(() => this.state()?.detail ?? null);
   protected readonly status = computed(() => this.state()?.status ?? 'idle');
@@ -378,6 +381,7 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
         this.showSuspendModal.set(false);
         this.showUnregisterModal.set(false);
         this.showRevokeCredModal.set(false);
+        this.showProcessGrantModal.set(false);
       }
     });
 
@@ -480,6 +484,26 @@ export class ServiceDetailComponent implements OnInit, OnDestroy {
       ServiceDetailActions.revokeTopicPermission({
         id: this.serviceId,
         permissionId,
+      }),
+    );
+  }
+
+  protected openProcessGrantModal(): void {
+    this.showProcessGrantModal.set(true);
+  }
+
+  protected closeProcessGrantModal(): void {
+    this.showProcessGrantModal.set(false);
+  }
+
+  protected onProcessGrantSubmit(payload: { processDefinitionIds: string[]; reason: string }): void {
+    this.store.dispatch(
+      ServiceDetailActions.updateProcessPermissions({
+        id: this.serviceId,
+        request: {
+          processDefinitionIds: payload.processDefinitionIds,
+          reason: payload.reason,
+        },
       }),
     );
   }

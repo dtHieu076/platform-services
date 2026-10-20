@@ -1,13 +1,9 @@
-import {
-  TopicServiceAssignmentRequest
-} from './topicServiceAssignmentRequest';
+import { TopicServiceAssignmentRequest } from './topicServiceAssignmentRequest';
+import { WebhookAssignment } from './webhookAssignment';
 
-export type ProcessDefinitionDeploySource =
-  | 'MANUAL';
+export type ProcessDefinitionDeploySource = 'MANUAL';
 
-export type ProcessDefinitionMigrationPolicy =
-  | 'KEEP_OLD'
-  | 'MIGRATE';
+export type ProcessDefinitionMigrationPolicy = 'KEEP_OLD' | 'MIGRATE';
 
 export interface DeployProcessDefinitionRequest {
   name: string;
@@ -16,4 +12,5 @@ export interface DeployProcessDefinitionRequest {
   migrationPolicy: ProcessDefinitionMigrationPolicy;
   deploySource: ProcessDefinitionDeploySource;
   topicAssignments: TopicServiceAssignmentRequest[];
+  webhookAssignments: WebhookAssignment[];
 }
