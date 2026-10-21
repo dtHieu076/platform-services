@@ -26,8 +26,6 @@ public class ShippingHandler {
         LOG.info("[SHIPPING] Start: jobKey={} orderId={} address={}",
                 job.getJobKey().asLong(), orderId, shippingAddress);
 
-        sleep(1000);
-
         String shipmentId = "SHP-" + job.getJobKey().asLong();
         String trackingNumber = "TRK" + System.currentTimeMillis();
         String estimatedDelivery = LocalDate.now().plusDays(3).toString();
@@ -39,9 +37,5 @@ public class ShippingHandler {
                 "shipmentId", shipmentId,
                 "trackingNumber", trackingNumber,
                 "estimatedDelivery", estimatedDelivery));
-    }
-
-    private void sleep(long millis) {
-        try { Thread.sleep(millis); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
     }
 }

@@ -3,7 +3,6 @@ package com.notification_service_demo;
 import com.workflowplatform.sdk.annotation.JobWorker;
 import com.workflowplatform.sdk.api.model.Job;
 import com.workflowplatform.sdk.api.result.JobResult;
-
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
@@ -16,10 +15,10 @@ public class NotificationHandler {
 
     private static final Logger LOG = LoggerFactory.getLogger(NotificationHandler.class);
 
-    private final SseEmitterRegistry sse;
+    private final OrderWebSocketHandler ws;
 
-    public NotificationHandler(SseEmitterRegistry sse) {
-        this.sse = sse;
+    public NotificationHandler(OrderWebSocketHandler ws) {
+        this.ws = ws;
     }
 
     // ────────────────────────────────────────────────────────────
@@ -30,6 +29,8 @@ public class NotificationHandler {
         String orderId = job.getString("orderId", "N/A");
         String customerEmail = job.getString("customerEmail", "unknown@example.com");
         String paymentUrl = job.getString("paymentUrl", null);
+        String qrCode = job.getString("qrCode", null);
+        String amount = job.getString("amount", null);
 
         if (paymentUrl == null || paymentUrl.isBlank()) {
             LOG.error("[NOTIFICATION][PAYMENT_LINK] missing paymentUrl orderId={} jobKey={}",
@@ -37,17 +38,24 @@ public class NotificationHandler {
             return JobResult.fail("paymentUrl missing for order " + orderId);
         }
 
-        LOG.info("[NOTIFICATION][PAYMENT_LINK] to={} orderId={} url={}",
-                customerEmail, orderId, paymentUrl);
+        LOG.info("[NOTIFICATION][PAYMENT_LINK] to={} orderId={} url={} qrCodePresent={}",
+                customerEmail, orderId, paymentUrl, qrCode != null);
 
         sendEmail(customerEmail,
                 "Link thanh toán cho đơn " + orderId,
                 "Vui lòng thanh toán tại: " + paymentUrl);
 
-        sse.publishAndClose(orderId, "payment-ready", Map.of(
-                "orderId", orderId,
-                "paymentUrl", paymentUrl,
-                "occurredAt", Instant.now().toString()));
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("orderId", orderId);
+        payload.put("paymentUrl", paymentUrl);
+        payload.put("checkoutUrl", paymentUrl);
+        payload.put("qrCode", qrCode);
+        if (amount != null) {
+            payload.put("amount", amount);
+        }
+        payload.put("occurredAt", Instant.now().toString());
+
+        ws.publish(orderId, "payment-ready", payload);
 
         return JobResult.complete(Map.of(
                 "notificationType", "PAYMENT_LINK",
@@ -77,7 +85,7 @@ public class NotificationHandler {
                 "Đơn hàng " + orderId + " đã được xác nhận",
                 "Mã vận đơn của bạn: " + trackingNumber);
 
-        sse.publishAndClose(orderId, "order-completed", Map.of(
+        ws.publish(orderId, "order-completed", Map.of(
                 "orderId", orderId,
                 "trackingNumber", trackingNumber,
                 "status", "COMPLETED",
@@ -113,7 +121,7 @@ public class NotificationHandler {
             failedPayload.put("message", errorMessage);
         }
 
-        sse.publishAndClose(orderId, "order-failed", failedPayload);
+        ws.publish(orderId, "order-failed", failedPayload);
 
         return JobResult.complete(Map.of(
                 "notificationType", "PAYMENT_FAILED",

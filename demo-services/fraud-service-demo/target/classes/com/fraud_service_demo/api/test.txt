@@ -1,8 +1,0 @@
-# Đơn hàng bình thường (amount <= 10 triệu → fraud pass)
-curl.exe -X POST http://localhost:8082/api/orders/v2 -H "Content-Type: application/json" -d "{\"orderId\":\"ORD-001\",\"customerId\":\"CUST-123\",\"customerEmail\":\"buyer@example.com\",\"amount\":500000,\"shippingAddress\":\"123 Nguyen Trai, Q1, HCM\",\"items\":[{\"sku\":\"SKU-A\",\"qty\":1}]}"
-
-# Đơn bị chặn do fraud (amount > 10 triệu)
-curl.exe -X POST http://localhost:8082/api/orders/v2 -H "Content-Type: application/json" -d "{\"orderId\":\"ORD-002\",\"amount\":20000000,\"customerId\":\"C1\",\"customerEmail\":\"c@e.com\",\"items\":[{\"sku\":\"SKU-A\",\"qty\":1}]}"
-
-# Đơn bị OUT_OF_STOCK (chứa SKU-Z)
-curl.exe -X POST http://localhost:8082/api/orders/v2 -H "Content-Type: application/json" -d "{\"orderId\":\"ORD-003\",\"amount\":100000,\"customerId\":\"C2\",\"customerEmail\":\"c@e.com\",\"items\":[{\"sku\":\"SKU-Z\",\"qty\":1}]}"

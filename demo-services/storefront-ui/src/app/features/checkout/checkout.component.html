@@ -72,33 +72,60 @@
       </aside>
     </div>
 
-    @if (state() === 'submitting' || state() === 'waiting-payment-url' || state() === 'redirecting') {
+        @if (state() === 'submitting') {
       <div class="overlay">
         <div class="overlay__card">
           <div class="spinner"></div>
-          <h3>
-            @if (state() === 'submitting') { Đang tạo đơn hàng... }
-            @else if (state() === 'waiting-payment-url') { Đang chuẩn bị thanh toán... }
-            @else { Đang chuyển đến PayOS... }
-          </h3>
+          <h3>Đang tạo đơn hàng...</h3>
           <p>Vui lòng không đóng trình duyệt.</p>
         </div>
       </div>
     }
 
-    @if (state() === 'check-email') {
+    @if (state() === 'show-qr') {
       <div class="overlay">
-        <div class="overlay__card">
-          <h3>Chưa nhận được link thanh toán</h3>
-          <p>
-            Vui lòng kiểm tra email <strong>{{ form.getRawValue().email }}</strong>
-            để nhận link thanh toán từ PayOS.
-          </p>
+        <div class="overlay__card overlay__card--qr">
+          <h3>Quét mã QR để thanh toán</h3>
+          <p class="qr-amount">{{ formatVnd(amount()) }}</p>
+          @if (qrDataUrl(); as url) {
+            <img [src]="url" alt="QR thanh toán" class="qr-image" />
+          } @else {
+            <div class="spinner"></div>
+          }
+          <p class="hint">Mở app ngân hàng và quét mã để hoàn tất thanh toán.</p>
           @if (orderId()) {
             <p class="hint"><code>Mã đơn: {{ orderId() }}</code></p>
           }
+          <p class="hint hint--wait">Đang chờ thanh toán…</p>
+        </div>
+      </div>
+    }
+
+    @if (state() === 'success') {
+      <div class="overlay">
+        <div class="overlay__card">
+          <div class="icon icon--success">✓</div>
+          <h3>Thanh toán thành công!</h3>
+          <p>Đơn hàng đã được xác nhận và đang được chuẩn bị giao.</p>
+          @if (trackingNumber(); as trk) {
+            <p class="hint">Mã vận đơn: <strong>{{ trk }}</strong></p>
+          }
+          @if (orderId()) {
+            <p class="hint"><code>Mã đơn: {{ orderId() }}</code></p>
+          }
+          <a routerLink="/" class="btn btn--primary">Tiếp tục mua sắm</a>
+        </div>
+      </div>
+    }
+
+    @if (state() === 'failed') {
+      <div class="overlay">
+        <div class="overlay__card overlay__card--error">
+          <div class="icon icon--failed">✕</div>
+          <h3>Thanh toán thất bại</h3>
+          <p>{{ errorMessage() }}</p>
           <button type="button" class="btn btn--secondary"
-            (click)="state.set('form')">Quay lại</button>
+            (click)="state.set('form')">Thử lại</button>
         </div>
       </div>
     }

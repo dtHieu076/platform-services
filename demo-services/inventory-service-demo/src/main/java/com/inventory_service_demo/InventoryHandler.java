@@ -30,8 +30,6 @@ public class InventoryHandler {
         LOG.info("[INVENTORY] Start: jobKey={} orderId={} items={}",
                 job.getJobKey().asLong(), orderId, rawItems);
 
-        sleep(500);
-
         if (rawItems instanceof List<?> items) {
             for (Object item : items) {
                 if (item instanceof Map<?, ?> itemMap) {
@@ -52,9 +50,5 @@ public class InventoryHandler {
         return JobResult.complete(Map.of(
                 "stockReserved", true,
                 "reservationId", reservationId));
-    }
-
-    private void sleep(long millis) {
-        try { Thread.sleep(millis); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
     }
 }

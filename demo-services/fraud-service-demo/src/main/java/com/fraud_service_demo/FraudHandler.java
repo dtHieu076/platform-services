@@ -28,8 +28,6 @@ public class FraudHandler {
         LOG.info("[FRAUD] Start: jobKey={} orderId={} customerId={} amount={}",
                 job.getJobKey().asLong(), orderId, customerId, amount);
 
-        sleep(500);
-
         boolean fraudPassed = amount.compareTo(FRAUD_THRESHOLD) <= 0;
         int fraudScore = fraudPassed ? 10 : 90;
 
@@ -39,9 +37,5 @@ public class FraudHandler {
         return JobResult.complete(Map.of(
                 "fraudPassed", fraudPassed,
                 "fraudScore", fraudScore));
-    }
-
-    private void sleep(long millis) {
-        try { Thread.sleep(millis); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
     }
 }

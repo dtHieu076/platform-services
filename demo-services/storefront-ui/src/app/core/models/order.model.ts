@@ -33,6 +33,9 @@ export interface OrderRealtimeEvent {
   readonly orderId: string;
   readonly status: OrderRealtimeStatus;
   readonly paymentUrl?: string;
+  readonly qrCode?: string;
+  readonly checkoutUrl?: string;
+  readonly amount?: number;
   readonly trackingNumber?: string;
   readonly message?: string;
   readonly occurredAt?: string;

@@ -17,7 +17,7 @@ export const PRODUCTS: readonly Product[] = [
     name: 'Áo thun cotton',
     description: 'Áo thun cotton 100%, form rộng, thấm hút tốt',
     price: 2_000,
-    imageUrl: placeholder('#6366f1', 'Áo thun'),
+    imageUrl: '/images/Ao-phong-6635-mau-be.jpg',
     stock: 100,
   },
   {
@@ -26,7 +26,7 @@ export const PRODUCTS: readonly Product[] = [
     name: 'Quần jeans',
     description: 'Quần jeans xanh, form suông, co giãn nhẹ',
     price: 2_000,
-    imageUrl: placeholder('#8b5cf6', 'Jeans'),
+    imageUrl: '/images/quanJean.webp',
     stock: 50,
   },
   {
@@ -35,7 +35,7 @@ export const PRODUCTS: readonly Product[] = [
     name: 'Giày sneaker',
     description: 'Giày sneaker trắng, đế cao su, đệm êm',
     price: 2_000,
-    imageUrl: placeholder('#0ea5e9', 'Sneaker'),
+    imageUrl: '/images/giay.jpg',
     stock: 30,
   },
   {
@@ -44,7 +44,7 @@ export const PRODUCTS: readonly Product[] = [
     name: 'Balo laptop',
     description: 'Balo chống nước, ngăn laptop 15 inch',
     price: 2_000,
-    imageUrl: placeholder('#10b981', 'Balo'),
+    imageUrl: '/images/images.jfif',
     stock: 20,
   },
   {
@@ -53,26 +53,17 @@ export const PRODUCTS: readonly Product[] = [
     name: 'Mũ lưỡi trai',
     description: 'Mũ lưỡi trai cotton, unisex',
     price: 2_000,
-    imageUrl: placeholder('#f59e0b', 'Mũ'),
+    imageUrl: '/images/non.jpg',
     stock: 200,
   },
   {
     id: 'p-06',
     sku: 'SKU-F',
     name: 'Tai nghe Bluetooth',
-    description: 'Tai nghe không dây, pin 20h — test nhánh FRAUD_FAIL (>10tr)',
+    description: 'Tai nghe không dây, pin 20h',
     price: 2_000,
-    imageUrl: placeholder('#ef4444', 'Tai nghe'),
+    imageUrl: '/images/tainghe.webp',
     stock: 5,
-  },
-  {
-    id: 'p-07',
-    sku: 'SKU-Z',
-    name: 'Sản phẩm hiếm',
-    description: 'Sản phẩm giới hạn — test nhánh OUT_OF_STOCK',
-    price: 2_000,
-    imageUrl: placeholder('#6b7280', 'Hiếm'),
-    stock: 1,
   },
 ];
 

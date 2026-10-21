@@ -24,7 +24,6 @@ import org.springframework.web.bind.annotation.RestController;
 public class OrderControllerV2 {
 
   private static final Logger LOG = LoggerFactory.getLogger(OrderControllerV2.class);
-
   private static final String PROCESS_KEY = "order-purchase-v3";
 
   private final WorkflowPlatformClient client;

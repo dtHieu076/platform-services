@@ -1,7 +1,7 @@
 services:
 
   payment-service:
-    image: dthieudocker/payment-service:2.0.0
+    image: dthieudocker/payment-service:3.0.0
     container_name: payment-service
     ports:
       - "8081:8081"
@@ -16,7 +16,7 @@ services:
     restart: unless-stopped
 
   fraud-service:
-    image: dthieudocker/fraud-service:2.0.0
+    image: dthieudocker/fraud-service:3.0.0
     container_name: fraud-service
     ports:
       - "8082:8082"
@@ -28,7 +28,7 @@ services:
     restart: unless-stopped
 
   inventory-service:
-    image: dthieudocker/inventory-service:2.0.0
+    image: dthieudocker/inventory-service:3.0.0
     container_name: inventory-service
     ports:
       - "8083:8083"
@@ -40,7 +40,7 @@ services:
     restart: unless-stopped
 
   shipping-service:
-    image: dthieudocker/shipping-service:2.0.0
+    image: dthieudocker/shipping-service:3.0.0
     container_name: shipping-service
     ports:
       - "8084:8084"
@@ -52,7 +52,7 @@ services:
     restart: unless-stopped
 
   notification-service:
-    image: dthieudocker/notification-service:2.0.0
+    image: dthieudocker/notification-service:3.0.0
     container_name: notification-service
     ports:
       - "8085:8085"

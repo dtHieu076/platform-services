@@ -226,3 +226,46 @@
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
+.overlay__card--qr {
+  min-width: 340px;
+}
+
+.qr-image {
+  width: 260px;
+  height: 260px;
+  image-rendering: pixelated;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+  background: #fff;
+}
+
+.qr-amount {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 18px !important;
+  font-weight: 700;
+  color: #b91c1c !important;
+}
+
+.hint--wait {
+  color: #4f46e5 !important;
+  font-weight: 600;
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+.icon {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 28px;
+  font-weight: 700;
+
+  &--success { background: #d1fae5; color: #047857; }
+  &--failed { background: #fee2e2; color: #b91c1c; }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.5; }
+}

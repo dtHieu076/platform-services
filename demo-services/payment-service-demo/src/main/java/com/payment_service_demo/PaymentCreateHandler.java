@@ -4,7 +4,6 @@ import com.workflowplatform.sdk.annotation.JobWorker;
 import com.workflowplatform.sdk.annotation.Variable;
 import com.workflowplatform.sdk.api.model.Job;
 import com.workflowplatform.sdk.api.result.JobResult;
-
 import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
@@ -62,14 +61,11 @@ public class PaymentCreateHandler {
         LOG.info("[PAYMENT-CREATE] orderCode={} orderId={}", orderCode, orderId);
 
         try {
-            // FIX #7 — separator ? hoặc & cho URL
             String effectiveReturnUrl = appendOrderId(returnUrl, orderId);
             String effectiveCancelUrl = appendOrderId(cancelUrl, orderId);
 
-            // FIX #3 — description ≤ 25 ký tự
             String description = buildSafeDescription(orderId);
 
-            // SDK v2.0.1 sử dụng CreatePaymentLinkRequest và PaymentLinkItem
             PaymentLinkItem item = PaymentLinkItem.builder()
                     .name("Don hang " + orderId)
                     .quantity(1)
@@ -78,17 +74,15 @@ public class PaymentCreateHandler {
 
             CreatePaymentLinkRequest paymentRequest = CreatePaymentLinkRequest.builder()
                     .orderCode(orderCode)
-                    .amount(amount.longValue()) // v2 yêu cầu long
+                    .amount(amount.longValue())
                     .description(description)
                     .returnUrl(effectiveReturnUrl)
                     .cancelUrl(effectiveCancelUrl)
                     .items(List.of(item))
                     .build();
 
-            // Gọi API theo chuẩn v2
             CreatePaymentLinkResponse response = payOS.paymentRequests().create(paymentRequest);
 
-            // v2 sẽ throw Exception nếu lỗi, nếu tới đây là thành công
             LOG.info("[PAYMENT-CREATE] Success: orderId={} orderCode={} url={}",
                     orderId, orderCode, response.getCheckoutUrl());
 
@@ -98,6 +92,7 @@ public class PaymentCreateHandler {
             result.put("payosOrderCode", String.valueOf(orderCode));
             result.put("paymentProvider", "payos");
             result.put("paymentCreatedAt", java.time.Instant.now().toString());
+            result.put("qrCode", response.getQrCode());
             return JobResult.complete(result);
 
         } catch (Exception e) {
