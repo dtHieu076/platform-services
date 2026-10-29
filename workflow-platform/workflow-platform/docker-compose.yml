@@ -1,7 +1,6 @@
 version: '3.8'
 
 services:
-  # Step 1: Configure PostgreSQL 16 database instance matching Flyway migration constraints
   postgres:
     image: postgres:16-alpine
     container_name: workflow-postgres
@@ -18,8 +17,8 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
 
-  # Step 2: Configure Redis 7 instance for rate limiting and worker registry tracking
   redis:
     image: redis:7-alpine
     container_name: workflow-redis
@@ -32,8 +31,8 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
 
-  # Step 3: Configure Zeebe Engine version 8.5.4 (Exporter pushes directly via HTTP Webhook to Backend)
   zeebe:
     image: camunda/zeebe:8.7.5
     container_name: workflow-zeebe
@@ -52,9 +51,64 @@ services:
       timeout: 5s
       retries: 5
       start_period: 90s
+    restart: unless-stopped
+
+  platform-core:
+    image: dthieudocker/workflow-platform:1.0.0
+    container_name: workflow-platform-core
+    ports:
+      - "8080:8080"   # REST API + UI WebSocket + Worker WebSocket
+      - "9090:9090"   # gRPC ingest
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      # Database
+      DB_URL: jdbc:postgresql://postgres:5432/workflow_platform
+      DB_USERNAME: workflow_platform
+      DB_PASSWORD: changeme
+      #  Redis
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      #  Zeebe
+      ZEEBE_GRPC_ADDRESS: "http://zeebe:26500"
+      PLATFORM_ZEEBE_GRPCADDRESS: "zeebe:26500"
+      #  Bootstrap admin (chỉ chạy lần đầu)
+      ADMIN_EMAIL: admin@workflowplatform.com
+      ADMIN_PASSWORD: changeme
+      ADMIN_DISPLAY_NAME: Platform Administrator
+      #  Security (ĐỔI ở môi trường thật)
+      JWT_SECRET: change-this-secret-in-every-environment
+      ENCRYPTION_KEY_BASE64: MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=
+      PLATFORM_ZEEBEEXPORT_STATE_DIR: /app/state
+      PLATFORM_ZEEBEEXPORT_PIPELINE_WAL_DIR: /app/wal
+
+    volumes:
+      - platform_core_state:/app/state
+      - platform_core_wal:/app/wal
+      - ./platform-core/logs:/app/logs
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      zeebe:
+        condition: service_healthy
+
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health/readiness || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+
+    restart: unless-stopped
 
 volumes:
   postgres_data:
     driver: local
   redis_data:
+    driver: local
+  platform_core_state:
+    driver: local
+  platform_core_wal:
     driver: local

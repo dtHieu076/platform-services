@@ -1,17 +1,34 @@
-# Bỏ qua tất cả target build cũ
+# Build artifacts — không copy target/ cũ vào build context
 **/target/
 
-# IDE
+# IDE / Editor
 **/.idea/
 **/*.iml
 **/.vscode/
+**/.classpath
+**/.project
+**/.settings/
 
 # Git
 **/.git/
+**/.gitignore
 
-# Log
+# Logs
 logs/
+**/logs/
 *.log
 
-# Thư mục .m2-repo cũ (không còn dùng nữa)
+# Maven repo cũ (không còn dùng nữa)
 .m2-repo/
+
+# Module không build trong image này
+platform-sdk/
+platform-sdk-spring/
+zeebe-webhook-exporter/
+
+state/
+wal/
+
+# OS noise
+**/.DS_Store
+**/Thumbs.db
