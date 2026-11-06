@@ -11,31 +11,19 @@
         }
       </div>
 
-      <p class="page-hero__subtitle">Theo dõi và quản lý các quy trình đang chạy trên nền tảng</p>
+
 
       <div class="page-hero__meta">
-        @if (realtimeConnected()) {
-          <span class="meta-chip meta-chip--live">
-            <span class="live-dot"></span>
-            <span class="meta-chip__label">Realtime</span>
-          </span>
-        }
-
         <span class="meta-chip">
-          <span class="meta-chip__label">Trạng thái:</span>
-          <span class="meta-chip__value">
-            {{ statusFilter().length > 0 ? statusFilter().length + ' đã chọn' : 'Tất cả' }}
-          </span>
-        </span>
-
-        <span class="meta-chip">
-          <span class="meta-chip__label">Sắp xếp:</span>
-          <span class="meta-chip__value">{{ sortBy() }} · {{ sortDir() === 'asc' ? '↑' : '↓' }}</span>
-        </span>
-
-        <span class="meta-chip">
-          <span class="meta-chip__label">Page size:</span>
-          <span class="meta-chip__value">{{ pageSize() }}</span>
+          @if (realtimeConnected()) {
+            <span class="live-dot" aria-hidden="true"></span>
+            <span>Cập nhật trực tiếp</span>
+          } @else {
+            <span>Danh sách quy trình</span>
+          }
+          @if (pagination(); as p) {
+            <span>· {{ p.totalItems }} instances</span>
+          }
         </span>
       </div>
     </div>
@@ -76,20 +64,7 @@
         <span>Xuất CSV</span>
       </button>
 
-      <button type="button" class="btn btn--danger" (click)="openBulkTerminateModal()">
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true">
-          <circle cx="12" cy="12" r="9" />
-          <path d="M15 9l-6 6M9 9l6 6" />
-        </svg>
-        <span>Hủy hàng loạt</span>
-      </button>
+
 
       <button type="button" class="btn btn--primary" (click)="openStartModal()">
         <svg
@@ -103,7 +78,7 @@
           <line x1="12" y1="5" x2="12" y2="19" />
           <line x1="5" y1="12" x2="19" y2="12" />
         </svg>
-        <span>Khởi tạo Instance</span>
+        <span>Khởi tạo instance</span>
       </button>
     </div>
   </header>
@@ -114,8 +89,12 @@
   <div class="toolbar-card">
     <!-- Status chip group -->
     <div class="toolbar-section toolbar-section--full">
-      <label class="section-label">Trạng thái</label>
-      <div class="chip-group">
+      <span class="sr-only">Lọc theo trạng thái</span>
+      <div class="chip-group" aria-label="Lọc trạng thái">
+        <button type="button" class="chip" [class.chip--active]="statusFilter().length === 0"
+          (click)="statusFilter.set([])">
+          <span>Tất cả</span>
+        </button>
         @for (opt of STATUS_OPTIONS; track opt.value) {
           <button
             type="button"
@@ -202,6 +181,10 @@
       </div>
 
       <!-- Has Incident toggle -->
+
+    </div>
+
+    <div class="toolbar-footer">
       <div class="filter filter--toggle">
         <label class="section-label">Sự cố</label>
         <label class="toggle">
@@ -214,9 +197,6 @@
           <span class="toggle__label">Chỉ có sự cố</span>
         </label>
       </div>
-    </div>
-
-    <div class="toolbar-footer">
       <button type="button" class="btn btn--secondary btn--sm" (click)="resetFilter()">Xóa bộ lọc</button>
       <button
         type="button"
@@ -303,6 +283,23 @@
   <!-- ============================================================ -->
   @if (listStatus() === 'succeeded' && items().length > 0) {
     <div class="table-card">
+      <div class="table-toolbar">
+        <h2>Danh sách instances</h2>
+      <button type="button" class="btn btn--bulk" (click)="openBulkTerminateModal()">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M15 9l-6 6M9 9l6 6" />
+        </svg>
+        <span>Hủy hàng loạt</span>
+      </button>
+      </div>
       @if (pendingCount() > 0 && isScrolled()) {
         <button type="button" class="new-items-banner" (click)="onDismissBanner()">
           <svg
@@ -337,7 +334,7 @@
                 </span>
               </th>
               <th style="width: 140px">Khởi tạo bởi</th>
-              <th class="text-right sticky-right" style="width: 100px"></th>
+              <th class="text-right sticky-right" style="width: 100px">Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -490,13 +487,17 @@
 <!-- ============================================================ -->
 @if (showStartModal()) {
   <div class="modal-overlay" (click)="closeStartModal()">
-    <section class="modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+    <section class="modal" role="dialog" aria-modal="true" tabindex="-1" (click)="$event.stopPropagation()">
       <header class="modal__header">
         <div>
           <h2 class="modal__title">Khởi tạo Process Instance</h2>
           <p class="modal__subtitle">Tạo một instance mới từ process definition đang active.</p>
         </div>
-        <button class="modal__close" type="button" (click)="closeStartModal()" aria-label="Đóng">×</button>
+        <button class="modal__close" type="button" (click)="closeStartModal()" aria-label="Đóng">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M6 18L18 6M6 6l12 12" />
+  </svg>
+</button>
       </header>
 
       <form [formGroup]="startForm" (ngSubmit)="onStartInstance()" class="modal__form">
@@ -606,7 +607,11 @@
           <h2 class="modal__title modal__title--danger">Hủy hàng loạt Instance</h2>
           <p class="modal__subtitle">Thao tác này không thể hoàn tác.</p>
         </div>
-        <button class="modal__close" type="button" (click)="closeBulkTerminateModal()" aria-label="Đóng">×</button>
+        <button class="modal__close" type="button" (click)="closeBulkTerminateModal()" aria-label="Đóng">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M6 18L18 6M6 6l12 12" />
+  </svg>
+</button>
       </header>
 
       <form [formGroup]="bulkTerminateForm" (ngSubmit)="onBulkTerminate()" class="modal__form">
@@ -759,7 +764,11 @@
           <p class="modal__subtitle">Background job đang xử lý yêu cầu của bạn.</p>
         </div>
         @if (trackingJobEnded()) {
-          <button class="modal__close" type="button" (click)="closeTrackingModal()" aria-label="Đóng">×</button>
+          <button class="modal__close" type="button" (click)="closeTrackingModal()" aria-label="Đóng">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M6 18L18 6M6 6l12 12" />
+  </svg>
+</button>
         }
       </header>
 

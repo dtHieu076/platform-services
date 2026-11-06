@@ -143,14 +143,18 @@
           / {{ p.totalItems ?? 0 }} element
         </div>
         <div class="pagination-controls">
-          <button class="btn btn-secondary btn-sm" [disabled]="(p.page ?? 1) <= 1"
-            (click)="onChangeSectionPage('elements', (p.page ?? 1) - 1)">
-            ← Trước
-          </button>
-          <button class="btn btn-secondary btn-sm" [disabled]="(p.page ?? 1) >= (p.totalPages ?? 1)"
-            (click)="onChangeSectionPage('elements', (p.page ?? 1) + 1)">
-            Sau →
-          </button>
+          <button class="btn btn-secondary btn-sm" ...>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12" aria-hidden="true">
+    <path d="M15 18l-6-6 6-6"></path>
+  </svg>
+  Trước
+</button>
+<button class="btn btn-secondary btn-sm" ...>
+  Sau
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12" aria-hidden="true">
+    <path d="M9 18l6-6-6-6"></path>
+  </svg>
+</button>
         </div>
       </div>
       } }

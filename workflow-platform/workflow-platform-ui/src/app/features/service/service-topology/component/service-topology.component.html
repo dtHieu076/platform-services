@@ -132,7 +132,8 @@
         class="viewport"
         tabindex="0"
         aria-label="Vùng sơ đồ service"
-        [attr.aria-busy]="topology.status() === 'loading'">
+        [attr.aria-busy]="topology.status() === 'loading'"
+        (wheel)="onWheel($event)">
         @if (topology.services().length === 0 && (topology.status() === 'idle' || topology.status() === 'loading')) {
           <div class="canvas-message" role="status">
             <span class="loading-indicator" aria-hidden="true"></span>
@@ -170,18 +171,25 @@
 
               <div class="platform-node" [style.left.px]="layout().platform.x" [style.top.px]="layout().platform.y">
                 <button
-                  type="button"
-                  class="drag-handle platform-drag-handle"
-                  aria-label="Di chuyển platform. Dùng phím mũi tên; Shift để di chuyển nhanh."
-                  title="Kéo để di chuyển platform"
-                  (pointerdown)="startPlatformDrag($event, diagram)"
-                  (pointermove)="moveDrag($event)"
-                  (pointerup)="finishDrag($event)"
-                  (pointercancel)="finishDrag($event)"
-                  (lostpointercapture)="finishDrag($event)"
-                  (keydown)="movePlatformWithKeyboard($event)">
-                  <span aria-hidden="true">⠿</span>
-                </button>
+  type="button"
+  class="drag-handle platform-drag-handle"
+  aria-label="Di chuyển platform. Dùng phím mũi tên; Shift để di chuyển nhanh."
+  title="Kéo để di chuyển platform"
+  (pointerdown)="startPlatformDrag($event, diagram)"
+  (pointermove)="moveDrag($event)"
+  (pointerup)="finishDrag($event)"
+  (pointercancel)="finishDrag($event)"
+  (lostpointercapture)="finishDrag($event)"
+  (keydown)="movePlatformWithKeyboard($event)">
+  <svg viewBox="0 0 24 24" fill="currentColor" width="12" height="12" aria-hidden="true">
+    <circle cx="9" cy="6" r="1.4"/>
+    <circle cx="15" cy="6" r="1.4"/>
+    <circle cx="9" cy="12" r="1.4"/>
+    <circle cx="15" cy="12" r="1.4"/>
+    <circle cx="9" cy="18" r="1.4"/>
+    <circle cx="15" cy="18" r="1.4"/>
+  </svg>
+</button>
 
                 <span class="platform-symbol" aria-hidden="true">WP</span>
 
@@ -209,20 +217,25 @@
                   [attr.title]="nodeTitle(node.service)">
                   <div class="node-header">
                     <button
-                      type="button"
-                      class="drag-handle"
-                      [attr.aria-label]="
-                        'Di chuyển ' + node.service.displayName + '. Dùng phím mũi tên; Shift để di chuyển nhanh.'
-                      "
-                      title="Kéo để di chuyển; hỗ trợ phím mũi tên"
-                      (pointerdown)="startDrag($event, node, diagram)"
-                      (pointermove)="moveDrag($event)"
-                      (pointerup)="finishDrag($event)"
-                      (pointercancel)="finishDrag($event)"
-                      (lostpointercapture)="finishDrag($event)"
-                      (keydown)="moveWithKeyboard($event, node)">
-                      <span aria-hidden="true">⠿</span>
-                    </button>
+  type="button"
+  class="drag-handle"
+  [attr.aria-label]="'Di chuyển ' + node.service.displayName + '. Dùng phím mũi tên; Shift để di chuyển nhanh.'"
+  title="Kéo để di chuyển; hỗ trợ phím mũi tên"
+  (pointerdown)="startDrag($event, node, diagram)"
+  (pointermove)="moveDrag($event)"
+  (pointerup)="finishDrag($event)"
+  (pointercancel)="finishDrag($event)"
+  (lostpointercapture)="finishDrag($event)"
+  (keydown)="moveWithKeyboard($event, node)">
+  <svg viewBox="0 0 24 24" fill="currentColor" width="12" height="12" aria-hidden="true">
+    <circle cx="9" cy="6" r="1.4"/>
+    <circle cx="15" cy="6" r="1.4"/>
+    <circle cx="9" cy="12" r="1.4"/>
+    <circle cx="15" cy="12" r="1.4"/>
+    <circle cx="9" cy="18" r="1.4"/>
+    <circle cx="15" cy="18" r="1.4"/>
+  </svg>
+</button>
 
                     <span class="node-caption">SERVICE</span>
                   </div>

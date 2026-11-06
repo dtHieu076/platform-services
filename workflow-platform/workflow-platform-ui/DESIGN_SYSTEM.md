@@ -1,4 +1,4 @@
-# DESIGN_SYSTEM.md — Enterprise Dashboard (Indigo Light)
+# DESIGN_SYSTEM.md — Nexura Restrained Workspace
 
 > **File này là nguồn sự thật duy nhất (single source of truth) cho toàn bộ UI.**
 > Đọc trước khi viết bất kỳ dòng CSS/SCSS/template nào.
@@ -17,162 +17,108 @@ Khi thêm feature / refactor UI, AI **MUST**:
 4. Tra layout pattern ở **section 10**.
 5. Chạy **checklist section 15** trước khi trả kết quả.
 
-Nếu user yêu cầu style khác → **từ chối và chỉ ra section này**. Chỉ được thay đổi khi user sửa file này trước.
-
 ---
 
-## 1. Philosophy — Enterprise Dashboard Indigo
+## 1. Philosophy — Nexura Restrained Workspace
 
 **Reference trực tiếp:**
 
-- **Linear** (light mode) — typography, spacing density, clean cards.
-- **Vercel Dashboard** — hero card, meta chips, action buttons.
-- **Grafana** — sidebar card stack, dense tables.
-- **Stripe Dashboard** — form controls, status pill, modal.
+- **Notion** (typography tinh tế, tối giản).
+- **Linear** (spacing, mật độ thông tin).
+- **Stripe / Vercel** (cấu trúc form, modal, bảng).
 
 **Cảm giác mục tiêu:**
 
-- **Sáng, sạch, điềm tĩnh** — nền trắng/xám rất nhạt, không có dark mode.
-- **Indigo là linh hồn** — `#4f46e5` xuất hiện ở primary button, active state, focus ring, avatar gradient. Nhưng **không tô khắp nơi**.
-- **Card là đơn vị cơ bản** — mọi thứ bọc trong card trắng có `border 1px` + `soft shadow`.
-- **Hero card là signature** — mỗi page bắt đầu bằng hero card có title + subtitle + meta chips + action buttons.
-- **Dense nhưng thoáng** — body 13px, gap 16-20px, không phí pixel.
-- **Soft & rounded** — radius 8-12px, shadow mềm, không có cạnh sắc.
+- **Thanh lịch, tĩnh lặng, thanh thoát** — Nền xám rất nhạt (`#f3f5f8`), bề mặt trắng (`#ffffff`).
+- **Navy là linh hồn** — Xanh Navy đậm (`#14284b`) tạo cảm giác tin cậy, chuyên nghiệp. Điểm xuyết màu Cam cháy (`#f97316`) cho các dấu chấm trạng thái, điểm nhấn.
+- **Border thay vì Shadow** — Giao diện phẳng (flat) nhưng được phân tách bằng đường viền xám nhạt (`1px solid #dce2e9`). Hạn chế tối đa `box-shadow`.
+- **Typography là vua** — Tiêu đề lớn dùng font Serif (Playfair Display/Lora) tạo nét cổ điển sang trọng. Nội dung dùng font Sans (Be Vietnam Pro) hiện đại, dễ đọc.
+- **Tối giản (Minimalist)** — Các huy hiệu (badge), nhãn (pill) bỏ nền màu, chỉ dùng text và dấu chấm. Không lạm dụng màu sắc.
 
 **Câu thần chú:**
 
-> *"Nếu Linear light mode + Vercel dashboard không làm vậy, mình cũng không làm."*
-
-**Khi phân vân giữa 2 lựa chọn:** chọn cái **đơn giản hơn, ít màu hơn, ít decoration hơn**.
+> *"Nếu Notion hay một trang tạp chí cao cấp không làm vậy, mình cũng không làm."*
 
 ---
 
 ## 2. NEVER DO LIST — Anti-patterns tuyệt đối
 
-Đây là danh sách AI hay mắc. **NEVER** làm:
-
-| ❌ NEVER                                                                                      | ✅ Thay bằng                                                 |
-| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Emoji trong UI (`🟢 Đang chạy`, `✅ Done`, `⚠️`)                                    | Status pill có dot:`<span class="dot"></span> Đang chạy` |
-| Màu Indigo khác`#4f46e5` (VD: `#6366f1`, `#818cf8`, `#8b5cf6`) trừ gradient avatar | Dùng`--color-primary` token                                |
-| Màu xanh/tím khác cho accent (xanh dương`#2563eb`, teal, violet)                       | Chỉ indigo                                                   |
-| Dark mode / nền tối`#0f172a`, `#0B0C0E`                                                 | Nền sáng`#f5f6f8` hoặc trắng                            |
-| `background: linear-gradient` trên button/badge/hero                                       | Solid color (chỉ avatar & loading bar được gradient)      |
-| `border-left: 3px solid accent` cho active nav                                              | Đổi bg + text color                                         |
-| `border-radius` > 12px cho card, > 8px cho button/input                                     | Card 10-12px, button/input 8px                                |
-| `border-radius: 50%` cho avatar chữ cái                                                   | `border-radius: 10-12px` (rounded square)                   |
-| `transform: scale()` khi hover                                                              | Chỉ dùng`translateY(-2px)` cho card + `box-shadow`      |
-| `font-size: 14px` mặc định                                                               | Body =**13px**                                          |
-| `font-weight: 600` cho mọi thứ                                                            | 400 (body), 500 (medium), 600 (semibold), 700 (bold title)    |
-| `font-family` khác Inter                                                                   | `var(--font-sans)` hoặc `var(--font-mono)`               |
-| Shadow đậm`rgba(0,0,0,0.2)` cho card thường                                             | Card shadow`rgba(15,23,42,0.04)` rất nhẹ                  |
-| Nhiều màu border khác nhau cho card                                                        | `var(--color-gray-200)` cho mọi card                       |
-| Emoji trong empty state (`📦`, `🔍`, `📋`)                                              | SVG icon trong khối indigo-soft                              |
-| `outline: 2px solid blue` cho focus                                                         | `box-shadow: 0 0 0 3px rgba(79,70,229,0.22)`                |
-| Modal ở giữa viewport trên mobile                                                          | Mobile → bottom sheet (align-items: flex-end)                |
-| Table có zebra stripe                                                                        | Chỉ hover row                                                |
-| Table header có nền đậm                                                                   | Nền`--color-gray-50` nhẹ                                  |
-| Animation > 250ms                                                                             | `150ms ease` cho hầu hết                                  |
-| Skeleton shimmer 3+ màu                                                                      | Shimmer 2 màu hoặc pulse                                    |
-| Tooltip đen tuyền                                                                           | Tooltip nền`--color-gray-900` + text trắng, radius 6px    |
-| Icon > 18px trong button                                                                      | Button icon 15px, sm button 13px                              |
-| Mixed radius trong cùng 1 component                                                          | Nhất quán: card = 12px, con trong card = 8px                |
+| ❌ NEVER                                                   | ✅ Thay bằng                                                                                                  |
+| :--------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------- |
+| **SỬ DỤNG EMOJI TRONG UI** (🟢, ✅, ⚠️, 📦, 🔍)  | **TUYỆT ĐỐI CẤM**. Chỉ dùng SVG Icon hoặc Status dot (chấm tròn).                               |
+| Màu Indigo, Xanh dương (`#4f46e5`, `#2563eb`)       | Dùng Navy `#14284b` hoặc Accent `#f97316`                                                                |
+| `background: linear-gradient` (trừ Avatar)              | **Solid color** (Phẳng hoàn toàn)                                                                     |
+| `box-shadow: 0 4px 12px...` đậm đà                   | Dùng `border: 1px solid #dce2e9` thay cho shadow. Hoặc shadow siêu nhẹ `0 1px 2px rgba(21,36,59,0.04)` |
+| `border-radius: 50%` cho avatar chữ cái                | `border-radius: 7px` (Rounded square)                                                                        |
+| `transform: scale()` hoặc `translateY` khi hover card | Chỉ đổi `border-color` hoặc `background`                                                               |
+| Font `Inter` hoặc `Roboto`                            | Dùng `Be Vietnam Pro` (Sans) và `Playfair Display` / `Lora` (Serif)                                    |
+| Dùng font Mono cho mọi con số/ID                        | Dùng `Be Vietnam Pro` với `font-variant-numeric: tabular-nums`                                           |
+| Status pill có nền màu mè (bg xanh lá, bg đỏ)       | **Không nền**. Chỉ có chấm màu (dot) + text màu tương ứng                                      |
+| Card có viền và nền sặc sỡ                           | Card nền trắng, viền `#dce2e9`, chữ Navy `#15243b`                                                     |
 
 ---
 
 ## 3. Design Tokens — Source of Truth
 
-**Bắt buộc**: tất cả component dùng token từ `:root` này. Không hardcode hex/px trong component SCSS.
-
 ```scss
 :root {
   /* ============================================================
-     COLOR — INDIGO (accent duy nhất)
+     COLOR — NEXURA PALETTE
      ============================================================ */
-  --color-primary:       #4f46e5;   /* indigo-600 */
-  --color-primary-dark:  #4338ca;   /* indigo-700 — hover */
-  --color-primary-soft:  #eef2ff;   /* indigo-50 — bg cho active/badge */
-  --color-primary-border:#c7d2fe;   /* indigo-200 — border nhấn */
-  --color-primary-light: #6366f1;   /* indigo-500 — gradient avatar */
-  --color-primary-light-2:#8b5cf6;  /* violet-500 — gradient avatar */
+  --ink:          #15243b;   /* Text chính */
+  --ink-strong:   #14284b;   /* Primary button, Avatar bg, Logo */
+  --ink-dark:     #1b355d;   /* Hover cho Primary button */
+  --muted:        #637083;   /* Text phụ, placeholder, icon mờ */
+  
+  --accent:       #f97316;   /* Màu cam - Dùng cho dot, highlight */
+  --accent-ink:   #b6430e;   /* Cam đậm - Dùng cho link, hover text */
+
+  --line:         #dce2e9;   /* Viền chính (card, input, button) */
+  --line-soft:    #e9edf2;   /* Viền phụ, divider, border-top trong card */
+  
+  --bg-app:       #f3f5f8;   /* Nền toàn app */
+  --surface:      #ffffff;   /* Card, Modal, Panel */
+  --surface-soft: #f8fafc;   /* Nền bảng, hover row, input bg */
+  --surface-hover:#f3f5f8;   /* Hover cho button secondary, icon btn */
 
   /* ============================================================
-     COLOR — NEUTRAL (Tailwind gray scale)
+     COLOR — SEMANTIC (Chỉ dùng cho Status/Alert)
      ============================================================ */
-  --color-gray-50:  #f9fafb;
-  --color-gray-100: #f3f4f6;
-  --color-gray-200: #e5e7eb;   /* border mặc định */
-  --color-gray-300: #d1d5db;   /* border button/input */
-  --color-gray-400: #9ca3af;   /* placeholder, icon mờ */
-  --color-gray-500: #6b7280;   /* text secondary */
-  --color-gray-600: #4b5563;   /* text body */
-  --color-gray-700: #374151;   /* text strong */
-  --color-gray-800: #1f2937;
-  --color-gray-900: #111827;   /* text primary */
-
-  /* ============================================================
-     COLOR — SEMANTIC (chỉ dùng cho status/alert)
-     ============================================================ */
-  --color-success:      #047857;
-  --color-success-soft: #d1fae5;
-  --color-success-border:#6ee7b7;
-
-  --color-danger:       #b91c1c;
-  --color-danger-hover: #991b1b;
-  --color-danger-soft:  #fee2e2;
-  --color-danger-border:#fecaca;
-
-  --color-warning:      #92400e;
-  --color-warning-soft: #fef3c7;
-  --color-warning-border:#fde68a;
-
-  --color-info:         #1e40af;
-  --color-info-soft:    #dbeafe;
-  --color-info-border:  #93c5fd;
-
-  /* ============================================================
-     BACKGROUND
-     ============================================================ */
-  --bg-app:       #f5f6f8;   /* nền toàn app */
-  --bg-surface:   #ffffff;   /* card, panel, modal */
-  --bg-hover:     #f9fafb;   /* hover row, list item */
-  --bg-inset:     #f9fafb;   /* input nền nhạt */
+  --success:      #047857;
+  --danger:       #b91c1c;
+  --danger-soft:  #fee2e2;
+  --danger-border:#f0caca;
+  --warning:      #92400e;
 
   /* ============================================================
      FONTS
      ============================================================ */
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', 'SF Mono', 'Menlo', 'Consolas', monospace;
+  --font-sans:    'Be Vietnam Pro', sans-serif;
+  --font-display: 'Playfair Display', 'Lora', Georgia, serif;
 
   /* ============================================================
-     TYPE SCALE — body = 13px
+     TYPE SCALE
      ============================================================ */
-  --text-2xs:  10px;   /* uppercase label */
-  --text-xs:   11px;   /* meta, badge, timestamp */
-  --text-sm:   12px;   /* caption, help text */
-  --text-base: 13px;   /* BODY MẶC ĐỊNH */
-  --text-md:   14px;   /* row primary, form input */
-  --text-lg:   15px;   /* card title */
-  --text-xl:   17px;   /* modal title */
-  --text-2xl:  22px;   /* page hero title */
-
-  --weight-regular:  400;
-  --weight-medium:   500;
-  --weight-semibold: 600;
-  --weight-bold:     700;
-
-  --leading-tight:   1.2;
-  --leading-snug:    1.35;
-  --leading-normal:  1.5;
-  --leading-relaxed: 1.6;
-
-  --tracking-tight:  -0.02em;   /* cho title lớn */
-  --tracking-normal: 0;
-  --tracking-wide:   0.02em;
-  --tracking-widest: 0.06em;   /* cho uppercase label */
+  --text-2xs:  10px;   /* Label nhỏ, meta, badge */
+  --text-xs:   11px;   /* Caption, help text */
+  --text-sm:   12px;   /* Body, bảng, form, filter label */
+  --text-base: 13px;   /* Text thông thường, subtitle */
+  --text-lg:   15px;   /* Card title (sans 500) */
+  --text-xl:   22px;   /* Modal title (Serif) */
+  --text-2xl:  30px;   /* Page hero title (Serif) */
+  --text-3xl:  34px;   /* Page hero title Desktop (Serif) */
 
   /* ============================================================
-     SPACING — scale 4-based
+     RADIUS
+     ============================================================ */
+  --radius-sm:   4px;   /* Tag nhỏ, badge */
+  --radius-md:   7px;   /* Button, Input, Select, Avatar */
+  --radius-lg:   12px;  /* Empty state, Toolbar card */
+  --radius-xl:   16px;  /* Page Hero, Card chính, Modal */
+  --radius-pill: 999px; /* Pill (nếu có) */
+
+  /* ============================================================
+     SPACING
      ============================================================ */
   --space-1:  2px;
   --space-2:  4px;
@@ -183,80 +129,31 @@ Nếu user yêu cầu style khác → **từ chối và chỉ ra section này**.
   --space-7:  20px;
   --space-8:  24px;
   --space-9:  32px;
-  --space-10: 48px;
-
-  /* ============================================================
-     RADIUS — phân cấp rõ
-     ============================================================ */
-  --radius-xs:   4px;   /* tag siêu nhỏ */
-  --radius-sm:   6px;   /* badge, chip, meta-chip */
-  --radius-md:   8px;   /* button, input, select */
-  --radius-lg:   10px;  /* card nhỏ, avatar */
-  --radius-xl:   12px;  /* card chính, modal */
-  --radius-pill: 999px; /* status pill, count badge */
-
-  /* ============================================================
-     SHADOW — mềm, nhẹ. Card thường CHỈ có shadow-sm.
-     ============================================================ */
-  --shadow-sm:    0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-md:    0 1px 3px rgba(15, 23, 42, 0.06),
-                  0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-lg:    0 8px 28px rgba(15, 23, 42, 0.08);
-  --shadow-hover: 0 8px 24px rgba(79, 70, 229, 0.12);   /* indigo tint khi hover card */
-  --shadow-modal: 0 24px 60px rgba(15, 23, 42, 0.25);
-  --shadow-focus: 0 0 0 3px rgba(79, 70, 229, 0.22);   /* focus ring */
-  --shadow-focus-soft: 0 0 0 3px rgba(79, 70, 229, 0.12); /* focus input */
-
-  /* ============================================================
-     BORDER
-     ============================================================ */
-  --border-color:        #e5e7eb;   /* border card mặc định */
-  --border-color-strong: #d1d5db;   /* border input/button */
-  --border-color-subtle: #f3f4f6;   /* divider trong card */
+  --space-10: 60px;
 
   /* ============================================================
      MOTION
      ============================================================ */
-  --duration-fast:   120ms;
-  --duration-normal: 150ms;
-  --duration-slow:   200ms;
-  --easing-standard: cubic-bezier(0.16, 1, 0.3, 1); /* smooth out */
-  --easing-in-out:   cubic-bezier(0.4, 0, 0.2, 1);
-
-  /* ============================================================
-     Z-INDEX
-     ============================================================ */
-  --z-dropdown: 100;
-  --z-sticky:   200;
-  --z-modal:    1000;
-  --z-toast:    1100;
+  --easing:   cubic-bezier(0.16, 1, 0.3, 1);
+  --duration: 150ms;
 }
 
 /* ============================================================
-   GLOBAL RESET — bắt buộc
+   GLOBAL RESET
    ============================================================ */
-*, *::before, *::after {
-  box-sizing: border-box;
-}
-
-html {
-  color-scheme: light;
-}
+*, *::before, *::after { box-sizing: border-box; }
 
 body {
   margin: 0;
   font-family: var(--font-sans);
   font-size: var(--text-base);
-  line-height: var(--leading-normal);
-  color: var(--color-gray-900);
+  line-height: 1.7;
+  color: var(--ink);
   background: var(--bg-app);
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 
-button, input, select, textarea {
-  font-family: inherit;
-}
+button, input, select, textarea { font-family: inherit; }
 ```
 
 ---
@@ -265,199 +162,95 @@ button, input, select, textarea {
 
 ### 4.1 Bảng phân vai font
 
-| Vai trò                  | Font           | Size                   | Weight | Color                | Ghi chú                                            |
-| ------------------------- | -------------- | ---------------------- | ------ | -------------------- | --------------------------------------------------- |
-| **Page hero title** | sans           | `--text-2xl` (22px)  | 700    | `--color-gray-900` | `letter-spacing: -0.02em`                         |
-| **Modal title**     | sans           | `--text-xl` (17px)   | 700    | `--color-gray-900` |                                                     |
-| **Card title**      | sans           | `--text-lg` (15px)   | 700    | `--color-gray-900` |                                                     |
-| **Form label**      | sans           | `--text-sm` (12px)   | 600    | `--color-gray-700` |                                                     |
-| **Uppercase label** | sans           | `--text-2xs` (10px)  | 700    | `--color-gray-500` | UPPERCASE +`letter-spacing: 0.06em`               |
-| **Body**            | sans           | `--text-base` (13px) | 400    | `--color-gray-900` |                                                     |
-| **Secondary text**  | sans           | `--text-sm` (12px)   | 400    | `--color-gray-500` |                                                     |
-| **Meta label**      | sans           | `--text-xs` (11px)   | 500    | `--color-gray-500` |                                                     |
-| **ID / key / slug** | **mono** | `--text-xs` (11px)   | 400    | `--color-gray-500` |                                                     |
-| **Code inline**     | **mono** | `--text-sm` (12px)   | 400    | `--color-gray-700` | bg`--color-gray-100`, radius 4px, padding 1px 6px |
-| **Metric value**    | **mono** | `--text-md` (14px)   | 600    | `--color-gray-900` | `font-variant-numeric: tabular-nums`              |
-| **Button label**    | sans           | `--text-base` (13px) | 600    | tùy variant         |                                                     |
+| Vai trò                     | Font                      | Size     | Weight | Color       | Ghi chú                                       |
+| :--------------------------- | :------------------------ | :------- | :----- | :---------- | :--------------------------------------------- |
+| **Page Hero Title**    | **Display (Serif)** | `34px` | 500    | `--ink`   | Điểm nhấn thanh lịch.                      |
+| **Modal Title**        | **Display (Serif)** | `22px` | 500    | `--ink`   |                                                |
+| **Card Title**         | Sans                      | `15px` | 500    | `--ink`   | Không dùng weight 700 để tránh nặng nề. |
+| **Section Label**      | Sans                      | `12px` | 500    | `--ink`   | Chữ thường, không viết hoa.               |
+| **Body**               | Sans                      | `12px` | 400    | `--muted` | Màu xám dịu, dễ đọc.                     |
+| **Meta / Table Cell**  | Sans                      | `12px` | 400    | `--muted` |                                                |
+| **Metric / ID / Code** | Sans                      | `12px` | 500    | `--ink`   | Dùng `tabular-nums`.                        |
 
-### 4.2 Signature move — Uppercase section label
+### 4.2 Lưu ý về Tiếng Việt
 
-Bất cứ khi nào có "label phụ" ở đầu section (VD: "TRẠNG THÁI", "SẮP XẾP"), dùng pattern này:
+Nếu sử dụng font Serif cho tiêu đề, **bắt buộc** load subset `vietnamese` trong `index.html`:
 
-```scss
-.section-label {
-  font-size: var(--text-2xs);          // 10px
-  font-weight: var(--weight-bold);     // 700
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-widest); // 0.06em
-  color: var(--color-gray-500);
-}
-```
-
-### 4.3 Numbers & timestamps
-
-**Mọi** số liệu, ID, timestamp, key → mono + tabular-nums:
-
-```scss
-.metric-value,
-.meta-chip__value,
-.meta-row__value {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: var(--text-xs);
-}
+```html
+<!-- Dùng Lora để tránh lỗi vỡ dấu tiếng Việt của Playfair Display -->
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lora:wght@400;500;600&display=swap&subset=vietnamese" rel="stylesheet">
 ```
 
 ---
 
-## 5. Spacing Rules
+## 5. Spacing & Layout
 
-| Ngữ cảnh                        | Giá trị                                     |
-| --------------------------------- | --------------------------------------------- |
-| Gap giữa các section trong page | `--space-7` (20px)                          |
-| Padding page                      | `--space-8` (24px)                          |
-| Padding card (nhỏ)               | `--space-6` (16px)                          |
-| Padding card (chính)             | `--space-7` (20px)                          |
-| Padding card hero                 | `20px 24px`                                 |
-| Gap giữa các field trong form   | `--space-6` (16px)                          |
-| Gap giữa button trong toolbar    | `--space-3` (6px) hoặc `--space-4` (8px) |
-| Gap giữa meta chip               | `--space-3` (6px)                           |
-| Gap giữa card trong grid         | `--space-6` (16px)                          |
-| Row height table                  | 36-40px                                       |
-| Button height                     | 36px (md), 30px (sm), 24px (xs)               |
-| Input height                      | 36px (md), 34px (sm)                          |
-| Search input height               | 38px                                          |
+| Ngữ cảnh                 | Giá trị                                                 |
+| :------------------------- | :-------------------------------------------------------- |
+| Padding Page Wrapper       | `32px 60px 60px` (Desktop), `20px 20px 28px` (Mobile) |
+| Gap giữa các Section     | `32px`                                                  |
+| Padding Card chính / Hero | `24px`                                                  |
+| Padding Table Row          | `16px`                                                  |
+| Gap trong Grid             | `20px`                                                  |
+| Button Height              | `40px` (min-height)                                     |
+| Input Height               | `42px`                                                  |
+| Icon size trong Button     | `14px`                                                  |
 
 ---
 
 ## 6. Radius Rules
 
-| Component                            | Radius                                                              |
-| ------------------------------------ | ------------------------------------------------------------------- |
-| Page hero, card chính               | `--radius-xl` (12px)                                              |
-| Card nhỏ trong grid                 | `--radius-xl` (12px)                                              |
-| Toolbar card                         | `--radius-lg` (10px)                                              |
-| **Avatar (kể cả chữ cái)** | `--radius-lg` (10px) — **KHÔNG dùng 50%**                |
-| Button, input, select                | `--radius-md` (8px)                                               |
-| Badge, meta chip                     | `--radius-sm` (6px)                                               |
-| Status pill, count badge             | `--radius-pill` (999px)                                           |
-| Code inline, tag nhỏ                | `--radius-xs` (4px)                                               |
-| Modal                                | `--radius-xl` (12px) — mobile bottom sheet: chỉ bo 2 góc trên |
-| Tooltip                              | `--radius-sm` (6px)                                               |
+| Component                          | Radius                                              |
+| :--------------------------------- | :-------------------------------------------------- |
+| Page Hero, Card chính, Modal      | `16px`                                            |
+| Toolbar card, Empty state          | `12px`                                            |
+| Button, Input, Select, Avatar, Tag | `7px`                                             |
+| Badge nhỏ, Code inline            | `4px`                                             |
+| Status Pill / Count Badge          | `6px` (Nếu dùng nền) hoặc `0` (Không nền) |
 
 ---
 
 ## 7. Shadow Rules
 
-**Nguyên tắc**: shadow phải **rất nhẹ**, chỉ để gợi depth, không được làm card "nổi bồng bềnh".
+**Nguyên tắc:** Phẳng (Flat). Hạn chế tối đa shadow.
 
-| Component             | Shadow                           |
-| --------------------- | -------------------------------- |
-| Card thường (nghỉ) | `--shadow-sm`                  |
-| Card hover            | `--shadow-hover` (indigo tint) |
-| Toolbar card          | `--shadow-sm`                  |
-| Modal                 | `--shadow-modal`               |
-| Dropdown              | `--shadow-lg`                  |
-| Focus ring button     | `--shadow-focus`               |
-| Focus input           | `--shadow-focus-soft`          |
-| Card đang loading    | `--shadow-sm` (không đổi)   |
-
-**KHÔNG được:**
-
-- Shadow đen đậm trên card thường.
-- `box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1)` kiểu Tailwind `shadow-lg` trên card.
-- Nhiều lớp shadow chồng nhau.
+- **Card / Table / Toolbar:** `box-shadow: none;` (Chỉ dùng `border: 1px solid var(--line)`)
+- **Modal:** `box-shadow: 0 24px 60px rgba(21, 36, 59, 0.15);`
+- **Dropdown:** `box-shadow: 0 12px 32px rgba(21, 36, 59, 0.08);`
+- **Focus:** Không dùng `box-shadow`. Dùng `outline: 2px solid var(--accent-ink); outline-offset: 3px;`
 
 ---
 
 ## 8. Color Usage Rules
 
-### 8.1 Indigo — dùng ở 5 chỗ, KHÔNG hơn
+1. **Navy (`#14284b`)**: Nền của Primary Button, Avatar (solid), Logo, Trạng thái Active của Menu/Chip.
+2. **Accent (`#f97316` / `#b6430e`)**: Chấm tròn thông báo (Notification dot), Link hover, Icon hover, Focus Ring.
+3. **Text (`#15243b` / `#637083`)**: Đen Navy cho tiêu đề, Xám cho text phụ.
+4. **Semantic (`#047857`, `#b91c1c`)**: **Chỉ dùng cho Status dot & Alert/Error banner.**
+5. **Status Pattern:**
+   - **KHÔNG DÙNG NỀN MÀU CHO PILL.**
+   - Cấu trúc: `<span class="dot"></span> Text`
 
-1. **Primary button** (bg solid `--color-primary`).
-2. **Focus ring** (`box-shadow` với indigo).
-3. **Active state** (bg `--color-primary-soft`, text `--color-primary-dark`).
-4. **Avatar gradient** (`linear-gradient(135deg, #6366f1, #8b5cf6)` — **NGOẠI LỆ duy nhất được dùng gradient**).
-5. **Count badge** (bg `--color-primary-soft`, text `--color-primary-dark`).
-
-### 8.2 Semantic — CHỈ cho status/alert
-
-`--color-success`, `--color-danger`, `--color-warning`, `--color-info` **chỉ được xuất hiện ở**:
-
-- Status pill
-- Error banner / alert
-- Meta row danger (VD: "Đã xóa lúc ...")
-- Validation error
-
-**KHÔNG** dùng `--color-success` cho "positive button" → dùng primary indigo.
-
-### 8.3 Status pill — DOT + TEXT pattern
-
-**Đây là replacement cho mọi emoji status.** Không bao giờ dùng emoji để chỉ status.
-
-```html
-<span class="status-pill status-pill--active">
-  <span class="status-pill__dot"></span>
-  Đang hoạt động
-</span>
-```
-
-```scss
-.status-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);               // 6px
-  padding: 3px 9px 3px 8px;
-  border-radius: var(--radius-pill);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-semibold);
-  line-height: 1.4;
-  white-space: nowrap;
-
-  &__dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: currentColor;
-    flex-shrink: 0;
-  }
-
-  &--active  { background: var(--color-success-soft); color: var(--color-success); }
-  &--deleted { background: var(--color-danger-soft);  color: var(--color-danger); }
-  &--warning { background: var(--color-warning-soft); color: var(--color-warning); }
-  &--info    { background: var(--color-info-soft);    color: var(--color-info); }
-  &--neutral { background: var(--color-gray-100);     color: var(--color-gray-600); }
-}
-```
-
-**Mapping từ trạng thái → variant:**
-
-| Trạng thái                                          | Variant       |
-| ----------------------------------------------------- | ------------- |
-| active, running, online, success, completed, resolved | `--active`  |
-| deleted, terminated, failed, offline, error           | `--deleted` |
-| pending, warning, suspended, degraded                 | `--warning` |
-| processing, info, opened                              | `--info`    |
-| idle, draft, unknown                                  | `--neutral` |
+   ```html
+   <span class="status-pill status-pill--active">
+     <span class="status-pill__dot"></span>
+     Đang chạy
+   </span>
+   ```
 
 ---
 
 ## 9. Component Recipes — Copy Y Nguyên
 
-AI **PHẢI** copy-paste từ đây, không tự chế.
-
-### 9.1 Page Hero (bắt buộc cho mỗi page)
-
-**HTML:**
+### 9.1 Page Hero (Mở đầu mỗi trang)
 
 ```html
 <header class="page-hero">
   <div class="page-hero__main">
     <div class="page-hero__title-row">
       <h1 class="page-hero__title">Tên trang</h1>
-      <span class="count-badge">42</span>
     </div>
-    <p class="page-hero__subtitle">Mô tả ngắn về trang này</p>
+    <p class="page-hero__subtitle">Mô tả ngắn gọn</p>
     <div class="page-hero__meta">
       <span class="meta-chip">
         <span class="meta-chip__label">Trạng thái:</span>
@@ -472,757 +265,171 @@ AI **PHẢI** copy-paste từ đây, không tự chế.
 </header>
 ```
 
-**SCSS:** (đã có trong team-list, dùng chung)
-
 ```scss
 .page-hero {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: var(--space-8);
-  padding: var(--space-7) var(--space-8);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-sm);
-  flex-wrap: wrap;
-  min-width: 0;
-
+  display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; flex-wrap: wrap;
   &__main { flex: 1 1 480px; min-width: 0; }
-
-  &__title-row {
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-    flex-wrap: wrap;
-    margin-bottom: var(--space-2);
-  }
-
+  &__title-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
   &__title {
-    margin: 0;
-    font-size: var(--text-2xl);
-    font-weight: var(--weight-bold);
-    letter-spacing: var(--tracking-tight);
-    color: var(--color-gray-900);
+    margin: 0; font-family: var(--font-display); font-size: var(--text-3xl);
+    font-weight: 500; line-height: 1.3; letter-spacing: 0; color: var(--ink);
   }
-
-  &__subtitle {
-    margin: 0 0 var(--space-5);
-    font-size: var(--text-base);
-    line-height: var(--leading-normal);
-    color: var(--color-gray-500);
-    max-width: 640px;
-  }
-
-  &__meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-  }
-
-  &__actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-4);
-    flex-shrink: 0;
-  }
+  &__subtitle { margin: 0 0 16px; font-size: 13px; line-height: 1.7; color: var(--muted); max-width: 640px; }
+  &__meta { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+  &__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; flex-shrink: 0; }
 }
 ```
 
-### 9.2 Count Badge
-
-```scss
-.count-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 26px;
-  height: 22px;
-  padding: 0 9px;
-  border-radius: var(--radius-pill);
-  background: var(--color-primary-soft);
-  color: var(--color-primary-dark);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
-  font-variant-numeric: tabular-nums;
-}
-```
-
-### 9.3 Meta Chip
-
-```html
-<span class="meta-chip">
-  <span class="meta-chip__label">Page size:</span>
-  <span class="meta-chip__value">20</span>
-</span>
-```
-
-```scss
-.meta-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-gray-50);
-  border: 1px solid var(--color-gray-100);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-xs);
-  line-height: 1.4;
-
-  &__label { color: var(--color-gray-500); font-weight: var(--weight-semibold); }
-  &__value { color: var(--color-gray-900); font-family: var(--font-mono); font-weight: var(--weight-semibold); }
-}
-```
-
-### 9.4 Button
+### 9.2 Buttons
 
 ```scss
 .btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-3);
-  height: 36px;
-  padding: 0 var(--space-6);            // 16px
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  font: inherit;
-  font-size: var(--text-base);          // 13px
-  font-weight: var(--weight-semibold);
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background-color var(--duration-normal) var(--easing-standard),
-    border-color var(--duration-normal) var(--easing-standard),
-    color var(--duration-normal) var(--easing-standard),
-    box-shadow var(--duration-normal) var(--easing-standard);
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 40px; padding: 10px 20px;
+  border: 1px solid transparent; border-radius: 7px;
+  font-family: var(--font-sans); font-size: 12px; font-weight: 500; line-height: 1.7;
+  white-space: nowrap; cursor: pointer;
+  transition: all 150ms var(--easing);
 
-  svg { width: 15px; height: 15px; flex-shrink: 0; }
+  svg { width: 14px; height: 14px; flex-shrink: 0; }
 
-  &:focus-visible {
-    outline: none;
-    box-shadow: var(--shadow-focus);
-  }
+  &:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 3px; }
+  &:disabled { opacity: 0.5; cursor: not-allowed; }
 
-  &:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-
-  // ---- Variants ----
   &--primary {
-    background: var(--color-primary);
-    color: #ffffff;
-    &:hover:not(:disabled) {
-      background: var(--color-primary-dark);
-      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.24);
-    }
+    background: var(--ink-strong); color: #ffffff;
+    &:hover:not(:disabled) { background: var(--ink-dark); }
   }
-
   &--secondary {
-    background: #ffffff;
-    color: var(--color-gray-700);
-    border-color: var(--color-gray-300);
-    &:hover:not(:disabled) {
-      background: var(--color-gray-50);
-      border-color: var(--color-gray-400);
-    }
-  }
-
-  &--ghost {
-    background: transparent;
-    color: var(--color-gray-600);
-    &:hover:not(:disabled) {
-      background: var(--color-gray-100);
-      color: var(--color-gray-900);
-    }
-  }
-
-  &--danger {
-    background: #ffffff;
-    color: var(--color-danger);
-    border-color: var(--color-danger-border);
-    &:hover:not(:disabled) {
-      background: var(--color-danger-soft);
-    }
-  }
-
-  &--sm {
-    height: 30px;
-    padding: 0 var(--space-5);
-    font-size: var(--text-sm);
-    svg { width: 13px; height: 13px; }
+    background: var(--surface); color: var(--ink); border-color: var(--line);
+    &:hover:not(:disabled) { background: var(--surface-soft); border-color: #a8b4c4; }
   }
 }
 ```
 
-### 9.5 Toolbar Card (search + filter)
-
-```scss
-.toolbar-card {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-6);
-  padding: 14px var(--space-7);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-  flex-wrap: wrap;
-  min-width: 0;
-}
-```
-
-### 9.6 Search Field
-
-```scss
-.search-field {
-  position: relative;
-  flex: 1 1 320px;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-
-  &__icon {
-    position: absolute;
-    left: 12px;
-    width: 16px; height: 16px;
-    color: var(--color-gray-400);
-    pointer-events: none;
-  }
-
-  &__input {
-    width: 100%;
-    height: 38px;
-    padding: 0 38px 0 38px;
-    background: var(--color-gray-50);
-    border: 1px solid var(--color-gray-200);
-    border-radius: var(--radius-md);
-    font: inherit;
-    font-size: var(--text-base);
-    color: var(--color-gray-900);
-    outline: none;
-    transition: all var(--duration-normal) var(--easing-standard);
-
-    &::placeholder { color: var(--color-gray-400); }
-    &:hover { border-color: var(--color-gray-300); }
-    &:focus {
-      background: #ffffff;
-      border-color: var(--color-primary);
-      box-shadow: var(--shadow-focus-soft);
-    }
-  }
-
-  &__clear {
-    position: absolute;
-    right: 8px;
-    display: grid; place-items: center;
-    width: 24px; height: 24px;
-    padding: 0;
-    border: 0;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--color-gray-400);
-    font-size: 16px; line-height: 1;
-    cursor: pointer;
-    &:hover { background: var(--color-gray-100); color: var(--color-gray-700); }
-  }
-}
-```
-
-### 9.7 Form Field (input, textarea, select)
+### 9.3 Form Field (Input, Select, Textarea)
 
 ```scss
 .form-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+  display: flex; flex-direction: column; gap: 8px;
 
-  &__label {
-    font-size: var(--text-sm);
-    font-weight: var(--weight-semibold);
-    color: var(--color-gray-700);
+  &__label { font-size: 12px; font-weight: 500; color: var(--ink); }
+  &__input, &__textarea {
+    width: 100%; height: 42px; padding: 0 14px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 7px;
+    font: 400 13px/1.7 var(--font-sans); color: var(--ink); outline: none;
+    transition: all 150ms var(--easing);
+
+    &::placeholder { color: #7b8798; opacity: 1; }
+    &:hover:not(:focus) { border-color: #a8b4c4; }
+    &:focus { border-color: #334b6b; box-shadow: 0 0 0 3px rgba(51, 75, 107, 0.1); }
   }
-
-  &__required { color: var(--color-danger); margin-left: 2px; }
-
-  &__input,
-  &__textarea {
-    width: 100%;
-    padding: 9px 12px;
-    background: #ffffff;
-    border: 1px solid var(--color-gray-300);
-    border-radius: var(--radius-md);
-    font: inherit;
-    font-size: var(--text-base);
-    color: var(--color-gray-900);
-    line-height: var(--leading-normal);
-    outline: none;
-    transition: all var(--duration-normal) var(--easing-standard);
-
-    &::placeholder { color: var(--color-gray-400); }
-
-    &:hover:not(:focus):not(:read-only) {
-      border-color: var(--color-gray-400);
-    }
-
-    &:focus {
-      border-color: var(--color-primary);
-      box-shadow: var(--shadow-focus-soft);
-    }
-
-    &:read-only {
-      background: var(--color-gray-50);
-      color: var(--color-gray-500);
-      cursor: wait;
-    }
-
-    &--invalid {
-      border-color: var(--color-danger);
-      background: #fef2f2;
-      &:focus { box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12); }
-    }
-
-    &--mono {
-      font-family: var(--font-mono);
-      font-size: var(--text-sm);
-    }
-  }
-
-  &__textarea { min-height: 96px; resize: vertical; }
-
-  &__help {
-    margin: 0;
-    font-size: var(--text-xs);
-    color: var(--color-gray-500);
-  }
-
-  &__error {
-    margin: 0;
-    font-size: var(--text-xs);
-    color: var(--color-danger);
-  }
+  &__textarea { height: auto; min-height: 96px; padding: 12px 14px; resize: vertical; }
 }
 ```
 
-### 9.8 Data Card (trong grid)
+### 9.4 Data Card (Team Card, Grid Card)
 
 ```scss
-.data-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-  padding: var(--space-6) var(--space-7);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-sm);
-  transition:
-    border-color var(--duration-normal) var(--easing-standard),
-    box-shadow var(--duration-normal) var(--easing-standard),
-    transform var(--duration-normal) var(--easing-standard);
+.team-card {
+  display: flex; flex-direction: column; gap: 16px; padding: 24px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+  transition: border-color 200ms var(--easing);
 
-  &:hover {
-    border-color: var(--color-primary-border);
-    box-shadow: var(--shadow-hover);
-    transform: translateY(-2px);
-  }
+  &:hover { border-color: #a8b4c4; }
 
-  &--danger {
-    background: #fffafa;
-    border-color: var(--color-danger-border);
+  &__avatar {
+    display: grid; place-items: center; width: 44px; height: 44px;
+    border-radius: 7px; background: var(--ink-strong); color: #ffffff;
+    font-size: 16px; font-weight: 500;
   }
-
-  &__header {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-5);
-    min-width: 0;
-  }
-
-  &__title {
-    margin: 0;
-    font-size: var(--text-lg);
-    font-weight: var(--weight-bold);
-    line-height: var(--leading-snug);
-    color: var(--color-gray-900);
-  }
-
-  &__footer {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    padding-top: var(--space-5);
-    margin-top: auto;
-    border-top: 1px solid var(--color-gray-100);
-  }
+  &__name { margin: 0; font-size: 14px; font-weight: 500; color: var(--ink); }
+  &__desc { margin: 0; font-size: 12px; line-height: 1.7; color: var(--muted); }
 }
 ```
 
-### 9.9 Avatar (rounded square, KHÔNG circle)
-
-```scss
-.avatar {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  flex-shrink: 0;
-  border-radius: var(--radius-lg);      // 10px — KHÔNG dùng 50%
-  background: linear-gradient(135deg, #6366f1, #8b5cf6);  // NGOẠI LỆ duy nhất
-  color: #ffffff;
-  font-size: var(--text-xl);
-  font-weight: var(--weight-bold);
-  box-shadow: 0 4px 10px rgba(99, 102, 241, 0.25);
-
-  &--muted {
-    background: linear-gradient(135deg, #9ca3af, #6b7280);
-    box-shadow: 0 4px 10px rgba(107, 114, 128, 0.20);
-  }
-}
-```
-
-### 9.10 Meta Row (dòng meta trong card)
-
-```scss
-.meta-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  font-size: var(--text-xs);
-  color: var(--color-gray-500);
-  min-width: 0;
-
-  &__icon {
-    width: 13px; height: 13px;
-    flex-shrink: 0;
-    color: var(--color-gray-400);
-  }
-
-  &__value {
-    margin-left: auto;
-    font-family: var(--font-mono);
-    font-size: var(--text-xs);
-    color: var(--color-gray-700);
-    font-variant-numeric: tabular-nums;
-  }
-
-  &--danger {
-    color: var(--color-danger);
-    .meta-row__icon,
-    .meta-row__value { color: var(--color-danger); }
-  }
-}
-```
-
-### 9.11 Empty State
-
-```scss
-.state-card--empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-5);
-  padding: 60px var(--space-8);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-  text-align: center;
-
-  h3 {
-    margin: 0;
-    font-size: var(--text-lg);
-    font-weight: var(--weight-semibold);
-    color: var(--color-gray-800);
-  }
-
-  p {
-    margin: 0 0 var(--space-4);
-    font-size: var(--text-base);
-    color: var(--color-gray-500);
-    max-width: 400px;
-  }
-}
-
-.empty-illustration {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border-radius: var(--radius-lg);
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-  margin-bottom: var(--space-2);
-
-  svg { width: 28px; height: 28px; }
-}
-```
-
-### 9.12 Error State
-
-```scss
-.state-card--error {
-  display: flex;
-  align-items: center;
-  gap: var(--space-5);
-  padding: var(--space-7) var(--space-8);
-  background: #fef2f2;
-  border: 1px solid var(--color-danger-border);
-  border-radius: var(--radius-lg);
-  color: var(--color-danger);
-
-  .state-card__icon { width: 22px; height: 22px; flex-shrink: 0; }
-  strong { display: block; font-size: var(--text-base); }
-  p { margin: 2px 0 0; font-size: var(--text-sm); color: #991b1b; }
-}
-```
-
-### 9.13 Modal
-
-```scss
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-modal);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-7);
-  background: rgba(15, 23, 42, 0.5);
-  backdrop-filter: blur(3px);
-  animation: fade-in var(--duration-normal) ease-out;
-}
-
-.modal {
-  width: min(100%, 620px);
-  max-height: calc(100dvh - 40px);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-modal);
-  animation: modal-in var(--duration-slow) var(--easing-standard);
-
-  &__header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: var(--space-6);
-    padding: var(--space-7) var(--space-8);
-    border-bottom: 1px solid var(--color-gray-100);
-    flex-shrink: 0;
-  }
-
-  &__title {
-    margin: 0 0 var(--space-2);
-    font-size: var(--text-xl);
-    font-weight: var(--weight-bold);
-    letter-spacing: var(--tracking-tight);
-    color: var(--color-gray-900);
-  }
-
-  &__subtitle {
-    margin: 0;
-    font-size: var(--text-sm);
-    color: var(--color-gray-500);
-    line-height: var(--leading-normal);
-  }
-
-  &__close {
-    display: grid; place-items: center;
-    width: 30px; height: 30px;
-    flex-shrink: 0;
-    padding: 0;
-    border: 0;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--color-gray-500);
-    font-size: 22px; line-height: 1;
-    cursor: pointer;
-    transition: all var(--duration-normal) var(--easing-standard);
-
-    &:hover:not(:disabled) {
-      background: var(--color-gray-100);
-      color: var(--color-gray-800);
-    }
-    &:focus-visible {
-      outline: none;
-      box-shadow: var(--shadow-focus);
-    }
-  }
-
-  &__form {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-    padding: var(--space-8);
-    overflow-y: auto;
-    flex: 1 1 auto;
-    min-height: 0;
-  }
-
-  &__footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--space-4);
-    padding-top: var(--space-6);
-    margin-top: var(--space-4);
-    border-top: 1px solid var(--color-gray-100);
-  }
-}
-
-@keyframes modal-in {
-  from { opacity: 0; transform: translateY(12px) scale(0.98); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
-}
-@keyframes fade-in {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-```
-
-### 9.14 Pagination
-
-```scss
-.pagination {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-5);
-  flex-wrap: wrap;
-  padding: var(--space-5) var(--space-7);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-
-  &__info { font-size: var(--text-sm); color: var(--color-gray-500); }
-  &__actions { display: flex; gap: var(--space-4); }
-}
-```
-
-### 9.15 Data Table
+### 9.5 Data Table
 
 ```scss
 .data-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-sm);            // 12px — dense
+  width: 100%; border-collapse: collapse; font-size: 13px; min-width: 1180px;
 
   th {
-    padding: var(--space-3) var(--space-5);
-    text-align: left;
-    font-size: var(--text-2xs);
-    font-weight: var(--weight-bold);
-    text-transform: uppercase;
-    letter-spacing: var(--tracking-widest);
-    color: var(--color-gray-500);
-    background: var(--color-gray-50);
-    border-bottom: 1px solid var(--color-gray-200);
-    white-space: nowrap;
+    padding: 16px; text-align: left; font-size: 10px; font-weight: 500; text-transform: none;
+    color: var(--muted); background: var(--surface-soft); border-bottom: 1px solid var(--line);
   }
-
   td {
-    padding: var(--space-4) var(--space-5);
-    color: var(--color-gray-700);
-    border-bottom: 1px solid var(--color-gray-100);
-    vertical-align: middle;
-    height: 40px;
+    padding: 16px; border-bottom: 1px solid var(--line-soft); color: var(--muted);
+    vertical-align: middle; height: 64px;
   }
-
-  tbody tr {
-    transition: background-color var(--duration-fast) var(--easing-standard);
-    &:hover { background: var(--bg-hover); }
-    &:last-child td { border-bottom: none; }
-  }
-
-  code {
-    font-family: var(--font-mono);
-    font-size: var(--text-xs);
-    color: var(--color-gray-700);
-    background: var(--color-gray-100);
-    padding: 1px 6px;
-    border-radius: var(--radius-xs);
-  }
-
-  .cell--mono {
-    font-family: var(--font-mono);
-    font-size: var(--text-xs);
-    color: var(--color-gray-500);
-  }
+  tbody tr:hover { background: var(--surface-soft); }
 }
 ```
 
-**KHÔNG có:**
-
-- Zebra stripe.
-- Header nền đậm.
-- Row height > 44px.
-
-### 9.16 Loading Bar (khi refetch với data cũ còn)
+### 9.6 Status Pill (Không nền)
 
 ```scss
-.loading-bar {
-  height: 2px;
-  background: var(--color-gray-100);
-  border-radius: var(--radius-pill);
-  overflow: hidden;
+.status-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 0; background: transparent;
+  font-size: 11px; font-weight: 500; white-space: nowrap;
 
-  &__fill {
-    width: 40%;
-    height: 100%;
-    background: linear-gradient(90deg, var(--color-primary), #8b5cf6);
-    border-radius: inherit;
-    animation: loading-sweep 1.4s ease-in-out infinite;
-  }
-}
-
-@keyframes loading-sweep {
-  0%   { transform: translateX(-100%); }
-  100% { transform: translateX(350%); }
+  &__dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+  &--active { color: var(--success); }
+  &--deleted { color: var(--danger); }
+  &--warning { color: var(--warning); }
 }
 ```
 
-### 9.17 Spinner
+### 9.7 Modal
 
 ```scss
-.spinner {
-  width: 28px;
-  height: 28px;
-  border: 3px solid var(--color-gray-200);
-  border-top-color: var(--color-primary);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 1000;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(21, 36, 59, 0.4); backdrop-filter: blur(2px);
 }
+.modal {
+  width: min(100%, 620px); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(21, 36, 59, 0.15);
 
-@keyframes spin { to { transform: rotate(360deg); } }
+  &__header { padding: 24px 28px; border-bottom: 1px solid var(--line-soft); }
+  &__title { font-family: var(--font-display); font-size: 24px; font-weight: 500; color: var(--ink); }
+  &__form { padding: 24px 28px; }
+}
+```
+
+### 9.8 Empty State
+
+```scss
+.state-card--empty {
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+  padding: 80px 24px; text-align: center;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+
+  h3 { margin: 0; font-family: var(--font-display); font-size: 22px; font-weight: 500; color: var(--ink); }
+  p { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+}
+.empty-illustration {
+  display: grid; place-items: center; width: 56px; height: 56px;
+  border-radius: 12px; background: var(--surface-hover); color: var(--muted);
+}
 ```
 
 ---
 
 ## 10. Layout Patterns
 
-### 10.1 Page Layout — BẮT BUỘC
-
-Mọi page **PHẢI** có cấu trúc:
+### 10.1 Page Layout (Bắt buộc)
 
 ```
 ┌─────────────────────────────────────────────────┐
-│  Page Hero (card trắng, radius 12)              │
+│  Page Hero (Không card nền, sát topbar 32px)    │
 ├─────────────────────────────────────────────────┤
 │  Toolbar Card (search + filters)                │
 ├─────────────────────────────────────────────────┤
-│  State Card (loading | error | empty)           │
-│  HOẶC                                           │
-│  Grid / Table / List content                    │
-├─────────────────────────────────────────────────┤
-│  Pagination (nếu có)                            │
+│  Content (Table / Grid / List)                  │
 └─────────────────────────────────────────────────┘
 ```
 
@@ -1230,84 +437,8 @@ Wrapper:
 
 ```scss
 .page-container {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-7);                   // 20px
-  padding: var(--space-8);               // 24px
-  max-width: 1440px;
-  margin: 0 auto;
-  min-width: 0;
-  font-family: var(--font-sans);
-  font-size: var(--text-base);
-  color: var(--color-gray-900);
-}
-```
-
-### 10.2 Grid Cards
-
-```scss
-.card-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: var(--space-6);
-  min-width: 0;
-}
-```
-
-### 10.3 Two-Column Detail
-
-```scss
-.detail-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: var(--space-7);
-  align-items: start;
-
-  @media (max-width: 1024px) {
-    grid-template-columns: 1fr;
-  }
-}
-
-.detail-sidebar {
-  position: sticky;
-  top: var(--space-8);
-  min-width: 0;
-}
-```
-
-### 10.4 Split View (master-detail)
-
-```scss
-.split-view {
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  min-height: 480px;
-  max-height: 640px;
-
-  @media (max-width: 768px) {
-    grid-template-columns: 1fr;
-    max-height: none;
-  }
-}
-```
-
-### 10.5 Form Layout trong modal
-
-```scss
-.form-stack {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-}
-
-.form-grid-2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-6);
-
-  @media (max-width: 640px) {
-    grid-template-columns: 1fr;
-  }
+  display: flex; flex-direction: column; gap: 32px;
+  padding: 32px 60px 60px; max-width: 1440px; margin: 0 auto;
 }
 ```
 
@@ -1316,210 +447,61 @@ Wrapper:
 ## 11. Icon Rules
 
 - **Bắt buộc dùng SVG stroke icon**, không emoji.
-- Bộ icon khuyến nghị: **Lucide** hoặc **Heroicons outline**.
-- Kích thước:
-  - Button md: **15px**
-  - Button sm: **13px**
-  - Nav sidebar: **14px**
-  - Meta row: **13px**
-  - Empty state: **28px**
-  - Hero illustration: **32px**
-- `stroke-width: 2` cho icon ≤ 16px, `1.5` cho icon > 16px.
-- `stroke-linecap: round`, `stroke-linejoin: round`.
+- Kích thước: Button `14px`, Icon trong bảng `12px`, Empty state `26px`.
+- `stroke-width: 1.8` hoặc `2`.
 - Color = `currentColor`.
-- **Không** dùng icon > 18px trong bất kỳ button nào.
 
 ---
 
 ## 12. Motion Rules
 
-| Hành động      | Duration   | Easing                            |
-| ----------------- | ---------- | --------------------------------- |
-| Hover button/card | `120ms`  | `ease`                          |
-| Focus ring        | `120ms`  | `ease`                          |
-| Modal vào        | `200ms`  | `cubic-bezier(0.16, 1, 0.3, 1)` |
-| Dropdown vào     | `150ms`  | `ease-out`                      |
-| Loading bar sweep | `1400ms` | `ease-in-out` infinite          |
-| Spinner           | `800ms`  | linear infinite                   |
-| Fade in backdrop  | `150ms`  | `ease-out`                      |
-
-**KHÔNG:**
-
-- `transform: scale()` khi hover card (chỉ translateY).
-- `transform: rotate()` cho anything ngoài spinner.
-- Animation > 300ms ngoài loading state.
-- Bounce/spring easing.
+- **Hover:** `border-color` hoặc `background-color` đổi trong `150ms cubic-bezier(0.16, 1, 0.3, 1)`.
+- **Focus:** `outline: 2px solid #b6430e; outline-offset: 3px;` (Không dùng box-shadow ring).
+- **Không dùng** `transform: scale()` hay `translateY` cho hover card.
 
 ---
 
 ## 13. Responsive Rules
 
-Breakpoints (dùng đúng 3 mốc này, KHÔNG tự thêm):
-
-```scss
-$bp-tablet: 1024px;
-$bp-mobile: 768px;
-$bp-small: 600px;
-```
-
-| Mốc          | Thay đổi                                                              |
-| ------------- | ----------------------------------------------------------------------- |
-| `≤ 1024px` | 2-col detail → 1 col. Sidebar bỏ sticky.                              |
-| `≤ 900px`  | Page hero stack dọc. Toolbar stack dọc. Grid → 2 cột.               |
-| `≤ 768px`  | Split view → 1 col. Grid → 1 cột.                                    |
-| `≤ 600px`  | Modal → bottom sheet. Button trong modal full width. Pagination stack. |
-
-Modal mobile:
-
-```scss
-@media (max-width: 600px) {
-  .modal-overlay {
-    padding: 0;
-    align-items: flex-end;
-  }
-  .modal {
-    width: 100%;
-    max-height: 92dvh;
-    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-  }
-  .modal__footer .btn {
-    flex: 1;
-    justify-content: center;
-  }
-}
-```
+- **`≤ 1100px`**: Padding page giảm còn `24px 32px`. Các grid 3-4 cột giảm còn 2 cột.
+- **`≤ 760px`**: Padding page `20px`. Page Hero stack dọc, Actions full width. Grid chuyển về 1 cột.
+- **`≤ 480px`**: Font Page Hero giảm xuống `26px`.
 
 ---
 
-## 14. Migration Guide — Chuyển code cũ sang style này
+## 14. Migration Guide
 
-### 14.1 Search-and-replace toàn repo
-
-| Tìm                                                           | Thay                                                              |
-| -------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `#4F46E5`, `#6366F1`, `#4338CA` (trong component)        | `var(--color-primary)` hoặc `var(--color-primary-dark)`      |
-| `#8b5cf6`, `#818cf8`, `#a5b4fc` (ngoài avatar gradient) | **xóa** — chỉ dùng ở avatar gradient                   |
-| `#2563eb`, `#3b82f6` (accent xanh dương)                 | `var(--color-primary)`                                          |
-| `#f4f7fb`, `#f5f6f8`, `#f9fafb` (nền page)              | `var(--bg-app)`                                                 |
-| `#ffffff`, `white` (cho card)                              | `var(--bg-surface)`                                             |
-| `#111827`, `#0f172a`                                       | `var(--color-gray-900)`                                         |
-| `#6b7280`, `#64748b`                                       | `var(--color-gray-500)`                                         |
-| `#e5e7eb`, `#e2e8f0`                                       | `var(--border-color)`                                           |
-| `border-radius: 999px` (không phải avatar/pill)            | `var(--radius-sm)` hoặc `var(--radius-md)`                   |
-| `border-radius: 50%` (avatar chữ)                           | `var(--radius-lg)`                                              |
-| `font-size: 14px`                                            | `var(--text-base)` (13px)                                       |
-| `box-shadow: 0 1px 3px rgba(0,0,0,0.06)`                     | `var(--shadow-sm)`                                              |
-| `transition: all 0.3s`                                       | `transition: all var(--duration-normal) var(--easing-standard)` |
-
-### 14.2 Emoji removal — mapping
-
-| Emoji                        | Thay bằng                                                                                          |
-| ---------------------------- | --------------------------------------------------------------------------------------------------- |
-| 🟢 ✅                        | `<span class="status-pill status-pill--active"><span class="status-pill__dot"></span>Text</span>` |
-| 🔴 ❌ ⛔                     | `status-pill--deleted`                                                                            |
-| 🟡 ⚠️                      | `status-pill--warning`                                                                            |
-| 🔵 ℹ️                      | `status-pill--info`                                                                               |
-| ⏸ ⚪                        | `status-pill--neutral`                                                                            |
-| 📦 🔍 📋 (trong empty state) | SVG icon trong`.empty-illustration`                                                               |
-
-### 14.3 Thứ tự refactor
-
-1. **`src/styles.scss`** — thêm tokens `:root` + global reset + body base.
-2. **`app.scss`, `app.html`** — nền `--bg-app`, layout container.
-3. **`topbar`, `sidebar`, `tab-history`** — chrome xung quanh.
-4. **Button/Badge/Status component dùng chung** — remove emoji toàn bộ.
-5. **Màn hình dashboard, service-list, team-list, process-instance-list**.
-6. **Modal, form, table** các trang còn lại.
-7. **Component feature-specific** làm dần.
+| Tìm                                    | Thay bằng                                            |
+| :-------------------------------------- | :---------------------------------------------------- |
+| `#4F46E5`, `#2563eb` (Xanh dương) | `#14284b` (Navy)                                    |
+| `#f5f6f8`, `#f9fafb`                | `#f3f5f8` (bg-app) hoặc `#f8fafc` (surface-soft) |
+| `#e5e7eb`                             | `#dce2e9` (line) hoặc `#e9edf2` (line-soft)      |
+| `#111827`, `#0f172a`                | `#15243b` (ink)                                     |
+| `#6b7280`, `#64748b`                | `#637083` (muted)                                   |
+| `border-radius: 8px`                  | `border-radius: 7px`                                |
+| `border-radius: 12px`                 | `border-radius: 16px`                               |
+| `box-shadow: 0 4px...`                | `border: 1px solid #dce2e9; box-shadow: none;`      |
+| `font-family: 'Inter'`                | `font-family: 'Be Vietnam Pro', sans-serif;`        |
+| **Emoji Status** (🟢, 🔴)         | `<span class="status-pill__dot"></span> Text`       |
 
 ---
 
 ## 15. Checklist trước khi commit
 
-Trước khi AI trả kết quả, **BẮT BUỘC** verify:
-
+- [ ] **KHÔNG CÓ EMOJI TRONG TEMPLATE HOẶC TS STRING.**
 - [ ] Không hardcode hex color ngoài `:root` tokens.
-- [ ] Không có emoji trong UI (kiểm tra cả template + TS string).
-- [ ] Không có `linear-gradient` ngoài avatar + loading bar.
-- [ ] Không có `border-left: Xpx solid accent`.
-- [ ] Không có dark mode / nền tối.
-- [ ] Mọi card dùng `border: 1px solid var(--border-color)` + `box-shadow: var(--shadow-sm)`.
-- [ ] Mọi button/input dùng `border-radius: var(--radius-md)` (8px).
-- [ ] Avatar dùng `border-radius: var(--radius-lg)` — **KHÔNG 50%**.
+- [ ] Không có `linear-gradient` (trừ Avatar nếu được duyệt).
+- [ ] Mọi card dùng `border: 1px solid var(--line)` + `box-shadow: none`.
+- [ ] Mọi button/input dùng `border-radius: 7px`.
+- [ ] Avatar dùng `border-radius: 7px` — **KHÔNG 50%**, màu nền `#14284b`.
 - [ ] Body font-size = 13px (`var(--text-base)`).
-- [ ] ID, key, timestamp, số liệu dùng `var(--font-mono)` + `tabular-nums`.
-- [ ] Status dùng pattern `dot + text` với `.status-pill`.
-- [ ] Uppercase label (nếu có) dùng `text-transform + letter-spacing: 0.06em`.
-- [ ] Focus state = `box-shadow: var(--shadow-focus)` (indigo ring), KHÔNG dùng outline mặc định.
-- [ ] Hover button chỉ đổi bg + border, KHÔNG translateY/scale.
-- [ ] Hover card có `translateY(-2px)` + `var(--shadow-hover)`.
-- [ ] Transition duration 120-200ms, easing `cubic-bezier(0.16, 1, 0.3, 1)` hoặc `ease`.
-- [ ] Layout tuân thủ page-hero → toolbar → content → pagination.
-- [ ] Modal mobile → bottom sheet (`align-items: flex-end`).
-- [ ] Không có scroll ngang (kiểm tra `100vw` → đổi thành `100%`).
+- [ ] Số liệu dùng `font-variant-numeric: tabular-nums`.
+- [ ] Status dùng pattern `dot + text` không nền.
+- [ ] Focus state = `outline: 2px solid #b6430e` (Cam đậm).
+- [ ] Page layout tuân thủ: Page Hero → Toolbar → Content.
 
 ---
 
-## 16. Reference Implementation — Copy từ đâu
+## 16. Tóm tắt 1 dòng cho AI nhớ
 
-Các file **đã đúng chuẩn**, dùng làm mẫu:
-
-| Loại                              | File tham khảo                                                                                       |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| **Page list hoàn chỉnh**   | `src/app/features/user/team/component/team-list.component.{html,scss}`                              |
-| **Page detail hoàn chỉnh** | `src/app/features/service/service-detail/component/service-detail.component.{html,scss}`            |
-| **Hero component**           | `src/app/features/service/service-detail/component/service-hero/service-hero.component.{html,scss}` |
-| **Split view master-detail** | `src/app/features/service/service-detail/component/process-picker-list/`                            |
-| **Modal phức tạp**         | `src/app/features/process-definition/process-definition-detail/modals/pd-archive-modal/`            |
-
-**Khi tạo file mới** → mở 1 trong các file trên, copy cấu trúc, đổi nội dung.
-
----
-
-## 17. Khi nào được phép phá rule
-
-Chỉ **3 trường hợp**, và phải comment rõ trong code `// EXCEPTION(design-system): lý do`:
-
-1. **Data visualization** (chart, sparkline, topology graph, BPMN diagram) — được dùng màu rực, animation phức tạp, gradient. Tham khảo `service-live-monitor`.
-2. **Avatar gradient** — ngoại lệ duy nhất được dùng `linear-gradient` trong UI thường.
-3. **Loading bar fill** — ngoại lệ cho gradient tiến trình.
-
-Ngoài 3 case trên → **KHÔNG phá rule**. Nếu thực sự cần → **sửa file này trước**, rồi mới code.
-
----
-
-## 18. Tóm tắt 1 dòng cho AI nhớ
-
-> **Indigo `#4f46e5` accent duy nhất. Light mode. Card trắng + border gray-200 + shadow-sm. Body 13px Inter. ID/số liệu mono. Avatar rounded-square 10px + gradient indigo→violet. Status = dot + text (KHÔNG emoji). Page = hero card → toolbar → content → pagination. Radius: card 12, button/input 8, badge 6, pill 999. Focus = indigo ring 3px. Hover card: translateY(-2px) + shadow-hover. Không dark mode, không gradient ngoài avatar, không emoji, không màu accent thứ 2.**
-
----
-
-## 19. Cách dùng file này với AI
-
-**Prompt mẫu khi thêm feature:**
-
-> Đọc `DESIGN_SYSTEM.md` ở root trước. Tạo feature X theo đúng style đó.
-> Copy recipe từ section 9, không tự chế. Chạy checklist section 15 trước khi trả kết quả.
-> Nếu thấy code hiện tại vi phạm → coi là bug, fix luôn trong PR này.
-
-**Prompt mẫu khi refactor:**
-
-> Đọc `DESIGN_SYSTEM.md`. Refactor `<path>` theo section 14.3 mục <n></n>.
-> Báo cáo lại những chỗ đã đổi token và những chỗ còn vi phạm chưa fix được.
-
-**Prompt mẫu khi user muốn style khác:**
-
-> Style đó không nằm trong `DESIGN_SYSTEM.md`. Bạn xác nhận muốn cập nhật file spec trước không?
-> Nếu có → tôi sẽ sửa file trước, rồi mới code.
-
----
-
-## 20. Khi phát hiện file này thiếu
-
-Nếu gặp case chưa được define:
-
-1. **Không tự quyết.** Chọn giải pháp gần nhất đã có trong file.
-2. Comment trong code: `// TODO(design-system): chưa có rule cho <case>`
-3. Báo user để bổ sung vào file.
-
-**Không bao giờ** được tự sáng tạo pattern mới mà không update file này trước.
+> **Nexura: Be Vietnam Pro + Playfair Display (Lora). Primary Navy `#14284b`. Accent Cam `#f97316`. Nền `#f3f5f8`, Card phẳng `#ffffff` viền `#dce2e9`. Phẳng hoàn toàn, KHÔNG shadow đậm, KHÔNG gradient. Radius: Card 16px, Button/Input 7px. Focus ring viền Cam `#b6430e`. Status không nền, chỉ dot + text. TUYỆT ĐỐI KHÔNG EMOJI.**

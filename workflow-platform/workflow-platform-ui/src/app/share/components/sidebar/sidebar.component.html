@@ -4,12 +4,32 @@
         @if (!collapsed()) {
         <div class="logo-area">
             @if (logoUrl()) {
-            <img [src]="logoUrl()" alt="Logo" class="logo-img" />
+              <img [src]="logoUrl()" [alt]="title()" class="logo-img" />
+              <span class="logo-text">{{ title() }}</span>
+            } @else {
+              <svg class="brand-wordmark" role="img" aria-label="Nexura" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="52 82 170 38">
+            <g stroke="#1E293B" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M59.200 89.600 H67.000 C71.750 89.600 71.850 97.000 77.550 101.500"/>
+              <path d="M95.900 89.600 H88.100 C83.350 89.600 83.250 97.000 77.550 101.500"/>
+              <path d="M59.200 113.250 H67.000 C71.750 113.250 71.850 106.000 77.550 101.500"/>
+              <path d="M95.900 113.250 H88.100 C83.350 113.250 83.250 106.000 77.550 101.500"/>
+              <path d="M59.200 101.500 H77.550"/>
+              <path d="M95.900 101.500 H77.550"/>
+            </g>
+            <circle cx="77.550" cy="101.500" r="4.950" fill="#F97316"/>
+            <g fill="#0F172A">
+              <path d="M113.78 109.6H116.21V101.22C116.21 100.41 116.13 98.79 116.03 96.82C117.17 98.93 117.77 100.01 118.54 101.24L123.84 109.6H126.62V93.9H124.19V102.84C124.19 103.74 124.23 105.21 124.35 106.72C123.65 105.22 122.94 104.03 122.46 103.25L116.55 93.9H113.78Z"/>
+              <path d="M132.73 109.6H142.67V107.53H135.13V102.7H142.08V100.64H135.13V95.97H142.61V93.9H132.73Z"/>
+              <path d="M146.92 109.6H149.68L152.27 105.85C153.06 104.7 153.43 104.1 153.91 103.19C154.39 104.12 154.74 104.71 155.52 105.85L158.08 109.6H160.88L155.32 101.49L160.53 93.9H157.8L155.69 97C154.82 98.27 154.43 98.98 153.93 99.97C153.42 98.97 153.05 98.28 152.19 97L150.11 93.9H147.32L152.55 101.56Z"/>
+              <path d="M171.91 109.84C175.66 109.84 178.15 107.5 178.15 104.21V93.9H175.74V104C175.74 106.12 174.27 107.66 171.91 107.66C169.54 107.66 168.05 106.12 168.05 104V93.9H165.65V104.21C165.65 107.5 168.13 109.84 171.91 109.84Z"/>
+              <path d="M184.57 109.6H186.98V103.67H190.18C190.22 103.67 190.27 103.67 190.32 103.67L193.5 109.6H196.23L192.77 103.26C194.68 102.54 195.64 100.94 195.64 98.83C195.64 95.93 193.84 93.9 190.2 93.9H184.57ZM186.98 101.61V95.95H189.93C192.24 95.95 193.2 97.06 193.2 98.83C193.2 100.59 192.24 101.61 189.95 101.61Z"/>
+              <path d="M200.59 109.6H203.19L204.59 105.46H210.77L212.21 109.6H214.81L209.12 93.9H206.17ZM205.28 103.46 206.15 100.86C206.54 99.66 207.03 98.03 207.64 95.79C208.26 98.01 208.73 99.61 209.15 100.86L210.06 103.46Z"/>
+            </g>
+          </svg>
             }
-            <span class="logo-text">{{ title() }}</span>
         </div>
         }
-        <button class="btn-toggle" (click)="toggleCollapse()" aria-label="Toggle Sidebar">
+        <button class="btn-toggle" (click)="toggleCollapse()" type="button" aria-label="Thu gọn hoặc mở rộng thanh điều hướng">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 @if (collapsed()) {
                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
@@ -20,21 +40,21 @@
         </button>
     </div>
 
-    <nav class="sidebar-nav">
+    <nav class="sidebar-nav" aria-label="Điều hướng chính">
         <ul class="nav-list">
             @for (item of menuItems(); track item.label) {
             <li class="nav-item" [class.has-children]="item.children && item.children.length > 0"
                 [class.submenu-open]="isExpanded(item)">
 
                 @if (item.children && item.children.length > 0) {
-                <button class="nav-link" (click)="toggleSubmenu(item, $event)">
+                <button type="button" class="nav-link" (click)="toggleSubmenu(item, $event)">
                     @if (item.icon) {
                     <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" [attr.d]="getIconPath(item.icon)" />
                     </svg>
                     }
                     @if (!collapsed()) {
-                    <!-- 1. Thêm bộ lọc translate vào nhãn danh mục cha -->
+                    
                     <span class="nav-label">{{ item.label | translate }}</span>
                     <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         @if (isExpanded(item)) {
@@ -59,7 +79,7 @@
                                     [attr.d]="getIconPath(subItem.icon)" />
                             </svg>
                             }
-                            <!-- 2. Thêm bộ lọc translate vào nhãn danh mục con -->
+                            
                             <span class="submenu-label">{{ subItem.label | translate }}</span>
                         </a>
                     </li>
@@ -75,7 +95,7 @@
                     </svg>
                     }
                     @if (!collapsed()) {
-                    <!-- 3. Thêm bộ lọc translate cho phần liên kết đơn -->
+                    
                     <span class="nav-label">{{ item.label | translate }}</span>
                     }
                 </a>

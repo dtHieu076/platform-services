@@ -1,22 +1,17 @@
 <div class="wizard-page">
-  <!-- ============================================================ -->
-  <!-- Header                                                       -->
-  <!-- ============================================================ -->
-  <header class="wizard-header">
-    <div class="wizard-header__text">
-      <h1>Tạo Inbound Webhook Endpoint</h1>
-      <p>
-        Chọn scheme xác thực và cấu hình điểm nhận sự kiện từ bất kỳ hệ thống bên ngoài — payment gateway, e-commerce,
-        CI/CD, monitoring, partner API, IoT...
+  <header class="page-hero">
+    <div class="page-hero__main">
+      <h1 class="page-hero__title">Tạo Inbound Webhook Endpoint</h1>
+      <p class="page-hero__subtitle">
+        Chọn scheme xác thực và cấu hình điểm nhận sự kiện từ bất kỳ hệ thống bên ngoài —
+        payment gateway, e-commerce, CI/CD, monitoring, partner API, IoT...
       </p>
     </div>
-
-    <button type="button" class="btn btn--ghost" (click)="onCancel()">Hủy</button>
+    <div class="page-hero__actions">
+      <button type="button" class="btn btn--secondary" (click)="onCancel()">Hủy</button>
+    </div>
   </header>
 
-  <!-- ============================================================ -->
-  <!-- Step indicator                                               -->
-  <!-- ============================================================ -->
   <nav class="step-indicator" aria-label="Wizard steps">
     @for (step of steps; track step.key; let last = $last) {
       <button
@@ -24,16 +19,16 @@
         class="step-indicator__item"
         [class.step-indicator__item--current]="isCurrent(step.key)"
         [class.step-indicator__item--completed]="isCompleted(step.key)"
-        [class.step-indicator__item--disabled]="!canNavigateTo(step.key)"
         [disabled]="!canNavigateTo(step.key)"
         (click)="onStepClick(step.key)">
         <span class="step-indicator__number">
           @if (isCompleted(step.key)) {
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M5 13l4 4L19 7" />
             </svg>
           } @else {
-            {{ step.order }}
+            <span>{{ step.order }}</span>
           }
         </span>
         <span class="step-indicator__label">{{ step.label }}</span>
@@ -45,20 +40,11 @@
     }
   </nav>
 
-  <!-- ============================================================ -->
-  <!-- Step content                                                 -->
-  <!-- ============================================================ -->
   <div class="wizard-content">
     @switch (currentStep()) {
-      @case ('provider') {
-        <app-step-provider />
-      }
-      @case ('config') {
-        <app-step-basic-info />
-      }
-      @case ('confirmation') {
-        <app-step-confirmation />
-      }
+      @case ('provider') { <app-step-provider /> }
+      @case ('config') { <app-step-basic-info /> }
+      @case ('confirmation') { <app-step-confirmation /> }
     }
   </div>
 </div>

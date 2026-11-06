@@ -11,26 +11,25 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
       preserveAspectRatio="none"
       aria-hidden="true">
       @if (points(); as pts) {
-        <polyline [attr.points]="pts" fill="none" [attr.stroke]="color()" stroke-width="1" />
+        <polyline [attr.points]="pts" fill="none" [attr.stroke]="color()" stroke-width="1.5" />
       }
     </svg>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-      }
-      .sparkline {
-        display: block;
-        width: 100%;
-        height: 100%;
-      }
-    `,
-  ],
+  styles: [`
+    :host {
+      --ink-strong: #14284b;
+      display: block;
+    }
+    .sparkline {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  `],
 })
 export class MiniSparklineComponent {
   readonly data = input<readonly number[]>([]);
-  readonly color = input<string>('#6366f1');
+  readonly color = input<string>('#14284b'); // Navy default
   readonly width = input<number>(40);
   readonly height = input<number>(12);
 

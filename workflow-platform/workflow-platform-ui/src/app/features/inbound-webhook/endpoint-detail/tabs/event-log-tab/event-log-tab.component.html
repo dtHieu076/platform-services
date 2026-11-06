@@ -1,19 +1,20 @@
 <div class="event-log-tab">
-  <!-- Filter bar -->
-  <div class="filter-bar">
-    <div class="filter-group">
-      <label class="filter-label">Trạng thái</label>
-      <select
-        class="filter-select"
-        [value]="filter().status ?? ''"
-        (change)="onStatusChange($any($event.target).value)">
-        @for (opt of statusOptions; track opt.value) {
-          <option [value]="opt.value">{{ opt.label }}</option>
-        }
-      </select>
+  <div class="toolbar-card">
+    <div class="toolbar-grid">
+      <div class="filter">
+        <label class="section-label" for="ev-status">Trạng thái</label>
+        <select
+          id="ev-status"
+          class="filter__select"
+          [value]="filter().status ?? ''"
+          (change)="onStatusChange($any($event.target).value)">
+          @for (opt of statusOptions; track opt.value) {
+            <option [value]="opt.value">{{ opt.label }}</option>
+          }
+        </select>
+      </div>
     </div>
-
-    <div class="filter-actions">
+    <div class="toolbar-footer">
       <button
         type="button"
         class="btn btn--secondary btn--sm"
@@ -24,36 +25,35 @@
     </div>
   </div>
 
-  <!-- Loading -->
   @if (status() === 'loading' && events().length === 0) {
-    <div class="loading-state">
+    <div class="state-card state-card--loading">
       <div class="spinner"></div>
       <p>Đang tải event log...</p>
     </div>
   }
 
-  <!-- Error -->
   @if (status() === 'failed') {
-    <div class="error-banner">
-      <strong>Không tải được event log</strong>
-      <p>{{ error()?.message }}</p>
+    <div class="state-card state-card--error">
+      <div class="state-card__body">
+        <strong>Không tải được event log</strong>
+        <p>{{ error()?.message }}</p>
+      </div>
       <button type="button" class="btn btn--secondary btn--sm" (click)="onRefresh()">Thử lại</button>
     </div>
   }
 
-  <!-- Empty -->
   @if (status() === 'succeeded' && events().length === 0) {
-    <div class="empty-state">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-        <path
-          d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-      </svg>
+    <div class="state-card state-card--empty">
+      <div class="empty-illustration" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+      </div>
       <h3>Chưa có event nào</h3>
       <p>Endpoint chưa nhận được webhook nào từ bên thứ 3.</p>
     </div>
   }
 
-  <!-- Data table -->
   @if (events().length > 0) {
     <div class="table-card">
       <div class="table-wrapper">
@@ -71,30 +71,26 @@
           <tbody>
             @for (event of events(); track event.id) {
               <tr class="row-clickable" (click)="onRowClick(event)">
-                <td>{{ event.receivedAt | dateRelative }}</td>
+                <td><span class="time-cell">{{ event.receivedAt | dateRelative }}</span></td>
                 <td>
                   <span class="status-pill" [class]="getStatusClass(event.status)">
                     {{ getStatusLabel(event.status) }}
                   </span>
                 </td>
-                <td>
-                  <code class="mono">{{ event.httpResponseCode ?? '—' }}</code>
-                </td>
-                <td>
-                  <code class="mono">{{ truncateId(event.id) }}</code>
-                </td>
+                <td><span class="mono-cell">{{ event.httpResponseCode ?? '—' }}</span></td>
+                <td><span class="mono-cell">{{ truncateId(event.id) }}</span></td>
                 <td>
                   @if (event.triggeredInstanceId) {
-                    <code class="mono">{{ truncateId(event.triggeredInstanceId) }}</code>
+                    <span class="mono-cell">{{ truncateId(event.triggeredInstanceId) }}</span>
                   } @else {
-                    <span class="text-muted">—</span>
+                    <span class="dim">—</span>
                   }
                 </td>
                 <td>
                   @if (event.processingDurationMs !== null) {
-                    <span>{{ event.processingDurationMs }} ms</span>
+                    <span class="mono-cell">{{ event.processingDurationMs }} ms</span>
                   } @else {
-                    <span class="text-muted">—</span>
+                    <span class="dim">—</span>
                   }
                 </td>
               </tr>
@@ -104,13 +100,14 @@
       </div>
 
       @if (pagination(); as p) {
-        <div class="pagination-footer">
-          <div class="pagination-info">
-            Trang {{ p.page ?? 1 }} / {{ p.totalPages ?? 1 }} · {{ p.totalItems ?? events().length }} event
+        <div class="pagination">
+          <div class="pagination__info">
+            Trang {{ p.page ?? 1 }} / {{ p.totalPages ?? 1 }} ·
+            <strong>{{ p.totalItems ?? events().length }}</strong> event
           </div>
-          <div class="pagination-actions">
+          <div class="pagination__actions">
             <select
-              class="filter-select filter-select--sm"
+              class="filter__select filter__select--sm"
               [value]="filter().pageSize"
               (change)="onPageSizeChange(+$any($event.target).value)">
               <option [value]="10">10 / trang</option>
@@ -123,14 +120,14 @@
               class="btn btn--secondary btn--sm"
               [disabled]="(p.page ?? 1) <= 1"
               (click)="onPageChange((p.page ?? 1) - 1)">
-              ← Trước
+              Trước
             </button>
             <button
               type="button"
               class="btn btn--secondary btn--sm"
               [disabled]="(p.page ?? 1) >= (p.totalPages ?? 1)"
               (click)="onPageChange((p.page ?? 1) + 1)">
-              Sau →
+              Sau
             </button>
           </div>
         </div>

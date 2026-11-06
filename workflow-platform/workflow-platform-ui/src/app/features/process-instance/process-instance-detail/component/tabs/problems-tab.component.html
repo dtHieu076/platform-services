@@ -1,8 +1,9 @@
 <div class="problems">
   @if (!hasAnyProblem()) {
-    <div class="empty-state">
-      <div class="empty-illustration">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="28" height="28">
+    <div class="state-card state-card--empty">
+      <div class="empty-illustration" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+             stroke-linecap="round" stroke-linejoin="round">
           <path d="M5 13l4 4L19 7" />
         </svg>
       </div>
@@ -10,10 +11,9 @@
       <p>Quy trình đang chạy bình thường, không có incident hay can thiệp nào.</p>
     </div>
   } @else {
-    <!-- Realtime incidents (vừa nhận qua WS) -->
     @if (realtimeIncidents().length > 0) {
       <section class="problems__section">
-        <header class="problems__header problems__header--danger">
+        <header class="problems__header">
           <h3>Sự cố vừa phát sinh (realtime)</h3>
           <span class="count-badge count-badge--danger">{{ realtimeIncidents().length }}</span>
         </header>
@@ -21,7 +21,9 @@
           @for (inc of realtimeIncidents(); track inc.incidentId) {
             <div class="problem-card problem-card--danger">
               <div class="problem-card__head">
-                <span class="badge badge-danger">{{ inc.incidentType || 'Incident' }}</span>
+                <span class="status-pill status-pill--danger">
+                  {{ inc.incidentType || 'Incident' }}
+                </span>
                 <span class="problem-card__time">{{ inc.occurredAt | dateRelative }}</span>
               </div>
               <p class="problem-card__msg">{{ inc.message }}</p>
@@ -39,10 +41,9 @@
       </section>
     }
 
-    <!-- Open incidents (HTTP snapshot) -->
     @if (openIncidents().length > 0) {
       <section class="problems__section">
-        <header class="problems__header problems__header--danger">
+        <header class="problems__header">
           <h3>Sự cố đang mở</h3>
           <span class="count-badge count-badge--danger">{{ openIncidents().length }}</span>
         </header>
@@ -50,7 +51,7 @@
           @for (inc of openIncidents(); track inc.incidentId) {
             <div class="problem-card problem-card--danger">
               <div class="problem-card__head">
-                <span class="badge badge-danger">{{ inc.incidentType }}</span>
+                <span class="status-pill status-pill--danger">{{ inc.incidentType }}</span>
                 <span class="problem-card__time">{{ inc.createdAt | dateRelative }}</span>
               </div>
               <p class="problem-card__msg">{{ inc.incidentMessage }}</p>
@@ -63,26 +64,22 @@
       </section>
     }
 
-    <!-- Failed jobs -->
     @if (failedJobs().length > 0) {
       <section class="problems__section">
-        <header class="problems__header problems__header--warning">
+        <header class="problems__header">
           <h3>Job thất bại</h3>
           <span class="count-badge count-badge--warning">{{ failedJobs().length }}</span>
         </header>
         <div class="problems__list">
           @for (job of failedJobs(); track job.id) {
-            <div class="problem-card">
+            <div class="problem-card problem-card--warning">
               <div class="problem-card__head">
-                <span class="badge badge-warning">{{ job.topicName }}</span>
+                <span class="status-pill status-pill--warning">{{ job.topicName }}</span>
                 <span class="problem-card__time">{{ job.completedAt | dateRelative }}</span>
               </div>
               <p class="problem-card__msg">{{ job.errorMessage || 'Không có mô tả lỗi' }}</p>
               <div class="problem-card__meta">
-                <span>
-                  Element:
-                  <code>{{ job.elementName || job.elementId }}</code>
-                </span>
+                <span>Element: <span class="code-inline">{{ job.elementName || job.elementId }}</span></span>
               </div>
             </div>
           }
@@ -90,34 +87,27 @@
       </section>
     }
 
-    <!-- Admin actions -->
     @if (adminActions().length > 0) {
       <section class="problems__section">
         <header class="problems__header">
           <h3>Can thiệp của Admin</h3>
-          <span class="count-badge count-badge--neutral">{{ adminActions().length }}</span>
+          <span class="count-badge">{{ adminActions().length }}</span>
         </header>
         <div class="problems__list">
           @for (action of adminActions(); track $index) {
             <div class="problem-card problem-card--muted">
               <div class="problem-card__head">
-                <span class="badge badge-info">{{ action.action }}</span>
+                <span class="status-pill status-pill--neutral">{{ action.action }}</span>
                 <span class="problem-card__time">{{ action.performedAt | dateRelative }}</span>
               </div>
               <p class="problem-card__msg">{{ action.description }}</p>
               @if (action.reason) {
                 <div class="problem-card__meta">
-                  <span>
-                    Lý do:
-                    <em>{{ action.reason }}</em>
-                  </span>
+                  <span>Lý do: <em>{{ action.reason }}</em></span>
                 </div>
               }
               <div class="problem-card__meta">
-                <span>
-                  Bởi
-                  <strong>{{ action.performedBy }}</strong>
-                </span>
+                <span>Bởi <strong>{{ action.performedBy }}</strong></span>
               </div>
             </div>
           }

@@ -1,23 +1,17 @@
 <div class="endpoint-detail-page">
-  <!-- ============================================================ -->
-  <!-- Loading                                                       -->
-  <!-- ============================================================ -->
   @if (loadStatus() === 'loading' && !endpoint()) {
-    <div class="loading-state">
+    <div class="state-card state-card--loading">
       <div class="spinner"></div>
       <p>Đang tải endpoint...</p>
     </div>
   }
 
-  <!-- ============================================================ -->
-  <!-- Error                                                         -->
-  <!-- ============================================================ -->
   @if (loadStatus() === 'failed' && !endpoint()) {
-    <div class="error-banner">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <div class="state-card state-card--error">
+      <svg class="state-card__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
         <path d="M12 9v2m0 4h.01M4.93 4.93l14.14 14.14" />
       </svg>
-      <div>
+      <div class="state-card__body">
         <strong>Không tải được endpoint</strong>
         <p>{{ loadError()?.message || 'Vui lòng thử lại.' }}</p>
       </div>
@@ -25,62 +19,61 @@
     </div>
   }
 
-  <!-- ============================================================ -->
-  <!-- Content                                                       -->
-  <!-- ============================================================ -->
   @if (endpoint(); as ep) {
-    <header class="page-header">
-      <div class="page-header__left">
-        <a routerLink="/inbound-webhooks" class="back-link">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M15 19l-7-7 7-7" />
-          </svg>
-          Danh sách endpoint
-        </a>
-
-        <div class="title-row">
-          <h1>{{ ep.name }}</h1>
+    <header class="page-hero">
+      <div class="page-hero__main">
+        <div class="page-hero__title-row">
+          <h1 class="page-hero__title">{{ ep.name }}</h1>
           <app-provider-badge [provider]="ep.provider" />
-          <span class="status-pill" [class.status-pill--active]="ep.enabled" [class.status-pill--deleted]="!ep.enabled">
-            <span class="status-pill__dot"></span>
+          <span
+            class="status-pill"
+            [class.status-pill--active]="ep.enabled"
+            [class.status-pill--deleted]="!ep.enabled">
             {{ ep.enabled ? 'Đang bật' : 'Đã tắt' }}
           </span>
         </div>
 
         @if (ep.description) {
-          <p class="page-header__description">{{ ep.description }}</p>
+          <p class="page-hero__subtitle">{{ ep.description }}</p>
         }
       </div>
 
-      <div class="page-header__actions">
-        <button type="button" class="btn btn--secondary" [disabled]="loadStatus() === 'loading'" (click)="onRefresh()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <div class="page-hero__actions">
+        <button
+          type="button"
+          class="btn btn--secondary"
+          [disabled]="loadStatus() === 'loading'"
+          (click)="onRefresh()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="M4 4v6h6M20 20v-6h-6M4 20l16-16" />
           </svg>
           <span>Làm mới</span>
         </button>
 
-        <button type="button" class="btn btn--secondary" (click)="onOpenRotateKey()">Rotate Key</button>
+        <button type="button" class="btn btn--secondary" (click)="onOpenRotateKey()">
+          Rotate Key
+        </button>
 
         <button
           type="button"
           class="btn"
+          [class.btn--primary]="!ep.enabled"
           [class.btn--secondary]="ep.enabled"
-          [class.btn--success]="!ep.enabled"
           [disabled]="toggleStatus() === 'loading'"
           (click)="onToggleEnabled()">
           {{ ep.enabled ? 'Tắt endpoint' : 'Bật endpoint' }}
         </button>
 
-        <button type="button" class="btn btn--danger" [disabled]="deleteStatus() === 'loading'" (click)="onDelete()">
+        <button
+          type="button"
+          class="btn btn--danger"
+          [disabled]="deleteStatus() === 'loading'"
+          (click)="onDelete()">
           Xóa
         </button>
       </div>
     </header>
 
-    <!-- ============================================================ -->
-    <!-- Tab nav                                                       -->
-    <!-- ============================================================ -->
     <nav class="tabs-nav" role="tablist">
       @for (tab of tabs; track tab.key) {
         <button
@@ -90,7 +83,7 @@
           [class.tab-btn--active]="activeTab() === tab.key"
           [attr.aria-selected]="activeTab() === tab.key"
           (click)="onSetTab(tab.key)">
-          {{ tab.label }}
+          <span>{{ tab.label }}</span>
           @if (tab.badge && tab.badge() !== null) {
             <span class="tab-badge">{{ tab.badge() }}</span>
           }
@@ -98,9 +91,6 @@
       }
     </nav>
 
-    <!-- ============================================================ -->
-    <!-- Tab content                                                   -->
-    <!-- ============================================================ -->
     <div class="tab-content">
       @switch (activeTab()) {
         @case ('config') {
@@ -117,9 +107,6 @@
   }
 </div>
 
-<!-- ============================================================ -->
-<!-- Rotate key modal                                              -->
-<!-- ============================================================ -->
 @if (state()?.showRotateKeyModal) {
   <app-rotate-key-modal
     [loading]="state()?.rotateKey?.status === 'loading'"
@@ -127,9 +114,6 @@
     (confirm)="onConfirmRotate($event)" />
 }
 
-<!-- ============================================================ -->
-<!-- Event detail modal                                            -->
-<!-- ============================================================ -->
 @if (state()?.showEventDetailModal) {
   <app-event-detail-modal
     [event]="state()?.eventDetail?.data ?? null"

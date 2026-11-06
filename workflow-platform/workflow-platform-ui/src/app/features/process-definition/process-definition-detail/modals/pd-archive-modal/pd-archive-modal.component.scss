@@ -1,5 +1,36 @@
 @use "../../../share/styles" as pd;
 
-:host {
-    display: block;
+.pd-force-archive {
+    &__warning {
+        padding: 16px;
+        background: #fff5f5;
+        border: 1px solid #f0caca;
+        border-radius: 7px;
+        color: #b91c1c;
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 1.6;
+        margin-bottom: 16px;
+    }
+
+    &__checkbox {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        margin-top: 16px;
+        padding: 8px 0;
+        cursor: pointer;
+
+        input[type="checkbox"] {
+            margin-top: 4px;
+            flex-shrink: 0;
+            accent-color: #14284b; // Navy
+        }
+
+        span {
+            font-size: 13px;
+            color: #15243b;
+            line-height: 1.5;
+        }
+    }
 }

@@ -36,9 +36,13 @@
                     placeholder="Tìm theo Worker ID hoặc Pod Name (có thể paste để trace từ Job)..."
                     [ngModel]="filterSearch()" (input)="onSearchInput($event)" />
                 @if (filterSearch()) {
-                <button class="search-clear" (click)="filterSearch.set(''); onClientFilterChange()"
-                    title="Xóa tìm kiếm">×</button>
-                }
+  <button class="search-clear" (click)="filterSearch.set(''); onClientFilterChange()" aria-label="Xóa tìm kiếm" title="Xóa tìm kiếm">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M6 18L18 6M6 6l12 12" />
+    </svg>
+  </button>
+}
             </div>
         </div>
 
@@ -109,17 +113,24 @@
                 <input type="checkbox" [checked]="autoRefreshEnabled()" (change)="toggleAutoRefresh()" />
                 <span>Auto-refresh 30s</span>
                 @if (autoRefreshEnabled()) {
-                <small class="toggle-hint pulse">🟢 Đang chạy</small>
-                } @else {
-                <small class="toggle-hint">Tắt</small>
-                }
+  <small class="toggle-hint toggle-hint--active">
+    <span class="live-dot" aria-hidden="true"></span>
+    Đang chạy
+  </small>
+} @else {
+  <small class="toggle-hint">Tắt</small>
+}
             </label>
 
             <div class="toolbar-spacer"></div>
 
-            <button class="btn btn-primary btn-sm" (click)="onManualRefresh()">
-                🔄 Refresh Now
-            </button>
+            <button class="btn btn--primary btn--sm" (click)="onManualRefresh()">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M4 4v6h6M20 20v-6h-6M4 20l16-16" />
+  </svg>
+  <span>Refresh Now</span>
+</button>
         </div>
 
         <!-- Summary line (khi đang filter) -->

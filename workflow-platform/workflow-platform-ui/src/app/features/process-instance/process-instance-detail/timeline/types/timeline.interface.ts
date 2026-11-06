@@ -26,30 +26,6 @@ export const EVENT_TYPE_TO_CATEGORY: Record<TimelineEventType, Exclude<TimelineF
   USER_TASK_CANCELED: 'USER_TASK',
 };
 
-export const EVENT_TYPE_ICON: Record<TimelineEventType, string> = {
-  INSTANCE_STARTED: '🚀',
-  INSTANCE_SUSPENDED: '⏸',
-  INSTANCE_RESUMED: '▶️',
-  INSTANCE_TERMINATED: '⛔',
-  INSTANCE_COMPLETED: '✅',
-  TOKEN_MOVED: '🔀',
-  VARIABLE_OVERRIDDEN: '✏️',
-  ELEMENT_ACTIVATED: '🔵',
-  ELEMENT_COMPLETED: '✅',
-  ELEMENT_TERMINATED: '⛔',
-  VARIABLE_UPDATED: '📝',
-  JOB_ACTIVATED: '⚙️',
-  JOB_COMPLETED: '✅',
-  JOB_FAILED: '❌',
-  JOB_CANCELED: '🚫',
-  INCIDENT_OPENED: '🔥',
-  INCIDENT_RESOLVED: '🧯',
-  USER_TASK_CREATED: '📋',
-  USER_TASK_CLAIMED: '👤',
-  USER_TASK_COMPLETED: '✅',
-  USER_TASK_CANCELED: '🚫',
-};
-
 export function categoryOf(eventType: TimelineEventType): Exclude<TimelineFilterCategory, 'ALL'> {
   return EVENT_TYPE_TO_CATEGORY[eventType] ?? 'ELEMENT';
 }

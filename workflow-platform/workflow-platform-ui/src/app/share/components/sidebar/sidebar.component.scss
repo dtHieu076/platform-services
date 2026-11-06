@@ -1,311 +1,284 @@
+/* Nexura Sidebar
+   Load Be Vietnam Pro (400, 500, 600) in the application.
+   The existing collapsed(), mobileOpen(), menuItems(), title(), logoUrl(),
+   submenu handlers, icon paths, routing and translate pipe remain unchanged.
+   Keep the existing host .mobile-open binding and backdrop handling.
+*/
 :host {
   display: block;
   height: 100%;
   box-sizing: border-box;
-
+  font-family: 'Be Vietnam Pro', sans-serif;
+  -webkit-font-smoothing: antialiased;
   --sidebar-bg: #ffffff;
-  --sidebar-text: #475569;
-  --sidebar-text-hover: #0f172a;
-  --sidebar-text-active: #4f46e5;
-  --sidebar-bg-active: #eef2ff;
-  --sidebar-border-color: #e2e8f0;
-  --sidebar-width: 250px;
+  --sidebar-text: #637083;
+  --sidebar-text-hover: #15243b;
+  --sidebar-text-active: #ffffff;
+  --sidebar-bg-active: #14284b;
+  --sidebar-border-color: #dce2e9;
+  --sidebar-width: 260px;
   --sidebar-collapsed-width: 70px;
-  --transition-speed: 0.25s;
+  --sidebar-accent: #f97316;
+  --transition-speed: 200ms;
 }
-
+*, *::before, *::after { box-sizing: border-box; }
+button, a { -webkit-tap-highlight-color: transparent; }
+button { font-family: inherit; }
 .app-sidebar {
+  display: flex;
+  flex-direction: column;
   width: var(--sidebar-width);
   height: 100dvh;
-  background-color: var(--sidebar-bg);
+  background: var(--sidebar-bg);
   color: var(--sidebar-text);
-  display: flex;
-  flex-direction: column;
   border-right: 1px solid var(--sidebar-border-color);
-  transition: width var(--transition-speed) ease-in-out;
   overflow-x: hidden;
-  box-sizing: border-box;
-
+  overflow-y: hidden;
+  transition: width var(--transition-speed) ease-in-out;
   &.collapsed {
     width: var(--sidebar-collapsed-width);
-
-    .sidebar-header {
-      justify-content: center;
-      padding: 1.5rem 0;
-    }
-
-    .nav-link {
-      justify-content: center;
-      padding: 0.75rem 0;
-    }
+    .sidebar-header { justify-content: center; padding: 28px 12px; }
+    .nav-link { justify-content: center; padding: 12px; gap: 0; }
+    .nav-link.active { padding: 12px; }
   }
 }
-
-.sidebar-container {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-
+.sidebar-container { display: flex; flex-direction: column; height: 100%; }
 .sidebar-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1.5rem;
-  border-bottom: 1px solid var(--sidebar-border-color);
-  height: 70px;
-  box-sizing: border-box;
-
+  flex: 0 0 auto;
+  min-height: 104px;
+  padding: 28px 20px;
+  gap: 8px;
+  /* No heavy divider: whitespace separates the brand from navigation. */
   .logo-area {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: 8px;
+    min-width: 0;
     white-space: nowrap;
-    animation: fadeIn var(--transition-speed) ease-in-out;
-
-    .logo-img {
-      height: 28px;
-      width: auto;
-    }
-
-    .logo-text {
-      font-weight: 700;
-      font-size: 1.1rem;
-      color: #0f172a;
-      letter-spacing: -0.02rem;
-    }
   }
-
+  .logo-img {
+    display: block;
+    max-width: 40px;
+    max-height: 32px;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    flex-shrink: 0;
+  }
+  .logo-mark {
+    display: block;
+    width: 42px;
+    height: 32px;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+  .logo-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #15243b;
+    font-size: 18px;
+    font-weight: 500;
+    line-height: 1.4;
+    letter-spacing: .12em;
+  }
   .btn-toggle {
-    background: none;
-    border: none;
-    color: var(--sidebar-text);
-    cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 0.5rem;
-    border-radius: 6px;
-    transition:
-      background-color 0.2s,
-      color 0.2s;
-
-    &:hover {
-      background-color: #f1f5f9;
-      color: var(--sidebar-text-hover);
-    }
-
-    .icon {
-      width: 18px;
-      height: 18px;
-    }
+    width: 30px;
+    height: 30px;
+    padding: 6px;
+    flex: 0 0 auto;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--sidebar-text);
+    cursor: pointer;
+    transition: background-color 150ms ease, color 150ms ease;
+    &:hover { background: #f3f5f8; color: #15243b; }
+    .icon { display: block; width: 16px; height: 16px; }
   }
 }
-
 .sidebar-nav {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: 1rem 0;
-
+  overflow-x: hidden;
+  padding: 12px 20px 28px;
+  scrollbar-width: thin;
+  scrollbar-color: #dce2e9 transparent;
+  &::-webkit-scrollbar { width: 5px; }
+  &::-webkit-scrollbar-thumb { background: #dce2e9; border-radius: 10px; }
   .nav-list {
-    list-style: none;
-    padding: 0;
-    margin: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 }
-
-.nav-item {
-  display: flex;
-  flex-direction: column;
-  position: relative;
-}
-
+.nav-item { display: flex; flex-direction: column; position: relative; min-width: 0; }
 .nav-link {
   display: flex;
   align-items: center;
-  padding: 0.75rem 1.25rem;
-  color: var(--sidebar-text);
-  text-decoration: none;
-  background: none;
-  border: none;
+  gap: 12px;
   width: 100%;
+  min-height: 44px;
+  padding: 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--sidebar-text);
   text-align: left;
-  cursor: pointer;
-  font-size: 0.92rem;
+  text-decoration: none;
+  font-family: inherit;
+  font-size: 12px;
   font-weight: 500;
-  transition:
-    color 0.2s,
-    background-color 0.2s;
-  gap: 0.75rem;
-  box-sizing: border-box;
-
-  &:hover {
-    background-color: #f1f5f9;
-    color: var(--sidebar-text-hover);
-  }
-
+  line-height: 1.7;
+  cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease;
+  &:hover { background: #f8fafc; color: var(--sidebar-text-hover); }
   &.active {
-    background-color: var(--sidebar-bg-active);
+    background: var(--sidebar-bg-active);
     color: var(--sidebar-text-active);
-    border-left: 3px solid #4f46e5;
-    padding-left: calc(1.25rem - 3px);
+    &:hover { background: #1b355d; }
   }
-
-  .nav-icon {
-    width: 20px;
-    height: 20px;
-    flex-shrink: 0;
-  }
-
-  .nav-label {
-    flex: 1;
-    white-space: nowrap;
-    animation: fadeIn var(--transition-speed) ease-in-out;
-  }
-
-  .chevron-icon {
-    width: 14px;
-    height: 14px;
-    transition: transform 0.2s;
-  }
+  .nav-icon { display: block; width: 18px; height: 18px; flex-shrink: 0; stroke-width: 1.5; }
+  .nav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chevron-icon { display: block; width: 13px; height: 13px; flex-shrink: 0; stroke-width: 1.5; }
 }
-
+.submenu-open > .nav-link { color: #15243b; }
 .submenu-list {
-  list-style: none;
-  padding: 0.25rem 0 0.5rem 3rem;
-  margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
-  background-color: #f8fafc;
-  animation: slideDown 0.2s ease-out;
-
+  gap: 6px;
+  margin: 4px 0 8px;
+  padding: 0;
+  list-style: none;
+  background: transparent;
+  .submenu-item { min-width: 0; }
   .submenu-link {
+    position: relative;
     display: flex;
     align-items: center;
-    padding: 0.5rem 1rem;
+    gap: 8px;
+    width: 100%;
+    min-height: 42px;
+    padding: 11px 20px 11px 42px;
+    border-radius: 7px;
     color: var(--sidebar-text);
     text-decoration: none;
-    font-size: 0.85rem;
-    border-radius: 4px;
-    width: 100%;
-    transition: color 0.2s;
-    gap: 0.5rem;
-
-    &:hover {
-      color: var(--sidebar-text-hover);
-    }
-
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.7;
+    transition: color 150ms ease, background-color 150ms ease;
+    &:hover { background: #f8fafc; color: #15243b; }
     &.active {
-      color: #4f46e5;
-      font-weight: 600;
+      background: #14284b;
+      color: #fff;
+      font-weight: 500;
+      &::after {
+        content: '';
+        position: absolute;
+        right: 12px;
+        top: calc(50% - 2px);
+        width: 4px;
+        height: 4px;
+        border-radius: 50%;
+        background: var(--sidebar-accent);
+      }
+      &:hover { background: #1b355d; }
     }
-
-    .submenu-icon {
-      width: 12px;
-      height: 12px;
-      flex-shrink: 0;
-    }
+    .submenu-icon { display: block; width: 14px; height: 14px; flex-shrink: 0; stroke-width: 1.5; }
+    .submenu-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   }
 }
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateX(-5px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
+.btn-toggle:focus-visible, .nav-link:focus-visible, .submenu-link:focus-visible {
+  outline: 2px solid #b6430e;
+  outline-offset: 3px;
 }
-
-@keyframes slideDown {
-  from {
-    opacity: 0;
-    max-height: 0;
-    overflow: hidden;
-  }
-
-  to {
-    opacity: 1;
-    max-height: 300px;
-  }
-}
-
-// ============================================================
-// Mobile drawer behavior (≤ 768px)
-// ============================================================
 @media (max-width: 768px) {
-  :host {
-    position: relative;
-    z-index: 300;
-  }
-
+  :host { position: relative; z-index: 300; }
   .app-sidebar {
     position: fixed;
     top: 0;
     left: 0;
     width: 280px;
+    max-width: calc(100vw - 40px);
     height: 100dvh;
     transform: translateX(-100%);
-    transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
-    box-shadow: 4px 0 24px rgba(15, 23, 42, 0.12);
+    transition: transform 200ms cubic-bezier(.16, 1, .3, 1);
+    box-shadow: 4px 0 24px rgba(21,36,59,.12);
     z-index: 300;
-
     &.collapsed {
-      width: 280px; // Bỏ collapse ở mobile — luôn full width khi mở
-      .nav-label,
-      .logo-text,
-      .chevron-icon {
-        display: block;
-      }
-      .sidebar-header {
-        justify-content: space-between;
-        padding: 1.5rem;
-      }
-      .nav-link {
-        justify-content: flex-start;
-        padding: 0.75rem 1.25rem;
-      }
+      width: 280px;
+      .nav-label, .logo-text, .chevron-icon { display: block; }
+      .sidebar-header { justify-content: space-between; padding: 28px 20px; }
+      .nav-link { justify-content: flex-start; padding: 12px; gap: 12px; }
     }
   }
-
-  :host(.mobile-open) .app-sidebar {
-    transform: translateX(0);
-  }
-
-  // Backdrop
+  :host(.mobile-open) .app-sidebar { transform: translateX(0); }
   :host::after {
     content: '';
     position: fixed;
     inset: 0;
-    background: rgba(15, 23, 42, 0.4);
+    background: rgba(21,36,59,.4);
     backdrop-filter: blur(2px);
     opacity: 0;
     pointer-events: none;
     transition: opacity 200ms ease;
     z-index: 299;
   }
-
-  :host(.mobile-open)::after {
-    opacity: 1;
-    pointer-events: auto;
-  }
-
-  // Toggle button ở header → nút X khi mobile
-  .btn-toggle {
-    display: flex;
-  }
+  :host(.mobile-open)::after { opacity: 1; pointer-events: auto; }
+  .btn-toggle { display: flex; }
+}
+@media (min-width: 769px) {
+  :host::after { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
 }
 
-// Ẩn nút toggle collapse ở desktop mobile rất nhỏ
-@media (min-width: 769px) {
-  :host::after {
-    display: none;
+/* Full Nexura wordmark, identical to the canvas artwork. */
+.sidebar-header .logo-area { flex: 1; }
+.sidebar-header .brand-wordmark {
+  display: block;
+  width: 170px;
+  height: 38px;
+  max-width: 100%;
+  flex: 0 1 170px;
+}
+.sidebar-header { padding-left: 24px; padding-right: 12px; gap: 6px; }
+.app-sidebar.collapsed .sidebar-header { padding-left: 12px; padding-right: 12px; }
+@media (max-width: 768px) {
+  .app-sidebar.collapsed .sidebar-header { padding-left: 24px; padding-right: 12px; }
+}
+
+/* Restore the original sidebar reveal animations. */
+.sidebar-header .logo-area,
+.nav-link .nav-label {
+  animation: fadeIn var(--transition-speed) ease-in-out;
+}
+.submenu-list {
+  animation: slideDown 200ms ease-out;
+}
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateX(-5px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes slideDown {
+  from { opacity: 0; max-height: 0; overflow: hidden; }
+  to { opacity: 1; max-height: 300px; }
+}
+/* Respect the visitor’s reduced-motion preference. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition: none !important;
+    animation: none !important;
   }
 }

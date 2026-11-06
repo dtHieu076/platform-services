@@ -23,63 +23,83 @@ import { LiveStatsSummary24h } from '../../../models';
           <span class="card__label">Success rate</span>
         </div>
         <div class="card">
-          <span class="card__value">
-            {{ s.avgDurationMs != null ? (s.avgDurationMs | number: '1.0-0') + ' ms' : '—' }}
-          </span>
+          <span class="card__value">{{ s.avgDurationMs != null ? (s.avgDurationMs | number: '1.0-0') + ' ms' : '—' }}</span>
           <span class="card__label">Avg time</span>
         </div>
       </section>
     }
   `,
-  styles: [
-    `
-      .summary-24h {
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: 12px;
-      }
+  styles: [`
+    :host {
+      --ink:           #15243b;
+      --ink-strong:    #14284b;
+      --muted:         #637083;
+      --line:          #dce2e9;
+      --line-soft:     #e9edf2;
+      --surface:       #ffffff;
+      --surface-soft:  #f8fafc;
+      --success:       #047857;
+      --danger:        #b91c1c;
+      --danger-soft:   #fee2e2;
+      --danger-border: #f0caca;
+      --font-sans:    'Be Vietnam Pro', sans-serif;
+      display: block;
+    }
 
-      .card {
-        background: #fff;
-        border: 1px solid #e5e7eb;
-        border-radius: 10px;
-        padding: 14px 16px;
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
+    *, *::before, *::after { box-sizing: border-box; }
 
-        &.card--warn {
-          border-color: #fecaca;
-          background: #fef2f2;
-        }
+    .summary-24h {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
 
-        &.card--good {
-          border-color: #bbf7d0;
-          background: #f0fdf4;
-        }
-      }
+    .card {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 16px 18px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      transition: border-color 150ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
 
-      .card__value {
-        font-size: 20px;
-        font-weight: 700;
-        color: #0f172a;
-        font-variant-numeric: tabular-nums;
-      }
+    .card:hover { border-color: #a8b4c4; }
 
-      .card__label {
-        font-size: 11px;
-        color: #6b7280;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-      }
+    .card--warn {
+      border-color: var(--danger-border);
+    }
+    .card--warn .card__value { color: var(--danger); }
 
-      @media (max-width: 768px) {
-        .summary-24h {
-          grid-template-columns: repeat(2, 1fr);
-        }
-      }
-    `,
-  ],
+    .card--good {
+      border-color: color-mix(in srgb, var(--success) 30%, var(--line));
+    }
+    .card--good .card__value { color: var(--success); }
+
+    .card__value {
+      font-family: var(--font-sans);
+      font-size: 22px;
+      font-weight: 500;
+      line-height: 1.2;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .card__label {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1.7;
+      color: var(--muted);
+      text-transform: none;
+      letter-spacing: 0;
+    }
+
+    @media (max-width: 768px) {
+      .summary-24h { grid-template-columns: repeat(2, 1fr); }
+    }
+  `],
 })
 export class ServiceSummary24hComponent {
   readonly summary = input<LiveStatsSummary24h | null>(null);

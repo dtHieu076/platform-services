@@ -35,7 +35,7 @@ import { filter } from 'rxjs';
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            stroke-width="2"
+            stroke-width="1.8"
             stroke-linecap="round">
             <path d="M4 6h16M4 12h16M4 18h16" />
           </svg>
@@ -62,7 +62,7 @@ import { filter } from 'rxjs';
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              stroke-width="2.5">
+              stroke-width="2">
               <path d="M19 9l-7 7-7-7" />
             </svg>
           </button>
@@ -74,7 +74,7 @@ import { filter } from 'rxjs';
                   <span class="env-dot" [attr.data-env]="e"></span>
                   <span>{{ e }}</span>
                   @if (e === env.current()) {
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                       <path d="M5 13l4 4L19 7" />
                     </svg>
                   }
@@ -86,7 +86,7 @@ import { filter } from 'rxjs';
 
         <!-- Search box (mở command palette) -->
         <button type="button" class="topbar__search" (click)="openSearch()" aria-label="Tìm kiếm">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
             <circle cx="11" cy="11" r="8" />
             <path d="m21 21-4.35-4.35" />
           </svg>
@@ -96,7 +96,7 @@ import { filter } from 'rxjs';
 
         <!-- Notification -->
         <button type="button" class="topbar__icon-btn" aria-label="Thông báo">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
             <path d="M13.73 21a2 2 0 0 1-3.46 0" />
           </svg>
@@ -125,7 +125,7 @@ import { filter } from 'rxjs';
               </div>
               <div class="user-menu__divider"></div>
               <button type="button" class="user-menu__item user-menu__item--danger" (click)="onLogout()">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
                   <polyline points="16 17 21 12 16 7" />
                   <line x1="21" y1="12" x2="9" y2="12" />
@@ -142,20 +142,50 @@ import { filter } from 'rxjs';
     `
       :host {
         display: block;
+
+        /* ── Nexura design tokens ─────────────────────────────── */
+        --ink: #15243b;
+        --ink-strong: #14284b;
+        --ink-dark: #1b355d;
+        --muted: #637083;
+        --line: #dce2e9;
+        --line-soft: #e9edf2;
+        --surface: #ffffff;
+        --surface-soft: #f8fafc;
+        --surface-hover: #f3f5f8;
+        --accent: #f97316;
+        --accent-ink: #b6430e;
+        --danger: #b91c1c;
+        --danger-soft: #fee2e2;
+        --font-sans: 'Be Vietnam Pro', sans-serif;
+        --easing: cubic-bezier(0.16, 1, 0.3, 1);
       }
 
+      :host {
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      /* ── Bar ──────────────────────────────────────────────── */
       .topbar {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 12px;
-        height: 52px;
-        padding: 0 16px;
-        background: #ffffff;
-        border-bottom: 1px solid var(--border-color, #e5e7eb);
+        gap: 16px;
+        height: 56px;
+        padding: 0 24px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--line);
         flex-shrink: 0;
         position: relative;
         z-index: 50;
+        color: var(--ink);
       }
 
       .topbar__left {
@@ -170,19 +200,20 @@ import { filter } from 'rxjs';
         display: none;
         align-items: center;
         justify-content: center;
-        width: 34px;
-        height: 34px;
+        width: 32px;
+        height: 32px;
         flex-shrink: 0;
         padding: 0;
         border: 0;
-        border-radius: 8px;
+        border-radius: 7px;
         background: transparent;
-        color: var(--color-gray-600, #4b5563);
+        color: var(--muted);
         cursor: pointer;
-        transition: background-color 120ms;
+        transition: background-color 150ms ease, color 150ms ease;
       }
       .topbar__hamburger:hover {
-        background: var(--color-gray-100, #f3f4f6);
+        background: var(--surface-hover);
+        color: var(--ink);
       }
 
       .topbar__breadcrumb {
@@ -192,35 +223,37 @@ import { filter } from 'rxjs';
       .topbar__right {
         display: flex;
         align-items: center;
-        gap: 6px;
+        gap: 8px;
         flex-shrink: 0;
       }
 
+      /* ── Environment switcher ─────────────────────────────── */
       .topbar__env {
         position: relative;
       }
+
       .topbar__env-trigger {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        height: 30px;
-        padding: 0 8px 0 10px;
-        border: 1px solid var(--color-gray-200, #e5e7eb);
-        border-radius: 8px;
-        background: #fff;
-        color: var(--color-gray-700, #374151);
-        font: inherit;
-        font-size: 12px;
-        font-weight: 600;
+        height: 32px;
+        padding: 0 10px;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        background: var(--surface);
+        color: var(--ink);
+        font: 500 12px/1.7 var(--font-sans);
         cursor: pointer;
-        transition: all 120ms;
+        transition: background-color 150ms ease, border-color 150ms ease;
       }
       .topbar__env-trigger:hover {
-        background: var(--color-gray-50, #f9fafb);
+        background: var(--surface-soft);
+        border-color: #a8b4c4;
       }
+
       .env-dot {
-        width: 8px;
-        height: 8px;
+        width: 6px;
+        height: 6px;
         border-radius: 50%;
         flex-shrink: 0;
         background: #9ca3af;
@@ -229,13 +262,15 @@ import { filter } from 'rxjs';
         background: #3b82f6;
       }
       .env-dot[data-env='staging'] {
-        background: #f59e0b;
+        background: var(--accent);
       }
       .env-dot[data-env='prod'] {
-        background: #dc2626;
+        background: var(--danger);
       }
+
       .env-arrow {
-        color: var(--color-gray-400, #9ca3af);
+        color: var(--muted);
+        transition: transform 150ms ease;
       }
       .topbar__env.open .env-arrow {
         transform: rotate(180deg);
@@ -243,77 +278,86 @@ import { filter } from 'rxjs';
 
       .env-menu {
         position: absolute;
-        top: calc(100% + 6px);
+        top: calc(100% + 8px);
         right: 0;
         min-width: 160px;
         list-style: none;
         margin: 0;
-        padding: 4px;
-        background: #fff;
-        border: 1px solid var(--color-gray-200, #e5e7eb);
-        border-radius: 10px;
-        box-shadow: 0 10px 30px rgba(15, 23, 42, 0.1);
+        padding: 6px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        box-shadow: 0 12px 32px rgba(21, 36, 59, 0.08);
         z-index: 200;
+        animation: menu-in 150ms var(--easing);
       }
+
       .env-item {
         display: flex;
         align-items: center;
         gap: 8px;
-        padding: 7px 10px;
-        border-radius: 6px;
+        padding: 8px 10px;
+        border-radius: 7px;
         font-size: 12px;
-        color: var(--color-gray-700, #374151);
+        font-weight: 400;
+        line-height: 1.7;
+        color: var(--muted);
         cursor: pointer;
         text-transform: capitalize;
+        transition: background-color 120ms ease, color 120ms ease;
       }
       .env-item:hover {
-        background: var(--color-gray-100, #f3f4f6);
+        background: var(--surface-soft);
+        color: var(--ink);
       }
       .env-item.active {
-        background: #eef2ff;
-        color: #4338ca;
-        font-weight: 600;
+        background: var(--surface-hover);
+        color: var(--ink);
+        font-weight: 500;
       }
       .env-item svg {
         margin-left: auto;
-        color: #4f46e5;
+        color: var(--accent-ink);
       }
 
+      /* ── Search trigger ───────────────────────────────────── */
       .topbar__search {
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        height: 32px;
-        padding: 0 10px;
-        border: 1px solid var(--color-gray-200, #e5e7eb);
-        border-radius: 8px;
-        background: var(--color-gray-50, #f9fafb);
-        color: var(--color-gray-500, #6b7280);
-        font: inherit;
-        font-size: 12px;
+        height: 34px;
+        padding: 0 10px 0 12px;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        background: var(--surface-soft);
+        color: var(--muted);
+        font: 400 12px/1.7 var(--font-sans);
         cursor: pointer;
-        transition: all 120ms;
+        transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
         min-width: 220px;
       }
       .topbar__search:hover {
-        background: #fff;
-        border-color: var(--color-gray-300, #d1d5db);
-        color: var(--color-gray-700, #374151);
+        background: var(--surface);
+        border-color: #a8b4c4;
+        color: var(--ink);
       }
       .topbar__search-hint {
         flex: 1;
         text-align: left;
       }
       .topbar__kbd {
-        font-family: monospace;
+        font-family: var(--font-sans);
         font-size: 10px;
-        padding: 2px 6px;
-        background: #fff;
-        border: 1px solid var(--color-gray-200, #e5e7eb);
+        font-weight: 500;
+        padding: 1px 6px;
+        background: var(--surface);
+        border: 1px solid var(--line);
         border-radius: 4px;
-        color: var(--color-gray-500, #6b7280);
+        color: var(--muted);
+        line-height: 1.6;
       }
 
+      /* ── Icon button (notification) ───────────────────────── */
       .topbar__icon-btn {
         position: relative;
         width: 34px;
@@ -321,15 +365,15 @@ import { filter } from 'rxjs';
         display: grid;
         place-items: center;
         border: 0;
-        border-radius: 8px;
+        border-radius: 7px;
         background: transparent;
-        color: var(--color-gray-500, #6b7280);
+        color: var(--muted);
         cursor: pointer;
-        transition: all 120ms;
+        transition: background-color 150ms ease, color 150ms ease;
       }
       .topbar__icon-btn:hover {
-        background: var(--color-gray-100, #f3f4f6);
-        color: var(--color-gray-800, #1f2937);
+        background: var(--surface-hover);
+        color: var(--ink);
       }
       .topbar__dot {
         position: absolute;
@@ -338,29 +382,31 @@ import { filter } from 'rxjs';
         width: 6px;
         height: 6px;
         border-radius: 50%;
-        background: #ef4444;
-        border: 1.5px solid #fff;
+        background: var(--accent);
+        border: 1.5px solid var(--surface);
       }
 
+      /* ── Avatar & user menu ───────────────────────────────── */
       .topbar__user {
         position: relative;
       }
+
       .topbar__avatar {
         width: 32px;
         height: 32px;
         display: grid;
         place-items: center;
         border: 0;
-        border-radius: 10px;
-        background: linear-gradient(135deg, #6366f1, #8b5cf6);
-        color: #fff;
-        font-size: 12px;
-        font-weight: 700;
+        border-radius: 7px;
+        background: var(--ink-strong);
+        color: #ffffff;
+        font: 500 12px/1.7 var(--font-sans);
         cursor: pointer;
-        transition: box-shadow 120ms;
+        transition: background-color 150ms ease, box-shadow 150ms ease;
       }
       .topbar__avatar:hover {
-        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.18);
+        background: var(--ink-dark);
+        box-shadow: 0 0 0 3px rgba(20, 40, 75, 0.12);
       }
 
       .user-menu {
@@ -369,13 +415,14 @@ import { filter } from 'rxjs';
         right: 0;
         min-width: 260px;
         padding: 6px;
-        background: #fff;
-        border: 1px solid var(--color-gray-200, #e5e7eb);
+        background: var(--surface);
+        border: 1px solid var(--line);
         border-radius: 12px;
-        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+        box-shadow: 0 12px 32px rgba(21, 36, 59, 0.08);
         z-index: 200;
-        animation: menu-in 150ms cubic-bezier(0.16, 1, 0.3, 1);
+        animation: menu-in 150ms var(--easing);
       }
+
       @keyframes menu-in {
         from {
           opacity: 0;
@@ -386,6 +433,7 @@ import { filter } from 'rxjs';
           transform: translateY(0);
         }
       }
+
       .user-menu__header {
         display: flex;
         align-items: center;
@@ -397,11 +445,11 @@ import { filter } from 'rxjs';
         height: 40px;
         display: grid;
         place-items: center;
-        border-radius: 10px;
-        background: linear-gradient(135deg, #6366f1, #8b5cf6);
-        color: #fff;
-        font-weight: 700;
-        font-size: 15px;
+        border-radius: 7px;
+        background: var(--ink-strong);
+        color: #ffffff;
+        font-weight: 500;
+        font-size: 14px;
         flex-shrink: 0;
       }
       .user-menu__info {
@@ -409,22 +457,22 @@ import { filter } from 'rxjs';
       }
       .user-menu__name {
         font-size: 13px;
-        font-weight: 600;
-        color: var(--color-gray-900, #111827);
+        font-weight: 500;
+        color: var(--ink);
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
       }
       .user-menu__email {
         font-size: 11px;
-        color: var(--color-gray-500, #6b7280);
+        color: var(--muted);
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
       }
       .user-menu__divider {
         height: 1px;
-        background: var(--color-gray-100, #f3f4f6);
+        background: var(--line-soft);
         margin: 4px 6px;
       }
       .user-menu__lang {
@@ -435,7 +483,7 @@ import { filter } from 'rxjs';
       }
       .user-menu__label {
         font-size: 12px;
-        color: var(--color-gray-600, #4b5563);
+        color: var(--muted);
       }
       .user-menu__item {
         display: flex;
@@ -444,28 +492,39 @@ import { filter } from 'rxjs';
         width: 100%;
         padding: 8px 10px;
         border: 0;
-        border-radius: 6px;
+        border-radius: 7px;
         background: transparent;
-        color: var(--color-gray-700, #374151);
-        font: inherit;
-        font-size: 13px;
+        color: var(--ink);
+        font: 400 12px/1.7 var(--font-sans);
         text-align: left;
         cursor: pointer;
-        transition: background-color 100ms;
+        transition: background-color 120ms ease, color 120ms ease;
       }
       .user-menu__item:hover {
-        background: var(--color-gray-100, #f3f4f6);
+        background: var(--surface-soft);
       }
       .user-menu__item--danger {
-        color: #dc2626;
+        color: var(--danger);
       }
       .user-menu__item--danger:hover {
-        background: #fef2f2;
+        background: var(--danger-soft);
       }
 
+      /* ── Focus states (match sidebar / login) ─────────────── */
+      .topbar__hamburger:focus-visible,
+      .topbar__env-trigger:focus-visible,
+      .topbar__search:focus-visible,
+      .topbar__icon-btn:focus-visible,
+      .topbar__avatar:focus-visible,
+      .user-menu__item:focus-visible {
+        outline: 2px solid var(--accent-ink);
+        outline-offset: 3px;
+      }
+
+      /* ── Responsive ───────────────────────────────────────── */
       @media (max-width: 768px) {
         .topbar {
-          padding: 0 12px;
+          padding: 0 16px;
         }
         .topbar__hamburger {
           display: inline-flex;
@@ -489,6 +548,15 @@ import { filter } from 'rxjs';
         }
         .topbar__env-trigger {
           padding: 0 8px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          transition: none !important;
+          animation: none !important;
         }
       }
     `,
@@ -532,7 +600,6 @@ export class TopbarComponent {
 
   protected openSearch(): void {
     // TODO: mở command palette
-    // Ví dụ: this.dialog.open(CommandPaletteComponent)
     console.log('Open command palette');
   }
 

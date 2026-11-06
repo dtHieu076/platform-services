@@ -2,12 +2,11 @@
   <header class="step__header">
     <h2>Chọn scheme xác thực chữ ký</h2>
     <p>
-      Scheme quyết định cách platform verify request từ bên gửi. Hỗ trợ mọi loại nguồn — payment gateway, sàn TMĐT,
-      CI/CD, observability, partner API, IoT webhook, ... đều dùng được.
+      Scheme quyết định cách platform verify request từ bên gửi. Hỗ trợ mọi loại nguồn —
+      payment gateway, sàn TMĐT, CI/CD, observability, partner API, IoT webhook, ... đều dùng được.
     </p>
   </header>
 
-  <!-- ============ NHÓM 1: PRESET ============ -->
   <section class="provider-group">
     <h3 class="section-label">Preset có sẵn (adapter chuyên biệt)</h3>
 
@@ -26,15 +25,15 @@
             <h3>{{ option.title }}</h3>
             <p class="provider-card__signature">{{ option.schemeDescription }}</p>
             <p class="provider-card__header">
-              Header:
-              <code>{{ option.signatureHeader }}</code>
+              Header: <code>{{ option.signatureHeader }}</code>
             </p>
             <p class="provider-card__scope">→ Chỉ dùng cho {{ option.exampleSources[0] }}</p>
           </div>
 
           @if (selected() === option.key) {
-            <span class="provider-card__check">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+            <span class="provider-card__check" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M5 13l4 4L19 7" />
               </svg>
             </span>
@@ -44,7 +43,6 @@
     </div>
   </section>
 
-  <!-- ============ NHÓM 2: GENERIC ============ -->
   <section class="provider-group">
     <h3 class="section-label">Dùng chung cho mọi bên khác</h3>
 
@@ -55,11 +53,15 @@
         [class.provider-card--selected]="selected() === option.key"
         (click)="onSelect(option.key)">
         @if (option.recommended) {
-          <span class="recommended-badge">Khuyến nghị</span>
+          <span class="recommended-badge">
+            <span class="recommended-badge__dot" aria-hidden="true"></span>
+            Khuyến nghị
+          </span>
         }
 
         <div class="provider-card__icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
           </svg>
         </div>
@@ -68,8 +70,7 @@
           <h3>{{ option.title }}</h3>
           <p class="provider-card__signature">{{ option.schemeDescription }}</p>
           <p class="provider-card__header">
-            Header:
-            <code>{{ option.signatureHeader }}</code>
+            Header: <code>{{ option.signatureHeader }}</code>
           </p>
 
           <p class="provider-card__sources-title">Dùng được cho:</p>
@@ -81,8 +82,9 @@
         </div>
 
         @if (selected() === option.key) {
-          <span class="provider-card__check">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+          <span class="provider-card__check" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <path d="M5 13l4 4L19 7" />
             </svg>
           </span>
@@ -93,6 +95,8 @@
 
   <footer class="step__footer">
     <button type="button" class="btn btn--secondary" (click)="onCancel()">Hủy</button>
-    <button type="button" class="btn btn--primary" [disabled]="!selected()" (click)="onContinue()">Tiếp tục →</button>
+    <button type="button" class="btn btn--primary" [disabled]="!selected()" (click)="onContinue()">
+      Tiếp tục
+    </button>
   </footer>
 </div>

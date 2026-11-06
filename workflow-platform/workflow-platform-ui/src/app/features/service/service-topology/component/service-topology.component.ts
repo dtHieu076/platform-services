@@ -97,6 +97,7 @@ export class ServiceTopologyComponent {
   protected readonly draggingServiceId = signal<string | null>(null);
   // Gốc bố cục được cố định khi người dùng bắt đầu di chuyển node.
   private readonly layoutOrigin = signal<number | null>(null);
+  private readonly forceCenter = signal(false);
 
   // null nghĩa là platform chưa được di chuyển thủ công.
   private readonly platformPosition = signal<Point | null>(null);
@@ -190,6 +191,18 @@ export class ServiceTopologyComponent {
 
   protected readonly canZoomOut = computed(() => this.zoom() > MIN_ZOOM);
 
+  protected onWheel(event: WheelEvent): void {
+  // Cho phép scroll ngang / Shift+wheel pan như bình thường
+  if (event.shiftKey) return;
+  if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+
+  event.preventDefault();
+
+  const step = event.deltaY > 0 ? -ZOOM_STEP : ZOOM_STEP;
+  this.endDrag();
+  this.setZoom(this.zoom() + step);
+}
+
   protected readonly hasCustomPositions = computed(() => {
     if (this.platformPosition() !== null) {
       return true;
@@ -240,31 +253,35 @@ export class ServiceTopologyComponent {
 
         const platform = viewport?.querySelector<HTMLElement>('.platform-node') ?? null;
 
-        const blockedBy: string[] = [];
+        const forceCenter = this.forceCenter();
+this.forceCenter.set(false); 
 
-        if (status !== 'ready') {
-          blockedBy.push(`status=${status}`);
-        }
+const blockedBy: string[] = [];
 
-        if (collapsed) {
-          blockedBy.push('collapsed');
-        }
+if (status !== 'ready') {
+  blockedBy.push(`status=${status}`);
+}
 
-        if (hasCustomPositions) {
-          blockedBy.push('hasCustomPositions');
-        }
+if (collapsed) {
+  blockedBy.push('collapsed');
+}
 
-        if (viewportSize.width <= 0 || viewportSize.height <= 0) {
-          blockedBy.push('viewportSize=0');
-        }
+// Chỉ block nếu người dùng đã tự sắp xếp VÀ không phải đang yêu cầu "Vừa khung"
+if (hasCustomPositions && !forceCenter) {
+  blockedBy.push('hasCustomPositions');
+}
 
-        if (!viewport) {
-          blockedBy.push('viewportDom=null');
-        }
+if (viewportSize.width <= 0 || viewportSize.height <= 0) {
+  blockedBy.push('viewportSize=0');
+}
 
-        if (!platform) {
-          blockedBy.push('platform-node=null');
-        }
+if (!viewport) {
+  blockedBy.push('viewportDom=null');
+}
+
+if (!platform) {
+  blockedBy.push('platform-node=null');
+}
 
         if (blockedBy.length > 0 || !viewport || !platform) {
           console.debug('[TopologyCenter] BLOCKED', {
@@ -428,20 +445,21 @@ export class ServiceTopologyComponent {
     this.setZoom(this.zoom() - ZOOM_STEP);
   }
 
-  protected fit(viewport: HTMLElement): void {
-    this.endDrag();
+protected fit(viewport: HTMLElement): void {
+  this.endDrag();
 
-    const availableWidth = Math.max(1, viewport.clientWidth - 32);
+  // Reset gốc layout để platform & các node không kéo được căn giữa lại theo size mới
+  this.layoutOrigin.set(null);
 
-    const availableHeight = Math.max(1, viewport.clientHeight - 32);
+  // Cho phép afterRenderEffect bỏ qua điều kiện hasCustomPositions một lần
+  this.forceCenter.set(true);
 
-    this.centeredGeometryKey = null;
+  const availableWidth = Math.max(1, viewport.clientWidth - 32);
+  const availableHeight = Math.max(1, viewport.clientHeight - 32);
 
-    this.zoom.set(Math.min(availableWidth / this.contentSize(), availableHeight / this.contentSize(), MAX_ZOOM));
-
-    // Không scrollTo(0, 0) ở đây.
-    // afterRenderEffect căn platform sau khi zoom được render.
-  }
+  this.centeredGeometryKey = null;
+  this.zoom.set(Math.min(availableWidth / this.contentSize(), availableHeight / this.contentSize(), MAX_ZOOM));
+}
 
   protected resetLayout(): void {
     this.endDrag();

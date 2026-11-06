@@ -1,195 +1,241 @@
 :host {
+  --ink:           #15243b;
+  --ink-strong:    #14284b;
+  --muted:         #637083;
+  --accent-ink:    #b6430e;
+  --line:          #dce2e9;
+  --line-soft:     #e9edf2;
+  --surface:       #ffffff;
+  --surface-soft:  #f8fafc;
+  --success:       #047857;
+  --danger:        #b91c1c;
+  --danger-soft:   #fee2e2;
+  --danger-border: #f0caca;
+  --warning:       #92400e;
+  --font-sans:    'Be Vietnam Pro', sans-serif;
+  --easing:       cubic-bezier(0.16, 1, 0.3, 1);
   display: block;
 }
 
+*, *::before, *::after { box-sizing: border-box; }
+
 .problems {
-  padding: var(--space-7) 0;
+  padding: 20px 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-8);
+  gap: 24px;
 
   &__section {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
+    gap: 10px;
   }
 
   &__header {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
+    gap: 8px;
 
     h3 {
       margin: 0;
-      font-size: var(--text-lg);
-      font-weight: var(--weight-bold);
-      color: var(--color-gray-900);
-    }
-
-    &--danger h3 {
-      color: var(--color-danger);
-    }
-    &--warning h3 {
-      color: var(--color-warning);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 500;
+      line-height: 1.4;
+      color: var(--ink);
     }
   }
 
   &__list {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: 10px;
   }
 }
 
+// ==========================================================================
+// Problem card
+// ==========================================================================
 .problem-card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  border-left: 3px solid var(--color-gray-300);
-  border-radius: var(--radius-md);
-  padding: var(--space-5);
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 10px;
+  padding: 16px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--line);
+  border-radius: 12px;
 
-  &--danger {
-    border-left-color: var(--color-danger);
-  }
-  &--warning {
-    border-left-color: var(--color-warning);
-  }
-  &--muted {
-    background: var(--color-gray-50);
-  }
+  &--danger { border-left-color: var(--danger); }
+  &--warning { border-left-color: var(--warning); }
+  &--muted { background: var(--surface-soft); }
 
   &__head {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: var(--space-3);
+    gap: 8px;
+    flex-wrap: wrap;
   }
 
   &__time {
-    font-size: var(--text-xs);
-    color: var(--color-gray-500);
-    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
   &__msg {
     margin: 0;
-    font-size: var(--text-sm);
-    color: var(--color-gray-700);
-    line-height: var(--leading-normal);
+    font-size: 12px;
+    color: var(--ink);
+    line-height: 1.7;
+    word-break: break-word;
   }
 
   &__meta {
-    font-size: var(--text-xs);
-    color: var(--color-gray-500);
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.7;
 
-    code {
-      font-family: var(--font-mono);
-      background: var(--color-gray-100);
-      padding: 1px 6px;
-      border-radius: var(--radius-xs);
-    }
+    strong { color: var(--ink); font-weight: 500; }
+    em { font-style: italic; }
   }
 
   &__actions {
     display: flex;
-    gap: var(--space-4);
-    margin-top: var(--space-2);
+    gap: 16px;
+    margin-top: 4px;
+    flex-wrap: wrap;
   }
 }
 
-.link-action {
-  background: none;
-  border: 0;
-  color: var(--color-primary);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-  cursor: pointer;
-  padding: 0;
-  font-family: inherit;
-  text-decoration: none;
-
-  &:hover {
-    text-decoration: underline;
-  }
-}
-
-.badge {
+// ==========================================================================
+// Status pill (used as badge inside cards)
+// ==========================================================================
+.status-pill {
   display: inline-flex;
-  padding: 2px 8px;
-  border-radius: var(--radius-sm);
-  font-size: var(--text-2xs);
-  font-weight: var(--weight-semibold);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  background: transparent;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
 
-  &-danger {
-    background: var(--color-danger-soft);
-    color: var(--color-danger);
+  &::before {
+    content: '';
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
   }
-  &-warning {
-    background: var(--color-warning-soft);
-    color: var(--color-warning);
-  }
-  &-info {
-    background: var(--color-info-soft);
-    color: var(--color-info);
+
+  &--danger  { color: var(--danger); }
+  &--warning { color: var(--warning); }
+  &--neutral { color: var(--muted); }
+}
+
+// ==========================================================================
+// Link action
+// ==========================================================================
+.link-action {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent-ink);
+  text-decoration: none;
+  cursor: pointer;
+  line-height: 1.7;
+
+  &:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent-ink);
+    outline-offset: 3px;
+    border-radius: 4px;
   }
 }
 
+// ==========================================================================
+// Count badge
+// ==========================================================================
 .count-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 24px;
-  height: 20px;
-  padding: 0 8px;
-  border-radius: var(--radius-pill);
-  background: var(--color-primary-soft);
-  color: var(--color-primary-dark);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  font-weight: var(--weight-bold);
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line-soft);
+  border-radius: 4px;
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 
-  &--danger {
-    background: var(--color-danger-soft);
-    color: var(--color-danger);
-  }
-  &--warning {
-    background: var(--color-warning-soft);
-    color: var(--color-warning);
-  }
-  &--neutral {
-    background: var(--color-gray-100);
-    color: var(--color-gray-600);
-  }
+  &--danger  { color: var(--danger); border-color: var(--danger-border); background: var(--danger-soft); }
+  &--warning { color: var(--warning); }
 }
 
-.empty-state {
-  text-align: center;
-  padding: 80px 20px;
+.code-inline {
+  display: inline-block;
+  padding: 0 6px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line-soft);
+  border-radius: 4px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
 
-  h3 {
-    margin: var(--space-4) 0 var(--space-2);
-    font-size: var(--text-lg);
-    color: var(--color-gray-800);
-  }
+// ==========================================================================
+// Empty state
+// ==========================================================================
+.state-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
 
-  p {
-    margin: 0;
-    color: var(--color-gray-500);
-    font-size: var(--text-sm);
+  &--empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    padding: 80px 24px;
+    text-align: center;
+    margin: 20px 0;
+
+    h3 {
+      margin: 0;
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--ink);
+    }
+    p { margin: 0; font-size: 13px; color: var(--muted); max-width: 400px; }
   }
 }
 
 .empty-illustration {
-  display: inline-grid;
+  display: grid;
   place-items: center;
   width: 56px;
   height: 56px;
-  border-radius: var(--radius-lg);
-  background: var(--color-success-soft);
-  color: var(--color-success);
+  border-radius: 12px;
+  background: var(--surface-soft);
+  color: var(--success);
+  svg { width: 26px; height: 26px; }
 }

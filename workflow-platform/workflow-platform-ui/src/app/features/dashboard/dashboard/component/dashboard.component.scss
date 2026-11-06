@@ -1,43 +1,136 @@
-﻿:host {
+﻿/* ==========================================================================
+   Dashboard shell — Nexura restrained workspace style
+   Load Be Vietnam Pro (400/500/600) + Playfair Display (400/500) in index.html.
+   ========================================================================== */
+
+:host {
   display: block;
   height: 100%;
   overflow-y: auto;
-  background: var(--bg-app);
+  background: var(--bg-app, #f3f5f8);
+
+  /* ── Nexura tokens ──────────────────────────────────────────────── */
+  --ink: #15243b;
+  --ink-strong: #14284b;
+  --muted: #637083;
+  --line: #dce2e9;
+  --line-soft: #e9edf2;
+  --surface: #ffffff;
+  --surface-soft: #f8fafc;
+  --accent: #f97316;
+  --accent-ink: #b6430e;
+
+  --font-sans: 'Be Vietnam Pro', sans-serif;
+   --font-display: 'Lora', Georgia, serif;
+
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  color: var(--ink);
 }
 
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* ==========================================================================
+   Container
+   ========================================================================== */
 .dashboard-container {
   display: flex;
   flex-direction: column;
-  gap: var(--space-7);
-  padding: var(--space-8);
+  gap: 32px;
+  padding: 32px 60px 60px;
   max-width: 1440px;
   margin: 0 auto;
   min-width: 0;
 }
 
+/* ==========================================================================
+   Header
+   ========================================================================== */
 .dashboard-header {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 10px;
+  min-width: 0;
 }
 
 .dashboard-title {
   margin: 0;
-  font-size: var(--text-2xl);
-  font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-tight);
-  color: var(--color-gray-900);
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0;
+  color: var(--ink);
 }
 
 .dashboard-subtitle {
   margin: 0;
-  font-size: var(--text-base);
-  color: var(--color-gray-500);
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--muted);
+  max-width: 640px;
+  text-wrap: pretty;
 }
 
+/* ==========================================================================
+   Grid
+   ========================================================================== */
 .dashboard-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
-  gap: var(--space-6);
+  gap: 20px;
   min-width: 0;
+}
+
+/* ==========================================================================
+   Responsive
+   ========================================================================== */
+@media (max-width: 1100px) {
+  .dashboard-container {
+    padding: 24px 32px 32px;
+    gap: 24px;
+  }
+
+  .dashboard-title {
+    font-size: 30px;
+  }
+}
+
+@media (max-width: 760px) {
+  .dashboard-container {
+    padding: 20px 20px 28px;
+    gap: 24px;
+  }
+
+  .dashboard-title {
+    font-size: 28px;
+  }
+
+  .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .dashboard-container {
+    padding: 16px 16px 24px;
+  }
+
+  .dashboard-title {
+    font-size: 26px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
 }

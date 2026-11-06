@@ -22,8 +22,7 @@
             </select>
         </div>
 
-        <button type="submit" [disabled]="form.invalid || status() === 'loading'"
-            class="btn btn-primary pd-diff__submit">
+        <button type="submit" [disabled]="form.invalid || status() === 'loading'" class="btn btn-primary pd-diff__submit">
             {{ 'processDefinition.modal.diff.compareButton' | translate }}
         </button>
     </form>
@@ -37,7 +36,7 @@
         @if (diff.addedElements?.length) {
         <div class="pd-diff__section">
             <h4 class="pd-diff__section-title pd-diff__section-title--added">
-                ➕ {{ 'processDefinition.modal.diff.added' | translate:{ count: diff.addedElements!.length } }}
+                {{ 'processDefinition.modal.diff.added' | translate:{ count: diff.addedElements!.length } }}
             </h4>
             <ul>
                 @for (el of diff.addedElements; track el.elementId) {
@@ -53,7 +52,7 @@
         @if (diff.removedElements?.length) {
         <div class="pd-diff__section">
             <h4 class="pd-diff__section-title pd-diff__section-title--removed">
-                ➖ {{ 'processDefinition.modal.diff.removed' | translate:{ count: diff.removedElements!.length } }}
+                {{ 'processDefinition.modal.diff.removed' | translate:{ count: diff.removedElements!.length } }}
             </h4>
             <ul>
                 @for (el of diff.removedElements; track el.elementId) {
@@ -69,7 +68,7 @@
         @if (diff.modifiedElements?.length) {
         <div class="pd-diff__section">
             <h4 class="pd-diff__section-title pd-diff__section-title--modified">
-                ✏️ {{ 'processDefinition.modal.diff.modified' | translate:{ count: diff.modifiedElements!.length } }}
+                {{ 'processDefinition.modal.diff.modified' | translate:{ count: diff.modifiedElements!.length } }}
             </h4>
             <ul>
                 @for (el of diff.modifiedElements; track (el.elementId ?? '') + (el.field ?? '')) {

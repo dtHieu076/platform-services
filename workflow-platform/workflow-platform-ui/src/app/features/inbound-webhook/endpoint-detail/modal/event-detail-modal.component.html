@@ -1,51 +1,49 @@
 <div class="modal-overlay" (click)="onClose()">
-  <div class="modal modal--lg" (click)="$event.stopPropagation()">
+  <section class="modal modal--lg" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
     <header class="modal__header">
       <div>
-        <h2>Chi tiết event</h2>
+        <h2 class="modal__title">Chi tiết event</h2>
         @if (event(); as ev) {
           <p class="modal__subtitle">
-            <code>{{ ev.id }}</code>
-            · {{ ev.receivedAt | dateRelative }}
+            <span class="code-inline">{{ ev.id }}</span>
+            <span aria-hidden="true"> · </span>
+            {{ ev.receivedAt | dateRelative }}
           </p>
         }
       </div>
-      <button type="button" class="modal__close" (click)="onClose()">×</button>
+      <button type="button" class="modal__close" (click)="onClose()" aria-label="Đóng">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
     </header>
 
     <div class="modal__body">
       @if (loading()) {
-        <div class="loading-state">
+        <div class="state-card state-card--loading">
           <div class="spinner"></div>
           <p>Đang tải event detail...</p>
         </div>
       } @else if (error(); as err) {
-        <div class="error-banner">
+        <div class="state-card state-card--error">
           <strong>Không tải được event detail</strong>
           <p>{{ err }}</p>
         </div>
       } @else if (event(); as ev) {
-        <!-- Summary -->
         <section class="section">
           <h3 class="section__title">Thông tin request</h3>
           <dl class="info-grid">
             <div class="info-item">
               <dt>HTTP Method</dt>
-              <dd>
-                <code>{{ ev.httpMethod }}</code>
-              </dd>
+              <dd><span class="code-inline">{{ ev.httpMethod }}</span></dd>
             </div>
             <div class="info-item">
               <dt>Response code</dt>
-              <dd>
-                <code>{{ ev.httpResponseCode ?? '—' }}</code>
-              </dd>
+              <dd><span class="code-inline">{{ ev.httpResponseCode ?? '—' }}</span></dd>
             </div>
             <div class="info-item">
               <dt>Source IP</dt>
-              <dd>
-                <code>{{ ev.sourceIp ?? '—' }}</code>
-              </dd>
+              <dd><span class="code-inline">{{ ev.sourceIp ?? '—' }}</span></dd>
             </div>
             <div class="info-item">
               <dt>Body size</dt>
@@ -53,36 +51,32 @@
             </div>
             <div class="info-item">
               <dt>Signature valid</dt>
-              <dd [class.text-success]="ev.signatureValid === true" [class.text-danger]="ev.signatureValid === false">
-                {{ ev.signatureValid === null ? '—' : ev.signatureValid ? '✓ Hợp lệ' : '✗ Không hợp lệ' }}
+              <dd [class.text-success]="ev.signatureValid === true"
+                  [class.text-danger]="ev.signatureValid === false">
+                {{ ev.signatureValid === null ? '—' : ev.signatureValid ? 'Hợp lệ' : 'Không hợp lệ' }}
               </dd>
             </div>
             <div class="info-item">
               <dt>Duration</dt>
               <dd>{{ ev.processingDurationMs !== null ? ev.processingDurationMs + ' ms' : '—' }}</dd>
             </div>
-            <div class="info-item full-row">
+            <div class="info-item info-item--full">
               <dt>User-Agent</dt>
               <dd class="ellipsis">{{ ev.userAgent ?? '—' }}</dd>
             </div>
-            <div class="info-item full-row">
+            <div class="info-item info-item--full">
               <dt>Dedup key</dt>
-              <dd>
-                <code>{{ ev.dedupKey ?? '—' }}</code>
-              </dd>
+              <dd><span class="code-inline">{{ ev.dedupKey ?? '—' }}</span></dd>
             </div>
             @if (ev.triggeredInstanceId) {
-              <div class="info-item full-row">
+              <div class="info-item info-item--full">
                 <dt>Triggered instance</dt>
-                <dd>
-                  <code>{{ ev.triggeredInstanceId }}</code>
-                </dd>
+                <dd><span class="code-inline">{{ ev.triggeredInstanceId }}</span></dd>
               </div>
             }
           </dl>
         </section>
 
-        <!-- Error message -->
         @if (ev.errorMessage) {
           <section class="section">
             <h3 class="section__title">Lỗi</h3>
@@ -90,7 +84,6 @@
           </section>
         }
 
-        <!-- Raw body -->
         <section class="section">
           <div class="section__head">
             <h3 class="section__title">Raw body</h3>
@@ -99,13 +92,11 @@
           <pre class="code-block">{{ prettyBody() }}</pre>
         </section>
 
-        <!-- Headers -->
         <section class="section">
           <h3 class="section__title">Headers</h3>
           <pre class="code-block">{{ prettyHeaders() }}</pre>
         </section>
 
-        <!-- Mapped variables -->
         <section class="section">
           <h3 class="section__title">Mapped variables</h3>
           <pre class="code-block">{{ prettyMapped() }}</pre>
@@ -116,5 +107,5 @@
     <footer class="modal__footer">
       <button type="button" class="btn btn--secondary" (click)="onClose()">Đóng</button>
     </footer>
-  </div>
+  </section>
 </div>

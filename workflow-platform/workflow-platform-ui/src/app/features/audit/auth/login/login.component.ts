@@ -53,6 +53,11 @@ export class LoginComponent {
     private readonly authError =
         this.store.selectSignal(selectAuthError);
 
+    /**
+     * Lấy năm hiện tại cho footer.
+     */
+    readonly currentYear = new Date().getFullYear();
+
     readonly submitAttempted =
         signal(false);
 

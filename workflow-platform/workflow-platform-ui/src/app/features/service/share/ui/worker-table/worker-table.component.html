@@ -4,15 +4,19 @@
        Summary bar — tổng số workers, versions, zones + refresh button
        ============================================================ -->
     <div class="summary-bar">
-        <div class="summary-text">
-            Tổng: <strong>{{ totalWorkers() }}</strong> workers
-            · <strong>{{ distinctVersions() }}</strong> versions
-            · <strong>{{ distinctZones() }}</strong> zones
-        </div>
-        <button (click)="onRefresh()" class="btn btn-secondary btn-sm">
-            🔄 Làm mới
-        </button>
-    </div>
+  <div class="summary-text">
+    Tổng: <strong>{{ totalWorkers() }}</strong> workers
+    · <strong>{{ distinctVersions() }}</strong> versions
+    · <strong>{{ distinctZones() }}</strong> zones
+  </div>
+  <button (click)="onRefresh()" class="btn btn--secondary btn--sm">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4 4v6h6M20 20v-6h-6M4 20l16-16" />
+    </svg>
+    <span>Làm mới</span>
+  </button>
+</div>
 
     <!-- ============================================================
        Loading skeleton
@@ -108,23 +112,18 @@
                     </td>
                     <td>
                         <div class="hb-cell">
-                            <span class="hb-badge" [class]="getHeartbeatClass(w)">
-                                @switch (getHeartbeatClass(w)) {
-                                @case ('hb-fresh') { <span class="hb-dot">🟢</span> }
-                                @case ('hb-warn') { <span class="hb-dot">🟡</span> }
-                                @case ('hb-stale') { <span class="hb-dot">🔴</span> }
-                                @default { <span class="hb-dot">⚪</span> }
-                                }
-                                @if (getLastHeartbeat(w); as hb) {
-                                {{ hb | dateRelative }}
-                                } @else {
-                                —
-                                }
-                            </span>
-                            @if (isStale(w)) {
-                            <span class="stale-badge" [title]="getStaleTooltip(w)">STALE</span>
-                            }
-                        </div>
+  <span class="hb-badge" [class]="getHeartbeatClass(w)">
+    <span class="hb-dot" aria-hidden="true"></span>
+    @if (getLastHeartbeat(w); as hb) {
+      {{ hb | dateRelative }}
+    } @else {
+      —
+    }
+  </span>
+  @if (isStale(w)) {
+    <span class="stale-badge" [title]="getStaleTooltip(w)">STALE</span>
+  }
+</div>
                     </td>
                 </tr>
                 }
@@ -141,7 +140,12 @@
         @for (group of versionGroups(); track group.version) {
         <div class="version-section">
             <div class="version-header" (click)="toggleGroup(group.version)">
-                <span class="collapse-icon" [class.collapsed]="group.isCollapsed">▼</span>
+               <span class="collapse-icon" [class.collapsed]="group.isCollapsed" aria-hidden="true">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+       stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 9l6 6 6-6" />
+  </svg>
+</span>
                 <span class="version-badge" [class]="getVersionBadgeClass(group.version)">
                     {{ group.version }}
                 </span>
@@ -242,7 +246,12 @@
         @if (selectedWorker(); as w) {
         <div class="drawer-header">
             <h2>Chi tiết Worker</h2>
-            <button (click)="closeDrawer()" class="drawer-close" aria-label="Đóng">×</button>
+            <button (click)="closeDrawer()" class="drawer-close" aria-label="Đóng">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M6 18L18 6M6 6l12 12" />
+  </svg>
+</button>
         </div>
 
         <div class="drawer-body">
@@ -255,8 +264,13 @@
                         <label>Full Worker ID</label>
                         <div class="detail-value-with-action">
                             <code class="mono">{{ getWorkerId(w) }}</code>
-                            <button (click)="onCopyWorkerId(getWorkerId(w))" class="btn-icon"
-                                title="Copy Worker ID">📋</button>
+                            <button (click)="onCopyWorkerId(getWorkerId(w))" class="btn-icon" title="Copy Worker ID">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+  </svg>
+</button>
                         </div>
                     </div>
 
@@ -362,13 +376,22 @@
         </div>
 
         <div class="drawer-footer">
-            <button (click)="onCopyWorkerId(getWorkerId(w))" class="btn btn-secondary">
-                📋 Copy Worker ID
-            </button>
-            <button (click)="onViewJobsClick(getWorkerId(w))" class="btn btn-primary">
-                🔗 View Related Jobs →
-            </button>
-        </div>
+  <button (click)="onCopyWorkerId(getWorkerId(w))" class="btn btn--secondary btn--sm">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+    </svg>
+    <span>Copy Worker ID</span>
+  </button>
+  <button (click)="onViewJobsClick(getWorkerId(w))" class="btn btn--primary btn--sm">
+    <span>View Related Jobs</span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M9 18l6-6-6-6" />
+    </svg>
+  </button>
+</div>
         }
     </aside>
 </div>

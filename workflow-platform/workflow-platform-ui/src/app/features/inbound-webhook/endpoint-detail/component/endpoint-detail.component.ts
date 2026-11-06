@@ -2,14 +2,10 @@ import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, effect
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Store } from '@ngrx/store';
-
 import { ConfirmDialogService } from '../../../../share/ui/confirm-dialog/confirm-dialog.service';
-import { DateRelativePipe } from '../../../../share/pipes/date-relative.pipe';
-
 import { EndpointDetailActions } from '../store/endpoint-detail.action';
 import { selectEndpointDetailState } from '../store/endpoint-detail.reducer';
 import { EndpointDetailTab } from '../types/endpoint-detail.state';
-
 import { ConfigTabComponent } from '../tabs/config-tab/config-tab.component';
 import { EventLogTabComponent } from '../tabs/event-log-tab/event-log-tab.component';
 import { TestTabComponent } from '../tabs/test-tab/test-tab.component';
@@ -28,7 +24,6 @@ interface TabMeta {
   standalone: true,
   imports: [
     CommonModule,
-    RouterLink,
     ConfigTabComponent,
     EventLogTabComponent,
     TestTabComponent,

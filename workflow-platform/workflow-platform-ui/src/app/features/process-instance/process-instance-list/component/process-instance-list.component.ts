@@ -58,6 +58,13 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy, AfterVie
   private readonly listState = this.store.selectSignal((s) => s.processInstanceList);
   private readonly refreshedForInstanceIds = new Set<string>();
 
+  readonly panelFilterCount = computed(() =>
+  (this.startedByServiceIdFilter() ? 1 : 0) +
+  (this.startedAfterFilter() ? 1 : 0) +
+  (this.startedBeforeFilter() ? 1 : 0) +
+  (this.hasIncidentFilter() ? 1 : 0),
+);
+
   // ==========================================================================
   // View selectors
   // ==========================================================================
@@ -171,11 +178,11 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy, AfterVie
 
   // Options cho status multi-select
   protected readonly STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
-    { value: 'running', label: '🟢 Đang chạy' },
-    { value: 'suspended', label: '⏸ Tạm dừng' },
-    { value: 'completed', label: '✅ Hoàn tất' },
-    { value: 'terminated', label: '⛔ Đã hủy' },
-    { value: 'incident', label: '⚠️ Sự cố' },
+    { value: 'running', label: 'Đang chạy' },
+    { value: 'suspended', label: 'Tạm dừng' },
+    { value: 'completed', label: 'Hoàn tất' },
+    { value: 'terminated', label: 'Đã hủy' },
+    { value: 'incident', label: 'Sự cố' },
   ];
 
   protected readonly PAGE_SIZE_OPTIONS = [10, 20, 50, 100];

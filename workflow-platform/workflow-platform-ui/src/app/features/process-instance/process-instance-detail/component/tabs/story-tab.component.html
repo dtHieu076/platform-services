@@ -1,8 +1,8 @@
 <div class="story">
   @if (steps().length === 0) {
-    <div class="empty-state">
-      <div class="empty-illustration">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="28" height="28">
+    <div class="state-card state-card--empty">
+      <div class="empty-illustration" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
           <path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
       </div>
@@ -12,17 +12,19 @@
   } @else {
     <ol class="story__list">
       @for (step of steps(); track step.elementId; let isLast = $last) {
-        <li class="story__item" [class]="'story__item--' + step.state">
+        <li class="story__item">
           <div class="story__rail">
             <div class="story__dot" [class]="'story__dot--' + step.state">
               @switch (step.state) {
                 @case ('completed') {
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" width="12" height="12">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M5 13l4 4L19 7" />
                   </svg>
                 }
                 @case ('terminated') {
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" width="12" height="12">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M6 6l12 12M6 18L18 6" />
                   </svg>
                 }
@@ -43,28 +45,13 @@
             <div class="story__card-header">
               <div class="story__card-title">
                 <span class="story__element-name">{{ step.elementName }}</span>
-                <span class="badge badge-info">{{ step.elementType }}</span>
-                <span
-                  class="status-pill"
-                  [class]="
-                    'status-pill--' +
-                    (step.state === 'completed'
-                      ? 'active'
-                      : step.state === 'running'
-                        ? 'info'
-                        : step.state === 'terminated'
-                          ? 'deleted'
-                          : 'neutral')
-                  ">
-                  <span class="status-pill__dot"></span>
+                <span class="badge">{{ step.elementType }}</span>
+                <span class="status-pill" [class]="'status-pill--' + step.state">
                   {{
-                    step.state === 'completed'
-                      ? 'Hoàn thành'
-                      : step.state === 'running'
-                        ? 'Đang xử lý'
-                        : step.state === 'terminated'
-                          ? 'Đã hủy'
-                          : 'Chờ'
+                    step.state === 'completed' ? 'Hoàn thành'
+                      : step.state === 'running' ? 'Đang xử lý'
+                      : step.state === 'terminated' ? 'Đã hủy'
+                      : 'Chờ'
                   }}
                 </span>
               </div>
@@ -78,40 +65,39 @@
             <div class="story__card-body">
               @if (step.serviceName) {
                 <div class="story__row">
-                  <span class="story__label">Xử lý bởi:</span>
+                  <span class="story__label">Xử lý bởi</span>
                   <span class="story__value">{{ step.serviceName }}</span>
                   @if (step.workerVersion) {
-                    <span class="version-badge">v{{ step.workerVersion }}</span>
+                    <span class="badge">v{{ step.workerVersion }}</span>
                   }
                 </div>
               }
               @if (step.workerInstanceId) {
                 <div class="story__row">
-                  <span class="story__label">Worker:</span>
-                  <code class="story__code">{{ step.workerInstanceId }}</code>
+                  <span class="story__label">Worker</span>
+                  <span class="code-inline">{{ step.workerInstanceId }}</span>
                 </div>
               }
               @if (step.durationMs != null) {
                 <div class="story__row">
-                  <span class="story__label">Thời gian:</span>
+                  <span class="story__label">Thời gian</span>
                   <span class="story__value">{{ formatDuration(step.durationMs) }}</span>
                 </div>
               }
 
               @if (step.errorMessage) {
                 <div class="story__error">
-                  <strong>Lỗi:</strong>
-                  {{ step.errorMessage }}
+                  <strong>Lỗi:</strong> {{ step.errorMessage }}
                 </div>
               }
 
               @if (previewEntries(step.outputVariables).length > 0) {
                 <div class="story__vars">
-                  <span class="story__label">Dữ liệu đầu ra:</span>
+                  <span class="story__label">Dữ liệu đầu ra</span>
                   <div class="story__var-chips">
                     @for (entry of previewEntries(step.outputVariables); track entry.key) {
                       <span class="var-chip">
-                        <code>{{ entry.key }}</code>
+                        <span class="var-chip__key">{{ entry.key }}</span>
                         <span class="var-chip__value">{{ entry.value }}</span>
                       </span>
                     }

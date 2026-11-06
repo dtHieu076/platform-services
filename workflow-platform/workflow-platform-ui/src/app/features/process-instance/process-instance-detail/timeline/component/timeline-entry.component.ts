@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from 
 import { CommonModule } from '@angular/common';
 import { DateRelativePipe } from '../../../../../share/pipes/date-relative.pipe';
 import { TimelineEvent } from '../../../models';
-import { EVENT_TYPE_ICON, hasError, categoryOf } from '../types/timeline.interface';
+import { hasError, categoryOf } from '../types/timeline.interface';
 import { formatDuration, variableCount } from '../store/timeline.utils';
 
 @Component({
@@ -22,7 +22,6 @@ export class TimelineEntryComponent {
   @Output() viewIncident = new EventEmitter<string>();
   @Output() viewJob = new EventEmitter<string>();
 
-  protected readonly icon = (): string => EVENT_TYPE_ICON[this.event.eventType] ?? '•';
   protected readonly isError = (): boolean => hasError(this.event);
   protected readonly category = (): string => categoryOf(this.event.eventType);
   protected readonly receivedCount = (): number => variableCount(this.event.variablesReceived);

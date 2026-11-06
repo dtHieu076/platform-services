@@ -1,8 +1,8 @@
-<div class="entry" [class.has-error]="isError()" [class.expanded]="expanded">
+<div class="entry" [class.entry--error]="isError()" [class.entry--expanded]="expanded">
   <button type="button" class="entry-head" (click)="onToggle()">
-    <span class="entry-time">{{ event.occurredAt | dateRelative }}</span>
+    <span class="entry-marker" [attr.data-category]="category()" aria-hidden="true"></span>
 
-    <span class="entry-icon">{{ icon() }}</span>
+    <span class="entry-time">{{ event.occurredAt | dateRelative }}</span>
 
     <span class="entry-main">
       <span class="entry-name">{{ event.eventType }}</span>
@@ -10,8 +10,7 @@
         @if (event.elementName || event.elementId) {
           {{ event.elementName || event.elementId }}
         } @else if (event.topicName) {
-          topic:
-          <code>{{ event.topicName }}</code>
+          topic: <span class="code-inline">{{ event.topicName }}</span>
         } @else {
           {{ category() }}
         }
@@ -19,113 +18,90 @@
     </span>
 
     <span class="entry-meta">
-      <!-- Worker / Service info (JOB events) -->
       @if (event.workerServiceName) {
-        <span class="entry-chip entry-chip--service" title="Worker service">⚙ {{ event.workerServiceName }}</span>
+        <span class="meta-tag">{{ event.workerServiceName }}</span>
       }
       @if (event.workerInstanceId) {
-        <code class="entry-code" title="Worker instance">{{ event.workerInstanceId }}</code>
+        <span class="meta-code">{{ event.workerInstanceId }}</span>
       }
-
-      <!-- Actor info (CORE events) -->
       @if (!event.workerServiceName && event.actorType) {
-        <span class="entry-chip entry-chip--actor">
+        <span class="meta-tag">
           {{ event.actorType }}
           @if (event.actorId) {
-            <code>{{ event.actorId.slice(0, 8) }}...</code>
+            <span class="meta-code">{{ event.actorId.slice(0, 8) }}…</span>
           }
         </span>
       }
-
-      <!-- Source badge -->
-      <span class="entry-chip entry-chip--source" [class]="'source-' + event.source.toLowerCase()">
-        {{ event.source }}
-      </span>
-
-      <!-- Variables indicators -->
+      <span class="meta-tag meta-tag--source">{{ event.source }}</span>
       @if (receivedCount() > 0) {
-        <span class="entry-chip entry-chip--received" title="Variables received">↓ {{ receivedCount() }}</span>
+        <span class="meta-tag meta-tag--received">↓ {{ receivedCount() }}</span>
       }
       @if (emittedCount() > 0) {
-        <span class="entry-chip entry-chip--emitted" title="Variables emitted">↑ {{ emittedCount() }}</span>
+        <span class="meta-tag meta-tag--emitted">↑ {{ emittedCount() }}</span>
       }
-
-      <!-- Duration -->
       @if (durationLabel(); as d) {
         <span class="entry-duration">{{ d }}</span>
       }
     </span>
 
-    <span class="entry-toggle">{{ expanded ? '▾' : '▸' }}</span>
+    <span class="entry-toggle" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round"
+           [attr.transform]="expanded ? 'rotate(90 12 12)' : ''">
+        <path d="M9 18l6-6-6-6" />
+      </svg>
+    </span>
   </button>
 
   @if (expanded) {
     <div class="entry-detail">
-      <!-- Error -->
       @if (event.errorMessage) {
         <div class="detail-section">
           <div class="detail-label">Lỗi</div>
           <pre class="detail-code detail-code--error">{{ event.errorMessage }}</pre>
           @if (event.errorCode) {
-            <div class="detail-sub">
-              Code:
-              <code>{{ event.errorCode }}</code>
-            </div>
+            <div class="detail-sub">Code: <span class="code-inline">{{ event.errorCode }}</span></div>
           }
         </div>
       }
 
-      <!-- Context grid -->
       <div class="detail-section">
         <div class="detail-label">Thông tin</div>
         <dl class="detail-dl">
           @if (event.elementInstanceKey != null) {
             <dt>Element instance key</dt>
-            <dd>
-              <code>{{ event.elementInstanceKey }}</code>
-            </dd>
+            <dd><span class="code-inline">{{ event.elementInstanceKey }}</span></dd>
           }
           @if (event.jobKey != null) {
             <dt>Job key</dt>
             <dd>
-              <code>{{ event.jobKey }}</code>
-              <button type="button" class="link-btn" (click)="onViewJob()">Xem job →</button>
+              <span class="code-inline">{{ event.jobKey }}</span>
+              <button type="button" class="link-action" (click)="onViewJob()">Xem job →</button>
             </dd>
           }
           @if (event.topicName) {
             <dt>Topic</dt>
-            <dd>
-              <code>{{ event.topicName }}</code>
-            </dd>
+            <dd><span class="code-inline">{{ event.topicName }}</span></dd>
           }
           @if (event.workerServiceId) {
             <dt>Worker service ID</dt>
-            <dd>
-              <code>{{ event.workerServiceId }}</code>
-            </dd>
+            <dd><span class="code-inline">{{ event.workerServiceId }}</span></dd>
           }
           @if (event.workerInstanceId) {
             <dt>Worker instance ID</dt>
-            <dd>
-              <code>{{ event.workerInstanceId }}</code>
-            </dd>
+            <dd><span class="code-inline">{{ event.workerInstanceId }}</span></dd>
           }
           @if (event.correlationId) {
             <dt>Correlation ID</dt>
-            <dd>
-              <code>{{ event.correlationId }}</code>
-            </dd>
+            <dd><span class="code-inline">{{ event.correlationId }}</span></dd>
           }
           @if (event.requestId) {
             <dt>Request ID</dt>
-            <dd>
-              <code>{{ event.requestId }}</code>
-            </dd>
+            <dd><span class="code-inline">{{ event.requestId }}</span></dd>
           }
         </dl>
       </div>
 
-      <!-- Variables received -->
       @if (event.variablesReceived && receivedCount() > 0) {
         <div class="detail-section">
           <div class="detail-label">Variables nhận (↓)</div>
@@ -133,7 +109,6 @@
         </div>
       }
 
-      <!-- Variables emitted -->
       @if (event.variablesEmitted && emittedCount() > 0) {
         <div class="detail-section">
           <div class="detail-label">Variables gửi (↑)</div>
@@ -141,7 +116,6 @@
         </div>
       }
 
-      <!-- Metadata -->
       @if (event.metadata && event.metadata | json; as m) {
         @if (m !== '{}') {
           <div class="detail-section">
@@ -151,13 +125,12 @@
         }
       }
 
-      <!-- Actions -->
       <div class="entry-actions">
         @if (event.elementInstanceKey != null) {
-          <button type="button" class="entry-action" (click)="onShowOnDiagram()">Xem trên sơ đồ →</button>
+          <button type="button" class="link-action" (click)="onShowOnDiagram()">Xem trên sơ đồ →</button>
         }
         @if (event.metadata?.['incidentId']) {
-          <button type="button" class="entry-action" (click)="onViewIncident()">Xem incident →</button>
+          <button type="button" class="link-action" (click)="onViewIncident()">Xem incident →</button>
         }
       </div>
     </div>

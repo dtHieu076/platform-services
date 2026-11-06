@@ -6,20 +6,32 @@
       @if (collapsible) {
         <button
           type="button"
-          class="inspector__toggle"
+          class="inspector__icon-btn"
           (click)="toggleCollapse()"
           [attr.aria-label]="collapsed() ? 'Mở rộng' : 'Thu gọn'"
           [title]="collapsed() ? 'Mở rộng' : 'Thu gọn'">
-          {{ collapsed() ? '◀' : '▶' }}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            @if (collapsed()) {
+              <path d="M9 18l6-6-6-6" />
+            } @else {
+              <path d="M15 18l-6-6 6-6" />
+            }
+          </svg>
         </button>
       }
 
       @if (element && !collapsed()) {
         <button
           type="button"
-          class="inspector__close"
+          class="inspector__icon-btn"
           (click)="close.emit()"
-          aria-label="Đóng">×</button>
+          aria-label="Đóng">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
       }
     </div>
   </header>
@@ -31,38 +43,42 @@
       role="button"
       tabindex="0"
       title="Mở chi tiết node">
-      <span class="inspector__collapsed-icon">📋</span>
+      <svg class="inspector__collapsed-icon" viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+        <polyline points="14 2 14 8 20 8" />
+      </svg>
       <span class="inspector__collapsed-label">Chi tiết</span>
     </div>
   } @else {
-
     @if (loading && !element) {
-      <div class="inspector__loading">
-        <div class="inspector__spinner"></div>
+      <div class="inspector__state">
+        <div class="spinner spinner--sm"></div>
         <span>Đang tải dữ liệu node...</span>
       </div>
     } @else if (!element) {
-      <div class="inspector__empty">
-        <div class="inspector__empty-icon">🖱️</div>
+      <div class="inspector__state inspector__state--empty">
+        <svg class="inspector__empty-icon" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z" />
+          <path d="M13 13l6 6" />
+        </svg>
         <p class="inspector__empty-title">Chưa chọn node</p>
         <p class="inspector__empty-desc">Click vào một node trên sơ đồ để xem chi tiết.</p>
       </div>
     } @else {
       <div class="inspector__body">
-
-        <!-- Ident -->
         <div class="inspector__ident">
-          <h4 class="inspector__element-name">
-            {{ element.elementName || element.elementId }}
-          </h4>
+          <h4 class="inspector__element-name">{{ element.elementName || element.elementId }}</h4>
           <div class="inspector__badges">
-            <span class="badge badge-type">{{ element.elementType }}</span>
-            <span class="badge" [class]="'badge-state-' + element.state">{{ element.state }}</span>
+            <span class="badge">{{ element.elementType }}</span>
+            <span class="status-pill" [class]="'status-pill--' + element.state">
+              {{ element.state }}
+            </span>
           </div>
-          <code class="inspector__element-id">{{ element.elementId }}</code>
+          <span class="code-inline">{{ element.elementId }}</span>
         </div>
 
-        <!-- Runtime -->
         <section class="inspector__section">
           <h5 class="inspector__section-title">Runtime</h5>
           <dl class="inspector__dl">
@@ -72,12 +88,12 @@
             <dt>Worker instance</dt>
             <dd>
               @if (element.workerInstanceId) {
-                <code>{{ element.workerInstanceId }}</code>
+                <span class="code-inline">{{ element.workerInstanceId }}</span>
               } @else { — }
             </dd>
 
             <dt>Thời gian xử lý</dt>
-            <dd><strong>{{ formatDuration(element.durationMs) }}</strong></dd>
+            <dd><strong class="inspector__strong">{{ formatDuration(element.durationMs) }}</strong></dd>
 
             <dt>Bắt đầu</dt>
             <dd>{{ element.enteredAt | date:'dd/MM/yyyy HH:mm:ss' }}</dd>
@@ -91,7 +107,6 @@
           </dl>
         </section>
 
-        <!-- Input variables -->
         @if (element.inputVariables) {
           <section class="inspector__section">
             <h5 class="inspector__section-title">Input variables</h5>
@@ -99,7 +114,6 @@
           </section>
         }
 
-        <!-- Output variables -->
         @if (element.outputVariables) {
           <section class="inspector__section">
             <h5 class="inspector__section-title">Output variables</h5>
@@ -107,13 +121,12 @@
           </section>
         }
 
-        <!-- Related job -->
         @if (element.relatedJob; as job) {
           <section class="inspector__section">
             <h5 class="inspector__section-title">Job liên quan</h5>
             <dl class="inspector__dl">
               <dt>Job key</dt>
-              <dd><code>{{ job.zeebeJobKey }}</code></dd>
+              <dd><span class="code-inline">{{ job.zeebeJobKey }}</span></dd>
 
               <dt>Trạng thái</dt>
               <dd>{{ job.status }}</dd>
@@ -128,24 +141,28 @@
           </section>
         }
 
-        <!-- Related incidents -->
         @if (element.relatedIncidentIds && element.relatedIncidentIds.length > 0) {
           <section class="inspector__section">
             <h5 class="inspector__section-title">Sự cố liên quan</h5>
             <ul class="inspector__list">
               @for (id of element.relatedIncidentIds; track id) {
                 <li>
-                  <a [routerLink]="['/incidents', id]"><code>{{ id }}</code></a>
+                  <a [routerLink]="['/incidents', id]" class="link-action">
+                    <span class="code-inline">{{ id }}</span>
+                  </a>
                 </li>
               }
             </ul>
           </section>
         }
 
-        <!-- Actions -->
         <div class="inspector__actions">
-          <button type="button" class="btn btn-secondary" (click)="viewInTimeline.emit()">
-            Xem trong Timeline →
+          <button type="button" class="link-action" (click)="viewInTimeline.emit()">
+            Xem trong Timeline
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 18l6-6-6-6" />
+            </svg>
           </button>
         </div>
       </div>

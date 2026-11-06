@@ -1,48 +1,62 @@
 <div class="timeline-container">
-  <div class="timeline-toolbar">
-    <div class="filter-group">
-      @for (opt of FILTER_OPTIONS; track opt.value) {
-        <button
-          type="button"
-          class="chip"
-          [class.active]="filterCategory() === opt.value"
-          (click)="onSetFilter(opt.value)">
-          {{ opt.label }}
-        </button>
-      }
+  <div class="toolbar-card">
+    <div class="toolbar-grid">
+      <div class="chip-group">
+        @for (opt of FILTER_OPTIONS; track opt.value) {
+          <button
+            type="button"
+            class="chip"
+            [class.chip--active]="filterCategory() === opt.value"
+            (click)="onSetFilter(opt.value)">
+            {{ opt.label }}
+          </button>
+        }
+      </div>
+      <input
+        type="text"
+        class="filter__input"
+        placeholder="Tìm kiếm..."
+        [ngModel]="searchQuery()"
+        (ngModelChange)="onSearchChange($event)" />
     </div>
-
-    <label class="toggle-errors">
-      <input type="checkbox" [checked]="onlyErrors()" (change)="onToggleOnlyErrors()" />
-      <span>Chỉ lỗi</span>
-    </label>
-
-    <input
-      type="text"
-      class="search-input"
-      placeholder="Tìm kiếm..."
-      [ngModel]="searchQuery()"
-      (ngModelChange)="onSearchChange($event)" />
-
-    <button type="button" class="btn-refresh" (click)="reload()">Làm mới</button>
+    <div class="toolbar-footer">
+      <label class="toggle">
+        <input type="checkbox" class="toggle__input" [checked]="onlyErrors()" (change)="onToggleOnlyErrors()" />
+        <span class="toggle__track"></span>
+        <span class="toggle__label">Chỉ lỗi</span>
+      </label>
+      <button type="button" class="btn btn--secondary btn--sm" (click)="reload()">Làm mới</button>
+    </div>
   </div>
 
   @if (status() === 'loading') {
-    <div class="timeline-loading">
+    <div class="state-card state-card--loading">
       <div class="spinner"></div>
-      <span>Đang tải timeline...</span>
+      <p>Đang tải timeline...</p>
     </div>
   }
 
   @if (status() === 'failed') {
-    <div class="timeline-error">
-      <span>{{ error()?.message || 'Không tải được timeline' }}</span>
-      <button type="button" (click)="reload()">Thử lại</button>
+    <div class="state-card state-card--error">
+      <div class="state-card__body">
+        <strong>Không tải được timeline</strong>
+        <p>{{ error()?.message || 'Vui lòng thử lại' }}</p>
+      </div>
+      <button type="button" class="btn btn--secondary btn--sm" (click)="reload()">Thử lại</button>
     </div>
   }
 
   @if (status() === 'succeeded' && events().length === 0) {
-    <div class="timeline-empty">Không có sự kiện nào khớp điều kiện</div>
+    <div class="state-card state-card--empty">
+      <div class="empty-illustration" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="12" cy="12" r="10" />
+          <polyline points="12 6 12 12 16 14" />
+        </svg>
+      </div>
+      <h3>Không có sự kiện nào</h3>
+      <p>Không có sự kiện nào khớp điều kiện lọc hiện tại.</p>
+    </div>
   }
 
   @if (status() === 'succeeded' && events().length > 0) {
@@ -59,12 +73,12 @@
 
       @if (hasMore()) {
         <div class="load-more">
-          <button type="button" class="btn-load-more" [disabled]="loadingMore()" (click)="onLoadMore()">
+          <button type="button" class="btn btn--secondary btn--sm" [disabled]="loadingMore()" (click)="onLoadMore()">
             @if (loadingMore()) {
-              <span class="spinner-sm"></span>
-              Đang tải...
+              <span class="spinner spinner--sm"></span>
+              <span>Đang tải...</span>
             } @else {
-              Tải thêm
+              <span>Tải thêm</span>
             }
           </button>
         </div>

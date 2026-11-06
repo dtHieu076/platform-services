@@ -1,24 +1,19 @@
 <header class="hero">
-  <!-- ============ ROW 1: Title + Actions ============ -->
   <div class="hero__row">
     <div class="hero__main">
       <div class="hero__title-row">
-        <h1 class="hero__title">
-          {{ detail().processName || detail().processKey }}
-        </h1>
+        <h1 class="hero__title">{{ detail().processName || detail().processKey }}</h1>
         <span class="status-pill" [class]="'status-pill--' + statusVariant()">
-          <span class="status-pill__dot"></span>
           {{ statusLabel() }}
         </span>
       </div>
 
       <p class="hero__subtitle">
-        <code class="hero__key">{{ detail().processKey }}</code>
+        <span class="code-inline">{{ detail().processKey }}</span>
         @if (detail().businessKey) {
-          <span class="hero__sep">·</span>
+          <span class="hero__sep" aria-hidden="true">·</span>
           <span>
-            Business Key:
-            <strong>{{ detail().businessKey }}</strong>
+            Business Key: <strong class="hero__strong">{{ detail().businessKey }}</strong>
           </span>
         }
       </p>
@@ -26,17 +21,19 @@
 
     <div class="hero__actions">
       <button type="button" class="btn btn--secondary" (click)="refresh.emit()" [disabled]="actionBusy()">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M4 4v6h6M20 20v-6h-6M4 20l16-16" />
         </svg>
-        Làm mới
+        <span>Làm mới</span>
       </button>
 
       <a [routerLink]="['/process-instances', detail().id, 'history']" class="btn btn--secondary">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
-        Lịch sử đầy đủ
+        <span>Lịch sử đầy đủ</span>
       </a>
 
       @if (canSuspend()) {
@@ -62,45 +59,42 @@
     </div>
   </div>
 
-  <!-- ============ ROW 2: Meta chips ============ -->
   <div class="hero__meta">
     <span class="meta-chip">
-      <span class="meta-chip__label">Đã chạy:</span>
+      <span class="meta-chip__label">Đã chạy</span>
       <span class="meta-chip__value">{{ elapsedLabel() }}</span>
     </span>
     @if (detail().startedByName || detail().startedByType) {
       <span class="meta-chip">
-        <span class="meta-chip__label">Bởi:</span>
+        <span class="meta-chip__label">Bởi</span>
         <span class="meta-chip__value">{{ detail().startedByName || detail().startedByType }}</span>
       </span>
     }
     @if (detail().startTime) {
       <span class="meta-chip">
-        <span class="meta-chip__label">Bắt đầu:</span>
+        <span class="meta-chip__label">Bắt đầu</span>
         <span class="meta-chip__value">{{ detail().startTime | dateRelative }}</span>
       </span>
     }
   </div>
 
-  <!-- ============ ROW 3: Progress (full width) ============ -->
   @if (totalCount() > 0) {
     <div class="progress-block">
       <div class="progress-block__header">
         <span class="progress-block__label">
-          <strong>{{ completedCount() }}</strong>
-          / {{ totalCount() }} bước hoàn thành
+          <strong class="progress-block__count">{{ completedCount() }}</strong>
+          <span class="progress-block__sep">/</span>
+          <span>{{ totalCount() }} bước hoàn thành</span>
         </span>
         @if (runningStep(); as running) {
           <span class="progress-block__running">
-            Đang xử lý:
-            <strong>{{ running.elementName }}</strong>
+            Đang xử lý: <strong>{{ running.elementName }}</strong>
           </span>
         }
       </div>
 
       <div
         class="stepper"
-        [class.stepper--complete]="totalCount() > 0 && completedCount() === totalCount()"
         role="progressbar"
         [attr.aria-valuenow]="completedCount()"
         [attr.aria-valuemin]="0"
@@ -118,18 +112,17 @@
             <span class="stepper__label">{{ step.elementName }}</span>
           </button>
           @if (i < steps().length - 1) {
-            <span class="stepper__connector" [class.stepper__connector--filled]="step.state === 'completed'"></span>
+            <span class="stepper__connector"
+                  [class.stepper__connector--filled]="step.state === 'completed'"></span>
           }
         }
       </div>
     </div>
   }
 
-  <!-- ============ ROW 4: Terminate reason (nếu có) ============ -->
   @if (detail().terminateReason) {
     <div class="hero__terminate-reason">
-      <strong>Lý do hủy:</strong>
-      {{ detail().terminateReason }}
+      <strong>Lý do hủy:</strong> {{ detail().terminateReason }}
     </div>
   }
 </header>

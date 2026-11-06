@@ -459,19 +459,22 @@
   <div class="modal-overlay" (click)="closeRegisterModal()">
     <section class="modal modal--lg" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
       <header class="modal__header">
-        <div>
-          <h2 class="modal__title">Đăng ký Service</h2>
-          <p class="modal__subtitle">Kết nối một microservice mới vào nền tảng.</p>
-        </div>
-        <button
-          class="modal__close"
-          type="button"
-          [disabled]="actionStatus() === 'loading'"
-          (click)="closeRegisterModal()"
-          aria-label="Đóng">
-          ×
-        </button>
-      </header>
+  <div>
+    <h2 class="modal__title">Đăng ký Service</h2>
+    <p class="modal__subtitle">Kết nối một microservice mới vào nền tảng.</p>
+  </div>
+  <button
+    class="modal__close"
+    type="button"
+    [disabled]="actionStatus() === 'loading'"
+    (click)="closeRegisterModal()"
+    aria-label="Đóng">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M6 18L18 6M6 6l12 12" />
+    </svg>
+  </button>
+</header>
 
       <form [formGroup]="serviceForm" (ngSubmit)="onRegisterSubmit()" class="modal__form">
         @if (actionError(); as error) {
@@ -679,15 +682,18 @@
 @if (showBulkSuspendModal()) {
   <div class="modal-overlay" (click)="showBulkSuspendModal.set(false)">
     <section class="modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
-      <header class="modal__header modal__header--danger">
-        <div>
-          <h2 class="modal__title modal__title--danger">Tạm ngưng Services</h2>
-          <p class="modal__subtitle">Các service sau sẽ ngừng nhận task mới.</p>
-        </div>
-        <button class="modal__close" type="button" (click)="showBulkSuspendModal.set(false)" aria-label="Đóng">
-          ×
-        </button>
-      </header>
+      <header class="modal__header">
+  <div>
+    <h2 class="modal__title">Tạm ngưng Services</h2>
+    <p class="modal__subtitle">Các service sau sẽ ngừng nhận task mới.</p>
+  </div>
+  <button class="modal__close" type="button" (click)="showBulkSuspendModal.set(false)" aria-label="Đóng">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M6 18L18 6M6 6l12 12" />
+    </svg>
+  </button>
+</header>
 
       <form [formGroup]="bulkSuspendForm" (ngSubmit)="onBulkSuspendSubmit()" class="modal__form">
         <div class="alert alert--warning" role="alert">
