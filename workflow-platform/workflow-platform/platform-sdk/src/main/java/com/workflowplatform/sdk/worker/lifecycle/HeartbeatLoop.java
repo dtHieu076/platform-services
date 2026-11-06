@@ -33,13 +33,17 @@ public final class HeartbeatLoop {
   private final CircuitBreaker circuit;
   private final Duration interval;
   private final AtomicBoolean running = new AtomicBoolean(false);
-
   private ScheduledExecutorService scheduler;
   private ScheduledFuture<?> future;
+  private final SessionStateTracker sessionTracker;
 
   public HeartbeatLoop(
-      WorkerConfig config, JobStream jobStream, JobDispatcher dispatcher, CircuitBreaker circuit) {
-    this(config, jobStream, dispatcher, circuit, DEFAULT_INTERVAL);
+      WorkerConfig config,
+      JobStream jobStream,
+      JobDispatcher dispatcher,
+      CircuitBreaker circuit,
+      SessionStateTracker sessionTracker) {
+    this(config, jobStream, dispatcher, circuit, DEFAULT_INTERVAL, sessionTracker);
   }
 
   public HeartbeatLoop(
@@ -47,12 +51,14 @@ public final class HeartbeatLoop {
       JobStream jobStream,
       JobDispatcher dispatcher,
       CircuitBreaker circuit,
-      Duration interval) {
+      Duration interval,
+      SessionStateTracker sessionTracker) {
     this.config = Objects.requireNonNull(config, "config");
     this.jobStream = Objects.requireNonNull(jobStream, "jobStream");
     this.dispatcher = Objects.requireNonNull(dispatcher, "dispatcher");
     this.circuit = Objects.requireNonNull(circuit, "circuit");
     this.interval = Objects.requireNonNull(interval, "interval");
+    this.sessionTracker = Objects.requireNonNull(sessionTracker, "sessionTracker");
     if (interval.isNegative() || interval.isZero()) {
       throw new IllegalArgumentException("interval must be positive");
     }
@@ -157,27 +163,34 @@ public final class HeartbeatLoop {
     long startedAtNanos = System.nanoTime();
     int capacity = dispatcher.availableCapacity();
 
+    SessionStateTracker.Snapshot snapshot = sessionTracker.snapshot();
+
     try {
-      jobStream.reportHeartbeat(activeJobKeys);
+      jobStream.reportHeartbeatFull(
+          activeJobKeys,
+          snapshot.ackLatencyMs(),
+          snapshot.consecutiveHeartbeatMisses(),
+          snapshot.connectionState());
       jobStream.reportCapacity(capacity);
       if (jobStream.isRunning()) {
         circuit.recordSuccess();
       }
 
       LOG.info(
-          "heartbeat_sent workerId={} activeJobCount={} activeJobKeys={}"
-              + " capacityReported={} elapsedMs={}",
+          "heartbeat_sent workerId={} activeJobCount={} activeJobKeys={} capacityReported={} "
+              + "ackLatencyMs={} connectionState={} elapsedMs={}",
           config.getWorkerId(),
           activeJobKeys.size(),
           activeJobKeys,
           capacity,
+          snapshot.ackLatencyMs(),
+          snapshot.connectionState(),
           elapsedMillis(startedAtNanos));
-
     } catch (RuntimeException e) {
       circuit.recordFailure();
       LOG.warn(
-          "heartbeat_failed workerId={} activeJobCount={} elapsedMs={}"
-              + " errorType={} errorMessage={}",
+          "heartbeat_failed workerId={} activeJobCount={} elapsedMs={} errorType={}"
+              + " errorMessage={}",
           config.getWorkerId(),
           activeJobKeys.size(),
           elapsedMillis(startedAtNanos),

@@ -17,116 +17,119 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class TimelineWorker {
 
-  private static final Logger LOG = LoggerFactory.getLogger(TimelineWorker.class);
-  private static final int MAX_PER_SHARD = 1000;
+    private static final Logger LOG = LoggerFactory.getLogger(TimelineWorker.class);
+    private static final int MAX_PER_SHARD = 1000;
+    private static final int MAX_SKIP_ATTEMPTS = 5;
+    private static final int SKIP_COUNTS_SIZE_LIMIT = 10_000;
+    private final PShardStateStoreRegistry stateStores;
+    private final PartitionConfig partitionConfig;
+    private final TimelineBatchWriter writer;
 
-  /** Số cycle liên tiếp tối đa trước khi give up entry không recover được. */
-  private static final int MAX_SKIP_ATTEMPTS = 5;
+    /** (pShardId:sequence) → số cycle liên tiếp bị skip. */
+    private final ConcurrentMap<String, Integer> skipCounts = new ConcurrentHashMap<>();
 
-  private final PShardStateStoreRegistry stateStores;
-  private final PartitionConfig partitionConfig;
-  private final TimelineBatchWriter writer;
+    @Scheduled(fixedDelayString = "${platform.zeebe-export.timeline.poll-interval-ms:200}")
+    public void drainAndWrite() {
+        int pCount = partitionConfig.physicalShardCount();
+        long totalDrained = 0L;
+        long totalWritten = 0L;
+        long totalFailed = 0L;
+        long totalSkipped = 0L;
+        long totalDeadLettered = 0L;
 
-  /** (pShardId:sequence) → số cycle liên tiếp bị skip. */
-  private final ConcurrentMap<String, Integer> skipCounts = new ConcurrentHashMap<>();
+        for (int p = 0; p < pCount; p++) {
+            final int pShardId = p;
+            PShardStateStore store = stateStores.get(pShardId);
+            List<TimelinePendingEntry> entries = store.scanTimelinePending(MAX_PER_SHARD);
+            if (entries.isEmpty())
+                continue;
+            totalDrained += entries.size();
 
-  @Scheduled(fixedDelayString = "${platform.zeebe-export.timeline.poll-interval-ms:200}")
-  public void drainAndWrite() {
-    int pCount = partitionConfig.physicalShardCount();
-    long totalDrained = 0L;
-    long totalWritten = 0L;
-    long totalFailed = 0L;
-    long totalSkipped = 0L;
-    long totalDeadLettered = 0L;
+            try {
+                TimelineBatchWriter.WriteResult result = writer.writeBatch(entries);
 
-    for (int p = 0; p < pCount; p++) {
-      final int pShardId = p; // ✅ effectively final — dùng được trong lambda
-      PShardStateStore store = stateStores.get(pShardId);
-      List<TimelinePendingEntry> entries = store.scanTimelinePending(MAX_PER_SHARD);
-      if (entries.isEmpty()) continue;
-      totalDrained += entries.size();
+                if (!result.written().isEmpty()) {
+                    store.deleteTimelinePending(result.written());
+                    totalWritten += result.written().size();
+                    result.written().forEach(e -> skipCounts.remove(skipKey(pShardId, e.sequence())));
+                }
 
-      try {
-        TimelineBatchWriter.WriteResult result = writer.writeBatch(entries);
+                if (!result.skipped().isEmpty()) {
+                    totalSkipped += result.skipped().size();
 
-        // ---- 1. Ghi thành công → delete + clear skip counter ----
-        if (!result.written().isEmpty()) {
-          store.deleteTimelinePending(result.written());
-          totalWritten += result.written().size();
-          result.written().forEach(e -> skipCounts.remove(skipKey(pShardId, e.sequence())));
-        }
+                    List<TimelinePendingEntry> giveUp = new ArrayList<>();
+                    for (TimelinePendingEntry e : result.skipped()) {
+                        String key = skipKey(pShardId, e.sequence());
+                        int n = skipCounts.merge(key, 1, Integer::sum);
+                        if (n >= MAX_SKIP_ATTEMPTS) {
+                            giveUp.add(e);
+                        }
+                    }
 
-        // ---- 2. Skip → track, give up nếu vượt MAX_SKIP_ATTEMPTS ----
-        if (!result.skipped().isEmpty()) {
-          totalSkipped += result.skipped().size();
-
-          List<TimelinePendingEntry> giveUp = new ArrayList<>();
-          for (TimelinePendingEntry e : result.skipped()) {
-            String key = skipKey(pShardId, e.sequence());
-            int n = skipCounts.merge(key, 1, Integer::sum);
-            if (n >= MAX_SKIP_ATTEMPTS) {
-              giveUp.add(e);
+                    if (!giveUp.isEmpty()) {
+                        store.deleteTimelinePending(giveUp);
+                        giveUp.forEach(e -> skipCounts.remove(skipKey(pShardId, e.sequence())));
+                        totalDeadLettered += giveUp.size();
+                        LOG.error(
+                                "timeline_dead_letter pShard={} count={} afterAttempts={} sampleSeq={}"
+                                        + " — payload thiếu environmentId, không thể recover",
+                                pShardId,
+                                giveUp.size(),
+                                MAX_SKIP_ATTEMPTS,
+                                giveUp.get(0).sequence());
+                    } else {
+                        TimelinePendingEntry sample = result.skipped().get(0);
+                        int attempt = skipCounts.getOrDefault(skipKey(pShardId, sample.sequence()), 0);
+                        LOG.warn(
+                                "timeline_skipped pShard={} count={} sampleSeq={} attempt={}/{}"
+                                        + " reason=missing_or_invalid_env",
+                                pShardId,
+                                result.skipped().size(),
+                                sample.sequence(),
+                                attempt,
+                                MAX_SKIP_ATTEMPTS);
+                    }
+                }
+            } catch (RuntimeException e) {
+                totalFailed += entries.size();
+                LOG.error(
+                        "timeline_batch_failed pShard={} count={} error={}",
+                        pShardId,
+                        entries.size(),
+                        e.getMessage());
             }
-          }
-
-          if (!giveUp.isEmpty()) {
-            store.deleteTimelinePending(giveUp);
-            giveUp.forEach(e -> skipCounts.remove(skipKey(pShardId, e.sequence())));
-            totalDeadLettered += giveUp.size();
-            LOG.error(
-                "timeline_dead_letter pShard={} count={} afterAttempts={} sampleSeq={}"
-                    + " — payload thiếu environmentId, không thể recover",
-                pShardId,
-                giveUp.size(),
-                MAX_SKIP_ATTEMPTS,
-                giveUp.get(0).sequence());
-          } else {
-            TimelinePendingEntry sample = result.skipped().get(0);
-            int attempt = skipCounts.getOrDefault(skipKey(pShardId, sample.sequence()), 0);
-            LOG.warn(
-                "timeline_skipped pShard={} count={} sampleSeq={} attempt={}/{}"
-                    + " reason=missing_or_invalid_env",
-                pShardId,
-                result.skipped().size(),
-                sample.sequence(),
-                attempt,
-                MAX_SKIP_ATTEMPTS);
-          }
         }
-      } catch (RuntimeException e) {
-        totalFailed += entries.size();
-        LOG.error(
-            "timeline_batch_failed pShard={} count={} error={}",
-            pShardId,
-            entries.size(),
-            e.getMessage());
-      }
+
+        if (totalFailed > 0 || totalSkipped > 0 || totalDeadLettered > 0) {
+            LOG.warn(
+                    "timeline_cycle_completed drained={} written={} failed={} skipped={} deadLettered={}",
+                    totalDrained,
+                    totalWritten,
+                    totalFailed,
+                    totalSkipped,
+                    totalDeadLettered);
+        } else if (totalDrained > 0 && LOG.isDebugEnabled()) {
+            LOG.debug("timeline_cycle_completed drained={} written={}", totalDrained, totalWritten);
+        }
+
+        if (skipCounts.size() > SKIP_COUNTS_SIZE_LIMIT) {
+            LOG.warn(
+                    "timeline_skip_counts_clear size={} — defensive reset (không có entry bị xoá bởi path khác)",
+                    skipCounts.size());
+            skipCounts.clear();
+        }
     }
 
-    // ---- 3. Aggregate log — 1 dòng/cycle ----
-    if (totalFailed > 0 || totalSkipped > 0 || totalDeadLettered > 0) {
-      LOG.warn(
-          "timeline_cycle_completed drained={} written={} failed={} skipped={} deadLettered={}",
-          totalDrained,
-          totalWritten,
-          totalFailed,
-          totalSkipped,
-          totalDeadLettered);
-    } else if (totalDrained > 0 && LOG.isDebugEnabled()) {
-      LOG.debug("timeline_cycle_completed drained={} written={}", totalDrained, totalWritten);
+    private static String skipKey(int pShardId, long sequence) {
+        return pShardId + ":" + sequence;
     }
-  }
 
-  private static String skipKey(int pShardId, long sequence) {
-    return pShardId + ":" + sequence;
-  }
-
-  public long totalPending() {
-    int pCount = partitionConfig.physicalShardCount();
-    long total = 0L;
-    for (int p = 0; p < pCount; p++) {
-      total += stateStores.get(p).timelinePendingCount();
+    public long totalPending() {
+        int pCount = partitionConfig.physicalShardCount();
+        long total = 0L;
+        for (int p = 0; p < pCount; p++) {
+            total += stateStores.get(p).timelinePendingCount();
+        }
+        return total;
     }
-    return total;
-  }
 }

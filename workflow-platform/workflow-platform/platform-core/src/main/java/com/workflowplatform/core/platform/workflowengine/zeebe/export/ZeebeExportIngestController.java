@@ -2,8 +2,8 @@ package com.workflowplatform.core.platform.workflowengine.zeebe.export;
 
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.dto.request.IngestZeebeRecordBatchRequest;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.dto.response.ZeebeIngestReceiptResponse;
-import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.backpressure.BackpressureRejectedException;
-import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.wal.CoalescingWalAppender;
+import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.backpressure.BackpressureGate.BackpressureRejectedException;
+import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.wal.coalesce.CoalescingWalAppender;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.service.IngestZeebeRecordBatchService;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;

@@ -12,10 +12,10 @@ import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.s
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.state.Reducer;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.state.ReducerRegistry;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.state.StateCacheConfig;
-import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.wal.FileChannelWriteAheadLog;
-import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.wal.ShardedWriteAheadLog;
-import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.wal.WalConfig;
-import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.wal.WalRecoveryService;
+import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.wal.config.WalConfig;
+import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.wal.impl.FileChannelWriteAheadLog;
+import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.wal.impl.ShardedWriteAheadLog;
+import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.wal.recovery.WalRecoveryService;
 import com.workflowplatform.core.realtime.UiRealtimePublisher;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -30,92 +30,78 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration
 @EnableConfigurationProperties({
-  WalConfig.class,
-  PartitionConfig.class,
-  BatchConfig.class,
-  BackpressureConfig.class,
-  StateCacheConfig.class
+        WalConfig.class,
+        PartitionConfig.class,
+        BatchConfig.class,
+        BackpressureConfig.class,
+        StateCacheConfig.class
 })
 public class PipelineConfig {
 
-  private static final Logger LOG = LoggerFactory.getLogger(PipelineConfig.class);
+    private static final Logger LOG = LoggerFactory.getLogger(PipelineConfig.class);
 
-  // ============================================================
-  // WAL — sharded per pShard
-  // ============================================================
+    // ============================================================
+    // WAL — sharded per pShard
+    // ============================================================
 
-  @Bean(destroyMethod = "close")
-  @ConditionalOnMissingBean(ShardedWriteAheadLog.class)
-  ShardedWriteAheadLog shardedWriteAheadLog(
-      WalConfig config, PartitionConfig partitionConfig, PShardStateStoreRegistry stateStores) {
-    Map<Integer, FileChannelWriteAheadLog> shards = new HashMap<>();
-    int pCount = partitionConfig.physicalShardCount();
-    for (int p = 0; p < pCount; p++) {
-      final int shardId = p;
-      Path shardDir = config.dir().resolve("pShard-" + p);
-      WalConfig shardConfig =
-          new WalConfig(
-              shardDir,
-              config.segmentSizeMb(),
-              config.fsyncPolicy(),
-              config.fsyncIntervalMs(),
-              config.retentionHours(),
-              config.recoveryScanTimeoutMs(),
-              config.maxOpenSegments(),
-              config.coalesceQueueCapacity(),
-              config.coalesceMaxBatch(),
-              config.coalesceWindowMicros());
-      WalRecoveryService recovery = new WalRecoveryService(shardConfig);
-      FileChannelWriteAheadLog shardWal =
-          new FileChannelWriteAheadLog(
-              shardConfig,
-              recovery,
-              () ->
-                  stateStores.get(shardId).allCheckpoints().values().stream()
-                      .mapToLong(Long::longValue)
-                      .min()
-                      .orElse(0L));
-      shards.put(p, shardWal);
+    @Bean(destroyMethod = "close")
+    @ConditionalOnMissingBean(ShardedWriteAheadLog.class)
+    ShardedWriteAheadLog shardedWriteAheadLog(
+            WalConfig config, PartitionConfig partitionConfig, PShardStateStoreRegistry stateStores) {
+        Map<Integer, FileChannelWriteAheadLog> shards = new HashMap<>();
+        int pCount = partitionConfig.physicalShardCount();
+        for (int p = 0; p < pCount; p++) {
+            final int shardId = p;
+            Path shardDir = config.dir().resolve("pShard-" + p);
+            WalConfig shardConfig = config.withDir(shardDir);
+            WalRecoveryService recovery = new WalRecoveryService(shardConfig);
+            FileChannelWriteAheadLog shardWal = new FileChannelWriteAheadLog(
+                    shardConfig,
+                    recovery,
+                    () -> stateStores.get(shardId).allCheckpoints().values().stream()
+                            .mapToLong(Long::longValue)
+                            .min()
+                            .orElse(0L));
+            shards.put(p, shardWal);
+        }
+        return new ShardedWriteAheadLog(shards);
     }
-    LOG.info("sharded_wal_created pShardCount={}", pCount);
-    return new ShardedWriteAheadLog(shards);
-  }
 
-  // ============================================================
-  // PARTITION
-  // ============================================================
+    // ============================================================
+    // PARTITION
+    // ============================================================
 
-  @Bean
-  @ConditionalOnMissingBean
-  ResizeCoordinator resizeCoordinator(PartitionConfig config) {
-    return new ResizeCoordinator(config);
-  }
+    @Bean
+    @ConditionalOnMissingBean
+    ResizeCoordinator resizeCoordinator(PartitionConfig config) {
+        return new ResizeCoordinator(config);
+    }
 
-  // ============================================================
-  // REDUCER
-  // ============================================================
+    // ============================================================
+    // REDUCER
+    // ============================================================
 
-  @Bean
-  @ConditionalOnMissingBean
-  ReducerRegistry reducerRegistry(List<Reducer> reducers) {
-    LOG.info("reducer_registry_initialized reducerCount={}", reducers.size());
-    return new ReducerRegistry(reducers);
-  }
+    @Bean
+    @ConditionalOnMissingBean
+    ReducerRegistry reducerRegistry(List<Reducer> reducers) {
+        LOG.info("reducer_registry_initialized reducerCount={}", reducers.size());
+        return new ReducerRegistry(reducers);
+    }
 
-  @Bean
-  @ConditionalOnMissingBean
-  TimelineWorker timelineWorker(
-      PShardStateStoreRegistry stateStores,
-      PartitionConfig partitionConfig,
-      TimelineBatchWriter writer) {
-    LOG.info("timeline_worker_initialized");
-    return new TimelineWorker(stateStores, partitionConfig, writer);
-  }
+    @Bean
+    @ConditionalOnMissingBean
+    TimelineWorker timelineWorker(
+            PShardStateStoreRegistry stateStores,
+            PartitionConfig partitionConfig,
+            TimelineBatchWriter writer) {
+        LOG.info("timeline_worker_initialized");
+        return new TimelineWorker(stateStores, partitionConfig, writer);
+    }
 
-  @Bean
-  @ConditionalOnMissingBean
-  WsWorker wsWorker(WsCoalescingQueue queue, UiRealtimePublisher publisher) {
-    LOG.info("ws_worker_initialized");
-    return new WsWorker(queue, publisher);
-  }
+    @Bean
+    @ConditionalOnMissingBean
+    WsWorker wsWorker(WsCoalescingQueue queue, UiRealtimePublisher publisher) {
+        LOG.info("ws_worker_initialized");
+        return new WsWorker(queue, publisher);
+    }
 }

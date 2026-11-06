@@ -3,41 +3,49 @@ package com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Cấu hình backpressure.
+ * Cấu hình backpressure cho pipeline ingest.
  *
- * <p><b>Chiến lược:</b>
- *
- * <ul>
- *   <li>{@code maxInflightRecords} — số record tối đa đang trong pipeline (đã append WAL nhưng chưa
- *       checkpoint). Vượt ngưỡng → 503.
- *   <li>{@code rejectPolicy} — REJECT (fail fast) hoặc BLOCK (chờ).
- *   <li>{@code blockTimeoutMs} — nếu BLOCK, thời gian chờ tối đa.
- * </ul>
- *
- * <p>Giá trị mặc định: 50,000 records — đủ cho ~50 giây ở tốc độ 1000 rec/s.
+ * Trước khi nhận trách nhiệm ghi WAL, mỗi batch record phải
+ * {@code acquire(acceptedCount)}. Số record đang "inflight" (đã nhận, chưa được checkpoint)
+ * không được vượt {@link #maxInflightRecords}.
  */
 @ConfigurationProperties(prefix = "platform.zeebe-export.pipeline.backpressure")
 public record BackpressureConfig(
-    long maxInflightRecords, String rejectPolicy, long blockTimeoutMs) {
+        long maxInflightRecords,
+        Policy rejectPolicy,
+        long blockTimeoutMs) {
 
-  public BackpressureConfig {
-    if (maxInflightRecords <= 0) {
-      maxInflightRecords = 50_000L;
-    }
-    if (rejectPolicy == null || rejectPolicy.isBlank()) {
-      rejectPolicy = "reject";
-    }
-    if (blockTimeoutMs <= 0) {
-      blockTimeoutMs = 1_000L;
-    }
-  }
+    /** ~50 giây ở throughput 1000 rec/s — đủ buffer cho burst ngắn. */
+    public static final long DEFAULT_MAX_INFLIGHT = 50_000L;
 
-  public Policy resolvePolicy() {
-    return "block".equalsIgnoreCase(rejectPolicy.trim()) ? Policy.BLOCK : Policy.REJECT;
-  }
+    /** Ngắn để không block HTTP thread quá lâu — Exporter sẽ retry. */
+    public static final long DEFAULT_BLOCK_TIMEOUT_MS = 1_000L;
 
-  public enum Policy {
-    REJECT,
-    BLOCK
-  }
+    public BackpressureConfig {
+        // --- maxInflightRecords ---
+        if (maxInflightRecords == 0L) {
+            maxInflightRecords = DEFAULT_MAX_INFLIGHT;
+        } else if (maxInflightRecords < 0L) {
+            throw new IllegalArgumentException(
+                    "maxInflightRecords phải dương, hiện tại: " + maxInflightRecords);
+        }
+
+        // --- rejectPolicy ---
+        if (rejectPolicy == null) {
+            rejectPolicy = Policy.REJECT;
+        }
+
+        // --- blockTimeoutMs ---
+        if (blockTimeoutMs == 0L) {
+            blockTimeoutMs = DEFAULT_BLOCK_TIMEOUT_MS;
+        } else if (blockTimeoutMs < 0L) {
+            throw new IllegalArgumentException(
+                    "blockTimeoutMs phải không âm, hiện tại: " + blockTimeoutMs);
+        }
+    }
+
+    public enum Policy {
+        REJECT,
+        BLOCK
+    }
 }

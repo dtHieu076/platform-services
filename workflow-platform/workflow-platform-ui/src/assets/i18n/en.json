@@ -129,6 +129,18 @@
       "alerting": "Alerting",
       "webhooks": "Webhooks",
       "environments": "Environments"
+    },
+
+    "selfhealing": {
+      "failures": "Self-healing Failures",
+      "failureDetail": "Failure Detail",
+      "catalog": "Error Catalog",
+      "catalogSuggestions": "Catalog Suggestions",
+      "catalogMatchTester": "Match Tester",
+      "catalogDetail": "Catalog Detail",
+      "processMap": "Process Map",
+      "analytics": "Analytics",
+      "config": "Configuration"
     }
   },
   "dashboard": {
@@ -270,7 +282,15 @@
       "modeling": "Modeling",
       "runtime": "Runtime",
       "analysis": "Analysis",
-      "system": "System"
+      "system": "System",
+      "selfhealing": "Self-healing"
+    },
+    "selfhealing": {
+      "failures": "Self-healing Failures",
+      "processMap": "Process Map",
+      "catalog": "Error Catalog",
+      "analytics": "Analytics",
+      "config": "Configuration"
     },
     "teams": "Teams",
     "users": "Users",
@@ -289,6 +309,480 @@
     "alertingSettings": "Alerting",
     "webhooks": "Webhooks",
     "systemLogs": "System Logs"
+  },
+  "selfhealing": {
+    "common": {
+      "aiBadge": "AI",
+      "aiTooltip": "AI-generated content — requires human review"
+    },
+    "source": {
+      "catalog": "Catalog",
+      "ai": "AI (pending review)",
+      "rule": "Rule",
+      "manual": "Manual"
+    },
+    "severity": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "critical": "Critical"
+    },
+    "status": {
+      "detected": "Detected",
+      "investigating": "Investigating",
+      "awaitingApproval": "Awaiting approval",
+      "remediating": "Remediating",
+      "verifying": "Verifying",
+      "resolved": "Resolved",
+      "escalated": "Escalated"
+    },
+    "type": {
+      "jobFailed": "Job failed",
+      "incident": "Incident",
+      "stuck": "Stuck",
+      "workerSilent": "Worker silent"
+    },
+    "actionType": {
+      "retry": "Retry",
+      "resolveWithVariable": "Resolve with variable",
+      "cancelInstance": "Cancel instance",
+      "modifyToken": "Modify token",
+      "compensation": "Compensation",
+      "customWebhook": "Custom webhook",
+      "escalate": "Escalate"
+    },
+    "risk": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High"
+    },
+    "outcome": {
+      "resolved": "Resolved",
+      "escalated": "Escalated",
+      "failed": "Failed"
+    },
+    "timelineActor": {
+      "user": "User",
+      "system": "System",
+      "policy": "Policy"
+    },
+
+    "failures": {
+      "title": "Failures",
+      "subtitle": "Errors detected, diagnosed and remediated automatically",
+      "filters": {
+        "status": "Status",
+        "type": "Type",
+        "severity": "Severity",
+        "source": "Classification source",
+        "hasAiSuggestion": "Only failures with AI suggestion",
+        "clear": "Clear filters"
+      },
+      "columns": {
+        "fingerprint": "Fingerprint",
+        "type": "Type",
+        "severity": "Severity",
+        "status": "Status",
+        "instances": "Instances",
+        "sla": "SLA",
+        "detectedAt": "Detected"
+      },
+      "empty": {
+        "title": "No failures",
+        "message": "System is running stable — no failures match the current filters"
+      },
+      "error": {
+        "title": "Failed to load failures"
+      }
+    },
+
+    "detail": {
+      "loadError": "Failed to load failure detail",
+      "contextPack": {
+        "title": "Data analyzed by the system",
+        "subtitle": "Contexts collected and sent to AI for diagnosis",
+        "capturedAt": "Captured at",
+        "empty": "No evidence data",
+        "stats": {
+          "findings": "Findings",
+          "rawExcerpts": "Raw data",
+          "precedents": "Precedents",
+          "allowedActions": "Allowed actions"
+        },
+        "sections": {
+          "failureSummary": "Failure summary",
+          "findings": "Structured findings",
+          "rawExcerpts": "Raw data (log, metadata, error)",
+          "precedents": "Historical precedents",
+          "businessContext": "Business context",
+          "allowedActions": "Allowed actions",
+          "variables": "Process variables"
+        },
+        "hints": {
+          "findings": "Extracted by rules (type drift, retry pattern, blast radius...), each with evidence ID for AI to reference.",
+          "rawExcerpts": "Original content from SDK metadata, worker log and error message — sensitive data already redacted.",
+          "variables": "Not sent directly to prompt. Used only for evidence extraction (e.g. diff from last success)."
+        },
+        "labels": {
+          "process": "Process",
+          "team": "Team",
+          "sensitiveFields": "Sensitive fields",
+          "rootCause": "Root cause",
+          "resolution": "Resolution"
+        }
+      },
+      "header": {
+        "diagnosedByAi": "Diagnosed by AI",
+        "affectedInstances": "Affected instances",
+        "detectedAt": "Detected"
+      },
+      "diagnosis": {
+        "title": "Diagnosis",
+        "rootCauses": "Possible root causes",
+        "confidence": "Confidence",
+        "evidence": "Evidence",
+        "noDiagnosis": "No diagnosis yet — please review manually"
+      },
+      "evidence": {
+        "title": "Evidence",
+        "viewer": "View raw data",
+        "empty": "No findings extracted"
+      },
+      "impact": {
+        "title": "Impact",
+        "affectedInstances": "Affected instances",
+        "slaRisk": "SLA at risk",
+        "businessKeys": "Business keys",
+        "instances": "Instance IDs"
+      },
+      "proposedActions": {
+        "title": "Proposed actions",
+        "approve": "Approve",
+        "reject": "Reject",
+        "dryRun": "Preview (dry-run)",
+        "empty": "No proposed actions",
+        "autoApprovable": "Auto-approvable"
+      },
+      "precedents": {
+        "title": "Past similar failures",
+        "empty": "No similar cases yet"
+      },
+      "timeline": {
+        "title": "Status history",
+        "empty": "No transitions yet"
+      },
+      "agent": {
+  "title": "AI Investigation",
+  "subtitle": "Agent session — investigation steps and final report",
+  "empty": "No investigation yet",
+  "investigate": "Investigate with AI",
+  "cancel": "Cancel session",
+  "meta": {
+    "status": "Status",
+    "mode": "Mode",
+    "outcome": "Outcome",
+    "steps": "Steps",
+    "writes": "Writes",
+    "tokens": "Tokens (in / out)",
+    "startedAt": "Started"
+  },
+  "outcome": {
+    "resolvedVerified": "Resolved & verified",
+    "mitigated": "Mitigated (unverified)",
+    "handedOff": "Handed off",
+    "noAction": "No action needed"
+  },
+  "report": {
+    "title": "Final report",
+    "rootCause": "Root cause",
+    "actionsTaken": "Actions taken",
+    "verification": "Verification",
+    "allPass": "All criteria passed",
+    "notAllPass": "Some criteria did not pass",
+    "followUp": "Follow-up",
+    "catalogSuggestion": "Catalog suggestion"
+  },
+  "steps": {
+    "title": "Investigation steps",
+    "args": "Arguments",
+    "result": "Result"
+  },
+  "askHuman": {
+    "title": "Agent needs an answer",
+    "placeholder": "Type your answer…",
+    "submit": "Send answer"
+  }
+}
+    },
+
+    "evidenceGroup": {
+      "dataTypeMismatch": "Data type mismatch",
+      "diffFromLastSuccess": "Diff from last success",
+      "changeCorrelation": "Correlated with recent change",
+      "blastRadius": "Blast radius",
+      "retryPattern": "Retry pattern",
+      "silentSignal": "Silent signal",
+      "pastIncidents": "Past similar incidents"
+    },
+
+    "approval": {
+      "approveTitle": "Approve action",
+      "approveSubtitle": "Action will be executed immediately after confirmation.",
+      "rejectTitle": "Reject action",
+      "rejectSubtitle": "Failure will be escalated and require manual handling.",
+      "escalateTitle": "Escalate failure",
+      "escalateSubtitle": "Failure will be handed off to an external handler.",
+      "escalate": "Escalate",
+      "verifyNow": "Verify now",
+      "actionType": "Action type",
+      "actionToReject": "Action to reject",
+      "risk": "Risk level",
+      "params": "Parameters",
+      "acknowledge": "I have read and confirm executing this action",
+      "confirmApprove": "Confirm approval",
+      "confirmReject": "Confirm rejection",
+      "confirmEscalate": "Confirm escalation",
+      "reason": "Reason",
+      "reasonPlaceholder": "Enter reason (min 10 chars)...",
+      "escalateReasonPlaceholder": "Escalation reason...",
+      "assignee": "Assignee (optional)",
+      "assigneePlaceholder": "Email or user ID",
+      "dryRunTitle": "Impact preview (dry-run)",
+      "dryRunSubtitle": "Not executed — shows estimated impact only.",
+      "dryRunTargets": "Target instances",
+      "dryRunTargetList": "Affected instances",
+      "dryRunImpact": "Estimated impact",
+      "dryRunEmpty": "No dry-run result yet. Click \"Run dry-run\" to preview.",
+      "runDryRun": "Run dry-run"
+    },
+
+    "evidence": {
+      "viewerTitle": "Raw data",
+      "copy": "Copy",
+      "copied": "Copied",
+      "redacted": "[REDACTED]"
+    },
+
+    "degraded": {
+      "banner": "AI is disabled. Detection and Catalog-based processing still work.",
+      "noAiDiagnosis": "Diagnosis generated by rule-based logic, no AI"
+    },
+
+    "catalog": {
+      "title": "Error Catalog",
+      "subtitle": "Declared error patterns for automatic classification and remediation",
+      "loadError": "Failed to load catalog",
+      "suggestions": "AI Suggestions",
+      "suggestionsSubtitle": "Catalog entries proposed by AI waiting for human approval",
+      "suggestionsEmpty": {
+        "title": "No suggestions yet",
+        "message": "AI hasn't proposed any new catalog entries until a failure is resolved"
+      },
+      "empty": {
+        "title": "No catalog entries yet",
+        "message": "Create the first catalog entry to start automatic error classification"
+      },
+      "scope": {
+        "process": "By process",
+        "jobType": "By job type"
+      },
+      "source": {
+        "manual": "Manual",
+        "ai_suggested": "AI suggested",
+        "ai": "AI suggested",
+        "llm": "AI (pending review)",
+        "rule": "Rule"
+      },
+      "columns": {
+        "actions": "Actions",
+        "updatedAt": "Updated"
+      },
+      "detail": {
+        "back": "Back to list",
+        "info": "General information",
+        "loadError": "Failed to load catalog entry",
+        "approvedBy": "Approved by",
+        "createdAt": "Created",
+        "noConditions": "No match conditions",
+        "autoEnabled": "Auto-approve",
+        "minConfidence": "Min confidence",
+        "maxBlastRadius": "Max blast radius",
+        "maxAttempts": "Max attempts",
+        "allowedActions": "Allowed actions"
+      },
+      "suggestion": {
+        "approve": "Approve",
+        "reject": "Reject"
+      },
+      "form": {
+        "createTitle": "Create catalog entry",
+        "editTitle": "Edit catalog entry",
+        "entry": "Catalog entry",
+        "code": "Error code",
+        "codePlaceholder": "E.g.: PAYMENT_TIMEOUT",
+        "scope": "Scope",
+        "scopeRef": "Scope reference",
+        "matchConditions": "Match conditions (JSON)",
+        "businessMeaning": "Business meaning",
+        "owner": "Owner",
+        "ownerPlaceholder": "Select owner",
+        "severity": "Severity",
+        "sla": "SLA (hours)",
+        "source": "Source",
+        "handlingPlan": "Handling plan",
+        "autoPolicy": "Auto policy",
+        "autoEnabled": "Enable auto-approve",
+        "minConfidence": "Min confidence",
+        "maxBlastRadius": "Max blast radius",
+        "maxAttempts": "Max attempts",
+        "allowedActions": "Allowed actions"
+      },
+      "matchTester": {
+        "title": "Match Tester",
+        "subtitle": "Select a catalog entry and a failure ID to see if they match",
+        "selectEntry": "Select catalog entry",
+        "failureId": "Failure ID",
+        "run": "Run test",
+        "matched": "Matched",
+        "notMatched": "Not matched"
+      }
+    },
+
+    "processMap": {
+      "title": "Process Failure Map",
+      "subtitle": "Visualize failure density per process step",
+      "loadError": "Failed to load BPMN or heatmap",
+      "filter": {
+        "process": "Process",
+        "from": "From",
+        "to": "To"
+      },
+      "legend": {
+        "title": "Failure density",
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High",
+        "critical": "Critical"
+      },
+      "tooltip": {
+        "openFailures": "Open failures",
+        "totalFailures": "Total failures",
+        "affectedInstances": "Affected instances"
+      },
+      "elementPanel": {
+        "title": "Failures at this element",
+        "empty": "No failures at this element"
+      }
+    },
+
+    "config": {
+      "title": "Self-healing Configuration",
+      "subtitle": "Manage LLM, auto-approval policies, sensitive data redaction and feature flags",
+      "loadError": "Failed to load configuration",
+      "tabs": {
+        "llm": "LLM",
+        "policy": "Policy",
+        "redaction": "Data Redaction",
+        "featureFlag": "Feature Flag"
+      },
+      "llm": {
+        "title": "LLM Provider Configuration",
+        "enabled": "Enable LLM",
+        "provider": "Provider",
+        "model": "Model",
+        "baseUrl": "Base URL",
+        "apiKey": "API Key",
+        "apiKeyPlaceholder": "Enter new key to update, leave empty to keep existing",
+        "timeoutMs": "Timeout (ms)",
+        "maxTokens": "Max tokens / call",
+        "cacheEnabled": "Cache by fingerprint",
+        "maxCallsPerMinute": "Max calls / minute",
+        "maxCallsPerDay": "Max calls / day",
+        "testConnection": "Test connection",
+        "testOk": "Connection successful",
+        "testFail": "Connection failed",
+        "apiKeyOptional": "(optional)",
+        "apiKeyOptionalHint": "Leave empty if server doesn't require a key",
+        "baseUrlDefaultHint": "Leave empty to use default",
+        "addProvider": "Add provider",
+        "noProviders": "No providers yet — create one to start using AI",
+        "active": "Active",
+        "disabled": "Disabled",
+        "newProviderTitle": "New LLM provider",
+        "editProviderTitle": "Edit provider",
+        "name": "Name",
+        "activate": "Set active"
+      },
+      "policy": {
+        "title": "Auto-approval Policy",
+        "subtitle": "Safety thresholds for auto-approve — any action exceeding them requires human approval",
+        "autoApproveMinConfidence": "Min confidence for auto-approve",
+        "confidenceWarn": "Should be ≥ 0.7 to avoid wrong auto-approvals",
+        "maxBlastRadius": "Max blast radius",
+        "maxAttempts": "Max attempts per failure",
+        "verificationWindowSeconds": "Verification window (seconds)",
+        "allowedActions": "Allowed actions"
+      },
+      "redaction": {
+        "title": "Sensitive Data Redaction",
+        "subtitle": "Declare field-name patterns containing PII/secrets — redacted before sending to LLM",
+        "enabled": "Enable redaction",
+        "pattern": "Pattern (regex)",
+        "scope": "Scope",
+        "addField": "Add rule",
+        "empty": "No rules yet — safe default will be used"
+      },
+      "featureFlag": {
+        "title": "Feature Flag",
+        "selfhealingEnabled": "Enable Self-healing module",
+        "selfhealingHint": "Disable to hide the whole module from UI",
+        "aiEnabled": "Enable AI",
+        "aiHint": "Disable to enter degraded mode — detection and Catalog-based processing still work",
+        "degradedBanner": "AI is disabled — system runs in degraded mode"
+      }
+    },
+
+    "analytics": {
+      "title": "Self-healing Analytics",
+      "subtitle": "Measure automation efficiency and detect harmful actions",
+      "apply": "Apply",
+      "granularity": "Granularity",
+      "granularity_hour": "Hourly",
+      "granularity_day": "Daily",
+      "granularity_week": "Weekly",
+      "granularity_month": "Monthly",
+      "range": {
+        "7d": "7 days",
+        "30d": "30 days",
+        "90d": "90 days",
+        "custom": "Custom"
+      },
+      "kpi": {
+        "mttrP50": "MTTR P50",
+        "mttrP95": "MTTR P95",
+        "autoFixRate": "Auto-fix rate",
+        "wrongActions": "Wrong actions",
+        "silentErrors": "Silent errors detected"
+      },
+      "charts": {
+        "mttrTrend": "MTTR over time",
+        "autoFixRate": "Auto-fix rate over time",
+        "llmUsage": "LLM calls over time",
+        "empty": "No data in this range"
+      },
+      "wrongActionsPanel": {
+        "title": "Harmful actions (target: 0)",
+        "subtitle": "Approved/executed actions that caused negative outcomes",
+        "empty": "No harmful actions — target achieved",
+        "cols": {
+          "failure": "Failure",
+          "action": "Action",
+          "approvedBy": "Approved by",
+          "outcome": "Outcome",
+          "occurredAt": "Occurred at"
+        }
+      }
+    }
   },
   "processDefinition": {
     "list": {

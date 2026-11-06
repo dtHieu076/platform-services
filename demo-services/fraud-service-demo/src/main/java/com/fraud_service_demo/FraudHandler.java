@@ -34,6 +34,14 @@ public class FraudHandler {
         LOG.info("[FRAUD] Result: orderId={} fraudPassed={} fraudScore={}",
                 orderId, fraudPassed, fraudScore);
 
+        // test tạo lỗi
+        try {
+            Thread.sleep(30_000L);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return JobResult.fail("Interrupted during sleep");
+        }
+
         return JobResult.complete(Map.of(
                 "fraudPassed", fraudPassed,
                 "fraudScore", fraudScore));

@@ -221,7 +221,7 @@ public class StreamLifecycleManager {
   // =================================================================
 
   private void ensureStream(String topic) {
-    streams.computeIfAbsent(topic, t -> new TopicStream(t).start());
+    streams.computeIfAbsent(topic, TopicStream::new).start();
   }
 
   private void runWatchdog() {
@@ -274,6 +274,7 @@ public class StreamLifecycleManager {
       }
       LOG.info("topic_stream_stopping topic={} reason={}", topic, reason);
       closeSubscription();
+      streams.remove(topic, this);
     }
 
     void forceReconnect(String reason) {

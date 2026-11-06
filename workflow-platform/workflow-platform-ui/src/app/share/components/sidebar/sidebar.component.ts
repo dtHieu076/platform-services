@@ -142,6 +142,18 @@ export class SidebarComponent {
         ],
       },
 
+      {
+        label: 'sidebar.section.selfhealing',
+        icon: 'selfhealing',
+        children: [
+          { label: 'sidebar.selfhealing.failures', route: '/selfhealing', icon: 'incidents' },
+          { label: 'sidebar.selfhealing.processMap', route: '/selfhealing/process-map', icon: 'processDefinitions' },
+          { label: 'sidebar.selfhealing.catalog', route: '/selfhealing/catalog', icon: 'topics' },
+          { label: 'sidebar.selfhealing.analytics', route: '/selfhealing/analytics', icon: 'reports' },
+          { label: 'sidebar.selfhealing.config', route: '/selfhealing/config', icon: 'settings' },
+        ],
+      },
+
       // ============================================
       // ④ ANALYSIS - Phân tích & Kiểm toán
       // ============================================

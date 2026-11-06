@@ -1,6 +1,8 @@
 package com.workflowplatform.sdk.api.transport;
 
 import com.workflowplatform.sdk.api.model.Job;
+import com.workflowplatform.sdk.api.result.FailResult;
+
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -28,4 +30,20 @@ public interface JobStream {
       long jobKey, String errorCode, String errorMessage, Map<String, Object> variables) {}
 
   default void reportHeartbeat(List<Long> activeJobKeys) {}
+
+  default void reportFailFull(long jobKey, FailResult result) {
+    reportFail(
+        jobKey,
+        result.getErrorMessage(),
+        result.getErrorDetails(),
+        result.getRetryBackoff() != null ? result.getRetryBackoff().toMillis() : null);
+  }
+
+  default void reportHeartbeatFull(
+      List<Long> activeJobKeys,
+      Long ackLatencyMs,
+      Integer consecutiveMisses,
+      String connectionState) {
+    reportHeartbeat(activeJobKeys);
+  }
 }

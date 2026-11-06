@@ -55,12 +55,51 @@ public final class WsMessage {
     }
   }
 
+  @JsonInclude(JsonInclude.Include.NON_NULL)
   public record Fail(
-      String type, long jobKey, String errorMessage, String errorDetails, Long retryBackoffMs) {
+      String type,
+      long jobKey,
+      String errorMessage,
+      String errorDetails,
+      Long retryBackoffMs,
+      String throwableClass,
+      List<StackTraceFrame> stackTrace,
+      List<String> logLines,
+      Long durationMs) {
+
+    public Fail {
+      stackTrace = stackTrace == null ? null : List.copyOf(stackTrace);
+      logLines = logLines == null ? null : List.copyOf(logLines);
+    }
+
     public static Fail of(long jobKey, String msg, String details, Long backoffMs) {
-      return new Fail("fail", jobKey, msg, details, backoffMs);
+      return new Fail("fail", jobKey, msg, details, backoffMs, null, null, null, null);
+    }
+
+    public static Fail ofFull(
+        long jobKey,
+        String msg,
+        String details,
+        Long backoffMs,
+        String throwableClass,
+        List<StackTraceFrame> stackTrace,
+        List<String> logLines,
+        Long durationMs) {
+      return new Fail(
+          "fail",
+          jobKey,
+          msg,
+          details,
+          backoffMs,
+          throwableClass,
+          stackTrace,
+          logLines,
+          durationMs);
     }
   }
+
+  public record StackTraceFrame(
+      String className, String methodName, String fileName, int lineNumber) {}
 
   public record BpmnError(
       String type,
@@ -77,13 +116,25 @@ public final class WsMessage {
     }
   }
 
-  public record Heartbeat(String type, List<Long> activeJobKeys) {
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  public record Heartbeat(
+      String type,
+      List<Long> activeJobKeys,
+      Long ackLatencyMs,
+      Integer consecutiveMisses,
+      String connectionState) {
+
     public Heartbeat {
       activeJobKeys = activeJobKeys == null ? List.of() : List.copyOf(activeJobKeys);
     }
 
     public static Heartbeat of(List<Long> keys) {
-      return new Heartbeat("heartbeat", keys);
+      return new Heartbeat("heartbeat", keys, null, null, null);
+    }
+
+    public static Heartbeat ofFull(
+        List<Long> keys, Long ackLatencyMs, Integer consecutiveMisses, String connectionState) {
+      return new Heartbeat("heartbeat", keys, ackLatencyMs, consecutiveMisses, connectionState);
     }
   }
 
@@ -108,9 +159,11 @@ public final class WsMessage {
     @JsonSubTypes.Type(value = Job.class, name = "job"),
     @JsonSubTypes.Type(value = Ping.class, name = "ping"),
     @JsonSubTypes.Type(value = Shutdown.class, name = "shutdown"),
-    @JsonSubTypes.Type(value = ReRegisterRequired.class, name = "re-register-required")
+    @JsonSubTypes.Type(value = ReRegisterRequired.class, name = "re-register-required"),
+    @JsonSubTypes.Type(value = ContextPullRequest.class, name = "context-pull-request")
   })
-  public sealed interface Incoming permits Registered, Job, Ping, Shutdown, ReRegisterRequired {}
+  public sealed interface Incoming
+      permits Registered, Job, Ping, Shutdown, ReRegisterRequired, ContextPullRequest {}
 
   public record Registered(
       String type,
@@ -151,4 +204,29 @@ public final class WsMessage {
   public record Shutdown(String type, String reason, long gracePeriodMs) implements Incoming {}
 
   public record ReRegisterRequired(String type, String reason) implements Incoming {}
+
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  public record ContextPullRequest(
+      String type, String requestId, long jobKey, Instant fromTs, Instant toTs, int maxLines)
+      implements Incoming {}
+
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  public record ContextPullResponse(
+      String type,
+      String requestId,
+      long jobKey,
+      List<String> logLines,
+      String stackTrace,
+      String errorReason) {
+
+    public ContextPullResponse {
+      logLines = logLines == null ? List.of() : List.copyOf(logLines);
+    }
+
+    public static ContextPullResponse of(
+        String requestId, long jobKey, List<String> lines, String stackTrace, String errorReason) {
+      return new ContextPullResponse(
+          "context-pull-response", requestId, jobKey, lines, stackTrace, errorReason);
+    }
+  }
 }

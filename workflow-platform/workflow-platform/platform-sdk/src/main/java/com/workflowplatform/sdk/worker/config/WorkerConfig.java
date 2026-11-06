@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 public final class WorkerConfig {
 
@@ -18,6 +19,7 @@ public final class WorkerConfig {
   private final int maxJobsActive;
   private final long jobTimeoutMs;
   private final Duration longPollTimeout;
+  private final Set<String> features;
 
   private WorkerConfig(Builder b) {
     this.workerId = Objects.requireNonNull(b.workerId, "workerId must not be null");
@@ -30,6 +32,7 @@ public final class WorkerConfig {
     this.jobTimeoutMs = b.jobTimeoutMs;
     this.longPollTimeout =
         Objects.requireNonNull(b.longPollTimeout, "longPollTimeout must not be null");
+    this.features = b.features == null ? Set.of() : Set.copyOf(b.features);
     validate();
   }
 
@@ -96,6 +99,10 @@ public final class WorkerConfig {
     return longPollTimeout;
   }
 
+  public Set<String> getFeatures() {
+    return features;
+  }
+
   public Map<String, Object> toMetadata() {
     Map<String, Object> md = new LinkedHashMap<>();
     if (serviceName != null) md.put("serviceName", serviceName);
@@ -104,6 +111,9 @@ public final class WorkerConfig {
     if (zone != null) md.put("zone", zone);
     md.put("startedAt", java.time.Instant.now().toString());
     md.put("sdkVersion", sdkVersion());
+    if (features != null && !features.isEmpty()) {
+      md.put("features", List.copyOf(features));
+    }
     return Collections.unmodifiableMap(md);
   }
 
@@ -127,6 +137,7 @@ public final class WorkerConfig {
     private int maxJobsActive = 10;
     private long jobTimeoutMs = 300_000L;
     private Duration longPollTimeout = Duration.ofSeconds(30);
+    private Set<String> features = Set.of();
 
     private Builder() {}
 
@@ -172,6 +183,11 @@ public final class WorkerConfig {
 
     public Builder longPollTimeout(Duration longPollTimeout) {
       this.longPollTimeout = longPollTimeout;
+      return this;
+    }
+
+    public Builder features(Set<String> features) {
+      this.features = features;
       return this;
     }
 

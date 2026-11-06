@@ -10,7 +10,12 @@ import com.workflowplatform.sdk.api.result.FailResult;
 import com.workflowplatform.sdk.api.result.JobResult;
 import com.workflowplatform.sdk.api.transport.CorrelationContext;
 import com.workflowplatform.sdk.api.transport.JobStream;
+import com.workflowplatform.sdk.worker.config.JobContextConfig;
+import com.workflowplatform.sdk.worker.context.JobContext;
+import com.workflowplatform.sdk.worker.context.JobLogBuffer;
+import com.workflowplatform.sdk.worker.context.redaction.LogRedactor;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -34,13 +39,25 @@ public final class JobDispatcher {
   private final JobStream jobStream;
   private final ThreadPoolManager pool;
   private final Set<Long> activeJobKeys = ConcurrentHashMap.newKeySet();
+  private final JobLogBuffer logBuffer;
+  private final LogRedactor logRedactor;
+  private final JobContextConfig contextConfig;
 
   public JobDispatcher(
-      String workerId, JobHandler handler, JobStream jobStream, ThreadPoolManager pool) {
+      String workerId,
+      JobHandler handler,
+      JobStream jobStream,
+      ThreadPoolManager pool,
+      JobLogBuffer logBuffer,
+      LogRedactor logRedactor,
+      JobContextConfig contextConfig) {
     this.workerId = Objects.requireNonNull(workerId, "workerId must not be null");
     this.handler = Objects.requireNonNull(handler, "handler must not be null");
     this.jobStream = Objects.requireNonNull(jobStream, "jobStream must not be null");
     this.pool = Objects.requireNonNull(pool, "pool must not be null");
+    this.logBuffer = Objects.requireNonNull(logBuffer, "logBuffer must not be null");
+    this.logRedactor = Objects.requireNonNull(logRedactor, "logRedactor must not be null");
+    this.contextConfig = Objects.requireNonNull(contextConfig, "contextConfig must not be null");
   }
 
   // -----------------------------------------------------------------
@@ -134,9 +151,11 @@ public final class JobDispatcher {
     long processingStartedAtNanos = System.nanoTime();
 
     try (var scope =
-        correlationId != null
-            ? CorrelationContext.set(correlationId)
-            : CorrelationContext.setIfAbsent()) {
+            correlationId != null
+                ? CorrelationContext.set(correlationId)
+                : CorrelationContext.setIfAbsent();
+        var ctxScope =
+            contextConfig.enabled() ? JobContext.set(job, logBuffer) : JobContext.Scope.noop()) {
 
       LOG.info(
           "job_processing_started workerId={} jobKey={} topic={}"
@@ -238,31 +257,65 @@ public final class JobDispatcher {
           .withVariables(exception.getVariables());
     } catch (HandlerMappingException exception) {
       LOG.error(
-          "job_handler_mapping_failed workerId={} jobKey={}" + " errorType={} errorMessage={}",
+          "job_handler_mapping_failed workerId={} jobKey={} errorType={} errorMessage={}",
           workerId,
           jobKey,
           exception.getClass().getSimpleName(),
           exception.getMessage(),
           exception);
-
-      return JobResult.fail(exception.getMessage()).withErrorDetails(stackTrace(exception));
+      return buildFailResult(job, exception);
     } catch (RuntimeException exception) {
       LOG.error(
-          "job_handler_failed workerId={} jobKey={}" + " errorType={} errorMessage={}",
+          "job_handler_failed workerId={} jobKey={} errorType={} errorMessage={}",
           workerId,
           jobKey,
           exception.getClass().getSimpleName(),
           exception.getMessage(),
           exception);
-
-      return JobResult.fail(exception.getClass().getSimpleName() + ": " + exception.getMessage())
-          .withErrorDetails(stackTrace(exception));
+      return buildFailResult(job, exception);
     }
   }
 
   // -----------------------------------------------------------------
   // Reporting
   // -----------------------------------------------------------------
+
+  private FailResult buildFailResult(Job job, RuntimeException ex) {
+    Long durationMs = JobContext.current().map(ctx -> ctx.elapsed().toMillis()).orElse(null);
+
+    List<FailResult.StackTraceFrame> frames =
+        java.util.Arrays.stream(ex.getStackTrace())
+            .map(
+                f ->
+                    new FailResult.StackTraceFrame(
+                        f.getClassName(), f.getMethodName(), f.getFileName(), f.getLineNumber()))
+            .toList();
+
+    List<String> redactedLogs =
+        JobContext.current()
+            .map(ctx -> ctx.buffer().recent(job.getJobKey(), contextConfig.maxLinesPerJob()))
+            .orElse(List.of())
+            .stream()
+            .map(JobDispatcher::formatLogEntry)
+            .map(logRedactor::redact)
+            .filter(Objects::nonNull)
+            .toList();
+
+    String safeStackText = logRedactor.redact(stackTrace(ex));
+
+    return new FailResult(
+        ex.getClass().getSimpleName() + ": " + ex.getMessage(),
+        safeStackText,
+        null,
+        ex.getClass().getName(),
+        frames,
+        redactedLogs,
+        durationMs);
+  }
+
+  private static String formatLogEntry(com.workflowplatform.sdk.worker.context.JobLogEntry e) {
+    return String.format("[%s] %-5s %s", e.occurredAt(), e.level(), e.message());
+  }
 
   private void reportResult(Job job, JobResult result) {
     long jobKey = job.getJobKey().asLong();
@@ -335,10 +388,13 @@ public final class JobDispatcher {
   }
 
   private void reportFail(long jobKey, FailResult result) {
-    Long backoffMs = result.getRetryBackoff() == null ? null : result.getRetryBackoff().toMillis();
     LOG.debug(
-        "job_fail_request workerId={} jobKey={} retryBackoffMs={}", workerId, jobKey, backoffMs);
-    jobStream.reportFail(jobKey, result.getErrorMessage(), result.getErrorDetails(), backoffMs);
+        "job_fail_request workerId={} jobKey={} hasStructured={} logLines={}",
+        workerId,
+        jobKey,
+        result.getStackTrace() != null,
+        result.getLogLines() == null ? 0 : result.getLogLines().size());
+    jobStream.reportFailFull(jobKey, result);
   }
 
   private void reportBpmnError(long jobKey, BpmnErrorResult result) {

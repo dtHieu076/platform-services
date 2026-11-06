@@ -158,6 +158,43 @@ import BpmnNavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
         fill: #dbeafe !important;
       }
 
+      /* Heatmap */
+      ::ng-deep .node-heat-1 .djs-visual > rect,
+      ::ng-deep .node-heat-1 .djs-visual > circle,
+      ::ng-deep .node-heat-1 .djs-visual > polygon {
+        stroke: #fbbf24 !important;
+        stroke-width: 2px !important;
+        fill: #fef3c7 !important;
+      }
+      ::ng-deep .node-heat-2 .djs-visual > rect,
+      ::ng-deep .node-heat-2 .djs-visual > circle,
+      ::ng-deep .node-heat-2 .djs-visual > polygon {
+        stroke: #fb923c !important;
+        stroke-width: 2px !important;
+        fill: #fed7aa !important;
+      }
+      ::ng-deep .node-heat-3 .djs-visual > rect,
+      ::ng-deep .node-heat-3 .djs-visual > circle,
+      ::ng-deep .node-heat-3 .djs-visual > polygon {
+        stroke: #f87171 !important;
+        stroke-width: 2px !important;
+        fill: #fecaca !important;
+      }
+      ::ng-deep .node-heat-4 .djs-visual > rect,
+      ::ng-deep .node-heat-4 .djs-visual > circle,
+      ::ng-deep .node-heat-4 .djs-visual > polygon {
+        stroke: #ef4444 !important;
+        stroke-width: 3px !important;
+        fill: #fca5a5 !important;
+      }
+      ::ng-deep .node-heat-5 .djs-visual > rect,
+      ::ng-deep .node-heat-5 .djs-visual > circle,
+      ::ng-deep .node-heat-5 .djs-visual > polygon {
+        stroke: #dc2626 !important;
+        stroke-width: 3px !important;
+        fill: #f87171 !important;
+      }
+
       /* Node đang chạy — pulse xanh dương */
       ::ng-deep .node-running .djs-visual > rect,
       ::ng-deep .node-running .djs-visual > circle,
@@ -227,6 +264,7 @@ export class BpmnViewerComponent implements OnDestroy {
   readonly completedElementIds = input<string[]>([]);
   readonly terminatedElementIds = input<string[]>([]);
   readonly flashingElementIds = input<string[]>([]);
+  readonly elementHeatmap = input<Map<string, number>>(new Map());
 
   readonly elementClick = output<string>();
   readonly elementHover = output<{ elementId: string; x: number; y: number } | null>();
@@ -275,6 +313,7 @@ export class BpmnViewerComponent implements OnDestroy {
 
         this.highlightActiveNodes();
         this.highlightSelectedNode();
+        this.applyHeatmap();
       } catch (err: any) {
         this.errorMessage = 'Không thể render BPMN diagram: ' + (err?.message || String(err));
       }
@@ -312,6 +351,12 @@ export class BpmnViewerComponent implements OnDestroy {
       if (this.isImported) this.applyMarkers('flash', this.flashingElementIds(), this.appliedFlashingIds, 'node-flash');
     });
 
+    // Effect: heatmap overlay
+    effect(() => {
+      this.elementHeatmap();
+      if (this.isImported) this.applyHeatmap();
+    });
+
     // Fullscreen support detection + listener
     afterNextRender(() => {
       this.canUseFullscreen.set(document.fullscreenEnabled === true);
@@ -319,6 +364,39 @@ export class BpmnViewerComponent implements OnDestroy {
       this.destroyRef.onDestroy(() => {
         document.removeEventListener('fullscreenchange', this.onFullscreenChange);
       });
+    });
+  }
+
+  private appliedHeatIds: string[] = [];
+
+  private applyHeatmap(): void {
+    if (!this.viewer) return;
+    let canvas: any;
+    try {
+      canvas = this.viewer.get('canvas');
+    } catch {
+      return;
+    }
+
+    for (const cls of ['node-heat-1', 'node-heat-2', 'node-heat-3', 'node-heat-4', 'node-heat-5']) {
+      this.appliedHeatIds.forEach((id) => {
+        try {
+          canvas.removeMarker(id, cls);
+        } catch {}
+      });
+    }
+    this.appliedHeatIds = [];
+
+    const map = this.elementHeatmap();
+    if (!map || map.size === 0) return;
+
+    map.forEach((intensity, elementId) => {
+      if (!elementId || intensity <= 0) return;
+      const bucket = Math.min(5, Math.max(1, Math.ceil(intensity * 5)));
+      try {
+        canvas.addMarker(elementId, `node-heat-${bucket}`);
+        this.appliedHeatIds.push(elementId);
+      } catch {}
     });
   }
 

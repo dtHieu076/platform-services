@@ -6,12 +6,15 @@ import com.workflowplatform.sdk.api.model.JobKey;
 import com.workflowplatform.sdk.api.transport.JobStream;
 import com.workflowplatform.sdk.api.transport.VariableConverter;
 import com.workflowplatform.sdk.worker.config.WorkerConfig;
+import com.workflowplatform.sdk.worker.lifecycle.ContextPullHandler;
+import com.workflowplatform.sdk.worker.lifecycle.SessionStateTracker;
 import com.workflowplatform.sdk.worker.resilience.CircuitBreaker;
 import com.workflowplatform.sdk.worker.resilience.ReconnectStrategy;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -42,6 +45,9 @@ public final class WebSocketJobStream implements JobStream {
   private final ReconnectStrategy reconnect;
   private final CircuitBreaker circuit;
   private final VariableConverter variableConverter;
+  private final ContextPullHandler contextPullHandler;
+  private final SessionStateTracker sessionTracker;
+
   private final WsMessageSerializer serializer = new WsMessageSerializer();
   private final HttpClient httpClient = HttpClient.newHttpClient();
 
@@ -61,7 +67,9 @@ public final class WebSocketJobStream implements JobStream {
       String environment,
       ReconnectStrategy reconnect,
       CircuitBreaker circuit,
-      VariableConverter variableConverter) {
+      VariableConverter variableConverter,
+      ContextPullHandler contextPullHandler,
+      SessionStateTracker sessionTracker) {
     this.config = Objects.requireNonNull(config, "config");
     this.wsUrl = Objects.requireNonNull(wsUrl, "wsUrl");
     this.apiKey = Objects.requireNonNull(apiKey, "apiKey");
@@ -69,6 +77,8 @@ public final class WebSocketJobStream implements JobStream {
     this.reconnect = Objects.requireNonNull(reconnect, "reconnect");
     this.circuit = Objects.requireNonNull(circuit, "circuit");
     this.variableConverter = Objects.requireNonNull(variableConverter, "variableConverter");
+    this.contextPullHandler = Objects.requireNonNull(contextPullHandler, "contextPullHandler");
+    this.sessionTracker = Objects.requireNonNull(sessionTracker, "sessionTracker");
   }
 
   // ============================================================
@@ -189,6 +199,7 @@ public final class WebSocketJobStream implements JobStream {
       } finally {
         registered.set(false);
         currentWs.set(null);
+        sessionTracker.onDisconnected("iteration-end");
       }
       if (!running.get()) break;
       Duration backoff = reconnect.nextBackoff();
@@ -215,6 +226,7 @@ public final class WebSocketJobStream implements JobStream {
             .join();
 
     currentWs.set(ws);
+    sessionTracker.onConnected();
 
     sendBlocking(
         ws,
@@ -243,6 +255,10 @@ public final class WebSocketJobStream implements JobStream {
   // ============================================================
 
   private void sendAsync(Object message) {
+    if (message instanceof WsMessage.Heartbeat) {
+      sessionTracker.onHeartbeatSent(Instant.now());
+    }
+
     WebSocket ws = currentWs.get();
     if (ws == null || ws.isOutputClosed() || !registered.get()) {
       return;
@@ -309,6 +325,7 @@ public final class WebSocketJobStream implements JobStream {
 
     @Override
     public CompletionStage<?> onText(WebSocket ws, CharSequence data, boolean last) {
+      sessionTracker.onInboundMessage(Instant.now());
       buffer.append(data);
       if (last) {
         String payload = buffer.toString();
@@ -353,7 +370,6 @@ public final class WebSocketJobStream implements JobStream {
         // gọi ActivateJobs → job nằm chờ vĩnh viễn ở bước đầu tiên của BPMN.
         reportCapacity(config.getMaxJobsActive());
       }
-
       case WsMessage.Job j -> {
         LOG.debug(
             "ws_job_received workerId={} jobKey={} topic={}",
@@ -362,9 +378,7 @@ public final class WebSocketJobStream implements JobStream {
             j.topicName());
         onJobReceived.accept(toJob(j));
       }
-
       case WsMessage.Ping p -> sendAsync(WsMessage.Pong.of());
-
       case WsMessage.Shutdown s -> {
         LOG.warn(
             "ws_shutdown_received workerId={} reason={} gracePeriodMs={}",
@@ -373,12 +387,50 @@ public final class WebSocketJobStream implements JobStream {
             s.gracePeriodMs());
         running.set(false);
       }
-
       case WsMessage.ReRegisterRequired r -> {
         LOG.warn("ws_reregister_required workerId={} reason={}", config.getWorkerId(), r.reason());
         running.set(false);
       }
+      case WsMessage.ContextPullRequest req -> {
+        sendAsync(contextPullHandler.handle(req));
+      }
     }
+  }
+
+  @Override
+  public void reportFailFull(long jobKey, com.workflowplatform.sdk.api.result.FailResult result) {
+    sendAsync(
+        WsMessage.Fail.ofFull(
+            jobKey,
+            result.getErrorMessage(),
+            result.getErrorDetails(),
+            result.getRetryBackoff() != null ? result.getRetryBackoff().toMillis() : null,
+            result.getThrowableClass(),
+            toWsFrames(result.getStackTrace()),
+            result.getLogLines(),
+            result.getDurationMs()));
+  }
+
+  @Override
+  public void reportHeartbeatFull(
+      List<Long> activeJobKeys,
+      Long ackLatencyMs,
+      Integer consecutiveMisses,
+      String connectionState) {
+    sendAsync(
+        WsMessage.Heartbeat.ofFull(
+            activeJobKeys, ackLatencyMs, consecutiveMisses, connectionState));
+  }
+
+  private static List<WsMessage.StackTraceFrame> toWsFrames(
+      List<com.workflowplatform.sdk.api.result.FailResult.StackTraceFrame> frames) {
+    if (frames == null) return null;
+    return frames.stream()
+        .map(
+            f ->
+                new WsMessage.StackTraceFrame(
+                    f.className(), f.methodName(), f.fileName(), f.lineNumber()))
+        .toList();
   }
 
   private Job toJob(WsMessage.Job j) {

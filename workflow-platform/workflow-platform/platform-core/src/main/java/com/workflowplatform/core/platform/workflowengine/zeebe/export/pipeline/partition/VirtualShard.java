@@ -4,157 +4,130 @@ import com.workflowplatform.core.platform.workflowengine.zeebe.export.entity.Zee
 import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import org.jctools.queues.MpscBlockingConsumerArrayQueue;
 
 /**
- * Virtual shard — khe cắm logic cố định, không đổi runtime.
+ * Virtual shard — khe cắm logic CỐ ĐỊNH, không đổi runtime.
  *
- * <p>Số lượng vShard cố định (1024) vì đó là cơ sở cho hash routing: một {@code processInstanceKey}
- * luôn map vào cùng một vShard. Thay đổi vShard count sẽ rehash toàn bộ key → vi phạm ordering
- * per-instance.
+ * <p>Số lượng vShard cố định (1024) vì đó là cơ sở cho hash routing: một {@code
+ * processInstanceKey} luôn map vào cùng một vShard.
  *
- * <p>Mỗi vShard có queue riêng để tách biệt backpressure giữa các instance. Record chờ trong queue
- * này đến khi được worker của physical shard chứa vShard đó consume.
- *
- * <p><b>Queue impl:</b> {@link MpscBlockingConsumerArrayQueue} của JCTools — multi-producer (nhiều
- * caller enqueue) / single-consumer (pShard thread) với khả năng park khi rỗng. Nhanh hơn {@code
- * ArrayBlockingQueue} đáng kể ở hot path nhờ giảm lock contention và cache-line padding.
+ * <p>Mỗi vShard có queue riêng. Record chờ trong queue
+ * này đến khi worker của physical shard chứa vShard đó consume.
  */
 public final class VirtualShard {
 
-  private final int shardId;
-  private final int capacity;
-  private final MpscBlockingConsumerArrayQueue<ZeebeExportedRecord> queue;
-  private final AtomicLong totalEnqueued = new AtomicLong();
-  private final AtomicLong totalDequeued = new AtomicLong();
-  private final AtomicInteger currentSize = new AtomicInteger();
-  private volatile Instant lastActivityAt;
+    private final int shardId;
+    private final int capacity;
+    private final MpscBlockingConsumerArrayQueue<ZeebeExportedRecord> queue;
+    private final AtomicLong totalEnqueued = new AtomicLong();
+    private final AtomicLong totalDequeued = new AtomicLong();
+    private volatile Instant lastActivityAt;
 
-  public VirtualShard(int shardId, int capacity) {
-    if (shardId < 0) {
-      throw new IllegalArgumentException("shardId must be non-negative");
+    public VirtualShard(int shardId, int capacity) {
+        if (shardId < 0) {
+            throw new IllegalArgumentException("shardId phải không âm, hiện tại: " + shardId);
+        }
+        if (capacity <= 0) {
+            throw new IllegalArgumentException("capacity phải dương, hiện tại: " + capacity);
+        }
+        this.shardId = shardId;
+        // JCTools yêu cầu capacity là power of 2
+        this.capacity = roundUpToPowerOfTwo(capacity);
+        this.queue = new MpscBlockingConsumerArrayQueue<>(this.capacity);
+        this.lastActivityAt = Instant.now();
     }
-    if (capacity <= 0) {
-      throw new IllegalArgumentException("capacity must be positive");
+
+    public int shardId() {
+        return shardId;
     }
-    this.shardId = shardId;
-    // JCTools yêu cầu capacity là power of 2
-    int jcCapacity = roundUpToPowerOfTwo(capacity);
-    this.capacity = jcCapacity;
-    this.queue = new MpscBlockingConsumerArrayQueue<>(jcCapacity);
-    this.lastActivityAt = Instant.now();
-  }
 
-  public int shardId() {
-    return shardId;
-  }
-
-  public int capacity() {
-    return capacity;
-  }
-
-  /**
-   * Queue nội bộ — chỉ expose cho internal use.
-   *
-   * <p><b>Cảnh báo:</b> {@code MpscBlockingConsumerArrayQueue} chỉ cho phép MỘT consumer. Mọi thao
-   * tác {@code poll}/{@code drainTo}/{@code take} phải chạy trên cùng một thread (pShard thread).
-   */
-  public MpscBlockingConsumerArrayQueue<ZeebeExportedRecord> queue() {
-    return queue;
-  }
-
-  /**
-   * Cố gắng enqueue record.
-   *
-   * @return true nếu thành công, false nếu queue đầy.
-   */
-  public boolean offer(ZeebeExportedRecord record) {
-    boolean offered = queue.offer(record);
-    if (offered) {
-      totalEnqueued.incrementAndGet();
-      currentSize.incrementAndGet();
-      lastActivityAt = Instant.now();
+    /** Capacity thực tế của queue (sau khi làm tròn lên power of 2). */
+    public int capacity() {
+        return capacity;
     }
-    return offered;
-  }
 
-  /**
-   * Poll blocking — JCTools consumer-blocking semantics.
-   *
-   * <p>{@code MpscBlockingConsumerArrayQueue} chỉ cho phép MỘT consumer, và consumer này có thể
-   * park khi queue rỗng. Đây chính xác là mô hình của BatchPipeline.
-   */
-  public ZeebeExportedRecord poll(long timeout, TimeUnit unit) throws InterruptedException {
-    ZeebeExportedRecord r = queue.poll(timeout, unit);
-    if (r != null) {
-      totalDequeued.incrementAndGet();
-      currentSize.decrementAndGet();
-      lastActivityAt = Instant.now();
+    /** Cố gắng enqueue record. */
+    public boolean offer(ZeebeExportedRecord record) {
+        boolean offered = queue.offer(record);
+        if (offered) {
+            totalEnqueued.incrementAndGet();
+            lastActivityAt = Instant.now();
+        }
+        return offered;
     }
-    return r;
-  }
 
-  /**
-   * Drain tối đa {@code maxCount} record.
-   *
-   * <p>JCTools không có {@code drainTo} với semantics giống {@code ArrayBlockingQueue} — dùng poll
-   * loop với {@code relaxedPoll()} để tránh chi phí volatile read khi đã biết queue có sẵn phần tử.
-   *
-   * <p><b>Chỉ gọi từ pShard thread</b> (single-consumer).
-   */
-  public int drainTo(List<ZeebeExportedRecord> sink, int maxCount) {
-    int drained = 0;
-    while (drained < maxCount) {
-      ZeebeExportedRecord r = queue.relaxedPoll();
-      if (r == null) {
-        break;
-      }
-      sink.add(r);
-      drained++;
+    /**
+     * Poll blocking — JCTools consumer-blocking semantics.
+     *
+     * <p>Chỉ gọi từ pShard thread (single-consumer).
+     */
+    public ZeebeExportedRecord poll(long timeout, TimeUnit unit) throws InterruptedException {
+        ZeebeExportedRecord r = queue.poll(timeout, unit);
+        if (r != null) {
+            totalDequeued.incrementAndGet();
+            lastActivityAt = Instant.now();
+        }
+        return r;
     }
-    if (drained > 0) {
-      totalDequeued.addAndGet(drained);
-      currentSize.addAndGet(-drained);
-      lastActivityAt = Instant.now();
+
+    /**
+     * Drain tối đa {@code maxCount} record.
+     *
+     * <p>Dùng {@code relaxedPoll()} thay vì {@code poll()} để tránh chi phí volatile read khi đã biết
+     * queue có sẵn phần tử.
+     *
+     * <p>Chỉ gọi từ pShard thread (single-consumer).
+     */
+    public int drainTo(List<ZeebeExportedRecord> sink, int maxCount) {
+        int drained = 0;
+        while (drained < maxCount) {
+            ZeebeExportedRecord r = queue.relaxedPoll();
+            if (r == null) {
+                break;
+            }
+            sink.add(r);
+            drained++;
+        }
+        if (drained > 0) {
+            totalDequeued.addAndGet(drained);
+            lastActivityAt = Instant.now();
+        }
+        return drained;
     }
-    return drained;
-  }
 
-  public int size() {
-    return queue.size();
-  }
-
-  public boolean isEmpty() {
-    return queue.isEmpty();
-  }
-
-  public long totalEnqueued() {
-    return totalEnqueued.get();
-  }
-
-  public long totalDequeued() {
-    return totalDequeued.get();
-  }
-
-  public Instant lastActivityAt() {
-    return lastActivityAt;
-  }
-
-  public int remainingCapacity() {
-    return queue.remainingCapacity();
-  }
-
-  // ============================================================
-  // PRIVATE
-  // ============================================================
-
-  /** Làm tròn lên lũy thừa 2 gần nhất (yêu cầu của JCTools). */
-  private static int roundUpToPowerOfTwo(int v) {
-    if (v <= 0) {
-      throw new IllegalArgumentException("capacity must be positive");
+    public int size() {
+        return queue.size();
     }
-    return Integer.highestOneBit(Math.max(1, v - 1) << 1);
-  }
+
+    public boolean isEmpty() {
+        return queue.isEmpty();
+    }
+
+    public long totalEnqueued() {
+        return totalEnqueued.get();
+    }
+
+    public long totalDequeued() {
+        return totalDequeued.get();
+    }
+
+    public Instant lastActivityAt() {
+        return lastActivityAt;
+    }
+
+    public int remainingCapacity() {
+        return queue.remainingCapacity();
+    }
+
+    /**
+     * Làm tròn lên lũy thừa 2 nhỏ nhất {@code >= v}.
+     *
+     * <p>Ví dụ: 1 → 1, 8 → 8, 9 → 16, 10000 → 16384.
+     */
+    private static int roundUpToPowerOfTwo(int v) {
+        int highest = Integer.highestOneBit(v);
+        return (v == highest) ? highest : highest << 1;
+    }
 }

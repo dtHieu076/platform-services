@@ -28,6 +28,7 @@ public final class ArgumentResolverRegistry {
     chain.add(new VariableResolver(converter));
     chain.add(new VariablesResolver(converter));
     chain.add(new JobObjectResolver());
+    chain.add(new JobContextResolver());
     return new ArgumentResolverRegistry(chain);
   }
 

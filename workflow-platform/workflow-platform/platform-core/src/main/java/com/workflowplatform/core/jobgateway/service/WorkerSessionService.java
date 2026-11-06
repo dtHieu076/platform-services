@@ -23,6 +23,8 @@ public interface WorkerSessionService {
 
   void closeAll(String reason);
 
+  void onContextPullResponse(WsMessages.ContextPullResponse response);
+
   record RegisterOutcome(
       boolean success,
       WorkerSession session,

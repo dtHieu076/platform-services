@@ -1,0 +1,85 @@
+<div class="page-container">
+  <header class="page-hero">
+    <div class="page-hero__main">
+      <h1 class="page-hero__title">{{ 'selfhealing.analytics.title' | translate }}</h1>
+      <p class="page-hero__subtitle">{{ 'selfhealing.analytics.subtitle' | translate }}</p>
+    </div>
+    <div class="page-hero__actions">
+      <button type="button" class="btn btn--secondary" (click)="onRefresh()">
+        {{ 'common.actions.refresh' | translate }}
+      </button>
+    </div>
+  </header>
+
+  <div class="toolbar-card">
+    <div class="toolbar-row">
+      <div class="chip-group">
+        @for (p of presetOptions; track p) {
+          <button type="button" class="chip" [class.chip--active]="preset() === p" (click)="setPreset(p)">
+            {{ 'selfhealing.analytics.range.' + p | translate }}
+          </button>
+        }
+      </div>
+
+      @if (preset() === 'custom') {
+        <div class="custom-range">
+          <input
+            type="datetime-local"
+            class="field__input"
+            [ngModel]="customFrom()"
+            (ngModelChange)="customFrom.set($event)" />
+          <span>→</span>
+          <input
+            type="datetime-local"
+            class="field__input"
+            [ngModel]="customTo()"
+            (ngModelChange)="customTo.set($event)" />
+          <button type="button" class="btn btn--primary btn--sm" (click)="applyCustomRange()">
+            {{ 'selfhealing.analytics.apply' | translate }}
+          </button>
+        </div>
+      }
+
+      <label class="granularity">
+        <span class="section-label">{{ 'selfhealing.analytics.granularity' | translate }}</span>
+        <select class="field__input" [ngModel]="granularity()" (ngModelChange)="setGranularity($event)">
+          @for (g of granularityOptions; track g) {
+            <option [value]="g">{{ 'selfhealing.analytics.granularity_' + g | translate }}</option>
+          }
+        </select>
+      </label>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi">
+      <span class="kpi__label">{{ 'selfhealing.analytics.kpi.mttrP50' | translate }}</span>
+      <span class="kpi__value">{{ mttrP50() }}</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi__label">{{ 'selfhealing.analytics.kpi.mttrP95' | translate }}</span>
+      <span class="kpi__value">{{ mttrP95() }}</span>
+    </div>
+    <div class="kpi kpi--success">
+      <span class="kpi__label">{{ 'selfhealing.analytics.kpi.autoFixRate' | translate }}</span>
+      <span class="kpi__value">{{ autoFixRate() }}</span>
+    </div>
+    <div class="kpi" [class.kpi--danger]="wrongActionCount() > 0">
+      <span class="kpi__label">{{ 'selfhealing.analytics.kpi.wrongActions' | translate }}</span>
+      <span class="kpi__value">{{ wrongActionCount() }}</span>
+    </div>
+    <div class="kpi kpi--info">
+      <span class="kpi__label">{{ 'selfhealing.analytics.kpi.silentErrors' | translate }}</span>
+      <span class="kpi__value">{{ silentErrorCount() }}</span>
+    </div>
+  </div>
+
+  <div class="chart-grid">
+    <app-mttr-chart [points]="mttrPoints()" />
+    <app-auto-fix-rate-chart [points]="autoFixPoints()" />
+  </div>
+
+  <app-llm-usage-chart [points]="llmUsagePoints()" />
+
+  <app-wrong-actions-panel [items]="wrongActions()" />
+</div>

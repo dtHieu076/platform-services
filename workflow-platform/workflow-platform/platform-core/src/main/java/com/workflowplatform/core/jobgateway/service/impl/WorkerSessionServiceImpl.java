@@ -23,6 +23,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -89,6 +90,9 @@ public class WorkerSessionServiceImpl implements WorkerSessionService {
             ? DEFAULT_JOB_TIMEOUT_MS
             : r.jobTimeoutMs();
 
+    String sdkVersion = extractMetadataString(r.metadata(), "version");
+    Instant registeredAt = Instant.now();
+
     WorkerSession session =
         new WorkerSession(
             ws.getId(),
@@ -98,7 +102,10 @@ public class WorkerSessionServiceImpl implements WorkerSessionService {
             maxJobs,
             jobTimeout,
             ws,
-            objectMapper);
+            objectMapper,
+            sdkVersion,
+            registeredAt);
+
     registry.register(session);
 
     // Báo UI worker vừa online — kèm topics và timestamp heartbeat
@@ -158,6 +165,19 @@ public class WorkerSessionServiceImpl implements WorkerSessionService {
     for (WorkerSession s : registry.all()) {
       s.close(reason);
     }
+  }
+
+  @Override
+  public void onContextPullResponse(WsMessages.ContextPullResponse response) {
+    registry.completePull(response);
+  }
+
+  private static String extractMetadataString(Map<String, Object> meta, String key) {
+    if (meta == null) return null;
+    Object v = meta.get(key);
+    if (v == null) return null;
+    String s = String.valueOf(v).trim();
+    return s.isEmpty() ? null : s;
   }
 
   // ============================================================

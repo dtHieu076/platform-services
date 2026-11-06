@@ -1,6 +1,6 @@
 package com.workflowplatform.core.platform.workflowengine.zeebe.export.grpc;
 
-import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.backpressure.BackpressureRejectedException;
+import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.backpressure.BackpressureGate.BackpressureRejectedException;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.service.IngestZeebeRecordBatchService;
 import io.grpc.stub.StreamObserver;
 import java.time.Instant;

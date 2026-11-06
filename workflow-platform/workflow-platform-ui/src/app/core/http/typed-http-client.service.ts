@@ -13,20 +13,13 @@ import { Observable } from 'rxjs';
 import { API_BASE_PATH } from './api-base-path.token';
 
 export interface RequestOptions {
-    params?: Record<
-        string,
-        string |
-        number |
-        boolean |
-        string[] |
-        undefined
-    >;
-
-    environment?: string;
-
-    extraHeaders?: Record<string, string>;
-
-    withCredentials?: boolean;
+  params?: Record<
+    string,
+    string | number | boolean | readonly string[] | undefined
+  >;
+  environment?: string;
+  extraHeaders?: Record<string, string>;
+  withCredentials?: boolean;
 }
 
 @Injectable({

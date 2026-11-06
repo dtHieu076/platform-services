@@ -78,6 +78,7 @@ public class WorkerWebSocketHandler extends TextWebSocketHandler {
         log.info("ws_deregister sessionId={} reason={}", session.getId(), d.reason());
         session.close(new CloseStatus(1000, "deregister"));
       }
+      case WsMessages.ContextPullResponse r -> sessionService.onContextPullResponse(r);
       case WsMessages.Pong p -> {
         /* alive */
       }

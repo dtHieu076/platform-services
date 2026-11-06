@@ -1,0 +1,95 @@
+<div class="page-container">
+  <header class="page-hero">
+    <div class="page-hero__main">
+      <div class="page-hero__title-row">
+        <h1 class="page-hero__title">{{ 'selfhealing.failures.title' | translate }}</h1>
+        @if (pagination()?.totalItems; as total) {
+          <span class="count-badge">{{ total }}</span>
+        }
+      </div>
+      <p class="page-hero__subtitle">{{ 'selfhealing.failures.subtitle' | translate }}</p>
+      <div class="page-hero__meta">
+        <span class="meta-chip">
+          <span class="meta-chip__label">{{ 'common.pagination.page' | translate }}:</span>
+          <span class="meta-chip__value">{{ pagination()?.page ?? 1 }} / {{ pagination()?.totalPages ?? 1 }}</span>
+        </span>
+        <span class="meta-chip">
+          <span class="meta-chip__label">{{ 'selfhealing.failures.columns.instances' | translate }}:</span>
+          <span class="meta-chip__value">{{ items().length }}</span>
+        </span>
+      </div>
+    </div>
+
+    <div class="page-hero__actions">
+      <button type="button" class="btn btn--secondary" [disabled]="status() === 'loading'" (click)="onRefresh()">
+        {{ 'common.actions.refresh' | translate }}
+      </button>
+    </div>
+  </header>
+
+  <app-failure-filters [filter]="filter()" (filterChange)="onFilterChange($event)" />
+
+  @if (status() === 'loading' && items().length === 0) {
+    <div class="state-card state-card--loading">
+      <div class="spinner"></div>
+      <p>{{ 'common.status.loading' | translate }}</p>
+    </div>
+  }
+
+  @if (status() === 'failed') {
+    <div class="state-card state-card--error">
+      <div class="state-card__body">
+        <strong>{{ 'selfhealing.failures.error.title' | translate }}</strong>
+        <p>{{ error()?.message || ('common.status.error' | translate) }}</p>
+      </div>
+      <button type="button" class="btn btn--secondary btn--sm" (click)="onRefresh()">
+        {{ 'common.actions.refresh' | translate }}
+      </button>
+    </div>
+  }
+
+  @if (status() === 'succeeded' && items().length === 0) {
+    <div class="state-card state-card--empty">
+      <div class="empty-illustration" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M5 13l4 4L19 7" />
+        </svg>
+      </div>
+      <h3>{{ 'selfhealing.failures.empty.title' | translate }}</h3>
+      <p>{{ 'selfhealing.failures.empty.message' | translate }}</p>
+    </div>
+  }
+
+  @if (items().length > 0) {
+    <div class="card-grid">
+      @for (item of items(); track item.id) {
+        <app-failure-group-card [item]="item" />
+      }
+    </div>
+  }
+
+  @if (pagination(); as p) {
+    <div class="pagination">
+      <div class="pagination__info">
+        {{ 'common.pagination.page' | translate }} {{ p.page }} / {{ p.totalPages }} · {{ p.totalItems }}
+        {{ 'selfhealing.failures.title' | translate }}
+      </div>
+      <div class="pagination__actions">
+        <button
+          type="button"
+          class="btn btn--secondary btn--sm"
+          [disabled]="(p.page ?? 1) <= 1"
+          (click)="onPageChange((p.page ?? 1) - 1)">
+          {{ 'common.pagination.previous' | translate }}
+        </button>
+        <button
+          type="button"
+          class="btn btn--secondary btn--sm"
+          [disabled]="(p.page ?? 1) >= (p.totalPages ?? 1)"
+          (click)="onPageChange((p.page ?? 1) + 1)">
+          {{ 'common.pagination.next' | translate }}
+        </button>
+      </div>
+    </div>
+  }
+</div>

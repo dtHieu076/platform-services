@@ -1,0 +1,172 @@
+<div class="modal-overlay" (click)="onClose()">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <header class="modal__header">
+      <h2 class="modal__title">{{ titleKey() | translate }}</h2>
+      <button type="button" class="modal__close" (click)="onClose()" aria-label="Đóng">×</button>
+    </header>
+
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="modal__form">
+      @if (errorMessage()) {
+        <div class="error-banner">{{ errorMessage() }}</div>
+      }
+
+      <div class="form-grid-2">
+        <label class="field">
+          <span class="field__label">
+            {{ 'selfhealing.catalog.form.code' | translate }}
+            <span class="required">*</span>
+          </span>
+          <input type="text" class="field__input mono" formControlName="code" placeholder="PAYMENT_TIMEOUT" />
+        </label>
+        <label class="field">
+          <span class="field__label">
+            {{ 'selfhealing.catalog.form.scope' | translate }}
+            <span class="required">*</span>
+          </span>
+          <select class="field__input" formControlName="scope">
+            @for (s of scopes; track s) {
+              <option [value]="s">{{ s }}</option>
+            }
+          </select>
+        </label>
+      </div>
+
+      <label class="field">
+        <span class="field__label">{{ 'selfhealing.catalog.form.scopeRef' | translate }}</span>
+        <input
+          type="text"
+          class="field__input mono"
+          formControlName="scopeRef"
+          placeholder="process-key hoặc job-type" />
+      </label>
+
+      <label class="field">
+        <span class="field__label">
+          {{ 'selfhealing.catalog.form.matchConditions' | translate }}
+          <span class="required">*</span>
+        </span>
+        <textarea
+          class="field__textarea mono"
+          [value]="conditionsJson()"
+          (input)="onConditionsChange($any($event.target).value)"
+          rows="6"
+          placeholder='[{"field":"ERROR_CODE","operator":"EQUALS","value":"PAYMENT_TIMEOUT"}]'></textarea>
+        @if (conditionsError()) {
+          <span class="field__error">{{ conditionsError() }}</span>
+        }
+      </label>
+
+      <label class="field">
+        <span class="field__label">
+          {{ 'selfhealing.catalog.form.businessMeaning' | translate }}
+          <span class="required">*</span>
+        </span>
+        <textarea
+          class="field__textarea"
+          formControlName="businessMeaning"
+          rows="3"
+          placeholder="Mô tả ý nghĩa nghiệp vụ của lỗi này"></textarea>
+      </label>
+
+      <div class="form-grid-2">
+        <label class="field">
+          <span class="field__label">{{ 'selfhealing.catalog.form.owner' | translate }}</span>
+          <app-entity-picker
+            [items]="users()"
+            [labelFn]="userLabel"
+            [valueFn]="userId"
+            [placeholder]="'selfhealing.catalog.form.ownerPlaceholder' | translate"
+            [formControlName]="'ownerId'" />
+        </label>
+        <label class="field">
+          <span class="field__label">
+            {{ 'selfhealing.catalog.form.severity' | translate }}
+            <span class="required">*</span>
+          </span>
+          <select class="field__input" formControlName="severity">
+            @for (s of severities; track s) {
+              <option [value]="s">{{ 'selfhealing.severity.' + s.toLowerCase() | translate }}</option>
+            }
+          </select>
+        </label>
+      </div>
+
+      <div class="form-grid-2">
+        <label class="field">
+          <span class="field__label">{{ 'selfhealing.catalog.form.sla' | translate }}</span>
+          <input type="number" class="field__input mono" formControlName="slaHours" min="1" />
+        </label>
+        <label class="field">
+          <span class="field__label">
+            {{ 'selfhealing.catalog.form.source' | translate }}
+            <span class="required">*</span>
+          </span>
+          <select class="field__input" formControlName="source">
+            @for (s of sources; track s) {
+              <option [value]="s">{{ 'selfhealing.catalog.source.' + s.toLowerCase() | translate }}</option>
+            }
+          </select>
+        </label>
+      </div>
+
+      <label class="field">
+        <span class="field__label">{{ 'selfhealing.catalog.form.handlingPlan' | translate }}</span>
+        <textarea
+          class="field__textarea"
+          formControlName="handlingPlan"
+          rows="2"
+          placeholder="Hướng xử lý đề xuất"></textarea>
+      </label>
+
+      <div class="form-section">
+        <h3 class="form-section__title">{{ 'selfhealing.catalog.form.autoPolicy' | translate }}</h3>
+
+        <label class="check">
+          <input type="checkbox" formControlName="autoEnabled" />
+          <span>{{ 'selfhealing.catalog.form.autoEnabled' | translate }}</span>
+        </label>
+
+        @if (form.get('autoEnabled')?.value) {
+          <div class="form-grid-3">
+            <label class="field">
+              <span class="field__label">{{ 'selfhealing.catalog.form.minConfidence' | translate }}</span>
+              <input
+                type="number"
+                class="field__input mono"
+                formControlName="minConfidence"
+                min="0"
+                max="1"
+                step="0.05" />
+            </label>
+            <label class="field">
+              <span class="field__label">{{ 'selfhealing.catalog.form.maxBlastRadius' | translate }}</span>
+              <input type="number" class="field__input mono" formControlName="maxBlastRadius" min="1" />
+            </label>
+            <label class="field">
+              <span class="field__label">{{ 'selfhealing.catalog.form.maxAttempts' | translate }}</span>
+              <input type="number" class="field__input mono" formControlName="maxAttempts" min="1" />
+            </label>
+          </div>
+
+          <span class="field__label">{{ 'selfhealing.catalog.form.allowedActions' | translate }}</span>
+          <div class="chip-group">
+            @for (a of actions; track a) {
+              <button type="button" class="chip" [class.chip--active]="isActionSelected(a)" (click)="onToggleAction(a)">
+                {{ 'selfhealing.actionType.' + a.toLowerCase().replace('_', '') | translate }}
+              </button>
+            }
+          </div>
+        }
+      </div>
+
+      <footer class="modal__footer">
+        <button type="button" class="btn btn--secondary" [disabled]="loading()" (click)="onClose()">
+          {{ 'common.actions.cancel' | translate }}
+        </button>
+        <button type="submit" class="btn btn--primary" [disabled]="form.invalid || loading()">
+          {{ (loading() ? 'common.status.saving' : 'common.actions.save') | translate }}
+        </button>
+      </footer>
+    </form>
+  </div>
+</div>

@@ -1,9 +1,11 @@
 package com.workflowplatform.core.jobgateway.session;
 
+import com.workflowplatform.core.jobgateway.dto.WsMessages;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import lombok.extern.slf4j.Slf4j;
@@ -15,9 +17,14 @@ import org.springframework.stereotype.Component;
 public class WorkerSessionRegistry {
 
   private final ObjectProvider<WorkerStreamCoordinator> coordinatorProvider;
+
   private final ConcurrentMap<String, WorkerSession> sessions = new ConcurrentHashMap<>();
   private final ConcurrentMap<String, String> workerIdToSession = new ConcurrentHashMap<>();
   private final ConcurrentMap<Long, String> jobKeyToWorkerId = new ConcurrentHashMap<>();
+  private final ConcurrentMap<String, PendingPull> pendingPulls = new ConcurrentHashMap<>();
+
+  private record PendingPull(
+      String workerId, CompletableFuture<WsMessages.ContextPullResponse> future) {}
 
   public WorkerSessionRegistry(ObjectProvider<WorkerStreamCoordinator> coordinatorProvider) {
     this.coordinatorProvider = coordinatorProvider;
@@ -147,5 +154,37 @@ public class WorkerSessionRegistry {
 
   public void forgetJob(long jobKey) {
     jobKeyToWorkerId.remove(jobKey);
+  }
+
+  public java.util.concurrent.CompletableFuture<WsMessages.ContextPullResponse> registerPendingPull(
+      String requestId, String workerId) {
+    var future = new java.util.concurrent.CompletableFuture<WsMessages.ContextPullResponse>();
+    pendingPulls.put(requestId, new PendingPull(workerId, future));
+    return future;
+  }
+
+  public void completePull(WsMessages.ContextPullResponse response) {
+    PendingPull pending = pendingPulls.remove(response.requestId());
+    if (pending != null) {
+      pending.future().complete(response);
+    }
+  }
+
+  public void failPendingPulls(String workerId, String reason) {
+    pendingPulls.forEach(
+        (requestId, pending) -> {
+          if (workerId.equals(pending.workerId())) {
+            pendingPulls.remove(requestId);
+            pending.future().completeExceptionally(new IllegalStateException(reason));
+          }
+        });
+  }
+
+  public Optional<WorkerSession> activeSessionForJobKey(long jobKey) {
+    String workerId = jobKeyToWorkerId.get(jobKey);
+    if (workerId == null) return Optional.empty();
+    String sessionId = workerIdToSession.get(workerId);
+    if (sessionId == null) return Optional.empty();
+    return find(sessionId);
   }
 }

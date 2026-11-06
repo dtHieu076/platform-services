@@ -3,6 +3,19 @@
 # application-production.yml) override values here via Spring profile activation.
 
 spring:
+  ai:
+    model:
+      chat: none
+      audio:
+        speech: none
+        transcription: none
+      image: none
+      embedding: none
+      moderation: none
+  autoconfigure:
+    exclude:
+      - org.springframework.ai.autoconfigure.openai.OpenAiAutoConfiguration
+
   application:
     name: platform-core
 
@@ -10,9 +23,9 @@ spring:
     active: ${SPRING_PROFILES_ACTIVE:dev}
 
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/workflow_platform}
-    username: ${DB_USERNAME:workflow_platform}
-    password: ${DB_PASSWORD:changeme}
+    url: "${DB_URL:jdbc:postgresql://ep-nameless-lab-az81dz4r-pooler.c-3.ap-southeast-1.aws.neon.tech/workflow_platform?sslmode=require}"
+    username: ${DB_USERNAME:neondb_owner}
+    password: ${DB_PASSWORD:npg_9R0MwdoHVuGr}
     hikari:
       maximum-pool-size: ${DB_POOL_MAX_SIZE:30}
       minimum-idle: ${DB_POOL_MIN_IDLE:10}
@@ -43,10 +56,14 @@ spring:
 
   data:
     redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
-      password: ${REDIS_PASSWORD:}
-      timeout: 3000ms
+      host: caring-aardvark-93890.upstash.io
+      port: 6379
+      username: default
+      password: "gQAAAAAAAW7CAAIgcDExMmQ5ZDAyMjgxMGQ0OTg0OGY3NTNkMDY1NGMxOTY1Mg"
+      ssl:
+        enabled: true
+      timeout: 5000ms
+      connect-timeout: 5000ms
 
 server:
   port: ${SERVER_PORT:8080}
@@ -74,6 +91,51 @@ grpc:
     max-inbound-message-size: 67108864
 
 platform:
+  selfhealing:
+    context:
+      budget:
+        max-findings: ${SELF_HEALING_CTX_MAX_FINDINGS:10}
+        max-precedents: ${SELF_HEALING_CTX_MAX_PRECEDENTS:3}
+        max-changes: ${SELF_HEALING_CTX_MAX_CHANGES:5}
+    llm:
+      enabled: ${SELF_HEALING_LLM_ENABLED:false}
+      provider: ${SELF_HEALING_LLM_PROVIDER:openai-compatible}
+      base-url: ${SELF_HEALING_LLM_BASE_URL:https://api.openai.com/v1}
+      api-key: ${SELF_HEALING_LLM_API_KEY:}
+      model: ${SELF_HEALING_LLM_MODEL:gpt-4o-mini}
+      timeout-seconds: ${SELF_HEALING_LLM_TIMEOUT_SEC:30}
+      temperature: ${SELF_HEALING_LLM_TEMPERATURE:0.2}
+      max-calls-per-hour: ${SELF_HEALING_LLM_MAX_CALLS_H:100}
+      cache-ttl-minutes: ${SELF_HEALING_LLM_CACHE_TTL_MIN:60}
+    suggestion:
+      enabled: ${SELF_HEALING_SUGGESTION_ENABLED:true}
+      poll-interval-ms: ${SELF_HEALING_SUGGESTION_POLL_MS:120000}
+      lookback-hours: ${SELF_HEALING_SUGGESTION_LOOKBACK_H:24}
+    analytics:
+      mttr-window-days: ${SELF_HEALING_ANALYTICS_WINDOW_DAYS:30}
+    detection:
+      poll-interval-ms: ${SELF_HEALING_DETECT_POLL_MS:60000}
+      lookback-minutes: ${SELF_HEALING_DETECT_LOOKBACK_MIN:30}
+    triage:
+      poll-interval-ms: ${SELF_HEALING_TRIAGE_POLL_MS:30000}
+      batch-size: ${SELF_HEALING_TRIAGE_BATCH:50}
+    stuck:
+      enabled: ${SELF_HEALING_STUCK_ENABLED:false}
+      baseline-factor: ${SELF_HEALING_STUCK_FACTOR:3.0}
+      min-buckets: ${SELF_HEALING_STUCK_MIN_BUCKETS:3}
+    silent:
+      heartbeat-timeout-ms: ${SELF_HEALING_SILENT_TIMEOUT_MS:120000}
+    remediation:
+      poll-interval-ms: ${SELF_HEALING_REMEDIATION_POLL_MS:15000}
+      max-attempts-per-failure: ${SELF_HEALING_MAX_ATTEMPTS:3}
+      verification-window-seconds: ${SELF_HEALING_VERIFY_WINDOW:120}
+      auto-approve-min-confidence: ${SELF_HEALING_AUTO_CONFIDENCE:0.8}
+      auto-approve-max-blast-radius: ${SELF_HEALING_AUTO_BLAST:5}
+    approval:
+      token-ttl-minutes: ${SELF_HEALING_APPROVAL_TTL_MIN:30}
+      public-base-url: ${SELF_HEALING_PUBLIC_URL:http://localhost:8080}
+      hmac-secret: ${SELF_HEALING_APPROVAL_HMAC_SECRET:changeme-approval-secret}
+
   inbound-webhook:
     # Bật để tin tưởng X-Forwarded-* từ proxy.
     # CHỈ BẬT khi platform đứng sau nginx/ngrok/ingress/ALB.

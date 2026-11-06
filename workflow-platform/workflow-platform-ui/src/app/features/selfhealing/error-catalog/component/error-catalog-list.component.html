@@ -1,0 +1,188 @@
+<div class="page-container">
+  <header class="page-hero">
+    <div class="page-hero__main">
+      <div class="page-hero__title-row">
+        <h1 class="page-hero__title">{{ 'selfhealing.catalog.title' | translate }}</h1>
+        @if (pagination()?.totalItems; as total) {
+          <span class="count-badge">{{ total }}</span>
+        }
+      </div>
+      <p class="page-hero__subtitle">{{ 'selfhealing.catalog.subtitle' | translate }}</p>
+    </div>
+    <div class="page-hero__actions">
+      <a class="btn btn--secondary" routerLink="/selfhealing/catalog/suggestions">
+        {{ 'selfhealing.catalog.suggestions' | translate }}
+      </a>
+      <a class="btn btn--secondary" routerLink="/selfhealing/catalog/match-tester">
+        {{ 'selfhealing.catalog.matchTester.title' | translate }}
+      </a>
+      <button type="button" class="btn btn--primary" (click)="onNewEntry()">
+        + {{ 'selfhealing.catalog.form.createTitle' | translate }}
+      </button>
+    </div>
+  </header>
+
+  <div class="toolbar-card">
+    <div class="toolbar-grid">
+      <label class="filter">
+        <span class="section-label">{{ 'common.actions.search' | translate }}</span>
+        <input
+          type="text"
+          class="filter__input"
+          [ngModel]="searchInput()"
+          (ngModelChange)="searchInput.set($event)"
+          (keyup.enter)="onSearch()"
+          [placeholder]="'selfhealing.catalog.form.codePlaceholder' | translate" />
+      </label>
+
+      <label class="filter">
+        <span class="section-label">{{ 'selfhealing.catalog.form.scope' | translate }}</span>
+        <select
+          class="filter__select"
+          [ngModel]="scopeFilter()"
+          (ngModelChange)="scopeFilter.set($event); onScopeChange()">
+          <option value="">—</option>
+          <option value="PROCESS">{{ 'selfhealing.catalog.scope.process' | translate }}</option>
+          <option value="JOB_TYPE">{{ 'selfhealing.catalog.scope.jobType' | translate }}</option>
+        </select>
+      </label>
+
+      <label class="filter">
+        <span class="section-label">{{ 'selfhealing.catalog.form.source' | translate }}</span>
+        <select
+          class="filter__select"
+          [ngModel]="sourceFilter()"
+          (ngModelChange)="sourceFilter.set($event); onSourceChange()">
+          <option value="">—</option>
+          <option value="MANUAL">{{ 'selfhealing.source.manual' | translate }}</option>
+          <option value="AI_SUGGESTED">{{ 'selfhealing.catalog.source.ai' | translate }}</option>
+        </select>
+      </label>
+    </div>
+    <div class="toolbar-footer">
+      <button type="button" class="btn btn--ghost btn--sm" (click)="onClearFilters()">
+        {{ 'selfhealing.failures.filters.clear' | translate }}
+      </button>
+    </div>
+  </div>
+
+  @if (status() === 'loading' && items().length === 0) {
+    <div class="state-card state-card--loading">
+      <div class="spinner"></div>
+      <p>{{ 'common.status.loading' | translate }}</p>
+    </div>
+  }
+
+  @if (status() === 'failed') {
+    <div class="state-card state-card--error">
+      <div class="state-card__body">
+        <strong>{{ 'selfhealing.catalog.loadError' | translate }}</strong>
+        <p>{{ error()?.message || ('common.status.error' | translate) }}</p>
+      </div>
+    </div>
+  }
+
+  @if (status() === 'succeeded' && items().length === 0) {
+    <div class="state-card state-card--empty">
+      <div class="empty-illustration">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path
+            d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+      </div>
+      <h3>{{ 'selfhealing.catalog.empty.title' | translate }}</h3>
+      <p>{{ 'selfhealing.catalog.empty.message' | translate }}</p>
+      <button type="button" class="btn btn--primary" (click)="onNewEntry()">
+        + {{ 'selfhealing.catalog.form.createTitle' | translate }}
+      </button>
+    </div>
+  }
+
+  @if (items().length > 0) {
+    <div class="table-card">
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>{{ 'selfhealing.catalog.form.code' | translate }}</th>
+              <th>{{ 'selfhealing.catalog.form.scope' | translate }}</th>
+              <th>{{ 'selfhealing.catalog.form.owner' | translate }}</th>
+              <th>{{ 'selfhealing.catalog.form.severity' | translate }}</th>
+              <th>{{ 'selfhealing.catalog.form.sla' | translate }}</th>
+              <th>{{ 'selfhealing.catalog.form.source' | translate }}</th>
+              <th>{{ 'selfhealing.catalog.columns.updatedAt' | translate }}</th>
+              <th class="text-right">{{ 'selfhealing.catalog.columns.actions' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (entry of items(); track entry.id) {
+              <tr class="row-clickable" [routerLink]="['/selfhealing/catalog', entry.id]">
+                <td>
+                  <code class="code-cell">{{ entry.code }}</code>
+                </td>
+                <td>
+                  <span class="scope-pill">{{ entry.scope }}</span>
+                  @if (entry.scopeRef) {
+                    <code class="scope-ref">{{ entry.scopeRef }}</code>
+                  }
+                </td>
+                <td>{{ entry.ownerName || '—' }}</td>
+                <td><app-severity-badge [severity]="entry.severity" /></td>
+                <td class="mono">{{ entry.slaHours ? entry.slaHours + 'h' : '—' }}</td>
+                <td>
+                  <app-source-label [source]="entry.source === 'AI_SUGGESTED' ? 'LLM' : 'MANUAL'" />
+                </td>
+                <td class="mono">{{ entry.updatedAt | dateRelative }}</td>
+                <td class="text-right">
+                  <div class="row-actions">
+                    <button type="button" class="row-action" (click)="onEditEntry(entry, $event)">
+                      {{ 'common.actions.edit' | translate }}
+                    </button>
+                    <button type="button" class="row-action row-action--danger" (click)="onDeleteEntry(entry, $event)">
+                      {{ 'common.actions.delete' | translate }}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (pagination(); as p) {
+        <div class="pagination">
+          <div class="pagination__info">
+            {{ 'common.pagination.page' | translate }} {{ p.page }} / {{ p.totalPages }} · {{ p.totalItems }}
+          </div>
+          <div class="pagination__actions">
+            <button
+              type="button"
+              class="btn btn--secondary btn--sm"
+              [disabled]="(p.page ?? 1) <= 1"
+              (click)="onPageChange((p.page ?? 1) - 1)">
+              {{ 'common.pagination.previous' | translate }}
+            </button>
+            <button
+              type="button"
+              class="btn btn--secondary btn--sm"
+              [disabled]="(p.page ?? 1) >= (p.totalPages ?? 1)"
+              (click)="onPageChange((p.page ?? 1) + 1)">
+              {{ 'common.pagination.next' | translate }}
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  }
+</div>
+
+@if (form()?.open) {
+  <app-catalog-entry-form-modal
+    [mode]="form()!.mode"
+    [entry]="form()!.mode === 'edit' ? (items().find((e) => e.id === form()!.editingId) ?? null) : null"
+    [users]="users()"
+    [loading]="form()!.status === 'loading'"
+    [errorMessage]="form()!.error?.message ?? null"
+    (close)="onCloseForm()"
+    (submit)="onSubmitForm($event)" />
+}

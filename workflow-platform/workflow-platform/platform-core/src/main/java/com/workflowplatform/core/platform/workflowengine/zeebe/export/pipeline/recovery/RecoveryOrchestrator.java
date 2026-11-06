@@ -8,8 +8,9 @@ import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.p
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.partition.PartitionRouter;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.partition.VirtualShard;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.state.PShardStateStoreRegistry;
-import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.wal.ShardedWriteAheadLog;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.wal.WalEntry;
+import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.wal.impl.ShardedWriteAheadLog;
+
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;

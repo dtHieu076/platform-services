@@ -129,6 +129,18 @@
       "alerting": "Cảnh báo",
       "webhooks": "Webhook",
       "environments": "Môi trường"
+    },
+
+    "selfhealing": {
+      "failures": "Sự cố Self-healing",
+      "failureDetail": "Chi tiết sự cố",
+      "catalog": "Error Catalog",
+      "catalogSuggestions": "Đề xuất Catalog",
+      "catalogMatchTester": "Kiểm tra khớp mẫu",
+      "catalogDetail": "Chi tiết Catalog",
+      "processMap": "Bản đồ quy trình",
+      "analytics": "Phân tích",
+      "config": "Cấu hình"
     }
   },
   "dashboard": {
@@ -270,7 +282,15 @@
       "modeling": "Định nghĩa quy trình",
       "runtime": "Giám sát vận hành",
       "analysis": "Phân tích & Báo cáo",
-      "system": "Cấu hình hệ thống"
+      "system": "Cấu hình hệ thống",
+      "selfhealing": "Self-healing"
+    },
+    "selfhealing": {
+      "failures": "Sự cố Self-healing",
+      "processMap": "Bản đồ quy trình",
+      "catalog": "Error Catalog",
+      "analytics": "Phân tích",
+      "config": "Cấu hình"
     },
     "teams": "Nhóm (Team)",
     "users": "Người dùng",
@@ -289,6 +309,480 @@
     "alertingSettings": "Cảnh báo",
     "webhooks": "Webhook",
     "systemLogs": "Nhật ký hệ thống"
+  },
+  "selfhealing": {
+    "common": {
+      "aiBadge": "AI",
+      "aiTooltip": "Nội dung do AI sinh — cần người duyệt"
+    },
+    "source": {
+      "catalog": "Catalog",
+      "ai": "AI (chưa duyệt)",
+      "rule": "Rule",
+      "manual": "Manual"
+    },
+    "severity": {
+      "low": "Thấp",
+      "medium": "Trung bình",
+      "high": "Cao",
+      "critical": "Nghiêm trọng"
+    },
+    "status": {
+      "detected": "Đã phát hiện",
+      "investigating": "Đang điều tra",
+      "awaitingApproval": "Chờ duyệt",
+      "remediating": "Đang xử lý",
+      "verifying": "Đang xác minh",
+      "resolved": "Đã giải quyết",
+      "escalated": "Đã escalate"
+    },
+    "type": {
+      "jobFailed": "Job thất bại",
+      "incident": "Sự cố",
+      "stuck": "Bị kẹt",
+      "workerSilent": "Worker im lặng"
+    },
+    "actionType": {
+      "retry": "Thử lại",
+      "resolveWithVariable": "Sửa biến & resolve",
+      "cancelInstance": "Hủy instance",
+      "modifyToken": "Điều chỉnh token",
+      "compensation": "Bù trừ",
+      "customWebhook": "Gọi webhook",
+      "escalate": "Escalate"
+    },
+    "risk": {
+      "low": "Thấp",
+      "medium": "Trung bình",
+      "high": "Cao"
+    },
+    "outcome": {
+      "resolved": "Đã giải quyết",
+      "escalated": "Đã escalate",
+      "failed": "Thất bại"
+    },
+    "timelineActor": {
+      "user": "Người dùng",
+      "system": "Hệ thống",
+      "policy": "Chính sách"
+    },
+
+    "failures": {
+      "title": "Sự cố",
+      "subtitle": "Các lỗi được phát hiện, chẩn đoán và xử lý tự động",
+      "filters": {
+        "status": "Trạng thái",
+        "type": "Loại lỗi",
+        "severity": "Mức độ",
+        "source": "Nguồn chẩn đoán",
+        "hasAiSuggestion": "Chỉ hiện sự cố có gợi ý từ AI",
+        "clear": "Xóa bộ lọc"
+      },
+      "columns": {
+        "fingerprint": "Fingerprint",
+        "type": "Loại",
+        "severity": "Mức độ",
+        "status": "Trạng thái",
+        "instances": "Instance",
+        "sla": "SLA",
+        "detectedAt": "Phát hiện lúc"
+      },
+      "empty": {
+        "title": "Không có sự cố nào",
+        "message": "Hệ thống đang chạy ổn định — không có sự cố nào phù hợp bộ lọc hiện tại"
+      },
+      "error": {
+        "title": "Không tải được danh sách sự cố"
+      }
+    },
+
+    "detail": {
+      "loadError": "Không tải được chi tiết sự cố",
+      "contextPack": {
+        "title": "Dữ liệu hệ thống đã phân tích",
+        "subtitle": "Những context được thu thập và gửi đến AI để chẩn đoán",
+        "capturedAt": "Thu thập lúc",
+        "empty": "Chưa có dữ liệu bằng chứng",
+        "stats": {
+          "findings": "Bằng chứng",
+          "rawExcerpts": "Dữ liệu thô",
+          "precedents": "Ca tương tự",
+          "allowedActions": "Hành động cho phép"
+        },
+        "sections": {
+          "failureSummary": "Tóm tắt lỗi",
+          "findings": "Bằng chứng có cấu trúc",
+          "rawExcerpts": "Dữ liệu thô (log, metadata, error)",
+          "precedents": "Ca tương tự trước đây",
+          "businessContext": "Ngữ cảnh nghiệp vụ",
+          "allowedActions": "Hành động được phép",
+          "variables": "Biến quy trình"
+        },
+        "hints": {
+          "findings": "Được trích xuất từ rule (type drift, retry pattern, blast radius...), có evidence ID để AI tham chiếu.",
+          "rawExcerpts": "Nội dung gốc từ SDK metadata, worker log và error message — đã được che dữ liệu nhạy cảm.",
+          "variables": "Không gửi trực tiếp vào prompt. Chỉ dùng để trích xuất bằng chứng (vd: so sánh với lần thành công trước)."
+        },
+        "labels": {
+          "process": "Quy trình",
+          "team": "Team",
+          "sensitiveFields": "Trường nhạy cảm",
+          "rootCause": "Nguyên nhân",
+          "resolution": "Đã fix"
+        }
+      },
+      "header": {
+        "diagnosedByAi": "Chẩn đoán bởi AI",
+        "affectedInstances": "Instance ảnh hưởng",
+        "detectedAt": "Phát hiện lúc"
+      },
+      "diagnosis": {
+        "title": "Chẩn đoán",
+        "rootCauses": "Nguyên nhân khả dĩ",
+        "confidence": "Độ tin cậy",
+        "evidence": "Bằng chứng",
+        "noDiagnosis": "Chưa có chẩn đoán — vui lòng duyệt thủ công"
+      },
+      "evidence": {
+        "title": "Bằng chứng",
+        "viewer": "Xem dữ liệu gốc",
+        "empty": "Không có bằng chứng nào được trích xuất"
+      },
+      "impact": {
+        "title": "Tác động",
+        "affectedInstances": "Instance ảnh hưởng",
+        "slaRisk": "Nguy cơ SLA",
+        "businessKeys": "Business keys",
+        "instances": "Instance IDs"
+      },
+      "proposedActions": {
+        "title": "Hành động đề xuất",
+        "approve": "Duyệt",
+        "reject": "Từ chối",
+        "dryRun": "Xem trước (dry-run)",
+        "empty": "Không có hành động đề xuất nào",
+        "autoApprovable": "Có thể tự động duyệt"
+      },
+      "precedents": {
+        "title": "Ca tương tự trước đây",
+        "empty": "Chưa có ca tương tự nào"
+      },
+      "timeline": {
+        "title": "Lịch sử trạng thái",
+        "empty": "Chưa có chuyển trạng thái nào"
+      }
+    },
+
+    "evidenceGroup": {
+      "dataTypeMismatch": "Lệch kiểu dữ liệu",
+      "diffFromLastSuccess": "Khác biệt so với lần thành công gần nhất",
+      "changeCorrelation": "Tương quan với thay đổi gần đây",
+      "blastRadius": "Phạm vi ảnh hưởng",
+      "retryPattern": "Mẫu retry",
+      "silentSignal": "Dấu hiệu im lặng",
+      "pastIncidents": "Sự cố tương tự trước đây"
+    },
+
+    "approval": {
+      "approveTitle": "Duyệt hành động",
+      "approveSubtitle": "Hành động sẽ được gửi tới hệ thống để thực thi ngay sau khi xác nhận.",
+      "rejectTitle": "Từ chối hành động",
+      "rejectSubtitle": "Sự cố sẽ chuyển sang trạng thái Escalated và cần con người xử lý ngoài hệ thống.",
+      "escalateTitle": "Escalate sự cố",
+      "escalateSubtitle": "Sự cố sẽ được chuyển cho người xử lý ngoài hệ thống.",
+      "escalate": "Escalate",
+      "verifyNow": "Xác minh ngay",
+      "actionType": "Loại hành động",
+      "actionToReject": "Hành động bị từ chối",
+      "risk": "Mức rủi ro",
+      "params": "Tham số",
+      "acknowledge": "Tôi đã đọc kỹ và xác nhận thực thi hành động này",
+      "confirmApprove": "Xác nhận duyệt",
+      "confirmReject": "Xác nhận từ chối",
+      "confirmEscalate": "Xác nhận escalate",
+      "reason": "Lý do",
+      "reasonPlaceholder": "Nhập lý do (tối thiểu 10 ký tự)...",
+      "escalateReasonPlaceholder": "Lý do escalate...",
+      "assignee": "Người xử lý (tùy chọn)",
+      "assigneePlaceholder": "Email hoặc user ID",
+      "dryRunTitle": "Xem trước tác động (dry-run)",
+      "dryRunSubtitle": "Không thực thi — chỉ hiển thị tác động ước tính.",
+      "dryRunTargets": "Instance đích",
+      "dryRunTargetList": "Danh sách instance bị ảnh hưởng",
+      "dryRunImpact": "Tác động ước tính",
+      "dryRunEmpty": "Chưa có kết quả dry-run. Bấm \"Chạy dry-run\" để xem trước.",
+      "runDryRun": "Chạy dry-run"
+    },
+
+    "evidence": {
+      "viewerTitle": "Dữ liệu gốc",
+      "copy": "Copy",
+      "copied": "Đã copy",
+      "redacted": "[ĐÃ CHE]"
+    },
+
+    "degraded": {
+      "banner": "AI đang tắt. Hệ thống vẫn phát hiện và xử lý theo Catalog.",
+      "noAiDiagnosis": "Chẩn đoán này do Rule sinh ra, không có AI"
+    },
+    "agent": {
+  "title": "AI Investigation",
+  "subtitle": "Agent session — investigation steps and final report",
+  "empty": "No investigation yet",
+  "investigate": "Investigate with AI",
+  "cancel": "Cancel session",
+  "meta": {
+    "status": "Status",
+    "mode": "Mode",
+    "outcome": "Outcome",
+    "steps": "Steps",
+    "writes": "Writes",
+    "tokens": "Tokens (in / out)",
+    "startedAt": "Started"
+  },
+  "outcome": {
+    "resolvedVerified": "Resolved & verified",
+    "mitigated": "Mitigated (unverified)",
+    "handedOff": "Handed off",
+    "noAction": "No action needed"
+  },
+  "report": {
+    "title": "Final report",
+    "rootCause": "Root cause",
+    "actionsTaken": "Actions taken",
+    "verification": "Verification",
+    "allPass": "All criteria passed",
+    "notAllPass": "Some criteria did not pass",
+    "followUp": "Follow-up",
+    "catalogSuggestion": "Catalog suggestion"
+  },
+  "steps": {
+    "title": "Investigation steps",
+    "args": "Arguments",
+    "result": "Result"
+  },
+  "askHuman": {
+    "title": "Agent needs an answer",
+    "placeholder": "Type your answer…",
+    "submit": "Send answer"
+  }
+},
+
+    "catalog": {
+      "title": "Error Catalog",
+      "subtitle": "Danh sách mẫu lỗi đã khai báo để tự động phân loại và xử lý sự cố",
+      "loadError": "Không tải được catalog",
+      "suggestions": "Đề xuất AI",
+      "suggestionsSubtitle": "Các mục catalog do AI đề xuất đang chờ người duyệt",
+      "suggestionsEmpty": {
+        "title": "Chưa có đề xuất nào",
+        "message": "AI chưa đề xuất mục catalog mới nào cho đến khi có failure được resolve"
+      },
+      "empty": {
+        "title": "Chưa có catalog entry nào",
+        "message": "Tạo mục catalog đầu tiên để bắt đầu tự động phân loại lỗi"
+      },
+      "scope": {
+        "process": "Theo quy trình",
+        "jobType": "Theo job type"
+      },
+      "source": {
+        "manual": "Thủ công",
+        "ai_suggested": "AI đề xuất",
+        "ai": "AI đề xuất",
+        "llm": "AI (chưa duyệt)",
+        "rule": "Rule"
+      },
+      "columns": {
+        "actions": "Thao tác",
+        "updatedAt": "Cập nhật"
+      },
+      "detail": {
+        "back": "Quay lại danh sách",
+        "info": "Thông tin chung",
+        "loadError": "Không tải được mục catalog",
+        "approvedBy": "Người duyệt",
+        "createdAt": "Ngày tạo",
+        "noConditions": "Không có điều kiện khớp nào",
+        "autoEnabled": "Bật tự động",
+        "minConfidence": "Độ tin cậy tối thiểu",
+        "maxBlastRadius": "Blast radius tối đa",
+        "maxAttempts": "Số lần thử tối đa",
+        "allowedActions": "Hành động được phép"
+      },
+      "suggestion": {
+        "approve": "Duyệt",
+        "reject": "Từ chối"
+      },
+      "form": {
+        "createTitle": "Tạo catalog entry",
+        "editTitle": "Sửa catalog entry",
+        "entry": "Catalog entry",
+        "code": "Mã lỗi",
+        "codePlaceholder": "Ví dụ: PAYMENT_TIMEOUT",
+        "scope": "Phạm vi",
+        "scopeRef": "Tham chiếu phạm vi",
+        "matchConditions": "Điều kiện khớp (JSON)",
+        "businessMeaning": "Ý nghĩa nghiệp vụ",
+        "owner": "Người phụ trách",
+        "ownerPlaceholder": "Chọn người phụ trách",
+        "severity": "Mức độ",
+        "sla": "SLA (giờ)",
+        "source": "Nguồn gốc",
+        "handlingPlan": "Kế hoạch xử lý",
+        "autoPolicy": "Chính sách tự động",
+        "autoEnabled": "Bật tự động duyệt",
+        "minConfidence": "Độ tin cậy tối thiểu",
+        "maxBlastRadius": "Blast radius tối đa",
+        "maxAttempts": "Số lần thử tối đa",
+        "allowedActions": "Hành động được phép"
+      },
+      "matchTester": {
+        "title": "Kiểm tra khớp mẫu",
+        "subtitle": "Chọn một catalog entry và một failure mẫu để xem entry có khớp không",
+        "selectEntry": "Chọn catalog entry",
+        "failureId": "Failure ID",
+        "run": "Chạy kiểm tra",
+        "matched": "Khớp",
+        "notMatched": "Không khớp"
+      }
+    },
+
+    "processMap": {
+      "title": "Bản đồ lỗi quy trình",
+      "subtitle": "Trực quan hóa mật độ lỗi trên từng bước của quy trình",
+      "loadError": "Không tải được BPMN hoặc dữ liệu heatmap",
+      "filter": {
+        "process": "Quy trình",
+        "from": "Từ ngày",
+        "to": "Đến ngày"
+      },
+      "legend": {
+        "title": "Mật độ lỗi",
+        "low": "Thấp",
+        "medium": "Trung bình",
+        "high": "Cao",
+        "critical": "Nghiêm trọng"
+      },
+      "tooltip": {
+        "openFailures": "Sự cố đang mở",
+        "totalFailures": "Tổng sự cố",
+        "affectedInstances": "Instance ảnh hưởng"
+      },
+      "elementPanel": {
+        "title": "Sự cố tại bước này",
+        "empty": "Không có sự cố nào tại bước này"
+      }
+    },
+
+    "config": {
+      "title": "Cấu hình Self-healing",
+      "subtitle": "Quản lý LLM, chính sách tự động, che dữ liệu nhạy cảm và feature flag",
+      "loadError": "Không tải được cấu hình",
+      "tabs": {
+        "llm": "LLM",
+        "policy": "Chính sách",
+        "redaction": "Dữ liệu nhạy cảm",
+        "featureFlag": "Feature Flag"
+      },
+      "llm": {
+        "title": "Cấu hình LLM Provider",
+        "enabled": "Bật LLM",
+        "provider": "Nhà cung cấp",
+        "model": "Model",
+        "baseUrl": "Base URL",
+        "apiKey": "API Key",
+        "apiKeyPlaceholder": "Nhập key mới để cập nhật, để trống để giữ key cũ",
+        "timeoutMs": "Timeout (ms)",
+        "maxTokens": "Max tokens / call",
+        "cacheEnabled": "Bật cache theo fingerprint",
+        "maxCallsPerMinute": "Số lần gọi tối đa / phút",
+        "maxCallsPerDay": "Số lần gọi tối đa / ngày",
+        "testConnection": "Test kết nối",
+        "testOk": "Kết nối thành công",
+        "testFail": "Kết nối thất bại",
+        "apiKeyOptional": "(tùy chọn)",
+        "apiKeyOptionalHint": "Để trống nếu server không yêu cầu key",
+        "baseUrlDefaultHint": "Để trống để dùng mặc định",
+        "addProvider": "Thêm provider",
+        "noProviders": "Chưa có provider nào — tạo mới để bắt đầu dùng AI",
+        "active": "Đang dùng",
+        "disabled": "Đã tắt",
+        "newProviderTitle": "Thêm LLM provider mới",
+        "editProviderTitle": "Sửa provider",
+        "name": "Tên gợi nhớ",
+        "activate": "Kích hoạt"
+      },
+      "policy": {
+        "title": "Chính sách tự động duyệt",
+        "subtitle": "Ngưỡng an toàn cho auto-approve — mọi hành động vượt ngưỡng sẽ cần con người duyệt",
+        "autoApproveMinConfidence": "Độ tin cậy tối thiểu để auto-approve",
+        "confidenceWarn": "Nên ≥ 0.7 để tránh auto-approve nhầm",
+        "maxBlastRadius": "Blast radius tối đa",
+        "maxAttempts": "Số lần thử tối đa / failure",
+        "verificationWindowSeconds": "Cửa sổ xác minh (giây)",
+        "allowedActions": "Hành động được phép"
+      },
+      "redaction": {
+        "title": "Che dữ liệu nhạy cảm",
+        "subtitle": "Khai báo pattern tên trường chứa PII/secret — sẽ bị che trước khi gửi ra LLM",
+        "enabled": "Bật che dữ liệu",
+        "pattern": "Pattern (regex)",
+        "scope": "Phạm vi",
+        "addField": "Thêm rule",
+        "empty": "Chưa có rule nào — sẽ dùng chế độ mặc định an toàn"
+      },
+      "featureFlag": {
+        "title": "Feature Flag",
+        "selfhealingEnabled": "Bật module Self-healing",
+        "selfhealingHint": "Tắt để ẩn hoàn toàn module khỏi UI",
+        "aiEnabled": "Bật AI",
+        "aiHint": "Tắt để chuyển sang degraded mode — vẫn phát hiện và xử lý theo Catalog",
+        "degradedBanner": "AI đang tắt — hệ thống sẽ chạy ở degraded mode"
+      }
+    },
+
+    "analytics": {
+      "title": "Phân tích Self-healing",
+      "subtitle": "Đo lường hiệu quả tự động hóa và phát hiện hành động gây hại",
+      "apply": "Áp dụng",
+      "granularity": "Độ chi tiết",
+      "granularity_hour": "Theo giờ",
+      "granularity_day": "Theo ngày",
+      "granularity_week": "Theo tuần",
+      "granularity_month": "Theo tháng",
+      "range": {
+        "7d": "7 ngày",
+        "30d": "30 ngày",
+        "90d": "90 ngày",
+        "custom": "Tùy chọn"
+      },
+      "kpi": {
+        "mttrP50": "MTTR P50",
+        "mttrP95": "MTTR P95",
+        "autoFixRate": "Tỷ lệ tự xử lý",
+        "wrongActions": "Hành động sai",
+        "silentErrors": "Lỗi im lặng phát hiện"
+      },
+      "charts": {
+        "mttrTrend": "MTTR theo thời gian",
+        "autoFixRate": "Tỷ lệ tự xử lý theo thời gian",
+        "llmUsage": "Số lần gọi LLM theo thời gian",
+        "empty": "Chưa có dữ liệu trong khoảng thời gian này"
+      },
+      "wrongActionsPanel": {
+        "title": "Hành động gây hại (mục tiêu: 0)",
+        "subtitle": "Các hành động đã được duyệt/thực thi nhưng gây hậu quả tiêu cực",
+        "empty": "Không có hành động gây hại nào — mục tiêu đạt được",
+        "cols": {
+          "failure": "Sự cố",
+          "action": "Hành động",
+          "approvedBy": "Người duyệt",
+          "outcome": "Kết quả",
+          "occurredAt": "Thời điểm"
+        }
+      }
+    }
   },
   "processDefinition": {
     "list": {

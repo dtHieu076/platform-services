@@ -4,7 +4,7 @@ import com.workflowplatform.core.platform.workflowengine.zeebe.export.integratio
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.integration.ZeebeClusterIdentity;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.integration.adapter.LayeredDedupAdapter;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.integration.adapter.RedisDedupAdapter;
-import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.wal.WalConfig;
+import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.wal.config.WalConfig;
 import com.workflowplatform.core.shared.port.CachePort;
 import java.time.Duration;
 import java.util.ArrayList;

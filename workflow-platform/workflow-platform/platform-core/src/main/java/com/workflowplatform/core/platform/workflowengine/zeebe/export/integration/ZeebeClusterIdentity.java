@@ -13,24 +13,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 
-/**
- * Xác định danh tính cluster Zeebe một cách ổn định qua restart.
- *
- * <p>Ưu tiên:
- *
- * <ol>
- *   <li>{@code ZEEBE_CLUSTER_ID} config — nếu user set cứng.
- *   <li>Topology cluster id (Zeebe 8.3+).
- *   <li>Hash stable của danh sách broker endpoints — fallback.
- * </ol>
- *
- * <p>Cluster id được dùng làm namespace cho dedup key, đảm bảo:
- *
- * <ul>
- *   <li>Dev restart: cùng cluster → dedup giữ nguyên (đúng semantics replay).
- *   <li>Prod đổi cluster: cluster id khác → dedup fresh (tránh collision).
- * </ul>
- */
+/** Xác định danh tính cluster Zeebe một cách ổn định qua restart. */
 @Slf4j
 @Component
 public class ZeebeClusterIdentity {

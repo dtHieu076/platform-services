@@ -1,0 +1,155 @@
+<div class="page-container">
+  <header class="page-hero">
+    <div class="page-hero__main">
+      <div class="page-hero__title-row">
+        <h1 class="page-hero__title">{{ 'selfhealing.processMap.title' | translate }}</h1>
+        @if (selectedProcessName()) {
+          <span class="meta-chip">
+            <span class="meta-chip__value">{{ selectedProcessName() }}</span>
+          </span>
+        }
+      </div>
+      <p class="page-hero__subtitle">{{ 'selfhealing.processMap.subtitle' | translate }}</p>
+    </div>
+    <div class="page-hero__actions">
+      <button type="button" class="btn btn--secondary" [disabled]="heatmapStatus() === 'loading'" (click)="onRefresh()">
+        {{ 'common.actions.refresh' | translate }}
+      </button>
+    </div>
+  </header>
+
+  <div class="toolbar-card">
+    <div class="toolbar-grid">
+      <label class="filter">
+        <span class="section-label">{{ 'selfhealing.processMap.filter.process' | translate }}</span>
+        <select
+          class="filter__select"
+          [ngModel]="selectedProcessDefinitionId()"
+          (ngModelChange)="onProcessChange($event)"
+          [disabled]="definitionsStatus() === 'loading'">
+          <option value="">—</option>
+          @for (d of definitions(); track d.id) {
+            <option [value]="d.id">{{ d.processName }} · v{{ d.latestVersion }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="filter">
+        <span class="section-label">{{ 'selfhealing.processMap.filter.from' | translate }}</span>
+        <input
+          type="datetime-local"
+          class="filter__input mono"
+          [ngModel]="from()"
+          (ngModelChange)="onFromChange($event)" />
+      </label>
+
+      <label class="filter">
+        <span class="section-label">{{ 'selfhealing.processMap.filter.to' | translate }}</span>
+        <input type="datetime-local" class="filter__input mono" [ngModel]="to()" (ngModelChange)="onToChange($event)" />
+      </label>
+    </div>
+
+    <div class="toolbar-section">
+      <span class="section-label">{{ 'selfhealing.failures.filters.severity' | translate }}</span>
+      <div class="chip-group">
+        @for (opt of severityOptionsList(); track opt.value) {
+          <button
+            type="button"
+            class="chip chip--sm"
+            [class.chip--active]="isSeverityActive(opt.value)"
+            (click)="onToggleSeverity(opt.value)">
+            {{ opt.labelKey | translate }}
+          </button>
+        }
+      </div>
+    </div>
+  </div>
+
+  @if (bpmnStatus() === 'loading' && !bpmnXml()) {
+    <div class="state-card">
+      <div class="spinner"></div>
+      <p>{{ 'common.status.loading' | translate }}</p>
+    </div>
+  }
+
+  @if (bpmnError()) {
+    <div class="state-card state-card--error">
+      <div>
+        <strong>{{ 'selfhealing.processMap.loadError' | translate }}</strong>
+        <p>{{ bpmnError()?.message || ('common.status.error' | translate) }}</p>
+      </div>
+    </div>
+  }
+
+  @if (bpmnXml()) {
+    <div class="map-layout">
+      <div class="map-viewer">
+        <app-bpmn-viewer
+          [xml]="bpmnXml()!"
+          [elementHeatmap]="intensityMap()"
+          [selectedElementId]="selectedElementId()"
+          (elementClick)="onBpmnElementClick($event)"
+          (elementHover)="onBpmnElementHover($event)" />
+
+        <app-element-heat-tooltip
+          [elementId]="hoveredElementId()"
+          [heat]="hoveredHeat()"
+          [x]="hoverPosition().x"
+          [y]="hoverPosition().y" />
+
+        <div class="legend-overlay">
+          <app-process-map-legend />
+        </div>
+      </div>
+
+      <aside class="map-sidebar" [class.map-sidebar--open]="!!selectedElementId()">
+        @if (selectedElementId(); as elId) {
+          <header class="sidebar-head">
+            <div>
+              <h2 class="sidebar-title">{{ 'selfhealing.processMap.elementPanel.title' | translate }}</h2>
+              <code class="sidebar-subtitle">{{ elId }}</code>
+            </div>
+            <button type="button" class="close-btn" (click)="onClosePanel()" aria-label="Đóng">×</button>
+          </header>
+
+          <div class="sidebar-body">
+            @if (elementFailuresStatus() === 'loading' && elementFailures().length === 0) {
+              <div class="loading">
+                <div class="spinner spinner--sm"></div>
+                <span>{{ 'common.status.loading' | translate }}</span>
+              </div>
+            }
+
+            @if (elementFailuresError()) {
+              <div class="error-mini">{{ elementFailuresError()?.message }}</div>
+            }
+
+            @if (elementFailuresStatus() === 'succeeded' && elementFailures().length === 0) {
+              <p class="empty-note">{{ 'selfhealing.processMap.elementPanel.empty' | translate }}</p>
+            }
+
+            @if (elementFailures().length > 0) {
+              <ul class="failure-list">
+                @for (f of elementFailures(); track f.id) {
+                  <li>
+                    <a class="failure-item" [routerLink]="['/selfhealing', f.id]">
+                      <div class="failure-item__head">
+                        <app-severity-badge [severity]="f.severity" />
+                        <app-failure-status-pill [status]="f.status" />
+                      </div>
+                      <code class="failure-item__fp">{{ f.fingerprint }}</code>
+                      <div class="failure-item__meta">
+                        <span>{{ f.affectedInstanceCount }} instances</span>
+                        <span>{{ f.detectedAt | dateRelative }}</span>
+                      </div>
+                    </a>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+        }
+      </aside>
+    </div>
+  }
+</div>

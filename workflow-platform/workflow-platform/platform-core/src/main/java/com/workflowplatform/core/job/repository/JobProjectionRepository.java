@@ -372,4 +372,46 @@ public interface JobProjectionRepository
       @Param("processingDurationMs") Integer processingDurationMs,
       @Param("variables") String variables,
       @Param("environmentId") UUID environmentId);
+
+  @Query(
+      value =
+          """
+          SELECT j.process_definition_id,
+                 j.element_id,
+                 j.topic_name,
+                 COUNT(*),
+                 COUNT(*) FILTER (WHERE j.status = 'failed'),
+                 PERCENTILE_CONT(0.50) WITHIN GROUP (ORDER BY j.processing_duration_ms),
+                 PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY j.processing_duration_ms),
+                 PERCENTILE_CONT(0.99) WITHIN GROUP (ORDER BY j.processing_duration_ms),
+                 COALESCE(AVG(j.processing_duration_ms), 0)
+          FROM job_projection j
+          WHERE j.completed_at IS NOT NULL
+            AND j.completed_at >= :from
+            AND j.completed_at < :to
+            AND j.process_definition_id IS NOT NULL
+            AND j.element_id IS NOT NULL
+            AND j.topic_name IS NOT NULL
+          GROUP BY j.process_definition_id, j.element_id, j.topic_name
+          """,
+      nativeQuery = true)
+  List<Object[]> aggregateByProcessElementTopic(
+      @Param("from") Instant from, @Param("to") Instant to);
+
+  @Query(
+      value =
+          """
+          SELECT * FROM job_projection j
+          WHERE j.environment_id = :environmentId
+            AND j.status = 'completed'
+            AND j.element_id = :elementId
+            AND j.topic_name = :topicName
+          ORDER BY j.completed_at DESC
+          LIMIT 1
+          """,
+      nativeQuery = true)
+  Optional<JobProjectionEntity> findTopSuccessSample(
+      @Param("environmentId") UUID environmentId,
+      @Param("elementId") String elementId,
+      @Param("topicName") String topicName);
 }

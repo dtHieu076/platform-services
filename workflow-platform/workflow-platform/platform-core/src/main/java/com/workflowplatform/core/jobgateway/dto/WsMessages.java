@@ -25,7 +25,15 @@ public final class WsMessages {
     @JsonSubTypes.Type(value = Pong.class, name = "pong")
   })
   public sealed interface Incoming
-      permits Register, Capacity, Complete, Fail, BpmnError, Heartbeat, Deregister, Pong {}
+      permits Register,
+          Capacity,
+          Complete,
+          Fail,
+          BpmnError,
+          Heartbeat,
+          Deregister,
+          Pong,
+          ContextPullResponse {}
 
   public record Register(
       String workerId,
@@ -48,8 +56,20 @@ public final class WsMessages {
     }
   }
 
-  public record Fail(long jobKey, String errorMessage, String errorDetails, Long retryBackoffMs)
-      implements Incoming {}
+  public record Fail(
+      long jobKey,
+      String errorMessage,
+      String errorDetails,
+      Long retryBackoffMs,
+      String throwableClass,
+      String stackTraceText,
+      List<String> logLines,
+      Long durationMs)
+      implements Incoming {
+    public Fail {
+      logLines = logLines == null ? List.of() : List.copyOf(logLines);
+    }
+  }
 
   public record BpmnError(
       long jobKey, String errorCode, String errorMessage, Map<String, Object> variables)
@@ -68,6 +88,21 @@ public final class WsMessages {
   public record Deregister(String reason) implements Incoming {}
 
   public record Pong() implements Incoming {}
+
+  public record ContextPullRequest(
+      String requestId, long jobKey, String fromTs, String toTs, int maxLines) {
+    public static ContextPullRequest of(String id, long k, String from, String to, int n) {
+      return new ContextPullRequest(id, k, from, to, n);
+    }
+  }
+
+  public record ContextPullResponse(
+      String requestId, long jobKey, List<String> logLines, String stackTrace, String errorReason)
+      implements Incoming {
+    public ContextPullResponse {
+      logLines = logLines == null ? List.of() : List.copyOf(logLines);
+    }
+  }
 
   // ============================================================
   // OUTGOING (Core → Worker)

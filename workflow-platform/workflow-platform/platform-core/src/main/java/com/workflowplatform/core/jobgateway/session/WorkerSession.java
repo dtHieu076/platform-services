@@ -3,6 +3,7 @@ package com.workflowplatform.core.jobgateway.session;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.workflowplatform.core.integration.dto.response.AuthenticatedServiceResponse;
 import java.io.IOException;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -39,6 +40,9 @@ public final class WorkerSession {
   private final ConcurrentMap<String, AtomicInteger> inFlightByTopic = new ConcurrentHashMap<>();
   private final ConcurrentMap<Long, String> topicByJobKey = new ConcurrentHashMap<>();
 
+  private final String sdkVersion;
+  private final Instant registeredAt;
+
   public WorkerSession(
       String sessionId,
       String workerId,
@@ -47,7 +51,9 @@ public final class WorkerSession {
       int maxJobsActive,
       long jobTimeoutMs,
       WebSocketSession ws,
-      ObjectMapper objectMapper) {
+      ObjectMapper objectMapper,
+      String sdkVersion,
+      Instant registeredAt) {
     this.sessionId = sessionId;
     this.workerId = workerId;
     this.principal = principal;
@@ -57,6 +63,8 @@ public final class WorkerSession {
     this.jobTimeoutMs = jobTimeoutMs;
     this.ws = ws;
     this.objectMapper = objectMapper;
+    this.sdkVersion = sdkVersion;
+    this.registeredAt = registeredAt;
   }
 
   // ============================================================
@@ -69,6 +77,18 @@ public final class WorkerSession {
 
   public void onCapacityReported(int slots) {
     reportedCapacity.set(Math.min(Math.max(0, slots), maxJobsActive));
+  }
+
+  public String getSdkVersion() {
+    return sdkVersion;
+  }
+
+  public Instant getRegisteredAt() {
+    return registeredAt;
+  }
+
+  public boolean supportsContextPull() {
+    return sdkVersion != null && !sdkVersion.isBlank() && compareVersions(sdkVersion, "1.1.0") >= 0;
   }
 
   /**
@@ -156,6 +176,26 @@ public final class WorkerSession {
       } catch (IOException ignored) {
         // session đã đóng
       }
+    }
+  }
+
+  private static int compareVersions(String v, String min) {
+    String[] va = v.split("\\.");
+    String[] vb = min.split("\\.");
+    int n = Math.max(va.length, vb.length);
+    for (int i = 0; i < n; i++) {
+      int a = i < va.length ? parseSafe(va[i]) : 0;
+      int b = i < vb.length ? parseSafe(vb[i]) : 0;
+      if (a != b) return Integer.compare(a, b);
+    }
+    return 0;
+  }
+
+  private static int parseSafe(String s) {
+    try {
+      return Integer.parseInt(s);
+    } catch (NumberFormatException e) {
+      return 0;
     }
   }
 }

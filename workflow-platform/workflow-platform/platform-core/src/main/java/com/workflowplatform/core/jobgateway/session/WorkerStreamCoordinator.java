@@ -160,6 +160,13 @@ public class WorkerStreamCoordinator {
   public void onSessionClosed(WorkerSession session) {
     if (session == null) return;
 
+    try {
+      registry.failPendingPulls(session.getWorkerId(), "SESSION_CLOSED");
+    } catch (RuntimeException ex) {
+      log.warn(
+          "fail_pending_pulls_failed workerId={} error={}", session.getWorkerId(), ex.getMessage());
+    }
+
     // 1. Release in-flight jobs (giữ nguyên)
     for (Long jobKey : session.activeJobKeys()) {
       try {

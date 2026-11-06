@@ -1,0 +1,101 @@
+export type AgentSessionStatus =
+  | 'QUEUED'
+  | 'RUNNING'
+  | 'WAITING_APPROVAL'
+  | 'WAITING_OBSERVATION'
+  | 'WAITING_HUMAN'
+  | 'COMPLETED'
+  | 'FAILED'
+  | 'CANCELLED';
+
+export type AgentOutcome =
+  | 'RESOLVED_VERIFIED'
+  | 'MITIGATED_UNVERIFIED'
+  | 'HANDED_OFF'
+  | 'NO_ACTION_NEEDED';
+
+export type AgentStepType =
+  | 'MODEL_TURN'
+  | 'REASONING'
+  | 'TOOL_CALL'
+  | 'TOOL_RESULT'
+  | 'HUMAN_REQUEST'
+  | 'HUMAN_ANSWER'
+  | 'SYSTEM_NOTE'
+  | 'FINISH_ATTEMPT'
+  | 'FINISH_REJECTED'
+  | 'REPORT';
+
+export interface AgentStepView {
+  readonly seq: number;
+  readonly type: AgentStepType | string;
+  readonly role: string | null;
+  readonly content: string | null;
+  readonly toolName: string | null;
+  readonly toolArgs: Record<string, unknown> | null;
+  readonly toolResult: Record<string, unknown> | null;
+  readonly evidenceRef: string | null;
+  readonly policyDecision: string | null;
+  readonly createdAt: string;
+}
+
+export interface AgentReportRootCause {
+  readonly summary: string;
+  readonly evidenceRefs: readonly string[];
+}
+
+export interface AgentReportActionTaken {
+  readonly toolName: string;
+  readonly params: Record<string, unknown>;
+  readonly result: Record<string, unknown>;
+  readonly policyDecision: string;
+}
+
+export type CriterionOutcome = 'PASS' | 'FAIL' | 'UNKNOWN';
+
+export interface AgentReportCriterionResult {
+  readonly type: string;
+  readonly args: Record<string, unknown>;
+  readonly outcome: CriterionOutcome | string;
+}
+
+export interface AgentReportVerification {
+  readonly criteria: readonly AgentReportCriterionResult[];
+  readonly allPass: boolean;
+}
+
+export interface AgentReportCatalogSuggestion {
+  readonly code: string;
+  readonly matchConditions: Record<string, unknown>;
+  readonly businessMeaning: string;
+  readonly severity: string;
+  readonly handlingPlan: string;
+  readonly playbook: Record<string, unknown>;
+}
+
+export interface AgentReport {
+  readonly outcome: AgentOutcome;
+  readonly summary: string;
+  readonly rootCause: AgentReportRootCause | null;
+  readonly actionsTaken: readonly AgentReportActionTaken[];
+  readonly verification: AgentReportVerification | null;
+  readonly followUp: readonly string[];
+  readonly catalogSuggestion: AgentReportCatalogSuggestion | null;
+}
+
+export interface AgentSession {
+  readonly id: string;
+  readonly failureId: string;
+  readonly status: AgentSessionStatus;
+  readonly mode: string;
+  readonly outcome: AgentOutcome | null;
+  readonly stepCount: number;
+  readonly writeCount: number;
+  readonly tokensPrompt: number;
+  readonly tokensCompletion: number;
+  readonly briefing: Record<string, unknown>;
+  readonly report: AgentReport | null;
+  readonly steps: readonly AgentStepView[];
+  readonly createdAt: string;
+  readonly endedAt: string | null;
+}

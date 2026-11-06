@@ -6,12 +6,17 @@ import com.workflowplatform.sdk.api.transport.VariableConverter;
 import com.workflowplatform.sdk.client.WorkflowPlatformConfig;
 import com.workflowplatform.sdk.worker.argument.ArgumentResolverRegistry;
 import com.workflowplatform.sdk.worker.argument.HandlerMethodInvoker;
+import com.workflowplatform.sdk.worker.config.JobContextConfig;
 import com.workflowplatform.sdk.worker.config.ShutdownConfig;
 import com.workflowplatform.sdk.worker.config.WorkerConfig;
+import com.workflowplatform.sdk.worker.context.JobLogBuffer;
+import com.workflowplatform.sdk.worker.context.redaction.LogRedactor;
 import com.workflowplatform.sdk.worker.impl.DefaultJobWorker;
+import com.workflowplatform.sdk.worker.lifecycle.ContextPullHandler;
 import com.workflowplatform.sdk.worker.lifecycle.GracefulShutdown;
 import com.workflowplatform.sdk.worker.lifecycle.HeartbeatLoop;
 import com.workflowplatform.sdk.worker.lifecycle.JobDispatcher;
+import com.workflowplatform.sdk.worker.lifecycle.SessionStateTracker;
 import com.workflowplatform.sdk.worker.lifecycle.ThreadPoolManager;
 import com.workflowplatform.sdk.worker.resilience.BackoffPolicy;
 import com.workflowplatform.sdk.worker.resilience.CircuitBreaker;
@@ -23,14 +28,20 @@ import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 /** Fluent builder that constructs, wires and starts a WebSocket {@link JobWorker}. */
 public final class JobWorkerBuilder {
+  private static final Set<String> SDK_FEATURES =
+      Set.of("contextPull", "jobLogBuffer", "sessionTelemetry", "structuredFail");
 
   private final WorkflowPlatformConfig platformConfig;
   private final VariableConverter variableConverter;
   private final ArgumentResolverRegistry resolverRegistry;
+  private JobContextConfig contextConfig;
+  private JobLogBuffer jobLogBuffer;
+  private LogRedactor logRedactor;
 
   private final List<String> topics = new ArrayList<>();
   private String workerId;
@@ -54,6 +65,22 @@ public final class JobWorkerBuilder {
   }
 
   // ---------- fluent setters (giữ nguyên như bản cũ) ----------
+
+  public JobWorkerBuilder jobContextConfig(JobContextConfig v) {
+    this.contextConfig = v;
+    return this;
+  }
+
+  public JobWorkerBuilder logRedactor(LogRedactor v) {
+    this.logRedactor = v;
+    return this;
+  }
+
+  public JobWorkerBuilder jobLogBuffer(JobLogBuffer v) {
+    this.jobLogBuffer = v;
+    return this;
+  }
+
   public JobWorkerBuilder topic(String topic) {
     this.topics.add(Objects.requireNonNull(topic));
     return this;
@@ -157,6 +184,7 @@ public final class JobWorkerBuilder {
             .topics(List.copyOf(topics))
             .maxJobsActive(maxJobsActive)
             .jobTimeoutMs(jobTimeoutMs)
+            .features(SDK_FEATURES)
             .build();
 
     ShutdownConfig effectiveShutdown =
@@ -168,8 +196,23 @@ public final class JobWorkerBuilder {
             .workerId(effectiveWorkerId)
             .build();
 
+    com.workflowplatform.sdk.worker.config.JobContextConfig effectiveCtx =
+        contextConfig != null
+            ? contextConfig
+            : com.workflowplatform.sdk.worker.config.JobContextConfig.defaults();
+    com.workflowplatform.sdk.worker.context.JobLogBuffer effectiveBuffer =
+        jobLogBuffer != null
+            ? jobLogBuffer
+            : new com.workflowplatform.sdk.worker.context.InMemoryJobLogBuffer(effectiveCtx);
+    com.workflowplatform.sdk.worker.context.redaction.LogRedactor effectiveRedactor =
+        logRedactor != null ? logRedactor : effectiveCtx.redactor();
+
     ThreadPoolManager pool = new ThreadPoolManager(effectiveWorkerId, maxJobsActive);
     ReconnectStrategy reconnect = new ReconnectStrategy(effectiveBackoff, effectiveWorkerId);
+    SessionStateTracker sessionTracker = new SessionStateTracker();
+
+    ContextPullHandler contextPullHandler =
+        new ContextPullHandler(effectiveBuffer, effectiveRedactor, effectiveWorkerId);
 
     JobStream stream =
         new WebSocketJobStream(
@@ -179,12 +222,27 @@ public final class JobWorkerBuilder {
             platformConfig.getEnvironment(),
             reconnect,
             circuit,
-            variableConverter);
+            variableConverter,
+            contextPullHandler,
+            sessionTracker);
 
-    JobDispatcher dispatcher = new JobDispatcher(effectiveWorkerId, handler, stream, pool);
+    JobDispatcher dispatcher =
+        new JobDispatcher(
+            effectiveWorkerId,
+            handler,
+            stream,
+            pool,
+            effectiveBuffer,
+            effectiveRedactor,
+            effectiveCtx);
     HeartbeatLoop heartbeatLoop =
         new HeartbeatLoop(
-            workerConfig, stream, dispatcher, circuit, platformConfig.getWsHeartbeatInterval());
+            workerConfig,
+            stream,
+            dispatcher,
+            circuit,
+            platformConfig.getWsHeartbeatInterval(),
+            sessionTracker);
 
     GracefulShutdown shutdown =
         new GracefulShutdown(

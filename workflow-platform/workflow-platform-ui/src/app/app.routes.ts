@@ -120,6 +120,11 @@ export const routes: Routes = [
     loadChildren: () => import('./features/inbound-webhook/inbound-webhook.routes').then((m) => m.routes),
   },
   {
+    path: 'selfhealing',
+    canActivate: [authGuard],
+    loadChildren: () => import('./features/selfhealing/selfhealing.routes').then((m) => m.routes),
+  },
+  {
     path: '**',
     redirectTo: 'dashboard',
   },

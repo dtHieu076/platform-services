@@ -1,0 +1,103 @@
+<div class="detail-page">
+  @if (degradedMode) {
+    <div class="degraded-banner" role="alert">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+      </svg>
+      <span>{{ 'selfhealing.degraded.banner' | translate }}</span>
+    </div>
+  }
+
+  @if (status() === 'loading' && !detail()) {
+    <div class="state-card">
+      <div class="spinner"></div>
+      <p>{{ 'common.status.loading' | translate }}</p>
+    </div>
+  }
+
+  @if (status() === 'failed' && !detail()) {
+    <div class="state-card state-card--error">
+      <div class="state-card__body">
+        <strong>{{ 'selfhealing.detail.loadError' | translate }}</strong>
+        <p>{{ error()?.message || ('common.status.error' | translate) }}</p>
+      </div>
+      <button type="button" class="btn btn--secondary btn--sm" (click)="onRefresh()">
+        {{ 'common.actions.refresh' | translate }}
+      </button>
+    </div>
+  }
+
+  @if (detail(); as d) {
+    <app-failure-header [detail]="d" (refresh)="onRefresh()" (escalate)="onEscalate()" (verify)="onVerifyNow()" />
+
+    <div class="detail-layout">
+      <div class="detail-main">
+        <app-diagnosis-panel
+          [diagnosis]="d.diagnosis"
+          [findings]="d.findings"
+          (evidenceClick)="onEvidenceClick($event)" />
+
+        <app-evidence-panel [findings]="d.findings" (evidenceClick)="onEvidenceClick($event)" />
+
+        <app-context-pack-panel [contextPack]="d.contextPack" />
+
+        <app-agent-session-panel [failureId]="d.id" />
+
+        <app-proposed-actions
+          [actions]="d.proposedActions"
+          [failureStatus]="d.status"
+          (approve)="onApproveAction($event)"
+          (reject)="onRejectAction($event)"
+          (dryRun)="onDryRunAction($event)" />
+      </div>
+
+      <aside class="detail-sidebar">
+        <app-impact-panel [impact]="d.impact" />
+        <app-precedents-panel [precedents]="d.precedents" />
+        <app-failure-timeline [transitions]="d.transitions" />
+      </aside>
+    </div>
+
+    @if (approveModal()?.open) {
+      <app-approve-remediation-modal
+        [action]="approveAction()"
+        [loading]="approveModal()?.status === 'loading'"
+        [errorMessage]="approveModal()?.error?.message ?? null"
+        (close)="onCloseApprove()"
+        (confirm)="onConfirmApprove()" />
+    }
+
+    @if (rejectModal()?.open) {
+      <app-reject-remediation-modal
+        [action]="rejectAction()"
+        [loading]="rejectModal()?.status === 'loading'"
+        [errorMessage]="rejectModal()?.error?.message ?? null"
+        (close)="onCloseReject()"
+        (confirm)="onConfirmReject($event)" />
+    }
+
+    @if (escalateModal()?.open) {
+      <app-escalate-failure-modal
+        [loading]="escalateModal()?.status === 'loading'"
+        [errorMessage]="escalateModal()?.error?.message ?? null"
+        (close)="onCloseEscalate()"
+        (confirm)="onConfirmEscalate($event)" />
+    }
+
+    @if (dryRunModal()?.open) {
+      <app-dry-run-preview-modal
+        [loading]="dryRunModal()?.status === 'loading'"
+        [result]="dryRunModal()?.result ?? null"
+        (errorMessage)="dryRunModal()?.error?.message ?? null"
+        (close)="onCloseDryRun()"
+        (run)="onRunDryRun()" />
+    }
+  }
+</div>
+
+<app-evidence-viewer
+  [open]="!!evidenceViewer()?.open"
+  [title]="'selfhealing.evidence.viewerTitle' | translate"
+  [sourceRef]="evidenceViewer()?.evidenceId ?? null"
+  [content]="evidenceContent()"
+  (close)="onCloseEvidenceViewer()" />

@@ -1,0 +1,79 @@
+<div class="page-container">
+  <header class="page-hero">
+    <div class="page-hero__main">
+      <h1 class="page-hero__title">{{ 'selfhealing.config.title' | translate }}</h1>
+      <p class="page-hero__subtitle">{{ 'selfhealing.config.subtitle' | translate }}</p>
+    </div>
+  </header>
+
+  @if (configStatus() === 'loading' && !config()) {
+    <div class="state-card">
+      <div class="spinner"></div>
+      <p>{{ 'common.status.loading' | translate }}</p>
+    </div>
+  }
+
+  @if (configError()) {
+    <div class="state-card state-card--error">
+      <div>
+        <strong>{{ 'selfhealing.config.loadError' | translate }}</strong>
+        <p>{{ configError()?.message }}</p>
+      </div>
+    </div>
+  }
+
+  @if (config()) {
+    <nav class="tabs" role="tablist">
+      @for (tab of tabs; track tab.key) {
+        <button
+          type="button"
+          role="tab"
+          class="tab"
+          [class.tab--active]="activeTab() === tab.key"
+          (click)="setTab(tab.key)">
+          {{ tab.labelKey | translate }}
+        </button>
+      }
+    </nav>
+
+    <div class="tab-content">
+      @switch (activeTab()) {
+        @case ('llm') {
+          <app-llm-config-panel
+            [providers]="providers()"
+            [selectedProviderId]="selectedProviderId()"
+            [saving]="llmSaveStatus() === 'loading'"
+            [testing]="llmTestStatus() === 'loading'"
+            [errorMessage]="llmSaveError()?.message ?? llmTestError()?.message ?? null"
+            [testResult]="llmTestResult()"
+            (selectProvider)="onSelectProvider($event)"
+            (save)="onSaveProvider($event)"
+            (testConnection)="onTestLlm($event)"
+            (deleteProvider)="onDeleteProvider($event)"
+            (activateProvider)="onActivateProvider($event)" />
+        }
+        @case ('policy') {
+          <app-policy-config-panel
+            [config]="policyConfig()"
+            [saving]="policySaveStatus() === 'loading'"
+            [errorMessage]="policySaveError()?.message ?? null"
+            (save)="onSavePolicy($event)" />
+        }
+        @case ('redaction') {
+          <app-redaction-config-panel
+            [config]="redactionConfig()"
+            [saving]="redactionSaveStatus() === 'loading'"
+            [errorMessage]="redactionSaveError()?.message ?? null"
+            (save)="onSaveRedaction($event)" />
+        }
+        @case ('featureFlag') {
+          <app-feature-flag-panel
+            [config]="featureFlagConfig()"
+            [saving]="featureFlagSaveStatus() === 'loading'"
+            [errorMessage]="featureFlagSaveError()?.message ?? null"
+            (save)="onSaveFeatureFlag($event)" />
+        }
+      }
+    </div>
+  }
+</div>
