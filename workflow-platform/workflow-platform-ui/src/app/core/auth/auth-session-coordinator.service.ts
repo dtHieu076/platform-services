@@ -7,7 +7,7 @@ import { ApiResponse } from '../../share/contracts/http';
 import { API_BASE_PATH } from '../http/api-base-path.token';
 import { SessionSnapshot } from './session-user.model';
 import { UserSessionService } from './user-session.service';
-
+import { timeout } from 'rxjs/operators';
 /**
  * Điều phối việc phục hồi và làm mới phiên xác thực.
  *
@@ -49,55 +49,53 @@ export class AuthSessionCoordinatorService {
      *
      * Nếu nhiều request gọi đồng thời, tất cả dùng chung một request đang chạy.
      */
-    refreshSession(): Observable<SessionSnapshot> {
-        if (this.refreshRequest$) {
-            return this.refreshRequest$;
-        }
-
-        this.refreshRequest$ = this.rawHttp
-            .post<ApiResponse<AuthenticationSessionResponse>>(
-                this.url('/api/v1/auth/refresh'),
-                {},
-                {
-                    withCredentials: true,
-                    headers: {
-                        Accept: 'application/json',
-                        'Content-Type': 'application/json'
-                    }
-                }
-            )
-            .pipe(
-                map(response => {
-                    if (response.success !== true || !response.data) {
-                        throw new Error(
-                            response.error?.message ??
-                            'Phản hồi làm mới phiên không hợp lệ.'
-                        );
-                    }
-
-                    return this.responseMapper.toSession(response.data);
-                }),
-                tap(snapshot => {
-                    this.session.saveSession(snapshot);
-                    this.restoreAttempted = true;
-                }),
-                catchError((error: unknown) => {
-                    this.session.clear();
-                    this.restoreAttempted = true;
-
-                    return throwError(() => error);
-                }),
-                finalize(() => {
-                    this.refreshRequest$ = null;
-                }),
-                shareReplay({
-                    bufferSize: 1,
-                    refCount: false
-                })
-            );
-
+refreshSession(): Observable<SessionSnapshot> {
+    if (this.refreshRequest$) {
         return this.refreshRequest$;
     }
+
+    this.refreshRequest$ = this.rawHttp
+        .post<ApiResponse<AuthenticationSessionResponse>>(
+            this.url('/api/v1/auth/refresh'),
+            {},
+            {
+                withCredentials: true,
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json'
+                }
+            }
+        )
+        .pipe(
+            timeout(1000), // Treo quá 1s tự động hủy
+            map(response => {
+                if (response.success !== true || !response.data) {
+                    throw new Error(
+                        response.error?.message ?? 'Phản hồi làm mới phiên không hợp lệ.'
+                    );
+                }
+                return this.responseMapper.toSession(response.data);
+            }),
+            tap(snapshot => {
+                this.session.saveSession(snapshot);
+                this.restoreAttempted = true;
+            }),
+            catchError((error: unknown) => {
+                this.session.clear();
+                this.restoreAttempted = true;
+                return throwError(() => error);
+            }),
+            finalize(() => {
+                this.refreshRequest$ = null;
+            }),
+            shareReplay({
+                bufferSize: 1,
+                refCount: false
+            })
+        );
+
+    return this.refreshRequest$;
+}
 
     /**
      * Phục hồi phiên khi ứng dụng khởi động hoặc Guard phát hiện
