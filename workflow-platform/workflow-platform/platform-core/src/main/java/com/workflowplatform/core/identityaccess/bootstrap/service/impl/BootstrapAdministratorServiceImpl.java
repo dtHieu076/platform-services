@@ -8,6 +8,8 @@ import com.workflowplatform.core.identityaccess.user.entity.UserRoleEntity;
 import com.workflowplatform.core.identityaccess.user.integration.PasswordHashPort;
 import com.workflowplatform.core.identityaccess.user.repository.UserRepository;
 import com.workflowplatform.core.identityaccess.user.repository.UserRoleRepository;
+import com.workflowplatform.core.shared.port.ClockPort;
+
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
@@ -20,42 +22,45 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class BootstrapAdministratorServiceImpl implements BootstrapAdministratorService {
 
-  private static final String PLATFORM_ADMIN_ROLE = "platform_admin";
+    private static final String PLATFORM_ADMIN_ROLE = "platform_admin";
 
-  private final UserRepository users;
-  private final UserRoleRepository roles;
-  private final PasswordHashPort passwordHash;
+    private final UserRepository users;
+    private final UserRoleRepository roles;
+    private final PasswordHashPort passwordHash;
+    private final ClockPort clock;
 
-  @Override
-  public BootstrapAdministratorResponse bootstrap(BootstrapAdministratorRequest request) {
+    @Override
+    public BootstrapAdministratorResponse bootstrap(BootstrapAdministratorRequest request) {
 
-    // 1. Tìm user theo email — nếu có thì skip tạo mới
-    UserEntity account = users.findByEmail(request.email()).orElse(null);
-    boolean created = account == null;
+        UserEntity account = users.findByEmail(request.email()).orElse(null);
+        boolean created = account == null;
 
-    if (created) {
-      account =
-          users.save(
-              UserEntity.createNew(
-                  request.email(),
-                  request.displayName(),
-                  passwordHash.hash(request.configuredPassword())));
+        if (created) {
+            account = UserEntity.createNew(
+                            request.email(),
+                    request.displayName(),
+                    passwordHash.hash(request.configuredPassword()));
+        }
+
+        // Admin bootstrap được tin tưởng — luôn verify email
+        // (bao gồm cả trường hợp admin đã tồn tại nhưng chưa verify do upgrade)
+        if (account.getEmailVerifiedAt() == null) {
+            account.verifyEmail(clock.now());
+        }
+        account = users.save(account);
+
+        UUID userId = account.getId();
+        boolean roleAdded = false;
+
+        if (!roles.existsByUserIdAndRoleName(userId, PLATFORM_ADMIN_ROLE)) {
+            Set<String> currentRoles = new HashSet<>(roles.findRoleNamesByUserId(userId));
+            currentRoles.add(PLATFORM_ADMIN_ROLE);
+            roles.deleteByUserId(userId);
+            currentRoles.forEach(r -> roles.save(UserRoleEntity.create(userId, r)));
+            roleAdded = true;
+        }
+
+        return new BootstrapAdministratorResponse(
+                userId, account.getEmail(), created, roleAdded);
     }
-
-    // 2. Đảm bảo role platform_admin tồn tại — idempotent
-    UUID userId = account.getId();
-    boolean roleAdded = false;
-
-    if (!roles.existsByUserIdAndRoleName(userId, PLATFORM_ADMIN_ROLE)) {
-      Set<String> currentRoles = new HashSet<>(roles.findRoleNamesByUserId(userId));
-      currentRoles.add(PLATFORM_ADMIN_ROLE);
-
-      roles.deleteByUserId(userId);
-      currentRoles.forEach(r -> roles.save(UserRoleEntity.create(userId, r)));
-      roleAdded = true;
-    }
-
-    return new BootstrapAdministratorResponse(
-        userId, account.getEmail(), created, roleAdded);
-  }
 }

@@ -9,13 +9,20 @@ import com.workflowplatform.core.selfhealing.pipeline.context.FindingAnalyzer;
 import com.workflowplatform.core.selfhealing.repository.ChangeEventRepository;
 import com.workflowplatform.core.selfhealing.repository.FailureInstanceRepository;
 import com.workflowplatform.core.selfhealing.repository.FailureRepository;
+import lombok.RequiredArgsConstructor;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/*
+Bao gồm các tool: xem tổng quan failure, list instance, xem change gần đây, 
+xem baseline hiệu năng, tìm ca tương tự, chạy analyzer, chấm tiêu chí thành công.
+*/
+
 @Configuration
+@RequiredArgsConstructor 
 public class FailureReadTools {
 
     private final FailureRepository failures;
@@ -25,22 +32,6 @@ public class FailureReadTools {
     private final FindingAnalyzer analyzer;
     private final CriteriaLibrary criteria;
     private final CaseMemory memory;
-
-    public FailureReadTools(FailureRepository failures,
-            FailureInstanceRepository instances,
-            ChangeEventRepository changeEvents,
-            StatBucketSourcePort statBuckets,
-            FindingAnalyzer analyzer,
-            CriteriaLibrary criteria,
-            CaseMemory memory) {
-        this.failures = failures;
-        this.instances = instances;
-        this.changeEvents = changeEvents;
-        this.statBuckets = statBuckets;
-        this.analyzer = analyzer;
-        this.criteria = criteria;
-        this.memory = memory;
-    }
 
     // ── get_failure_overview ──
     @Bean

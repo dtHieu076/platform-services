@@ -18,107 +18,100 @@ import lombok.Setter;
 @NoArgsConstructor
 public class RefreshTokenSessionEntity {
 
-  @Id private UUID id;
+    @Id
+    private UUID id;
 
-  @Column(name = "user_id", nullable = false)
-  private UUID userId;
+    @Column(name = "user_id", nullable = false)
+    private UUID userId;
 
-  @Column(name = "token_hash", nullable = false, unique = true, length = 64)
-  private String tokenHash;
+    @Column(name = "organization_id")
+    private UUID organizationId;
 
-  @Column(name = "family_id", nullable = false)
-  private UUID familyId;
+    @Column(name = "token_hash", nullable = false, unique = true, length = 64)
+    private String tokenHash;
 
-  @Column(name = "parent_token_id")
-  private UUID parentTokenId;
+    @Column(name = "family_id", nullable = false)
+    private UUID familyId;
 
-  @Column(name = "replaced_by_token_id")
-  private UUID replacedByTokenId;
+    @Column(name = "parent_token_id")
+    private UUID parentTokenId;
 
-  @Column(name = "issued_at", nullable = false)
-  private Instant issuedAt;
+    @Column(name = "replaced_by_token_id")
+    private UUID replacedByTokenId;
 
-  @Column(name = "expires_at", nullable = false)
-  private Instant expiresAt;
+    @Column(name = "issued_at", nullable = false)
+    private Instant issuedAt;
 
-  @Column(name = "absolute_expires_at", nullable = false)
-  private Instant absoluteExpiresAt;
+    @Column(name = "expires_at", nullable = false)
+    private Instant expiresAt;
 
-  @Column(name = "rotated_at")
-  private Instant rotatedAt;
+    @Column(name = "absolute_expires_at", nullable = false)
+    private Instant absoluteExpiresAt;
 
-  @Column(name = "revoked_at")
-  private Instant revokedAt;
+    @Column(name = "rotated_at")
+    private Instant rotatedAt;
 
-  @Column(name = "revocation_reason", length = 100)
-  private String revocationReason;
+    @Column(name = "revoked_at")
+    private Instant revokedAt;
 
-  @Column(name = "created_ip", length = 64)
-  private String createdIp;
+    @Column(name = "revocation_reason", length = 100)
+    private String revocationReason;
 
-  @Column(name = "user_agent", length = 512)
-  private String userAgent;
+    @Column(name = "created_ip", length = 64)
+    private String createdIp;
 
-  // ============================================================
-  // FACTORY
-  // ============================================================
+    @Column(name = "user_agent", length = 512)
+    private String userAgent;
 
-  public static RefreshTokenSessionEntity create(
-      UUID id,
-      UUID userId,
-      String tokenHash,
-      UUID familyId,
-      UUID parentTokenId,
-      Instant issuedAt,
-      Instant expiresAt,
-      Instant absoluteExpiresAt,
-      String createdIp,
-      String userAgent) {
+    public static RefreshTokenSessionEntity create(
+            UUID id,
+            UUID userId,
+            UUID organizationId,
+            String tokenHash,
+            UUID familyId,
+            UUID parentTokenId,
+            Instant issuedAt,
+            Instant expiresAt,
+            Instant absoluteExpiresAt,
+            String createdIp,
+            String userAgent) {
 
-    Objects.requireNonNull(id, "id");
-    Objects.requireNonNull(userId, "userId");
-    Objects.requireNonNull(tokenHash, "tokenHash");
-    Objects.requireNonNull(familyId, "familyId");
-    Objects.requireNonNull(issuedAt, "issuedAt");
-    Objects.requireNonNull(expiresAt, "expiresAt");
-    Objects.requireNonNull(absoluteExpiresAt, "absoluteExpiresAt");
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(userId, "userId");
+        Objects.requireNonNull(tokenHash, "tokenHash");
+        Objects.requireNonNull(familyId, "familyId");
+        Objects.requireNonNull(issuedAt, "issuedAt");
+        Objects.requireNonNull(expiresAt, "expiresAt");
+        Objects.requireNonNull(absoluteExpiresAt, "absoluteExpiresAt");
 
-    RefreshTokenSessionEntity entity = new RefreshTokenSessionEntity();
-    entity.setId(id);
-    entity.setUserId(userId);
-    entity.setTokenHash(tokenHash);
-    entity.setFamilyId(familyId);
-    entity.setParentTokenId(parentTokenId);
-    entity.setIssuedAt(issuedAt);
-    entity.setExpiresAt(expiresAt);
-    entity.setAbsoluteExpiresAt(absoluteExpiresAt);
-    entity.setCreatedIp(createdIp);
-    entity.setUserAgent(userAgent);
-    return entity;
-  }
+        RefreshTokenSessionEntity entity = new RefreshTokenSessionEntity();
+        entity.setId(id);
+        entity.setUserId(userId);
+        entity.setOrganizationId(organizationId);
+        entity.setTokenHash(tokenHash);
+        entity.setFamilyId(familyId);
+        entity.setParentTokenId(parentTokenId);
+        entity.setIssuedAt(issuedAt);
+        entity.setExpiresAt(expiresAt);
+        entity.setAbsoluteExpiresAt(absoluteExpiresAt);
+        entity.setCreatedIp(createdIp);
+        entity.setUserAgent(userAgent);
+        return entity;
+    }
 
-  // ============================================================
-  // BUSINESS METHODS
-  // ============================================================
+    public void rotate(UUID replacementId, Instant now) {
+        this.rotatedAt = now;
+        this.replacedByTokenId = replacementId;
+    }
 
-  /** Đánh dấu phiên đã rotate — set rotatedAt + trỏ tới replacement id. */
-  public void rotate(UUID replacementId, Instant now) {
-    this.rotatedAt = now;
-    this.replacedByTokenId = replacementId;
-  }
+    public boolean activeAt(Instant now) {
+        return revokedAt == null
+                && rotatedAt == null
+                && now.isBefore(expiresAt)
+                && now.isBefore(absoluteExpiresAt);
+    }
 
-  // ============================================================
-  // QUERY HELPERS
-  // ============================================================
-
-  public boolean activeAt(Instant now) {
-    return revokedAt == null
-        && rotatedAt == null
-        && now.isBefore(expiresAt)
-        && now.isBefore(absoluteExpiresAt);
-  }
-
-  public boolean rotated() {
-    return rotatedAt != null;
-  }
+    public boolean rotated() {
+        return rotatedAt != null;
+    }
 }

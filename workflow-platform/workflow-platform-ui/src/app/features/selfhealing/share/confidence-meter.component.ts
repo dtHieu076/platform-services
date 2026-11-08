@@ -22,8 +22,8 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
       }
       .cm__bar {
         flex: 1;
-        height: 6px;
-        background: var(--color-gray-100);
+        height: 5px;
+        background: var(--line-soft);
         border-radius: var(--radius-pill);
         overflow: hidden;
         min-width: 60px;
@@ -34,39 +34,35 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
         transition: width 200ms var(--easing-standard);
       }
       .cm__value {
-        font-family: var(--font-mono);
+        font-family: var(--font-sans);
         font-size: var(--text-xs);
-        font-weight: var(--weight-semibold);
+        font-weight: var(--weight-medium);
         font-variant-numeric: tabular-nums;
         min-width: 36px;
         text-align: right;
       }
-
       .cm--low .cm__fill {
-        background: var(--color-danger);
+        background: var(--danger);
       }
       .cm--low .cm__value {
-        color: var(--color-danger);
+        color: var(--danger);
       }
-
       .cm--medium .cm__fill {
-        background: var(--color-warning);
+        background: var(--warning);
       }
       .cm--medium .cm__value {
-        color: var(--color-warning);
+        color: var(--warning);
       }
-
       .cm--high .cm__fill {
-        background: var(--color-success);
+        background: var(--success);
       }
       .cm--high .cm__value {
-        color: var(--color-success);
+        color: var(--success);
       }
     `,
   ],
 })
 export class ConfidenceMeterComponent {
-  /** Confidence value in 0..1 range. */
   readonly value = input.required<number>();
 
   protected readonly percent = computed(() => {

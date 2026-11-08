@@ -34,11 +34,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 @RequiredArgsConstructor
 public class FailureDetector {
+    
     private static final List<FailureStatus> ACTIVE_STATUSES = List.of(
             FailureStatus.DETECTED, FailureStatus.INVESTIGATING,
             FailureStatus.AWAITING_APPROVAL, FailureStatus.REMEDIATING,
             FailureStatus.VERIFYING, FailureStatus.ESCALATED);
-
     private static final int MAX_NORMALIZED_LENGTH = 500;
     private static final Pattern UUID_PATTERN = Pattern.compile(
             "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");

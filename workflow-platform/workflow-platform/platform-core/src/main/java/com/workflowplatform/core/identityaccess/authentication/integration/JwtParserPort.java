@@ -6,10 +6,11 @@ import java.util.UUID;
 
 public interface JwtParserPort {
 
-  Optional<ParsedToken> parse(String token);
+    Optional<ParsedToken> parse(String token);
 
-  /** SHA-256 hex hash của token — dùng cho blacklist lookup. */
-  String hash(String token);
+    String hash(String token);
 
-  record ParsedToken(UUID userId, String email, String jti, Instant expiresAt) {}
+    record ParsedToken(
+            UUID userId, String email, String jti, Instant expiresAt, UUID organizationId) {
+    }
 }

@@ -16,24 +16,32 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class HmacJwtIssuerAdapter implements JwtIssuerPort {
 
-  private final JwtService jwt;
-  private final ClockPort clock;
-  private final AuthenticationSessionProperties properties;
+    private final JwtService jwt;
+    private final ClockPort clock;
+    private final AuthenticationSessionProperties properties;
 
-  @Override
-  public IssuedToken issueAccess(
-      UUID userId, String email, Set<String> roles, Set<UUID> teamIds, UUID sessionFamilyId) {
+    @Override
+    public IssuedToken issueAccess(
+            UUID userId,
+            String email,
+            Set<String> roles,
+            Set<UUID> teamIds,
+            UUID sessionFamilyId,
+            UUID organizationId) {
 
-    Map<String, Object> claims = new HashMap<>();
-    claims.put("email", email);
-    claims.put("roles", roles == null ? List.of() : roles.stream().sorted().toList());
-    claims.put(
-        "teamIds",
-        teamIds == null ? List.of() : teamIds.stream().map(UUID::toString).sorted().toList());
-    claims.put("jti", UUID.randomUUID().toString());
-    claims.put("sid", sessionFamilyId.toString());
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("email", email);
+        claims.put("roles", roles == null ? List.of() : roles.stream().sorted().toList());
+        claims.put(
+                "teamIds",
+                teamIds == null ? List.of() : teamIds.stream().map(UUID::toString).sorted().toList());
+        claims.put("jti", UUID.randomUUID().toString());
+        claims.put("sid", sessionFamilyId.toString());
+        if (organizationId != null) {
+            claims.put("org", organizationId.toString());
+        }
 
-    String token = jwt.issueToken(userId.toString(), claims, properties.accessTokenTtl());
-    return new IssuedToken(token, clock.now().plus(properties.accessTokenTtl()));
-  }
+        String token = jwt.issueToken(userId.toString(), claims, properties.accessTokenTtl());
+        return new IssuedToken(token, clock.now().plus(properties.accessTokenTtl()));
+    }
 }

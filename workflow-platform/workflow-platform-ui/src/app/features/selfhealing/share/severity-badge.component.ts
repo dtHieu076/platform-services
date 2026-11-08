@@ -10,8 +10,8 @@ import type { FailureSeverity } from '../models';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <span class="severity" [class]="'severity--' + keyLower()">
-      <span class="severity__dot"></span>
-      {{ 'selfhealing.severity.' + keyLower() | translate }}
+      <span class="severity__dot" aria-hidden="true"></span>
+      <span class="severity__label">{{ 'selfhealing.severity.' + keyLower() | translate }}</span>
     </span>
   `,
   styles: [
@@ -20,12 +20,14 @@ import type { FailureSeverity } from '../models';
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        padding: 3px 9px 3px 8px;
-        border-radius: var(--radius-pill);
-        font-size: var(--text-xs);
-        font-weight: var(--weight-semibold);
+        padding: 0;
+        background: transparent;
+        font-family: var(--font-sans);
+        font-size: 12px;
+        font-weight: 600;
         line-height: 1.4;
         white-space: nowrap;
+        color: var(--muted);
       }
       .severity__dot {
         width: 6px;
@@ -35,20 +37,16 @@ import type { FailureSeverity } from '../models';
         flex-shrink: 0;
       }
       .severity--low {
-        background: var(--color-success-soft);
-        color: var(--color-success);
+        color: var(--success);
       }
       .severity--medium {
-        background: var(--color-info-soft);
-        color: var(--color-info);
+        color: var(--info);
       }
       .severity--high {
-        background: var(--color-warning-soft);
-        color: var(--color-warning);
+        color: var(--warning);
       }
       .severity--critical {
-        background: var(--color-danger-soft);
-        color: var(--color-danger);
+        color: var(--danger);
       }
     `,
   ],

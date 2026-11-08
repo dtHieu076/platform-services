@@ -18,122 +18,76 @@ import { AuthActions } from '../../../features/audit/auth/store/auth.action';
 import { EnvContextService } from '../../../core/context/env-context.service';
 import { selectCurrentUser } from '../../../features/audit/auth/store/auth.reducer';
 import { filter } from 'rxjs';
+import { OrgSwitcherComponent } from '../../../features/organization/org-switcher/org-switcher.component';
 
 @Component({
   selector: 'app-topbar',
   standalone: true,
-  imports: [CommonModule, LanguageSwitcherComponent, BreadcrumbComponent],
+  imports: [CommonModule, LanguageSwitcherComponent, BreadcrumbComponent, OrgSwitcherComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="topbar">
       <!-- LEFT: hamburger (mobile) + breadcrumb -->
       <div class="topbar__left">
-        <button type="button" class="topbar__hamburger" aria-label="Mở menu" (click)="menuToggle.emit()">
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round">
-            <path d="M4 6h16M4 12h16M4 18h16" />
-          </svg>
-        </button>
-
         <app-breadcrumb class="topbar__breadcrumb" />
       </div>
 
-      <!-- RIGHT: env + search + notif + lang + user -->
+      <!-- RIGHT: search + context + user -->
       <div class="topbar__right">
-        <!-- Environment switcher -->
-        <div class="topbar__env" [class.open]="envOpen()">
-          <button
-            type="button"
-            class="topbar__env-trigger"
-            (click)="toggleEnv($event)"
-            [attr.aria-expanded]="envOpen()">
-            <span class="env-dot" [attr.data-env]="env.current()"></span>
-            <span class="env-label">{{ env.current() }}</span>
-            <svg
-              class="env-arrow"
-              width="10"
-              height="10"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2">
-              <path d="M19 9l-7 7-7-7" />
-            </svg>
-          </button>
-
-          @if (envOpen()) {
-            <ul class="env-menu" (click)="$event.stopPropagation()">
-              @for (e of envOptions; track e) {
-                <li class="env-item" [class.active]="e === env.current()" (click)="selectEnv(e)">
-                  <span class="env-dot" [attr.data-env]="e"></span>
-                  <span>{{ e }}</span>
-                  @if (e === env.current()) {
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M5 13l4 4L19 7" />
-                    </svg>
-                  }
-                </li>
-              }
-            </ul>
-          }
+        <!-- Context: Org & Env -->
+        <div class="topbar__context">
+          <app-org-switcher />
+          <div class="topbar__env">
+            <div class="topbar__env-trigger static-env">
+              <span class="env-dot" data-env="default"></span>
+              <span class="env-label">{{ env.current() }}</span>
+            </div>
+          </div>
         </div>
 
-        <!-- Search box (mở command palette) -->
-        <button type="button" class="topbar__search" (click)="openSearch()" aria-label="Tìm kiếm">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <circle cx="11" cy="11" r="8" />
-            <path d="m21 21-4.35-4.35" />
-          </svg>
-          <span class="topbar__search-hint">Tìm kiếm</span>
-          <kbd class="topbar__kbd">⌘K</kbd>
-        </button>
+        <div class="topbar__divider"></div>
 
-        <!-- Notification -->
-        <button type="button" class="topbar__icon-btn" aria-label="Thông báo">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-            <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-          </svg>
-          <span class="topbar__dot"></span>
-        </button>
-
-        <!-- User menu (chứa language + logout) -->
-        <div class="topbar__user" [class.open]="userOpen()">
-          <button type="button" class="topbar__avatar" (click)="toggleUser($event)" [attr.aria-expanded]="userOpen()">
-            {{ userInitial() }}
+        <!-- Actions: Notification + User -->
+        <div class="topbar__actions">
+          <button type="button" class="topbar__icon-btn" aria-label="Thông báo">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
+            <span class="topbar__dot"></span>
           </button>
 
-          @if (userOpen()) {
-            <div class="user-menu" (click)="$event.stopPropagation()">
-              <div class="user-menu__header">
-                <div class="user-menu__avatar">{{ userInitial() }}</div>
-                <div class="user-menu__info">
-                  <div class="user-menu__name">{{ user()?.displayName || 'User' }}</div>
-                  <div class="user-menu__email">{{ user()?.email || '' }}</div>
+          <div class="topbar__user" [class.open]="userOpen()">
+            <button type="button" class="topbar__avatar" (click)="toggleUser($event)" [attr.aria-expanded]="userOpen()">
+              {{ userInitial() }}
+            </button>
+
+            @if (userOpen()) {
+              <div class="user-menu" (click)="$event.stopPropagation()">
+                <div class="user-menu__header">
+                  <div class="user-menu__avatar">{{ userInitial() }}</div>
+                  <div class="user-menu__info">
+                    <div class="user-menu__name">{{ user()?.displayName || 'User' }}</div>
+                    <div class="user-menu__email">{{ user()?.email || '' }}</div>
+                  </div>
                 </div>
+                <div class="user-menu__divider"></div>
+                <div class="user-menu__lang">
+                  <span class="user-menu__label">Ngôn ngữ</span>
+                  <app-language-switcher></app-language-switcher>
+                </div>
+                <div class="user-menu__divider"></div>
+                <button type="button" class="user-menu__item user-menu__item--danger" (click)="onLogout()">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                    <polyline points="16 17 21 12 16 7" />
+                    <line x1="21" y1="12" x2="9" y2="12" />
+                  </svg>
+                  <span>Đăng xuất</span>
+                </button>
               </div>
-              <div class="user-menu__divider"></div>
-              <div class="user-menu__lang">
-                <span class="user-menu__label">Ngôn ngữ</span>
-                <app-language-switcher></app-language-switcher>
-              </div>
-              <div class="user-menu__divider"></div>
-              <button type="button" class="user-menu__item user-menu__item--danger" (click)="onLogout()">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                  <polyline points="16 17 21 12 16 7" />
-                  <line x1="21" y1="12" x2="9" y2="12" />
-                </svg>
-                <span>Đăng xuất</span>
-              </button>
-            </div>
-          }
+            }
+          </div>
         </div>
       </div>
     </header>
@@ -142,11 +96,9 @@ import { filter } from 'rxjs';
     `
       :host {
         display: block;
-
         /* ── Nexura design tokens ─────────────────────────────── */
         --ink: #15243b;
         --ink-strong: #14284b;
-        --ink-dark: #1b355d;
         --muted: #637083;
         --line: #dce2e9;
         --line-soft: #e9edf2;
@@ -161,18 +113,12 @@ import { filter } from 'rxjs';
         --easing: cubic-bezier(0.16, 1, 0.3, 1);
       }
 
-      :host {
-        font-family: var(--font-sans);
-        -webkit-font-smoothing: antialiased;
-      }
-
       *,
       *::before,
       *::after {
         box-sizing: border-box;
       }
 
-      /* ── Bar ──────────────────────────────────────────────── */
       .topbar {
         display: flex;
         align-items: center;
@@ -186,6 +132,7 @@ import { filter } from 'rxjs';
         position: relative;
         z-index: 50;
         color: var(--ink);
+        font-family: var(--font-sans);
       }
 
       .topbar__left {
@@ -196,38 +143,73 @@ import { filter } from 'rxjs';
         min-width: 0;
       }
 
-      .topbar__hamburger {
-        display: none;
-        align-items: center;
-        justify-content: center;
-        width: 32px;
-        height: 32px;
-        flex-shrink: 0;
-        padding: 0;
-        border: 0;
-        border-radius: 7px;
-        background: transparent;
-        color: var(--muted);
-        cursor: pointer;
-        transition: background-color 150ms ease, color 150ms ease;
-      }
-      .topbar__hamburger:hover {
-        background: var(--surface-hover);
-        color: var(--ink);
-      }
-
-      .topbar__breadcrumb {
-        min-width: 0;
-      }
-
       .topbar__right {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 12px;
         flex-shrink: 0;
       }
 
-      /* ── Environment switcher ─────────────────────────────── */
+      /* ── Divider ─────────────────────────────────────────── */
+      .topbar__divider {
+        width: 1px;
+        height: 20px;
+        background: var(--line);
+        margin: 0 4px;
+      }
+
+      /* ── Search (Command Palette) ────────────────────────── */
+      .topbar__search {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 32px;
+        padding: 0 12px;
+        border: 1px solid transparent; /* Không viền mặc định */
+        border-radius: 7px;
+        background: var(--surface-soft);
+        color: var(--muted);
+        font: 400 12px/1.7 var(--font-sans);
+        cursor: pointer;
+        transition: all 150ms var(--easing);
+        width: 260px;
+
+        &:hover {
+          background: var(--surface);
+          border-color: var(--line);
+          color: var(--ink);
+        }
+        &:focus-visible {
+          outline: 2px solid var(--accent-ink);
+          outline-offset: 2px;
+        }
+      }
+
+      .topbar__search-hint {
+        flex: 1;
+        text-align: left;
+      }
+
+      .topbar__kbd {
+        font-family: var(--font-sans);
+        font-size: 10px;
+        font-weight: 500;
+        padding: 2px 6px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        color: var(--muted);
+        line-height: 1;
+      }
+
+      /* ── Context (Org + Env) ─────────────────────────────── */
+      .topbar__context {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      /* ── Environment Switcher ────────────────────────────── */
       .topbar__env {
         position: relative;
       }
@@ -238,17 +220,21 @@ import { filter } from 'rxjs';
         gap: 6px;
         height: 32px;
         padding: 0 10px;
-        border: 1px solid var(--line);
+        border: 1px solid transparent; /* Minimalist, chỉ hiện viền khi hover */
         border-radius: 7px;
-        background: var(--surface);
+        background: transparent;
         color: var(--ink);
         font: 500 12px/1.7 var(--font-sans);
         cursor: pointer;
-        transition: background-color 150ms ease, border-color 150ms ease;
-      }
-      .topbar__env-trigger:hover {
-        background: var(--surface-soft);
-        border-color: #a8b4c4;
+        transition: all 150ms var(--easing);
+
+        &:hover {
+          background: var(--surface-hover);
+        }
+        &:focus-visible {
+          outline: 2px solid var(--accent-ink);
+          outline-offset: 2px;
+        }
       }
 
       .env-dot {
@@ -257,15 +243,15 @@ import { filter } from 'rxjs';
         border-radius: 50%;
         flex-shrink: 0;
         background: #9ca3af;
-      }
-      .env-dot[data-env='dev'] {
-        background: #3b82f6;
-      }
-      .env-dot[data-env='staging'] {
-        background: var(--accent);
-      }
-      .env-dot[data-env='prod'] {
-        background: var(--danger);
+        &[data-env='dev'] {
+          background: #3b82f6;
+        }
+        &[data-env='staging'] {
+          background: var(--accent);
+        }
+        &[data-env='prod'] {
+          background: var(--danger);
+        }
       }
 
       .env-arrow {
@@ -304,64 +290,36 @@ import { filter } from 'rxjs';
         color: var(--muted);
         cursor: pointer;
         text-transform: capitalize;
-        transition: background-color 120ms ease, color 120ms ease;
-      }
-      .env-item:hover {
-        background: var(--surface-soft);
-        color: var(--ink);
-      }
-      .env-item.active {
-        background: var(--surface-hover);
-        color: var(--ink);
-        font-weight: 500;
-      }
-      .env-item svg {
-        margin-left: auto;
-        color: var(--accent-ink);
+        transition:
+          background-color 120ms ease,
+          color 120ms ease;
+
+        &:hover {
+          background: var(--surface-soft);
+          color: var(--ink);
+        }
+        &.active {
+          background: var(--surface-hover);
+          color: var(--ink);
+          font-weight: 500;
+        }
+        svg {
+          margin-left: auto;
+          color: var(--accent-ink);
+        }
       }
 
-      /* ── Search trigger ───────────────────────────────────── */
-      .topbar__search {
-        display: inline-flex;
+      /* ── Actions (Notif + User) ──────────────────────────── */
+      .topbar__actions {
+        display: flex;
         align-items: center;
         gap: 8px;
-        height: 34px;
-        padding: 0 10px 0 12px;
-        border: 1px solid var(--line);
-        border-radius: 7px;
-        background: var(--surface-soft);
-        color: var(--muted);
-        font: 400 12px/1.7 var(--font-sans);
-        cursor: pointer;
-        transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
-        min-width: 220px;
-      }
-      .topbar__search:hover {
-        background: var(--surface);
-        border-color: #a8b4c4;
-        color: var(--ink);
-      }
-      .topbar__search-hint {
-        flex: 1;
-        text-align: left;
-      }
-      .topbar__kbd {
-        font-family: var(--font-sans);
-        font-size: 10px;
-        font-weight: 500;
-        padding: 1px 6px;
-        background: var(--surface);
-        border: 1px solid var(--line);
-        border-radius: 4px;
-        color: var(--muted);
-        line-height: 1.6;
       }
 
-      /* ── Icon button (notification) ───────────────────────── */
       .topbar__icon-btn {
         position: relative;
-        width: 34px;
-        height: 34px;
+        width: 32px;
+        height: 32px;
         display: grid;
         place-items: center;
         border: 0;
@@ -369,12 +327,20 @@ import { filter } from 'rxjs';
         background: transparent;
         color: var(--muted);
         cursor: pointer;
-        transition: background-color 150ms ease, color 150ms ease;
+        transition:
+          background-color 150ms ease,
+          color 150ms ease;
+
+        &:hover {
+          background: var(--surface-hover);
+          color: var(--ink);
+        }
+        &:focus-visible {
+          outline: 2px solid var(--accent-ink);
+          outline-offset: 2px;
+        }
       }
-      .topbar__icon-btn:hover {
-        background: var(--surface-hover);
-        color: var(--ink);
-      }
+
       .topbar__dot {
         position: absolute;
         top: 8px;
@@ -386,7 +352,6 @@ import { filter } from 'rxjs';
         border: 1.5px solid var(--surface);
       }
 
-      /* ── Avatar & user menu ───────────────────────────────── */
       .topbar__user {
         position: relative;
       }
@@ -402,13 +367,21 @@ import { filter } from 'rxjs';
         color: #ffffff;
         font: 500 12px/1.7 var(--font-sans);
         cursor: pointer;
-        transition: background-color 150ms ease, box-shadow 150ms ease;
-      }
-      .topbar__avatar:hover {
-        background: var(--ink-dark);
-        box-shadow: 0 0 0 3px rgba(20, 40, 75, 0.12);
+        transition:
+          background-color 150ms ease,
+          box-shadow 150ms ease;
+
+        &:hover {
+          background: var(--ink-dark);
+          box-shadow: 0 0 0 3px rgba(20, 40, 75, 0.12);
+        }
+        &:focus-visible {
+          outline: 2px solid var(--accent-ink);
+          outline-offset: 2px;
+        }
       }
 
+      /* ── User Dropdown Menu ──────────────────────────────── */
       .user-menu {
         position: absolute;
         top: calc(100% + 8px);
@@ -498,30 +471,32 @@ import { filter } from 'rxjs';
         font: 400 12px/1.7 var(--font-sans);
         text-align: left;
         cursor: pointer;
-        transition: background-color 120ms ease, color 120ms ease;
-      }
-      .user-menu__item:hover {
-        background: var(--surface-soft);
-      }
-      .user-menu__item--danger {
-        color: var(--danger);
-      }
-      .user-menu__item--danger:hover {
-        background: var(--danger-soft);
+        transition: background-color 120ms ease;
+
+        &:hover {
+          background: var(--surface-soft);
+        }
+
+        /* Thêm dấu chấm (.) và tên class đầy đủ sau & */
+        &.user-menu__item--danger {
+          color: var(--danger);
+          &:hover {
+            background: var(--danger-soft);
+          }
+        }
       }
 
-      /* ── Focus states (match sidebar / login) ─────────────── */
-      .topbar__hamburger:focus-visible,
-      .topbar__env-trigger:focus-visible,
-      .topbar__search:focus-visible,
-      .topbar__icon-btn:focus-visible,
-      .topbar__avatar:focus-visible,
-      .user-menu__item:focus-visible {
-        outline: 2px solid var(--accent-ink);
-        outline-offset: 3px;
+      .static-env {
+        cursor: default;
+        pointer-events: none; /* Không cho click */
+        background: var(--surface-soft) !important;
+        border-color: var(--line) !important;
+
+        .env-dot[data-env='default'] {
+          background: var(--ink-strong); /* Hoặc màu xanh lá để thể hiện đang active */
+        }
       }
 
-      /* ── Responsive ───────────────────────────────────────── */
       @media (max-width: 768px) {
         .topbar {
           padding: 0 16px;
@@ -533,30 +508,22 @@ import { filter } from 'rxjs';
           display: none;
         }
         .topbar__search {
-          min-width: auto;
-          padding: 0 10px;
+          width: 40px;
+          padding: 0;
+          justify-content: center;
         }
         .topbar__search-hint,
         .topbar__kbd {
           display: none;
         }
-      }
-
-      @media (max-width: 480px) {
+        .topbar__divider {
+          display: none;
+        }
         .topbar__env-trigger .env-label {
           display: none;
         }
         .topbar__env-trigger {
           padding: 0 8px;
-        }
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        *,
-        *::before,
-        *::after {
-          transition: none !important;
-          animation: none !important;
         }
       }
     `,
@@ -577,25 +544,11 @@ export class TopbarComponent {
     return src.charAt(0).toUpperCase();
   });
 
-  protected readonly envOptions = ['dev', 'staging', 'prod'];
-  protected readonly envOpen = signal(false);
   protected readonly userOpen = signal(false);
-
-  protected toggleEnv(event: MouseEvent): void {
-    event.stopPropagation();
-    this.envOpen.update((v) => !v);
-    this.userOpen.set(false);
-  }
 
   protected toggleUser(event: MouseEvent): void {
     event.stopPropagation();
     this.userOpen.update((v) => !v);
-    this.envOpen.set(false);
-  }
-
-  protected selectEnv(env: string): void {
-    this.env.set(env);
-    this.envOpen.set(false);
   }
 
   protected openSearch(): void {
@@ -611,7 +564,6 @@ export class TopbarComponent {
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {
     if (!this.elementRef.nativeElement.contains(event.target)) {
-      this.envOpen.set(false);
       this.userOpen.set(false);
     }
   }

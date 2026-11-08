@@ -6,9 +6,14 @@ import java.util.UUID;
 
 public interface JwtIssuerPort {
 
-  /** Phát hành access token — trả về token + expiry. */
-  IssuedToken issueAccess(
-      UUID userId, String email, Set<String> roles, Set<UUID> teamIds, UUID sessionFamilyId);
+    IssuedToken issueAccess(
+            UUID userId,
+            String email,
+            Set<String> roles,
+            Set<UUID> teamIds,
+            UUID sessionFamilyId,
+            UUID organizationId);
 
-  record IssuedToken(String token, Instant expiresAt) {}
+    record IssuedToken(String token, Instant expiresAt) {
+    }
 }

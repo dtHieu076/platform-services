@@ -26,7 +26,7 @@ import type {
               class="chip"
               [class.chip--active]="isStatusActive(opt.value)"
               (click)="toggleStatus(opt.value)">
-              <span class="chip__dot"></span>
+              <span class="chip__dot" aria-hidden="true"></span>
               {{ opt.labelKey | translate }}
             </button>
           }
@@ -94,15 +94,19 @@ import type {
   `,
   styles: [
     `
+      :host {
+        display: block;
+        --font-sans: 'Be Vietnam Pro', sans-serif;
+      }
+
       .toolbar-card {
         display: flex;
         flex-direction: column;
         gap: var(--space-6);
         padding: var(--space-6) var(--space-7);
-        background: var(--bg-surface);
-        border: 1px solid var(--border-color);
-        border-radius: var(--radius-lg);
-        box-shadow: var(--shadow-sm);
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-xl);
         min-width: 0;
       }
       .toolbar-section {
@@ -128,15 +132,16 @@ import type {
         justify-content: space-between;
         gap: var(--space-4);
         padding-top: var(--space-5);
-        border-top: 1px solid var(--color-gray-100);
+        border-top: 1px solid var(--line-soft);
       }
 
       .section-label {
-        font-size: var(--text-2xs);
-        font-weight: var(--weight-bold);
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-        color: var(--color-gray-500);
+        font-family: var(--font-sans);
+        font-size: var(--text-sm);
+        font-weight: var(--weight-medium);
+        text-transform: none;
+        letter-spacing: 0;
+        color: var(--muted);
       }
 
       .chip-group {
@@ -144,24 +149,25 @@ import type {
         flex-wrap: wrap;
         gap: 6px;
       }
+
       .chip {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        height: 30px;
-        padding: 0 12px;
-        border: 1px solid var(--color-gray-200);
+        height: 32px;
+        padding: 0 14px;
+        border: 1px solid var(--line);
         border-radius: var(--radius-pill);
-        background: #fff;
-        color: var(--color-gray-600);
-        font: inherit;
+        background: var(--surface);
+        color: var(--muted);
+        font-family: var(--font-sans);
         font-size: var(--text-sm);
         font-weight: var(--weight-medium);
         cursor: pointer;
-        transition: all 120ms ease;
+        transition: all 150ms var(--easing-standard);
       }
       .chip--sm {
-        height: 26px;
+        height: 28px;
         padding: 0 10px;
         font-size: var(--text-xs);
       }
@@ -174,35 +180,36 @@ import type {
         flex-shrink: 0;
       }
       .chip:hover {
-        border-color: var(--color-gray-300);
-        color: var(--color-gray-800);
+        border-color: #a8b4c4;
+        color: var(--ink);
       }
+
+      /* Làm ấm trạng thái Active */
       .chip--active {
-        background: var(--color-primary-soft);
-        border-color: var(--color-primary-border);
-        color: var(--color-primary-dark);
+        background: #fff7ed; /* Nền cam rất nhạt */
+        border-color: var(--accent); /* Viền cam */
+        color: var(--accent-ink); /* Chữ cam đậm */
         font-weight: var(--weight-semibold);
       }
       .chip--active .chip__dot {
         opacity: 1;
+        background: var(--accent); /* Chấm cam */
       }
-
       .filter__select {
         width: 100%;
-        height: 36px;
+        height: 38px;
         padding: 0 12px;
-        border: 1px solid var(--color-gray-300);
+        border: 1px solid var(--line);
         border-radius: var(--radius-md);
-        font: inherit;
-        font-size: var(--text-base);
-        background: #fff;
-        color: var(--color-gray-900);
-        cursor: pointer;
+        font-family: var(--font-sans);
+        font-size: var(--text-sm);
+        background: var(--surface);
+        color: var(--ink);
         outline: none;
         transition: border-color 150ms var(--easing-standard);
       }
       .filter__select:focus {
-        border-color: var(--color-primary);
+        border-color: #334b6b;
         box-shadow: var(--shadow-focus-soft);
       }
 
@@ -210,13 +217,14 @@ import type {
         display: inline-flex;
         align-items: center;
         gap: 8px;
+        font-family: var(--font-sans);
         font-size: var(--text-sm);
-        color: var(--color-gray-700);
+        color: var(--ink);
         cursor: pointer;
         user-select: none;
       }
       .check input {
-        accent-color: var(--color-primary);
+        accent-color: var(--ink-strong);
       }
 
       .btn {
@@ -228,19 +236,24 @@ import type {
         padding: 0 12px;
         border: 1px solid transparent;
         border-radius: var(--radius-md);
-        font: inherit;
+        font-family: var(--font-sans);
         font-size: var(--text-sm);
-        font-weight: var(--weight-semibold);
+        font-weight: var(--weight-medium);
         cursor: pointer;
         transition: all 150ms var(--easing-standard);
       }
       .btn--ghost {
         background: transparent;
-        color: var(--color-gray-600);
+        color: var(--muted);
       }
       .btn--ghost:hover {
-        background: var(--color-gray-100);
-        color: var(--color-gray-900);
+        background: var(--surface-hover);
+        color: var(--ink);
+      }
+      .btn--sm {
+        height: 30px;
+        padding: 0 12px;
+        font-size: var(--text-xs);
       }
     `,
   ],
@@ -251,7 +264,7 @@ export class FailureFiltersComponent {
 
   protected readonly statusOptions: readonly { value: FailureStatus; labelKey: string }[] = [
     { value: 'DETECTED', labelKey: 'selfhealing.status.detected' },
-     { value: 'INVESTIGATING',    labelKey: 'selfhealing.status.investigating' },
+    { value: 'INVESTIGATING', labelKey: 'selfhealing.status.investigating' },
     { value: 'AWAITING_APPROVAL', labelKey: 'selfhealing.status.awaitingApproval' },
     { value: 'REMEDIATING', labelKey: 'selfhealing.status.remediating' },
     { value: 'VERIFYING', labelKey: 'selfhealing.status.verifying' },

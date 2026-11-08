@@ -6,27 +6,23 @@ import com.workflowplatform.core.processinstance.integration.adapter.BpmnElement
 import com.workflowplatform.core.selfhealing.domain.enums.RiskTier;
 import com.workflowplatform.core.selfhealing.domain.enums.ToolKind;
 import com.workflowplatform.core.selfhealing.integration.processinstance.ProcessInstanceStateSourcePort;
+import lombok.RequiredArgsConstructor;
 import java.util.*;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/*
+Bao gồm: xem state instance, biến, BPMN element, so sánh biến.
+*/
+
 @Configuration
+@RequiredArgsConstructor 
 public class InstanceReadTools {
 
     private final ProcessInstanceStateSourcePort instanceStates;
     private final IncidentRepository incidents;
     private final ProcessDefinitionRepository processDefinitions;
     private final BpmnElementNameResolver bpmnResolver;
-
-    public InstanceReadTools(ProcessInstanceStateSourcePort instanceStates,
-            IncidentRepository incidents,
-            ProcessDefinitionRepository processDefinitions,
-            BpmnElementNameResolver bpmnResolver) {
-        this.instanceStates = instanceStates;
-        this.incidents = incidents;
-        this.processDefinitions = processDefinitions;
-        this.bpmnResolver = bpmnResolver;
-    }
 
     @Bean
     AgentTool getInstanceState() {

@@ -1,0 +1,21 @@
+package com.workflowplatform.core.identityaccess.organization.service;
+
+import com.workflowplatform.core.identityaccess.organization.dto.OrganizationDtos.InvitationResponse;
+import com.workflowplatform.core.identityaccess.organization.dto.OrganizationDtos.InviteMemberRequest;
+import com.workflowplatform.core.identityaccess.organization.dto.SignupDtos.AcceptInvitationRequest;
+import com.workflowplatform.core.identityaccess.organization.dto.SignupDtos.AcceptInvitationResponse;
+import java.util.List;
+import java.util.UUID;
+
+public interface OrganizationInvitationService {
+
+  InvitationResponse invite(UUID actorUserId, UUID organizationId, InviteMemberRequest request);
+
+  List<InvitationResponse> listPending(UUID actorUserId, UUID organizationId);
+
+  void resend(UUID actorUserId, UUID organizationId, UUID invitationId);
+
+  void revoke(UUID actorUserId, UUID organizationId, UUID invitationId);
+
+  AcceptInvitationResponse accept(AcceptInvitationRequest request);
+}

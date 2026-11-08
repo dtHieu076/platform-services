@@ -25,31 +25,33 @@ const KEY_MAP: Record<ClassificationSource, string> = {
       .source {
         display: inline-flex;
         align-items: center;
-        padding: 2px 8px;
+        padding: 2px 7px;
         border-radius: var(--radius-sm);
+        background: transparent;
+        border: 1px solid var(--line);
+        color: var(--muted);
+        font-family: var(--font-sans);
         font-size: var(--text-2xs);
-        font-weight: var(--weight-bold);
+        font-weight: var(--weight-medium);
         text-transform: uppercase;
         letter-spacing: 0.04em;
         line-height: 1.4;
         white-space: nowrap;
       }
       .source--catalog {
-        background: var(--color-gray-100);
-        color: var(--color-gray-700);
+        color: var(--muted);
       }
       .source--llm {
-        background: var(--color-primary-soft);
-        color: var(--color-primary-dark);
+        color: var(--accent-ink);
+        border-color: var(--accent-ink);
       }
       .source--rule {
-        background: var(--color-info-soft);
-        color: var(--color-info);
+        color: var(--info);
+        border-color: rgba(30, 64, 175, 0.4);
       }
       .source--manual {
-        background: var(--color-gray-50);
-        color: var(--color-gray-600);
-        border: 1px solid var(--color-gray-200);
+        color: var(--muted);
+        border-color: var(--line);
       }
     `,
   ],

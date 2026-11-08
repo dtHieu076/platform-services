@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /* 4 tool điều khiển: wait_and_check, ask_human, write_note, finish. */
+
 @Configuration
 public class ControlTools {
 

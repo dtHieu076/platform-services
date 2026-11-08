@@ -425,8 +425,8 @@ export interface LlmTestAdhocPayload {
         width: 8px;
         height: 8px;
         border-radius: 50%;
-        background: var(--color-success);
-        box-shadow: 0 0 0 3px var(--color-success-soft);
+        background: var(--accent, #f97316);
+        box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.18);
       }
       .provider-item__body {
         flex: 1;

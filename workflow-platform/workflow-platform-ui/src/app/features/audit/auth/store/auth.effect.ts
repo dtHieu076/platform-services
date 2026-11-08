@@ -1,15 +1,15 @@
 import { Injectable, inject } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { catchError, map, of, switchMap, tap } from 'rxjs';
-
 import { AuthNavigationService } from '../../../../core/auth/auth-navigation.service';
 import { AuthSessionCoordinatorService } from '../../../../core/auth/auth-session-coordinator.service';
 import { UserSessionService } from '../../../../core/auth/user-session.service';
 import { normalizeApiError } from '../../../../core/http/http-error.util';
+import { RealtimeService } from '../../../../core/realtime/realtime.service';
 import { LoginResponseContractError, LoginResponseMapper } from '../mappers/login-response.mapper';
 import { AuthService } from '../services/auth.service';
 import { AuthActions } from './auth.action';
-import { RealtimeService } from '../../../../core/realtime/realtime.service';
+import { EnvContextService } from '../../../../core/context/env-context.service';
 
 @Injectable()
 export class AuthEffects {
@@ -20,10 +20,8 @@ export class AuthEffects {
   private readonly coordinator = inject(AuthSessionCoordinatorService);
   private readonly navigation = inject(AuthNavigationService);
   private readonly realtime = inject(RealtimeService);
+  private readonly envContext = inject(EnvContextService);
 
-  // ============================================================
-  // LOGIN
-  // ============================================================
   readonly login$ = createEffect(() =>
     this.actions$.pipe(
       ofType(AuthActions.login),
@@ -47,6 +45,7 @@ export class AuthEffects {
             return AuthActions.loginSuccess({
               currentUser: snapshot.currentUser,
               accessTokenExpiresAt: snapshot.accessTokenExpiresAt,
+              availableOrganizations: snapshot.availableOrganizations,
             });
           }),
           catchError((error: unknown) => {
@@ -57,19 +56,13 @@ export class AuthEffects {
                 }),
               );
             }
-
-            return of(
-              AuthActions.loginFailure({
-                error: normalizeApiError(error),
-              }),
-            );
+            return of(AuthActions.loginFailure({ error: normalizeApiError(error) }));
           }),
         ),
       ),
     ),
   );
 
-  /** Connect WS ngay khi login thành công. */
   readonly connectOnLogin$ = createEffect(
     () =>
       this.actions$.pipe(
@@ -79,7 +72,6 @@ export class AuthEffects {
     { dispatch: false },
   );
 
-  /** Connect WS khi session được restore từ refresh token (F5 trang). */
   readonly connectOnRestore$ = createEffect(
     () =>
       this.actions$.pipe(
@@ -89,7 +81,6 @@ export class AuthEffects {
     { dispatch: false },
   );
 
-  /** Force reconnect WS khi access token được rotate. */
   readonly reconnectOnTokenRefresh$ = createEffect(
     () =>
       this.actions$.pipe(
@@ -102,7 +93,6 @@ export class AuthEffects {
     { dispatch: false },
   );
 
-  /** Điều hướng sau login. */
   readonly loginSuccessNavigate$ = createEffect(
     () =>
       this.actions$.pipe(
@@ -110,17 +100,65 @@ export class AuthEffects {
         tap(() => {
           const snapshot = this.session.snapshot();
           if (!snapshot) return;
+          if (snapshot.defaultEnvironmentName) {
+            this.envContext.set(snapshot.defaultEnvironmentName);
+          }
+
           void this.navigation.navigateAfterLogin(snapshot);
         }),
       ),
     { dispatch: false },
   );
 
-  // ============================================================
-  // LOGOUT
-  // ============================================================
+  readonly switchOrganization$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(AuthActions.switchOrganization),
+      switchMap(({ organizationId }) =>
+        this.authService.authSwitchOrganization({ organizationId }).pipe(
+          map((response) => {
+            if (response.success !== true || !response.data) {
+              return AuthActions.switchOrganizationFailure({
+                error: {
+                  code: response.error?.code ?? 'SWITCH_ORG_FAILED',
+                  message: response.error?.message ?? 'Không thể chuyển sang tổ chức đã chọn.',
+                  details: response.error?.details,
+                },
+              });
+            }
 
-  /** Gọi API logout. */
+            const snapshot = this.responseMapper.toSession(response.data);
+            this.session.saveSession(snapshot);
+
+            return AuthActions.switchOrganizationSuccess({
+              currentUser: snapshot.currentUser,
+              accessTokenExpiresAt: snapshot.accessTokenExpiresAt,
+              availableOrganizations: snapshot.availableOrganizations,
+            });
+          }),
+          catchError((error: unknown) =>
+            of(
+              AuthActions.switchOrganizationFailure({
+                error: normalizeApiError(error),
+              }),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  readonly reconnectOnSwitchOrg$ = createEffect(
+    () =>
+      this.actions$.pipe(
+        ofType(AuthActions.switchOrganizationSuccess),
+        tap(() => {
+          this.realtime.disconnect();
+          this.realtime.connect();
+        }),
+      ),
+    { dispatch: false },
+  );
+
   readonly logout$ = createEffect(() =>
     this.actions$.pipe(
       ofType(AuthActions.logout),
@@ -133,7 +171,6 @@ export class AuthEffects {
     ),
   );
 
-  /** Ngắt WS ngay khi user bấm logout — không chờ API. */
   readonly disconnectOnLogout$ = createEffect(
     () =>
       this.actions$.pipe(
@@ -163,6 +200,58 @@ export class AuthEffects {
         tap(() => {
           this.session.clear();
           this.coordinator.markRestoreCompleted();
+        }),
+      ),
+    { dispatch: false },
+  );
+
+  readonly googleLogin$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(AuthActions.googleLogin),
+      switchMap(({ idToken }) =>
+        this.authService.authGoogleLogin({ idToken }).pipe(
+          map((response) => {
+            if (response.success !== true || !response.data) {
+              return AuthActions.googleLoginFailure({
+                error: { code: 'AUTH_GOOGLE_LOGIN_FAILED', message: 'Không thể đăng nhập bằng Google.' },
+              });
+            }
+            const snapshot = this.responseMapper.toSession(response.data);
+            this.session.saveSession(snapshot);
+            this.coordinator.markRestoreCompleted();
+            return AuthActions.googleLoginSuccess({
+              currentUser: snapshot.currentUser,
+              accessTokenExpiresAt: snapshot.accessTokenExpiresAt,
+              availableOrganizations: snapshot.availableOrganizations,
+            });
+          }),
+          catchError((error: unknown) => of(AuthActions.googleLoginFailure({ error: normalizeApiError(error) }))),
+        ),
+      ),
+    ),
+  );
+
+  readonly connectOnGoogleLogin$ = createEffect(
+    () =>
+      this.actions$.pipe(
+        ofType(AuthActions.googleLoginSuccess),
+        tap(() => this.realtime.connect()),
+      ),
+    { dispatch: false },
+  );
+
+  readonly googleLoginNavigate$ = createEffect(
+    () =>
+      this.actions$.pipe(
+        ofType(AuthActions.googleLoginSuccess),
+        tap(() => {
+          const snapshot = this.session.snapshot();
+          if (!snapshot) return;
+          if (snapshot.defaultEnvironmentName) {
+            this.envContext.set(snapshot.defaultEnvironmentName);
+          }
+
+          void this.navigation.navigateAfterLogin(snapshot);
         }),
       ),
     { dispatch: false },

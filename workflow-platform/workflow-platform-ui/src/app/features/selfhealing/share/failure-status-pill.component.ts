@@ -5,7 +5,7 @@ import type { FailureStatus } from '../models';
 
 const VARIANT: Record<FailureStatus, string> = {
   DETECTED: 'neutral',
-  INVESTIGATING: 'info',  
+  INVESTIGATING: 'info',
   AWAITING_APPROVAL: 'warning',
   REMEDIATING: 'info',
   VERIFYING: 'info',
@@ -15,7 +15,7 @@ const VARIANT: Record<FailureStatus, string> = {
 
 const KEY: Record<FailureStatus, string> = {
   DETECTED: 'selfhealing.status.detected',
-  INVESTIGATING: 'selfhealing.status.investigating', 
+  INVESTIGATING: 'selfhealing.status.investigating',
   AWAITING_APPROVAL: 'selfhealing.status.awaitingApproval',
   REMEDIATING: 'selfhealing.status.remediating',
   VERIFYING: 'selfhealing.status.verifying',
@@ -30,8 +30,8 @@ const KEY: Record<FailureStatus, string> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <span class="status-pill" [class]="'status-pill--' + variant()">
-      <span class="status-pill__dot"></span>
-      {{ key() | translate }}
+      <span class="status-pill__dot" aria-hidden="true"></span>
+      <span class="status-pill__label">{{ key() | translate }}</span>
     </span>
   `,
   styles: [
@@ -40,12 +40,14 @@ const KEY: Record<FailureStatus, string> = {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        padding: 3px 9px 3px 8px;
-        border-radius: var(--radius-pill);
-        font-size: var(--text-xs);
-        font-weight: var(--weight-semibold);
+        padding: 0;
+        background: transparent;
+        font-family: var(--font-sans);
+        font-size: 12px;
+        font-weight: 600;
         line-height: 1.4;
         white-space: nowrap;
+        color: var(--muted);
       }
       .status-pill__dot {
         width: 6px;
@@ -55,24 +57,19 @@ const KEY: Record<FailureStatus, string> = {
         flex-shrink: 0;
       }
       .status-pill--active {
-        background: var(--color-success-soft);
-        color: var(--color-success);
+        color: var(--success);
       }
       .status-pill--warning {
-        background: var(--color-warning-soft);
-        color: var(--color-warning);
+        color: var(--warning);
       }
       .status-pill--info {
-        background: var(--color-info-soft);
-        color: var(--color-info);
+        color: var(--info);
       }
       .status-pill--deleted {
-        background: var(--color-danger-soft);
-        color: var(--color-danger);
+        color: var(--danger);
       }
       .status-pill--neutral {
-        background: var(--color-gray-100);
-        color: var(--color-gray-600);
+        color: var(--muted);
       }
     `,
   ],

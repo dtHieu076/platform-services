@@ -1,82 +1,52 @@
-import {
-    createActionGroup,
-    emptyProps,
-    props
-} from '@ngrx/store';
+import { createActionGroup, emptyProps, props } from '@ngrx/store';
+import { AvailableOrganization, SessionUser } from '../../../../core/auth/session-user.model';
+import { ApplicationError } from '../../../../core/http/http-error.util';
+import { LoginRequest } from '../models';
 
-import {
-    SessionUser
-} from '../../../../core/auth/session-user.model';
+export const AuthActions = createActionGroup({
+  source: 'Auth',
+  events: {
+    'Restore Session Success': props<{
+      currentUser: SessionUser;
+      accessTokenExpiresAt: string;
+      availableOrganizations: readonly AvailableOrganization[];
+    }>(),
+    'Restore Session Failure': props<{ error: ApplicationError | null }>(),
 
-import {
-    ApplicationError
-} from '../../../../core/http/http-error.util';
+    Login: props<{ request: LoginRequest }>(),
+    'Login Success': props<{
+      currentUser: SessionUser;
+      accessTokenExpiresAt: string;
+      availableOrganizations: readonly AvailableOrganization[];
+    }>(),
+    'Login Failure': props<{ error: ApplicationError }>(),
 
-import {
-    LoginRequest
-} from '../models';
+    'Refresh Session Success': props<{
+      currentUser: SessionUser;
+      accessTokenExpiresAt: string;
+      availableOrganizations: readonly AvailableOrganization[];
+    }>(),
 
-export const AuthActions =
-    createActionGroup({
-        source: 'Auth',
+    'Switch Organization': props<{ organizationId: string }>(),
+    'Switch Organization Success': props<{
+      currentUser: SessionUser;
+      accessTokenExpiresAt: string;
+      availableOrganizations: readonly AvailableOrganization[];
+    }>(),
+    'Switch Organization Failure': props<{ error: ApplicationError }>(),
 
-        events: {
-            'Restore Session Success':
-                props<{
-                    currentUser:
-                    SessionUser;
-                    accessTokenExpiresAt:
-                    string;
-                }>(),
+    Logout: emptyProps(),
+    'Logout Success': emptyProps(),
+    'Logout Failure': props<{ error: ApplicationError }>(),
 
-            'Restore Session Failure':
-                props<{
-                    error:
-                    ApplicationError |
-                    null;
-                }>(),
+    'Clear Session': emptyProps(),
 
-            Login:
-                props<{
-                    request:
-                    LoginRequest;
-                }>(),
-
-            'Login Success':
-                props<{
-                    currentUser:
-                    SessionUser;
-                    accessTokenExpiresAt:
-                    string;
-                }>(),
-
-            'Login Failure':
-                props<{
-                    error:
-                    ApplicationError;
-                }>(),
-
-            'Refresh Session Success':
-                props<{
-                    currentUser:
-                    SessionUser;
-                    accessTokenExpiresAt:
-                    string;
-                }>(),
-
-            Logout:
-                emptyProps(),
-
-            'Logout Success':
-                emptyProps(),
-
-            'Logout Failure':
-                props<{
-                    error:
-                    ApplicationError;
-                }>(),
-
-            'Clear Session':
-                emptyProps()
-        }
-    });
+    'Google Login': props<{ idToken: string }>(),
+    'Google Login Success': props<{
+      currentUser: SessionUser;
+      accessTokenExpiresAt: string;
+      availableOrganizations: readonly AvailableOrganization[];
+    }>(),
+    'Google Login Failure': props<{ error: ApplicationError }>(),
+  },
+});

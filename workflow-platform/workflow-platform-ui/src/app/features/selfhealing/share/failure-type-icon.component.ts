@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-
 import type { FailureType } from '../models';
 
 const PATHS: Record<FailureType, string> = {
@@ -33,32 +32,37 @@ const PATHS: Record<FailureType, string> = {
       .fti {
         display: inline-grid;
         place-items: center;
-        width: 28px;
-        height: 28px;
+        width: 32px;
+        height: 32px;
         border-radius: var(--radius-md);
         flex-shrink: 0;
-        background: var(--color-gray-100);
-        color: var(--color-gray-600);
+        border: 1px solid transparent;
       }
       .fti svg {
-        width: 15px;
-        height: 15px;
+        width: 16px;
+        height: 16px;
       }
+
+      /* Làm màu cho Icon */
       .fti--job_failed {
-        background: var(--color-danger-soft);
-        color: var(--color-danger);
+        background: #fef2f2; /* Đỏ nhạt */
+        color: #b91c1c;
+        border-color: #f0caca;
       }
       .fti--incident {
-        background: var(--color-warning-soft);
-        color: var(--color-warning);
+        background: #fff7ed; /* Cam nhạt */
+        color: #c2410c;
+        border-color: #fed7aa;
       }
       .fti--stuck {
-        background: var(--color-info-soft);
-        color: var(--color-info);
+        background: #eff6ff; /* Xanh dương nhạt */
+        color: #1d4ed8;
+        border-color: #bfdbfe;
       }
       .fti--worker_silent {
-        background: var(--color-gray-100);
-        color: var(--color-gray-700);
+        background: #faf5ff; /* Tím nhạt */
+        color: #7e22ce;
+        border-color: #e9d5ff;
       }
     `,
   ],

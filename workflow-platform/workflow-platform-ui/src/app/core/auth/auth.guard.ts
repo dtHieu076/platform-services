@@ -15,30 +15,31 @@ import { UserSessionService } from './user-session.service';
  * để phục hồi phiên (refresh token) trước khi quyết định cho phép truy cập.
  */
 export const authGuard: CanActivateFn = (_route, state) => {
-    const session = inject(UserSessionService);
-    const coordinator = inject(AuthSessionCoordinatorService);
-    const navigation = inject(AuthNavigationService);
-    const store = inject(Store);
+  const session = inject(UserSessionService);
+  const coordinator = inject(AuthSessionCoordinatorService);
+  const navigation = inject(AuthNavigationService);
+  const store = inject(Store);
 
-    // return true;
-    if (session.isAccessTokenValid() && session.readCurrentUser()) {
-        return true;
-    }
+  // return true;
+  if (session.isAccessTokenValid() && session.readCurrentUser()) {
+    return true;
+  }
 
-    return coordinator.restoreSession().pipe(
-        map(snapshot => {
-            if (!snapshot) {
-                return navigation.createLoginUrl(state.url);
-            }
+  return coordinator.restoreSession().pipe(
+    map((snapshot) => {
+      if (!snapshot) {
+        return navigation.createLoginUrl(state.url);
+      }
 
-            store.dispatch(
-                AuthActions.restoreSessionSuccess({
-                    currentUser: snapshot.currentUser,
-                    accessTokenExpiresAt: snapshot.accessTokenExpiresAt
-                })
-            );
+      store.dispatch(
+        AuthActions.restoreSessionSuccess({
+          currentUser: snapshot.currentUser,
+          accessTokenExpiresAt: snapshot.accessTokenExpiresAt,
+          availableOrganizations: snapshot.availableOrganizations,
+        }),
+      );
 
-            return true;
-        })
-    );
+      return true;
+    }),
+  );
 };

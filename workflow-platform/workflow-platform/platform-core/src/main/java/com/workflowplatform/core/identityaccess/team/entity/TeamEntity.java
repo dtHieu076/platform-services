@@ -24,124 +24,112 @@ import org.hibernate.annotations.UpdateTimestamp;
 @NoArgsConstructor
 public class TeamEntity {
 
-  private static final Pattern SLUG_PATTERN = Pattern.compile("^[a-z0-9_-]{1,64}$");
-  private static final int DISPLAY_NAME_MIN = 2;
-  private static final int DISPLAY_NAME_MAX = 120;
-  private static final int DESCRIPTION_MAX = 500;
+    private static final Pattern SLUG_PATTERN = Pattern.compile("^[a-z0-9_-]{1,64}$");
+    private static final int DISPLAY_NAME_MIN = 2;
+    private static final int DISPLAY_NAME_MAX = 120;
+    private static final int DESCRIPTION_MAX = 500;
 
-  @Id private UUID id;
+    @Id
+    private UUID id;
 
-  @Column(name = "name", nullable = false, unique = true, length = 100)
-  private String name;
+    @Column(name = "organization_id")
+    private UUID organizationId;
 
-  @Column(name = "display_name", nullable = false, length = 255)
-  private String displayName;
+    @Column(name = "name", nullable = false, unique = true, length = 100)
+    private String name;
 
-  @Column(name = "description", columnDefinition = "TEXT")
-  private String description;
+    @Column(name = "display_name", nullable = false, length = 255)
+    private String displayName;
 
-  @Column(name = "deleted_at")
-  private Instant deletedAt;
+    @Column(name = "description", columnDefinition = "TEXT")
+    private String description;
 
-  @CreationTimestamp
-  @Column(name = "created_at", nullable = false, updatable = false)
-  private Instant createdAt;
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
 
-  @UpdateTimestamp
-  @Column(name = "updated_at", nullable = false)
-  private Instant updatedAt;
+    @CreationTimestamp
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
 
-  // ============================================================
-  // FACTORY
-  // ============================================================
+    @UpdateTimestamp
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
 
-  public static TeamEntity createNew(
-      String name, String displayName, String description, Instant now) {
+    public static TeamEntity createNew(
+            UUID organizationId,
+            String name,
+            String displayName,
+            String description,
+            Instant now) {
 
-    Objects.requireNonNull(now, "now must not be null");
+        Objects.requireNonNull(now, "now must not be null");
 
-    TeamEntity entity = new TeamEntity();
-    entity.setId(UUID.randomUUID());
-    entity.setName(validateAndNormalizeSlug(name));
-    entity.setDisplayName(validateAndNormalizeDisplayName(displayName));
-    entity.setDescription(normalizeDescription(description));
-    entity.setDeletedAt(null);
-    return entity;
-  }
-
-  // ============================================================
-  // BUSINESS METHODS
-  // ============================================================
-
-  /** Cập nhật displayName + description. Slug bất biến (BR-UR09-04). */
-  public void update(String nextDisplayName, String nextDescription) {
-    assertNotDeleted();
-    this.displayName = validateAndNormalizeDisplayName(nextDisplayName);
-    this.description = normalizeDescription(nextDescription);
-    // `name` (slug) — bất biến
-  }
-
-  /** Soft-delete team. Idempotent — gọi 2 lần không throw. */
-  public void delete(Instant now) {
-    if (this.deletedAt != null) {
-      return;
+        TeamEntity entity = new TeamEntity();
+        entity.setId(UUID.randomUUID());
+        entity.setOrganizationId(organizationId);
+        entity.setName(validateAndNormalizeSlug(name));
+        entity.setDisplayName(validateAndNormalizeDisplayName(displayName));
+        entity.setDescription(normalizeDescription(description));
+        entity.setDeletedAt(null);
+        return entity;
     }
-    Objects.requireNonNull(now, "now must not be null");
-    this.deletedAt = now;
-  }
 
-  // ============================================================
-  // QUERY HELPERS
-  // ============================================================
-
-  public boolean isDeleted() {
-    return this.deletedAt != null;
-  }
-
-  // ============================================================
-  // VALIDATION
-  // ============================================================
-
-  private void assertNotDeleted() {
-    if (isDeleted()) {
-      throw BusinessException.of(
-          ErrorCode.TEAM_ALREADY_DELETED, "Team đã bị xóa mềm và không thể thao tác");
+    public void update(String nextDisplayName, String nextDescription) {
+        assertNotDeleted();
+        this.displayName = validateAndNormalizeDisplayName(nextDisplayName);
+        this.description = normalizeDescription(nextDescription);
     }
-  }
 
-  private static String validateAndNormalizeSlug(String value) {
-    Objects.requireNonNull(value, "teamName must not be null");
-    String normalized = value.trim().toLowerCase(Locale.ROOT);
-    if (!SLUG_PATTERN.matcher(normalized).matches()) {
-      throw BusinessException.of(
-          ErrorCode.INVALID_TEAM_SLUG,
-          "Mã định danh Team (slug) không hợp lệ. Phải có độ dài từ 1 đến 64 ký tự "
-              + "và chỉ chứa chữ thường, số, dấu gạch nối hoặc gạch dưới.");
+    public void delete(Instant now) {
+        if (this.deletedAt != null)
+            return;
+        Objects.requireNonNull(now, "now must not be null");
+        this.deletedAt = now;
     }
-    return normalized;
-  }
 
-  private static String validateAndNormalizeDisplayName(String value) {
-    Objects.requireNonNull(value, "displayName must not be null");
-    String normalized = value.replaceAll("\\s+", " ").trim();
-    if (normalized.length() < DISPLAY_NAME_MIN || normalized.length() > DISPLAY_NAME_MAX) {
-      throw BusinessException.of(
-          ErrorCode.INVALID_TEAM_NAME,
-          "Tên hiển thị Team phải từ " + DISPLAY_NAME_MIN + " đến " + DISPLAY_NAME_MAX + " ký tự");
+    public boolean isDeleted() {
+        return this.deletedAt != null;
     }
-    return normalized;
-  }
 
-  private static String normalizeDescription(String value) {
-    if (value == null) {
-      return null;
+    private void assertNotDeleted() {
+        if (isDeleted()) {
+            throw BusinessException.of(
+                    ErrorCode.TEAM_ALREADY_DELETED, "Team đã bị xóa mềm và không thể thao tác");
+        }
     }
-    String normalized = value.trim();
-    if (normalized.length() > DESCRIPTION_MAX) {
-      throw BusinessException.of(
-          ErrorCode.INVALID_TEAM_DESCRIPTION,
-          "Mô tả Team không được vượt quá " + DESCRIPTION_MAX + " ký tự");
+
+    private static String validateAndNormalizeSlug(String value) {
+        Objects.requireNonNull(value, "teamName must not be null");
+        String normalized = value.trim().toLowerCase(Locale.ROOT);
+        if (!SLUG_PATTERN.matcher(normalized).matches()) {
+            throw BusinessException.of(
+                    ErrorCode.INVALID_TEAM_SLUG,
+                    "Mã định danh Team (slug) không hợp lệ. Phải có độ dài từ 1 đến 64 ký tự "
+                            + "và chỉ chứa chữ thường, số, dấu gạch nối hoặc gạch dưới.");
+        }
+        return normalized;
     }
-    return normalized.isEmpty() ? null : normalized;
-  }
+
+    private static String validateAndNormalizeDisplayName(String value) {
+        Objects.requireNonNull(value, "displayName must not be null");
+        String normalized = value.replaceAll("\\s+", " ").trim();
+        if (normalized.length() < DISPLAY_NAME_MIN || normalized.length() > DISPLAY_NAME_MAX) {
+            throw BusinessException.of(
+                    ErrorCode.INVALID_TEAM_NAME,
+                    "Tên hiển thị Team phải từ " + DISPLAY_NAME_MIN + " đến " + DISPLAY_NAME_MAX + " ký tự");
+        }
+        return normalized;
+    }
+
+    private static String normalizeDescription(String value) {
+        if (value == null)
+            return null;
+        String normalized = value.trim();
+        if (normalized.length() > DESCRIPTION_MAX) {
+            throw BusinessException.of(
+                    ErrorCode.INVALID_TEAM_DESCRIPTION,
+                    "Mô tả Team không được vượt quá " + DESCRIPTION_MAX + " ký tự");
+        }
+        return normalized.isEmpty() ? null : normalized;
+    }
 }

@@ -5,5 +5,7 @@ import com.workflowplatform.core.identityaccess.authentication.dto.response.Auth
 
 public interface AuthenticationLoginService {
 
-  AuthenticationSessionResponse login(LocalLoginRequest request, String ipAddress, String userAgent);
+    AuthenticationSessionResponse login(LocalLoginRequest request, String ipAddress, String userAgent);
+
+    AuthenticationSessionResponse loginWithGoogle(String idToken, String ipAddress, String userAgent);
 }

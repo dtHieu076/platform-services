@@ -20,21 +20,22 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
         display: inline-flex;
         align-items: center;
         gap: 4px;
-        padding: 2px 8px 2px 6px;
-        border-radius: var(--radius-pill);
-        background: var(--color-primary-soft);
-        color: var(--color-primary-dark);
-        border: 1px solid var(--color-primary-border);
+        padding: 2px 7px 2px 5px;
+        border-radius: var(--radius-sm);
+        background: transparent;
+        color: var(--accent-ink);
+        border: 1px solid var(--accent-ink);
+        font-family: var(--font-sans);
         font-size: var(--text-2xs);
-        font-weight: var(--weight-bold);
-        letter-spacing: 0.02em;
+        font-weight: var(--weight-medium);
+        letter-spacing: 0.04em;
         line-height: 1.4;
         white-space: nowrap;
         cursor: help;
       }
       .ai-badge svg {
-        width: 11px;
-        height: 11px;
+        width: 10px;
+        height: 10px;
         flex-shrink: 0;
       }
       .ai-badge__label {

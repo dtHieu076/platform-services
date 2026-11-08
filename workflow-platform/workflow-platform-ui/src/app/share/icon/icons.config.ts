@@ -35,4 +35,6 @@ export const DEFAULT_APP_ICONS: AppIcons = {
   selfhealing:
     'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' +
     'M12 8l1.2 3.3L16.5 12.5l-3.3 1.2L12 17l-1.2-3.3L7.5 12.5l3.3-1.2L12 8z',
+  organizations:
+    'M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4',
 };

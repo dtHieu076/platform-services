@@ -3,277 +3,275 @@
 # application-production.yml) override values here via Spring profile activation.
 
 spring:
-  ai:
-    model:
-      chat: none
-      audio:
-        speech: none
-        transcription: none
-      image: none
-      embedding: none
-      moderation: none
-  autoconfigure:
-    exclude:
-      - org.springframework.ai.autoconfigure.openai.OpenAiAutoConfiguration
+    ai:
+        model:
+            chat: none
+            audio:
+                speech: none
+                transcription: none
+            image: none
+            embedding: none
+            moderation: none
+    autoconfigure:
+        exclude:
+            - org.springframework.ai.autoconfigure.openai.OpenAiAutoConfiguration
 
-  application:
-    name: platform-core
+    application:
+        name: platform-core
 
-  profiles:
-    active: ${SPRING_PROFILES_ACTIVE:dev}
+    profiles:
+        active: ${SPRING_PROFILES_ACTIVE:dev}
 
-  datasource:
-    url: "${DB_URL:jdbc:postgresql://ep-nameless-lab-az81dz4r-pooler.c-3.ap-southeast-1.aws.neon.tech/workflow_platform?sslmode=require}"
-    username: ${DB_USERNAME:neondb_owner}
-    password: ${DB_PASSWORD:npg_9R0MwdoHVuGr}
-    hikari:
-      maximum-pool-size: ${DB_POOL_MAX_SIZE:30}
-      minimum-idle: ${DB_POOL_MIN_IDLE:10}
-      connection-timeout: 5000
-      idle-timeout: 600000
-      max-lifetime: 1800000
-      pool-name: PlatformCoreHikari
+    datasource:
+        url: "${DB_URL:jdbc:postgresql://ep-nameless-lab-az81dz4r-pooler.c-3.ap-southeast-1.aws.neon.tech/workflow_platform?sslmode=require}"
+        username: ${DB_USERNAME:neondb_owner}
+        password: ${DB_PASSWORD:npg_9R0MwdoHVuGr}
+        hikari:
+            maximum-pool-size: ${DB_POOL_MAX_SIZE:30}
+            minimum-idle: ${DB_POOL_MIN_IDLE:10}
+            connection-timeout: 5000
+            idle-timeout: 600000
+            max-lifetime: 1800000
+            pool-name: PlatformCoreHikari
 
-  jackson:
-    property-naming-strategy: LOWER_CAMEL_CASE
+    jackson:
+        property-naming-strategy: LOWER_CAMEL_CASE
 
-  jpa:
-    open-in-view: false
-    hibernate:
-      ddl-auto: validate
-    properties:
-      hibernate:
-        jdbc:
-          batch_size: 50
-        order_inserts: true
-        order_updates: true
-        format_sql: false
+    jpa:
+        open-in-view: false
+        hibernate:
+            ddl-auto: validate
+        properties:
+            hibernate:
+                jdbc:
+                    batch_size: 50
+                order_inserts: true
+                order_updates: true
+                format_sql: false
 
-  flyway:
-    enabled: true
-    baseline-on-migrate: true
-    locations: classpath:db/migration
-
-  data:
-    redis:
-      host: caring-aardvark-93890.upstash.io
-      port: 6379
-      username: default
-      password: "gQAAAAAAAW7CAAIgcDExMmQ5ZDAyMjgxMGQ0OTg0OGY3NTNkMDY1NGMxOTY1Mg"
-      ssl:
+    flyway:
         enabled: true
-      timeout: 5000ms
-      connect-timeout: 5000ms
+        baseline-on-migrate: true
+        locations: classpath:db/migration
+
+    data:
+        redis:
+            host: caring-aardvark-93890.upstash.io
+            port: 6379
+            username: default
+            password: "gQAAAAAAAW7CAAIgcDExMmQ5ZDAyMjgxMGQ0OTg0OGY3NTNkMDY1NGMxOTY1Mg"
+            ssl:
+                enabled: true
+            timeout: 5000ms
+            connect-timeout: 5000ms
 
 server:
-  port: ${SERVER_PORT:8080}
-  shutdown: graceful
+    port: ${SERVER_PORT:8080}
+    shutdown: graceful
 
 management:
-  endpoints:
-    web:
-      exposure:
-        include: health,info,metrics
-  endpoint:
-    health:
-      show-details: when-authorized
-      probes:
-        enabled: true
+    endpoints:
+        web:
+            exposure:
+                include: health,info,metrics
+    endpoint:
+        health:
+            show-details: when-authorized
+            probes:
+                enabled: true
 
 springdoc:
-  default-produces-media-type: application/json
-  default-consumes-media-type: application/json
+    default-produces-media-type: application/json
+    default-consumes-media-type: application/json
 
 grpc:
-  server:
-    port: 9090
-    enable-reflection: true
-    max-inbound-message-size: 67108864
+    server:
+        port: 9090
+        enable-reflection: true
+        max-inbound-message-size: 67108864
 
 platform:
-  selfhealing:
-    context:
-      budget:
-        max-findings: ${SELF_HEALING_CTX_MAX_FINDINGS:10}
-        max-precedents: ${SELF_HEALING_CTX_MAX_PRECEDENTS:3}
-        max-changes: ${SELF_HEALING_CTX_MAX_CHANGES:5}
-    llm:
-      enabled: ${SELF_HEALING_LLM_ENABLED:false}
-      provider: ${SELF_HEALING_LLM_PROVIDER:openai-compatible}
-      base-url: ${SELF_HEALING_LLM_BASE_URL:https://api.openai.com/v1}
-      api-key: ${SELF_HEALING_LLM_API_KEY:}
-      model: ${SELF_HEALING_LLM_MODEL:gpt-4o-mini}
-      timeout-seconds: ${SELF_HEALING_LLM_TIMEOUT_SEC:30}
-      temperature: ${SELF_HEALING_LLM_TEMPERATURE:0.2}
-      max-calls-per-hour: ${SELF_HEALING_LLM_MAX_CALLS_H:100}
-      cache-ttl-minutes: ${SELF_HEALING_LLM_CACHE_TTL_MIN:60}
-    suggestion:
-      enabled: ${SELF_HEALING_SUGGESTION_ENABLED:true}
-      poll-interval-ms: ${SELF_HEALING_SUGGESTION_POLL_MS:120000}
-      lookback-hours: ${SELF_HEALING_SUGGESTION_LOOKBACK_H:24}
-    analytics:
-      mttr-window-days: ${SELF_HEALING_ANALYTICS_WINDOW_DAYS:30}
-    detection:
-      poll-interval-ms: ${SELF_HEALING_DETECT_POLL_MS:60000}
-      lookback-minutes: ${SELF_HEALING_DETECT_LOOKBACK_MIN:30}
-    triage:
-      poll-interval-ms: ${SELF_HEALING_TRIAGE_POLL_MS:30000}
-      batch-size: ${SELF_HEALING_TRIAGE_BATCH:50}
-    stuck:
-      enabled: ${SELF_HEALING_STUCK_ENABLED:false}
-      baseline-factor: ${SELF_HEALING_STUCK_FACTOR:3.0}
-      min-buckets: ${SELF_HEALING_STUCK_MIN_BUCKETS:3}
-    silent:
-      heartbeat-timeout-ms: ${SELF_HEALING_SILENT_TIMEOUT_MS:120000}
-    remediation:
-      poll-interval-ms: ${SELF_HEALING_REMEDIATION_POLL_MS:15000}
-      max-attempts-per-failure: ${SELF_HEALING_MAX_ATTEMPTS:3}
-      verification-window-seconds: ${SELF_HEALING_VERIFY_WINDOW:120}
-      auto-approve-min-confidence: ${SELF_HEALING_AUTO_CONFIDENCE:0.8}
-      auto-approve-max-blast-radius: ${SELF_HEALING_AUTO_BLAST:5}
-    approval:
-      token-ttl-minutes: ${SELF_HEALING_APPROVAL_TTL_MIN:30}
-      public-base-url: ${SELF_HEALING_PUBLIC_URL:http://localhost:8080}
-      hmac-secret: ${SELF_HEALING_APPROVAL_HMAC_SECRET:changeme-approval-secret}
+    selfhealing:
+        context:
+            budget:
+                max-findings: ${SELF_HEALING_CTX_MAX_FINDINGS:10}
+                max-precedents: ${SELF_HEALING_CTX_MAX_PRECEDENTS:3}
+                max-changes: ${SELF_HEALING_CTX_MAX_CHANGES:5}
+        llm:
+            enabled: ${SELF_HEALING_LLM_ENABLED:false}
+            provider: ${SELF_HEALING_LLM_PROVIDER:openai-compatible}
+            base-url: ${SELF_HEALING_LLM_BASE_URL:https://api.openai.com/v1}
+            api-key: ${SELF_HEALING_LLM_API_KEY:}
+            model: ${SELF_HEALING_LLM_MODEL:gpt-4o-mini}
+            timeout-seconds: ${SELF_HEALING_LLM_TIMEOUT_SEC:30}
+            temperature: ${SELF_HEALING_LLM_TEMPERATURE:0.2}
+            max-calls-per-hour: ${SELF_HEALING_LLM_MAX_CALLS_H:100}
+            cache-ttl-minutes: ${SELF_HEALING_LLM_CACHE_TTL_MIN:60}
+        suggestion:
+            enabled: ${SELF_HEALING_SUGGESTION_ENABLED:true}
+            poll-interval-ms: ${SELF_HEALING_SUGGESTION_POLL_MS:120000}
+            lookback-hours: ${SELF_HEALING_SUGGESTION_LOOKBACK_H:24}
+        analytics:
+            mttr-window-days: ${SELF_HEALING_ANALYTICS_WINDOW_DAYS:30}
+        detection:
+            poll-interval-ms: ${SELF_HEALING_DETECT_POLL_MS:60000}
+            lookback-minutes: ${SELF_HEALING_DETECT_LOOKBACK_MIN:30}
+        triage:
+            poll-interval-ms: ${SELF_HEALING_TRIAGE_POLL_MS:30000}
+            batch-size: ${SELF_HEALING_TRIAGE_BATCH:50}
+        stuck:
+            enabled: ${SELF_HEALING_STUCK_ENABLED:false}
+            baseline-factor: ${SELF_HEALING_STUCK_FACTOR:3.0}
+            min-buckets: ${SELF_HEALING_STUCK_MIN_BUCKETS:3}
+        silent:
+            heartbeat-timeout-ms: ${SELF_HEALING_SILENT_TIMEOUT_MS:120000}
+        remediation:
+            poll-interval-ms: ${SELF_HEALING_REMEDIATION_POLL_MS:15000}
+            max-attempts-per-failure: ${SELF_HEALING_MAX_ATTEMPTS:3}
+            verification-window-seconds: ${SELF_HEALING_VERIFY_WINDOW:120}
+            auto-approve-min-confidence: ${SELF_HEALING_AUTO_CONFIDENCE:0.8}
+            auto-approve-max-blast-radius: ${SELF_HEALING_AUTO_BLAST:5}
+        approval:
+            token-ttl-minutes: ${SELF_HEALING_APPROVAL_TTL_MIN:30}
+            public-base-url: ${SELF_HEALING_PUBLIC_URL:http://localhost:8080}
+            hmac-secret: ${SELF_HEALING_APPROVAL_HMAC_SECRET:changeme-approval-secret}
 
-  inbound-webhook:
-    # Bật để tin tưởng X-Forwarded-* từ proxy.
-    # CHỈ BẬT khi platform đứng sau nginx/ngrok/ingress/ALB.
-    # KHÔNG BẬT khi platform expose trực tiếp ra internet (attacker spoof header).
-    trust-forwarded-headers: ${TRUST_FORWARDED_HEADERS:false}
+    inbound-webhook:
+        # Bật để tin tưởng X-Forwarded-* từ proxy.
+        # CHỈ BẬT khi platform đứng sau nginx/ngrok/ingress/ALB.
+        # KHÔNG BẬT khi platform expose trực tiếp ra internet (attacker spoof header).
+        trust-forwarded-headers: ${TRUST_FORWARDED_HEADERS:false}
 
-    # Fallback khi không có header và không truy cập qua proxy.
-    # Bỏ default để buộc phải set rõ ràng.
-    public-base-url: ${PUBLIC_BASE_URL:}
-    cleanup:
-      cron: "${WEBHOOK_CLEANUP_CRON:0 30 2 * * *}"
-      retention-days: ${WEBHOOK_CLEANUP_RETENTION_DAYS:90}
-      batch-limit: ${WEBHOOK_CLEANUP_BATCH_LIMIT:50000}
+        # Fallback khi không có header và không truy cập qua proxy.
+        # Bỏ default để buộc phải set rõ ràng.
+        public-base-url: ${PUBLIC_BASE_URL:}
+        cleanup:
+            cron: "${WEBHOOK_CLEANUP_CRON:0 30 2 * * *}"
+            retention-days: ${WEBHOOK_CLEANUP_RETENTION_DAYS:90}
+            batch-limit: ${WEBHOOK_CLEANUP_BATCH_LIMIT:50000}
 
-  worker-ws:
-    enabled: true
-    ping-interval-ms: ${WS_PING_INTERVAL_MS:30000}
-    session-idle-timeout-ms: ${WS_SESSION_IDLE_TIMEOUT_MS:90000}
-    shutdown-grace-period-ms: ${WS_SHUTDOWN_GRACE_MS:25000}
-    metrics-throttle-ms: ${WS_METRICS_THROTTLE_MS:500}
+    worker-ws:
+        enabled: true
+        ping-interval-ms: ${WS_PING_INTERVAL_MS:30000}
+        session-idle-timeout-ms: ${WS_SESSION_IDLE_TIMEOUT_MS:90000}
+        shutdown-grace-period-ms: ${WS_SHUTDOWN_GRACE_MS:25000}
+        metrics-throttle-ms: ${WS_METRICS_THROTTLE_MS:500}
 
-  integration:
-    metrics:
-      aggregation-cron: "${METRICS_DAILY_CRON:0 0 2 * * *}"
-      hourly-aggregation-cron: "${METRICS_HOURLY_CRON:0 5 * * * *}"
-      hourly-backfill-hours: ${METRICS_HOURLY_BACKFILL_HOURS:48}
+    integration:
+        metrics:
+            aggregation-cron: "${METRICS_DAILY_CRON:0 0 2 * * *}"
+            hourly-aggregation-cron: "${METRICS_HOURLY_CRON:0 5 * * * *}"
+            hourly-backfill-hours: ${METRICS_HOURLY_BACKFILL_HOURS:48}
 
-  zeebe:
-    # Unary command path (complete/fail/bpmn-error) vẫn dùng như cũ
-    grpc-address: ${ZEEBE_GRPC_ADDRESS:localhost:26500}
-    plaintext: ${ZEEBE_PLAINTEXT:true}
-    webhook-secret: ${ZEEBE_WEBHOOK_SECRET:changeme_webhook_secret_default}
-    job-extend-timeout-ms: ${ZEEBE_JOB_EXTEND_TIMEOUT_MS:300000}
-    # Stream path (job fetch)
-    stream:
-      open-timeout-ms: ${ZEEBE_STREAM_OPEN_TIMEOUT_MS:10000}
-      reconnect-delay-ms: ${ZEEBE_STREAM_RECONNECT_DELAY_MS:2000}
-      reconnect-max-delay-ms: ${ZEEBE_STREAM_RECONNECT_MAX_DELAY_MS:30000}
-      # Buffer = tổng maxJobsActive các session + slack. Đây là max server-side buffer.
-      buffer-slack: ${ZEEBE_STREAM_BUFFER_SLACK:2}
-      # Nếu không nhận job nào trong khoảng này → coi như stream silent, force reconnect.
-      idle-watchdog-ms: ${ZEEBE_STREAM_IDLE_WATCHDOG_MS:300000}
-      # Số lần reconnect liên tiếp fail trước khi recreate Zeebe client.
-      consecutive-failure-threshold: ${ZEEBE_STREAM_CONSECUTIVE_FAILURE_THRESHOLD:3}
-      pending-queue:
-        capacity: ${ZEEBE_STREAM_PENDING_QUEUE_CAPACITY:10000}
-      lock-extend:
-        interval-ms: ${ZEEBE_STREAM_LOCK_EXTEND_INTERVAL_MS:60000}
-        threshold-ms: ${ZEEBE_STREAM_LOCK_EXTEND_THRESHOLD_MS:120000}
-        new-timeout-ms: ${ZEEBE_STREAM_LOCK_EXTEND_NEW_TIMEOUT_MS:300000}
+    zeebe:
+        # Unary command path (complete/fail/bpmn-error) vẫn dùng như cũ
+        grpc-address: ${ZEEBE_GRPC_ADDRESS:localhost:26500}
+        plaintext: ${ZEEBE_PLAINTEXT:true}
+        webhook-secret: ${ZEEBE_WEBHOOK_SECRET:changeme_webhook_secret_default}
+        job-extend-timeout-ms: ${ZEEBE_JOB_EXTEND_TIMEOUT_MS:300000}
+        # Stream path (job fetch)
+        stream:
+            open-timeout-ms: ${ZEEBE_STREAM_OPEN_TIMEOUT_MS:10000}
+            reconnect-delay-ms: ${ZEEBE_STREAM_RECONNECT_DELAY_MS:2000}
+            reconnect-max-delay-ms: ${ZEEBE_STREAM_RECONNECT_MAX_DELAY_MS:30000}
+            # Buffer = tổng maxJobsActive các session + slack. Đây là max server-side buffer.
+            buffer-slack: ${ZEEBE_STREAM_BUFFER_SLACK:2}
+            # Nếu không nhận job nào trong khoảng này → coi như stream silent, force reconnect.
+            idle-watchdog-ms: ${ZEEBE_STREAM_IDLE_WATCHDOG_MS:300000}
+            # Số lần reconnect liên tiếp fail trước khi recreate Zeebe client.
+            consecutive-failure-threshold: ${ZEEBE_STREAM_CONSECUTIVE_FAILURE_THRESHOLD:3}
+            pending-queue:
+                capacity: ${ZEEBE_STREAM_PENDING_QUEUE_CAPACITY:10000}
+            lock-extend:
+                interval-ms: ${ZEEBE_STREAM_LOCK_EXTEND_INTERVAL_MS:60000}
+                threshold-ms: ${ZEEBE_STREAM_LOCK_EXTEND_THRESHOLD_MS:120000}
+                new-timeout-ms: ${ZEEBE_STREAM_LOCK_EXTEND_NEW_TIMEOUT_MS:300000}
 
-  zeebe-export:
-    state:
-      dir: ./state                # thư mục RocksDB
-    projection:
-      poll-interval-ms: 500
-      outbox-capacity: 100000
-    pipeline:
-      wal:
-        dir: ${WAL_DIR:./wal}
-        segment-size-mb: ${WAL_SEGMENT_SIZE_MB:64}
-        fsync-policy: ${WAL_FSYNC_POLICY:batch-5ms}
-        fsync-interval-ms: ${WAL_FSYNC_INTERVAL_MS:5}
-        retention-hours: ${WAL_RETENTION_HOURS:72}
-        recovery-scan-timeout-ms: ${WAL_RECOVERY_SCAN_TIMEOUT_MS:30000}
-        max-open-segments: ${WAL_MAX_OPEN_SEGMENTS:16}
-        coalesce-queue-capacity: 10000
-        coalesce-max-batch: 500
-        coalesce-window-micros: 200
-      partition:
-        virtual-shard-count: ${VSHARD_COUNT:1024}
-        physical-shard-count: ${PSHARD_COUNT:16}
-        queue-capacity-per-v-shard: ${VSHARD_QUEUE_CAP:10000}
-      batch:
-        size: ${BATCH_SIZE:100}
-        linger-ms: ${BATCH_LINGER_MS:5}
-        max-batch-bytes: ${BATCH_MAX_BYTES:262144}
-        checkpoint-interval-batches: ${CHECKPOINT_INTERVAL:10}
-      backpressure:
-        max-inflight-records: ${MAX_INFLIGHT:50000}
-        reject-policy: ${REJECT_POLICY:reject}
-        block-timeout-ms: ${BLOCK_TIMEOUT_MS:1000}
-      # Timeline worker
-      timeline:
-        poll-interval-ms: ${TIMELINE_POLL_INTERVAL_MS:200}
-        batch-size: ${TIMELINE_BATCH_SIZE:1000}
-      # WS coalescing
-      ws-queue:
-        max-capacity: ${WS_QUEUE_MAX_CAPACITY:50000}
-        poll-interval-ms: ${WS_QUEUE_POLL_INTERVAL_MS:100}
-      # Projection batch config
-      projection:
-       poll-interval-ms: ${PROJECTION_POLL_INTERVAL_MS:500}
-       batch-size: ${PROJECTION_BATCH_SIZE:1000}
+    zeebe-export:
+        state:
+            dir: ./state # thư mục RocksDB
+        projection:
+            poll-interval-ms: 500
+            outbox-capacity: 100000
+        pipeline:
+            wal:
+                dir: ${WAL_DIR:./wal}
+                segment-size-mb: ${WAL_SEGMENT_SIZE_MB:64}
+                fsync-policy: ${WAL_FSYNC_POLICY:batch-5ms}
+                fsync-interval-ms: ${WAL_FSYNC_INTERVAL_MS:5}
+                retention-hours: ${WAL_RETENTION_HOURS:72}
+                recovery-scan-timeout-ms: ${WAL_RECOVERY_SCAN_TIMEOUT_MS:30000}
+                max-open-segments: ${WAL_MAX_OPEN_SEGMENTS:16}
+                coalesce-queue-capacity: 10000
+                coalesce-max-batch: 500
+                coalesce-window-micros: 200
+            partition:
+                virtual-shard-count: ${VSHARD_COUNT:1024}
+                physical-shard-count: ${PSHARD_COUNT:16}
+                queue-capacity-per-v-shard: ${VSHARD_QUEUE_CAP:10000}
+            batch:
+                size: ${BATCH_SIZE:100}
+                linger-ms: ${BATCH_LINGER_MS:5}
+                max-batch-bytes: ${BATCH_MAX_BYTES:262144}
+                checkpoint-interval-batches: ${CHECKPOINT_INTERVAL:10}
+            backpressure:
+                max-inflight-records: ${MAX_INFLIGHT:50000}
+                reject-policy: ${REJECT_POLICY:reject}
+                block-timeout-ms: ${BLOCK_TIMEOUT_MS:1000}
+            # Timeline worker
+            timeline:
+                poll-interval-ms: ${TIMELINE_POLL_INTERVAL_MS:200}
+                batch-size: ${TIMELINE_BATCH_SIZE:1000}
+            # WS coalescing
+            ws-queue:
+                max-capacity: ${WS_QUEUE_MAX_CAPACITY:50000}
+                poll-interval-ms: ${WS_QUEUE_POLL_INTERVAL_MS:100}
+            # Projection batch config
+            projection:
+                poll-interval-ms: ${PROJECTION_POLL_INTERVAL_MS:500}
+                batch-size: ${PROJECTION_BATCH_SIZE:1000}
 
-  reports:
-    output-dir: ${REPORTS_OUTPUT_DIR:/tmp/platform-reports}
+    reports:
+        output-dir: ${REPORTS_OUTPUT_DIR:/tmp/platform-reports}
 
-  logging:
-    query-endpoint: ${LOG_QUERY_ENDPOINT:http://localhost:9200/platform-logs/_search}
+    logging:
+        query-endpoint: ${LOG_QUERY_ENDPOINT:http://localhost:9200/platform-logs/_search}
 
-  security:
-    jwt:
-      secret: ${JWT_SECRET:change-this-secret-in-every-environment}
-      ttl-minutes: ${JWT_TTL_MINUTES:480}
-
-    session:
-      access-token-ttl: ${ACCESS_TOKEN_TTL:15m}
-      refresh-token-ttl: ${REFRESH_TOKEN_TTL:14d}
-      absolute-session-ttl: ${ABSOLUTE_SESSION_TTL:30d}
-      refresh-cookie-name: ${REFRESH_COOKIE_NAME:refresh_token}
-      refresh-cookie-path: ${REFRESH_COOKIE_PATH:/api/v1/auth}
-      refresh-cookie-secure: ${REFRESH_COOKIE_SECURE:true}
-      refresh-cookie-same-site: ${REFRESH_COOKIE_SAME_SITE:Strict}
-      refresh-token-bytes: ${REFRESH_TOKEN_BYTES:48}
-      cleanup-cron: "${REFRESH_TOKEN_CLEANUP_CRON:0 15 * * * *}"
-
-    encryption:
-      key: ${ENCRYPTION_KEY_BASE64:MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=}
-
-    secret-config-keys: zeebe.oauth.client_secret,sso.client_secret
-
-    admin:
-      email: ${ADMIN_EMAIL:admin@workflowplatform.com}
-      password: ${ADMIN_PASSWORD:changeme}
-      display-name: ${ADMIN_DISPLAY_NAME:Platform Administrator}
+    security:
+        google:
+            client-id: ${GOOGLE_CLIENT_ID:223055802401-bm6fst2nmlotb52b3ttumgelk9phbacp.apps.googleusercontent.com}
+        jwt:
+            secret: ${JWT_SECRET:change-this-secret-in-every-environment}
+            ttl-minutes: ${JWT_TTL_MINUTES:480}
+        session:
+            access-token-ttl: ${ACCESS_TOKEN_TTL:15m}
+            refresh-token-ttl: ${REFRESH_TOKEN_TTL:14d}
+            absolute-session-ttl: ${ABSOLUTE_SESSION_TTL:30d}
+            refresh-cookie-name: ${REFRESH_COOKIE_NAME:refresh_token}
+            refresh-cookie-path: ${REFRESH_COOKIE_PATH:/api/v1/auth}
+            refresh-cookie-secure: ${REFRESH_COOKIE_SECURE:true}
+            refresh-cookie-same-site: ${REFRESH_COOKIE_SAME_SITE:Strict}
+            refresh-token-bytes: ${REFRESH_TOKEN_BYTES:48}
+            cleanup-cron: "${REFRESH_TOKEN_CLEANUP_CRON:0 15 * * * *}"
+        encryption:
+            key: ${ENCRYPTION_KEY_BASE64:MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=}
+        secret-config-keys: zeebe.oauth.client_secret,sso.client_secret
+        admin:
+            email: ${ADMIN_EMAIL:admin@workflowplatform.com}
+            password: ${ADMIN_PASSWORD:changeme}
+            display-name: ${ADMIN_DISPLAY_NAME:Platform Administrator}
 
 logging:
-  level:
-    root: INFO
-    com.workflowplatform.core: INFO
-    com.workflowplatform.core.platform.workflowengine.zeebe.export: DEBUG
-    com.workflowplatform.core.processinstance.infrastructure.zeebeexport: DEBUG
-    com.workflowplatform.core.job.infrastructure.zeebeexport: DEBUG
-    com.workflowplatform.core.incident.infrastructure.zeebeexport: DEBUG
-    com.workflowplatform.core.usertask.infrastructure.zeebeexport: DEBUG
+    level:
+        root: INFO
+        com.workflowplatform.core: INFO
+        com.workflowplatform.core.platform.workflowengine.zeebe.export: DEBUG
+        com.workflowplatform.core.processinstance.infrastructure.zeebeexport: DEBUG
+        com.workflowplatform.core.job.infrastructure.zeebeexport: DEBUG
+        com.workflowplatform.core.incident.infrastructure.zeebeexport: DEBUG
+        com.workflowplatform.core.usertask.infrastructure.zeebeexport: DEBUG
 
 worker:
-  registry:
-    provider: ${WORKER_REGISTRY_PROVIDER:memory}
-    lease-ttl: ${WORKER_REGISTRY_LEASE_TTL:5m}
+    registry:
+        provider: ${WORKER_REGISTRY_PROVIDER:memory}
+        lease-ttl: ${WORKER_REGISTRY_LEASE_TTL:5m}

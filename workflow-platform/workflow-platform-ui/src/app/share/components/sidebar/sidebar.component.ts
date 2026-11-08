@@ -110,6 +110,7 @@ export class SidebarComponent {
         label: 'sidebar.section.setup',
         icon: 'users',
         children: [
+          { label: 'sidebar.organizationSettings', route: '/organizations', icon: 'organizations' },
           { label: 'sidebar.teams', route: '/users/teams', icon: 'users' },
           { label: 'sidebar.users', route: '/users', icon: 'users' },
           { label: 'sidebar.services', route: '/services', icon: 'services' },

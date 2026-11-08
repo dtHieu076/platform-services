@@ -22,12 +22,12 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/**
- * Router: quyết định fast-path playbook hay agent.
- * Playbook chưa có executor riêng trong phiên bản này nên KHÔNG tạo session
- * mode=PLAYBOOK với provider null (sẽ chết AUTH). Thay vào đó ghi nhận và
- * để agent xử lý như ca thường — không tạo đường thực thi thứ hai.
- */
+/*
+Mục đích: nhìn vào failure vừa phát hiện và trả lời 2 câu hỏi:
+- Có sẵn kịch bản (playbook) cho lỗi này chưa?
+- Env này có bật AI không, và có LLM provider đang hoạt động không?
+*/
+
 @Slf4j
 @Component
 @RequiredArgsConstructor

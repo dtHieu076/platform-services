@@ -2,3 +2,8 @@ export * from './authenticationSessionResponse';
 export * from './loginRequest';
 export * from './ssoConfigRequest';
 export * from './ssoTestConnectionResponse';
+export * from './authenticationSessionResponse';
+export * from './loginRequest';
+export * from './signupRequest';
+export * from './ssoConfigRequest';
+export * from './ssoTestConnectionResponse';

@@ -21,6 +21,11 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+/*
+Mục đích: Biến các bản ghi audit log (deploy, đổi config, xoay secret…) thành ChangeEventEntity 
+để pipeline self-healing có thể tương quan "thay đổi gần đây" với failure (evidence CHANGE_CORRELATION).
+*/
+
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -40,7 +45,6 @@ public class ChangeEventRecorder {
 
     @Scheduled(fixedDelayString = "${platform.selfhealing.recorder.change.poll-interval-ms:30000}")
     public void poll() {
-        // Watermark GLOBAL (audit_logs không có env) — dùng chung, sau đó fan-out theo env
         Instant now = clock.now();
         Instant since = cache.get("selfhealing:change_event:global_watermark", String.class)
                 .map(Instant::parse)
@@ -63,8 +67,6 @@ public class ChangeEventRecorder {
                 ChangeEventType type = mapAction(r.getAction());
                 if (type == null)
                     continue;
-                // Resource ID của audit là UUID; nếu target là process instance thì join env,
-                // nếu target là process definition thì dùng env mặc định.
                 UUID envId = resolveEnvForAudit(r);
                 var entity = ChangeEventEntity.create(
                         type,
@@ -86,8 +88,6 @@ public class ChangeEventRecorder {
     }
 
     private UUID resolveEnvForAudit(AuditLogEntity r) {
-        // Nếu audit có metadata chứa environmentId → dùng
-        // Else return null (thay vì throw)
         return null;
     }
 

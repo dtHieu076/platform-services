@@ -17,6 +17,10 @@ import java.util.concurrent.TimeUnit;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/*
+Bao gồm: xem lịch sử job, kéo log worker qua WebSocket, xem trạng thái worker.
+*/
+
 @Configuration
 @RequiredArgsConstructor
 public class JobWorkerReadTools {

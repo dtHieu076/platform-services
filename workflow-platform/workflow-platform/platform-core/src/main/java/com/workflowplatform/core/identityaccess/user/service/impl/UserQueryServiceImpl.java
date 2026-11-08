@@ -16,6 +16,8 @@ import com.workflowplatform.core.identityaccess.user.repository.UserTeamScopeRep
 import com.workflowplatform.core.identityaccess.user.service.UserQueryService;
 import com.workflowplatform.core.shared.error.BusinessException;
 import com.workflowplatform.core.shared.error.ErrorCode;
+import com.workflowplatform.core.shared.security.ActorContextPort;
+
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -30,59 +32,54 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class UserQueryServiceImpl implements UserQueryService {
 
-  private final UserRepository users;
-  private final UserRoleRepository roles;
-  private final UserTeamScopeRepository scopes;
+    private final UserRepository users;
+    private final UserRoleRepository roles;
+    private final UserTeamScopeRepository scopes;
+    private final ActorContextPort actorContext;
 
-  @Override
-  public UserDetailResponse getById(UUID userId) {
-    UserEntity user = loadOrThrow(userId);
-    return UserMapper.toDetail(
-        user, roles.findRoleNamesByUserId(userId), scopes.findTeamIdsByUserId(userId), Map.of());
-  }
+    @Override
+    public UserDetailResponse getById(UUID userId) {
+        UserEntity user = loadOrThrow(userId);
+        return UserMapper.toDetail(
+                user, roles.findRoleNamesByUserId(userId), scopes.findTeamIdsByUserId(userId), Map.of());
+    }
 
-  @Override
-  public UserPageResponse list(ListUsersRequest request) {
-    PageRequest pageable = PageRequest.of(request.safePage() - 1, request.safePageSize());
-    Page<UserEntity> page = users.findAll(pageable);
+    @Override
+    public UserPageResponse list(ListUsersRequest request) {
+        UUID orgId = actorContext.requireCurrentOrganizationId();
+        PageRequest pageable = PageRequest.of(request.safePage() - 1, request.safePageSize());
+        Page<UserEntity> page = users.findAllByOrganization(orgId, pageable);
+        List<UserResponse> items = page.getContent().stream()
+                .map(e -> UserMapper.toResponse(
+                        e, roles.findRoleNamesByUserId(e.getId()), scopes.findTeamIdsByUserId(e.getId())))
+                .toList();
+        return new UserPageResponse(items, page.getTotalElements(),
+                request.safePage(), request.safePageSize());
+    }
 
-    List<UserResponse> items =
-        page.getContent().stream()
-            .map(
-                e ->
-                    UserMapper.toResponse(
-                        e,
-                        roles.findRoleNamesByUserId(e.getId()),
-                        scopes.findTeamIdsByUserId(e.getId())))
-            .toList();
+    @Override
+    public List<UserLookupResponse> lookup(LookupUsersRequest request) {
+        int limit = request.safeLimit();
+        return users.findAll(PageRequest.of(0, limit)).stream().map(UserMapper::toLookup).toList();
+    }
 
-    return new UserPageResponse(
-        items, page.getTotalElements(), request.safePage(), request.safePageSize());
-  }
+    @Override
+    public UserProfileResponse getMyProfile(UUID userId) {
+        UserEntity user = loadOrThrow(userId);
+        return UserMapper.toProfile(
+                user, roles.findRoleNamesByUserId(userId), scopes.findTeamIdsByUserId(userId));
+    }
 
-  @Override
-  public List<UserLookupResponse> lookup(LookupUsersRequest request) {
-    int limit = request.safeLimit();
-    return users.findAll(PageRequest.of(0, limit)).stream().map(UserMapper::toLookup).toList();
-  }
+    @Override
+    public UserActivityHistoryResponse getActivityHistory(UUID userId, int page, int pageSize) {
+        // Placeholder — chưa wire activity history.
+        return new UserActivityHistoryResponse(List.of(), 0, page, pageSize);
+    }
 
-  @Override
-  public UserProfileResponse getMyProfile(UUID userId) {
-    UserEntity user = loadOrThrow(userId);
-    return UserMapper.toProfile(
-        user, roles.findRoleNamesByUserId(userId), scopes.findTeamIdsByUserId(userId));
-  }
-
-  @Override
-  public UserActivityHistoryResponse getActivityHistory(UUID userId, int page, int pageSize) {
-    // Placeholder — chưa wire activity history.
-    return new UserActivityHistoryResponse(List.of(), 0, page, pageSize);
-  }
-
-  private UserEntity loadOrThrow(UUID userId) {
-    return users
-        .findById(userId)
-        .orElseThrow(
-            () -> BusinessException.of(ErrorCode.USER_NOT_FOUND, "Không tìm thấy người dùng"));
-  }
+    private UserEntity loadOrThrow(UUID userId) {
+        return users
+                .findById(userId)
+                .orElseThrow(
+                        () -> BusinessException.of(ErrorCode.USER_NOT_FOUND, "Không tìm thấy người dùng"));
+    }
 }

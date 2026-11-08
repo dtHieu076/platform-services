@@ -40,6 +40,7 @@ export const appConfig: ApplicationConfig = {
                 AuthActions.restoreSessionSuccess({
                   currentUser: snapshot.currentUser,
                   accessTokenExpiresAt: snapshot.accessTokenExpiresAt,
+                  availableOrganizations: snapshot.availableOrganizations,
                 }),
               );
               return;

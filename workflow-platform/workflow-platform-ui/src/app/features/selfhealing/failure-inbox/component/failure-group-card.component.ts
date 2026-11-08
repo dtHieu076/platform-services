@@ -34,7 +34,6 @@ import type { FailureListItem } from '../../models';
             }
           </div>
 
-          <!-- HIỂN THỊ LỖI THAY VÌ FINGERPRINT -->
           <p class="card__subtitle">
             @if (item().normalizedMessage || item().errorCode) {
               <span class="error-message">
@@ -69,8 +68,6 @@ import type { FailureListItem } from '../../models';
           <dt>{{ 'selfhealing.failures.columns.detectedAt' | translate }}</dt>
           <dd class="mono">{{ item().detectedAt | dateRelative }}</dd>
         </div>
-
-        <!-- ĐƯA FINGERPRINT XUỐNG DƯỚI CÙNG -->
         <div class="meta">
           <dt>Fingerprint</dt>
           <dd class="mono fingerprint" [title]="item().fingerprint">
@@ -82,32 +79,33 @@ import type { FailureListItem } from '../../models';
   `,
   styles: [
     `
+      :host {
+        display: block;
+      }
+
       .card {
         display: flex;
         flex-direction: column;
         gap: var(--space-5);
-        padding: var(--space-6) var(--space-7);
-        background: var(--bg-surface);
-        border: 1px solid var(--border-color);
-        border-radius: var(--radius-xl);
-        box-shadow: var(--shadow-sm);
+        padding: var(--space-5) var(--space-6);
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-lg);
         text-decoration: none;
         color: inherit;
-        transition:
-          border-color var(--duration-normal) var(--easing-standard),
-          box-shadow var(--duration-normal) var(--easing-standard),
-          transform var(--duration-normal) var(--easing-standard);
+        transition: all var(--duration-normal) var(--easing-standard);
       }
+
       .card:hover {
-        border-color: var(--color-primary-border);
-        box-shadow: var(--shadow-hover);
-        transform: translateY(-2px);
+        border-color: #a8b4c4;
+        box-shadow: 0 4px 16px rgba(21, 36, 59, 0.06);
+        transform: translateY(-1px);
       }
 
       .card__header {
         display: flex;
         align-items: flex-start;
-        gap: var(--space-5);
+        gap: var(--space-4);
         min-width: 0;
       }
       .card__title-block {
@@ -119,42 +117,47 @@ import type { FailureListItem } from '../../models';
         align-items: center;
         gap: var(--space-3);
         flex-wrap: wrap;
-        margin-bottom: 4px;
+        margin-bottom: 6px;
       }
+
       .card__title {
         margin: 0;
-        font-size: var(--text-lg);
-        font-weight: var(--weight-bold);
+        font-family: var(--font-sans);
+        font-size: 15px;
+        font-weight: 600;
         line-height: var(--leading-snug);
-        color: var(--color-gray-900);
+        color: var(--ink);
       }
+
       .card__subtitle {
         margin: 0;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         gap: 6px;
+        font-family: var(--font-sans);
         font-size: var(--text-sm);
+        line-height: 1.5;
       }
 
-      /* Style cho thông điệp lỗi */
       .error-message {
-        color: var(--color-danger); /* Màu đỏ */
-        font-weight: var(--weight-medium);
+        color: var(--color-gray-700);
+        font-weight: 500;
         display: -webkit-box;
         -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
         overflow: hidden;
       }
       .error-message--empty {
-        color: var(--color-gray-400);
+        color: var(--color-gray-500);
         font-style: italic;
       }
 
       .card__badges {
         display: flex;
         flex-wrap: wrap;
-        gap: var(--space-3);
+        gap: var(--space-4);
+        align-items: center;
       }
 
       .card__meta {
@@ -162,41 +165,55 @@ import type { FailureListItem } from '../../models';
         grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
         gap: var(--space-4);
         margin: 0;
-        padding-top: var(--space-5);
-        border-top: 1px solid var(--color-gray-100);
+        padding-top: var(--space-4);
+        border-top: 1px solid var(--line-soft);
       }
+
       .meta {
         display: flex;
         flex-direction: column;
-        gap: 2px;
+        gap: 4px;
         min-width: 0;
       }
+
       .meta dt {
-        font-size: var(--text-2xs);
-        font-weight: var(--weight-bold);
+        font-family: var(--font-sans);
+        font-size: var(--text-xs);
+        font-weight: 600;
         text-transform: uppercase;
-        letter-spacing: 0.06em;
-        color: var(--color-gray-500);
+        letter-spacing: 0.04em;
+        color: var(--muted);
       }
+
       .meta dd {
         margin: 0;
         font-size: var(--text-sm);
-        color: var(--color-gray-900);
+        font-weight: 500;
+        color: var(--ink);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
       }
+
       .meta dd.mono {
-        font-family: var(--font-mono);
+        font-family: var(--font-sans);
         font-variant-numeric: tabular-nums;
       }
+
       .meta--danger {
-        color: var(--color-danger) !important;
+        color: var(--danger) !important;
       }
 
-      /* Style cho Fingerprint bị làm mờ */
       .fingerprint {
-        color: var(--color-gray-400) !important;
+        display: inline-block;
+        align-self: flex-start;
+        padding: 2px 8px;
+        background: var(--surface-soft);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-sm);
+        color: var(--muted) !important;
+        font-family: var(--font-mono) !important;
+        font-size: var(--text-xs) !important;
         cursor: help;
       }
     `,
@@ -205,33 +222,20 @@ import type { FailureListItem } from '../../models';
 export class FailureGroupCardComponent {
   readonly item = input.required<FailureListItem>();
 
-  // CẬP NHẬT LOGIC HIỂN THỊ TITLE
   protected readonly titleText = computed(() => {
     const i = this.item();
-
-    // Ưu tiên 1: Kết hợp Tên quy trình + Tên bước
-    if (i.processName && i.elementName) {
-      return `${i.processName} - ${i.elementName}`;
-    }
-    // Ưu tiên 2: Chỉ có tên quy trình
-    if (i.processName) {
-      return i.processName;
-    }
-    // Ưu tiên 3: Job Type
-    if (i.jobType) {
-      return i.jobType;
-    }
-    // Fallback cuối cùng: Rút gọn fingerprint
+    if (i.processName && i.elementName) return `${i.processName} - ${i.elementName}`;
+    if (i.processName) return i.processName;
+    if (i.jobType) return i.jobType;
     return this.shortId(i.fingerprint);
   });
 
   protected readonly isSlaAtRisk = computed(() => {
     const sla = this.item().slaDeadline;
     if (!sla) return false;
-    return new Date(sla).getTime() - Date.now() < 60 * 60 * 1000; // < 1h
+    return new Date(sla).getTime() - Date.now() < 60 * 60 * 1000;
   });
 
-  // Hàm rút gọn Fingerprint
   protected shortId(id: string | null | undefined): string {
     if (!id) return '';
     return id.length > 12 ? id.slice(0, 10) + '…' : id;

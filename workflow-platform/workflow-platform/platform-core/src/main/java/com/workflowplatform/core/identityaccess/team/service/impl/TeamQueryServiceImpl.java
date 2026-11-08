@@ -17,6 +17,7 @@ import com.workflowplatform.core.identityaccess.team.repository.specification.Te
 import com.workflowplatform.core.identityaccess.team.service.TeamQueryService;
 import com.workflowplatform.core.shared.error.BusinessException;
 import com.workflowplatform.core.shared.error.ErrorCode;
+import com.workflowplatform.core.shared.security.ActorContextPort;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -32,101 +33,88 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class TeamQueryServiceImpl implements TeamQueryService {
 
-  private final TeamRepository repo;
-  private final TeamOwnershipGuardPort ownership;
+    private final TeamRepository repo;
+    private final TeamOwnershipGuardPort ownership;
+    private final ActorContextPort actorContext;
 
-  // ============================================================
-  // 1. LIST
-  // ============================================================
+    @Override
+    public TeamPageResponse list(ListTeamsRequest request) {
+        Objects.requireNonNull(request, "request");
+        UUID organizationId = actorContext.requireCurrentOrganizationId();
 
-  @Override
-  public TeamPageResponse list(ListTeamsRequest request) {
-    Objects.requireNonNull(request, "request");
+        var pageable = PageRequest.of(
+                request.safePage() - 1,
+                request.safePageSize(),
+                buildSort(request.safeSortBy(), request.safeSortDir()));
 
-    var pageable =
-        PageRequest.of(
-            request.safePage() - 1,
-            request.safePageSize(),
-            buildSort(request.safeSortBy(), request.safeSortDir()));
+        var spec = TeamSpecification.fromRequest(organizationId, request);
+        Page<TeamEntity> page = repo.findAll(spec, pageable);
 
-    var spec = TeamSpecification.fromRequest(request);
-    Page<TeamEntity> page = repo.findAll(spec, pageable);
+        List<TeamListItemResponse> items = page.getContent().stream().map(TeamMapper::toListItem).toList();
 
-    List<TeamListItemResponse> items =
-        page.getContent().stream().map(TeamMapper::toListItem).toList();
+        TeamPaginationResponse pagination = new TeamPaginationResponse(
+                page.getNumber() + 1,
+                page.getSize(),
+                page.getTotalElements(),
+                page.getTotalPages(),
+                page.hasPrevious(),
+                page.hasNext());
 
-    TeamPaginationResponse pagination =
-        new TeamPaginationResponse(
-            page.getNumber() + 1,
-            page.getSize(),
-            page.getTotalElements(),
-            page.getTotalPages(),
-            page.hasPrevious(),
-            page.hasNext());
+        TeamSortResponse sort = new TeamSortResponse(request.safeSortBy(), request.safeSortDir());
 
-    TeamSortResponse sort = new TeamSortResponse(request.safeSortBy(), request.safeSortDir());
+        TeamFilterResponse filter = new TeamFilterResponse(request.search(), request.safeStatus());
 
-    TeamFilterResponse filter = new TeamFilterResponse(request.search(), request.safeStatus());
+        return new TeamPageResponse(items, pagination, sort, filter);
+    }
 
-    return new TeamPageResponse(items, pagination, sort, filter);
-  }
+    @Override
+    public TeamDetailResponse detail(UUID teamId) {
+        Objects.requireNonNull(teamId, "teamId");
+        UUID organizationId = actorContext.requireCurrentOrganizationId();
 
-  // ============================================================
-  // 2. DETAIL
-  // ============================================================
+        TeamEntity entity = repo.findByIdAndOrganizationIdAndDeletedAtIsNull(teamId, organizationId)
+                .orElseThrow(
+                        () -> BusinessException.of(
+                                ErrorCode.TEAM_NOT_FOUND_OR_DELETED,
+                                "Không tìm thấy hồ sơ Team yêu cầu."));
 
-  @Override
-  public TeamDetailResponse detail(UUID teamId) {
-    Objects.requireNonNull(teamId, "teamId");
+        return TeamMapper.toDetail(entity, ownership.summarize(teamId));
+    }
 
-    TeamEntity entity =
-        repo.findById(teamId)
-            .orElseThrow(
-                () ->
-                    BusinessException.of(
-                        ErrorCode.TEAM_NOT_FOUND_OR_DELETED, "Không tìm thấy hồ sơ Team yêu cầu."));
+    @Override
+    public List<TeamLookupResponse> lookup(String search, int limit) {
+        UUID organizationId = actorContext.requireCurrentOrganizationId();
 
-    return TeamMapper.toDetail(entity, ownership.summarize(teamId));
-  }
+        int safeLimit = limit <= 0 ? 20 : Math.min(limit, 50);
+        String normalizedSearch = search == null || search.isBlank() ? null : search.trim();
 
-  // ============================================================
-  // 3. LOOKUP
-  // ============================================================
+        var pageable = PageRequest.of(0, safeLimit, Sort.by(Sort.Direction.ASC, "displayName"));
 
-  @Override
-  public List<TeamLookupResponse> lookup(String search, int limit) {
-    int safeLimit = limit <= 0 ? 20 : Math.min(limit, 50);
-    String normalizedSearch = search == null || search.isBlank() ? null : search.trim();
+        return repo.searchActive(organizationId, normalizedSearch, pageable).getContent().stream()
+                .map(TeamMapper::toLookup)
+                .toList();
+    }
 
-    var pageable = PageRequest.of(0, safeLimit, Sort.by(Sort.Direction.ASC, "displayName"));
+    @Override
+    public TeamOwnershipSummaryResponse ownershipSummary(UUID teamId) {
+        Objects.requireNonNull(teamId, "teamId");
+        UUID organizationId = actorContext.requireCurrentOrganizationId();
 
-    return repo.searchActive(normalizedSearch, pageable).getContent().stream()
-        .map(TeamMapper::toLookup)
-        .toList();
-  }
+        repo.findByIdAndOrganizationIdAndDeletedAtIsNull(teamId, organizationId)
+                .orElseThrow(
+                        () -> BusinessException.of(
+                                ErrorCode.TEAM_NOT_FOUND_OR_DELETED,
+                                "Không tìm thấy hồ sơ Team yêu cầu."));
 
-  // ============================================================
-  // 4. OWNERSHIP SUMMARY
-  // ============================================================
+        return ownership.summarize(teamId);
+    }
 
-  @Override
-  public TeamOwnershipSummaryResponse ownershipSummary(UUID teamId) {
-    Objects.requireNonNull(teamId, "teamId");
-    return ownership.summarize(teamId);
-  }
-
-  // ============================================================
-  // PRIVATE
-  // ============================================================
-
-  private Sort buildSort(String sortBy, String sortDir) {
-    String property =
-        switch (sortBy) {
-          case "name", "displayName", "createdAt", "updatedAt" -> sortBy;
-          default -> "createdAt";
+    private Sort buildSort(String sortBy, String sortDir) {
+        String property = switch (sortBy) {
+            case "name", "displayName", "createdAt", "updatedAt" -> sortBy;
+            default -> "createdAt";
         };
-    Sort.Direction direction =
-        "asc".equalsIgnoreCase(sortDir) ? Sort.Direction.ASC : Sort.Direction.DESC;
-    return Sort.by(direction, property).and(Sort.by(Sort.Direction.ASC, "id"));
-  }
+        Sort.Direction direction = "asc".equalsIgnoreCase(sortDir) ? Sort.Direction.ASC : Sort.Direction.DESC;
+        return Sort.by(direction, property).and(Sort.by(Sort.Direction.ASC, "id"));
+    }
 }

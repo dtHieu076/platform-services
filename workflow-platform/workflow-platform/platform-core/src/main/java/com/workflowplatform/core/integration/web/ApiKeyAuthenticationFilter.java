@@ -20,59 +20,56 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @RequiredArgsConstructor
 public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
 
-  private static final String HEADER_API_KEY = "X-Api-Key";
-  private static final String HEADER_ENV = "X-Environment";
+    private static final String HEADER_API_KEY = "X-Api-Key";
+    private static final String HEADER_ENV = "X-Environment";
 
-  private final ServiceApiKeyAuthenticationPort authenticationPort;
-  private final EnvironmentResolver environmentResolver;
-  private final ActorContextPort actorContext;
-  private final SecurityContextActorWriter contextWriter;
+    private final ServiceApiKeyAuthenticationPort authenticationPort;
+    private final EnvironmentResolver environmentResolver;
+    private final ActorContextPort actorContext;
+    private final SecurityContextActorWriter contextWriter;
 
-  @Override
-  protected void doFilterInternal(
-      HttpServletRequest request, HttpServletResponse response, FilterChain chain)
-      throws ServletException, IOException {
+    @Override
+    protected void doFilterInternal(
+            HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
 
-    // 1. JWT (hoặc filter khác) đã set actor → tôn trọng, không ghi đè.
-    if (actorContext.findCurrentActor().isPresent()) {
-      chain.doFilter(request, response);
-      return;
+        if (actorContext.findCurrentActor().isPresent()) {
+            chain.doFilter(request, response);
+            return;
+        }
+
+        String apiKey = request.getHeader(HEADER_API_KEY);
+        if (apiKey == null || apiKey.isBlank()) {
+            chain.doFilter(request, response);
+            return;
+        }
+
+        String envName = request.getHeader(HEADER_ENV);
+        if (envName == null || envName.isBlank()) {
+            chain.doFilter(request, response);
+            return;
+        }
+
+        try {
+            UUID requestedEnvId = environmentResolver.resolve(envName);
+
+            authenticationPort
+                    .authenticate(apiKey.trim())
+                    .filter(svc -> requestedEnvId.equals(svc.environmentId()))
+                    .ifPresentOrElse(
+                            svc -> {
+                                ActorPrincipal principal = ActorPrincipal.service(
+                                        svc.serviceId(),
+                                        svc.environmentId(),
+                                        svc.organizationId(),
+                                        Set.of());
+                                contextWriter.write(principal);
+                            },
+                            contextWriter::clear);
+        } catch (RuntimeException ex) {
+            contextWriter.clear();
+        }
+
+        chain.doFilter(request, response);
     }
-
-    String apiKey = request.getHeader(HEADER_API_KEY);
-    if (apiKey == null || apiKey.isBlank()) {
-      chain.doFilter(request, response);
-      return;
-    }
-
-    String envName = request.getHeader(HEADER_ENV);
-    if (envName == null || envName.isBlank()) {
-      // Không có environment thì không thể scope service → để downstream xử lý.
-      chain.doFilter(request, response);
-      return;
-    }
-
-    try {
-      UUID requestedEnvId = environmentResolver.resolve(envName);
-
-      authenticationPort
-          .authenticate(apiKey.trim())
-          .filter(svc -> requestedEnvId.equals(svc.environmentId()))
-          .ifPresentOrElse(
-              svc -> {
-                ActorPrincipal principal =
-                    ActorPrincipal.service(
-                        svc.serviceId(),
-                        svc.environmentId(),
-                        Set.of()); // capabilities có thể bổ sung sau
-                contextWriter.write(principal);
-              },
-              contextWriter::clear);
-    } catch (RuntimeException ex) {
-      // API key sai / env không tồn tại / service disabled → để endpoint tự trả 401/403.
-      contextWriter.clear();
-    }
-
-    chain.doFilter(request, response);
-  }
 }

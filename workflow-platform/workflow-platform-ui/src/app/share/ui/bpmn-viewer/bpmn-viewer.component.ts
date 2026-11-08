@@ -58,6 +58,17 @@ import BpmnNavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
         width: 100%;
         height: 100%;
         min-height: 400px;
+        --ink: #15243b;
+        --muted: #637083;
+        --line: #dce2e9;
+        --line-soft: #e9edf2;
+        --surface: #ffffff;
+        --surface-soft: #f8fafc;
+        --surface-hover: #f3f5f8;
+        --danger: #b91c1c;
+        --danger-soft: #fee2e2;
+        --danger-border: #f0caca;
+        --font-sans: 'Be Vietnam Pro', sans-serif;
       }
 
       .bpmn-wrapper {
@@ -65,9 +76,9 @@ import BpmnNavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
         width: 100%;
         height: 100%;
         min-height: 300px;
-        background: #fafafa;
-        border: 1px solid #e5e7eb;
-        border-radius: 8px;
+        background: var(--surface-soft);
+        border: 1px solid var(--line);
+        border-radius: 12px;
         overflow: hidden;
         display: flex;
         flex-direction: column;
@@ -79,7 +90,6 @@ import BpmnNavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
         flex: 1;
       }
 
-      /* Fullscreen: phủ toàn bộ viewport */
       .bpmn-wrapper--fullscreen,
       .bpmn-wrapper:fullscreen {
         width: 100vw;
@@ -87,7 +97,7 @@ import BpmnNavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
         min-height: 100vh;
         border-radius: 0;
         border: 0;
-        background: #ffffff;
+        background: var(--surface);
       }
       .bpmn-wrapper--fullscreen .bpmn-canvas,
       .bpmn-wrapper:fullscreen .bpmn-canvas {
@@ -100,65 +110,71 @@ import BpmnNavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
         right: 12px;
         display: flex;
         gap: 4px;
-        background: white;
+        background: var(--surface);
         padding: 4px;
-        border-radius: 8px;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        box-shadow: 0 1px 2px rgba(21, 36, 59, 0.04);
         z-index: 10;
       }
       .bpmn-controls button {
-        width: 32px;
-        height: 32px;
-        border: 1px solid #e5e7eb;
-        background: white;
-        border-radius: 6px;
+        width: 30px;
+        height: 30px;
+        border: 1px solid transparent;
+        background: transparent;
+        border-radius: 4px;
         cursor: pointer;
-        font-size: 16px;
-        font-weight: 600;
-        color: #4b5563;
+        font-family: var(--font-sans);
+        font-size: 15px;
+        font-weight: 500;
+        color: var(--muted);
         display: flex;
         align-items: center;
         justify-content: center;
-        transition: all 0.15s;
+        transition: all 150ms cubic-bezier(0.16, 1, 0.3, 1);
       }
       .bpmn-controls button:hover {
-        background: #f3f4f6;
-        color: #111827;
+        background: var(--surface-hover);
+        color: var(--ink);
       }
+      .bpmn-controls button:focus-visible {
+        outline: 2px solid #b6430e;
+        outline-offset: 2px;
+      }
+
       .bpmn-error {
         position: absolute;
         top: 50%;
         left: 50%;
         transform: translate(-50%, -50%);
         padding: 12px 20px;
-        background: #fef2f2;
-        border: 1px solid #fecaca;
-        border-radius: 8px;
-        color: #dc2626;
-        font-size: 13px;
+        background: var(--danger-soft);
+        border: 1px solid var(--danger-border);
+        border-radius: 7px;
+        color: var(--danger);
+        font-family: var(--font-sans);
+        font-size: 12px;
         max-width: 80%;
         text-align: center;
       }
 
-      /* Node đang active — xanh lá */
+      /* ── Diagram highlights (giữ nguyên semantic) ─────────── */
       ::ng-deep .highlight-active .djs-visual > rect,
       ::ng-deep .highlight-active .djs-visual > circle,
       ::ng-deep .highlight-active .djs-visual > polygon {
-        stroke: var(--color-success, #059669) !important;
+        stroke: #047857 !important;
         stroke-width: 3px !important;
         fill: #ecfdf5 !important;
       }
 
-      /* Node đang xem trong Inspector — xanh dương */
       ::ng-deep .highlight-selected .djs-visual > rect,
       ::ng-deep .highlight-selected .djs-visual > circle,
       ::ng-deep .highlight-selected .djs-visual > polygon {
-        stroke: #2563eb !important;
+        stroke: #14284b !important;
         stroke-width: 3px !important;
-        fill: #dbeafe !important;
+        fill: #e9edf2 !important;
       }
 
-      /* Heatmap */
       ::ng-deep .node-heat-1 .djs-visual > rect,
       ::ng-deep .node-heat-1 .djs-visual > circle,
       ::ng-deep .node-heat-1 .djs-visual > polygon {
@@ -195,45 +211,41 @@ import BpmnNavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
         fill: #f87171 !important;
       }
 
-      /* Node đang chạy — pulse xanh dương */
       ::ng-deep .node-running .djs-visual > rect,
       ::ng-deep .node-running .djs-visual > circle,
       ::ng-deep .node-running .djs-visual > polygon {
-        stroke: #2563eb !important;
+        stroke: #14284b !important;
         stroke-width: 3px !important;
-        fill: #dbeafe !important;
+        fill: #e9edf2 !important;
         animation: node-pulse 2s ease-in-out infinite;
       }
 
       @keyframes node-pulse {
         0%,
         100% {
-          filter: drop-shadow(0 0 0 rgba(37, 99, 235, 0));
+          filter: drop-shadow(0 0 0 rgba(20, 40, 75, 0));
         }
         50% {
-          filter: drop-shadow(0 0 8px rgba(37, 99, 235, 0.6));
+          filter: drop-shadow(0 0 8px rgba(20, 40, 75, 0.5));
         }
       }
 
-      /* Node đã completed — xanh lá */
       ::ng-deep .node-completed .djs-visual > rect,
       ::ng-deep .node-completed .djs-visual > circle,
       ::ng-deep .node-completed .djs-visual > polygon {
-        stroke: #059669 !important;
+        stroke: #047857 !important;
         stroke-width: 3px !important;
         fill: #ecfdf5 !important;
       }
 
-      /* Node terminated — đỏ */
       ::ng-deep .node-terminated .djs-visual > rect,
       ::ng-deep .node-terminated .djs-visual > circle,
       ::ng-deep .node-terminated .djs-visual > polygon {
-        stroke: #dc2626 !important;
+        stroke: #b91c1c !important;
         stroke-width: 3px !important;
         fill: #fef2f2 !important;
       }
 
-      /* Flash animation 1.5s khi node vừa xong */
       ::ng-deep .node-flash .djs-visual > rect,
       ::ng-deep .node-flash .djs-visual > circle,
       ::ng-deep .node-flash .djs-visual > polygon {
@@ -242,12 +254,12 @@ import BpmnNavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
 
       @keyframes node-flash {
         0% {
-          filter: drop-shadow(0 0 12px rgba(5, 150, 105, 0.9));
+          filter: drop-shadow(0 0 12px rgba(4, 120, 87, 0.9));
           transform: scale(1.03);
           transform-origin: center;
         }
         100% {
-          filter: drop-shadow(0 0 0 rgba(5, 150, 105, 0));
+          filter: drop-shadow(0 0 0 rgba(4, 120, 87, 0));
           transform: scale(1);
         }
       }

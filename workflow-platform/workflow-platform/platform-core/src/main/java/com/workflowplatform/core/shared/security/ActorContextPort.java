@@ -1,21 +1,31 @@
 package com.workflowplatform.core.shared.security;
 
 import java.util.Optional;
+import java.util.UUID;
 
-/**
- * Technology-neutral access to the actor bound to the current execution.
- * Absence means that no authenticated actor is bound. It must not silently become SYSTEM.
- */
 public interface ActorContextPort {
 
-  Optional<ActorPrincipal> findCurrentActor();
+    Optional<ActorPrincipal> findCurrentActor();
 
-  default ActorPrincipal currentActor() {
-    return requireCurrentActor();
-  }
+    default Optional<UUID> findCurrentOrganizationId() {
+        return findCurrentActor().flatMap(ActorPrincipal::optionalOrganizationId);
+    }
 
-  default ActorPrincipal requireCurrentActor() {
-    return findCurrentActor()
-        .orElseThrow(() -> new IllegalStateException("AUTHENTICATED_ACTOR_REQUIRED"));
-  }
+    default Optional<UUID> findCurrentEnvironmentId() {
+        return findCurrentActor().flatMap(ActorPrincipal::optionalEnvironmentId);
+    }
+
+    default ActorPrincipal currentActor() {
+        return requireCurrentActor();
+    }
+
+    default ActorPrincipal requireCurrentActor() {
+        return findCurrentActor()
+                .orElseThrow(() -> new IllegalStateException("AUTHENTICATED_ACTOR_REQUIRED"));
+    }
+
+    default UUID requireCurrentOrganizationId() {
+        return findCurrentOrganizationId()
+                .orElseThrow(() -> new IllegalStateException("ORGANIZATION_CONTEXT_REQUIRED"));
+    }
 }

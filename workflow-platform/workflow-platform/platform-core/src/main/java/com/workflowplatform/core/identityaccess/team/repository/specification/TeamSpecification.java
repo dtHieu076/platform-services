@@ -4,38 +4,41 @@ import com.workflowplatform.core.identityaccess.team.dto.request.ListTeamsReques
 import com.workflowplatform.core.identityaccess.team.entity.TeamEntity;
 import jakarta.persistence.criteria.Predicate;
 import java.util.ArrayList;
+import java.util.UUID;
 import org.springframework.data.jpa.domain.Specification;
 
 public final class TeamSpecification {
 
-  private TeamSpecification() {}
+    private TeamSpecification() {
+    }
 
-  public static Specification<TeamEntity> fromRequest(ListTeamsRequest request) {
-    return (root, cq, cb) -> {
-      var predicates = new ArrayList<Predicate>();
+    public static Specification<TeamEntity> fromRequest(
+            UUID organizationId, ListTeamsRequest request) {
 
-      // 1. Status filter (active | deleted | all)
-      String status = request.status() == null ? "active" : request.status();
-      switch (status) {
-        case "active" -> predicates.add(cb.isNull(root.get("deletedAt")));
-        case "deleted" -> predicates.add(cb.isNotNull(root.get("deletedAt")));
-        case "all" -> {
-          /* no filter */
-        }
-        default -> throw new IllegalArgumentException("Invalid status: " + status);
-      }
+        return (root, cq, cb) -> {
+            var predicates = new ArrayList<Predicate>();
 
-      // 2. Search filter
-      String search = request.search();
-      if (search != null && !search.isBlank()) {
-        String pattern = "%" + search.toLowerCase() + "%";
-        predicates.add(
-            cb.or(
-                cb.like(cb.lower(root.get("name")), pattern),
-                cb.like(cb.lower(root.get("displayName")), pattern)));
-      }
+            predicates.add(cb.equal(root.get("organizationId"), organizationId));
 
-      return cb.and(predicates.toArray(new Predicate[0]));
-    };
-  }
+            String status = request.status() == null ? "active" : request.status();
+            switch (status) {
+                case "active" -> predicates.add(cb.isNull(root.get("deletedAt")));
+                case "deleted" -> predicates.add(cb.isNotNull(root.get("deletedAt")));
+                case "all" -> {
+                }
+                default -> throw new IllegalArgumentException("Invalid status: " + status);
+            }
+
+            String search = request.search();
+            if (search != null && !search.isBlank()) {
+                String pattern = "%" + search.toLowerCase() + "%";
+                predicates.add(
+                        cb.or(
+                                cb.like(cb.lower(root.get("name")), pattern),
+                                cb.like(cb.lower(root.get("displayName")), pattern)));
+            }
+
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+    }
 }
