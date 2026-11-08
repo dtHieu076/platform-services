@@ -81,18 +81,20 @@ export class SplashScreenComponent implements OnDestroy {
   }
 
   private waitForAppReady(): void {
+    // 1. Chờ Router điều hướng xong (tức là chờ authGuard gọi API xong)
     const navDone$ = this.router.events.pipe(
       filter((e): e is NavigationEnd => e instanceof NavigationEnd),
       take(1),
-      timeout({ first: 5_000 }),
       catchError(() => of(null)),
     );
+
+    // 2. Chờ App ổn định (Angular render xong)
     const stable$ = this.appRef.isStable.pipe(
       filter((stable) => stable),
       take(1),
-      timeout({ first: 5_000 }),
       catchError(() => of(true)),
     );
+
     forkJoin([navDone$, stable$])
       .pipe(takeUntil(this.destroy$))
       .subscribe(() => {

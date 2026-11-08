@@ -7,51 +7,36 @@ import { ApiResponse } from '../../share/contracts/http';
 import { API_BASE_PATH } from '../http/api-base-path.token';
 import { SessionSnapshot } from './session-user.model';
 import { UserSessionService } from './user-session.service';
-import { timeout } from 'rxjs/operators';
-/**
- * Điều phối việc phục hồi và làm mới phiên xác thực.
- *
- * HttpBackend được sử dụng để request Refresh không đi qua
- * Auth Interceptor, tránh vòng lặp Refresh.
- */
 @Injectable({
-    providedIn: 'root'
+  providedIn: 'root',
 })
 export class AuthSessionCoordinatorService {
+  private readonly rawHttp: HttpClient;
+  private readonly basePath: string;
+  private refreshRequest$: Observable<SessionSnapshot> | null = null;
+  private restoreAttempted = false;
 
-    private readonly rawHttp: HttpClient;
-    private readonly basePath: string;
-    private refreshRequest$: Observable<SessionSnapshot> | null = null;
-    private restoreAttempted = false;
+  constructor(
+    backend: HttpBackend,
+    private readonly session: UserSessionService,
+    private readonly responseMapper: LoginResponseMapper,
+    @Optional() @Inject(API_BASE_PATH) basePath?: string | string[],
+  ) {
+    this.rawHttp = new HttpClient(backend);
+    this.basePath = Array.isArray(basePath) ? (basePath[0] ?? '') : (basePath ?? '');
+  }
 
-    constructor(
-        backend: HttpBackend,
-        private readonly session: UserSessionService,
-        private readonly responseMapper: LoginResponseMapper,
-        @Optional() @Inject(API_BASE_PATH) basePath?: string | string[]
-    ) {
-        this.rawHttp = new HttpClient(backend);
-        this.basePath = Array.isArray(basePath)
-            ? (basePath[0] ?? '')
-            : (basePath ?? '');
-    }
+  hasAttemptedRestore(): boolean {
+    return this.restoreAttempted;
+  }
 
-    hasAttemptedRestore(): boolean {
-        return this.restoreAttempted;
-    }
+  markRestoreCompleted(): void {
+    this.restoreAttempted = true;
+  }
 
-    markRestoreCompleted(): void {
-        this.restoreAttempted = true;
-    }
-
-    /**
-     * Gọi Backend để xoay Refresh Token và nhận Access Token mới.
-     *
-     * Nếu nhiều request gọi đồng thời, tất cả dùng chung một request đang chạy.
-     */
-refreshSession(): Observable<SessionSnapshot> {
+  refreshSession(): Observable<SessionSnapshot> {
     if (this.refreshRequest$) {
-        return this.refreshRequest$;
+      return this.refreshRequest$;
     }
 
     this.refreshRequest$ = this.rawHttp
@@ -67,7 +52,6 @@ refreshSession(): Observable<SessionSnapshot> {
         },
       )
       .pipe(
-        timeout(5000), // Treo quá 1s tự động hủy
         map((response) => {
           if (response.success !== true || !response.data) {
             throw new Error(response.error?.message ?? 'Phản hồi làm mới phiên không hợp lệ.');
@@ -93,31 +77,25 @@ refreshSession(): Observable<SessionSnapshot> {
       );
 
     return this.refreshRequest$;
-}
+  }
 
-    /**
-     * Phục hồi phiên khi ứng dụng khởi động hoặc Guard phát hiện
-     * không có Access Token trong memory.
-     */
-    restoreSession(): Observable<SessionSnapshot | null> {
-        const currentSnapshot = this.session.snapshot();
+  restoreSession(): Observable<SessionSnapshot | null> {
+    const currentSnapshot = this.session.snapshot();
 
-        if (currentSnapshot && this.session.isAccessTokenValid()) {
-            this.restoreAttempted = true;
-            return of(currentSnapshot);
-        }
-
-        if (this.restoreAttempted) {
-            return of(null);
-        }
-
-        return this.refreshSession().pipe(
-            catchError(() => of(null))
-        );
+    if (currentSnapshot && this.session.isAccessTokenValid()) {
+      this.restoreAttempted = true;
+      return of(currentSnapshot);
     }
 
-    private url(path: string): string {
-        const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-        return `${this.basePath}${normalizedPath}`;
+    if (this.restoreAttempted) {
+      return of(null);
     }
+
+    return this.refreshSession().pipe(catchError(() => of(null)));
+  }
+
+  private url(path: string): string {
+    const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+    return `${this.basePath}${normalizedPath}`;
+  }
 }
