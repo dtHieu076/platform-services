@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="vi" class="splashing">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>NEXURA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700&display=swap">
+<style>
+  /* =====================================================================
+     NEXURA · màn hình khởi động 10 giây → mở ra ứng dụng
+     Bố cục: splash toàn màn hình (mạng lưới nút + logo + thanh tiến trình),
+     sau đó tâm cam của logo "mở" ứng dụng bằng một vòng sáng lan ra.
+     Đổi thời gian ở hằng SPLASH_MS trong thẻ <script> cuối trang.
+     ===================================================================== */
+  :root {
+    --bg: #F4F6F9;
+    --bg-2: #FFFFFF;
+    --stroke: #1E293B;
+    --ink: #0F172A;
+    --accent: #F97316;
+    --line: rgba(15, 23, 42, .18);
+    --muted: #5B677A;
+    --glow: rgba(249, 115, 22, .20);
+    --glow-strong: rgba(249, 115, 22, .55);
+    --sheen: rgba(255, 255, 255, .9);
+    --font-ui: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #090E1A;
+      --bg-2: #111A2E;
+      --stroke: #CBD5E1;
+      --ink: #F8FAFC;
+      --accent: #FB923C;
+      --line: rgba(248, 250, 252, .20);
+      --muted: #94A3B8;
+      --glow: rgba(251, 146, 60, .28);
+      --glow-strong: rgba(251, 146, 60, .6);
+      --sheen: rgba(251, 146, 60, .95);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #090E1A;
+    --bg-2: #111A2E;
+    --stroke: #CBD5E1;
+    --ink: #F8FAFC;
+    --accent: #FB923C;
+    --line: rgba(248, 250, 252, .20);
+    --muted: #94A3B8;
+    --glow: rgba(251, 146, 60, .28);
+    --glow-strong: rgba(251, 146, 60, .6);
+    --sheen: rgba(251, 146, 60, .95);
+    color-scheme: dark;
+  }
+
+  html { min-height: 100%; }
+  html.splashing { height: 100%; overflow: hidden; }
+  body {
+    margin: 0;
+    min-height: 100%;
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-ui);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ------------------------------ SPLASH ------------------------------ */
+  #splash {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    padding-block: 0;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    background-color: var(--bg);
+    background-image: radial-gradient(120% 90% at 50% 46%, var(--bg-2), var(--bg) 68%);
+  }
+  #net { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+  .logo { position: relative; z-index: 1; width: min(100%, 880px); min-width: 0; }
+  .logo svg.logo-svg { display: block; width: 100%; height: auto; overflow: visible; position: relative; }
+
+  .mark-lines { stroke: var(--stroke); stroke-width: 3.1; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+  .dot { fill: var(--accent); transform-box: fill-box; transform-origin: center; }
+  .ring { fill: none; stroke: var(--accent); stroke-width: 1px; vector-effect: non-scaling-stroke; opacity: 0; transform-box: fill-box; transform-origin: center; }
+  .word { fill: var(--ink); }
+  .sheen { opacity: 0; }
+  .fl { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: .1 1.4; opacity: 0; }
+
+  .glow { position: absolute; left: 15%; top: 51%; width: 70%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; pointer-events: none; }
+  .glow::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(closest-side, var(--glow), transparent); }
+  .flare {
+    position: absolute; left: -60%; top: 51%; width: 150%; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent) 50%, transparent);
+    opacity: 0; pointer-events: none;
+  }
+
+  .loader {
+    --p: 0;
+    width: 52%;
+    margin: clamp(24px, 5.5vw, 48px) auto 0;
+  }
+  .track { position: relative; height: 1px; background: var(--line); }
+  .fill { position: absolute; inset: 0; background: var(--accent); transform-origin: left; transform: scaleX(var(--p)); }
+  .head {
+    position: absolute; top: 50%; left: calc(var(--p) * 100%);
+    width: 7px; height: 7px; translate: -50% -50%;
+    border-radius: 50%; background: var(--accent);
+    box-shadow: 0 0 14px 3px var(--glow-strong);
+  }
+  .meta {
+    display: flex; justify-content: space-between; gap: 16px;
+    margin-top: 14px;
+    font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .skip {
+    position: fixed; z-index: 2;
+    right: calc(16px + env(safe-area-inset-right, 0px));
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    padding: 8px 14px;
+    font: 600 12px/1 var(--font-ui); letter-spacing: .08em;
+    color: var(--muted); background: transparent;
+    border: 1px solid var(--line); border-radius: 999px; cursor: pointer;
+    transition: color .25s, border-color .25s;
+  }
+  .skip:hover { color: var(--ink); border-color: var(--accent); }
+  .skip:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  /* ----------------------- Chuỗi hiệu ứng của splash ----------------------- */
+  #splash .glow { animation: bloom 2.4s cubic-bezier(.2, .7, .2, 1) 1.3s both; }
+  #splash .glow::before { animation: breathe 6s ease-in-out 3.6s infinite alternate; }
+  #splash .flare { transform-origin: 50% 50%; animation: flare 1.9s cubic-bezier(.2, .7, .2, 1) 1.35s both; }
+  #splash .ln {
+    stroke-dasharray: 1;
+    animation: draw 1.05s cubic-bezier(.65, 0, .35, 1) both;
+    animation-delay: calc(.3s + var(--d) * 1s);
+  }
+  #splash .dot { animation: pop .9s cubic-bezier(.34, 1.56, .64, 1) 1.35s both; }
+  #splash .ring { animation: ripple 1.9s cubic-bezier(.2, .6, .3, 1) both; }
+  #splash .ring.r1 { animation-delay: 1.4s; }
+  #splash .ring.r2 { animation-delay: 1.65s; }
+  #splash .ring.r3 { animation: ripple 3.2s cubic-bezier(.2, .6, .3, 1) 3.6s infinite both; }
+  #splash .letter { animation: rise 1s cubic-bezier(.16, .84, .24, 1) both; animation-delay: calc(1.6s + var(--i) * .085s); }
+  #splash .sheen { animation: sweep 4.4s cubic-bezier(.45, 0, .2, 1) 2.9s infinite both; }
+  #splash .fl { animation: flow 2.6s linear infinite; animation-delay: calc(3.2s + var(--d) * 2s); }
+  #splash .loader { animation: fadein .9s ease 2.2s both; }
+  #splash .skip { animation: fadein .8s ease 3s both; }
+
+  @keyframes draw   { 0% { stroke-dashoffset: 1; opacity: 0; } 2% { opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 1; } }
+  @keyframes pop    { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes ripple { 0% { transform: scale(1); opacity: .75; } 100% { transform: scale(9); opacity: 0; } }
+  @keyframes rise   { from { transform: translateY(22px); opacity: 0; } 55% { opacity: 1; } to { transform: translateY(0); opacity: 1; } }
+  @keyframes sweep  { 0% { transform: translateX(0); opacity: 1; } 34% { transform: translateX(130px); opacity: 1; } 100% { transform: translateX(130px); opacity: 1; } }
+  @keyframes flow   { 0% { stroke-dashoffset: .1; opacity: 0; } 10% { opacity: 1; } 85% { opacity: 1; } 100% { stroke-dashoffset: -1; opacity: 0; } }
+  @keyframes flare  { 0% { transform: scaleX(0); opacity: 0; } 30% { opacity: .9; } 100% { transform: scaleX(1); opacity: 0; } }
+  @keyframes bloom  { from { opacity: 0; scale: .35; } to { opacity: 1; scale: 1; } }
+  @keyframes breathe{ from { opacity: .7; } to { opacity: 1; } }
+  @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+
+  /* Vòng sáng đi cùng lúc ứng dụng mở ra */
+  #iris {
+    position: fixed; z-index: 30;
+    left: 0; top: 0; width: 0; height: 0;
+    translate: -50% -50%;
+    box-sizing: border-box;
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+    box-shadow: 0 0 40px 6px var(--glow-strong), inset 0 0 40px var(--glow);
+    pointer-events: none;
+  }
+
+  /* ------------------------------- ỨNG DỤNG ------------------------------- */
+  #app {
+    position: relative;
+    z-index: 20;
+    min-height: 100svh;
+    background-color: var(--bg);
+    background-image: radial-gradient(120% 80% at 50% 0%, var(--bg-2), var(--bg) 70%);
+    clip-path: circle(0px at 50% 50%);
+  }
+  .bar {
+    position: sticky; top: 0; z-index: 1;
+    display: flex; align-items: center;
+    min-height: 56px;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .bar-logo { display: block; height: 22px; width: auto; aspect-ratio: 170 / 38; }
+  .app-main {
+    display: grid; justify-items: center; gap: 14px;
+    padding: 14vh max(16px, env(safe-area-inset-left, 0px)) 10vh;
+    text-align: center;
+  }
+  .eyebrow { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .22em; color: var(--accent); }
+  .app-main h1 { margin: 0; font-size: clamp(28px, 5vw, 46px); font-weight: 700; line-height: 1.1; letter-spacing: -.02em; text-wrap: balance; }
+  .app-main p.lead { margin: 0; max-width: 54ch; min-width: 0; color: var(--muted); font-size: 16px; line-height: 1.65; }
+  .app-main code { padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; font-size: .9em; color: var(--ink); }
+
+  @media (prefers-reduced-motion: reduce) {
+    #splash *, #splash *::before { animation: none !important; }
+    #splash .skip, #splash .loader { opacity: 1; }
+  }
+</style>
+<noscript><style>#splash, #iris { display: none !important; } #app { clip-path: none !important; } html.splashing { overflow: auto; height: auto; }</style></noscript>
+</head>
+<body>
+
+<!-- Định nghĩa dùng chung: chữ NEXURA và logo tĩnh cho thanh tiêu đề -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <path id="gN" d="M113.78 109.6H116.21V101.22C116.21 100.41 116.13 98.79 116.03 96.82C117.17 98.93 117.77 100.01 118.54 101.24L123.84 109.6H126.62V93.9H124.19V102.84C124.19 103.74 124.23 105.21 124.35 106.72C123.65 105.22 122.94 104.03 122.46 103.25L116.55 93.9H113.78Z"/>
+    <path id="gE" d="M132.73 109.6H142.67V107.53H135.13V102.7H142.08V100.64H135.13V95.97H142.61V93.9H132.73Z"/>
+    <path id="gX" d="M146.92 109.6H149.68L152.27 105.85C153.06 104.7 153.43 104.1 153.91 103.19C154.39 104.12 154.74 104.71 155.52 105.85L158.08 109.6H160.88L155.32 101.49L160.53 93.9H157.8L155.69 97C154.82 98.27 154.43 98.98 153.93 99.97C153.42 98.97 153.05 98.28 152.19 97L150.11 93.9H147.32L152.55 101.56Z"/>
+    <path id="gU" d="M171.91 109.84C175.66 109.84 178.15 107.5 178.15 104.21V93.9H175.74V104C175.74 106.12 174.27 107.66 171.91 107.66C169.54 107.66 168.05 106.12 168.05 104V93.9H165.65V104.21C165.65 107.5 168.13 109.84 171.91 109.84Z"/>
+    <path id="gR" d="M184.57 109.6H186.98V103.67H190.18C190.22 103.67 190.27 103.67 190.32 103.67L193.5 109.6H196.23L192.77 103.26C194.68 102.54 195.64 100.94 195.64 98.83C195.64 95.93 193.84 93.9 190.2 93.9H184.57ZM186.98 101.61V95.95H189.93C192.24 95.95 193.2 97.06 193.2 98.83C193.2 100.59 192.24 101.61 189.95 101.61Z"/>
+    <path id="gA" d="M200.59 109.6H203.19L204.59 105.46H210.77L212.21 109.6H214.81L209.12 93.9H206.17ZM205.28 103.46 206.15 100.86C206.54 99.66 207.03 98.03 207.64 95.79C208.26 98.01 208.73 99.61 209.15 100.86L210.06 103.46Z"/>
+    <g id="nx-static">
+      <g style="stroke:var(--stroke);stroke-width:3.1;stroke-linecap:round;stroke-linejoin:round;fill:none">
+        <path d="M59.2 89.6 H67 C71.75 89.6 71.85 97 77.55 101.5"/>
+        <path d="M95.9 89.6 H88.1 C83.35 89.6 83.25 97 77.55 101.5"/>
+        <path d="M59.2 113.25 H67 C71.75 113.25 71.85 106 77.55 101.5"/>
+        <path d="M95.9 113.25 H88.1 C83.35 113.25 83.25 106 77.55 101.5"/>
+        <path d="M59.2 101.5 H77.55"/>
+        <path d="M95.9 101.5 H77.55"/>
+      </g>
+      <circle cx="77.55" cy="101.5" r="4.95" style="fill:var(--accent)"/>
+      <g style="fill:var(--ink)"><use href="#gN"/><use href="#gE"/><use href="#gX"/><use href="#gU"/><use href="#gR"/><use href="#gA"/></g>
+    </g>
+  </defs>
+</svg>
+
+<!-- ============================== SPLASH ============================== -->
+<div id="splash" aria-label="Đang khởi động NEXURA">
+  <canvas id="net" aria-hidden="true"></canvas>
+
+  <div class="logo">
+    <div class="glow" aria-hidden="true"></div>
+    <div class="flare" aria-hidden="true"></div>
+
+    <svg class="logo-svg" id="logosvg" viewBox="52 82 170 38" role="img" aria-label="NEXURA" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <clipPath id="wm-mask"><rect x="106" y="91" width="114" height="21"/></clipPath>
+        <clipPath id="wm-shape"><use href="#gN"/><use href="#gE"/><use href="#gX"/><use href="#gU"/><use href="#gR"/><use href="#gA"/></clipPath>
+        <linearGradient id="sheenGrad" x1="0" y1="0" x2="1" y2="0" gradientTransform="rotate(20 .5 .5)">
+          <stop offset="0" style="stop-color: var(--sheen); stop-opacity: 0"/>
+          <stop offset=".5" style="stop-color: var(--sheen)"/>
+          <stop offset="1" style="stop-color: var(--sheen); stop-opacity: 0"/>
+        </linearGradient>
+      </defs>
+
+      <!-- Biểu tượng: sáu nét hội tụ về tâm -->
+      <g class="mark-lines">
+        <path class="ln" style="--d:.10" pathLength="1" d="M59.2 89.6 H67 C71.75 89.6 71.85 97 77.55 101.5"/>
+        <path class="ln" style="--d:.20" pathLength="1" d="M95.9 89.6 H88.1 C83.35 89.6 83.25 97 77.55 101.5"/>
+        <path class="ln" style="--d:.00" pathLength="1" d="M59.2 101.5 H77.55"/>
+        <path class="ln" style="--d:.05" pathLength="1" d="M95.9 101.5 H77.55"/>
+        <path class="ln" style="--d:.30" pathLength="1" d="M59.2 113.25 H67 C71.75 113.25 71.85 106 77.55 101.5"/>
+        <path class="ln" style="--d:.40" pathLength="1" d="M95.9 113.25 H88.1 C83.35 113.25 83.25 106 77.55 101.5"/>
+      </g>
+
+      <!-- Dữ liệu chảy dọc các nét về tâm, lặp liên tục sau khi logo hiện xong -->
+      <g>
+        <path class="fl" style="--d:.00" pathLength="1" d="M59.2 89.6 H67 C71.75 89.6 71.85 97 77.55 101.5"/>
+        <path class="fl" style="--d:.30" pathLength="1" d="M95.9 89.6 H88.1 C83.35 89.6 83.25 97 77.55 101.5"/>
+        <path class="fl" style="--d:.15" pathLength="1" d="M59.2 101.5 H77.55"/>
+        <path class="fl" style="--d:.45" pathLength="1" d="M95.9 101.5 H77.55"/>
+        <path class="fl" style="--d:.60" pathLength="1" d="M59.2 113.25 H67 C71.75 113.25 71.85 106 77.55 101.5"/>
+        <path class="fl" style="--d:.75" pathLength="1" d="M95.9 113.25 H88.1 C83.35 113.25 83.25 106 77.55 101.5"/>
+      </g>
+
+      <circle class="ring r1" cx="77.55" cy="101.5" r="4.95"/>
+      <circle class="ring r2" cx="77.55" cy="101.5" r="4.95"/>
+      <circle class="ring r3" cx="77.55" cy="101.5" r="4.95"/>
+      <circle class="dot" id="hubdot" cx="77.55" cy="101.5" r="4.95"/>
+
+      <!-- Chữ NEXURA: trồi lên từ dưới mặt nạ, rồi vệt sáng quét qua -->
+      <g clip-path="url(#wm-mask)">
+        <g class="word">
+          <use class="letter" style="--i:0" href="#gN"/>
+          <use class="letter" style="--i:1" href="#gE"/>
+          <use class="letter" style="--i:2" href="#gX"/>
+          <use class="letter" style="--i:3" href="#gU"/>
+          <use class="letter" style="--i:4" href="#gR"/>
+          <use class="letter" style="--i:5" href="#gA"/>
+        </g>
+      </g>
+      <g clip-path="url(#wm-shape)">
+        <rect class="sheen" x="100" y="90" width="22" height="24" fill="url(#sheenGrad)"/>
+      </g>
+    </svg>
+
+    <div class="loader" id="loader" role="progressbar" aria-label="Tiến trình khởi động" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="track"><div class="fill"></div><div class="head"></div></div>
+      <div class="meta"><span id="status">Khởi tạo hệ thống</span><span id="pct">0%</span></div>
+    </div>
+  </div>
+
+  <button class="skip" id="skip" type="button">Bỏ qua</button>
+</div>
+
+<div id="iris" hidden></div>
+
+<!-- ============================ ỨNG DỤNG ============================ -->
+<!-- Đặt ứng dụng thật của bạn vào #app (ví dụ thẻ <app-root> của Angular).
+     Ứng dụng nằm ẩn phía sau splash, nên thời gian tải có thể chạy song song với 10 giây này. -->
+<div id="app" inert aria-hidden="true">
+  <header class="bar">
+    <svg class="bar-logo" viewBox="52 82 170 38" role="img" aria-label="NEXURA"><use href="#nx-static"/></svg>
+  </header>
+  <main class="app-main">
+    <p class="eyebrow">NEXURA</p>
+    <h1>Ứng dụng đã sẵn sàng</h1>
+    <p class="lead">Đây là vị trí gắn ứng dụng của bạn. Thay nội dung trong <code>#app</code> bằng giao diện thật, hoặc đặt <code>&lt;app-root&gt;&lt;/app-root&gt;</code> của Angular vào đây.</p>
+  </main>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---- Cấu hình ---- */
+  var SPLASH_MS = 10000;   // thời gian chờ trước khi mở ứng dụng
+  var ALLOW_SKIP = true;   // false: ẩn nút "Bỏ qua", bắt buộc xem đủ thời gian
+
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var root = document.documentElement;
+  var splash = document.getElementById('splash');
+  var app = document.getElementById('app');
+  var iris = document.getElementById('iris');
+  var cvs = document.getElementById('net');
+  var dotEl = document.getElementById('hubdot');
+  var logoSvg = document.getElementById('logosvg');
+  var loader = document.getElementById('loader');
+  var pctEl = document.getElementById('pct');
+  var statEl = document.getElementById('status');
+  var skipBtn = document.getElementById('skip');
+  if (!splash || !app) { return; }
+
+  if (!ALLOW_SKIP && skipBtn) { skipBtn.remove(); skipBtn = null; }
+
+  /* ---- Màu lấy từ biến CSS để theo giao diện sáng/tối ---- */
+  function css(name) { return getComputedStyle(root).getPropertyValue(name).trim(); }
+  var colStroke = css('--stroke');
+  var colAccent = css('--accent');
+  try {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+      colStroke = css('--stroke');
+      colAccent = css('--accent');
+    });
+  } catch (e) { /* trình duyệt cũ: giữ màu ban đầu */ }
+
+  /* ---- Mạng lưới nút ---- */
+  var ctx = cvs.getContext('2d');
+  var W = 0, H = 0, dpr = 1, L = 120;
+  var nodes = [], hubNodes = [];
+
+  function hub() {
+    var r = dotEl.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+  function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+  function build() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cvs.width = Math.round(W * dpr);
+    cvs.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    var n = Math.max(36, Math.min(90, Math.round(W * H / 16000)));
+    L = Math.max(100, Math.min(150, W / 9));
+    nodes = [];
+    for (var i = 0; i < n; i++) {
+      nodes.push({
+        x: Math.random() * W, y: Math.random() * H,
+        vx: (Math.random() - 0.5) * 24, vy: (Math.random() - 0.5) * 24,
+        r: 0.8 + Math.random() * 1.4, ph: Math.random()
+      });
+    }
+    var h = hub();
+    var box = logoSvg.getBoundingClientRect();
+    var outside = nodes.filter(function (p) {
+      return !(p.x > box.left - 20 && p.x < box.right + 20 && p.y > box.top - 30 && p.y < box.bottom + 30);
+    }).sort(function (a, b) { return dist(a, h) - dist(b, h); });
+    var step = Math.max(1, Math.floor(outside.length / 24));
+    hubNodes = [];
+    for (var j = 0; j < outside.length && hubNodes.length < 24; j += step) { hubNodes.push(outside[j]); }
+  }
+
+  function draw(t, p, dt) {
+    ctx.clearRect(0, 0, W, H);
+    var fade = Math.min(1, t / 1400);
+    var i, j, a, b, dx, dy, d;
+
+    for (i = 0; i < nodes.length; i++) {
+      a = nodes[i];
+      a.x += a.vx * dt; a.y += a.vy * dt;
+      if (a.x < -10) { a.x = W + 10; } else if (a.x > W + 10) { a.x = -10; }
+      if (a.y < -10) { a.y = H + 10; } else if (a.y > H + 10) { a.y = -10; }
+    }
+
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = colStroke;
+    for (i = 0; i < nodes.length; i++) {
+      a = nodes[i];
+      for (j = i + 1; j < nodes.length; j++) {
+        b = nodes[j];
+        dx = a.x - b.x; dy = a.y - b.y;
+        if (Math.abs(dx) > L || Math.abs(dy) > L) { continue; }
+        d = Math.sqrt(dx * dx + dy * dy);
+        if (d < L) {
+          ctx.globalAlpha = (1 - d / L) * 0.22 * fade;
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        }
+      }
+    }
+    ctx.fillStyle = colStroke;
+    ctx.globalAlpha = 0.5 * fade;
+    for (i = 0; i < nodes.length; i++) {
+      a = nodes[i];
+      ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, 6.2832); ctx.fill();
+    }
+
+    /* Các nút lần lượt được nối về tâm logo theo tiến trình, kèm gói dữ liệu chạy về tâm */
+    var h = hub();
+    var live = p * hubNodes.length;
+    ctx.strokeStyle = colAccent;
+    ctx.fillStyle = colAccent;
+    for (i = 0; i < hubNodes.length; i++) {
+      var k = Math.min(1, live - i);
+      if (k <= 0) { break; }
+      a = hubNodes[i];
+      ctx.globalAlpha = 0.34 * k * fade;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(h.x, h.y); ctx.stroke();
+      if (!reduce) {
+        var u = ((t / 1800) + a.ph) % 1;
+        ctx.globalAlpha = 0.9 * k;
+        ctx.beginPath(); ctx.arc(a.x + (h.x - a.x) * u, a.y + (h.y - a.y) * u, 1.8, 0, 6.2832); ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /* ---- Tiến trình ---- */
+  var STEPS = [
+    [0.00, 'Khởi tạo hệ thống'],
+    [0.28, 'Kết nối các dịch vụ'],
+    [0.58, 'Nạp giao diện'],
+    [0.88, 'Hoàn tất'],
+    [1.00, 'Sẵn sàng']
+  ];
+  function progress(t) {
+    var s = (t - 2000) / (SPLASH_MS - 2700);
+    s = Math.max(0, Math.min(1, s));
+    return s < 0.5 ? 2 * s * s : 1 - Math.pow(-2 * s + 2, 2) / 2;
+  }
+  var lastPct = -1, lastStat = '';
+  function paintProgress(p) {
+    loader.style.setProperty('--p', p.toFixed(4));
+    var pct = Math.round(p * 100);
+    if (pct !== lastPct) {
+      lastPct = pct;
+      pctEl.textContent = pct + '%';
+      if (pct % 10 === 0) { loader.setAttribute('aria-valuenow', String(pct)); }
+    }
+    var s = STEPS[0][1];
+    for (var i = 0; i < STEPS.length; i++) { if (p >= STEPS[i][0]) { s = STEPS[i][1]; } }
+    if (s !== lastStat) { lastStat = s; statEl.textContent = s; }
+  }
+
+  /* ---- Vòng lặp ---- */
+  var start = performance.now();
+  var last = start;
+  var raf = 0;
+  var revealing = false;
+  var finished = false;
+
+  function frame(now) {
+    if (finished) { return; }
+    var t = now - start;
+    var dt = reduce ? 0 : Math.min(50, now - last) / 1000;
+    last = now;
+    var p = revealing ? 1 : progress(t);
+    paintProgress(p);
+    draw(t, p, dt);
+    if (!revealing && t >= SPLASH_MS) { reveal(); }
+    raf = requestAnimationFrame(frame);
+  }
+
+  /* ---- Mở ứng dụng từ tâm logo ---- */
+  function finish(anim) {
+    if (finished) { return; }
+    finished = true;
+    cancelAnimationFrame(raf);
+    app.style.clipPath = 'none';
+    if (anim) { anim.cancel(); }
+    app.removeAttribute('inert');
+    app.removeAttribute('aria-hidden');
+    splash.remove();
+    iris.remove();
+    root.classList.remove('splashing');
+  }
+
+  function reveal() {
+    if (revealing) { return; }
+    revealing = true;
+    paintProgress(1);
+    app.removeAttribute('inert');
+    app.removeAttribute('aria-hidden');
+
+    if (reduce || !app.animate) {
+      app.style.clipPath = 'none';
+      var f = app.animate ? app.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400 }) : null;
+      if (f) { f.onfinish = function () { finish(null); }; } else { finish(null); }
+      return;
+    }
+
+    var h = hub();
+    var R = Math.hypot(Math.max(h.x, W - h.x), Math.max(h.y, H - h.y)) + 6;
+    var dur = 1400;
+    var ease = 'cubic-bezier(.7, 0, .2, 1)';
+    var at = ' at ' + h.x + 'px ' + h.y + 'px)';
+
+    var a = app.animate(
+      [{ clipPath: 'circle(0px' + at }, { clipPath: 'circle(' + R + 'px' + at }],
+      { duration: dur, easing: ease, fill: 'forwards' }
+    );
+    iris.style.left = h.x + 'px';
+    iris.style.top = h.y + 'px';
+    iris.hidden = false;
+    iris.animate(
+      [
+        { width: '0px', height: '0px', opacity: 1 },
+        { width: (2 * R * 0.8) + 'px', height: (2 * R * 0.8) + 'px', opacity: 0.85, offset: 0.8 },
+        { width: (2 * R) + 'px', height: (2 * R) + 'px', opacity: 0 }
+      ],
+      { duration: dur, easing: ease, fill: 'forwards' }
+    );
+    a.onfinish = function () { finish(a); };
+  }
+
+  if (skipBtn) { skipBtn.addEventListener('click', reveal); }
+
+  var rt = 0;
+  window.addEventListener('resize', function () {
+    clearTimeout(rt);
+    rt = setTimeout(function () { if (!finished) { build(); } }, 150);
+  });
+
+  /* Script nằm cuối trang nên bố cục đã sẵn sàng: bắt đầu ngay để khớp nhịp với hiệu ứng CSS */
+  build();
+  paintProgress(0);
+  raf = requestAnimationFrame(function (now) { start = now; last = now; frame(now); });
+})();
+</script>
+</body>
+</html>

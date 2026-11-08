@@ -1,15 +1,55 @@
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>WorkflowPlatformUi</title>
-  <base href="/">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" type="image/x-icon" href="icon.svg">
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lora:wght@400;500;600&display=swap&subset=vietnamese" rel="stylesheet">
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
-</head>
-<body>
-  <app-root></app-root>
-</body>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>NEXURA Workspace</title>
+    <base href="/" />
+    <link rel="icon" type="image/x-icon" href="icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Playfair+Display:wght@400;500;600&display=swap" />
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+    <style>
+      /* Chỉ giữ vài rule tối thiểu để chống flash trắng trước khi Angular render splash. */
+      :root {
+        --bg: #f4f6f9;
+        color-scheme: light;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #090e1a;
+          color-scheme: dark;
+        }
+      }
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background: var(--bg);
+      }
+      html.splashing {
+        overflow: hidden;
+        height: 100%;
+      }
+      body {
+        -webkit-font-smoothing: antialiased;
+      }
+    </style>
+    <noscript>
+      <style>
+        html.splashing {
+          overflow: auto !important;
+          height: auto !important;
+        }
+      </style>
+    </noscript>
+  </head>
+  <body>
+    <app-root></app-root>
+  </body>
 </html>

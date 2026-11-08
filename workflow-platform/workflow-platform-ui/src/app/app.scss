@@ -4,7 +4,13 @@
   --app-height: 100vh;
 }
 @supports (height: 100dvh) {
-  :host { --app-height: 100dvh; }
+  :host {
+    --app-height: 100dvh;
+  }
+}
+
+.app-root {
+  display: contents;
 }
 
 .layout-container {

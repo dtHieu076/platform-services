@@ -51,7 +51,7 @@ Khi thêm feature / refactor UI, AI **MUST**:
 | `box-shadow: 0 4px 12px...` đậm đà                   | Dùng `border: 1px solid #dce2e9` thay cho shadow. Hoặc shadow siêu nhẹ `0 1px 2px rgba(21,36,59,0.04)` |
 | `border-radius: 50%` cho avatar chữ cái                | `border-radius: 7px` (Rounded square)                                                                        |
 | `transform: scale()` hoặc `translateY` khi hover card | Chỉ đổi `border-color` hoặc `background`                                                               |
-| Font `Inter` hoặc `Roboto`                            | Dùng `Be Vietnam Pro` (Sans) và `Playfair Display` / `Lora` (Serif)                                    |
+| Font `Inter` hoặc `Roboto`                            | ``Dùng `Be Vietnam Pro` (Sans) và `Playfair Display` (Serif)``                                               |
 | Dùng font Mono cho mọi con số/ID                        | Dùng `Be Vietnam Pro` với `font-variant-numeric: tabular-nums`                                           |
 | Status pill có nền màu mè (bg xanh lá, bg đỏ)       | **Không nền**. Chỉ có chấm màu (dot) + text màu tương ứng                                      |
 | Card có viền và nền sặc sỡ                           | Card nền trắng, viền `#dce2e9`, chữ Navy `#15243b`                                                     |
@@ -94,7 +94,7 @@ Khi thêm feature / refactor UI, AI **MUST**:
      FONTS
      ============================================================ */
   --font-sans:    'Be Vietnam Pro', sans-serif;
-  --font-display: 'Playfair Display', 'Lora', Georgia, serif;
+  --font-display: 'Playfair Display', Georgia, serif;
 
   /* ============================================================
      TYPE SCALE
@@ -174,12 +174,18 @@ button, input, select, textarea { font-family: inherit; }
 
 ### 4.2 Lưu ý về Tiếng Việt
 
-Nếu sử dụng font Serif cho tiêu đề, **bắt buộc** load subset `vietnamese` trong `index.html`:
+```
+Nếu sử dụng font Serif (`Playfair Display`) cho tiêu đề, **bắt buộc** load subset `vietnamese` trong `index.html`
+```
 
 ```html
-<!-- Dùng Lora để tránh lỗi vỡ dấu tiếng Việt của Playfair Display -->
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lora:wght@400;500;600&display=swap&subset=vietnamese" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Playfair+Display:wght@400;500;600&display=swap&subset=vietnamese" rel="stylesheet">
 ```
+
+**Bắt buộc** thêm 2 thuộc tính sau vào CSS của tiêu đề để chống lỗi xô lệch dấu tiếng Việt:
+
+text-rendering: optimizeSpeed;
+letter-spacing: -0.02em; /* Kéo dấu thanh lại gần chữ */
 
 ---
 
@@ -228,6 +234,7 @@ Nếu sử dụng font Serif cho tiêu đề, **bắt buộc** load subset `viet
 3. **Text (`#15243b` / `#637083`)**: Đen Navy cho tiêu đề, Xám cho text phụ.
 4. **Semantic (`#047857`, `#b91c1c`)**: **Chỉ dùng cho Status dot & Alert/Error banner.**
 5. **Status Pattern:**
+
    - **KHÔNG DÙNG NỀN MÀU CHO PILL.**
    - Cấu trúc: `<span class="dot"></span> Text`
 
@@ -504,4 +511,4 @@ Wrapper:
 
 ## 16. Tóm tắt 1 dòng cho AI nhớ
 
-> **Nexura: Be Vietnam Pro + Playfair Display (Lora). Primary Navy `#14284b`. Accent Cam `#f97316`. Nền `#f3f5f8`, Card phẳng `#ffffff` viền `#dce2e9`. Phẳng hoàn toàn, KHÔNG shadow đậm, KHÔNG gradient. Radius: Card 16px, Button/Input 7px. Focus ring viền Cam `#b6430e`. Status không nền, chỉ dot + text. TUYỆT ĐỐI KHÔNG EMOJI.**
+> ``Nexura: Be Vietnam Pro + Playfair Display. Primary Navy `#14284b`. Accent Cam `#f97316`. Nền `#f3f5f8`, Card phẳng `#ffffff` viền `#dce2e9`. Phẳng hoàn toàn, KHÔNG shadow đậm, KHÔNG gradient. Radius: Card 16px, Button/Input 7px. Focus ring viền Cam `#b6430e`. Status không nền, chỉ dot + text. TUYỆT ĐỐI KHÔNG EMOJI.``

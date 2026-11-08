@@ -1,4 +1,5 @@
-@if (isLoggedIn() && !isAuthRoute()) {
+<div class="app-root" [attr.inert]="showSplash() ? '' : null" [attr.aria-hidden]="showSplash() ? 'true' : null">
+  @if (isLoggedIn() && !isAuthRoute()) {
   <div class="layout-container">
     <app-sidebar
       [title]="title()"
@@ -13,6 +14,11 @@
       </div>
     </main>
   </div>
-} @else {
+  } @else {
   <router-outlet></router-outlet>
+  }
+</div>
+
+@if (showSplash()) {
+<app-splash-screen (complete)="onSplashFinished()" />
 }

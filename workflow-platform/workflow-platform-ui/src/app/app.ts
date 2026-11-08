@@ -7,27 +7,17 @@ import { filter } from 'rxjs';
 import { SidebarComponent } from './share/components/sidebar/sidebar.component';
 import { TopbarComponent } from './share/components/topbar/topbar.component';
 import { TabHistoryComponent } from './share/components/tab-history/components/tab-history.component';
+import { SplashScreenComponent } from './share/components/splash-screen/splash-screen.component';
+import { UserSessionService } from './core/auth/user-session.service';
 import { selectIsLoggedIn } from './features/audit/auth/store/auth.reducer';
 import { WorkerStatusStore } from './features/service/worker-status.store';
 
-const AUTH_ROUTE_PREFIXES = [
-  '/login',
-  '/register',
-  '/verify-email',
-  '/accept-invitation',
-  '/change-password',
-];
+const AUTH_ROUTE_PREFIXES = ['/login', '/register', '/verify-email', '/accept-invitation', '/change-password'];
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [
-    RouterOutlet,
-    SidebarComponent,
-    TopbarComponent,
-    CommonModule,
-    TabHistoryComponent,
-  ],
+  imports: [RouterOutlet, SidebarComponent, TopbarComponent, CommonModule, TabHistoryComponent, SplashScreenComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
@@ -42,31 +32,35 @@ export class App {
   protected readonly sidebarCollapsed = signal(false);
   protected readonly sidebarMobileOpen = signal(false);
   protected readonly isLoggedIn = this.store.selectSignal(selectIsLoggedIn);
+  protected readonly isAuthRoute = signal<boolean>(AUTH_ROUTE_PREFIXES.some((p) => this.router.url.startsWith(p)));
 
-  protected readonly isAuthRoute = signal<boolean>(
-    AUTH_ROUTE_PREFIXES.some((p) => this.router.url.startsWith(p)),
-  );
+  protected readonly showSplash = signal(!UserSessionService.hasPersistedAuth());
 
   constructor() {
-    this.router.events
-      .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
-      .subscribe((e) => {
-        const url = e.urlAfterRedirects;
-        this.isAuthRoute.set(
-          AUTH_ROUTE_PREFIXES.some((p) => url.startsWith(p)),
-        );
-      });
+    if (this.showSplash()) {
+      document.documentElement.classList.add('splashing');
+    }
+
+    this.router.events.pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd)).subscribe((e) => {
+      const url = e.urlAfterRedirects;
+      this.isAuthRoute.set(AUTH_ROUTE_PREFIXES.some((p) => url.startsWith(p)));
+    });
   }
 
-  onSidebarCollapseChange(collapsed: boolean): void {
+  protected onSplashFinished(): void {
+    this.showSplash.set(false);
+    document.documentElement.classList.remove('splashing');
+  }
+
+  protected onSidebarCollapseChange(collapsed: boolean): void {
     this.sidebarCollapsed.set(collapsed);
   }
 
-  onSidebarMobileOpenChange(open: boolean): void {
+  protected onSidebarMobileOpenChange(open: boolean): void {
     this.sidebarMobileOpen.set(open);
   }
 
-  onTopbarMenuToggle(): void {
+  protected onTopbarMenuToggle(): void {
     this.sidebar?.toggleMobileOpen();
   }
 }

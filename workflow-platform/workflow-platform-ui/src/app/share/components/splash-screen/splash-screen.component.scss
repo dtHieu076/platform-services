@@ -1,0 +1,388 @@
+:host {
+  --bg: #f4f6f9;
+  --bg-2: #ffffff;
+  --stroke: #1e293b;
+  --ink: #0f172a;
+  --accent: #f97316;
+  --line: rgba(15, 23, 42, 0.18);
+  --muted: #5b677a;
+  --glow: rgba(249, 115, 22, 0.2);
+  --glow-strong: rgba(249, 115, 22, 0.55);
+  --sheen: rgba(255, 255, 255, 0.9);
+  --font-ui: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: auto;
+  font-family: var(--font-ui);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :host {
+    --bg: #090e1a;
+    --bg-2: #111a2e;
+    --stroke: #cbd5e1;
+    --ink: #f8fafc;
+    --accent: #fb923c;
+    --line: rgba(248, 250, 252, 0.2);
+    --muted: #94a3b8;
+    --glow: rgba(251, 146, 60, 0.28);
+    --glow-strong: rgba(251, 146, 60, 0.6);
+    --sheen: rgba(251, 146, 60, 0.95);
+    color-scheme: dark;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.splash-container {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+.splash-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-color: var(--bg);
+  background-image: radial-gradient(120% 90% at 50% 46%, var(--bg-2), var(--bg) 68%);
+  pointer-events: none;
+}
+
+.splash-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.splash-iris {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  translate: -50% -50%;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  box-shadow:
+    0 0 40px 6px var(--glow-strong),
+    inset 0 0 40px var(--glow);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.logo {
+  position: relative;
+  z-index: 2;
+  width: min(100%, 880px);
+  min-width: 0;
+}
+
+/* Wrapper chỉ bọc SVG — không chứa loader/glow, để transform morph chính xác 100% */
+.logo-svg-wrap {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  will-change: transform;
+}
+
+.logo-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  position: relative;
+}
+
+.mark-lines {
+  stroke: var(--stroke);
+  stroke-width: 3.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.dot {
+  fill: var(--accent);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.ring {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.word {
+  fill: var(--ink);
+}
+.sheen {
+  opacity: 0;
+}
+.fl {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 0.1 1.4;
+  opacity: 0;
+}
+
+.glow {
+  position: absolute;
+  left: 15%;
+  top: 51%;
+  width: 70%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.glow::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--glow), transparent);
+}
+.flare {
+  position: absolute;
+  left: -60%;
+  top: 51%;
+  width: 150%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent) 50%, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.loader {
+  --p: 0;
+  width: 52%;
+  margin: clamp(24px, 5.5vw, 48px) auto 0;
+}
+.track {
+  position: relative;
+  height: 1px;
+  background: var(--line);
+}
+.fill {
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  transform-origin: left;
+  transform: scaleX(var(--p));
+}
+.head {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--p) * 100%);
+  width: 7px;
+  height: 7px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 14px 3px var(--glow-strong);
+}
+.meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 14px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.glow {
+  animation: bloom 2.4s cubic-bezier(0.2, 0.7, 0.2, 1) 1.3s both;
+}
+.glow::before {
+  animation: breathe 6s ease-in-out 3.6s infinite alternate;
+}
+.flare {
+  transform-origin: 50% 50%;
+  animation: flare 1.9s cubic-bezier(0.2, 0.7, 0.2, 1) 1.35s both;
+}
+.ln {
+  stroke-dasharray: 1;
+  animation: draw 1.05s cubic-bezier(0.65, 0, 0.35, 1) both;
+  animation-delay: calc(0.3s + var(--d) * 1s);
+}
+.dot {
+  animation: pop 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) 1.35s both;
+}
+.ring {
+  animation: ripple 1.9s cubic-bezier(0.2, 0.6, 0.3, 1) both;
+}
+.ring.r1 {
+  animation-delay: 1.4s;
+}
+.ring.r2 {
+  animation-delay: 1.65s;
+}
+.ring.r3 {
+  animation: ripple 3.2s cubic-bezier(0.2, 0.6, 0.3, 1) 3.6s infinite both;
+}
+.letter {
+  animation: rise 1s cubic-bezier(0.16, 0.84, 0.24, 1) both;
+  animation-delay: calc(1.6s + var(--i) * 0.085s);
+}
+.sheen {
+  animation: sweep 4.4s cubic-bezier(0.45, 0, 0.2, 1) 2.9s infinite both;
+}
+.fl {
+  animation: flow 2.6s linear infinite;
+  animation-delay: calc(3.2s + var(--d) * 2s);
+}
+.loader {
+  animation: fadein 0.9s ease 2.2s both;
+}
+
+@keyframes draw {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  2% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+@keyframes pop {
+  from {
+    transform: scale(0);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes ripple {
+  0% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(9);
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(22px);
+    opacity: 0;
+  }
+  55% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@keyframes sweep {
+  0% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  34% {
+    transform: translateX(130px);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(130px);
+    opacity: 1;
+  }
+}
+@keyframes flow {
+  0% {
+    stroke-dashoffset: 0.1;
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -1;
+    opacity: 0;
+  }
+}
+@keyframes flare {
+  0% {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+@keyframes bloom {
+  from {
+    opacity: 0;
+    scale: 0.35;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes breathe {
+  from {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes fadein {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glow,
+  .glow::before,
+  .flare,
+  .ln,
+  .dot,
+  .ring,
+  .letter,
+  .sheen,
+  .fl,
+  .loader {
+    animation: none !important;
+  }
+}
