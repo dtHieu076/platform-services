@@ -20,14 +20,18 @@ export const authGuard: CanActivateFn = (_route, state) => {
   const navigation = inject(AuthNavigationService);
   const store = inject(Store);
 
-  // return true;
   if (session.isAccessTokenValid() && session.readCurrentUser()) {
     return true;
   }
 
+  const alreadyAttempted = coordinator.hasAttemptedRestore();
+
   return coordinator.restoreSession().pipe(
     map((snapshot) => {
       if (!snapshot) {
+        if (!alreadyAttempted) {
+          store.dispatch(AuthActions.restoreSessionFailure({ error: null }));
+        }
         return navigation.createLoginUrl(state.url);
       }
 

@@ -1,12 +1,13 @@
 import { HttpBackend, HttpClient } from '@angular/common/http';
 import { Inject, Injectable, Optional } from '@angular/core';
-import { Observable, catchError, finalize, map, of, shareReplay, tap, throwError } from 'rxjs';
+import { Observable, catchError, finalize, map, of, shareReplay, tap, throwError, timeout } from 'rxjs';
 import { AuthenticationSessionResponse } from '../../features/audit/auth/models/authenticationSessionResponse';
 import { LoginResponseMapper } from '../../features/audit/auth/mappers/login-response.mapper';
 import { ApiResponse } from '../../share/contracts/http';
 import { API_BASE_PATH } from '../http/api-base-path.token';
 import { SessionSnapshot } from './session-user.model';
 import { UserSessionService } from './user-session.service';
+
 @Injectable({
   providedIn: 'root',
 })
@@ -52,6 +53,7 @@ export class AuthSessionCoordinatorService {
         },
       )
       .pipe(
+        timeout(5000),
         map((response) => {
           if (response.success !== true || !response.data) {
             throw new Error(response.error?.message ?? 'Phản hồi làm mới phiên không hợp lệ.');

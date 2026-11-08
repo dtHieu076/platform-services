@@ -1,19 +1,15 @@
-import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideHttpClient, withInterceptors, withInterceptorsFromDi } from '@angular/common/http';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { provideEffects } from '@ngrx/effects';
-import { provideState, provideStore, Store } from '@ngrx/store';
+import { provideState, provideStore } from '@ngrx/store';
 import { provideTranslateHttpLoader } from '@ngx-translate/http-loader';
 import { provideTranslateService } from '@ngx-translate/core';
-import { firstValueFrom, tap } from 'rxjs';
-
 import { routes } from './app.routes';
 import { authInterceptor } from './core/auth/auth.interceptor';
-import { AuthSessionCoordinatorService } from './core/auth/auth-session-coordinator.service';
 import { API_BASE_PATH } from './core/http/api-base-path.token';
 import { correlationIdInterceptor } from './core/interceptors/correlation-id.interceptor';
-import { AuthActions } from './features/audit/auth/store/auth.action';
 import { AuthEffects } from './features/audit/auth/store/auth.effect';
 import { authReducer } from './features/audit/auth/store/auth.reducer';
 import { DEFAULT_APP_ICONS } from './share/icon/icons.config';
@@ -22,40 +18,8 @@ import { DEFAULT_FEATURE_FLAGS, FEATURE_FLAGS } from './core/feature-flags/featu
 import { tabHistoryFeatureKey, tabHistoryReducer } from './share/components/tab-history/store/tab-history.reducer';
 import { TabHistoryEffects } from './share/components/tab-history/store/tab-history.effect';
 
-/**
- * Cấu hình ứng dụng Angular (ApplicationConfig).
- * Sử dụng async initializer để khôi phục phiên làm việc trước khi ứng dụng render.
- */
 export const appConfig: ApplicationConfig = {
   providers: [
-    provideAppInitializer(() => {
-      const coordinator = inject(AuthSessionCoordinatorService);
-      const store = inject(Store);
-
-      return firstValueFrom(
-        coordinator.restoreSession().pipe(
-          tap((snapshot) => {
-            if (snapshot) {
-              store.dispatch(
-                AuthActions.restoreSessionSuccess({
-                  currentUser: snapshot.currentUser,
-                  accessTokenExpiresAt: snapshot.accessTokenExpiresAt,
-                  availableOrganizations: snapshot.availableOrganizations,
-                }),
-              );
-              return;
-            }
-
-            store.dispatch(
-              AuthActions.restoreSessionFailure({
-                error: null,
-              }),
-            );
-          }),
-        ),
-      );
-    }),
-
     provideBrowserGlobalErrorListeners(),
     provideAnimations(),
     provideRouter(routes),

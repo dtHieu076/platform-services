@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnDestroy, afterNextRender, inject, output, viewChild } from '@angular/core';
+import { Component, ElementRef, NgZone, OnDestroy, afterNextRender, inject, output, viewChild } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { ApplicationRef } from '@angular/core';
 import { Subject, catchError, filter, forkJoin, of, take, takeUntil, timeout } from 'rxjs';
@@ -25,9 +25,7 @@ export class SplashScreenComponent implements OnDestroy {
   private readonly containerRef = viewChild.required<ElementRef<HTMLDivElement>>('container');
   private readonly backdropRef = viewChild.required<ElementRef<HTMLDivElement>>('backdrop');
   private readonly irisRef = viewChild.required<ElementRef<HTMLDivElement>>('iris');
-
-  private readonly router = inject(Router);
-  private readonly appRef = inject(ApplicationRef);
+  private readonly ngZone = inject(NgZone);
   private readonly splashService = inject(SplashService);
 
   private readonly startTime = performance.now();
@@ -63,14 +61,10 @@ export class SplashScreenComponent implements OnDestroy {
     this.destroy$.complete();
   }
 
-  // ============================================================
-  // Bootstrap
-  // ============================================================
   private bootstrap(): void {
     this.readColors();
     this.initCanvas();
     window.addEventListener('resize', this.handleResize);
-    this.waitForAppReady();
     this.startAnimationLoop();
   }
 
@@ -80,40 +74,23 @@ export class SplashScreenComponent implements OnDestroy {
     this.colorAccent = rootStyle.getPropertyValue('--accent').trim() || '#f97316';
   }
 
-  private waitForAppReady(): void {
-    // 1. Chờ Router điều hướng xong (tức là chờ authGuard gọi API xong)
-    const navDone$ = this.router.events.pipe(
-      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
-      take(1),
-      catchError(() => of(null)),
-    );
-
-    // 2. Chờ App ổn định (Angular render xong)
-    const stable$ = this.appRef.isStable.pipe(
-      filter((stable) => stable),
-      take(1),
-      catchError(() => of(true)),
-    );
-
-    forkJoin([navDone$, stable$])
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(() => {
-        if (this.appReadyAt === null) this.appReadyAt = performance.now();
-      });
-  }
-
-  // ============================================================
-  // Animation loop
-  // ============================================================
   private startAnimationLoop(): void {
-    const loop = (now: number) => {
-      if (this.finished) return;
-      this.updateProgress(now);
-      this.draw(now - this.startTime);
-      if (!this.revealing && this.shouldReveal(now)) this.reveal();
+    this.ngZone.runOutsideAngular(() => {
+      const loop = (now: number) => {
+        if (this.finished) return;
+
+        // Ghi nhận thời điểm app sẵn sàng (chỉ 1 lần)
+        if (this.appReadyAt === null && this.splashService.appReady()) {
+          this.appReadyAt = now;
+        }
+
+        this.updateProgress(now);
+        this.draw(now - this.startTime);
+        if (!this.revealing && this.shouldReveal(now)) this.reveal();
+        this.rafId = requestAnimationFrame(loop);
+      };
       this.rafId = requestAnimationFrame(loop);
-    };
-    this.rafId = requestAnimationFrame(loop);
+    });
   }
 
   private shouldReveal(now: number): boolean {
@@ -419,7 +396,7 @@ export class SplashScreenComponent implements OnDestroy {
     this.finished = true;
     cancelAnimationFrame(this.rafId);
     document.documentElement.classList.remove('splashing');
-    this.complete.emit();
+    this.ngZone.run(() => this.complete.emit());
   }
 
   private readonly handleResize = (): void => {
