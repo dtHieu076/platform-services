@@ -34,12 +34,11 @@ export class App {
   protected readonly isLoggedIn = this.store.selectSignal(selectIsLoggedIn);
   protected readonly isAuthRoute = signal<boolean>(AUTH_ROUTE_PREFIXES.some((p) => this.router.url.startsWith(p)));
 
-  protected readonly showSplash = signal(!UserSessionService.hasPersistedAuth());
+  protected readonly showSplash = signal(true);
 
   constructor() {
-    if (this.showSplash()) {
-      document.documentElement.classList.add('splashing');
-    }
+    // Luôn thêm class splashing khi mới khởi động để khóa scroll
+    document.documentElement.classList.add('splashing');
 
     this.router.events.pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd)).subscribe((e) => {
       const url = e.urlAfterRedirects;
