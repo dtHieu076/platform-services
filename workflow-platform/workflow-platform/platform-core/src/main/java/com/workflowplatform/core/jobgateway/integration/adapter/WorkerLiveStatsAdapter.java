@@ -1,6 +1,6 @@
 package com.workflowplatform.core.jobgateway.integration.adapter;
 
-import com.workflowplatform.core.integration.integration.WorkerLiveStatsPort;
+import com.workflowplatform.core.integration.integration.port.WorkerLiveStatsPort;
 import com.workflowplatform.core.jobgateway.session.WorkerSession;
 import com.workflowplatform.core.jobgateway.session.WorkerSessionRegistry;
 import com.workflowplatform.core.worker.entity.Worker;

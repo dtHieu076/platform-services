@@ -1,6 +1,6 @@
 package com.workflowplatform.core.topic.integration.adapter;
 
-import com.workflowplatform.core.integration.integration.IntegrationTopicCatalogPort;
+import com.workflowplatform.core.integration.integration.port.IntegrationTopicCatalogPort;
 import com.workflowplatform.core.topic.repository.TopicRepository;
 import java.util.Optional;
 import java.util.UUID;

@@ -1,6 +1,6 @@
 package com.workflowplatform.core.jobgateway.session;
 
-import com.workflowplatform.core.integration.dto.response.AuthenticatedServiceResponse;
+import com.workflowplatform.core.integration.dto.ServiceContracts.AuthenticatedServiceResponse;
 import com.workflowplatform.core.jobgateway.domain.valueobject.JobKey;
 import com.workflowplatform.core.jobgateway.domain.valueobject.RetryBackoff;
 import com.workflowplatform.core.jobgateway.integration.JobCommandPort;

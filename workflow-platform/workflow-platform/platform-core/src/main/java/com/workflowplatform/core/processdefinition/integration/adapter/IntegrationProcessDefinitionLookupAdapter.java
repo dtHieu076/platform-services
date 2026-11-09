@@ -1,6 +1,6 @@
 package com.workflowplatform.core.processdefinition.integration.adapter;
 
-import com.workflowplatform.core.integration.integration.ProcessDefinitionLookupPort;
+import com.workflowplatform.core.integration.integration.port.ProcessDefinitionLookupPort;
 import com.workflowplatform.core.processdefinition.entity.ProcessDefinitionEntity;
 import com.workflowplatform.core.processdefinition.repository.ProcessDefinitionRepository;
 import java.util.Collection;

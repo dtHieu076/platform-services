@@ -1,9 +1,9 @@
 package com.workflowplatform.core.selfhealing.pipeline.agent.tool;
 
-import com.workflowplatform.core.incident.dto.request.ResolveIncidentRequest;
-import com.workflowplatform.core.incident.dto.request.RetryIncidentRequest;
+import com.workflowplatform.core.incident.dto.IncidentContracts.ResolveIncidentRequest;
+import com.workflowplatform.core.incident.dto.IncidentContracts.RetryIncidentRequest;
 import com.workflowplatform.core.incident.repository.IncidentRepository;
-import com.workflowplatform.core.incident.service.IncidentCommandService;
+import com.workflowplatform.core.incident.service.IncidentService;
 import com.workflowplatform.core.processinstance.dto.request.*;
 import com.workflowplatform.core.processinstance.service.ProcessInstanceCommandService;
 import com.workflowplatform.core.selfhealing.domain.enums.RemediationActionType;
@@ -24,18 +24,18 @@ import org.springframework.web.client.RestTemplate;
 public class WriteTools {
 
     private final IncidentRepository incidents;
-    private final IncidentCommandService incidentCommands;
+    private final IncidentService incidentService;
     private final ProcessInstanceCommandService instanceCommands;
     private final SelfHealingEnvironmentConfigService envConfig;
     private final RestTemplate restTemplate;
 
     public WriteTools(IncidentRepository incidents,
-            IncidentCommandService incidentCommands,
-            ProcessInstanceCommandService instanceCommands,
+            IncidentService incidentService,
+                    ProcessInstanceCommandService instanceCommands,
             SelfHealingEnvironmentConfigService envConfig,
             RestTemplateBuilder restTemplateBuilder) {
         this.incidents = incidents;
-        this.incidentCommands = incidentCommands;
+        this.incidentService = incidentService;
         this.instanceCommands = instanceCommands;
         this.envConfig = envConfig;
         this.restTemplate = restTemplateBuilder
@@ -50,15 +50,17 @@ public class WriteTools {
         return new AgentTool.SimpleTool(
                 AgentTool.ToolSpec.of(
                         "retry_incident",
-                        "Retry các incident đang open của instance trong scope. Dùng cho lỗi tạm thời "
-                                + "(3rd party down, timeout). Nếu instanceId có → retry 1 instance, không → toàn scope.",
-                        ToolKind.WRITE, RiskTier.LOW,
+                        "Retry open incidents (transient errors: 3rd party down, timeout). With instanceId retries one instance, otherwise the whole scope.",
+                                ToolKind.WRITE, RiskTier.LOW,
                         Set.of("environmentId", "actorId"), false, 30, 3000,
                         RemediationActionType.RETRY)
                         .withSchema(AgentTool.json(Map.of(
                                 "type", "object",
                                 "properties", Map.of(
-                                        "instanceId", Map.of("type", "string", "format", "uuid"),
+                                        "instanceId", Map.of(
+                                                        "type", "string",
+                                                "format", "uuid",
+                                                "nullable", true),
                                         "rationale", Map.of("type", "string"))))),
                 (ctx, args) -> {
                     UUID single = AgentTool.uuidArg(args, "instanceId");
@@ -84,8 +86,8 @@ public class WriteTools {
                         }
                         UUID incidentId = openIncidents.get(0).getId();
                         try {
-                            incidentCommands.retry(ctx.environmentId(), incidentId,
-                                    new RetryIncidentRequest(padNote(rationale)), null);
+                            incidentService.retry(ctx.environmentId(), incidentId,
+                                            new RetryIncidentRequest(padNote(rationale)), null);
                             retried++;
                             results.add(Map.of("instanceId", instanceId.toString(),
                                     "incidentId", incidentId.toString(), "status", "retried"));
@@ -107,9 +109,8 @@ public class WriteTools {
         return new AgentTool.SimpleTool(
                 AgentTool.ToolSpec.of(
                         "update_variable",
-                        "Cập nhật 1 biến của instance. Dùng khi nguyên nhân là biến sai giá trị/kiểu. "
-                                + "Nếu instance có incident open thì resolve luôn.",
-                        ToolKind.WRITE, RiskTier.MEDIUM,
+                        "Update one variable of an instance (wrong value/type). Resolves its open incident.",
+                                ToolKind.WRITE, RiskTier.MEDIUM,
                         Set.of("environmentId", "actorId"), false, 20, 2000,
                         RemediationActionType.RESOLVE_WITH_VARIABLE)
                         .withSchema(AgentTool.json(Map.of(
@@ -144,8 +145,8 @@ public class WriteTools {
                         if (!openIncidents.isEmpty()) {
                             resolvedIncident = openIncidents.get(0).getId();
                             try {
-                                incidentCommands.resolve(ctx.environmentId(), resolvedIncident,
-                                        new ResolveIncidentRequest(padNote("resolved by variable update")),
+                                incidentService.resolve(ctx.environmentId(), resolvedIncident,
+                                                new ResolveIncidentRequest(padNote("resolved by variable update")),
                                         null);
                             } catch (RuntimeException ignored) {
                             }
@@ -171,8 +172,8 @@ public class WriteTools {
         return new AgentTool.SimpleTool(
                 AgentTool.ToolSpec.of(
                         "terminate_instance",
-                        "Terminate 1 process instance. Hành động không thể hoàn tác — luôn cần duyệt.",
-                        ToolKind.WRITE, RiskTier.HIGH,
+                        "Terminate one process instance. Irreversible; always needs approval.",
+                                ToolKind.WRITE, RiskTier.HIGH,
                         Set.of("environmentId", "actorId"), false, 20, 1000,
                         RemediationActionType.CANCEL_INSTANCE)
                         .withSchema(AgentTool.json(Map.of(
@@ -206,8 +207,8 @@ public class WriteTools {
         return new AgentTool.SimpleTool(
                 AgentTool.ToolSpec.of(
                         "move_token",
-                        "Di chuyển token từ element hiện tại sang element khác. Rủi ro cao — luôn cần duyệt.",
-                        ToolKind.WRITE, RiskTier.HIGH,
+                        "Move the token to another element. High risk; always needs approval.",
+                                ToolKind.WRITE, RiskTier.HIGH,
                         Set.of("environmentId", "actorId"), false, 20, 1000,
                         RemediationActionType.MODIFY_TOKEN)
                         .withSchema(AgentTool.json(Map.of(
@@ -250,8 +251,8 @@ public class WriteTools {
         return new AgentTool.SimpleTool(
                 AgentTool.ToolSpec.of(
                         "call_webhook",
-                        "Gọi webhook đã đăng ký trước trong env. LLM KHÔNG được đưa URL — chỉ webhookId.",
-                        ToolKind.WRITE, RiskTier.MEDIUM,
+                        "Call a pre-registered webhook. Provide webhookId only, never a URL.",
+                                ToolKind.WRITE, RiskTier.MEDIUM,
                         Set.of("environmentId", "actorId", "url"), false, 15, 1000,
                         RemediationActionType.CUSTOM_WEBHOOK)
                         .withSchema(AgentTool.json(Map.of(

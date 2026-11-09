@@ -1,7 +1,7 @@
 package com.workflowplatform.core.jobgateway.session;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.workflowplatform.core.integration.dto.response.AuthenticatedServiceResponse;
+import com.workflowplatform.core.integration.dto.ServiceContracts.AuthenticatedServiceResponse;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.HashMap;

@@ -11,13 +11,12 @@ import org.springframework.data.repository.query.Param;
 
 public interface LoginFailureRepository extends JpaRepository<LoginFailureEntity, UUID> {
 
-  Optional<LoginFailureEntity> findByEmail(String email);
+    Optional<LoginFailureEntity> findByEmail(String email);
 
-  void deleteByEmail(String email);
+    void deleteByEmail(String email);
 
-  @Modifying
-  @Query(
-      "DELETE FROM LoginFailureEntity f "
-          + "WHERE f.lockedUntil IS NOT NULL AND f.lockedUntil <= :now")
-  int deleteExpiredLocks(@Param("now") Instant now);
+    @Modifying
+    @Query("DELETE FROM LoginFailureEntity f "
+            + "WHERE f.lockedUntil IS NOT NULL AND f.lockedUntil <= :now")
+    int deleteExpiredLocks(@Param("now") Instant now);
 }

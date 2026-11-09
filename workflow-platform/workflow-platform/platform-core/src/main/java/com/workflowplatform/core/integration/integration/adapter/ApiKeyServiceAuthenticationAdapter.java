@@ -1,7 +1,7 @@
 package com.workflowplatform.core.integration.integration.adapter;
 
-import com.workflowplatform.core.integration.dto.response.AuthenticatedServiceResponse;
-import com.workflowplatform.core.integration.integration.ServiceApiKeyAuthenticationPort;
+import com.workflowplatform.core.integration.dto.ServiceContracts.AuthenticatedServiceResponse;
+import com.workflowplatform.core.integration.integration.port.ServiceApiKeyAuthenticationPort;
 import com.workflowplatform.core.integration.service.ServiceCredentialService;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -15,13 +15,13 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class ApiKeyServiceAuthenticationAdapter implements ServiceApiKeyAuthenticationPort {
 
-  private final ServiceCredentialService credentialService;
+    private final ServiceCredentialService credentialService;
 
-  @Override
-  public Optional<AuthenticatedServiceResponse> authenticate(String rawApiKey) {
-    if (rawApiKey == null || rawApiKey.isBlank()) {
-      return Optional.empty();
+    @Override
+    public Optional<AuthenticatedServiceResponse> authenticate(String rawApiKey) {
+        if (rawApiKey == null || rawApiKey.isBlank()) {
+            return Optional.empty();
+        }
+        return credentialService.authenticate(rawApiKey.trim());
     }
-    return credentialService.authenticate(rawApiKey.trim());
-  }
 }

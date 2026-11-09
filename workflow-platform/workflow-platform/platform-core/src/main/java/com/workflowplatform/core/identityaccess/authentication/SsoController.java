@@ -1,15 +1,14 @@
 package com.workflowplatform.core.identityaccess.authentication;
 
-import com.workflowplatform.core.identityaccess.authentication.dto.request.CompleteSsoCallbackRequest;
-import com.workflowplatform.core.identityaccess.authentication.dto.request.ConfigureSsoRequest;
-import com.workflowplatform.core.identityaccess.authentication.dto.request.DisableSsoRequest;
-import com.workflowplatform.core.identityaccess.authentication.dto.request.TestSsoConnectionRequest;
-import com.workflowplatform.core.identityaccess.authentication.dto.response.SsoAuthorizeRedirectResponse;
-import com.workflowplatform.core.identityaccess.authentication.dto.response.SsoCallbackResponse;
-import com.workflowplatform.core.identityaccess.authentication.dto.response.SsoConfigurationResponse;
-import com.workflowplatform.core.identityaccess.authentication.dto.response.SsoConnectionTestResponse;
-import com.workflowplatform.core.identityaccess.authentication.service.SsoConfigurationService;
-import com.workflowplatform.core.identityaccess.authentication.service.SsoFlowService;
+import com.workflowplatform.core.identityaccess.authentication.dto.SsoContracts.CompleteSsoCallbackRequest;
+import com.workflowplatform.core.identityaccess.authentication.dto.SsoContracts.ConfigureSsoRequest;
+import com.workflowplatform.core.identityaccess.authentication.dto.SsoContracts.DisableSsoRequest;
+import com.workflowplatform.core.identityaccess.authentication.dto.SsoContracts.SsoAuthorizeRedirectResponse;
+import com.workflowplatform.core.identityaccess.authentication.dto.SsoContracts.SsoCallbackResponse;
+import com.workflowplatform.core.identityaccess.authentication.dto.SsoContracts.SsoConfigurationResponse;
+import com.workflowplatform.core.identityaccess.authentication.dto.SsoContracts.SsoConnectionTestResponse;
+import com.workflowplatform.core.identityaccess.authentication.dto.SsoContracts.TestSsoConnectionRequest;
+import com.workflowplatform.core.identityaccess.authentication.service.SsoService;
 import com.workflowplatform.core.shared.web.ApiResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -25,54 +24,44 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class SsoController {
 
-  private final SsoConfigurationService configService;
-  private final SsoFlowService flowService;
+    private final SsoService ssoService;
 
-  // ============================================================
-  // CONFIG
-  // ============================================================
+    @GetMapping("/config")
+    public ResponseEntity<ApiResponse<SsoConfigurationResponse>> getConfig() {
+        return ResponseEntity.ok(ApiResponse.success(ssoService.getConfig()));
+    }
 
-  @GetMapping("/config")
-  public ResponseEntity<ApiResponse<SsoConfigurationResponse>> getConfig() {
-    return ResponseEntity.ok(ApiResponse.success(configService.getConfig()));
-  }
+    @PostMapping("/config")
+    public ResponseEntity<ApiResponse<SsoConfigurationResponse>> configure(
+            @RequestBody ConfigureSsoRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(ssoService.configure(request)));
+    }
 
-  @PostMapping("/config")
-  public ResponseEntity<ApiResponse<SsoConfigurationResponse>> configure(
-      @RequestBody ConfigureSsoRequest request) {
-    return ResponseEntity.ok(ApiResponse.success(configService.configure(request)));
-  }
+    @PostMapping("/disable")
+    public ResponseEntity<ApiResponse<SsoConfigurationResponse>> disable(
+            @RequestBody DisableSsoRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(ssoService.disable(request)));
+    }
 
-  @PostMapping("/disable")
-  public ResponseEntity<ApiResponse<SsoConfigurationResponse>> disable(
-      @RequestBody DisableSsoRequest request) {
-    return ResponseEntity.ok(ApiResponse.success(configService.disable(request)));
-  }
+    @PostMapping("/test-connection")
+    public ResponseEntity<ApiResponse<SsoConnectionTestResponse>> testConnection(
+            @RequestBody TestSsoConnectionRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(ssoService.testConnection(request)));
+    }
 
-  @PostMapping("/test-connection")
-  public ResponseEntity<ApiResponse<SsoConnectionTestResponse>> testConnection(
-      @RequestBody TestSsoConnectionRequest request) {
-    return ResponseEntity.ok(ApiResponse.success(configService.testConnection(request)));
-  }
+    @GetMapping("/authorize")
+    public ResponseEntity<ApiResponse<SsoAuthorizeRedirectResponse>> authorize(
+            @RequestParam String redirectUri) {
+        return ResponseEntity.ok(ApiResponse.success(ssoService.authorize(redirectUri)));
+    }
 
-  // ============================================================
-  // AUTHORIZE / CALLBACK
-  // ============================================================
-
-  @GetMapping("/authorize")
-  public ResponseEntity<ApiResponse<SsoAuthorizeRedirectResponse>> authorize(
-      @RequestParam String redirectUri) {
-    return ResponseEntity.ok(ApiResponse.success(flowService.startAuthorize(redirectUri)));
-  }
-
-  @GetMapping("/callback")
-  public ResponseEntity<ApiResponse<SsoCallbackResponse>> callback(
-      @RequestParam String code,
-      @RequestParam String state,
-      @RequestParam String redirectUri) {
-    return ResponseEntity.ok(
-        ApiResponse.success(
-            flowService.completeCallback(
-                new CompleteSsoCallbackRequest(code, state, redirectUri))));
-  }
+    @GetMapping("/callback")
+    public ResponseEntity<ApiResponse<SsoCallbackResponse>> callback(
+            @RequestParam String code,
+            @RequestParam String state,
+            @RequestParam String redirectUri) {
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        ssoService.completeCallback(new CompleteSsoCallbackRequest(code, state, redirectUri))));
+    }
 }

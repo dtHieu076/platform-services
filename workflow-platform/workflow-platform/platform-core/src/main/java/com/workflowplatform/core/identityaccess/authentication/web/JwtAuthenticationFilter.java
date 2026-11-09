@@ -14,40 +14,38 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-  private static final String AUTHORIZATION_HEADER = "Authorization";
-  private static final String BEARER_PREFIX = "Bearer ";
+    private static final String AUTHORIZATION_HEADER = "Authorization";
+    private static final String BEARER_PREFIX = "Bearer ";
 
-  private final JwtRequestAuthenticationResolver resolver;
-  private final SecurityContextActorWriter contextWriter;
+    private final JwtRequestAuthenticationResolver resolver;
+    private final SecurityContextActorWriter contextWriter;
 
-  @Override
-  protected void doFilterInternal(
-      HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
-      throws ServletException, IOException {
+    @Override
+    protected void doFilterInternal(
+            HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+            throws ServletException, IOException {
 
-    String authorization = request.getHeader(AUTHORIZATION_HEADER);
+        String authorization = request.getHeader(AUTHORIZATION_HEADER);
 
-    if (authorization == null || !authorization.startsWith(BEARER_PREFIX)) {
-      filterChain.doFilter(request, response);
-      return;
+        if (authorization == null || !authorization.startsWith(BEARER_PREFIX)) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
+        String rawToken = authorization.substring(BEARER_PREFIX.length()).trim();
+
+        if (rawToken.isEmpty()) {
+            contextWriter.clear();
+            filterChain.doFilter(request, response);
+            return;
+        }
+
+        try {
+            resolver.resolve(rawToken).ifPresentOrElse(contextWriter::write, contextWriter::clear);
+        } catch (RuntimeException exception) {
+            contextWriter.clear();
+        }
+
+        filterChain.doFilter(request, response);
     }
-
-    String rawToken = authorization.substring(BEARER_PREFIX.length()).trim();
-
-    if (rawToken.isEmpty()) {
-      contextWriter.clear();
-      filterChain.doFilter(request, response);
-      return;
-    }
-
-    try {
-      resolver
-          .resolve(rawToken)
-          .ifPresentOrElse(contextWriter::write, contextWriter::clear);
-    } catch (RuntimeException exception) {
-      contextWriter.clear();
-    }
-
-    filterChain.doFilter(request, response);
-  }
 }

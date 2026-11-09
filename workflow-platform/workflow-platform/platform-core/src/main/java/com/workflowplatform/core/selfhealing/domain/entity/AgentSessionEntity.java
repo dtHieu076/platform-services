@@ -61,6 +61,13 @@ public class AgentSessionEntity {
     private long tokensPrompt;
     @Column(name = "tokens_completion", nullable = false)
     private long tokensCompletion;
+    @Column(name = "tokens_cached", nullable = false)
+    private long tokensCached;
+    @Column(name = "compacted_until_seq", nullable = false)
+    private int compactedUntilSeq;
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "frozen_tools_json", columnDefinition = "jsonb")
+    private List<String> frozenToolsJson;
     @Column(name = "write_count", nullable = false)
     private int writeCount;
 

@@ -7,5 +7,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface SsoConfigurationRepository extends JpaRepository<SsoConfigurationEntity, UUID> {
 
-  Optional<SsoConfigurationEntity> findFirstByOrderByUpdatedAtDesc();
+    Optional<SsoConfigurationEntity> findFirstByOrderByUpdatedAtDesc();
 }

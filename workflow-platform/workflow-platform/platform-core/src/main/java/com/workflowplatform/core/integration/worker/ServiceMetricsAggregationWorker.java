@@ -2,8 +2,8 @@ package com.workflowplatform.core.integration.worker;
 
 import com.workflowplatform.core.integration.entity.ServiceMetricsDailyEntity;
 import com.workflowplatform.core.integration.entity.ServiceMetricsHourlyEntity;
-import com.workflowplatform.core.integration.integration.ServiceMetricsAggregationPort;
-import com.workflowplatform.core.integration.integration.ServiceMetricsAggregationPort.ServiceMetricsAggregation;
+import com.workflowplatform.core.integration.integration.port.ServiceMetricsAggregationPort;
+import com.workflowplatform.core.integration.integration.port.ServiceMetricsAggregationPort.ServiceMetricsAggregation;
 import com.workflowplatform.core.integration.repository.ServiceMetricsDailyRepository;
 import com.workflowplatform.core.integration.repository.ServiceMetricsHourlyRepository;
 import com.workflowplatform.core.shared.port.ClockPort;

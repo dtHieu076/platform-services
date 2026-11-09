@@ -1,6 +1,6 @@
 package com.workflowplatform.core.job.integration.adapter;
 
-import com.workflowplatform.core.integration.integration.ServiceMetricsAggregationPort;
+import com.workflowplatform.core.integration.integration.port.ServiceMetricsAggregationPort;
 import com.workflowplatform.core.job.repository.JobProjectionRepository;
 import java.time.Instant;
 import java.util.ArrayList;

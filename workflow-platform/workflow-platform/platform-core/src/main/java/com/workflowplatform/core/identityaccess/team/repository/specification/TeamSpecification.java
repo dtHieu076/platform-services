@@ -1,6 +1,6 @@
 package com.workflowplatform.core.identityaccess.team.repository.specification;
 
-import com.workflowplatform.core.identityaccess.team.dto.request.ListTeamsRequest;
+import com.workflowplatform.core.identityaccess.team.dto.TeamContracts.ListTeamsRequest;
 import com.workflowplatform.core.identityaccess.team.entity.TeamEntity;
 import jakarta.persistence.criteria.Predicate;
 import java.util.ArrayList;
@@ -20,11 +20,12 @@ public final class TeamSpecification {
 
             predicates.add(cb.equal(root.get("organizationId"), organizationId));
 
-            String status = request.status() == null ? "active" : request.status();
+            String status = request.safeStatus();
             switch (status) {
                 case "active" -> predicates.add(cb.isNull(root.get("deletedAt")));
                 case "deleted" -> predicates.add(cb.isNotNull(root.get("deletedAt")));
                 case "all" -> {
+                    // no filter
                 }
                 default -> throw new IllegalArgumentException("Invalid status: " + status);
             }

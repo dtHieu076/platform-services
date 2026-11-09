@@ -1,19 +1,17 @@
 package com.workflowplatform.core.incident;
 
-import com.workflowplatform.core.incident.dto.request.AddIncidentCommentRequest;
-import com.workflowplatform.core.incident.dto.request.BulkRetryIncidentRequest;
-import com.workflowplatform.core.incident.dto.request.ListIncidentsRequest;
-import com.workflowplatform.core.incident.dto.request.ResolveIncidentRequest;
-import com.workflowplatform.core.incident.dto.request.RetryIncidentRequest;
-import com.workflowplatform.core.incident.dto.response.BulkRetryIncidentResponse;
-import com.workflowplatform.core.incident.dto.response.IncidentCommentResponse;
-import com.workflowplatform.core.incident.dto.response.IncidentDetailResponse;
-import com.workflowplatform.core.incident.dto.response.IncidentPageResponse;
-import com.workflowplatform.core.incident.dto.response.ResolveIncidentResponse;
-import com.workflowplatform.core.incident.dto.response.RetryIncidentResponse;
-import com.workflowplatform.core.incident.service.IncidentCommandService;
-import com.workflowplatform.core.incident.service.IncidentCommentService;
-import com.workflowplatform.core.incident.service.IncidentQueryService;
+import com.workflowplatform.core.incident.dto.IncidentContracts.AddIncidentCommentRequest;
+import com.workflowplatform.core.incident.dto.IncidentContracts.BulkRetryIncidentRequest;
+import com.workflowplatform.core.incident.dto.IncidentContracts.BulkRetryIncidentResponse;
+import com.workflowplatform.core.incident.dto.IncidentContracts.IncidentCommentResponse;
+import com.workflowplatform.core.incident.dto.IncidentContracts.IncidentDetailResponse;
+import com.workflowplatform.core.incident.dto.IncidentContracts.IncidentPageResponse;
+import com.workflowplatform.core.incident.dto.IncidentContracts.ListIncidentsRequest;
+import com.workflowplatform.core.incident.dto.IncidentContracts.ResolveIncidentRequest;
+import com.workflowplatform.core.incident.dto.IncidentContracts.ResolveIncidentResponse;
+import com.workflowplatform.core.incident.dto.IncidentContracts.RetryIncidentRequest;
+import com.workflowplatform.core.incident.dto.IncidentContracts.RetryIncidentResponse;
+import com.workflowplatform.core.incident.service.IncidentService;
 import com.workflowplatform.core.shared.security.ActorContextPort;
 import com.workflowplatform.core.shared.security.ActorPrincipal;
 import com.workflowplatform.core.systemconfig.service.EnvironmentResolver;
@@ -39,140 +37,135 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class IncidentController {
 
-  private final IncidentQueryService queryService;
-  private final IncidentCommandService commandService;
-  private final IncidentCommentService commentService;
-  private final EnvironmentResolver environmentResolver;
-  private final ActorContextPort actorContext;
+    private final IncidentService incidentService;
+    private final EnvironmentResolver environmentResolver;
+    private final ActorContextPort actorContext;
 
-  // ============================================================
-  // QUERY
-  // ============================================================
+    // ============================================================
+    // QUERY
+    // ============================================================
 
-  @GetMapping
-  public ResponseEntity<IncidentPageResponse> list(
-      @RequestHeader("X-Environment") String environment,
-      @RequestParam(defaultValue = "1") int page,
-      @RequestParam(defaultValue = "20") int pageSize,
-      @RequestParam(required = false) String status,
-      @RequestParam(required = false) UUID processDefinitionId,
-      @RequestParam(required = false) UUID topicId,
-      @RequestParam(required = false) String incidentType,
-      @RequestParam(required = false) Instant createdAfter,
-      @RequestParam(required = false) Instant createdBefore,
-      @RequestParam(defaultValue = "createdAt") String sortBy,
-      @RequestParam(defaultValue = "desc") String sortDir,
-      @RequestParam(required = false) UUID lockedByServiceId) {
+    @GetMapping
+    public ResponseEntity<IncidentPageResponse> list(
+            @RequestHeader("X-Environment") String environment,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int pageSize,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) UUID processDefinitionId,
+            @RequestParam(required = false) UUID topicId,
+            @RequestParam(required = false) String incidentType,
+            @RequestParam(required = false) Instant createdAfter,
+            @RequestParam(required = false) Instant createdBefore,
+            @RequestParam(defaultValue = "createdAt") String sortBy,
+            @RequestParam(defaultValue = "desc") String sortDir,
+            @RequestParam(required = false) UUID lockedByServiceId) {
 
-    UUID environmentId = environmentResolver.resolve(environment);
+        UUID environmentId = environmentResolver.resolve(environment);
 
-    ListIncidentsRequest request =
-        new ListIncidentsRequest(
-            page,
-            pageSize,
-            status,
-            processDefinitionId,
-            topicId,
-            incidentType,
-            createdAfter,
-            createdBefore,
-            sortBy,
-            sortDir,
-            lockedByServiceId);
+        ListIncidentsRequest request = new ListIncidentsRequest(
+                page,
+                pageSize,
+                status,
+                processDefinitionId,
+                topicId,
+                incidentType,
+                createdAfter,
+                createdBefore,
+                sortBy,
+                sortDir,
+                lockedByServiceId);
 
-    return ResponseEntity.ok(queryService.list(environmentId, request));
-  }
+        return ResponseEntity.ok(incidentService.list(environmentId, request));
+    }
 
-  @GetMapping("/{id}")
-  public ResponseEntity<IncidentDetailResponse> get(
-      @RequestHeader("X-Environment") String environment, @PathVariable UUID id) {
+    @GetMapping("/{id}")
+    public ResponseEntity<IncidentDetailResponse> get(
+            @RequestHeader("X-Environment") String environment, @PathVariable UUID id) {
+        UUID environmentId = environmentResolver.resolve(environment);
+        return ResponseEntity.ok(incidentService.detail(environmentId, id));
+    }
 
-    UUID environmentId = environmentResolver.resolve(environment);
-    return ResponseEntity.ok(queryService.detail(environmentId, id));
-  }
+    // ============================================================
+    // COMMAND — RETRY / RESOLVE / BULK
+    // ============================================================
 
-  // ============================================================
-  // COMMAND — RETRY / RESOLVE / BULK
-  // ============================================================
+    @PostMapping("/{id}/retry")
+    public ResponseEntity<RetryIncidentResponse> retry(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @RequestBody RetryIncidentRequest request) {
 
-  @PostMapping("/{id}/retry")
-  public ResponseEntity<RetryIncidentResponse> retry(
-      @RequestHeader("X-Environment") String environment,
-      @PathVariable UUID id,
-      @RequestBody RetryIncidentRequest request) {
+        UUID environmentId = environmentResolver.resolve(environment);
+        UUID actorId = currentActorId();
 
-    UUID environmentId = environmentResolver.resolve(environment);
-    UUID actorId = currentActorId();
+        return ResponseEntity.ok(incidentService.retry(environmentId, id, request, actorId));
+    }
 
-    return ResponseEntity.ok(commandService.retry(environmentId, id, request, actorId));
-  }
+    @PostMapping("/{id}/resolve")
+    public ResponseEntity<ResolveIncidentResponse> resolve(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @Valid @RequestBody ResolveIncidentRequest request) {
 
-  @PostMapping("/{id}/resolve")
-  public ResponseEntity<ResolveIncidentResponse> resolve(
-      @RequestHeader("X-Environment") String environment,
-      @PathVariable UUID id,
-      @Valid @RequestBody ResolveIncidentRequest request) {
+        UUID environmentId = environmentResolver.resolve(environment);
+        UUID actorId = currentActorId();
 
-    UUID environmentId = environmentResolver.resolve(environment);
-    UUID actorId = currentActorId();
+        return ResponseEntity.ok(incidentService.resolve(environmentId, id, request, actorId));
+    }
 
-    return ResponseEntity.ok(commandService.resolve(environmentId, id, request, actorId));
-  }
+    @PostMapping("/bulk-retry")
+    public ResponseEntity<BulkRetryIncidentResponse> bulkRetry(
+            @RequestHeader("X-Environment") String environment,
+            @RequestBody BulkRetryIncidentRequest request) {
 
-  @PostMapping("/bulk-retry")
-  public ResponseEntity<BulkRetryIncidentResponse> bulkRetry(
-      @RequestHeader("X-Environment") String environment,
-      @RequestBody BulkRetryIncidentRequest request) {
+        UUID environmentId = environmentResolver.resolve(environment);
+        UUID actorId = currentActorId();
 
-    UUID environmentId = environmentResolver.resolve(environment);
-    UUID actorId = currentActorId();
+        return ResponseEntity.accepted()
+                .body(incidentService.bulkRetry(environmentId, request, actorId));
+    }
 
-    return ResponseEntity.accepted()
-        .body(commandService.bulkRetry(environmentId, request, actorId));
-  }
+    // ============================================================
+    // COMMENTS
+    // ============================================================
 
-  // ============================================================
-  // COMMENTS
-  // ============================================================
+    @GetMapping("/{id}/comments")
+    public ResponseEntity<List<IncidentCommentResponse>> comments(
+            @RequestHeader("X-Environment") String environment, @PathVariable UUID id) {
+        UUID environmentId = environmentResolver.resolve(environment);
+        return ResponseEntity.ok(incidentService.listComments(environmentId, id));
+    }
 
-  @GetMapping("/{id}/comments")
-  public ResponseEntity<List<IncidentCommentResponse>> comments(
-      @RequestHeader("X-Environment") String environment, @PathVariable UUID id) {
+    @PostMapping("/{id}/comments")
+    public ResponseEntity<IncidentCommentResponse> addComment(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @Valid @RequestBody AddIncidentCommentRequest request) {
 
-    UUID environmentId = environmentResolver.resolve(environment);
-    return ResponseEntity.ok(commentService.list(environmentId, id));
-  }
+        UUID environmentId = environmentResolver.resolve(environment);
+        UUID actorId = currentActorId();
 
-  @PostMapping("/{id}/comments")
-  public ResponseEntity<IncidentCommentResponse> addComment(
-      @RequestHeader("X-Environment") String environment,
-      @PathVariable UUID id,
-      @Valid @RequestBody AddIncidentCommentRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(incidentService.addComment(environmentId, id, request.content(), actorId));
+    }
 
-    UUID environmentId = environmentResolver.resolve(environment);
-    UUID actorId = currentActorId();
+    @DeleteMapping("/{id}/comments/{commentId}")
+    public ResponseEntity<Void> deleteComment(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @PathVariable UUID commentId) {
 
-    return ResponseEntity.status(HttpStatus.CREATED)
-        .body(commentService.add(environmentId, id, request.content(), actorId));
-  }
+        UUID environmentId = environmentResolver.resolve(environment);
+        incidentService.deleteComment(environmentId, id, commentId);
+        return ResponseEntity.noContent().build();
+    }
 
-  @DeleteMapping("/{id}/comments/{commentId}")
-  public ResponseEntity<Void> deleteComment(
-      @RequestHeader("X-Environment") String environment,
-      @PathVariable UUID id,
-      @PathVariable UUID commentId) {
+    // ============================================================
+    // PRIVATE
+    // ============================================================
 
-    UUID environmentId = environmentResolver.resolve(environment);
-    commentService.delete(environmentId, id, commentId);
-    return ResponseEntity.noContent().build();
-  }
-
-  // ============================================================
-  // PRIVATE
-  // ============================================================
-
-  /** Fallback random UUID khi không có actor — giữ behavior cũ. */
-  private UUID currentActorId() {
-    return actorContext.findCurrentActor().map(ActorPrincipal::id).orElseGet(UUID::randomUUID);
-  }
+    /** Fallback random UUID khi không có actor — giữ behavior cũ. */
+    private UUID currentActorId() {
+        return actorContext.findCurrentActor().map(ActorPrincipal::id).orElseGet(UUID::randomUUID);
+    }
 }

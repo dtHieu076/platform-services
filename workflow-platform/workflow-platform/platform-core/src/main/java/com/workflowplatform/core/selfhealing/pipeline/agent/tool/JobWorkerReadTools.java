@@ -34,8 +34,8 @@ public class JobWorkerReadTools {
         return new AgentTool.SimpleTool(
                 AgentTool.ToolSpec.of(
                         "get_job_history",
-                        "Lịch sử job của instance hoặc element: state, retries, duration, worker, error.",
-                        ToolKind.READ, RiskTier.LOW, Set.of(), false, 10, 5000)
+                        "Job history for an instance or element: state, retries, duration, worker, error.",
+                                ToolKind.READ, RiskTier.LOW, Set.of(), false, 10, 5000)
                         .withSchema(AgentTool.json(Map.of(
                                 "type", "object",
                                 "properties", Map.of(
@@ -90,9 +90,8 @@ public class JobWorkerReadTools {
         return new AgentTool.SimpleTool(
                 AgentTool.ToolSpec.of(
                         "get_worker_logs",
-                        "Kéo log và stack trace từ worker (qua WebSocket). Nếu worker offline hoặc SDK cũ → "
-                                + "trả lý do rõ ràng.",
-                        ToolKind.READ, RiskTier.LOW, Set.of(), false, 10, 10000)
+                        "Fetch worker logs/stack traces via WebSocket; returns the reason if the worker is offline or SDK too old.",
+                                ToolKind.READ, RiskTier.LOW, Set.of(), false, 10, 10000)
                         .withSchema(AgentTool.json(Map.of(
                                 "type", "object",
                                 "properties", Map.of(
@@ -189,8 +188,8 @@ public class JobWorkerReadTools {
         return new AgentTool.SimpleTool(
                 AgentTool.ToolSpec.of(
                         "get_worker_status",
-                        "Trạng thái worker: heartbeat, SDK version, topics, context pull support.",
-                        ToolKind.READ, RiskTier.LOW, Set.of(), false, 5, 2000)
+                        "Worker heartbeat, SDK version, topics, context-pull support.",
+                                ToolKind.READ, RiskTier.LOW, Set.of(), false, 5, 2000)
                         .withSchema(AgentTool.json(Map.of(
                                 "type", "object",
                                 "properties", Map.of(
@@ -213,8 +212,7 @@ public class JobWorkerReadTools {
                         } catch (IllegalArgumentException ex) {
                             return AgentTool.ToolResult.error("INVALID_SERVICE_ID");
                         }
-                        List<WorkerSessionSourcePort.WorkerSnapshot> list =
-                                workers.findActiveSessions(serviceId);
+                        List<WorkerSessionSourcePort.WorkerSnapshot> list = workers.findActiveSessions(serviceId);
                         return AgentTool.ToolResult.ok(Map.of(
                                 "serviceId", serviceId,
                                 "online", !list.isEmpty(),

@@ -3,105 +3,111 @@
   <canvas #canvas class="splash-canvas" aria-hidden="true"></canvas>
 
   <div class="logo">
-    <div class="glow" aria-hidden="true"></div>
-    <div class="flare" aria-hidden="true"></div>
+    <div class="logo-stage">
+      <div class="glow" aria-hidden="true"></div>
+      <div class="flare" aria-hidden="true"></div>
 
-    <div #logoWrap class="logo-svg-wrap">
-      <svg
-        #logosvg
-        class="logo-svg"
-        viewBox="52 82 170 38"
-        role="img"
-        aria-label="NEXURA"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <clipPath id="wm-mask"><rect x="106" y="91" width="114" height="21" /></clipPath>
-          <clipPath id="wm-shape">
-            <use href="#gN" />
-            <use href="#gE" />
-            <use href="#gX" />
-            <use href="#gU" />
-            <use href="#gR" />
-            <use href="#gA" />
-          </clipPath>
-          <linearGradient id="sheenGrad" x1="0" y1="0" x2="1" y2="0" gradientTransform="rotate(20 .5 .5)">
-            <stop offset="0" style="stop-color: var(--sheen); stop-opacity: 0" />
-            <stop offset=".5" style="stop-color: var(--sheen)" />
-            <stop offset="1" style="stop-color: var(--sheen); stop-opacity: 0" />
-          </linearGradient>
-          <path
-            id="gN"
-            d="M113.78 109.6H116.21V101.22C116.21 100.41 116.13 98.79 116.03 96.82C117.17 98.93 117.77 100.01 118.54 101.24L123.84 109.6H126.62V93.9H124.19V102.84C124.19 103.74 124.23 105.21 124.35 106.72C123.65 105.22 122.94 104.03 122.46 103.25L116.55 93.9H113.78Z" />
-          <path id="gE" d="M132.73 109.6H142.67V107.53H135.13V102.7H142.08V100.64H135.13V95.97H142.61V93.9H132.73Z" />
-          <path
-            id="gX"
-            d="M146.92 109.6H149.68L152.27 105.85C153.06 104.7 153.43 104.1 153.91 103.19C154.39 104.12 154.74 104.71 155.52 105.85L158.08 109.6H160.88L155.32 101.49L160.53 93.9H157.8L155.69 97C154.82 98.27 154.43 98.98 153.93 99.97C153.42 98.97 153.05 98.28 152.19 97L150.11 93.9H147.32L152.55 101.56Z" />
-          <path
-            id="gU"
-            d="M171.91 109.84C175.66 109.84 178.15 107.5 178.15 104.21V93.9H175.74V104C175.74 106.12 174.27 107.66 171.91 107.66C169.54 107.66 168.05 106.12 168.05 104V93.9H165.65V104.21C165.65 107.5 168.13 109.84 171.91 109.84Z" />
-          <path
-            id="gR"
-            d="M184.57 109.6H186.98V103.67H190.18C190.22 103.67 190.27 103.67 190.32 103.67L193.5 109.6H196.23L192.77 103.26C194.68 102.54 195.64 100.94 195.64 98.83C195.64 95.93 193.84 93.9 190.2 93.9H184.57ZM186.98 101.61V95.95H189.93C192.24 95.95 193.2 97.06 193.2 98.83C193.2 100.59 192.24 101.61 189.95 101.61Z" />
-          <path
-            id="gA"
-            d="M200.59 109.6H203.19L204.59 105.46H210.77L212.21 109.6H214.81L209.12 93.9H206.17ZM205.28 103.46 206.15 100.86C206.54 99.66 207.03 98.03 207.64 95.79C208.26 98.01 208.73 99.61 209.15 100.86L210.06 103.46Z" />
-        </defs>
-        <g class="mark-lines">
-          <path class="ln" style="--d: 0.1" pathLength="1" d="M59.2 89.6 H67 C71.75 89.6 71.85 97 77.55 101.5" />
-          <path class="ln" style="--d: 0.2" pathLength="1" d="M95.9 89.6 H88.1 C83.35 89.6 83.25 97 77.55 101.5" />
-          <path class="ln" style="--d: 0" pathLength="1" d="M59.2 101.5 H77.55" />
-          <path class="ln" style="--d: 0.05" pathLength="1" d="M95.9 101.5 H77.55" />
-          <path class="ln" style="--d: 0.3" pathLength="1" d="M59.2 113.25 H67 C71.75 113.25 71.85 106 77.55 101.5" />
-          <path class="ln" style="--d: 0.4" pathLength="1" d="M95.9 113.25 H88.1 C83.35 113.25 83.25 106 77.55 101.5" />
-        </g>
-        <g>
-          <path class="fl" style="--d: 0" pathLength="1" d="M59.2 89.6 H67 C71.75 89.6 71.85 97 77.55 101.5" />
-          <path class="fl" style="--d: 0.3" pathLength="1" d="M95.9 89.6 H88.1 C83.35 89.6 83.25 97 77.55 101.5" />
-          <path class="fl" style="--d: 0.15" pathLength="1" d="M59.2 101.5 H77.55" />
-          <path class="fl" style="--d: 0.45" pathLength="1" d="M95.9 101.5 H77.55" />
-          <path class="fl" style="--d: 0.6" pathLength="1" d="M59.2 113.25 H67 C71.75 113.25 71.85 106 77.55 101.5" />
-          <path
-            class="fl"
-            style="--d: 0.75"
-            pathLength="1"
-            d="M95.9 113.25 H88.1 C83.35 113.25 83.25 106 77.55 101.5" />
-        </g>
-        <circle class="ring r1" cx="77.55" cy="101.5" r="4.95" />
-        <circle class="ring r2" cx="77.55" cy="101.5" r="4.95" />
-        <circle class="ring r3" cx="77.55" cy="101.5" r="4.95" />
-        <circle #hubdot class="dot" cx="77.55" cy="101.5" r="4.95" />
-        <g clip-path="url(#wm-mask)">
-          <g class="word">
-            <use class="letter" style="--i: 0" href="#gN" />
-            <use class="letter" style="--i: 1" href="#gE" />
-            <use class="letter" style="--i: 2" href="#gX" />
-            <use class="letter" style="--i: 3" href="#gU" />
-            <use class="letter" style="--i: 4" href="#gR" />
-            <use class="letter" style="--i: 5" href="#gA" />
+      <div #logoWrap class="logo-svg-wrap">
+        <svg
+          #logosvg
+          class="logo-svg"
+          viewBox="52 82 170 38"
+          role="img"
+          aria-label="NEXURA"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <clipPath id="wm-mask"><rect x="106" y="91" width="114" height="21" /></clipPath>
+            <clipPath id="wm-shape">
+              <use href="#gN" />
+              <use href="#gE" />
+              <use href="#gX" />
+              <use href="#gU" />
+              <use href="#gR" />
+              <use href="#gA" />
+            </clipPath>
+            <linearGradient id="sheenGrad" x1="0" y1="0" x2="1" y2="0" gradientTransform="rotate(20 .5 .5)">
+              <stop offset="0" style="stop-color: var(--sheen); stop-opacity: 0" />
+              <stop offset=".5" style="stop-color: var(--sheen)" />
+              <stop offset="1" style="stop-color: var(--sheen); stop-opacity: 0" />
+            </linearGradient>
+            <path
+              id="gN"
+              d="M113.78 109.6H116.21V101.22C116.21 100.41 116.13 98.79 116.03 96.82C117.17 98.93 117.77 100.01 118.54 101.24L123.84 109.6H126.62V93.9H124.19V102.84C124.19 103.74 124.23 105.21 124.35 106.72C123.65 105.22 122.94 104.03 122.46 103.25L116.55 93.9H113.78Z" />
+            <path id="gE" d="M132.73 109.6H142.67V107.53H135.13V102.7H142.08V100.64H135.13V95.97H142.61V93.9H132.73Z" />
+            <path
+              id="gX"
+              d="M146.92 109.6H149.68L152.27 105.85C153.06 104.7 153.43 104.1 153.91 103.19C154.39 104.12 154.74 104.71 155.52 105.85L158.08 109.6H160.88L155.32 101.49L160.53 93.9H157.8L155.69 97C154.82 98.27 154.43 98.98 153.93 99.97C153.42 98.97 153.05 98.28 152.19 97L150.11 93.9H147.32L152.55 101.56Z" />
+            <path
+              id="gU"
+              d="M171.91 109.84C175.66 109.84 178.15 107.5 178.15 104.21V93.9H175.74V104C175.74 106.12 174.27 107.66 171.91 107.66C169.54 107.66 168.05 106.12 168.05 104V93.9H165.65V104.21C165.65 107.5 168.13 109.84 171.91 109.84Z" />
+            <path
+              id="gR"
+              d="M184.57 109.6H186.98V103.67H190.18C190.22 103.67 190.27 103.67 190.32 103.67L193.5 109.6H196.23L192.77 103.26C194.68 102.54 195.64 100.94 195.64 98.83C195.64 95.93 193.84 93.9 190.2 93.9H184.57ZM186.98 101.61V95.95H189.93C192.24 95.95 193.2 97.06 193.2 98.83C193.2 100.59 192.24 101.61 189.95 101.61Z" />
+            <path
+              id="gA"
+              d="M200.59 109.6H203.19L204.59 105.46H210.77L212.21 109.6H214.81L209.12 93.9H206.17ZM205.28 103.46 206.15 100.86C206.54 99.66 207.03 98.03 207.64 95.79C208.26 98.01 208.73 99.61 209.15 100.86L210.06 103.46Z" />
+          </defs>
+          <g class="mark-lines">
+            <path class="ln" style="--d: 0.1" pathLength="1" d="M59.2 89.6 H67 C71.75 89.6 71.85 97 77.55 101.5" />
+            <path class="ln" style="--d: 0.2" pathLength="1" d="M95.9 89.6 H88.1 C83.35 89.6 83.25 97 77.55 101.5" />
+            <path class="ln" style="--d: 0" pathLength="1" d="M59.2 101.5 H77.55" />
+            <path class="ln" style="--d: 0.05" pathLength="1" d="M95.9 101.5 H77.55" />
+            <path class="ln" style="--d: 0.3" pathLength="1" d="M59.2 113.25 H67 C71.75 113.25 71.85 106 77.55 101.5" />
+            <path
+              class="ln"
+              style="--d: 0.4"
+              pathLength="1"
+              d="M95.9 113.25 H88.1 C83.35 113.25 83.25 106 77.55 101.5" />
           </g>
-        </g>
-        <g clip-path="url(#wm-shape)">
-          <rect class="sheen" x="100" y="90" width="22" height="24" fill="url(#sheenGrad)" />
-        </g>
-      </svg>
-    </div>
-
-    <div
-      #loader
-      class="loader"
-      role="progressbar"
-      aria-label="Tiến trình khởi động"
-      aria-valuemin="0"
-      aria-valuemax="100"
-      aria-valuenow="0">
-      <div class="track">
-        <div class="fill"></div>
-        <div class="head"></div>
+          <g>
+            <path class="fl" style="--d: 0" pathLength="1" d="M59.2 89.6 H67 C71.75 89.6 71.85 97 77.55 101.5" />
+            <path class="fl" style="--d: 0.3" pathLength="1" d="M95.9 89.6 H88.1 C83.35 89.6 83.25 97 77.55 101.5" />
+            <path class="fl" style="--d: 0.15" pathLength="1" d="M59.2 101.5 H77.55" />
+            <path class="fl" style="--d: 0.45" pathLength="1" d="M95.9 101.5 H77.55" />
+            <path class="fl" style="--d: 0.6" pathLength="1" d="M59.2 113.25 H67 C71.75 113.25 71.85 106 77.55 101.5" />
+            <path
+              class="fl"
+              style="--d: 0.75"
+              pathLength="1"
+              d="M95.9 113.25 H88.1 C83.35 113.25 83.25 106 77.55 101.5" />
+          </g>
+          <circle class="ring r1" cx="77.55" cy="101.5" r="4.95" />
+          <circle class="ring r2" cx="77.55" cy="101.5" r="4.95" />
+          <circle class="ring r3" cx="77.55" cy="101.5" r="4.95" />
+          <circle #hubdot class="dot" cx="77.55" cy="101.5" r="4.95" />
+          <g clip-path="url(#wm-mask)">
+            <g class="word">
+              <use class="letter" style="--i: 0" href="#gN" />
+              <use class="letter" style="--i: 1" href="#gE" />
+              <use class="letter" style="--i: 2" href="#gX" />
+              <use class="letter" style="--i: 3" href="#gU" />
+              <use class="letter" style="--i: 4" href="#gR" />
+              <use class="letter" style="--i: 5" href="#gA" />
+            </g>
+          </g>
+          <g clip-path="url(#wm-shape)">
+            <rect class="sheen" x="100" y="90" width="22" height="24" fill="url(#sheenGrad)" />
+          </g>
+        </svg>
       </div>
-      <div class="meta">
-        <span #stat id="status">Khởi tạo hệ thống</span>
-        <span #pct id="pct">0%</span>
+
+      <div
+        #loader
+        class="loader"
+        role="progressbar"
+        aria-label="Tiến trình khởi động"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow="0">
+        <div class="track">
+          <div class="fill"></div>
+          <div class="head"></div>
+        </div>
+        <div class="meta">
+          <span #stat id="status">Khởi tạo hệ thống</span>
+          <span #pct id="pct">0%</span>
+        </div>
       </div>
     </div>
   </div>

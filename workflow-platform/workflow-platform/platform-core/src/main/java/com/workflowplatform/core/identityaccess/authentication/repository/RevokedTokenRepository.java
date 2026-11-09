@@ -10,9 +10,9 @@ import org.springframework.data.repository.query.Param;
 
 public interface RevokedTokenRepository extends JpaRepository<RevokedTokenEntity, UUID> {
 
-  boolean existsByTokenHash(String tokenHash);
+    boolean existsByTokenHash(String tokenHash);
 
-  @Modifying
-  @Query("DELETE FROM RevokedTokenEntity r WHERE r.expiryAt <= :now")
-  int deleteByExpiryAtBefore(@Param("now") Instant now);
+    @Modifying
+    @Query("DELETE FROM RevokedTokenEntity r WHERE r.expiryAt <= :now")
+    int deleteByExpiryAtBefore(@Param("now") Instant now);
 }

@@ -1,6 +1,6 @@
 package com.workflowplatform.core.integration.web;
 
-import com.workflowplatform.core.integration.integration.ServiceApiKeyAuthenticationPort;
+import com.workflowplatform.core.integration.integration.port.ServiceApiKeyAuthenticationPort;
 import com.workflowplatform.core.platform.security.context.SecurityContextActorWriter;
 import com.workflowplatform.core.shared.security.ActorContextPort;
 import com.workflowplatform.core.shared.security.ActorPrincipal;

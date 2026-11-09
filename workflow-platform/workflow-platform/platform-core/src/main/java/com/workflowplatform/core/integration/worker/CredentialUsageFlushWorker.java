@@ -1,6 +1,5 @@
 package com.workflowplatform.core.integration.worker;
 
-import com.workflowplatform.core.integration.integration.adapter.CredentialUsageTracker;
 import com.workflowplatform.core.integration.repository.CredentialUsageStatsRepository;
 import com.workflowplatform.core.integration.repository.ServiceCredentialRepository;
 import com.workflowplatform.core.shared.port.ClockPort;

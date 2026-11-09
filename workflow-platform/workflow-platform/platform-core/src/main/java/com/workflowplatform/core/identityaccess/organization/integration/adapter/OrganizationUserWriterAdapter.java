@@ -2,7 +2,7 @@ package com.workflowplatform.core.identityaccess.organization.integration.adapte
 
 import com.workflowplatform.core.identityaccess.organization.integration.OrganizationPorts.OrganizationUserWriterPort;
 import com.workflowplatform.core.identityaccess.user.entity.UserEntity;
-import com.workflowplatform.core.identityaccess.user.integration.PasswordHashPort;
+import com.workflowplatform.core.identityaccess.user.integration.port.UserSecurityPort;
 import com.workflowplatform.core.identityaccess.user.repository.UserRepository;
 import com.workflowplatform.core.shared.error.BusinessException;
 import com.workflowplatform.core.shared.error.ErrorCode;
@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
 public class OrganizationUserWriterAdapter implements OrganizationUserWriterPort {
 
     private final UserRepository users;
-    private final PasswordHashPort passwordHash;
+    private final UserSecurityPort security;
     private final ClockPort clock;
 
     @Override
@@ -32,7 +32,7 @@ public class OrganizationUserWriterAdapter implements OrganizationUserWriterPort
                     ErrorCode.EMAIL_ALREADY_EXISTS, "EMAIL_ALREADY_EXISTS");
         }
         UserEntity user = UserEntity.createPending(
-                normalizedEmail, displayName, passwordHash.hash(rawPassword));
+                normalizedEmail, displayName, security.hashPassword(rawPassword));
         return users.save(user).getId();
     }
 

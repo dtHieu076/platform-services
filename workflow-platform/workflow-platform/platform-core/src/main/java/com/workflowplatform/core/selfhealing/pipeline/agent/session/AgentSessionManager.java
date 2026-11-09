@@ -170,10 +170,19 @@ public class AgentSessionManager {
         });
     }
 
-    @Transactional
     public void retryLater(UUID sessionId, Duration backoff, String reason) {
+        retryLater(sessionId, backoff, reason, true);
+    }
+
+    /**
+     * countAsFailure=false cho 429: rate limit không phải lỗi của session.
+     * Không tăng transientFailures để không đốt budget "3 lần fail là fail hẳn".
+     */
+    @Transactional
+    public void retryLater(UUID sessionId, Duration backoff, String reason, boolean countAsFailure) {
         sessions.findById(sessionId).ifPresent(s -> {
-            s.setTransientFailures(s.getTransientFailures() + 1);
+            if (countAsFailure)
+                s.setTransientFailures(s.getTransientFailures() + 1);
             s.setStatus(AgentSessionStatus.QUEUED);
             s.setResumeAt(clock.now().plus(backoff));
             s.setWaitingReason(reason);
@@ -226,6 +235,71 @@ public class AgentSessionManager {
                 ? FailureStatus.RESOLVED
                 : FailureStatus.ESCALATED;
         projectFailure(sessionId, target, "agent-outcome:" + report.outcome());
+    }
+
+    /**
+    * Đóng băng tool set 1 lần cho cả phiên — prefix (tool schema) không đổi giữa các lượt.
+    * F3: dùng saveAndFlush để @Version check xảy ra NGAY, tránh 2 runner cùng claim
+    * session sinh ra prefix lệch giữa các lượt mà không ai biết.
+    */
+    @Transactional
+    public List<String> freezeTools(UUID sessionId, List<String> names) {
+        AgentSessionEntity s = sessions.findById(sessionId)
+                .orElseThrow(() -> new IllegalStateException("SESSION_NOT_FOUND"));
+        if (s.getFrozenToolsJson() != null && !s.getFrozenToolsJson().isEmpty())
+            return s.getFrozenToolsJson();
+        s.setFrozenToolsJson(List.copyOf(names));
+        s.touch(clock.now());
+        sessions.saveAndFlush(s);
+        return s.getFrozenToolsJson();
+    }
+
+    @Transactional
+    public void setCompactedUntil(UUID sessionId, int seq) {
+        sessions.findById(sessionId).ifPresent(s -> {
+            s.setCompactedUntilSeq(seq);
+            s.touch(clock.now());
+            sessions.save(s);
+        });
+    }
+
+    /** Cộng token qua single-writer, tránh lệch @Version khi runner giữ entity cũ. */
+    @Transactional
+    public void addUsage(UUID sessionId, int prompt, int completion, int cached) {
+        sessions.findById(sessionId).ifPresent(s -> {
+            s.setTokensPrompt(s.getTokensPrompt() + prompt);
+            s.setTokensCompletion(s.getTokensCompletion() + completion);
+            s.setTokensCached(s.getTokensCached() + cached);
+            sessions.save(s);
+        });
+    }
+
+    /** F9: mutation qua single-writer — tránh save() trên entity stale (bug @Version latent). */
+    @Transactional
+    public void incrementWriteCount(UUID sessionId) {
+        sessions.findById(sessionId).ifPresent(s -> {
+            s.setWriteCount(s.getWriteCount() + 1);
+            s.touch(clock.now());
+            sessions.save(s);
+        });
+    }
+
+    @Transactional
+    public void incrementStrikes(UUID sessionId) {
+        sessions.findById(sessionId).ifPresent(s -> {
+            s.setStrikes(s.getStrikes() + 1);
+            s.touch(clock.now());
+            sessions.save(s);
+        });
+    }
+
+    @Transactional
+    public void incrementFinishRejections(UUID sessionId) {
+        sessions.findById(sessionId).ifPresent(s -> {
+            s.setFinishRejections(s.getFinishRejections() + 1);
+            s.touch(clock.now());
+            sessions.save(s);
+        });
     }
 
     // --- helpers ---

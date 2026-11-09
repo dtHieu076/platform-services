@@ -2,7 +2,8 @@ package com.workflowplatform.core.integration.integration.adapter;
 
 import com.workflowplatform.core.auditlog.dto.request.AppendAuditLogRequest;
 import com.workflowplatform.core.auditlog.service.AuditLogWriter;
-import com.workflowplatform.core.integration.integration.IntegrationAuditPort;
+import com.workflowplatform.core.integration.integration.port.IntegrationAuditPort;
+
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;

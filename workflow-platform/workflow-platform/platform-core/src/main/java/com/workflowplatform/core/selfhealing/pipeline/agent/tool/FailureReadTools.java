@@ -22,7 +22,7 @@ xem baseline hiệu năng, tìm ca tương tự, chạy analyzer, chấm tiêu c
 */
 
 @Configuration
-@RequiredArgsConstructor 
+@RequiredArgsConstructor
 public class FailureReadTools {
 
     private final FailureRepository failures;
@@ -33,42 +33,14 @@ public class FailureReadTools {
     private final CriteriaLibrary criteria;
     private final CaseMemory memory;
 
-    // ── get_failure_overview ──
-    @Bean
-    AgentTool getFailureOverview() {
-        return new AgentTool.SimpleTool(
-                AgentTool.ToolSpec.of(
-                        "get_failure_overview",
-                        "Tóm tắt failure hiện tại: type, severity, fingerprint, số instance bị ảnh hưởng, "
-                                + "element, jobType, error message. Gọi đầu tiên.",
-                        ToolKind.READ, RiskTier.LOW, Set.of(), false, 5, 3000)
-                        .withSchema(AgentTool.json(Map.of("type", "object", "properties", Map.of()))),
-                (ctx, args) -> {
-                    var f = ctx.failure();
-                    Map<String, Object> out = new LinkedHashMap<>();
-                    out.put("id", f.getId().toString());
-                    out.put("type", String.valueOf(f.getType()));
-                    out.put("severity", String.valueOf(f.getSeverity()));
-                    out.put("fingerprint", f.getFingerprint());
-                    out.put("status", String.valueOf(f.getStatus()));
-                    out.put("affectedCount", f.getAffectedInstanceCount());
-                    out.put("elementId", String.valueOf(f.getElementId()));
-                    out.put("jobType", String.valueOf(f.getJobType()));
-                    out.put("errorCode", String.valueOf(f.getErrorCode()));
-                    out.put("message", String.valueOf(f.getNormalizedMessage()));
-                    out.put("detectedAt", f.getDetectedAt() == null ? null : f.getDetectedAt().toString());
-                    return AgentTool.ToolResult.ok(out, null);
-                });
-    }
-
     // ── list_affected_instances ──
     @Bean
     AgentTool listAffectedInstances() {
         return new AgentTool.SimpleTool(
                 AgentTool.ToolSpec.of(
                         "list_affected_instances",
-                        "Liệt kê các instance bị ảnh hưởng. Dùng để hiểu blast radius và chọn canary.",
-                        ToolKind.READ, RiskTier.LOW, Set.of(), false, 10, 5000)
+                        "List affected instance IDs (paged). Use to size blast radius and pick a canary.",
+                                ToolKind.READ, RiskTier.LOW, Set.of(), false, 10, 5000)
                         .withSchema(AgentTool.json(Map.of(
                                 "type", "object",
                                 "properties", Map.of(
@@ -79,7 +51,13 @@ public class FailureReadTools {
                     int cursor = Math.max(0, AgentTool.intArg(args, "cursor", 0));
                     var ids = ctx.failure().getAffectedInstanceIds();
                     if (ids == null || ids.isEmpty()) {
-                        return AgentTool.ToolResult.ok(Map.of("instances", List.of(), "total", 0), null);
+                        return AgentTool.ToolResult.ok(
+                                Map.of(
+                                        "instances", List.of(),
+                                        "total", 0,
+                                        "cursor", 0,
+                                        "hasMore", false),
+                                null);
                     }
                     var page = ids.stream().skip(cursor).limit(limit).toList();
                     return AgentTool.ToolResult.ok(
@@ -97,8 +75,8 @@ public class FailureReadTools {
         return new AgentTool.SimpleTool(
                 AgentTool.ToolSpec.of(
                         "list_recent_changes",
-                        "Các change event (deploy/config/secret) trong cửa sổ trước failure. Lọc theo env.",
-                        ToolKind.READ, RiskTier.LOW, Set.of("environmentId"), false, 10, 5000)
+                        "Deploy/config/secret changes shortly before the failure.",
+                                ToolKind.READ, RiskTier.LOW, Set.of("environmentId"), false, 10, 5000)
                         .withSchema(AgentTool.json(Map.of(
                                 "type", "object",
                                 "properties", Map.of(
@@ -134,8 +112,8 @@ public class FailureReadTools {
         return new AgentTool.SimpleTool(
                 AgentTool.ToolSpec.of(
                         "get_performance_baseline",
-                        "Baseline hiệu năng (p50/p95/p99) của element. Dùng khi nghi ngờ stuck/latency.",
-                        ToolKind.READ, RiskTier.LOW, Set.of(), false, 10, 2000)
+                        "Element latency baseline p50/p95/p99. Use when suspecting stuck/slow.",
+                                ToolKind.READ, RiskTier.LOW, Set.of(), false, 10, 2000)
                         .withSchema(AgentTool.json(Map.of(
                                 "type", "object",
                                 "properties", Map.of(
@@ -175,8 +153,8 @@ public class FailureReadTools {
         return new AgentTool.SimpleTool(
                 AgentTool.ToolSpec.of(
                         "search_similar_cases",
-                        "Tìm các phiên agent/failure tương tự đã RESOLVED_VERIFIED trong quá khứ.",
-                        ToolKind.READ, RiskTier.LOW, Set.of("environmentId"), false, 10, 5000)
+                        "Past RESOLVED_VERIFIED cases with the same fingerprint.",
+                                ToolKind.READ, RiskTier.LOW, Set.of("environmentId"), false, 10, 5000)
                         .withSchema(AgentTool.json(Map.of(
                                 "type", "object",
                                 "properties", Map.of(
@@ -199,8 +177,8 @@ public class FailureReadTools {
         return new AgentTool.SimpleTool(
                 AgentTool.ToolSpec.of(
                         "run_analyzer",
-                        "Chạy 1 analyzer cụ thể để sinh finding.",
-                        ToolKind.READ, RiskTier.LOW, Set.of(), false, 15, 5000)
+                        "Run one analyzer and return its findings.",
+                                ToolKind.READ, RiskTier.LOW, Set.of(), false, 15, 5000)
                         .withSchema(AgentTool.json(Map.of(
                                 "type", "object",
                                 "properties", Map.of(
@@ -243,9 +221,8 @@ public class FailureReadTools {
         return new AgentTool.SimpleTool(
                 AgentTool.ToolSpec.of(
                         "check_success_criteria",
-                        "Chấm tiêu chí thành công trên dữ liệu thật. Trả PASS/FAIL/UNKNOWN (UNKNOWN ≠ PASS). "
-                                + "PHẢI gọi SAU hành động ghi cuối.",
-                        ToolKind.READ, RiskTier.LOW, Set.of(), false, 15, 5000)
+                        "Grade success criteria on live data: PASS/FAIL/UNKNOWN (UNKNOWN is not PASS). Call AFTER the last write.",
+                                ToolKind.READ, RiskTier.LOW, Set.of(), false, 15, 5000)
                         .withSchema(AgentTool.json(Map.of(
                                 "type", "object",
                                 "properties", Map.of(
@@ -256,8 +233,10 @@ public class FailureReadTools {
                                                         "type", "object",
                                                         "properties", Map.of(
                                                                 "type", Map.of("type", "string", "enum", List.of(
-                                                                        "INCIDENT_CLOSED", "ELEMENT_PROGRESSED", "JOB_COMPLETED",
-                                                                        "INSTANCE_FINISHED", "NO_RECURRENCE", "WORKER_HEALTHY")),
+                                                                        "INCIDENT_CLOSED", "ELEMENT_PROGRESSED",
+                                                                                "JOB_COMPLETED",
+                                                                        "INSTANCE_FINISHED", "NO_RECURRENCE",
+                                                                        "WORKER_HEALTHY")),
                                                                 "args", Map.of("type", "object")),
                                                         "required", List.of("type")))),
                                 "required", List.of("criteria")))),

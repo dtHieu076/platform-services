@@ -16,15 +16,14 @@ public class ControlTools {
         return new AgentTool.SimpleTool(
                 AgentTool.ToolSpec.of(
                         "wait_and_check",
-                        "Hẹn quan sát lại sau N giây. Dùng khi vừa thực hiện hành động và cần chờ "
-                                + "hệ thống hội tụ (VD: retry rồi chờ incident đóng). Phiên chuyển WAITING_OBSERVATION.",
-                        ToolKind.CONTROL, RiskTier.LOW,
+                        "Wait N seconds before re-checking (max 600). Use after a write to let the system converge.",
+                                ToolKind.CONTROL, RiskTier.LOW,
                         Set.of(), false, 5, 500)
                         .withSchema(AgentTool.jsonSchema("""
                                 {"type":"object","properties":{
                                   "seconds":{"type":"integer","minimum":1,"maximum":600},
-                                  "check":{"type":"string"}},
-                                 "required":["seconds"]}
+                                  "check":{"type":["string","null"],"nullable":true}},
+                                         "required":["seconds"]}
                                 """)),
                 (ctx, args) -> {
                     int seconds = AgentTool.intArg(args, "seconds", 30);
@@ -39,9 +38,8 @@ public class ControlTools {
         return new AgentTool.SimpleTool(
                 AgentTool.ToolSpec.of(
                         "ask_human",
-                        "Đặt câu hỏi cho con người khi không chắc chắn. Dùng khi thiếu thông tin "
-                                + "mà tool không lấy được. Phiên chuyển WAITING_HUMAN.",
-                        ToolKind.CONTROL, RiskTier.LOW,
+                        "Ask operator a question when tools can't retrieve the answer. Session moves to WAITING_HUMAN.",
+                                ToolKind.CONTROL, RiskTier.LOW,
                         Set.of(), false, 5, 500)
                         .withSchema(AgentTool.jsonSchema("""
                                 {"type":"object","properties":{
@@ -65,8 +63,8 @@ public class ControlTools {
         return new AgentTool.SimpleTool(
                 AgentTool.ToolSpec.of(
                         "write_note",
-                        "Ghi chú giả thuyết hoặc tiến độ vào bộ nhớ làm việc của phiên.",
-                        ToolKind.CONTROL, RiskTier.LOW,
+                        "Record a hypothesis or progress note in session memory.",
+                                ToolKind.CONTROL, RiskTier.LOW,
                         Set.of(), false, 5, 300)
                         .withSchema(AgentTool.jsonSchema("""
                                 {"type":"object","properties":{"text":{"type":"string"}},
@@ -87,9 +85,8 @@ public class ControlTools {
         return new AgentTool.SimpleTool(
                 AgentTool.ToolSpec.of(
                         "finish",
-                        "Kết thúc phiên với báo cáo. Với RESOLVED_VERIFIED phải đã gọi check_success_criteria "
-                                + "SAU hành động ghi cuối và mọi tiêu chí PASS. Với HANDED_OFF dùng khi không thể "
-                                + "tự xử lý, cần chuyển người.",
+                        "Finish the session with a report. RESOLVED_VERIFIED requires check_success_criteria "
+                                        + "AFTER the last write with all criteria PASS. Use HANDED_OFF when escalation is needed.",
                         ToolKind.CONTROL, RiskTier.LOW,
                         Set.of(), false, 10, 2000)
                         .withSchema(AgentTool.jsonSchema("""
@@ -97,11 +94,19 @@ public class ControlTools {
                                   "outcome":{"type":"string","enum":[
                                     "RESOLVED_VERIFIED","MITIGATED_UNVERIFIED","HANDED_OFF","NO_ACTION_NEEDED"]},
                                   "summary":{"type":"string"},
-                                  "rootCause":{"type":"object"},
-                                  "actionsTaken":{"type":"array","items":{"type":"object"}},
-                                  "verification":{"type":"array","items":{"type":"object"}},
-                                  "followUp":{"type":"array","items":{"type":"string"}},
-                                  "catalogSuggestion":{"type":"object"}},
+                                  "rootCause":{
+                                            "type":["object","null"],
+                                    "nullable":true,
+                                    "properties":{
+                                      "summary":{"type":"string"},
+                                      "evidenceRefs":{"type":"array","items":{"type":"string"}}}},
+                                  "actionsTaken":{"type":["array","null"],"nullable":true,
+                                    "items":{"type":"object"}},
+                                  "verification":{"type":["array","null"],"nullable":true,
+                                    "items":{"type":"object"}},
+                                  "followUp":{"type":["array","null"],"nullable":true,
+                                    "items":{"type":"string"}},
+                                  "catalogSuggestion":{"type":["object","null"],"nullable":true}},
                                  "required":["outcome","summary"]}
                                 """)),
                 (ctx, args) -> {

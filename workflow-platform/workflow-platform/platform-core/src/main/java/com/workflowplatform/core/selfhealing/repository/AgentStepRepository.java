@@ -8,4 +8,6 @@ public interface AgentStepRepository extends JpaRepository<AgentStepEntity, UUID
     List<AgentStepEntity> findBySessionIdOrderBySeqAsc(UUID sessionId);
 
     long countBySessionId(UUID sessionId);
+
+    Optional<AgentStepEntity> findFirstBySessionIdAndEvidenceRef(UUID sessionId, String evidenceRef);
 }

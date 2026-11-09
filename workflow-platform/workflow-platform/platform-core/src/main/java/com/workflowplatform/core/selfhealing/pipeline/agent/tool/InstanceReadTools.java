@@ -16,7 +16,7 @@ Bao gồm: xem state instance, biến, BPMN element, so sánh biến.
 */
 
 @Configuration
-@RequiredArgsConstructor 
+@RequiredArgsConstructor
 public class InstanceReadTools {
 
     private final ProcessInstanceStateSourcePort instanceStates;
@@ -25,129 +25,36 @@ public class InstanceReadTools {
     private final BpmnElementNameResolver bpmnResolver;
 
     @Bean
-    AgentTool getInstanceState() {
+    AgentTool inspectInstance() {
         return new AgentTool.SimpleTool(
                 AgentTool.ToolSpec.of(
-                        "get_instance_state",
-                        "Trạng thái 1 instance: status, active elements, incidents đang open.",
-                        ToolKind.READ, RiskTier.LOW, Set.of(), false, 10, 3000)
-                        .withSchema(AgentTool.json(Map.of(
-                                "type", "object",
-                                "properties", Map.of("instanceId", Map.of("type", "string", "format", "uuid")),
-                                "required", List.of("instanceId")))),
+                        "inspect_instance",
+                                "Inspect one affected instance. include: state (status, active elements, open incidents), "
+                                + "variables (at failure time; optional names), element (BPMN element name). Default: all.",
+                        ToolKind.READ, RiskTier.LOW, Set.of(), false, 15, 5000)
+                        .withSchema(AgentTool.jsonSchema(
+                                """
+                                        {"type":"object","properties":{
+                                          "instanceId":{"type":"string"},
+                                          "include":{"type":"array","items":{"type":"string","enum":["state","variables","element"]}},
+                                          "names":{"type":"array","items":{"type":"string"}}},
+                                         "required":["instanceId"]}
+                                        """)),
                 (ctx, args) -> {
-                    UUID instanceId = AgentTool.uuidArg(args, "instanceId");
-                    if (instanceId == null)
+                    UUID id = AgentTool.uuidArg(args, "instanceId");
+                    if (id == null)
                         return AgentTool.ToolResult.error("INSTANCE_ID_REQUIRED");
-                    ctx.requireInScope(instanceId);
-
-                    var snapshot = instanceStates.getInstance(instanceId).orElse(null);
-                    if (snapshot == null) {
-                        return AgentTool.ToolResult.ok(
-                                Map.of("instanceId", instanceId.toString(), "exists", false), null);
-                    }
-                    var active = instanceStates.getActiveElements(instanceId);
-                    var openIncidents = incidents.findByProcessInstanceIdAndStatus(instanceId, "open");
-
-                    return AgentTool.ToolResult.ok(Map.of(
-                            "instanceId", instanceId.toString(),
-                            "exists", true,
-                            "status", String.valueOf(snapshot.status()),
-                            "processDefinitionId", snapshot.processDefinitionId() == null
-                                    ? "null"
-                                    : snapshot.processDefinitionId().toString(),
-                            "processVersion", snapshot.processDefinitionVersion() == null
-                                    ? 0
-                                    : snapshot.processDefinitionVersion(),
-                            "startTime", String.valueOf(snapshot.startTime()),
-                            "endTime", String.valueOf(snapshot.endTime()),
-                            "activeElements", active.stream().map(a -> Map.<String, Object>of(
-                                    "elementInstanceKey", a.elementInstanceKey(),
-                                    "elementId", String.valueOf(a.elementId()),
-                                    "elementType", String.valueOf(a.elementType()),
-                                    "state", String.valueOf(a.state()),
-                                    "activatedAt", String.valueOf(a.activatedAt()))).toList(),
-                            "openIncidents", openIncidents.stream().map(i -> Map.<String, Object>of(
-                                    "id", i.getId().toString(),
-                                    "type", String.valueOf(i.getIncidentType()),
-                                    "message", String.valueOf(i.getIncidentMessage()))).toList()),
-                            null);
-                });
-    }
-
-    @Bean
-    AgentTool getInstanceVariables() {
-        return new AgentTool.SimpleTool(
-                AgentTool.ToolSpec.of(
-                        "get_instance_variables",
-                        "Đọc biến của instance tại thời điểm failure. Giá trị lớn bị truncate.",
-                        ToolKind.READ, RiskTier.LOW, Set.of(), false, 10, 5000)
-                        .withSchema(AgentTool.json(Map.of(
-                                "type", "object",
-                                "properties", Map.of(
-                                        "instanceId", Map.of("type", "string", "format", "uuid"),
-                                        "names", Map.of("type", "array", "items", Map.of("type", "string"))),
-                                "required", List.of("instanceId")))),
-                (ctx, args) -> {
-                    UUID instanceId = AgentTool.uuidArg(args, "instanceId");
-                    if (instanceId == null)
-                        return AgentTool.ToolResult.error("INSTANCE_ID_REQUIRED");
-                    ctx.requireInScope(instanceId);
-
-                    var vars = instanceStates.getVariablesAt(instanceId, ctx.failure().getDetectedAt());
-                    List<String> names = AgentTool.listArg(args, "names");
-                    Map<String, Object> filtered = new LinkedHashMap<>();
-                    for (var e : vars.entrySet()) {
-                        if (names.isEmpty() || names.contains(e.getKey())) {
-                            filtered.put(e.getKey(), summarizeValue(e.getValue()));
-                        }
-                    }
-                    return AgentTool.ToolResult.ok(
-                            Map.of("instanceId", instanceId.toString(), "variables", filtered), null);
-                });
-    }
-
-    @Bean
-    AgentTool getBpmnElement() {
-        return new AgentTool.SimpleTool(
-                AgentTool.ToolSpec.of(
-                        "get_bpmn_element",
-                        "Mô tả element trong BPMN (tên, process name).",
-                        ToolKind.READ, RiskTier.LOW, Set.of(), false, 10, 3000)
-                        .withSchema(AgentTool.json(Map.of(
-                                "type", "object",
-                                "properties", Map.of(
-                                        "pdId", Map.of("type", "string", "format", "uuid"),
-                                        "version", Map.of("type", "integer"),
-                                        "elementId", Map.of("type", "string"))))),
-                (ctx, args) -> {
-                    UUID pdId = AgentTool.uuidArg(args, "pdId");
-                    if (pdId == null)
-                        pdId = ctx.failure().getProcessDefinitionId();
-                    Integer version = args.get("version") instanceof Number n
-                            ? n.intValue()
-                            : ctx.failure().getProcessDefinitionVersion();
-                    String elementId = AgentTool.strArg(args, "elementId",
-                            ctx.failure().getElementId());
-                    if (pdId == null || version == null || elementId == null) {
-                        return AgentTool.ToolResult.error("MISSING_ARGS: pdId/version/elementId");
-                    }
+                    ctx.requireInScope(id);
+                    var include = AgentTool.listArg(args, "include");
+                    boolean all = include.isEmpty();
                     Map<String, Object> out = new LinkedHashMap<>();
-                    out.put("processDefinitionId", pdId.toString());
-                    out.put("version", version);
-                    out.put("elementId", elementId);
-                    try {
-                        String name = bpmnResolver.nameOf(pdId, version, elementId);
-                        out.put("name", name == null ? elementId : name);
-                    } catch (RuntimeException ex) {
-                        out.put("name", elementId);
-                    }
-                    try {
-                        var pd = processDefinitions.findById(pdId).orElse(null);
-                        if (pd != null)
-                            out.put("processName", pd.getName());
-                    } catch (RuntimeException ignored) {
-                    }
+                    out.put("instanceId", id.toString());
+                    if (all || include.contains("state"))
+                        out.put("state", stateOf(id));
+                    if (all || include.contains("variables"))
+                        out.put("variables", variablesOf(ctx, id, AgentTool.listArg(args, "names")));
+                    if (all || include.contains("element"))
+                        out.put("element", elementOf(ctx));
                     return AgentTool.ToolResult.ok(out, null);
                 });
     }
@@ -267,5 +174,57 @@ public class InstanceReadTools {
         if (v instanceof List)
             return "array";
         return v.getClass().getSimpleName();
+    }
+
+    private Map<String, Object> stateOf(UUID id) {
+        var snapshot = instanceStates.getInstance(id).orElse(null);
+        if (snapshot == null)
+            return Map.of("exists", false);
+        var active = instanceStates.getActiveElements(id);
+        var open = incidents.findByProcessInstanceIdAndStatus(id, "open");
+        return Map.of(
+                "exists", true,
+                "status", String.valueOf(snapshot.status()),
+                "activeElements", active.stream().map(a -> Map.<String, Object>of(
+                        "elementInstanceKey", a.elementInstanceKey(),
+                        "elementId", String.valueOf(a.elementId()),
+                        "elementType", String.valueOf(a.elementType()),
+                        "state", String.valueOf(a.state()))).toList(),
+                "openIncidents", open.stream().map(i -> Map.<String, Object>of(
+                        "id", i.getId().toString(),
+                        "type", String.valueOf(i.getIncidentType()),
+                        "message", String.valueOf(i.getIncidentMessage()))).toList());
+    }
+
+    private Map<String, Object> variablesOf(AgentTool.ToolContext ctx, UUID id, List<String> names) {
+        var vars = instanceStates.getVariablesAt(id, ctx.failure().getDetectedAt());
+        Map<String, Object> out = new LinkedHashMap<>();
+        vars.forEach((k, v) -> {
+            if (names.isEmpty() || names.contains(k))
+                out.put(k, summarizeValue(v));
+        });
+        return out;
+    }
+
+    private Map<String, Object> elementOf(AgentTool.ToolContext ctx) {
+        var f = ctx.failure();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("elementId", f.getElementId());
+        if (f.getProcessDefinitionId() == null || f.getProcessDefinitionVersion() == null
+                || f.getElementId() == null)
+            return out;
+        try {
+            String name = bpmnResolver.nameOf(
+                    f.getProcessDefinitionId(), f.getProcessDefinitionVersion(), f.getElementId());
+            out.put("name", name == null ? f.getElementId() : name);
+        } catch (RuntimeException ex) {
+            out.put("name", f.getElementId());
+        }
+        try {
+            processDefinitions.findById(f.getProcessDefinitionId())
+                    .ifPresent(p -> out.put("processName", p.getName()));
+        } catch (RuntimeException ignored) {
+        }
+        return out;
     }
 }

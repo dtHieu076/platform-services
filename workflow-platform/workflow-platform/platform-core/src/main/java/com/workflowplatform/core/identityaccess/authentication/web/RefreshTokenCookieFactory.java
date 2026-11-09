@@ -10,19 +10,19 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class RefreshTokenCookieFactory {
 
-  private final AuthenticationSessionProperties properties;
+    private final AuthenticationSessionProperties properties;
 
-  public ResponseCookie create(String token, Duration maxAge) {
-    return ResponseCookie.from(properties.refreshCookieName(), token)
-        .httpOnly(true)
-        .secure(properties.refreshCookieSecure())
-        .sameSite(properties.refreshCookieSameSite())
-        .path(properties.refreshCookiePath())
-        .maxAge(maxAge)
-        .build();
-  }
+    public ResponseCookie create(String token, Duration maxAge) {
+        return ResponseCookie.from(properties.refreshCookieName(), token)
+                .httpOnly(true)
+                .secure(properties.refreshCookieSecure())
+                .sameSite(properties.refreshCookieSameSite())
+                .path(properties.refreshCookiePath())
+                .maxAge(maxAge)
+                .build();
+    }
 
-  public ResponseCookie clear() {
-    return create("", Duration.ZERO);
-  }
+    public ResponseCookie clear() {
+        return create("", Duration.ZERO);
+    }
 }

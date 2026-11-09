@@ -26,6 +26,31 @@ public class ToolOutputFilter {
     private static final Pattern TOKEN_PATTERN = Pattern.compile(
             "(?i)(authorization\\s*[:=]\\s*)(\\S+)|(bearer\\s+)([A-Za-z0-9._\\-]+)|(password\\s*[:=]\\s*)(\"[^\"]*\"|'[^']*'|\\S+)");
 
+    private static final com.fasterxml.jackson.databind.ObjectMapper JSON = com.fasterxml.jackson.databind.json.JsonMapper
+            .builder().build();
+
+    public record Shaped(Map<String, Object> view, Map<String, Object> full) {
+    }
+
+    /**
+     * view = thứ model thấy (đã redact + cắt);
+     * full = bản đầy đủ đã redact (chỉ khi view bị cắt) để read_evidence đọc lại.
+     * Đây là điểm DUY NHẤT quyết định cái gì trả về LLM.
+     */
+    public Shaped shape(AgentTool.ToolResult result, AgentTool.ToolSpec spec,
+            SelfHealingEnvironmentConfigEntity envCfg) {
+        if (result == null)
+            return new Shaped(Map.of(), null);
+        if (result.error() != null)
+            return new Shaped(Map.of("error", redactText(result.error())), null);
+        Map<String, Object> redacted = redactMap(result.data());
+        Map<String, Object> view = truncate(redacted, spec.maxResultChars());
+        boolean cut = Boolean.TRUE.equals(view.get("_truncated"));
+        if (result.evidenceRef() != null)
+            view = withEvidenceRef(view, result.evidenceRef());
+        return new Shaped(view, cut ? redacted : null);
+    }
+
     public Map<String, Object> apply(
             AgentTool.ToolResult result, AgentTool.ToolSpec spec,
             SelfHealingEnvironmentConfigEntity envCfg) {
@@ -89,19 +114,41 @@ public class ToolOutputFilter {
         if (maxChars <= 0)
             return data;
         try {
-            String json = com.fasterxml.jackson.databind.json.JsonMapper.builder()
-                    .build().writeValueAsString(data);
+            String json = JSON.writeValueAsString(data);
             if (json.length() <= maxChars)
                 return data;
-            // Giữ structure nhưng stringify gọn
-            Map<String, Object> out = new LinkedHashMap<>();
-            out.put("_truncated", true);
-            out.put("_originalLength", json.length());
-            out.put("_head", json.substring(0, maxChars));
-            return out;
+            // Cắt có cấu trúc: giữ hình dạng JSON thay vì stringify phần đầu (mất shape).
+            Map<String, Object> shrunk = new LinkedHashMap<>();
+            data.forEach((k, v) -> shrunk.put(k, shrink(v, 0)));
+            shrunk.put("_truncated", true);
+            shrunk.put("_hint", "read_evidence(ref, field, offset, limit) for the rest");
+            if (JSON.writeValueAsString(shrunk).length() <= maxChars)
+                return shrunk;
+            return Map.of("_truncated", true, "_originalLength", json.length(),
+                    "_head", json.substring(0, maxChars));
         } catch (Exception e) {
             return Map.of("_error", "TRUNCATE_FAILED");
         }
+    }
+
+    private Object shrink(Object v, int depth) {
+        if (v instanceof String s)
+            return s.length() > 240 ? s.substring(0, 240) + "…(+" + (s.length() - 240) + ")" : s;
+        if (v instanceof List<?> l) {
+            int n = Math.min(l.size(), depth == 0 ? 8 : 4);
+            List<Object> out = new ArrayList<>();
+            for (int i = 0; i < n; i++)
+                out.add(shrink(l.get(i), depth + 1));
+            if (l.size() > n)
+                out.add(Map.of("_more", l.size() - n));
+            return out;
+        }
+        if (v instanceof Map<?, ?> m) {
+            Map<String, Object> out = new LinkedHashMap<>();
+            m.forEach((k, x) -> out.put(String.valueOf(k), shrink(x, depth + 1)));
+            return out;
+        }
+        return v;
     }
 
     private Map<String, Object> withEvidenceRef(Map<String, Object> data, String ref) {

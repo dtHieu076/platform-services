@@ -26,7 +26,23 @@ public interface AgentModelPort {
         }
     }
 
-    record Message(String role, String content) {
+    record Message(String role, String content, List<ToolCallRequest> toolCalls,
+            String toolCallId, String toolName) {
+        public Message {
+            toolCalls = toolCalls == null ? List.of() : List.copyOf(toolCalls);
+        }
+
+        public Message(String role, String content) {
+            this(role, content, List.of(), null, null);
+        }
+
+        public static Message assistant(String text, List<ToolCallRequest> calls) {
+            return new Message("assistant", text, calls, null, null);
+        }
+
+        public static Message tool(String callId, String name, String json) {
+            return new Message("tool", json, List.of(), callId, name);
+        }
     }
 
     record ToolCallRequest(String callId, String name, Map<String, Object> args) {
@@ -42,7 +58,14 @@ public interface AgentModelPort {
             int completionTokens,
             long latencyMs,
             String provider,
-            String model) {
+            String model,
+            int cachedTokens) {
+
+        public ModelTurn(String text, List<ToolCallRequest> toolCalls, int promptTokens,
+                int completionTokens, long latencyMs, String provider, String model) {
+            this(text, toolCalls, promptTokens, completionTokens, latencyMs, provider, model, 0);
+        }
+
         public ModelTurn {
             toolCalls = toolCalls == null ? List.of() : List.copyOf(toolCalls);
         }
@@ -63,18 +86,28 @@ public interface AgentModelPort {
     class ModelException extends RuntimeException {
         public enum Kind {
             RATE_LIMIT, AUTH, TIMEOUT, PROVIDER_5XX,
-            CONTEXT_TOO_LONG, TOOL_ARGS_INVALID, UNKNOWN
+            CONTEXT_TOO_LONG, TOOL_ARGS_INVALID, MODEL_NOT_FOUND, UNKNOWN
         }
 
         private final Kind kind;
+        private final long retryAfterMs;
 
         public ModelException(Kind kind, String message, Throwable cause) {
+            this(kind, message, cause, 0L);
+        }
+
+        public ModelException(Kind kind, String message, Throwable cause, long retryAfterMs) {
             super(message, cause);
             this.kind = kind;
+            this.retryAfterMs = retryAfterMs;
         }
 
         public Kind kind() {
             return kind;
+        }
+
+        public long retryAfterMs() {
+            return retryAfterMs;
         }
 
         public boolean isTransient() {

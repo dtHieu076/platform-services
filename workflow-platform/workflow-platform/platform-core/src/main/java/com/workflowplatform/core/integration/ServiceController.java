@@ -1,25 +1,29 @@
 package com.workflowplatform.core.integration;
 
-import com.workflowplatform.core.integration.dto.request.ListRecentFailuresRequest;
-import com.workflowplatform.core.integration.dto.request.ListServiceMetricsRequest;
-import com.workflowplatform.core.integration.dto.request.ListServicesRequest;
-import com.workflowplatform.core.integration.dto.request.LookupServicesRequest;
-import com.workflowplatform.core.integration.dto.request.RegisterServiceRequest;
-import com.workflowplatform.core.integration.dto.request.UpdateServiceRequest;
-import com.workflowplatform.core.integration.dto.response.RecentFailureItemResponse;
-import com.workflowplatform.core.integration.dto.response.ServiceAvailabilityResponse;
-import com.workflowplatform.core.integration.dto.response.ServiceDetailResponse;
-import com.workflowplatform.core.integration.dto.response.ServiceListItemResponse;
-import com.workflowplatform.core.integration.dto.response.ServiceLiveStatsResponse;
-import com.workflowplatform.core.integration.dto.response.ServiceLookupResponse;
-import com.workflowplatform.core.integration.dto.response.ServiceMetricsRangeResponse;
-import com.workflowplatform.core.integration.dto.response.ServiceMetricsResponse;
-import com.workflowplatform.core.integration.dto.response.ServicePageResponse;
-import com.workflowplatform.core.integration.dto.response.ServiceResponse;
+import com.workflowplatform.core.integration.dto.MetricsContracts.ListServiceMetricsRequest;
+import com.workflowplatform.core.integration.dto.MetricsContracts.ServiceMetricsRangeResponse;
+import com.workflowplatform.core.integration.dto.MetricsContracts.ServiceMetricsResponse;
+import com.workflowplatform.core.integration.dto.ServiceContracts.CredentialCreatedResponse;
+import com.workflowplatform.core.integration.dto.ServiceContracts.GenerateServiceCredentialRequest;
+import com.workflowplatform.core.integration.dto.ServiceContracts.ListRecentFailuresRequest;
+import com.workflowplatform.core.integration.dto.ServiceContracts.ListServicesRequest;
+import com.workflowplatform.core.integration.dto.ServiceContracts.LookupServicesRequest;
+import com.workflowplatform.core.integration.dto.ServiceContracts.RecentFailureItemResponse;
+import com.workflowplatform.core.integration.dto.ServiceContracts.RegisterServiceRequest;
+import com.workflowplatform.core.integration.dto.ServiceContracts.ServiceAvailabilityResponse;
+import com.workflowplatform.core.integration.dto.ServiceContracts.ServiceCredentialResponse;
+import com.workflowplatform.core.integration.dto.ServiceContracts.ServiceDetailResponse;
+import com.workflowplatform.core.integration.dto.ServiceContracts.ServiceHealthCheckResponse;
+import com.workflowplatform.core.integration.dto.ServiceContracts.ServiceListItemResponse;
+import com.workflowplatform.core.integration.dto.ServiceContracts.ServiceLiveStatsResponse;
+import com.workflowplatform.core.integration.dto.ServiceContracts.ServiceLookupResponse;
+import com.workflowplatform.core.integration.dto.ServiceContracts.ServicePageResponse;
+import com.workflowplatform.core.integration.dto.ServiceContracts.ServiceResponse;
+import com.workflowplatform.core.integration.dto.ServiceContracts.UpdateServiceRequest;
 import com.workflowplatform.core.integration.entity.enums.MetricsGranularity;
-import com.workflowplatform.core.integration.service.ServiceCommandService;
+import com.workflowplatform.core.integration.service.ServiceCredentialService;
+import com.workflowplatform.core.integration.service.ServiceManagementService;
 import com.workflowplatform.core.integration.service.ServiceMetricsService;
-import com.workflowplatform.core.integration.service.ServiceQueryService;
 import com.workflowplatform.core.shared.error.BusinessException;
 import com.workflowplatform.core.shared.error.ErrorCode;
 import com.workflowplatform.core.shared.security.ActorContextPort;
@@ -27,7 +31,6 @@ import com.workflowplatform.core.shared.security.ActorPrincipal;
 import com.workflowplatform.core.shared.web.ApiResponse;
 import com.workflowplatform.core.shared.web.PageResponse;
 import com.workflowplatform.core.systemconfig.service.EnvironmentResolver;
-import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -54,250 +57,234 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class ServiceController {
 
-  private final ServiceCommandService commandService;
-  private final ServiceQueryService queryService;
-  private final EnvironmentResolver environmentResolver;
-  private final ActorContextPort actorContext;
-  private final ServiceMetricsService metricsService;
+    private final ServiceManagementService managementService;
+    private final ServiceCredentialService credentialService;
+    private final ServiceMetricsService metricsService;
+    private final EnvironmentResolver environmentResolver;
+    private final ActorContextPort actorContext;
 
-  // ============================================================
-  // REGISTER
-  // ============================================================
+    // ============================================================
+    // REGISTER / LIST / DETAIL / LOOKUP / AVAILABILITY
+    // ============================================================
 
-  @PostMapping
-  public ResponseEntity<ApiResponse<ServiceResponse>> register(
-      @RequestHeader("X-Environment") String environment,
-      @Valid @RequestBody RegisterServiceRequest request,
-      HttpServletRequest httpServletRequest) {
+    @PostMapping
+    public ResponseEntity<ApiResponse<ServiceResponse>> register(
+            @RequestHeader("X-Environment") String environment,
+            @Valid @RequestBody RegisterServiceRequest request,
+            HttpServletRequest httpServletRequest) {
 
-    ActorPrincipal actor = requirePlatformAdmin();
-    UUID environmentId = environmentResolver.resolve(environment);
+        ActorPrincipal actor = requirePlatformAdmin();
+        UUID environmentId = environmentResolver.resolve(environment);
 
-    ServiceResponse response =
-        commandService.register(
-            environmentId,
-            request,
-            actor.id(),
-            resolveClientIp(httpServletRequest),
-            resolveUserAgent(httpServletRequest));
+        ServiceResponse response = managementService.register(
+                environmentId,
+                request,
+                actor.id(),
+                resolveClientIp(httpServletRequest),
+                resolveUserAgent(httpServletRequest));
 
-    return ResponseEntity.created(URI.create("/api/v1/services/" + response.id()))
-        .body(ApiResponse.success(response));
-  }
-
-  // ============================================================
-  // AVAILABILITY / CHECK-NAME
-  // ============================================================
-
-  @GetMapping("/availability")
-  public ResponseEntity<ApiResponse<ServiceAvailabilityResponse>> checkAvailability(
-      @RequestHeader("X-Environment") String environment,
-      @RequestParam("serviceId") String serviceId) {
-
-    UUID environmentId = environmentResolver.resolve(environment);
-    return ResponseEntity.ok(
-        ApiResponse.success(queryService.checkAvailability(environmentId, serviceId)));
-  }
-
-  @GetMapping("/check-name")
-  public ResponseEntity<ApiResponse<ServiceAvailabilityResponse>> checkName(
-      @RequestHeader("X-Environment") String environment, @RequestParam("name") String name) {
-
-    if (name == null || name.isBlank()) {
-      return ResponseEntity.ok(ApiResponse.success(ServiceAvailabilityResponse.alreadyExists("")));
+        return ResponseEntity.created(URI.create("/api/v1/services/" + response.id()))
+                .body(ApiResponse.success(response));
     }
 
-    UUID environmentId = environmentResolver.resolve(environment);
-    return ResponseEntity.ok(
-        ApiResponse.success(queryService.checkAvailability(environmentId, name)));
-  }
-
-  // ============================================================
-  // LIST / GET / LOOKUP
-  // ============================================================
-
-  @GetMapping
-  public ResponseEntity<PageResponse<ServiceListItemResponse>> list(
-      @RequestHeader("X-Environment") String environment,
-      @ModelAttribute ListServicesRequest request) {
-
-    UUID environmentId = environmentResolver.resolve(environment);
-    ServicePageResponse page = queryService.list(environmentId, request);
-
-    return ResponseEntity.ok(
-        PageResponse.of(page.items(), page.page(), page.pageSize(), page.totalItems()));
-  }
-
-  @GetMapping("/{id}")
-  public ResponseEntity<ApiResponse<ServiceDetailResponse>> get(
-      @RequestHeader("X-Environment") String environment, @PathVariable UUID id) {
-
-    UUID environmentId = environmentResolver.resolve(environment);
-    return ResponseEntity.ok(ApiResponse.success(queryService.detail(environmentId, id)));
-  }
-
-  @Operation(
-      summary = "Get service live stats",
-      description =
-          "Real-time snapshot: worker in-flight, per-topic throughput, pending count, 24h summary."
-              + " FE dùng để vẽ map realtime ở tab Vận hành.")
-  @GetMapping("/{id}/live-stats")
-  public ResponseEntity<ApiResponse<ServiceLiveStatsResponse>> liveStats(
-      @RequestHeader("X-Environment") String environment, @PathVariable UUID id) {
-
-    UUID environmentId = environmentResolver.resolve(environment);
-    return ResponseEntity.ok(ApiResponse.success(queryService.liveStats(environmentId, id)));
-  }
-
-  @GetMapping("/lookup")
-  public ResponseEntity<ApiResponse<List<ServiceLookupResponse>>> lookup(
-      @RequestHeader("X-Environment") String environment,
-      @RequestParam(required = false) String search,
-      @RequestParam(defaultValue = "20") int limit) {
-
-    UUID environmentId = environmentResolver.resolve(environment);
-    return ResponseEntity.ok(
-        ApiResponse.success(
-            queryService.lookup(environmentId, new LookupServicesRequest(search, limit))));
-  }
-
-  // ============================================================
-  // UPDATE / ACTIVATE / DEACTIVATE / DELETE
-  // ============================================================
-
-  @PutMapping("/{id}")
-  public ResponseEntity<ApiResponse<ServiceDetailResponse>> update(
-      @RequestHeader("X-Environment") String environment,
-      @PathVariable UUID id,
-      @RequestBody UpdateServiceRequest request) {
-
-    ActorPrincipal actor = actorContext.requireCurrentActor();
-    UUID environmentId = environmentResolver.resolve(environment);
-
-    return ResponseEntity.ok(
-        ApiResponse.success(commandService.update(environmentId, id, request, actor.id())));
-  }
-
-  @PostMapping("/{id}/activate")
-  public ResponseEntity<ApiResponse<ServiceDetailResponse>> activate(
-      @RequestHeader("X-Environment") String environment, @PathVariable UUID id) {
-
-    ActorPrincipal actor = actorContext.requireCurrentActor();
-    UUID environmentId = environmentResolver.resolve(environment);
-
-    return ResponseEntity.ok(
-        ApiResponse.success(commandService.activate(environmentId, id, null, actor.id())));
-  }
-
-  @PostMapping("/{id}/deactivate")
-  public ResponseEntity<ApiResponse<ServiceDetailResponse>> deactivate(
-      @RequestHeader("X-Environment") String environment, @PathVariable UUID id) {
-
-    ActorPrincipal actor = actorContext.requireCurrentActor();
-    UUID environmentId = environmentResolver.resolve(environment);
-
-    return ResponseEntity.ok(
-        ApiResponse.success(commandService.deactivate(environmentId, id, null, actor.id())));
-  }
-
-  @DeleteMapping("/{id}")
-  public ResponseEntity<Void> delete(
-      @RequestHeader("X-Environment") String environment, @PathVariable UUID id) {
-
-    ActorPrincipal actor = actorContext.requireCurrentActor();
-    UUID environmentId = environmentResolver.resolve(environment);
-
-    commandService.delete(environmentId, id, null, actor.id());
-    return ResponseEntity.noContent().build();
-  }
-
-  @GetMapping("/{id}/recent-failures")
-  public ResponseEntity<ApiResponse<List<RecentFailureItemResponse>>> recentFailures(
-      @RequestHeader("X-Environment") String environment,
-      @PathVariable UUID id,
-      @RequestParam(defaultValue = "24") int hours,
-      @RequestParam(defaultValue = "20") int limit) {
-
-    UUID environmentId = environmentResolver.resolve(environment);
-    ListRecentFailuresRequest request = new ListRecentFailuresRequest(hours, limit);
-    return ResponseEntity.ok(
-        ApiResponse.success(queryService.recentFailures(environmentId, id, request)));
-  }
-
-  @GetMapping("/{id}/metrics")
-  public ResponseEntity<ApiResponse<List<ServiceMetricsResponse>>> metrics(
-      @RequestHeader("X-Environment") String environment,
-      @PathVariable UUID id,
-      @RequestParam(defaultValue = "7") int days) {
-
-    UUID environmentId = environmentResolver.resolve(environment);
-    return ResponseEntity.ok(ApiResponse.success(metricsService.list(environmentId, id, days)));
-  }
-
-  @Operation(
-      summary = "Get service metrics by time range",
-      description =
-          "Returns daily/hourly/weekly/monthly aggregated metrics for a range."
-              + " Auto-detects granularity if not specified."
-              + " Supports comparison with the previous period of equal length.")
-  @GetMapping("/{id}/metrics/range")
-  public ResponseEntity<ApiResponse<ServiceMetricsRangeResponse>> metricsRange(
-      @RequestHeader("X-Environment") String environment,
-      @PathVariable UUID id,
-      @RequestParam Instant from,
-      @RequestParam Instant to,
-      @RequestParam(required = false) String granularity,
-      @RequestParam(required = false) Boolean comparePrevious) {
-
-    UUID environmentId = environmentResolver.resolve(environment);
-
-    ListServiceMetricsRequest request =
-        new ListServiceMetricsRequest(
-            from,
-            to,
-            granularity == null ? null : MetricsGranularity.from(granularity),
-            comparePrevious);
-
-    return ResponseEntity.ok(
-        ApiResponse.success(metricsService.listRange(environmentId, id, request)));
-  }
-
-  // ============================================================
-  // PRIVATE
-  // ============================================================
-
-  private ActorPrincipal requirePlatformAdmin() {
-    ActorPrincipal actor =
-        actorContext
-            .findCurrentActor()
-            .orElseThrow(
-                () ->
-                    BusinessException.of(
-                        ErrorCode.UNAUTHENTICATED, "Yêu cầu đăng nhập để thực hiện thao tác"));
-
-    if (!actor.isPlatformAdmin()) {
-      throw BusinessException.of(
-          ErrorCode.ACCESS_DENIED, "Chỉ Platform Admin có quyền đăng ký Service vệ tinh");
+    @GetMapping("/availability")
+    public ResponseEntity<ApiResponse<ServiceAvailabilityResponse>> checkAvailability(
+            @RequestHeader("X-Environment") String environment,
+            @RequestParam("serviceId") String serviceId) {
+        UUID environmentId = environmentResolver.resolve(environment);
+        return ResponseEntity.ok(ApiResponse.success(managementService.checkAvailability(environmentId, serviceId)));
     }
-    return actor;
-  }
 
-  private String resolveClientIp(HttpServletRequest request) {
-    if (request == null) {
-      return "unknown";
+    @GetMapping("/check-name")
+    public ResponseEntity<ApiResponse<ServiceAvailabilityResponse>> checkName(
+            @RequestHeader("X-Environment") String environment, @RequestParam("name") String name) {
+        if (name == null || name.isBlank()) {
+            return ResponseEntity.ok(ApiResponse.success(ServiceAvailabilityResponse.alreadyExists("")));
+        }
+        UUID environmentId = environmentResolver.resolve(environment);
+        return ResponseEntity.ok(ApiResponse.success(managementService.checkAvailability(environmentId, name)));
     }
-    return Optional.ofNullable(request.getHeader("X-Forwarded-For"))
-        .filter(ip -> !ip.isBlank())
-        .map(ip -> ip.split(",")[0].trim())
-        .orElseGet(() -> Optional.ofNullable(request.getRemoteAddr()).orElse("unknown"));
-  }
 
-  private String resolveUserAgent(HttpServletRequest request) {
-    if (request == null) {
-      return "unknown";
+    @GetMapping
+    public ResponseEntity<PageResponse<ServiceListItemResponse>> list(
+            @RequestHeader("X-Environment") String environment,
+            @ModelAttribute ListServicesRequest request) {
+        UUID environmentId = environmentResolver.resolve(environment);
+        ServicePageResponse page = managementService.list(environmentId, request);
+        return ResponseEntity.ok(PageResponse.of(page.items(), page.page(), page.pageSize(), page.totalItems()));
     }
-    return Optional.ofNullable(request.getHeader("User-Agent"))
-        .filter(ua -> !ua.isBlank())
-        .orElse("unknown");
-  }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<ServiceDetailResponse>> get(
+            @RequestHeader("X-Environment") String environment, @PathVariable UUID id) {
+        UUID environmentId = environmentResolver.resolve(environment);
+        return ResponseEntity.ok(ApiResponse.success(managementService.detail(environmentId, id)));
+    }
+
+    @GetMapping("/{id}/live-stats")
+    public ResponseEntity<ApiResponse<ServiceLiveStatsResponse>> liveStats(
+            @RequestHeader("X-Environment") String environment, @PathVariable UUID id) {
+        UUID environmentId = environmentResolver.resolve(environment);
+        return ResponseEntity.ok(ApiResponse.success(managementService.liveStats(environmentId, id)));
+    }
+
+    @GetMapping("/lookup")
+    public ResponseEntity<ApiResponse<List<ServiceLookupResponse>>> lookup(
+            @RequestHeader("X-Environment") String environment,
+            @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "20") int limit) {
+        UUID environmentId = environmentResolver.resolve(environment);
+        return ResponseEntity.ok(
+                ApiResponse.success(managementService.lookup(environmentId, new LookupServicesRequest(search, limit))));
+    }
+
+    // ============================================================
+    // UPDATE / ACTIVATE / DEACTIVATE / DELETE
+    // ============================================================
+
+    @PutMapping("/{id}")
+    public ResponseEntity<ApiResponse<ServiceDetailResponse>> update(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @RequestBody UpdateServiceRequest request) {
+        ActorPrincipal actor = actorContext.requireCurrentActor();
+        UUID environmentId = environmentResolver.resolve(environment);
+        return ResponseEntity.ok(ApiResponse.success(managementService.update(environmentId, id, request, actor.id())));
+    }
+
+    @PostMapping("/{id}/activate")
+    public ResponseEntity<ApiResponse<ServiceDetailResponse>> activate(
+            @RequestHeader("X-Environment") String environment, @PathVariable UUID id) {
+        ActorPrincipal actor = actorContext.requireCurrentActor();
+        UUID environmentId = environmentResolver.resolve(environment);
+        return ResponseEntity.ok(ApiResponse.success(managementService.activate(environmentId, id, null, actor.id())));
+    }
+
+    @PostMapping("/{id}/deactivate")
+    public ResponseEntity<ApiResponse<ServiceDetailResponse>> deactivate(
+            @RequestHeader("X-Environment") String environment, @PathVariable UUID id) {
+        ActorPrincipal actor = actorContext.requireCurrentActor();
+        UUID environmentId = environmentResolver.resolve(environment);
+        return ResponseEntity
+                .ok(ApiResponse.success(managementService.deactivate(environmentId, id, null, actor.id())));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(
+            @RequestHeader("X-Environment") String environment, @PathVariable UUID id) {
+        ActorPrincipal actor = actorContext.requireCurrentActor();
+        UUID environmentId = environmentResolver.resolve(environment);
+        managementService.delete(environmentId, id, null, actor.id());
+        return ResponseEntity.noContent().build();
+    }
+
+    // ============================================================
+    // RECENT FAILURES / METRICS
+    // ============================================================
+
+    @GetMapping("/{id}/recent-failures")
+    public ResponseEntity<ApiResponse<List<RecentFailureItemResponse>>> recentFailures(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "24") int hours,
+            @RequestParam(defaultValue = "20") int limit) {
+        UUID environmentId = environmentResolver.resolve(environment);
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        managementService.recentFailures(environmentId, id,
+                                new ListRecentFailuresRequest(hours, limit))));
+    }
+
+    @GetMapping("/{id}/metrics")
+    public ResponseEntity<ApiResponse<List<ServiceMetricsResponse>>> metrics(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "7") int days) {
+        UUID environmentId = environmentResolver.resolve(environment);
+        return ResponseEntity.ok(ApiResponse.success(metricsService.list(environmentId, id, days)));
+    }
+
+    @GetMapping("/{id}/metrics/range")
+    public ResponseEntity<ApiResponse<ServiceMetricsRangeResponse>> metricsRange(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @RequestParam Instant from,
+            @RequestParam Instant to,
+            @RequestParam(required = false) String granularity,
+            @RequestParam(required = false) Boolean comparePrevious) {
+        UUID environmentId = environmentResolver.resolve(environment);
+        ListServiceMetricsRequest request = new ListServiceMetricsRequest(
+                from, to, granularity == null ? null : MetricsGranularity.from(granularity), comparePrevious);
+        return ResponseEntity.ok(ApiResponse.success(metricsService.listRange(environmentId, id, request)));
+    }
+
+    // ============================================================
+    // CREDENTIALS (path /api/v1/services/{id}/credentials)
+    // ============================================================
+
+    @GetMapping("/{id}/credentials")
+    public ResponseEntity<List<ServiceCredentialResponse>> listCredentials(
+            @RequestHeader("X-Environment") String environment, @PathVariable UUID id) {
+        UUID environmentId = environmentResolver.resolve(environment);
+        return ResponseEntity.ok(credentialService.list(environmentId, id));
+    }
+
+    @PostMapping("/{id}/credentials")
+    public ResponseEntity<ApiResponse<CredentialCreatedResponse>> generateCredential(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @Valid @RequestBody GenerateServiceCredentialRequest request) {
+        ActorPrincipal actor = requirePlatformAdmin();
+        UUID environmentId = environmentResolver.resolve(environment);
+        CredentialCreatedResponse view = credentialService.generate(environmentId, id, request, actor.id());
+        return ResponseEntity.created(URI.create("/api/v1/services/" + id + "/credentials/" + view.credentialId()))
+                .body(ApiResponse.success(view));
+    }
+
+    // ============================================================
+    // HEALTH CHECKS (path /api/v1/services/{id}/health-checks)
+    // ============================================================
+
+    @GetMapping("/{id}/health-checks")
+    public ResponseEntity<List<ServiceHealthCheckResponse>> listHealthChecks(
+            @RequestHeader("X-Environment") String environment,
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "20") int limit) {
+        UUID environmentId = environmentResolver.resolve(environment);
+        return ResponseEntity.ok(managementService.listHealthChecks(environmentId, id, limit));
+    }
+
+    // ============================================================
+    // HELPERS
+    // ============================================================
+
+    private ActorPrincipal requirePlatformAdmin() {
+        ActorPrincipal actor = actorContext
+                .findCurrentActor()
+                .orElseThrow(
+                        () -> BusinessException.of(ErrorCode.UNAUTHENTICATED,
+                                "Yêu cầu đăng nhập để thực hiện thao tác"));
+        if (!actor.isPlatformAdmin()) {
+            throw BusinessException.of(
+                    ErrorCode.ACCESS_DENIED, "Chỉ Platform Admin có quyền đăng ký Service vệ tinh");
+        }
+        return actor;
+    }
+
+    private String resolveClientIp(HttpServletRequest request) {
+        if (request == null)
+            return "unknown";
+        return Optional.ofNullable(request.getHeader("X-Forwarded-For"))
+                .filter(ip -> !ip.isBlank())
+                .map(ip -> ip.split(",")[0].trim())
+                .orElseGet(() -> Optional.ofNullable(request.getRemoteAddr()).orElse("unknown"));
+    }
+
+    private String resolveUserAgent(HttpServletRequest request) {
+        if (request == null)
+            return "unknown";
+        return Optional.ofNullable(request.getHeader("User-Agent"))
+                .filter(ua -> !ua.isBlank())
+                .orElse("unknown");
+    }
 }

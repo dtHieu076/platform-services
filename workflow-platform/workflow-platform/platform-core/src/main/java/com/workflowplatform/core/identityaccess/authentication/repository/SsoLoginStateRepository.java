@@ -8,9 +8,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface SsoLoginStateRepository extends JpaRepository<SsoLoginStateEntity, UUID> {
 
-  Optional<SsoLoginStateEntity> findByState(String state);
+    Optional<SsoLoginStateEntity> findByState(String state);
 
-  void deleteByState(String state);
+    void deleteByState(String state);
 
-  void deleteByExpiresAtBefore(Instant now);
+    void deleteByExpiresAtBefore(Instant now);
 }

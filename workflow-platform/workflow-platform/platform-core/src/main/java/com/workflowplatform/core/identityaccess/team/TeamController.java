@@ -1,18 +1,15 @@
 package com.workflowplatform.core.identityaccess.team;
 
-import com.workflowplatform.core.identityaccess.team.dto.request.CreateTeamRequest;
-import com.workflowplatform.core.identityaccess.team.dto.request.DeleteTeamRequest;
-import com.workflowplatform.core.identityaccess.team.dto.request.ListTeamsRequest;
-import com.workflowplatform.core.identityaccess.team.dto.request.UpdateTeamRequest;
-import com.workflowplatform.core.identityaccess.team.dto.response.TeamDetailResponse;
-import com.workflowplatform.core.identityaccess.team.dto.response.TeamListItemResponse;
-import com.workflowplatform.core.identityaccess.team.dto.response.TeamLookupResponse;
-import com.workflowplatform.core.identityaccess.team.dto.response.TeamOwnershipSummaryResponse;
-import com.workflowplatform.core.identityaccess.team.dto.response.TeamPageResponse;
-import com.workflowplatform.core.identityaccess.team.service.TeamCommandService;
-import com.workflowplatform.core.identityaccess.team.service.TeamQueryService;
-import com.workflowplatform.core.shared.security.ActorContextPort;
-import com.workflowplatform.core.shared.security.ActorPrincipal;
+import com.workflowplatform.core.identityaccess.team.dto.TeamContracts.CreateTeamRequest;
+import com.workflowplatform.core.identityaccess.team.dto.TeamContracts.DeleteTeamRequest;
+import com.workflowplatform.core.identityaccess.team.dto.TeamContracts.ListTeamsRequest;
+import com.workflowplatform.core.identityaccess.team.dto.TeamContracts.TeamDetailResponse;
+import com.workflowplatform.core.identityaccess.team.dto.TeamContracts.TeamListItemResponse;
+import com.workflowplatform.core.identityaccess.team.dto.TeamContracts.TeamLookupResponse;
+import com.workflowplatform.core.identityaccess.team.dto.TeamContracts.TeamOwnershipSummaryResponse;
+import com.workflowplatform.core.identityaccess.team.dto.TeamContracts.TeamPageResponse;
+import com.workflowplatform.core.identityaccess.team.dto.TeamContracts.UpdateTeamRequest;
+import com.workflowplatform.core.identityaccess.team.service.TeamService;
 import com.workflowplatform.core.shared.web.ApiResponse;
 import com.workflowplatform.core.shared.web.PageResponse;
 import jakarta.validation.Valid;
@@ -37,103 +34,58 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class TeamController {
 
-  private final TeamCommandService commandService;
-  private final TeamQueryService queryService;
-  private final ActorContextPort actorContext;
+    private final TeamService teamService;
 
-  // ============================================================
-  // CREATE
-  // ============================================================
+    @PostMapping
+    public ResponseEntity<ApiResponse<TeamDetailResponse>> create(
+            @Valid @RequestBody CreateTeamRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success(teamService.create(request)));
+    }
 
-  @PostMapping
-  public ResponseEntity<ApiResponse<TeamDetailResponse>> create(
-      @Valid @RequestBody CreateTeamRequest request) {
+    @GetMapping
+    public ResponseEntity<PageResponse<TeamListItemResponse>> list(
+            @ModelAttribute ListTeamsRequest request) {
+        TeamPageResponse page = teamService.list(request);
+        return ResponseEntity.ok(
+                PageResponse.of(
+                        page.items(),
+                        page.pagination().page(),
+                        page.pagination().pageSize(),
+                        page.pagination().totalItems()));
+    }
 
-    ActorPrincipal actor = actorContext.requireCurrentActor();
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<TeamDetailResponse>> detail(@PathVariable UUID id) {
+        return ResponseEntity.ok(ApiResponse.success(teamService.detail(id)));
+    }
 
-    TeamDetailResponse view = commandService.create(request, actor.id());
+    @PutMapping("/{id}")
+    public ResponseEntity<ApiResponse<TeamDetailResponse>> update(
+            @PathVariable UUID id, @Valid @RequestBody UpdateTeamRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(teamService.update(id, request)));
+    }
 
-    return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(view));
-  }
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(
+            @PathVariable UUID id, @Valid @RequestBody(required = false) DeleteTeamRequest request) {
 
-  // ============================================================
-  // LIST
-  // ============================================================
+        // Nếu body null → validateHighRiskConfirmation sẽ fail sớm với message rõ ràng
+        DeleteTeamRequest safeRequest = request == null ? new DeleteTeamRequest(null, false, null) : request;
 
-  @GetMapping
-  public ResponseEntity<PageResponse<TeamListItemResponse>> list(
-      @ModelAttribute ListTeamsRequest request) {
+        teamService.delete(id, safeRequest);
+        return ResponseEntity.noContent().build();
+    }
 
-    TeamPageResponse page = queryService.list(request);
+    @GetMapping("/lookup")
+    public ResponseEntity<ApiResponse<List<TeamLookupResponse>>> lookup(
+            @RequestParam(required = false) String search, @RequestParam(defaultValue = "20") int limit) {
+        return ResponseEntity.ok(ApiResponse.success(teamService.lookup(search, limit)));
+    }
 
-    return ResponseEntity.ok(
-        PageResponse.of(
-            page.items(), page.pagination().page(),
-            page.pagination().pageSize(), page.pagination().totalItems()));
-  }
-
-  // ============================================================
-  // DETAIL
-  // ============================================================
-
-  @GetMapping("/{id}")
-  public ResponseEntity<ApiResponse<TeamDetailResponse>> detail(@PathVariable UUID id) {
-    return ResponseEntity.ok(ApiResponse.success(queryService.detail(id)));
-  }
-
-  // ============================================================
-  // UPDATE
-  // ============================================================
-
-  @PutMapping("/{id}")
-  public ResponseEntity<ApiResponse<TeamDetailResponse>> update(
-      @PathVariable UUID id, @Valid @RequestBody UpdateTeamRequest request) {
-
-    ActorPrincipal actor = actorContext.requireCurrentActor();
-
-    TeamDetailResponse view = commandService.update(id, request, actor.id());
-
-    return ResponseEntity.ok(ApiResponse.success(view));
-  }
-
-  // ============================================================
-  // DELETE
-  // ============================================================
-
-  @DeleteMapping("/{id}")
-  public ResponseEntity<Void> delete(
-      @PathVariable UUID id, @Valid @RequestBody(required = false) DeleteTeamRequest request) {
-
-    ActorPrincipal actor = actorContext.requireCurrentActor();
-
-    // Nếu body null → mọi validate sẽ fail sớm trong service (validateHighRiskConfirmation)
-    DeleteTeamRequest safeRequest =
-        request == null ? new DeleteTeamRequest(null, false, null) : request;
-
-    commandService.delete(id, safeRequest, actor.id());
-
-    return ResponseEntity.noContent().build();
-  }
-
-  // ============================================================
-  // LOOKUP
-  // ============================================================
-
-  @GetMapping("/lookup")
-  public ResponseEntity<ApiResponse<List<TeamLookupResponse>>> lookup(
-      @RequestParam(required = false) String search, @RequestParam(defaultValue = "20") int limit) {
-
-    return ResponseEntity.ok(ApiResponse.success(queryService.lookup(search, limit)));
-  }
-
-  // ============================================================
-  // OWNERSHIP SUMMARY
-  // ============================================================
-
-  @GetMapping("/{id}/ownership-summary")
-  public ResponseEntity<ApiResponse<TeamOwnershipSummaryResponse>> ownership(
-      @PathVariable UUID id) {
-
-    return ResponseEntity.ok(ApiResponse.success(queryService.ownershipSummary(id)));
-  }
+    @GetMapping("/{id}/ownership-summary")
+    public ResponseEntity<ApiResponse<TeamOwnershipSummaryResponse>> ownership(
+            @PathVariable UUID id) {
+        return ResponseEntity.ok(ApiResponse.success(teamService.ownershipSummary(id)));
+    }
 }

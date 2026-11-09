@@ -52,8 +52,19 @@ public class AgentStepEntity {
     private Integer tokensIn;
     @Column(name = "tokens_out")
     private Integer tokensOut;
+    @Column(name = "tokens_cached")
+    private Integer tokensCached;
     @Column(name = "latency_ms")
     private Integer latencyMs;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "tool_calls_json", columnDefinition = "jsonb")
+    private List<Map<String, Object>> toolCallsJson;
+    @Column(name = "tool_call_id", length = 64)
+    private String toolCallId;
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "tool_result_full_json", columnDefinition = "jsonb")
+    private Map<String, Object> toolResultFullJson;
 
     @Column(name = "status", nullable = false, length = 16)
     private String status; // OK/ERROR/UNKNOWN
