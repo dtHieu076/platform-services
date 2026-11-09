@@ -8,18 +8,25 @@ import com.workflowplatform.core.selfhealing.dto.response.FailureListItemRespons
 import java.util.List;
 import java.util.UUID;
 
+import com.workflowplatform.core.selfhealing.dto.response.FailureSummaryResponse;
+
 public interface FailureQueryService {
 
-  PagedFailures list(UUID environmentId, ListFailuresRequest req);
+    PagedFailures list(UUID environmentId, ListFailuresRequest req);
 
-  FailureDetailResponse detail(UUID environmentId, UUID failureId);
+    /**
+     * Aggregated counts cho dashboard stat card ở Failure Inbox.
+     */
+    FailureSummaryResponse summary(UUID environmentId);
 
-  List<FailureTransitionEntity> transitions(UUID environmentId, UUID failureId);
+    FailureDetailResponse detail(UUID environmentId, UUID failureId);
 
-  record PagedFailures(
-      List<FailureListItemResponse> items, long totalItems, int page, int pageSize) {
-    public PagedFailures {
-      items = items == null ? List.of() : List.copyOf(items);
+    List<FailureTransitionEntity> transitions(UUID environmentId, UUID failureId);
+
+    record PagedFailures(
+            List<FailureListItemResponse> items, long totalItems, int page, int pageSize) {
+        public PagedFailures {
+            items = items == null ? List.of() : List.copyOf(items);
+        }
     }
-  }
 }

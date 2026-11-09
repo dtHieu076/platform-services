@@ -23,51 +23,57 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/orders/v2")
 public class OrderControllerV2 {
 
-  private static final Logger LOG = LoggerFactory.getLogger(OrderControllerV2.class);
-  private static final String PROCESS_KEY = "order-purchase-v3";
+    private static final Logger LOG = LoggerFactory.getLogger(OrderControllerV2.class);
+    private static final String PROCESS_KEY = "order-purchase-v3";
 
-  private final WorkflowPlatformClient client;
+    private final WorkflowPlatformClient client;
 
-  public OrderControllerV2(WorkflowPlatformClient client) {
-    this.client = client;
-  }
+    public OrderControllerV2(WorkflowPlatformClient client) {
+        this.client = client;
+    }
 
-  @PostMapping
-  public ResponseEntity<ProcessInstanceResponse> startOrder(@RequestBody StartOrderRequest req) {
+    @PostMapping
+    public ResponseEntity<ProcessInstanceResponse> startOrder(@RequestBody StartOrderRequest req) {
 
-    String orderId =
-        (req.orderId() != null && !req.orderId().isBlank())
-            ? req.orderId()
-            : "ORD-" + UUID.randomUUID().toString().substring(0, 8);
-    String businessKey =
-        (req.businessKey() != null && !req.businessKey().isBlank())
-            ? req.businessKey()
-            : orderId;
+        String orderId = (req.orderId() != null && !req.orderId().isBlank())
+                ? req.orderId()
+                : "ORD-" + UUID.randomUUID().toString().substring(0, 8);
+        String businessKey = (req.businessKey() != null && !req.businessKey().isBlank())
+                ? req.businessKey()
+                : orderId;
 
-    Map<String, Object> variables = new HashMap<>();
-    variables.put("orderId", orderId);
-    variables.put("customerId", req.customerId());
-    variables.put("customerEmail", req.customerEmail());
-    variables.put("amount", req.amount());
-    variables.put("shippingAddress", req.shippingAddress());
-    variables.put("items", req.items() == null ? List.of() : req.items());
+        Map<String, Object> variables = new HashMap<>();
+        variables.put("orderId", orderId);
+        variables.put("customerId", req.customerId());
+        variables.put("customerEmail", req.customerEmail());
+        variables.put("shippingAddress", req.shippingAddress());
+        variables.put("items", req.items() == null ? List.of() : req.items());
 
-    LOG.info("[ORDER-V2] Starting process '{}' businessKey={} orderId={} amount={}",
-        PROCESS_KEY, businessKey, orderId, req.amount());
+        // DEMO POISON: đổi amount thành String để trigger VariableTypeException
+        // ở fraud-service worker (parse BigDecimal). Xem DemoTestController.
+        if (DemoTestController.current() == DemoTestController.Mode.AMOUNT_AS_STRING) {
+            variables.put("amount", "NOT_A_NUMBER");
+            LOG.warn("[ORDER-V2] DEMO POISON ACTIVE — amount forced to 'NOT_A_NUMBER'"
+                    + " (original amount={})", req.amount());
+        } else {
+            variables.put("amount", req.amount());
+        }
 
-    StartProcessInstanceRequest sdkRequest =
-        StartProcessInstanceRequest.builder()
-            .processKey(PROCESS_KEY)
-            .businessKey(businessKey)
-            .variables(variables)
-            .callerReference("fraud-service-demo")
-            .build();
+        LOG.info("[ORDER-V2] Starting process '{}' businessKey={} orderId={} amount={}",
+                PROCESS_KEY, businessKey, orderId, req.amount());
 
-    ProcessInstanceResponse response = client.processInstance().start(sdkRequest);
+        StartProcessInstanceRequest sdkRequest = StartProcessInstanceRequest.builder()
+                .processKey(PROCESS_KEY)
+                .businessKey(businessKey)
+                .variables(variables)
+                .callerReference("fraud-service-demo")
+                .build();
 
-    LOG.info("[ORDER-V2] Started instance id={} zeebeKey={} status={}",
-        response.getId(), response.getZeebeProcessInstanceKey(), response.getStatus());
+        ProcessInstanceResponse response = client.processInstance().start(sdkRequest);
 
-    return ResponseEntity.accepted().body(response);
-  }
+        LOG.info("[ORDER-V2] Started instance id={} zeebeKey={} status={}",
+                response.getId(), response.getZeebeProcessInstanceKey(), response.getStatus());
+
+        return ResponseEntity.accepted().body(response);
+    }
 }

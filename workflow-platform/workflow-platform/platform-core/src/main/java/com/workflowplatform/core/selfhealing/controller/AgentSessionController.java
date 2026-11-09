@@ -29,6 +29,13 @@ public class AgentSessionController {
         return ResponseEntity.ok(ApiResponse.success(service.list(envId, failureId)));
     }
 
+    @GetMapping("/sessions/pending")
+    public ResponseEntity<ApiResponse<List<AgentSessionResponse>>> listPending(
+            @RequestHeader("X-Environment") String envName) {
+        UUID envId = env.resolve(envName);
+        return ResponseEntity.ok(ApiResponse.success(service.listPending(envId)));
+    }
+
     @GetMapping("/sessions/{id}")
     public ResponseEntity<ApiResponse<AgentSessionResponse>> detail(
             @RequestHeader("X-Environment") String envName, @PathVariable UUID id) {

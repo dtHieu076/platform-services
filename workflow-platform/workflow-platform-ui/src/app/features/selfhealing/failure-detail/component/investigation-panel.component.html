@@ -1,0 +1,331 @@
+<div class="investigation-layout">
+  <!-- ══════════ CỘT TRÁI: DANH SÁCH PHIÊN ══════════ -->
+  <aside class="session-sidebar">
+    <div class="sidebar-header">
+      <h3>Phiên điều tra</h3>
+      <button
+        type="button"
+        class="btn btn--primary btn--sm"
+        (click)="startInvestigation()"
+        [disabled]="actionStatus() === 'loading'">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+        Điều tra mới
+      </button>
+    </div>
+
+    <div class="session-list">
+      @for (s of sessions(); track s.id) {
+        <button type="button" class="session-item" [class.active]="s.id === selectedId()" (click)="selectSession(s.id)">
+          <div class="session-item__head">
+            <span class="status-dot" [attr.data-status]="s.status"></span>
+            <span class="time">{{ s.createdAt | dateRelative }}</span>
+          </div>
+          <div class="session-item__status">{{ s.status }}</div>
+          @if (s.outcome) {
+            <div class="session-item__outcome" [style.color]="outcomeColor(s.outcome)">
+              {{ s.outcome }}
+            </div>
+          }
+        </button>
+      } @empty {
+        <div class="empty-state">
+          <p>Chưa có phiên điều tra nào.</p>
+        </div>
+      }
+    </div>
+  </aside>
+
+  <!-- ══════════ CỘT PHẢI: KHUNG CHAT ══════════ -->
+  <main class="chat-area">
+    @if (selectedSession(); as session) {
+      <div class="chat-header">
+        <div class="chat-header__title">
+          <span class="status-dot" [attr.data-status]="session.status"></span>
+          Phiên {{ session.mode }} — {{ session.createdAt | dateRelative }}
+        </div>
+        <div class="chat-header__meta">
+          <span>Steps: {{ session.stepCount }}</span>
+          <span>Tokens: {{ session.tokensPrompt + session.tokensCompletion }}</span>
+        </div>
+      </div>
+
+      <div class="chat-messages">
+        @for (step of session.steps; track step.seq) {
+          <!-- ═══ BÊN TRÁI: LLM TRẢ LỜI (đối phương) ═══ -->
+          @if (isLlmText(step)) {
+            <div class="chat-row chat-row--left">
+              <div class="avatar avatar--llm">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true">
+                  <path [attr.d]="icons['llmSparkle']" />
+                </svg>
+              </div>
+              <div class="bubble bubble--llm">
+                {{ step.content }}
+              </div>
+            </div>
+          }
+
+          <!-- ═══ BÊN TRÁI: HUMAN ANSWER (đối phương trả lời) ═══ -->
+          @if (isHumanAnswer(step)) {
+            <div class="chat-row chat-row--left">
+              <div class="avatar avatar--human">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+              </div>
+              <div class="bubble bubble--human-answer">
+                {{ step.content }}
+              </div>
+            </div>
+          }
+
+          <!-- ═══ BÊN PHẢI: TOOL CALL (agent hành động) ═══ -->
+          @if (step.type === 'TOOL_CALL') {
+            <div class="chat-row chat-row--right">
+              <div class="bubble bubble--agent bubble--tool-call">
+                <div class="tool-line" (click)="toggleStep(step.seq)">
+                  <svg
+                    class="tool-line__chev"
+                    [attr.d]="isStepExpanded(step.seq) ? icons['chevronDown'] : icons['chevronRight']"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    width="12"
+                    height="12"></svg>
+                  <svg
+                    class="tool-line__icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    width="14"
+                    height="14">
+                    <path
+                      d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+                  </svg>
+                  <code class="tool-line__name">{{ step.toolName }}</code>
+                  <span class="tool-line__status" [class.is-auto]="step.policyDecision === 'AUTO'">
+                    {{ step.policyDecision || 'CALLED' }}
+                  </span>
+                </div>
+                @if (isStepExpanded(step.seq)) {
+                  <pre class="tool-body">{{ step.toolArgs | json }}</pre>
+                }
+              </div>
+              <div class="avatar avatar--agent">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true">
+                  <path [attr.d]="icons['agentBot']" />
+                </svg>
+              </div>
+            </div>
+          }
+
+          <!-- ═══ BÊN PHẢI: TOOL RESULT (agent trả kết quả) — trừ khi awaiting approval ═══ -->
+          @if (step.type === 'TOOL_RESULT' && !isAwaitingApproval(step)) {
+            <div class="chat-row chat-row--right">
+              <div class="bubble bubble--agent bubble--tool-result">
+                <div class="tool-line" (click)="toggleStep('res_' + step.seq)">
+                  <svg
+                    class="tool-line__chev"
+                    [attr.d]="isStepExpanded('res_' + step.seq) ? icons['chevronDown'] : icons['chevronRight']"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    width="12"
+                    height="12"></svg>
+                  <span class="tool-result-dot" [class.is-error]="isToolError(step)"></span>
+                  <span class="tool-line__name">
+                    {{ isToolError(step) ? 'Lỗi từ' : 'Kết quả từ' }}
+                    <code>{{ step.toolName }}</code>
+                  </span>
+                </div>
+                @if (isStepExpanded('res_' + step.seq)) {
+                  <pre class="tool-body">{{ step.toolResult | json }}</pre>
+                }
+              </div>
+              <div class="avatar avatar--agent">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true">
+                  <path [attr.d]="icons['agentBot']" />
+                </svg>
+              </div>
+            </div>
+          }
+
+          <!-- ═══ BÊN PHẢI: AWAITING APPROVAL (agent xin phép) ═══ -->
+          @if (isAwaitingApproval(step)) {
+            <div class="chat-row chat-row--right">
+              <div class="bubble bubble--agent bubble--approval">
+                <div class="approval-head">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                    <path
+                      d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                    <line x1="12" y1="9" x2="12" y2="13" />
+                    <line x1="12" y1="17" x2="12.01" y2="17" />
+                  </svg>
+                  <strong>Cần phê duyệt</strong>
+                </div>
+                <p class="approval-body">
+                  Yêu cầu chạy tool
+                  <code>{{ step.toolName }}</code>
+                </p>
+                <div class="approval-actions">
+                  <button
+                    type="button"
+                    class="btn btn--danger btn--sm"
+                    [disabled]="approveStatus() === 'loading'"
+                    (click)="rejectRun(getRunId(step)!)">
+                    Từ chối
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn--primary btn--sm"
+                    [disabled]="approveStatus() === 'loading'"
+                    (click)="approveRun(getRunId(step)!)">
+                    Phê duyệt
+                  </button>
+                </div>
+              </div>
+              <div class="avatar avatar--agent">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true">
+                  <path [attr.d]="icons['agentBot']" />
+                </svg>
+              </div>
+            </div>
+          }
+
+          <!-- ═══ BÊN PHẢI: ASK HUMAN (agent hỏi user) — highlight cam ═══ -->
+          @if (isHumanRequest(step)) {
+            <div class="chat-row chat-row--right">
+              <div class="bubble bubble--agent bubble--human-request">
+                <div class="human-request-head">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                    <line x1="12" y1="17" x2="12.01" y2="17" />
+                  </svg>
+                  <strong>Agent cần bạn xác nhận</strong>
+                </div>
+                <p class="human-request-body">{{ getHumanQuestion(step) }}</p>
+
+                @if (session.status === 'WAITING_HUMAN') {
+                  <div class="human-input">
+                    <textarea [(ngModel)]="answerText" placeholder="Nhập câu trả lời..." rows="2"></textarea>
+                    <button
+                      type="button"
+                      class="btn btn--primary btn--sm"
+                      [disabled]="!answerText().trim() || actionStatus() === 'loading'"
+                      (click)="submitAnswer()">
+                      Gửi
+                    </button>
+                  </div>
+                }
+              </div>
+              <div class="avatar avatar--agent">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true">
+                  <path [attr.d]="icons['agentBot']" />
+                </svg>
+              </div>
+            </div>
+          }
+
+          <!-- ═══ CENTER: SYSTEM NOTE ═══ -->
+          @if (isSystemNote(step)) {
+            <div class="chat-system">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="16" x2="12" y2="12" />
+                <line x1="12" y1="8" x2="12.01" y2="8" />
+              </svg>
+              <span>{{ step.content }}</span>
+            </div>
+          }
+        }
+
+        <!-- ═══ FINAL REPORT (full width) ═══ -->
+        @if (session.report) {
+          <div class="final-report">
+            <div class="final-report__header">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                <polyline points="22 4 12 14.01 9 11.01" />
+              </svg>
+              <h4>Báo cáo cuối cùng</h4>
+            </div>
+            <div class="final-report__body">
+              <div class="report-row">
+                <span class="label">Kết quả:</span>
+                <span class="value" [style.color]="outcomeColor(session.report.outcome)">
+                  <strong>{{ session.report.outcome }}</strong>
+                </span>
+              </div>
+              <div class="report-row">
+                <span class="label">Tóm tắt:</span>
+                <span class="value">{{ session.report.summary }}</span>
+              </div>
+              @if (session.report.rootCause) {
+                <div class="report-row">
+                  <span class="label">Nguyên nhân:</span>
+                  <span class="value">{{ session.report.rootCause.summary }}</span>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    } @else {
+      <div class="chat-empty">
+        <svg viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="1.5" width="48" height="48">
+          <path [attr.d]="icons['agentBot']" />
+        </svg>
+        <p>Chọn một phiên điều tra bên trái để xem chi tiết.</p>
+      </div>
+    }
+  </main>
+</div>

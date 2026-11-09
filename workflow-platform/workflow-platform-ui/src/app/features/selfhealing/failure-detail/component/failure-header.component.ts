@@ -2,10 +2,12 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { DateRelativePipe } from '../../../../share/pipes/date-relative.pipe';
+import { parseFailureError, shortClassName } from '../../../../core/utils/parse-failure-error';
 import { FailureStatusPillComponent } from '../../share/failure-status-pill.component';
 import { FailureTypeIconComponent } from '../../share/failure-type-icon.component';
 import { SeverityBadgeComponent } from '../../share/severity-badge.component';
 import type { FailureDetail } from '../../models';
+import type { ParsedFailureError } from '../../../../core/utils/parse-failure-error';
 
 @Component({
   selector: 'app-failure-header',
@@ -46,26 +48,122 @@ import type { FailureDetail } from '../../models';
       }
 
       <div class="hero__meta">
+        @if (exceptionClass(); as exc) {
+          <span class="meta-chip meta-chip--exception">
+            <span class="meta-chip__icon">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true">
+                <path
+                  d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                <line x1="12" y1="9" x2="12" y2="13"></line>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+              </svg>
+            </span>
+            <span class="meta-chip__label">Exception:</span>
+            <span class="meta-chip__value">{{ exc }}</span>
+          </span>
+        }
+
+        @if (jobKey(); as jk) {
+          <span class="meta-chip meta-chip--job">
+            <span class="meta-chip__icon">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true">
+                <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+                <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+              </svg>
+            </span>
+            <span class="meta-chip__label">Job:</span>
+            <span class="meta-chip__value">{{ jk }}</span>
+          </span>
+        }
+
         <span class="meta-chip">
-          <span class="meta-chip__icon">📅</span>
+          <span class="meta-chip__icon">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true">
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+          </span>
           <span class="meta-chip__label">{{ 'selfhealing.detail.header.detectedAt' | translate }}:</span>
           <span class="meta-chip__value">{{ detail().detectedAt | dateRelative }}</span>
         </span>
+
         <span class="meta-chip">
-          <span class="meta-chip__icon">👥</span>
+          <span class="meta-chip__icon">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+          </span>
           <span class="meta-chip__label">{{ 'selfhealing.detail.header.affectedInstances' | translate }}:</span>
           <span class="meta-chip__value">{{ detail().impact.affectedInstanceCount }}</span>
         </span>
+
         @if (countdown(); as c) {
           <span class="meta-chip" [class.meta-chip--danger]="c.atRisk">
-            <span class="meta-chip__icon">⏰</span>
+            <span class="meta-chip__icon">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+              </svg>
+            </span>
             <span class="meta-chip__label">SLA:</span>
             <span class="meta-chip__value">{{ c.label }}</span>
           </span>
         }
+
         @if (detail().aiSuggested) {
           <span class="meta-chip meta-chip--ai">
-            <span class="meta-chip__icon">🤖</span>
+            <span class="meta-chip__icon">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true">
+                <path d="M12 3l1.9 5.7L19.6 10l-5.7 1.9L12 17.6l-1.9-5.7L4.4 10l5.7-1.3L12 3z"></path>
+              </svg>
+            </span>
             <span class="meta-chip__value">{{ 'selfhealing.detail.header.diagnosedByAi' | translate }}</span>
           </span>
         }
@@ -142,6 +240,7 @@ import type { FailureDetail } from '../../models';
         font-weight: var(--weight-bold);
         line-height: var(--leading-snug);
         color: var(--color-gray-900);
+        overflow-wrap: anywhere;
       }
       .hero__badges {
         display: flex;
@@ -173,7 +272,16 @@ import type { FailureDetail } from '../../models';
         font-size: var(--text-xs);
       }
       .meta-chip__icon {
-        font-size: 14px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--color-gray-500);
+        flex-shrink: 0;
+      }
+      .meta-chip__icon svg {
+        width: 14px;
+        height: 14px;
+        display: block;
       }
       .meta-chip__label {
         color: var(--color-gray-500);
@@ -188,6 +296,7 @@ import type { FailureDetail } from '../../models';
         background: var(--color-danger-soft);
         border-color: var(--color-danger-border);
       }
+      .meta-chip--danger .meta-chip__icon,
       .meta-chip--danger .meta-chip__label,
       .meta-chip--danger .meta-chip__value {
         color: var(--color-danger);
@@ -196,8 +305,21 @@ import type { FailureDetail } from '../../models';
         background: var(--color-primary-soft);
         border-color: var(--color-primary-border);
       }
+      .meta-chip--ai .meta-chip__icon,
       .meta-chip--ai .meta-chip__value {
         color: var(--color-primary-dark);
+      }
+      .meta-chip--exception {
+        background: #fef2f2;
+        border-color: #f0caca;
+      }
+      .meta-chip--exception .meta-chip__icon,
+      .meta-chip--exception .meta-chip__label,
+      .meta-chip--exception .meta-chip__value {
+        color: var(--color-danger);
+      }
+      .meta-chip--job {
+        background: var(--color-gray-50);
       }
       .hero__actions {
         display: flex;
@@ -267,6 +389,10 @@ export class FailureHeaderComponent {
   readonly escalate = output<void>();
   readonly verify = output<void>();
 
+  protected readonly parsedError = computed<ParsedFailureError>(() =>
+    parseFailureError(this.detail().normalizedMessage),
+  );
+
   protected readonly processDisplayName = computed(() => {
     const d = this.detail();
     if (d.processName) return d.processName;
@@ -281,10 +407,17 @@ export class FailureHeaderComponent {
 
   protected readonly errorTitle = computed(() => {
     const d = this.detail();
-    if (d.normalizedMessage) {
-      return d.normalizedMessage.length > 200 ? d.normalizedMessage.slice(0, 200) + '…' : d.normalizedMessage;
+    const parsed = this.parsedError();
+
+    // Ưu tiên parsed message (đã trim + cắt theo từ)
+    if (parsed.message && parsed.message !== 'Không có mô tả lỗi') {
+      return parsed.message;
     }
-    if (d.errorCode) return `Lỗi: ${d.errorCode}`;
+
+    // Fallback theo errorCode
+    if (d.errorCode) return d.errorCode;
+
+    // Fallback theo type
     switch (d.type) {
       case 'JOB_FAILED':
         return 'Tác vụ thất bại';
@@ -301,11 +434,24 @@ export class FailureHeaderComponent {
 
   protected readonly errorSubtitle = computed(() => {
     const d = this.detail();
-    if (d.errorCode && d.normalizedMessage && d.normalizedMessage !== d.errorCode) {
+    // Chỉ hiển thị errorCode như subtitle khi nó không bị trùng với title
+    if (
+      d.errorCode &&
+      d.normalizedMessage &&
+      d.normalizedMessage !== d.errorCode &&
+      d.errorCode !== this.errorTitle()
+    ) {
       return `Mã lỗi: ${d.errorCode}`;
     }
     return null;
   });
+
+  protected readonly exceptionClass = computed(() => {
+    const parsed = this.parsedError();
+    return shortClassName(parsed.exceptionClass) ?? shortClassName(parsed.rawClass);
+  });
+
+  protected readonly jobKey = computed(() => this.parsedError().jobKey);
 
   protected readonly shortFingerprint = computed(() => {
     const fp = this.detail().fingerprint;

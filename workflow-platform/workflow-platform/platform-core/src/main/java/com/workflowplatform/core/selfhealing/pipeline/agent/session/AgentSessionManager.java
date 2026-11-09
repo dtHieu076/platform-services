@@ -195,6 +195,15 @@ public class AgentSessionManager {
 
     @Transactional
     public void fail(UUID sessionId, String reason) {
+        try {
+            appendStep(sessionId, StepType.SYSTEM_NOTE, step -> {
+                step.setRole("system");
+                step.setContent("[AGENT_FAILED] " + (reason == null ? "unknown" : reason));
+            });
+        } catch (RuntimeException ex) {
+            log.warn("agent_fail_note_failed sessionId={} error={}", sessionId, ex.getMessage());
+        }
+
         sessions.findById(sessionId).ifPresent(s -> {
             s.setStatus(AgentSessionStatus.FAILED);
             s.setEndedAt(clock.now());

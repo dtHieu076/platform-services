@@ -39,8 +39,8 @@ public class FailureLifecycleServiceImpl implements FailureLifecycleService {
             FailureStatus.VERIFYING, Set.of(
                     FailureStatus.RESOLVED, FailureStatus.ESCALATED, FailureStatus.INVESTIGATING),
             FailureStatus.ESCALATED, Set.of(
-                    FailureStatus.RESOLVED, FailureStatus.INVESTIGATING),
-            FailureStatus.RESOLVED, Set.of());
+                    FailureStatus.RESOLVED, FailureStatus.INVESTIGATING, FailureStatus.DETECTED),
+                    FailureStatus.RESOLVED, Set.of());
 
     private final FailureRepository failures;
     private final FailureTransitionRepository transitions;

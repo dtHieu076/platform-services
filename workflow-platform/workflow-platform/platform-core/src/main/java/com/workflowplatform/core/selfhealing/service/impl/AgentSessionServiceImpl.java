@@ -41,6 +41,19 @@ public class AgentSessionServiceImpl implements AgentSessionService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<AgentSessionResponse> listPending(UUID envId) {
+        return sessions
+                .findByEnvironmentIdAndStatusInOrderByCreatedAtDesc(
+                        envId,
+                        List.of(AgentSessionStatus.WAITING_APPROVAL,
+                                AgentSessionStatus.WAITING_HUMAN))
+                .stream()
+                .map(s -> toResponse(s, steps.findBySessionIdOrderBySeqAsc(s.getId())))
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public AgentSessionResponse detail(UUID envId, UUID sessionId) {
         var s = loadOrThrow(envId, sessionId);
         var stepList = steps.findBySessionIdOrderBySeqAsc(sessionId);
@@ -140,7 +153,9 @@ public class AgentSessionServiceImpl implements AgentSessionService {
                         step.getSeq(), step.getType().name(), step.getRole(),
                         step.getContent(), step.getToolName(), step.getToolArgsJson(),
                         step.getToolResultJson(), step.getEvidenceRef(),
-                        step.getPolicyDecision(), step.getCreatedAt())).toList(),
+                        step.getPolicyDecision(),
+                        step.getRiskTier(),
+                        step.getCreatedAt())).toList(),
                 s.getCreatedAt(), s.getEndedAt());
     }
 }

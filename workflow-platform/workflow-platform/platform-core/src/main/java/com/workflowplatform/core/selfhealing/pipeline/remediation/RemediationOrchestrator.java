@@ -137,6 +137,7 @@ public class RemediationOrchestrator {
         run.approve(approverId, clock.now());
         runs.save(run);
         executeRun(failure, run, approverId);
+        noteApprovalResult(run, approverId, "APPROVED", null);
         wakeIfSession(run, "approved-by:" + approverId);
         return run;
     }
@@ -151,9 +152,48 @@ public class RemediationOrchestrator {
         }
         run.escalate(clock.now());
         runs.save(run);
-        // Trả quyết định về cho agent như một sự kiện — agent tự đề xuất hướng khác hoặc bàn giao.
+        noteApprovalResult(run, approverId, "REJECTED", reason);
         wakeIfSession(run, "approval-rejected: " + (reason == null ? "" : reason));
         return run;
+    }
+
+    /**
+    * Ghi SYSTEM_NOTE vào session để LLM biết kết quả approval khi resume.
+    *
+    * <p>Không có bước này, LLM sẽ thấy step cũ 'awaiting_approval' trong history
+    * và có thể retry lại cùng tool thay vì check success criteria → loop vô ích.
+    */
+    private void noteApprovalResult(RemediationRunEntity run, UUID approverId,
+            String decision, String reason) {
+        if (run.getSessionId() == null) {
+            return;
+        }
+        StringBuilder sb = new StringBuilder("[APPROVAL_RESULT] ");
+        sb.append("decision=").append(decision);
+        sb.append(" runId=").append(run.getId());
+        sb.append(" actionType=").append(run.getActionType());
+        sb.append(" finalStatus=").append(run.getStatus());
+        if (approverId != null) {
+            sb.append(" approverId=").append(approverId);
+        }
+        if (reason != null && !reason.isBlank()) {
+            sb.append(" reason=\"").append(reason.replace('\n', ' ').trim()).append('"');
+        }
+        Map<String, Object> result = run.getExecutionResult();
+        if (result != null && !result.isEmpty()) {
+            Object msg = result.get("message");
+            if (msg != null) {
+                sb.append(" message=\"").append(String.valueOf(msg).replace('\n', ' ')).append('"');
+            }
+        }
+        try {
+            sessions.appendStep(run.getSessionId(), StepType.SYSTEM_NOTE, step -> {
+                step.setRole("system");
+                step.setContent(sb.toString());
+            });
+        } catch (RuntimeException ex) {
+            log.warn("note_approval_result_failed runId={} error={}", run.getId(), ex.getMessage());
+        }
     }
 
     @Transactional

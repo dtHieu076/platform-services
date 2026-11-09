@@ -65,6 +65,9 @@ export interface FailureListItem {
   readonly detectedAt: string;
   readonly lastUpdatedAt: string;
   readonly aiSuggested: boolean;
+  readonly agentSessionCount: number;
+  readonly lastAgentSessionStatus: string | null;
+  readonly lastAgentSessionOutcome: string | null;
 }
 
 export interface ImpactSummary {
@@ -72,6 +75,13 @@ export interface ImpactSummary {
   readonly businessKeys: readonly string[];
   readonly slaRiskCount: number;
   readonly instanceIds: readonly string[];
+}
+
+export interface FailureSummary {
+  readonly pendingApproval: number;
+  readonly investigating: number;
+  readonly resolved24h: number;
+  readonly mttr24hSeconds: number;
 }
 
 export interface Precedent {

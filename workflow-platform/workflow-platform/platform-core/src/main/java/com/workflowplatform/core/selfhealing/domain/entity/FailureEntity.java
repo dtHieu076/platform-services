@@ -2,7 +2,6 @@ package com.workflowplatform.core.selfhealing.domain.entity;
 
 import com.workflowplatform.core.selfhealing.domain.enums.ClassificationSource;
 import com.workflowplatform.core.selfhealing.domain.enums.FailureSeverity;
-
 import com.workflowplatform.core.selfhealing.domain.enums.FailureStatus;
 import com.workflowplatform.core.selfhealing.domain.enums.FailureType;
 import com.workflowplatform.core.shared.error.BusinessException;
@@ -223,6 +222,7 @@ public class FailureEntity {
         this.updatedAt = now;
     }
 
+    // Đoạn mới (bổ sung thêm hàm reopen)
     public void escalate(Instant now) {
         if (this.status == FailureStatus.RESOLVED) {
             throw BusinessException.of(ErrorCode.SELF_HEALING_INVALID_TRANSITION,
@@ -231,6 +231,19 @@ public class FailureEntity {
         if (this.status == FailureStatus.ESCALATED)
             return;
         this.status = FailureStatus.ESCALATED;
+        this.updatedAt = now;
+    }
+
+    /**
+     * Mở lại failure đã bị ESCALATED khi có tín hiệu lỗi mới.
+     * Đưa về DETECTED để FailureTriageWorker có thể nhặt lên và kích hoạt lại Agent.
+     */
+    public void reopen(Instant now) {
+        if (this.status != FailureStatus.ESCALATED) {
+            throw BusinessException.of(ErrorCode.SELF_HEALING_INVALID_TRANSITION,
+                    "SELF_HEALING_CANNOT_REOPEN_FROM_" + status);
+        }
+        this.status = FailureStatus.DETECTED;
         this.updatedAt = now;
     }
 

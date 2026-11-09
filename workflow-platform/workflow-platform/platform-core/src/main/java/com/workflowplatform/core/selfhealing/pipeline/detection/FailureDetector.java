@@ -34,7 +34,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 @RequiredArgsConstructor
 public class FailureDetector {
-    
+
     private static final List<FailureStatus> ACTIVE_STATUSES = List.of(
             FailureStatus.DETECTED, FailureStatus.INVESTIGATING,
             FailureStatus.AWAITING_APPROVAL, FailureStatus.REMEDIATING,
@@ -63,14 +63,21 @@ public class FailureDetector {
 
     @Scheduled(fixedDelayString = "${platform.selfhealing.detection.poll-interval-ms:60000}")
     public void runOnce() {
-        for (EnvironmentEntity env : environments.findAll()) {
+        var envs = environments.findAll();
+        log.info("selfhealing_detection_start now={} envCount={} envIds={}",
+                clock.now(),
+                envs.size(),
+                envs.stream().map(e -> e.getId().toString()).toList());
+        for (EnvironmentEntity env : envs) {
             try {
+                Instant since = resolveSince(env.getId(), FailureType.JOB_FAILED, clock.now());
+                log.info("selfhealing_detection_env env={} since={}", env.getId(), since);
                 detectFor(env.getId());
             } catch (RuntimeException ex) {
-                log.warn(
-                        "selfhealing_detection_env_failed env={} error={}", env.getId(), ex.getMessage(), ex);
+                log.warn("selfhealing_detection_env_failed env={} error={}", env.getId(), ex.getMessage(), ex);
             }
         }
+        log.info("selfhealing_detection_end");
     }
 
     private void detectFor(UUID envId) {
@@ -125,14 +132,14 @@ public class FailureDetector {
     // Grouping — gộp signal vào failure theo fingerprint.
     // Cửa ngõ từ pipeline detection xuống DB
     // ─────────────────────────────────────────────────────────────
-
+    // Đoạn mới
     private void groupSignal(DetectionSignal signal, String fp, Instant now) {
         txTemplate.executeWithoutResult(status -> {
             // (a) tìm theo fingerprint
             Optional<FailureEntity> byFp = failures.findFirstByFingerprintAndStatusInOrderByDetectedAtDesc(fp,
                     ACTIVE_STATUSES);
 
-            // (b) nếu không có, tìm theo (env, instance, element) bất kể type — merge JOB_FAILED ↔ INCIDENT
+            // (b) nếu không có, tìm theo (env, instance, element) bất kể type
             Optional<FailureEntity> byInstance = signal.processInstanceId() == null
                     ? Optional.empty()
                     : failures.findActiveByInstanceAndElement(
@@ -154,6 +161,21 @@ public class FailureDetector {
                 transitions.save(FailureTransitionEntity.create(
                         failure.getId(), null, FailureStatus.DETECTED,
                         "auto-detected " + signal.type(), null, "SYSTEM", now));
+            }
+
+            if (failure.getStatus() == FailureStatus.ESCALATED) {
+                failure.reopen(now);
+                failures.save(failure);
+                transitions.save(FailureTransitionEntity.create(
+                        failure.getId(),
+                        FailureStatus.ESCALATED,
+                        FailureStatus.DETECTED,
+                        "new signal for escalated failure -> re-triage",
+                        null,
+                        "SYSTEM",
+                        now));
+                log.info("selfhealing_failure_reopened failureId={} fingerprint={} reason=new_signal", failure.getId(),
+                        fp);
             }
 
             if (signal.processInstanceId() != null) {
@@ -220,7 +242,7 @@ public class FailureDetector {
     private Instant resolveSince(UUID envId, FailureType type, Instant now) {
         return cache.get(watermarkKey(envId, type), String.class)
                 .map(Instant::parse)
-                .map(t -> t.minus(Duration.ofMinutes(5))) 
+                .map(t -> t.minus(Duration.ofMinutes(5)))
                 .orElseGet(() -> now.minusSeconds((long) lookbackMinutes * 60L));
     }
 

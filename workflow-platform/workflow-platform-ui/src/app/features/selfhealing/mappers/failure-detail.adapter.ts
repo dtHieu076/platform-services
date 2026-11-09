@@ -141,6 +141,10 @@ export function adaptFailureDetail(be: BeFailureDetail): FailureDetail {
 
     transitions: (be.transitions ?? []).map(adaptTransition),
     contextPack: be.contextPack ? adaptContextPack(be.contextPack) : null,
+
+    agentSessionCount: 0,
+    lastAgentSessionStatus: null,
+    lastAgentSessionOutcome: null,
   };
 }
 

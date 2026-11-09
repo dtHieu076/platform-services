@@ -26,10 +26,9 @@ export class RemediationService {
     return { environment: this.env.current() };
   }
 
-  // ASSUMED-CONTRACT: GET /api/v1/selfhealing/remediations?failureId={id}
   listByFailure(failureId: string) {
     return this.http.getJson<ApiResponse<RemediationRun[]>>(
-      `${this.root}?failureId=${encodeURIComponent(failureId)}`,
+      `${this.root}/by-failure/${encodeURIComponent(failureId)}`,
       this.opts(),
     );
   }
@@ -38,6 +37,22 @@ export class RemediationService {
     return this.http.postJson<ApiResponse<RemediationRun>, ExecuteRemediationRequest>(
       `${this.root}/execute/${encodeURIComponent(failureId)}`,
       body,
+      this.opts(),
+    );
+  }
+
+  approveRun(runId: string) {
+    return this.http.postJson<ApiResponse<RemediationRun>, Record<string, never>>(
+      `${this.root}/${encodeURIComponent(runId)}/approve`,
+      {},
+      this.opts(),
+    );
+  }
+
+  rejectRun(runId: string, reason?: string) {
+    return this.http.postJson<ApiResponse<RemediationRun>, { reason?: string }>(
+      `${this.root}/${encodeURIComponent(runId)}/reject`,
+      reason ? { reason } : {},
       this.opts(),
     );
   }

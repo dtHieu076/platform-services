@@ -260,7 +260,8 @@ export interface LlmTestAdhocPayload {
                 @if (r.success) {
                   <span class="mono">{{ r.latencyMs }}ms</span>
                 } @else if (r.errorMessage) {
-                  <span>{{ r.errorMessage }}</span>
+                  <!-- NEW: dùng <pre> để giữ xuống dòng giữa "[HTTP_404]..." và "→ hint..." -->
+                  <pre class="test-result__error">{{ r.errorMessage }}</pre>
                 }
               </div>
             }
@@ -669,6 +670,23 @@ export interface LlmTestAdhocPayload {
         background: var(--color-danger-soft);
         color: var(--color-danger);
         border: 1px solid var(--color-danger-border);
+        /* NEW: align-items stretch để block pre chiếm full chiều rộng */
+        align-items: flex-start;
+        flex-direction: column;
+        gap: var(--space-2);
+      }
+      .test-result__error {
+        margin: 0;
+        padding: var(--space-2) var(--space-3);
+        width: 100%;
+        box-sizing: border-box;
+        background: rgba(255, 255, 255, 0.7);
+        border-radius: var(--radius-sm);
+        font-family: var(--font-mono);
+        font-size: var(--text-xs);
+        line-height: 1.6;
+        color: var(--color-gray-800);
+        white-space: pre-wrap;
         word-break: break-word;
       }
 

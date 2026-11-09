@@ -142,7 +142,8 @@
       "catalogDetail": "Catalog Detail",
       "processMap": "Process Map",
       "analytics": "Analytics",
-      "config": "Configuration"
+      "config": "Configuration",
+      "approvals": "Pending approvals"
     }
   },
   "dashboard": {
@@ -293,7 +294,8 @@
       "processMap": "Process Map",
       "catalog": "Error Catalog",
       "analytics": "Analytics",
-      "config": "Configuration"
+      "config": "Configuration",
+      "approvals": "Pending approvals"
     },
     "teams": "Teams",
     "users": "Users",
@@ -354,6 +356,29 @@
       "customWebhook": "Custom webhook",
       "escalate": "Escalate"
     },
+    "approvals": {
+      "title": "Pending approvals",
+      "subtitle": "Actions and questions the Agent is waiting for you to decide.",
+      "section": {
+        "agentProposals": "Agent proposals",
+        "humanQuestions": "Agent questions"
+      },
+      "agentQuestion": "Agent asks",
+      "approve": "Approve",
+      "reject": "Reject",
+      "confirmReject": "Confirm rejection",
+      "rejectReason": "Rejection reason",
+      "rejectReasonPlaceholder": "Describe why you disagree with this action…",
+      "answer": "Answer",
+      "answerPlaceholder": "Type your answer to the Agent…",
+      "sendAnswer": "Send answer",
+      "viewDetail": "View detail",
+      "noRationale": "(Agent did not provide a rationale — see detail for more)",
+      "empty": {
+        "title": "Great, nothing is waiting for you",
+        "message": "The Agent is handling other failures. Check back later."
+      }
+    },
     "risk": {
       "low": "Low",
       "medium": "Medium",
@@ -388,7 +413,8 @@
         "status": "Status",
         "instances": "Instances",
         "sla": "SLA",
-        "detectedAt": "Detected"
+        "detectedAt": "Detected",
+        "agent": "Agent"
       },
       "empty": {
         "title": "No failures",
@@ -396,10 +422,28 @@
       },
       "error": {
         "title": "Failed to load failures"
+      },
+      "runs": "runs",
+      "stats": {
+        "pendingApproval": "Pending approval",
+        "investigating": "Investigating",
+        "resolved24h": "Resolved (24h)",
+        "mttr24h": "MTTR 24h"
       }
     },
 
     "detail": {
+      "tabs": {
+        "investigate": "Investigate",
+        "actions": "Actions",
+        "evidence": "Evidence",
+        "impact": "Impact",
+        "context": "Context"
+      },
+      "pendingApproval": {
+        "title": "Agent is waiting for approval"
+      },
+      "legacyDiagnosis": "Legacy diagnosis (old pipeline)",
       "loadError": "Failed to load failure detail",
       "contextPack": {
         "title": "Data analyzed by the system",

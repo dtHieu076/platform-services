@@ -23,7 +23,6 @@ public interface FailureRepository
 
     long countByEnvironmentIdAndStatus(UUID environmentId, FailureStatus status);
 
-    /** DETECTED của env đang bật selfhealing — dùng bởi Router. */
     @Query("""
             SELECT f FROM FailureEntity f
             WHERE f.status = com.workflowplatform.core.selfhealing.domain.enums.FailureStatus.DETECTED
@@ -36,7 +35,6 @@ public interface FailureRepository
             """)
     List<FailureEntity> findDetectedOfEnabledEnvs(Pageable pageable);
 
-    /** Tìm failure active cùng (env, instance, element) — merge JOB_FAILED ↔ INCIDENT. */
     @Query("""
             SELECT f FROM FailureEntity f
             WHERE f.environmentId = :envId
@@ -58,6 +56,27 @@ public interface FailureRepository
                 .findFirst();
     }
 
-    /** NO_RECURRENCE criterion. */
     long countByFingerprintAndDetectedAtAfter(String fingerprint, Instant after);
+
+    // ═══════════════════════════════════════════════════════════
+    // NEW — Queries cho dashboard summary
+    // ═══════════════════════════════════════════════════════════
+    @Query("""
+            SELECT COUNT(f) FROM FailureEntity f
+            WHERE f.environmentId = :envId
+              AND f.status = com.workflowplatform.core.selfhealing.domain.enums.FailureStatus.RESOLVED
+              AND f.resolvedAt > :since
+            """)
+    long countResolvedSince(@Param("envId") UUID environmentId, @Param("since") Instant since);
+
+    @Query("""
+            SELECT f FROM FailureEntity f
+            WHERE f.environmentId = :envId
+              AND f.status = com.workflowplatform.core.selfhealing.domain.enums.FailureStatus.RESOLVED
+              AND f.resolvedAt > :since
+              AND f.detectedAt IS NOT NULL
+              AND f.resolvedAt IS NOT NULL
+            """)
+    List<FailureEntity> findResolvedSince(
+            @Param("envId") UUID environmentId, @Param("since") Instant since);
 }

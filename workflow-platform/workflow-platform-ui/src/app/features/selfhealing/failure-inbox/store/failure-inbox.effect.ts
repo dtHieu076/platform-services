@@ -35,10 +35,37 @@ export class FailureInboxEffects {
     ),
   );
 
+  readonly loadSummary$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(FailureInboxActions.loadSummary),
+      switchMap(() =>
+        this.api.getSummary().pipe(
+          map((res) => {
+            const summary = res.data;
+            if (!summary) {
+              return FailureInboxActions.loadSummaryFailure({
+                error: { code: 'EMPTY', message: 'Summary response empty' },
+              });
+            }
+            return FailureInboxActions.loadSummarySuccess({ summary });
+          }),
+          catchError((err) => of(FailureInboxActions.loadSummaryFailure({ error: normalizeApiError(err) }))),
+        ),
+      ),
+    ),
+  );
+
   readonly reloadOnFilterChange$ = createEffect(() =>
     this.actions$.pipe(
       ofType(FailureInboxActions.changeFilter, FailureInboxActions.refresh),
       map(() => FailureInboxActions.loadList({})),
+    ),
+  );
+
+  readonly reloadSummaryOnRefresh$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(FailureInboxActions.refresh),
+      map(() => FailureInboxActions.loadSummary()),
     ),
   );
 }

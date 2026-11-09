@@ -10,9 +10,15 @@ import com.workflowplatform.core.shared.workflowengine.result.WorkflowStartResul
  * com.workflowplatform.core.platform.workflowengine.zeebe.instance.ZeebeWorkflowInstanceAdapter}
  */
 public interface WorkflowInstanceCommandPort {
-  WorkflowStartResult start(StartWorkflowCommand command);
+    WorkflowStartResult start(StartWorkflowCommand command);
 
-  void cancel(WorkflowInstanceReference instance);
+    void cancel(WorkflowInstanceReference instance);
 
-  void modify(ModifyWorkflowInstanceCommand command);
+    void modify(ModifyWorkflowInstanceCommand command);
+
+    void setVariable(
+            WorkflowInstanceReference instance,
+            String variableName,
+            Object value,
+            Long scopeElementInstanceKey);
 }

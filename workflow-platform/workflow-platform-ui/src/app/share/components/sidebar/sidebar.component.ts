@@ -148,6 +148,7 @@ export class SidebarComponent {
         icon: 'selfhealing',
         children: [
           { label: 'sidebar.selfhealing.failures', route: '/selfhealing', icon: 'incidents' },
+          { label: 'sidebar.selfhealing.approvals', route: '/selfhealing/approvals', icon: 'tasks' },
           { label: 'sidebar.selfhealing.processMap', route: '/selfhealing/process-map', icon: 'processDefinitions' },
           { label: 'sidebar.selfhealing.catalog', route: '/selfhealing/catalog', icon: 'topics' },
           { label: 'sidebar.selfhealing.analytics', route: '/selfhealing/analytics', icon: 'reports' },

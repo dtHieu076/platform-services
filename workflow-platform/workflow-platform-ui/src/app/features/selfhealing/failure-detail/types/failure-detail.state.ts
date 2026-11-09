@@ -36,6 +36,9 @@ export interface FailureDetailState {
 
   readonly verifyStatus: OperationStatus;
   readonly verifyError: ApplicationError | null;
+
+  readonly agentRunApprovalStatus: OperationStatus;
+  readonly agentRunApprovalError: ApplicationError | null;
 }
 
 export const initialFailureDetailState: FailureDetailState = {
@@ -50,4 +53,6 @@ export const initialFailureDetailState: FailureDetailState = {
   evidenceViewer: { open: false, evidenceId: null },
   verifyStatus: 'idle',
   verifyError: null,
+  agentRunApprovalStatus: 'idle',
+  agentRunApprovalError: null,
 };

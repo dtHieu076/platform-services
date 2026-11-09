@@ -128,6 +128,7 @@ export const routes: Routes = [
   {
     path: 'selfhealing',
     canActivate: [authGuard],
+    data: { title: 'menu.selfhealing.failures', icon: 'selfhealing' },
     loadChildren: () => import('./features/selfhealing/selfhealing.routes').then((m) => m.routes),
   },
   {

@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { DateRelativePipe } from '../../../../share/pipes/date-relative.pipe';
+import { parseFailureError, shortClassName } from '../../../../core/utils/parse-failure-error';
 import { AiBadgeComponent } from '../../share/ai-badge.component';
 import { FailureStatusPillComponent } from '../../share/failure-status-pill.component';
 import { FailureTypeIconComponent } from '../../share/failure-type-icon.component';
@@ -35,13 +36,16 @@ import type { FailureListItem } from '../../models';
           </div>
 
           <p class="card__subtitle">
-            @if (item().normalizedMessage || item().errorCode) {
-              <span class="error-message">
-                {{ item().normalizedMessage || item().errorCode }}
-              </span>
-            } @else {
-              <span class="error-message error-message--empty">Không có thông điệp lỗi chi tiết</span>
+            @if (exceptionClass(); as exc) {
+              <code class="error-class">{{ exc }}</code>
             }
+            @if (jobKey(); as jk) {
+              <span class="error-job">
+                Job
+                <code>{{ jk }}</code>
+              </span>
+            }
+            <span class="error-message">{{ errorMessage() }}</span>
           </p>
         </div>
       </div>
@@ -68,6 +72,36 @@ import type { FailureListItem } from '../../models';
           <dt>{{ 'selfhealing.failures.columns.detectedAt' | translate }}</dt>
           <dd class="mono">{{ item().detectedAt | dateRelative }}</dd>
         </div>
+        @if (item().agentSessionCount > 0) {
+          <div class="meta">
+            <dt>{{ 'selfhealing.failures.columns.agent' | translate }}</dt>
+            <dd class="agent-badge" [attr.data-status]="agentTone()">
+              <svg
+                class="agent-badge__icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true">
+                <rect x="3" y="11" width="18" height="10" rx="2"></rect>
+                <circle cx="12" cy="5" r="2"></circle>
+                <path d="M12 7v4"></path>
+                <line x1="8" y1="16" x2="8" y2="16"></line>
+                <line x1="16" y1="16" x2="16" y2="16"></line>
+              </svg>
+              <span>{{ item().agentSessionCount }} {{ 'selfhealing.failures.runs' | translate }}</span>
+              @if (item().lastAgentSessionOutcome) {
+                <span class="agent-badge__outcome">
+                  · {{ outcomeLabelKey(item().lastAgentSessionOutcome!) | translate }}
+                </span>
+              } @else if (item().lastAgentSessionStatus) {
+                <span class="agent-badge__status">· {{ item().lastAgentSessionStatus }}</span>
+              }
+            </dd>
+          </div>
+        }
         <div class="meta">
           <dt>Fingerprint</dt>
           <dd class="mono fingerprint" [title]="item().fingerprint">
@@ -140,6 +174,39 @@ import type { FailureListItem } from '../../models';
         line-height: 1.5;
       }
 
+      .error-class {
+        display: inline-flex;
+        padding: 2px 8px;
+        background: #fef2f2;
+        border: 1px solid #f0caca;
+        border-radius: var(--radius-sm);
+        color: var(--color-danger);
+        font-family: var(--font-mono);
+        font-size: var(--text-2xs);
+        font-weight: var(--weight-semibold);
+        white-space: nowrap;
+      }
+
+      .error-job {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 8px;
+        background: var(--surface-soft);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-sm);
+        font-size: var(--text-2xs);
+        color: var(--muted);
+        white-space: nowrap;
+
+        code {
+          font-family: var(--font-mono);
+          font-size: var(--text-2xs);
+          color: var(--ink);
+          font-weight: var(--weight-semibold);
+        }
+      }
+
       .error-message {
         color: var(--color-gray-700);
         font-weight: 500;
@@ -147,10 +214,8 @@ import type { FailureListItem } from '../../models';
         -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
         overflow: hidden;
-      }
-      .error-message--empty {
-        color: var(--color-gray-500);
-        font-style: italic;
+        flex: 1 1 100%;
+        min-width: 0;
       }
 
       .card__badges {
@@ -216,11 +281,49 @@ import type { FailureListItem } from '../../models';
         font-size: var(--text-xs) !important;
         cursor: help;
       }
+
+      /* ── Agent badge (fix: trước đây bị nest nhầm trong .fingerprint) ── */
+      .agent-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 8px;
+        border-radius: var(--radius-sm);
+        font-size: var(--text-xs);
+        font-weight: var(--weight-semibold);
+        background: var(--color-gray-100);
+        color: var(--color-gray-700);
+        white-space: nowrap;
+      }
+      .agent-badge__icon {
+        width: 12px;
+        height: 12px;
+        flex-shrink: 0;
+        display: block;
+      }
+      .agent-badge[data-status='success'] {
+        background: var(--color-success-soft);
+        color: var(--color-success);
+      }
+      .agent-badge[data-status='warning'] {
+        background: var(--color-warning-soft);
+        color: var(--color-warning);
+      }
+      .agent-badge[data-status='danger'] {
+        background: var(--color-danger-soft);
+        color: var(--color-danger);
+      }
+      .agent-badge__outcome,
+      .agent-badge__status {
+        font-weight: var(--weight-normal);
+      }
     `,
   ],
 })
 export class FailureGroupCardComponent {
   readonly item = input.required<FailureListItem>();
+
+  protected readonly parsedError = computed(() => parseFailureError(this.item().normalizedMessage));
 
   protected readonly titleText = computed(() => {
     const i = this.item();
@@ -230,11 +333,57 @@ export class FailureGroupCardComponent {
     return this.shortId(i.fingerprint);
   });
 
+  /** Message chính, đã được parse + trim + cắt theo từ. */
+  protected readonly errorMessage = computed(() => {
+    const parsed = this.parsedError();
+    if (parsed.message && parsed.message !== 'Không có mô tả lỗi') {
+      return parsed.message;
+    }
+    return this.item().errorCode ?? 'Không có thông điệp lỗi chi tiết';
+  });
+
+  protected readonly exceptionClass = computed(() => {
+    const parsed = this.parsedError();
+    return shortClassName(parsed.exceptionClass) ?? shortClassName(parsed.rawClass);
+  });
+
+  protected readonly jobKey = computed(() => this.parsedError().jobKey);
+
   protected readonly isSlaAtRisk = computed(() => {
     const sla = this.item().slaDeadline;
     if (!sla) return false;
     return new Date(sla).getTime() - Date.now() < 60 * 60 * 1000;
   });
+
+  /** Tone của agent badge dựa trên trạng thái session gần nhất. */
+  protected readonly agentTone = computed<'success' | 'warning' | 'danger' | 'neutral'>(() => {
+    const i = this.item();
+    if (i.lastAgentSessionOutcome === 'RESOLVED_VERIFIED' || i.lastAgentSessionOutcome === 'NO_ACTION_NEEDED') {
+      return 'success';
+    }
+    if (i.lastAgentSessionStatus === 'WAITING_APPROVAL' || i.lastAgentSessionStatus === 'WAITING_HUMAN') {
+      return 'warning';
+    }
+    if (i.lastAgentSessionStatus === 'FAILED' || i.lastAgentSessionOutcome === 'HANDED_OFF') {
+      return 'danger';
+    }
+    return 'neutral';
+  });
+
+  protected outcomeLabelKey(outcome: string): string {
+    switch (outcome) {
+      case 'RESOLVED_VERIFIED':
+        return 'selfhealing.agent.outcome.resolvedVerified';
+      case 'MITIGATED_UNVERIFIED':
+        return 'selfhealing.agent.outcome.mitigated';
+      case 'HANDED_OFF':
+        return 'selfhealing.agent.outcome.handedOff';
+      case 'NO_ACTION_NEEDED':
+        return 'selfhealing.agent.outcome.noAction';
+      default:
+        return outcome;
+    }
+  }
 
   protected shortId(id: string | null | undefined): string {
     if (!id) return '';

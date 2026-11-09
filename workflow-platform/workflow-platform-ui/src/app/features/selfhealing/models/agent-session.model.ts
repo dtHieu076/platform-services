@@ -8,11 +8,7 @@ export type AgentSessionStatus =
   | 'FAILED'
   | 'CANCELLED';
 
-export type AgentOutcome =
-  | 'RESOLVED_VERIFIED'
-  | 'MITIGATED_UNVERIFIED'
-  | 'HANDED_OFF'
-  | 'NO_ACTION_NEEDED';
+export type AgentOutcome = 'RESOLVED_VERIFIED' | 'MITIGATED_UNVERIFIED' | 'HANDED_OFF' | 'NO_ACTION_NEEDED';
 
 export type AgentStepType =
   | 'MODEL_TURN'
@@ -36,6 +32,7 @@ export interface AgentStepView {
   readonly toolResult: Record<string, unknown> | null;
   readonly evidenceRef: string | null;
   readonly policyDecision: string | null;
+  readonly riskTier: string | null;
   readonly createdAt: string;
 }
 

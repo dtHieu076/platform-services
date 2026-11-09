@@ -8,6 +8,7 @@ import com.workflowplatform.core.selfhealing.dto.request.UpdateLlmProviderConfig
 import com.workflowplatform.core.selfhealing.dto.response.LlmProviderConfigResponse;
 import com.workflowplatform.core.selfhealing.dto.response.LlmTestConnectionResponse;
 import com.workflowplatform.core.selfhealing.pipeline.agent.model.AgentModelPort;
+import com.workflowplatform.core.selfhealing.pipeline.agent.model.LlmProtocolResolver;
 import com.workflowplatform.core.selfhealing.pipeline.agent.model.LlmProviderResolver;
 import com.workflowplatform.core.selfhealing.pipeline.agent.model.SpringAiModelAdapter;
 import com.workflowplatform.core.selfhealing.repository.LlmProviderConfigRepository;
@@ -34,31 +35,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class LlmProviderConfigServiceImpl implements LlmProviderConfigService {
 
-    /** URL mặc định theo provider — user KHÔNG cần nhập cho openai / ollama. */
-    private static final Map<String, String> DEFAULT_BASE_URLS = Map.ofEntries(
-            Map.entry("openai", "https://api.openai.com/v1"),
-            Map.entry("openai-compatible", "https://api.openai.com/v1"),
-            Map.entry("deepseek", "https://api.deepseek.com/v1"),
-            Map.entry("gemini", "https://generativelanguage.googleapis.com/v1beta"),
-            Map.entry("google", "https://generativelanguage.googleapis.com/v1beta"),
-            Map.entry("anthropic", "https://api.anthropic.com/v1"),
-            Map.entry("claude", "https://api.anthropic.com/v1"),
-            Map.entry("ollama", "http://localhost:11434/v1"),
-            Map.entry("azure-openai", ""),
-            Map.entry("custom", ""));
-
     /** Provider mà server không yêu cầu API key (local inference). */
     private static final Set<String> LOCAL_NO_KEY_PROVIDERS = Set.of("ollama", "lmstudio", "vllm");
 
     private final LlmProviderConfigRepository repo;
     private final ApiKeyCipher cipher;
     private final LlmProviderResolver resolver;
+    private final LlmProtocolResolver protocolResolver;
     private final ClockPort clock;
-
-    /**
-     * SpringAiModelAdapter là impl duy nhất của AgentModelPort. Dùng trực tiếp concrete type
-     * vì cần gọi invalidate() — không có trên interface.
-     */
     private final SpringAiModelAdapter modelAdapter;
 
     @Override
@@ -265,7 +249,6 @@ public class LlmProviderConfigServiceImpl implements LlmProviderConfigService {
             return new LlmTestConnectionResponse(false, 0L, "BASE_URL_REQUIRED");
         }
 
-        // Probe qua adapter — adapter tự dựng ChatModel tạm thời, không cache
         AgentModelPort.ProbeResult result = modelAdapter.probe(
                 new AgentModelPort.ProbeRequest(
                         provider, baseUrl, model, apiKey, timeoutSecs, temperature));
@@ -274,23 +257,139 @@ public class LlmProviderConfigServiceImpl implements LlmProviderConfigService {
             return new LlmTestConnectionResponse(true, result.latencyMs(), null);
         }
 
-        // Ghép errorCode + errorMessage để FE thấy được nguyên nhân
-        String errMsg;
-        if (result.errorCode() != null && result.errorMessage() != null) {
-            errMsg = "[" + result.errorCode() + "] " + result.errorMessage();
-        } else if (result.errorMessage() != null) {
-            errMsg = result.errorMessage();
-        } else if (result.errorCode() != null) {
-            errMsg = result.errorCode();
-        } else {
-            errMsg = "UNKNOWN";
-        }
+        // NEW — thay thế block ghép chuỗi cũ bằng helper humanizeTestError
+        String errMsg = humanizeTestError(provider, baseUrl, model,
+                result.errorCode(), result.errorMessage());
         return new LlmTestConnectionResponse(false, result.latencyMs(), errMsg);
     }
 
     // ─────────────────────────────────────────────────────────────
     // Helpers
     // ─────────────────────────────────────────────────────────────
+    private static String humanizeTestError(
+            String provider, String baseUrl, String model,
+            String errorCode, String errorMessage) {
+
+        // 1. Dòng đầu: [code] body hoặc (empty body)
+        StringBuilder sb = new StringBuilder();
+        sb.append('[').append(errorCode != null ? errorCode : "UNKNOWN").append(']');
+        if (errorMessage != null && !errorMessage.isBlank()) {
+            sb.append(' ').append(sanitizeBody(errorMessage));
+        } else {
+            sb.append(" (empty body)");
+        }
+
+        // 2. Hint theo HTTP status hoặc errorCode đặc biệt
+        String hint = resolveHint(provider, baseUrl, model, errorCode);
+        if (hint != null) {
+            sb.append('\n').append("→ ").append(hint);
+        }
+
+        return sb.toString();
+    }
+
+    /**
+     * Trả hint cụ thể theo status code hoặc provider đặc thù.
+     * Trả null nếu không có hint phù hợp.
+     */
+    private static String resolveHint(
+            String provider, String baseUrl, String model, String errorCode) {
+        if (errorCode == null)
+            return null;
+
+        // Trích status integer từ "HTTP_xxx"
+        Integer status = null;
+        if (errorCode.startsWith("HTTP_")) {
+            try {
+                status = Integer.parseInt(errorCode.substring(5));
+            } catch (NumberFormatException ignored) {
+                // không phải HTTP_xxx → skip
+            }
+        }
+
+        if (status != null) {
+            switch (status) {
+                case 400 -> {
+                    return "Request không hợp lệ. Kiểm tra lại tên model '"
+                            + safe(model) + "' có đúng format của provider không.";
+                }
+                case 401, 403 -> {
+                    return "API key không hợp lệ hoặc đã hết hạn. "
+                            + "Cập nhật lại key trong tab LLM Providers → Edit provider → API Key.";
+                }
+                case 404 -> {
+                    return build404Hint(provider, baseUrl, model);
+                }
+                case 429 -> {
+                    return "Đã vượt quota hoặc rate limit của provider. "
+                            + "Thử lại sau ít phút hoặc dùng model khác.";
+                }
+                case 500, 502, 503, 504 -> {
+                    return "Provider đang lỗi tạm thời (HTTP " + status + "). "
+                            + "Thử lại sau hoặc kiểm tra trạng thái dịch vụ của provider.";
+                }
+                default -> {
+                    return null; // 2xx mà fail? hoặc status lạ → không đoán
+                }
+            }
+        }
+
+        // Không phải HTTP status — là class-level error từ probe
+        if (errorCode.startsWith("RESOURCE_ACCESS") || errorCode.contains("Timeout")) {
+            return "Không kết nối được tới provider. Kiểm tra lại base URL '"
+                    + safe(baseUrl) + "' và kết nối mạng của server.";
+        }
+        if (errorCode.startsWith("UNKNOWN_HOST") || errorCode.startsWith("SSL")) {
+            return "Lỗi DNS/TLS tới base URL '" + safe(baseUrl)
+                    + "'. Kiểm tra lại hostname và certificate.";
+        }
+        return null;
+    }
+
+    /** Hint cụ thể cho 404 — provider-aware. */
+    private static String build404Hint(String provider, String baseUrl, String model) {
+        String p = provider == null ? "" : provider.toLowerCase(Locale.ROOT);
+
+        if (p.contains("gemini") || p.contains("google")) {
+            return "Model '" + safe(model) + "' không tồn tại HOẶC base URL sai. "
+                    + "Gemini yêu cầu base URL chính xác là "
+                    + "https://generativelanguage.googleapis.com/v1beta/openai "
+                    + "(KHÔNG có /v1 ở cuối — Spring AI sẽ tự append /chat/completions).";
+        }
+        if (p.contains("anthropic") || p.contains("claude")) {
+            return "Model '" + safe(model) + "' không tồn tại HOẶC base URL sai. "
+                    + "Anthropic OpenAI-compat dùng "
+                    + "https://api.anthropic.com/v1 (KHÔNG thêm /chat/completions).";
+        }
+        if (p.contains("deepseek")) {
+            return "Model '" + safe(model) + "' không tồn tại. "
+                    + "Giá trị hợp lệ: deepseek-chat, deepseek-reasoner. "
+                    + "Base URL: https://api.deepseek.com/v1.";
+        }
+        if (p.contains("openai")) {
+            return "Model '" + safe(model) + "' không tồn tại HOẶC base URL sai. "
+                    + "Kiểm tra: model name phải là gpt-4o / gpt-4o-mini / "
+                    + "gpt-4.1 / o1 / o3-mini...; base URL: https://api.openai.com/v1.";
+        }
+        // Custom / unknown provider
+        return "Model '" + safe(model) + "' không tồn tại HOẶC base URL '"
+                + safe(baseUrl) + "' sai. "
+                + "Kiểm tra lại cả hai trường với tài liệu của provider.";
+    }
+
+    /** Cắt bớt body nếu quá dài, giữ phần đầu — tránh FE render hàng nghìn ký tự. */
+    private static String sanitizeBody(String body) {
+        if (body == null)
+            return "";
+        String trimmed = body.trim().replace('\n', ' ').replace('\r', ' ');
+        return trimmed.length() > 300
+                ? trimmed.substring(0, 300) + "…"
+                : trimmed;
+    }
+
+    private static String safe(String value) {
+        return value == null || value.isBlank() ? "N/A" : value;
+    }
 
     private LlmProviderConfigEntity loadOrThrow(UUID environmentId, UUID id) {
         return repo.findByIdAndEnvironmentIdAndDeletedAtIsNull(id, environmentId)
@@ -314,10 +413,8 @@ public class LlmProviderConfigServiceImpl implements LlmProviderConfigService {
         }
     }
 
-    private static String resolveBaseUrl(String provider, String provided) {
-        if (provided != null && !provided.isBlank())
-            return provided.trim();
-        return DEFAULT_BASE_URLS.getOrDefault(provider, "");
+    private String resolveBaseUrl(String provider, String provided) {
+        return protocolResolver.effectiveBaseUrl(provider, provided);
     }
 
     private static BigDecimal toBigDecimal(Double v) {

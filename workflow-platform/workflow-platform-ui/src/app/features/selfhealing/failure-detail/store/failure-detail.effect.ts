@@ -5,7 +5,7 @@ import { of } from 'rxjs';
 import { catchError, map, switchMap, withLatestFrom } from 'rxjs/operators';
 
 import { normalizeApiError } from '../../../../core/http/http-error.util';
-import { adaptFailureDetail } from '../../mappers/failure-detail.adapter'; // ← thêm
+import { adaptFailureDetail } from '../../mappers/failure-detail.adapter';
 import { FailureService } from '../../services/failure.service';
 import { RemediationService } from '../../services/remediation.service';
 import { FailureDetailActions } from './failure-detail.action';
@@ -151,10 +151,52 @@ export class FailureDetailEffects {
           map((res) => {
             if (!res.data) throw new Error('Empty response');
             return FailureDetailActions.verifyNowSuccess({
-              detail: adaptFailureDetail(res.data), // ← adapter
+              detail: adaptFailureDetail(res.data),
             });
           }),
           catchError((err) => of(FailureDetailActions.verifyNowFailure({ error: normalizeApiError(err) }))),
+        ),
+      ),
+    ),
+  );
+
+  readonly approveAgentRun$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(FailureDetailActions.approveAgentRun),
+      switchMap(({ failureId, runId }) =>
+        this.remediationApi.approveRun(runId).pipe(
+          switchMap(() => [
+            FailureDetailActions.approveAgentRunSuccess(),
+            FailureDetailActions.loadDetail({ id: failureId }),
+          ]),
+          catchError((err) =>
+            of(
+              FailureDetailActions.approveAgentRunFailure({
+                error: normalizeApiError(err),
+              }),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  readonly rejectAgentRun$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(FailureDetailActions.rejectAgentRun),
+      switchMap(({ failureId, runId, reason }) =>
+        this.remediationApi.rejectRun(runId, reason).pipe(
+          switchMap(() => [
+            FailureDetailActions.rejectAgentRunSuccess(),
+            FailureDetailActions.loadDetail({ id: failureId }),
+          ]),
+          catchError((err) =>
+            of(
+              FailureDetailActions.rejectAgentRunFailure({
+                error: normalizeApiError(err),
+              }),
+            ),
+          ),
         ),
       ),
     ),

@@ -1,0 +1,198 @@
+<div class="page-container">
+  <header class="page-hero">
+    <div class="page-hero__main">
+      <div class="page-hero__title-row">
+        <h1 class="page-hero__title">{{ 'selfhealing.approvals.title' | translate }}</h1>
+        @if (total() > 0) {
+          <span class="count-badge">{{ total() }}</span>
+        }
+      </div>
+      <p class="page-hero__subtitle">{{ 'selfhealing.approvals.subtitle' | translate }}</p>
+    </div>
+    <div class="page-hero__actions">
+      <button type="button" class="btn btn--secondary" [disabled]="status() === 'loading'" (click)="load()">
+        {{ 'common.actions.refresh' | translate }}
+      </button>
+    </div>
+  </header>
+
+  @if (status() === 'loading' && approvals().length === 0 && humans().length === 0) {
+    <div class="state-card">
+      <div class="spinner"></div>
+      <p>{{ 'common.status.loading' | translate }}</p>
+    </div>
+  }
+
+  @if (error(); as err) {
+    <div class="state-card state-card--error">
+      <div class="state-card__body">
+        <strong>{{ 'common.status.error' | translate }}</strong>
+        <p>{{ err }}</p>
+      </div>
+      <button type="button" class="btn btn--secondary btn--sm" (click)="load()">
+        {{ 'common.actions.refresh' | translate }}
+      </button>
+    </div>
+  }
+
+  @if (status() === 'succeeded' && total() === 0) {
+    <div class="state-card state-card--empty">
+      <div class="empty-icon" aria-hidden="true">✅</div>
+      <h3>{{ 'selfhealing.approvals.empty.title' | translate }}</h3>
+      <p>{{ 'selfhealing.approvals.empty.message' | translate }}</p>
+    </div>
+  }
+
+  @if (approvals().length > 0) {
+    <section class="approvals-section">
+      <h2 class="section-title">
+        <span aria-hidden="true">🤖</span>
+        {{ 'selfhealing.approvals.section.agentProposals' | translate }}
+        <span class="count-badge">{{ approvals().length }}</span>
+      </h2>
+
+      <div class="approval-list">
+        @for (item of approvals(); track item.runId) {
+          <article class="approval-card">
+            <header class="approval-card__head">
+              <div class="approval-card__title-row">
+                <code class="approval-card__tool">{{ item.toolName }}</code>
+                @if (item.riskTier) {
+                  <span class="approval-card__risk" [attr.data-risk]="item.riskTier.toLowerCase()">
+                    {{ 'selfhealing.risk.' + item.riskTier.toLowerCase() | translate }}
+                  </span>
+                }
+              </div>
+              <span class="approval-card__time">{{ item.createdAt | dateRelative }}</span>
+            </header>
+
+            @if (item.rationale) {
+              <p class="approval-card__rationale">{{ item.rationale }}</p>
+            } @else {
+              <p class="approval-card__rationale approval-card__rationale--empty">
+                {{ 'selfhealing.approvals.noRationale' | translate }}
+              </p>
+            }
+
+            <div class="approval-card__ref">
+              <a class="link" [routerLink]="['/selfhealing', item.failureId]">
+                {{ 'selfhealing.approvals.viewDetail' | translate }}
+                <span aria-hidden="true">→</span>
+              </a>
+            </div>
+
+            @if (rejectingRunId() === item.runId) {
+              <div class="inline-form">
+                <label class="field">
+                  <span class="field__label">
+                    {{ 'selfhealing.approvals.rejectReason' | translate }}
+                  </span>
+                  <textarea
+                    class="field__textarea"
+                    rows="2"
+                    [ngModel]="rejectReason()"
+                    (ngModelChange)="rejectReason.set($event)"
+                    [placeholder]="'selfhealing.approvals.rejectReasonPlaceholder' | translate"></textarea>
+                </label>
+                <div class="inline-form__actions">
+                  <button type="button" class="btn btn--secondary btn--sm" (click)="cancelReject()">
+                    {{ 'common.actions.cancel' | translate }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn--danger btn--sm"
+                    [disabled]="isBusy(item.runId)"
+                    (click)="submitReject(item.runId)">
+                    {{ 'selfhealing.approvals.confirmReject' | translate }}
+                  </button>
+                </div>
+              </div>
+            } @else {
+              <footer class="approval-card__actions">
+                <button
+                  type="button"
+                  class="btn btn--danger btn--sm"
+                  [disabled]="isBusy(item.runId)"
+                  (click)="startReject(item.runId)">
+                  {{ 'selfhealing.approvals.reject' | translate }}
+                </button>
+                <button
+                  type="button"
+                  class="btn btn--primary btn--sm"
+                  [disabled]="isBusy(item.runId)"
+                  (click)="onApprove(item)">
+                  {{ 'selfhealing.approvals.approve' | translate }}
+                </button>
+              </footer>
+            }
+          </article>
+        }
+      </div>
+    </section>
+  }
+
+  @if (humans().length > 0) {
+    <section class="approvals-section">
+      <h2 class="section-title">
+        <span aria-hidden="true">❓</span>
+        {{ 'selfhealing.approvals.section.humanQuestions' | translate }}
+        <span class="count-badge">{{ humans().length }}</span>
+      </h2>
+
+      <div class="approval-list">
+        @for (item of humans(); track item.sessionId) {
+          <article class="approval-card approval-card--human">
+            <header class="approval-card__head">
+              <strong class="approval-card__tool">
+                {{ 'selfhealing.approvals.agentQuestion' | translate }}
+              </strong>
+              <span class="approval-card__time">{{ item.createdAt | dateRelative }}</span>
+            </header>
+
+            <p class="approval-card__rationale">{{ item.question }}</p>
+
+            <div class="approval-card__ref">
+              <a class="link" [routerLink]="['/selfhealing', item.failureId]">
+                {{ 'selfhealing.approvals.viewDetail' | translate }}
+                <span aria-hidden="true">→</span>
+              </a>
+            </div>
+
+            @if (answeringSessionId() === item.sessionId) {
+              <div class="inline-form">
+                <label class="field">
+                  <span class="field__label">
+                    {{ 'selfhealing.approvals.answer' | translate }}
+                  </span>
+                  <textarea
+                    class="field__textarea"
+                    rows="3"
+                    [ngModel]="answerText()"
+                    (ngModelChange)="answerText.set($event)"
+                    [placeholder]="'selfhealing.approvals.answerPlaceholder' | translate"></textarea>
+                </label>
+                <div class="inline-form__actions">
+                  <button type="button" class="btn btn--secondary btn--sm" (click)="cancelAnswer()">
+                    {{ 'common.actions.cancel' | translate }}
+                  </button>
+                  <button type="button" class="btn btn--primary btn--sm" (click)="submitAnswer(item.sessionId)">
+                    {{ 'selfhealing.approvals.sendAnswer' | translate }}
+                  </button>
+                </div>
+              </div>
+            } @else {
+              <footer class="approval-card__actions">
+                <a class="btn btn--secondary btn--sm" [routerLink]="['/selfhealing', item.failureId]">
+                  {{ 'selfhealing.approvals.viewDetail' | translate }}
+                </a>
+                <button type="button" class="btn btn--primary btn--sm" (click)="startAnswer(item.sessionId)">
+                  {{ 'selfhealing.approvals.answer' | translate }}
+                </button>
+              </footer>
+            }
+          </article>
+        }
+      </div>
+    </section>
+  }
+</div>

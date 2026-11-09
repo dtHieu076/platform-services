@@ -16,7 +16,6 @@ public interface AgentSessionRepository extends JpaRepository<AgentSessionEntity
 
     Optional<AgentSessionEntity> findFirstByFailureIdOrderByCreatedAtDesc(UUID failureId);
 
-    // Claim batch — SKIP LOCKED để nhiều runner không tranh nhau
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query(value = """
             SELECT s FROM AgentSessionEntity s
@@ -31,13 +30,11 @@ public interface AgentSessionRepository extends JpaRepository<AgentSessionEntity
             @Param("now") Instant now,
             org.springframework.data.domain.Pageable pageable);
 
-    // Phiên có lease hết hạn (crash runner)
     @Query("SELECT s FROM AgentSessionEntity s WHERE s.status = :running AND s.leaseUntil < :now")
     List<AgentSessionEntity> findExpiredLeases(
             @Param("running") AgentSessionStatus running,
             @Param("now") Instant now);
 
-    // WAITING với resume_at đến hạn
     @Query("SELECT s FROM AgentSessionEntity s WHERE s.status IN :waiting AND s.resumeAt <= :now")
     List<AgentSessionEntity> findDueWaiting(
             @Param("waiting") Collection<AgentSessionStatus> waiting,
@@ -47,7 +44,9 @@ public interface AgentSessionRepository extends JpaRepository<AgentSessionEntity
 
     List<AgentSessionEntity> findByFailureIdOrderByCreatedAtDesc(UUID failureId);
 
-    /** CaseMemory: phiên đã kiểm chứng thành công của cùng env + fingerprint. */
+    List<AgentSessionEntity> findByEnvironmentIdAndStatusInOrderByCreatedAtDesc(
+            UUID environmentId, Collection<AgentSessionStatus> statuses);
+
     @Query("""
             SELECT s FROM AgentSessionEntity s, FailureEntity f
             WHERE s.failureId = f.id
@@ -61,4 +60,22 @@ public interface AgentSessionRepository extends JpaRepository<AgentSessionEntity
             @Param("fingerprint") String fingerprint,
             @Param("outcome") AgentOutcome outcome,
             org.springframework.data.domain.Pageable pageable);
+
+    @Query("""
+            SELECT s.failureId, COUNT(s)
+            FROM AgentSessionEntity s
+            WHERE s.failureId IN :failureIds
+            GROUP BY s.failureId
+            """)
+    List<Object[]> countByFailureIds(@Param("failureIds") Collection<UUID> failureIds);
+
+    @Query("""
+            SELECT s FROM AgentSessionEntity s
+            WHERE s.failureId IN :failureIds
+              AND s.createdAt = (
+                SELECT MAX(s2.createdAt) FROM AgentSessionEntity s2
+                WHERE s2.failureId = s.failureId
+              )
+            """)
+    List<AgentSessionEntity> findLatestForFailures(@Param("failureIds") Collection<UUID> failureIds);
 }

@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -6,44 +7,56 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { DEFAULT_FEATURE_FLAGS, FEATURE_FLAGS } from '../../../../core/feature-flags/feature-flag.token';
 import { ToastService } from '../../../../share/ui/toast/toast.service';
 import { EvidenceViewerComponent } from '../../share/evidence-viewer.component';
-import { DiagnosisPanelComponent } from './diagnosis-panel.component';
-import { EvidencePanelComponent } from './evidence-panel.component';
 import { FailureHeaderComponent } from './failure-header.component';
-import { FailureTimelineComponent } from './failure-timeline.component';
 import { ImpactPanelComponent } from './impact-panel.component';
 import { PrecedentsPanelComponent } from './precedents-panel.component';
-import { ProposedActionsComponent } from './proposed-actions.component';
+import { EvidencePanelComponent } from './evidence-panel.component';
+import { ContextPackPanelComponent } from './context-pack-panel.component';
+import { InvestigationPanelComponent } from './investigation-panel.component'; // MỚI
 import { ApproveRemediationModalComponent } from '../modal/approve-remediation-modal.component';
 import { RejectRemediationModalComponent } from '../modal/reject-remediation-modal.component';
 import { EscalateFailureModalComponent } from '../modal/escalate-failure-modal.component';
 import { DryRunPreviewModalComponent } from '../modal/dry-run-preview-modal.component';
 import { FailureDetailActions } from '../store/failure-detail.action';
 import { selectFailureDetailState } from '../store/failure-detail.reducer';
+import { selectAgentSessionState } from '../store/agent-session.reducer';
 import type { FailureDetailState } from '../types/failure-detail.state';
-import type { ProposedAction } from '../../models';
+import type { AgentSessionState } from '../types/agent-session.state';
+import type { AgentStepView, ProposedAction } from '../../models';
 import { SelfhealingRealtimeStore } from '../../selfhealing-realtime.store';
-import { ContextPackPanelComponent } from './context-pack-panel.component';
-import { AgentSessionPanelComponent } from './agent-session-panel.component';
+
+// Cập nhật lại Type cho 3 tab mới
+type DetailTab = 'investigate' | 'impact' | 'evidence';
+
+interface PendingApproval {
+  readonly runId: string;
+  readonly toolName: string;
+  readonly rationale: string | null;
+  readonly riskTier: string | null;
+}
+
+interface RootState {
+  failureDetail: FailureDetailState;
+  agentSession: AgentSessionState;
+}
 
 @Component({
   selector: 'app-failure-detail',
   standalone: true,
   imports: [
+    FormsModule,
     TranslatePipe,
     FailureHeaderComponent,
-    DiagnosisPanelComponent,
-    EvidencePanelComponent,
     ImpactPanelComponent,
-    ProposedActionsComponent,
     PrecedentsPanelComponent,
-    FailureTimelineComponent,
+    EvidencePanelComponent,
+    ContextPackPanelComponent,
+    InvestigationPanelComponent, // MỚI
     EvidenceViewerComponent,
     ApproveRemediationModalComponent,
     RejectRemediationModalComponent,
     EscalateFailureModalComponent,
     DryRunPreviewModalComponent,
-    ContextPackPanelComponent,
-    AgentSessionPanelComponent,
   ],
   templateUrl: './failure-detail.component.html',
   styleUrl: './failure-detail.component.scss',
@@ -51,12 +64,13 @@ import { AgentSessionPanelComponent } from './agent-session-panel.component';
 })
 export class FailureDetailComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
-  private readonly store = inject(Store<{ failureDetail: FailureDetailState }>);
+  private readonly store = inject(Store<RootState>);
   private readonly toast = inject(ToastService);
   private readonly flags = inject(FEATURE_FLAGS, { optional: true }) ?? DEFAULT_FEATURE_FLAGS;
   private readonly realtimeStore = inject(SelfhealingRealtimeStore);
 
   private readonly state = this.store.selectSignal(selectFailureDetailState);
+  private readonly agentState = this.store.selectSignal(selectAgentSessionState);
 
   protected readonly status = computed(() => this.state()?.status ?? 'idle');
   protected readonly detail = computed(() => this.state()?.detail ?? null);
@@ -69,6 +83,33 @@ export class FailureDetailComponent implements OnInit, OnDestroy {
   protected readonly evidenceViewer = computed(() => this.state()?.evidenceViewer);
 
   protected readonly degradedMode = !this.flags.selfhealingAiEnabled;
+
+  // Mặc định vào tab Điều tra
+  protected readonly activeTab = signal<DetailTab>('investigate');
+  protected readonly rejectingRunId = signal<string | null>(null);
+  protected readonly rejectReason = signal('');
+
+  protected readonly pendingApproval = computed<PendingApproval | null>(() => {
+    const a = this.agentState();
+    if (!a) return null;
+    for (const s of a.sessions) {
+      if (s.status !== 'WAITING_APPROVAL') continue;
+      for (let i = s.steps.length - 1; i >= 0; i--) {
+        const step = s.steps[i];
+        if (step.type !== 'TOOL_RESULT' || !step.toolResult) continue;
+        const tr = step.toolResult as Record<string, unknown>;
+        if (tr['status'] === 'awaiting_approval' && typeof tr['runId'] === 'string') {
+          return {
+            runId: tr['runId'] as string,
+            toolName: step.toolName ?? 'unknown',
+            rationale: findRationale(s.steps, i, step.toolName),
+            riskTier: step.riskTier,
+          };
+        }
+      }
+    }
+    return null;
+  });
 
   protected readonly approveAction = computed<ProposedAction | null>(() => {
     const m = this.approveModal();
@@ -104,9 +145,11 @@ export class FailureDetailComponent implements OnInit, OnDestroy {
     this.store.dispatch(FailureDetailActions.reset());
   }
 
-  // ============================================================
-  // Header events
-  // ============================================================
+  protected setTab(tab: DetailTab): void {
+    this.activeTab.set(tab);
+  }
+
+  // ─── Header events ─────────────────────────────
   protected onRefresh(): void {
     this.store.dispatch(FailureDetailActions.refresh());
   }
@@ -120,9 +163,37 @@ export class FailureDetailComponent implements OnInit, OnDestroy {
     this.store.dispatch(FailureDetailActions.verifyNow({ failureId: this.failureId }));
   }
 
-  // ============================================================
-  // Proposed actions
-  // ============================================================
+  // ─── Pending approval banner ───────────────────
+  protected onApprovePending(runId: string): void {
+    if (!this.failureId) return;
+    this.store.dispatch(FailureDetailActions.approveAgentRun({ failureId: this.failureId, runId }));
+    this.toast.success('Đã gửi yêu cầu duyệt');
+  }
+
+  protected startReject(runId: string): void {
+    this.rejectingRunId.set(runId);
+    this.rejectReason.set('');
+  }
+
+  protected cancelReject(): void {
+    this.rejectingRunId.set(null);
+    this.rejectReason.set('');
+  }
+
+  protected submitReject(runId: string): void {
+    const reason = this.rejectReason().trim();
+    if (!reason) {
+      this.toast.warning('Vui lòng nhập lý do từ chối');
+      return;
+    }
+    if (!this.failureId) return;
+    this.store.dispatch(FailureDetailActions.rejectAgentRun({ failureId: this.failureId, runId, reason }));
+    this.rejectingRunId.set(null);
+    this.rejectReason.set('');
+    this.toast.success('Đã từ chối hành động');
+  }
+
+  // ─── Proposed actions (legacy flow - vẫn giữ lại để ko lỗi TS, nhưng ko dùng ở UI mới) ────────────
   protected onApproveAction(actionId: string): void {
     this.store.dispatch(FailureDetailActions.openApproveModal({ actionId }));
   }
@@ -135,9 +206,7 @@ export class FailureDetailComponent implements OnInit, OnDestroy {
     this.store.dispatch(FailureDetailActions.openDryRunModal({ actionId }));
   }
 
-  // ============================================================
-  // Evidence viewer
-  // ============================================================
+  // ─── Evidence viewer ───────────────────────────
   protected onEvidenceClick(evidenceId: string): void {
     this.store.dispatch(FailureDetailActions.openEvidenceViewer({ evidenceId }));
   }
@@ -146,9 +215,7 @@ export class FailureDetailComponent implements OnInit, OnDestroy {
     this.store.dispatch(FailureDetailActions.closeEvidenceViewer());
   }
 
-  // ============================================================
-  // Approve modal
-  // ============================================================
+  // ─── Legacy approve modal ──────────────────────
   protected onCloseApprove(): void {
     this.store.dispatch(FailureDetailActions.closeApproveModal());
   }
@@ -156,18 +223,11 @@ export class FailureDetailComponent implements OnInit, OnDestroy {
   protected onConfirmApprove(): void {
     const m = this.approveModal();
     if (!m?.actionId || !this.failureId) return;
-    this.store.dispatch(
-      FailureDetailActions.approveAction({
-        failureId: this.failureId,
-        actionId: m.actionId,
-      }),
-    );
+    this.store.dispatch(FailureDetailActions.approveAction({ failureId: this.failureId, actionId: m.actionId }));
     this.toast.success('Đã gửi yêu cầu thực thi hành động');
   }
 
-  // ============================================================
-  // Reject modal
-  // ============================================================
+  // ─── Legacy reject modal ───────────────────────
   protected onCloseReject(): void {
     this.store.dispatch(FailureDetailActions.closeRejectModal());
   }
@@ -175,19 +235,11 @@ export class FailureDetailComponent implements OnInit, OnDestroy {
   protected onConfirmReject(reason: string): void {
     const m = this.rejectModal();
     if (!m?.actionId || !this.failureId) return;
-    this.store.dispatch(
-      FailureDetailActions.rejectAction({
-        failureId: this.failureId,
-        actionId: m.actionId,
-        reason,
-      }),
-    );
+    this.store.dispatch(FailureDetailActions.rejectAction({ failureId: this.failureId, actionId: m.actionId, reason }));
     this.toast.success('Đã từ chối hành động');
   }
 
-  // ============================================================
-  // Escalate modal
-  // ============================================================
+  // ─── Escalate modal ────────────────────────────
   protected onCloseEscalate(): void {
     this.store.dispatch(FailureDetailActions.closeEscalateModal());
   }
@@ -204,9 +256,7 @@ export class FailureDetailComponent implements OnInit, OnDestroy {
     this.toast.success('Đã escalate sự cố');
   }
 
-  // ============================================================
-  // Dry-run modal
-  // ============================================================
+  // ─── Dry-run modal ─────────────────────────────
   protected onCloseDryRun(): void {
     this.store.dispatch(FailureDetailActions.closeDryRunModal());
   }
@@ -214,11 +264,17 @@ export class FailureDetailComponent implements OnInit, OnDestroy {
   protected onRunDryRun(): void {
     const m = this.dryRunModal();
     if (!m?.actionId || !this.failureId) return;
-    this.store.dispatch(
-      FailureDetailActions.runDryRun({
-        failureId: this.failureId,
-        actionId: m.actionId,
-      }),
-    );
+    this.store.dispatch(FailureDetailActions.runDryRun({ failureId: this.failureId, actionId: m.actionId }));
   }
+}
+
+function findRationale(steps: readonly AgentStepView[], resultIndex: number, toolName: string | null): string | null {
+  for (let j = resultIndex - 1; j >= 0; j--) {
+    const st = steps[j];
+    if (st.type !== 'TOOL_CALL' || st.toolName !== toolName) continue;
+    const args = st.toolArgs as Record<string, unknown> | null;
+    if (args && typeof args['rationale'] === 'string') return args['rationale'];
+    return null;
+  }
+  return null;
 }

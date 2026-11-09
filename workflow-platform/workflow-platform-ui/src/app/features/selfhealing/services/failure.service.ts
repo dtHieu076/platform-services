@@ -7,6 +7,7 @@ import type {
   FailureListFilter,
   FailureListItem,
   FailureStatus,
+  FailureSummary,
   FailureTransition,
   Finding,
   Precedent,
@@ -48,6 +49,10 @@ export class FailureService {
         sortDir: filter.sortDir ?? 'desc',
       }),
     );
+  }
+
+  getSummary() {
+    return this.http.getJson<ApiResponse<FailureSummary>>(`${this.root}/summary`, this.opts());
   }
 
   // Đổi type: FailureDetail → BeFailureDetail (raw shape từ BE)

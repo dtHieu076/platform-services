@@ -1,7 +1,7 @@
 import type { ApplicationError } from '../../../../core/http/http-error.util';
 import type { Pagination } from '../../../../share/contracts/http';
 import type { OperationStatus } from '../../../../share/state/operation-status';
-import type { FailureListFilter, FailureListItem } from '../../models';
+import type { FailureListFilter, FailureListItem, FailureSummary } from '../../models';
 
 export interface FailureInboxState {
   readonly status: OperationStatus;
@@ -9,6 +9,10 @@ export interface FailureInboxState {
   readonly pagination: Pagination | null;
   readonly filter: FailureListFilter;
   readonly error: ApplicationError | null;
+
+  readonly summaryStatus: OperationStatus;
+  readonly summary: FailureSummary | null;
+  readonly summaryError: ApplicationError | null;
 }
 
 export const initialFailureListFilter: FailureListFilter = {
@@ -24,4 +28,8 @@ export const initialFailureInboxState: FailureInboxState = {
   pagination: null,
   filter: initialFailureListFilter,
   error: null,
+
+  summaryStatus: 'idle',
+  summary: null,
+  summaryError: null,
 };

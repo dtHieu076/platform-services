@@ -23,6 +23,14 @@ export const FailureDetailActions = createActionGroup({
     'Reject Action Success': props<{ detail: FailureDetail }>(),
     'Reject Action Failure': props<{ error: ApplicationError }>(),
 
+    'Approve Agent Run': props<{ failureId: string; runId: string }>(),
+    'Approve Agent Run Success': emptyProps(),
+    'Approve Agent Run Failure': props<{ error: ApplicationError }>(),
+
+    'Reject Agent Run': props<{ failureId: string; runId: string; reason?: string }>(),
+    'Reject Agent Run Success': emptyProps(),
+    'Reject Agent Run Failure': props<{ error: ApplicationError }>(),
+
     'Open Escalate Modal': emptyProps(),
     'Close Escalate Modal': emptyProps(),
     Escalate: props<{ failureId: string; reason: string; assignee?: string }>(),

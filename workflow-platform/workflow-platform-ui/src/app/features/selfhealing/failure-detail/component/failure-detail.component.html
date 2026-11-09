@@ -30,34 +30,146 @@
   @if (detail(); as d) {
     <app-failure-header [detail]="d" (refresh)="onRefresh()" (escalate)="onEscalate()" (verify)="onVerifyNow()" />
 
-    <div class="detail-layout">
-      <div class="detail-main">
-        <app-diagnosis-panel
-          [diagnosis]="d.diagnosis"
-          [findings]="d.findings"
-          (evidenceClick)="onEvidenceClick($event)" />
+    <!-- BANNER CẢNH BÁO CHỜ DUYỆT (Nếu đang ở tab khác) -->
+    @if (pendingApproval(); as pa) {
+      <div class="pending-banner">
+        <div class="pending-banner__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+        </div>
+        <div class="pending-banner__body">
+          <div class="pending-banner__title">
+            <strong>{{ 'selfhealing.detail.pendingApproval.title' | translate }}</strong>
+            <code class="pending-banner__tool">{{ pa.toolName }}</code>
+            @if (pa.riskTier) {
+              <span class="risk-chip" [attr.data-risk]="pa.riskTier.toLowerCase()">
+                {{ 'selfhealing.risk.' + pa.riskTier.toLowerCase() | translate }}
+              </span>
+            }
+          </div>
+          @if (pa.rationale) {
+            <p class="pending-banner__rationale">{{ pa.rationale }}</p>
+          }
+        </div>
 
-        <app-evidence-panel [findings]="d.findings" (evidenceClick)="onEvidenceClick($event)" />
-
-        <app-context-pack-panel [contextPack]="d.contextPack" />
-
-        <app-agent-session-panel [failureId]="d.id" />
-
-        <app-proposed-actions
-          [actions]="d.proposedActions"
-          [failureStatus]="d.status"
-          (approve)="onApproveAction($event)"
-          (reject)="onRejectAction($event)"
-          (dryRun)="onDryRunAction($event)" />
+        @if (rejectingRunId() === pa.runId) {
+          <div class="pending-banner__reject-form">
+            <textarea
+              class="field__textarea"
+              rows="2"
+              [ngModel]="rejectReason()"
+              (ngModelChange)="rejectReason.set($event)"
+              [placeholder]="'selfhealing.approvals.rejectReasonPlaceholder' | translate"></textarea>
+            <div class="pending-banner__reject-actions">
+              <button type="button" class="btn btn--secondary btn--sm" (click)="cancelReject()">
+                {{ 'common.actions.cancel' | translate }}
+              </button>
+              <button type="button" class="btn btn--danger btn--sm" (click)="submitReject(pa.runId)">
+                {{ 'selfhealing.approvals.confirmReject' | translate }}
+              </button>
+            </div>
+          </div>
+        } @else {
+          <div class="pending-banner__actions">
+            <button type="button" class="btn btn--secondary" (click)="startReject(pa.runId)">
+              {{ 'selfhealing.approvals.reject' | translate }}
+            </button>
+            <button type="button" class="btn btn--primary" (click)="onApprovePending(pa.runId)">
+              {{ 'selfhealing.approvals.approve' | translate }}
+            </button>
+          </div>
+        }
       </div>
+    }
 
-      <aside class="detail-sidebar">
-        <app-impact-panel [impact]="d.impact" />
-        <app-precedents-panel [precedents]="d.precedents" />
-        <app-failure-timeline [transitions]="d.transitions" />
-      </aside>
+    <!-- TABS ĐIỀU HƯỚNG -->
+    <nav class="detail-tabs" role="tablist">
+      <button
+        type="button"
+        role="tab"
+        class="detail-tab"
+        [class.detail-tab--active]="activeTab() === 'investigate'"
+        (click)="setTab('investigate')">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          width="16"
+          height="16"
+          aria-hidden="true">
+          <path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+        </svg>
+        {{ 'selfhealing.detail.tabs.investigate' | translate }}
+        @if (pendingApproval()) {
+          <span class="detail-tab__dot" aria-hidden="true"></span>
+        }
+      </button>
+
+      <button
+        type="button"
+        role="tab"
+        class="detail-tab"
+        [class.detail-tab--active]="activeTab() === 'impact'"
+        (click)="setTab('impact')">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          width="16"
+          height="16"
+          aria-hidden="true">
+          <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
+        </svg>
+        {{ 'selfhealing.detail.tabs.impact' | translate }}
+      </button>
+
+      <button
+        type="button"
+        role="tab"
+        class="detail-tab"
+        [class.detail-tab--active]="activeTab() === 'evidence'"
+        (click)="setTab('evidence')">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          width="16"
+          height="16"
+          aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+          <polyline points="14 2 14 8 20 8"></polyline>
+          <line x1="16" y1="13" x2="8" y2="13"></line>
+          <line x1="16" y1="17" x2="8" y2="17"></line>
+          <polyline points="10 9 9 9 8 9"></polyline>
+        </svg>
+        {{ 'selfhealing.detail.tabs.evidence' | translate }}
+      </button>
+    </nav>
+
+    <!-- NỘI DUNG TABS -->
+    <div class="detail-tab-content" [hidden]="activeTab() !== 'investigate'">
+      <app-investigation-panel [failureId]="d.id" />
     </div>
 
+    <div class="detail-tab-content" [hidden]="activeTab() !== 'impact'">
+      <app-impact-panel [impact]="d.impact" />
+      <div class="mt-6">
+        <app-precedents-panel [precedents]="d.precedents" />
+      </div>
+    </div>
+
+    <div class="detail-tab-content" [hidden]="activeTab() !== 'evidence'">
+      <app-evidence-panel [findings]="d.findings" (evidenceClick)="onEvidenceClick($event)" />
+      <app-context-pack-panel [contextPack]="d.contextPack" />
+    </div>
+
+    <!-- MODALS -->
     @if (approveModal()?.open) {
       <app-approve-remediation-modal
         [action]="approveAction()"
@@ -88,7 +200,7 @@
       <app-dry-run-preview-modal
         [loading]="dryRunModal()?.status === 'loading'"
         [result]="dryRunModal()?.result ?? null"
-        (errorMessage)="dryRunModal()?.error?.message ?? null"
+        [errorMessage]="dryRunModal()?.error?.message ?? null"
         (close)="onCloseDryRun()"
         (run)="onRunDryRun()" />
     }

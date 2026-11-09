@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -13,7 +14,7 @@ import { SelfhealingRealtimeStore } from '../../selfhealing-realtime.store';
 @Component({
   selector: 'app-failure-inbox',
   standalone: true,
-  imports: [TranslatePipe, FailureFiltersComponent, FailureGroupCardComponent],
+  imports: [TranslatePipe, FailureFiltersComponent, FailureGroupCardComponent, RouterLink],
   templateUrl: './failure-inbox.component.html',
   styleUrl: './failure-inbox.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -31,8 +32,19 @@ export class FailureInboxComponent implements OnInit, OnDestroy {
     () => this.state()?.filter ?? { page: 1, pageSize: 20, sortBy: 'detectedAt', sortDir: 'desc' },
   );
 
+  // ─── Summary ────────────────────────────────────
+  protected readonly summary = computed(() => this.state()?.summary ?? null);
+  protected readonly summaryLoading = computed(() => this.state()?.summaryStatus === 'loading');
+
+  protected readonly mttrLabel = computed(() => {
+    const s = this.summary();
+    if (!s || s.mttr24hSeconds <= 0) return '—';
+    return this.formatDuration(s.mttr24hSeconds);
+  });
+
   ngOnInit(): void {
     this.store.dispatch(FailureInboxActions.loadList({}));
+    this.store.dispatch(FailureInboxActions.loadSummary());
     this.realtimeStore.startForInbox();
   }
 
@@ -55,5 +67,12 @@ export class FailureInboxComponent implements OnInit, OnDestroy {
     const totalPages = p.totalPages ?? 1;
     if (page < 1 || page > totalPages) return;
     this.store.dispatch(FailureInboxActions.changeFilter({ patch: { page } }));
+  }
+
+  private formatDuration(seconds: number): string {
+    if (seconds < 60) return `${Math.round(seconds)}s`;
+    if (seconds < 3600) return `${(seconds / 60).toFixed(1)}m`;
+    if (seconds < 86400) return `${(seconds / 3600).toFixed(1)}h`;
+    return `${(seconds / 86400).toFixed(1)}d`;
   }
 }

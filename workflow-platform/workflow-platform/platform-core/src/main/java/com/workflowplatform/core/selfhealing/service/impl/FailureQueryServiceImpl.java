@@ -4,14 +4,18 @@ import com.workflowplatform.core.identityaccess.lookup.LookupService;
 import com.workflowplatform.core.processdefinition.entity.ProcessDefinitionEntity;
 import com.workflowplatform.core.processdefinition.repository.ProcessDefinitionRepository;
 import com.workflowplatform.core.processinstance.integration.adapter.BpmnElementNameResolver;
+import com.workflowplatform.core.selfhealing.domain.entity.AgentSessionEntity;
 import com.workflowplatform.core.selfhealing.domain.entity.FailureEntity;
 import com.workflowplatform.core.selfhealing.domain.entity.FailureFindingEntity;
 import com.workflowplatform.core.selfhealing.domain.entity.FailureTransitionEntity;
+import com.workflowplatform.core.selfhealing.domain.enums.FailureStatus;
 import com.workflowplatform.core.selfhealing.dto.mapper.FailureMapper;
 import com.workflowplatform.core.selfhealing.dto.request.ListFailuresRequest;
 import com.workflowplatform.core.selfhealing.dto.response.FailureDetailResponse;
 import com.workflowplatform.core.selfhealing.dto.response.FailureListItemResponse;
+import com.workflowplatform.core.selfhealing.dto.response.FailureSummaryResponse;
 import com.workflowplatform.core.selfhealing.dto.response.FailureTransitionResponse;
+import com.workflowplatform.core.selfhealing.repository.AgentSessionRepository;
 import com.workflowplatform.core.selfhealing.repository.FailureFindingRepository;
 import com.workflowplatform.core.selfhealing.repository.FailureRepository;
 import com.workflowplatform.core.selfhealing.repository.FailureTransitionRepository;
@@ -19,6 +23,14 @@ import com.workflowplatform.core.selfhealing.repository.specification.FailureSpe
 import com.workflowplatform.core.selfhealing.service.FailureQueryService;
 import com.workflowplatform.core.shared.error.BusinessException;
 import com.workflowplatform.core.shared.error.ErrorCode;
+import com.workflowplatform.core.shared.port.ClockPort;
+import com.workflowplatform.core.selfhealing.domain.entity.AgentSessionEntity;
+import com.workflowplatform.core.selfhealing.domain.enums.FailureStatus;
+import com.workflowplatform.core.selfhealing.dto.response.FailureSummaryResponse;
+import com.workflowplatform.core.selfhealing.repository.AgentSessionRepository;
+import com.workflowplatform.core.shared.port.ClockPort;
+import java.time.Instant;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,9 +53,11 @@ public class FailureQueryServiceImpl implements FailureQueryService {
     private final FailureRepository failures;
     private final FailureFindingRepository findings;
     private final FailureTransitionRepository transitions;
+    private final AgentSessionRepository agentSessions;
     private final LookupService lookup;
     private final ProcessDefinitionRepository processDefinitions;
     private final BpmnElementNameResolver bpmnElementNameResolver;
+    private final ClockPort clock;
 
     @Override
     public PagedFailures list(UUID environmentId, ListFailuresRequest req) {
@@ -68,15 +82,105 @@ public class FailureQueryServiceImpl implements FailureQueryService {
             }
         }
 
+        // NEW — enrich với agent session stats
+        Map<UUID, AgentSessionStat> sessionStatsById = loadAgentSessionStats(content);
+
         List<FailureListItemResponse> items = content.stream()
                 .map(entity -> {
                     String processName = processNameById.get(entity.getProcessDefinitionId());
                     String elementName = resolveElementName(entity);
-                    return FailureMapper.toListItem(entity, processName, elementName);
+                    AgentSessionStat stat = sessionStatsById.get(entity.getId());
+                    return FailureMapper.toListItem(
+                            entity,
+                            processName,
+                            elementName,
+                            stat == null ? 0 : stat.count(),
+                            stat == null ? null : stat.lastStatus(),
+                            stat == null ? null : stat.lastOutcome());
                 })
                 .toList();
 
         return new PagedFailures(items, page.getTotalElements(), req.safePage(), req.safePageSize());
+    }
+
+    /**
+     * NEW — implementation cho summary endpoint.
+     */
+    @Override
+    public FailureSummaryResponse summary(UUID environmentId) {
+        Objects.requireNonNull(environmentId, "environmentId");
+
+        long pendingApproval = failures.countByEnvironmentIdAndStatus(
+                environmentId, FailureStatus.AWAITING_APPROVAL);
+
+        long investigating = failures.countByEnvironmentIdAndStatusIn(
+                environmentId,
+                Set.of(FailureStatus.DETECTED,
+                        FailureStatus.INVESTIGATING,
+                        FailureStatus.REMEDIATING,
+                        FailureStatus.VERIFYING));
+
+        Instant since = clock.now().minusSeconds(24 * 3600);
+        List<FailureEntity> resolvedList = failures.findResolvedSince(environmentId, since);
+
+        long resolved24h = resolvedList.size();
+
+        double mttrSeconds = 0.0;
+        if (!resolvedList.isEmpty()) {
+            long totalSeconds = 0L;
+            int count = 0;
+            for (FailureEntity f : resolvedList) {
+                if (f.getDetectedAt() == null || f.getResolvedAt() == null)
+                    continue;
+                totalSeconds += java.time.Duration.between(
+                        f.getDetectedAt(), f.getResolvedAt()).getSeconds();
+                count++;
+            }
+            if (count > 0)
+                mttrSeconds = (double) totalSeconds / count;
+        }
+
+        return new FailureSummaryResponse(
+                pendingApproval, investigating, resolved24h, mttrSeconds);
+    }
+
+    /**
+     * Batch load agent session aggregate cho list failures — tránh N+1 query.
+     */
+    private Map<UUID, AgentSessionStat> loadAgentSessionStats(List<FailureEntity> failures) {
+        if (failures.isEmpty())
+            return Map.of();
+
+        List<UUID> failureIds = failures.stream()
+                .map(FailureEntity::getId)
+                .toList();
+
+        Map<UUID, Long> countById = new HashMap<>();
+        for (Object[] row : agentSessions.countByFailureIds(failureIds)) {
+            UUID id = (UUID) row[0];
+            Long count = (Long) row[1];
+            countById.put(id, count);
+        }
+
+        Map<UUID, AgentSessionStat> result = new HashMap<>();
+        for (AgentSessionEntity latest : agentSessions.findLatestForFailures(failureIds)) {
+            Long count = countById.get(latest.getFailureId());
+            result.put(latest.getFailureId(), new AgentSessionStat(
+                    count == null ? 0 : count.intValue(),
+                    latest.getStatus() == null ? null : latest.getStatus().name(),
+                    latest.getOutcome() == null ? null : latest.getOutcome().name()));
+        }
+
+        // Trường hợp failure có count nhưng latest không lấy được (rất hiếm) — vẫn ghi count
+        for (var entry : countById.entrySet()) {
+            result.putIfAbsent(entry.getKey(), new AgentSessionStat(
+                    entry.getValue().intValue(), null, null));
+        }
+
+        return result;
+    }
+
+    private record AgentSessionStat(int count, String lastStatus, String lastOutcome) {
     }
 
     @Override

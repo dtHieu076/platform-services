@@ -7,6 +7,8 @@ import java.util.UUID;
 public interface AgentSessionService {
     List<AgentSessionResponse> list(UUID envId, UUID failureId);
 
+    List<AgentSessionResponse> listPending(UUID envId);
+
     AgentSessionResponse detail(UUID envId, UUID sessionId);
 
     AgentSessionResponse investigate(UUID envId, UUID failureId, UUID actorId);

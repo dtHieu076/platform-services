@@ -1,0 +1,215 @@
+import { ChangeDetectionStrategy, Component, OnDestroy, computed, effect, inject, input, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { JsonPipe } from '@angular/common';
+import { Store } from '@ngrx/store';
+
+import { DateRelativePipe } from '../../../../share/pipes/date-relative.pipe';
+import { APP_ICONS } from '../../../../share/icon/icons.token';
+import { AgentSessionActions } from '../store/agent-session.action';
+import { selectAgentSessionState } from '../store/agent-session.reducer';
+import { FailureDetailActions } from '../store/failure-detail.action';
+import { selectFailureDetailState } from '../store/failure-detail.reducer';
+import type { AgentSession, AgentStepView } from '../../models';
+import type { AgentSessionState } from '../types/agent-session.state';
+
+@Component({
+  selector: 'app-investigation-panel',
+  standalone: true,
+  imports: [FormsModule, DateRelativePipe, JsonPipe],
+  templateUrl: './investigation-panel.component.html',
+  styleUrl: './investigation-panel.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class InvestigationPanelComponent implements OnDestroy {
+  readonly failureId = input.required<string>();
+
+  private readonly store = inject(Store<{ agentSession: AgentSessionState }>);
+  private readonly state = this.store.selectSignal(selectAgentSessionState);
+  private readonly failureDetailState = this.store.selectSignal(selectFailureDetailState);
+
+  protected readonly icons = inject(APP_ICONS);
+
+  protected readonly sessions = computed(() => this.state()?.sessions ?? []);
+  protected readonly selectedId = computed(() => this.state()?.selectedSessionId ?? null);
+  protected readonly actionStatus = computed(() => this.state()?.actionStatus ?? 'idle');
+  protected readonly approveStatus = computed(() => this.failureDetailState()?.agentRunApprovalStatus ?? 'idle');
+
+  // FIX #2 — ưu tiên detail (có steps) trước list (không steps)
+  protected readonly selectedSession = computed<AgentSession | null>(() => {
+    const id = this.selectedId();
+    if (!id) return null;
+
+    const detail = this.state()?.detail;
+    if (detail && detail.id === id) {
+      return detail;
+    }
+
+    return this.sessions().find((s) => s.id === id) ?? null;
+  });
+
+  protected readonly answerText = signal('');
+  protected readonly expandedSteps = signal<Set<string>>(new Set());
+
+  private pollingTimer?: ReturnType<typeof setInterval>;
+
+  constructor() {
+    // Load danh sách session khi vào trang
+    effect(() => {
+      const id = this.failureId();
+      if (id) {
+        this.store.dispatch(AgentSessionActions.loadSessions({ failureId: id }));
+      }
+    });
+
+    // FIX #3 — auto-select + load detail session đầu tiên
+    effect(() => {
+      const sessions = this.sessions();
+      const selectedId = this.selectedId();
+      const currentDetail = this.state()?.detail;
+
+      if (sessions.length === 0) return;
+
+      const targetId = selectedId ?? sessions[0].id;
+      const hasDetail = currentDetail?.id === targetId;
+
+      if (!hasDetail) {
+        queueMicrotask(() => {
+          this.store.dispatch(AgentSessionActions.selectSession({ sessionId: targetId }));
+          this.store.dispatch(AgentSessionActions.loadDetail({ sessionId: targetId }));
+        });
+      }
+    });
+
+    // FIX #4 — polling khi session đang active (để thấy step mới realtime)
+    effect(() => {
+      const session = this.selectedSession();
+      const isActive =
+        session &&
+        (session.status === 'RUNNING' ||
+          session.status === 'QUEUED' ||
+          session.status === 'WAITING_HUMAN' ||
+          session.status === 'WAITING_APPROVAL' ||
+          session.status === 'WAITING_OBSERVATION');
+
+      if (this.pollingTimer) {
+        clearInterval(this.pollingTimer);
+        this.pollingTimer = undefined;
+      }
+
+      if (isActive && session) {
+        const sessionId = session.id;
+        this.pollingTimer = setInterval(() => {
+          this.store.dispatch(AgentSessionActions.loadDetail({ sessionId }));
+        }, 3000);
+      }
+    });
+  }
+
+  ngOnDestroy(): void {
+    if (this.pollingTimer) {
+      clearInterval(this.pollingTimer);
+      this.pollingTimer = undefined;
+    }
+  }
+
+  // FIX #1 — load detail khi click (bắt buộc để có steps)
+  protected selectSession(id: string): void {
+    this.store.dispatch(AgentSessionActions.selectSession({ sessionId: id }));
+    this.store.dispatch(AgentSessionActions.loadDetail({ sessionId: id }));
+  }
+
+  protected startInvestigation(): void {
+    this.store.dispatch(AgentSessionActions.startInvestigation({ failureId: this.failureId() }));
+  }
+
+  protected toggleStep(stepSeq: number | string): void {
+    this.expandedSteps.update((set) => {
+      const next = new Set(set);
+      const key = String(stepSeq);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  protected isStepExpanded(stepSeq: number | string): boolean {
+    return this.expandedSteps().has(String(stepSeq));
+  }
+
+  // ─── Phân loại step để quyết định layout trái/phải/center ───────────
+  // Bên PHẢI = Agent actions (tool call/result, ask human)
+  // Bên TRÁI = LLM text, Human answer
+  // Center   = System note
+
+  protected isLlmText(step: AgentStepView): boolean {
+    return (step.type === 'MODEL_TURN' || step.type === 'REASONING') && !!step.content;
+  }
+
+  protected isAgentAction(step: AgentStepView): boolean {
+    return step.type === 'TOOL_CALL' || step.type === 'TOOL_RESULT' || this.isHumanRequest(step);
+  }
+
+  protected isHumanAnswer(step: AgentStepView): boolean {
+    return step.type === 'HUMAN_ANSWER';
+  }
+
+  protected isSystemNote(step: AgentStepView): boolean {
+    return step.type === 'SYSTEM_NOTE' && !this.isHumanRequest(step);
+  }
+
+  protected isHumanRequest(step: AgentStepView): boolean {
+    return step.type === 'SYSTEM_NOTE' && !!step.content?.startsWith('[ASK_HUMAN]');
+  }
+
+  protected getHumanQuestion(step: AgentStepView): string {
+    return step.content?.replace('[ASK_HUMAN]', '').trim() ?? '';
+  }
+
+  protected isAwaitingApproval(step: AgentStepView): boolean {
+    if (step.type !== 'TOOL_RESULT' || !step.toolResult) return false;
+    return (step.toolResult as Record<string, unknown>)['status'] === 'awaiting_approval';
+  }
+
+  protected getRunId(step: AgentStepView): string | null {
+    const tr = step.toolResult as Record<string, unknown> | null;
+    return (tr?.['runId'] as string) ?? null;
+  }
+
+  protected isToolError(step: AgentStepView): boolean {
+    if (step.type === 'TOOL_RESULT') {
+      if (!step.toolResult) return true;
+      const tr = step.toolResult as Record<string, unknown>;
+      return typeof tr['error'] === 'string' && (tr['error'] as string).length > 0;
+    }
+    return step.policyDecision === 'DENY';
+  }
+
+  protected submitAnswer(): void {
+    const session = this.selectedSession();
+    const text = this.answerText().trim();
+    if (!session || !text) return;
+    this.store.dispatch(AgentSessionActions.answerQuestion({ sessionId: session.id, answer: text }));
+    this.answerText.set('');
+  }
+
+  protected approveRun(runId: string): void {
+    this.store.dispatch(FailureDetailActions.approveAgentRun({ failureId: this.failureId(), runId }));
+  }
+
+  protected rejectRun(runId: string): void {
+    this.store.dispatch(
+      FailureDetailActions.rejectAgentRun({
+        failureId: this.failureId(),
+        runId,
+        reason: 'User rejected from chat',
+      }),
+    );
+  }
+
+  protected outcomeColor(outcome: string | null): string {
+    if (!outcome) return 'var(--muted)';
+    if (outcome === 'RESOLVED_VERIFIED' || outcome === 'NO_ACTION_NEEDED') return 'var(--success)';
+    if (outcome === 'HANDED_OFF') return 'var(--warning)';
+    return 'var(--danger)';
+  }
+}

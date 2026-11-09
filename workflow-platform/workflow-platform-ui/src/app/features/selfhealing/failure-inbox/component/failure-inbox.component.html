@@ -27,6 +27,72 @@
     </div>
   </header>
 
+  <div class="stat-cards">
+    <a class="stat-card stat-card--warning" [routerLink]="['/selfhealing/approvals']">
+      <div class="stat-card__icon" aria-hidden="true">🟡</div>
+      <div class="stat-card__body">
+        <div class="stat-card__value">
+          @if (summaryLoading() && !summary()) {
+            <span class="stat-skeleton"></span>
+          } @else {
+            {{ summary()?.pendingApproval ?? 0 }}
+          }
+        </div>
+        <div class="stat-card__label">
+          {{ 'selfhealing.failures.stats.pendingApproval' | translate }}
+        </div>
+      </div>
+    </a>
+
+    <div class="stat-card stat-card--info">
+      <div class="stat-card__icon" aria-hidden="true">🔵</div>
+      <div class="stat-card__body">
+        <div class="stat-card__value">
+          @if (summaryLoading() && !summary()) {
+            <span class="stat-skeleton"></span>
+          } @else {
+            {{ summary()?.investigating ?? 0 }}
+          }
+        </div>
+        <div class="stat-card__label">
+          {{ 'selfhealing.failures.stats.investigating' | translate }}
+        </div>
+      </div>
+    </div>
+
+    <div class="stat-card stat-card--success">
+      <div class="stat-card__icon" aria-hidden="true">✅</div>
+      <div class="stat-card__body">
+        <div class="stat-card__value">
+          @if (summaryLoading() && !summary()) {
+            <span class="stat-skeleton"></span>
+          } @else {
+            {{ summary()?.resolved24h ?? 0 }}
+          }
+        </div>
+        <div class="stat-card__label">
+          {{ 'selfhealing.failures.stats.resolved24h' | translate }}
+        </div>
+      </div>
+    </div>
+
+    <div class="stat-card stat-card--neutral">
+      <div class="stat-card__icon" aria-hidden="true">⏱️</div>
+      <div class="stat-card__body">
+        <div class="stat-card__value">
+          @if (summaryLoading() && !summary()) {
+            <span class="stat-skeleton"></span>
+          } @else {
+            {{ mttrLabel() }}
+          }
+        </div>
+        <div class="stat-card__label">
+          {{ 'selfhealing.failures.stats.mttr24h' | translate }}
+        </div>
+      </div>
+    </div>
+  </div>
+
   <app-failure-filters [filter]="filter()" (filterChange)="onFilterChange($event)" />
 
   @if (status() === 'loading' && items().length === 0) {

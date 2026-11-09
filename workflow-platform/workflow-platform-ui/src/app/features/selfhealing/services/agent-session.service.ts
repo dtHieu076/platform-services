@@ -16,10 +16,11 @@ export class AgentSessionService {
   }
 
   list(failureId: string) {
-    return this.http.getJson<ApiResponse<AgentSession[]>>(
-      `${this.root}/sessions`,
-      this.opts({ failureId }),
-    );
+    return this.http.getJson<ApiResponse<AgentSession[]>>(`${this.root}/sessions`, this.opts({ failureId }));
+  }
+
+  listPending() {
+    return this.http.getJson<ApiResponse<AgentSession[]>>(`${this.root}/sessions/pending`, this.opts());
   }
 
   detail(sessionId: string) {

@@ -27,6 +27,26 @@ export const failureInboxReducer = createReducer(
     error,
   })),
 
+  // ─── Summary ─────────────────────────────────────
+  on(FailureInboxActions.loadSummary, (state): FailureInboxState => ({
+    ...state,
+    summaryStatus: 'loading',
+    summaryError: null,
+  })),
+
+  on(FailureInboxActions.loadSummarySuccess, (state, { summary }): FailureInboxState => ({
+    ...state,
+    summaryStatus: 'succeeded',
+    summary,
+    summaryError: null,
+  })),
+
+  on(FailureInboxActions.loadSummaryFailure, (state, { error }): FailureInboxState => ({
+    ...state,
+    summaryStatus: 'failed',
+    summaryError: error,
+  })),
+
   on(FailureInboxActions.changeFilter, (state, { patch }): FailureInboxState => ({
     ...state,
     filter: { ...state.filter, ...patch, page: patch.page ?? 1 },

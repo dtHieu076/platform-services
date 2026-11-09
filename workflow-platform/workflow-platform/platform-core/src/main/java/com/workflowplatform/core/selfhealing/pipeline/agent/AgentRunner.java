@@ -197,7 +197,7 @@ public class AgentRunner {
                             "model-transient: " + ex.kind(), true);
                     return;
                 }
-                sessions.fail(sessionId, "model-fatal: " + ex.kind() + " " + ex.getMessage());
+                sessions.fail(sessionId, humanizeModelError(ex));
                 return;
             }
 
@@ -223,6 +223,24 @@ public class AgentRunner {
                 return;
         }
         forceFinish(session, "MAX_STEPS_REACHED");
+    }
+
+    private static String humanizeModelError(AgentModelPort.ModelException ex) {
+        String hint = switch (ex.kind()) {
+            case MODEL_NOT_FOUND ->
+                "Model hoặc base URL không đúng trên provider. "
+                        + "Kiểm tra lại cấu hình LLM provider (tab Config → LLM Providers).";
+            case AUTH ->
+                "API key không hợp lệ hoặc hết hạn. Cập nhật lại key trong LLM provider config.";
+            case CONTEXT_TOO_LONG ->
+                "Prompt vượt context window của model. Giảm lịch sử hoặc chọn model lớn hơn.";
+            case TOOL_ARGS_INVALID ->
+                "LLM trả về tool call không đúng schema. Model có thể không hỗ trợ tool calling.";
+            default -> "";
+        };
+        return "model-fatal: " + ex.kind()
+                + (hint.isBlank() ? "" : " — " + hint)
+                + " (" + ex.getMessage() + ")";
     }
 
     private enum TurnOutcome {

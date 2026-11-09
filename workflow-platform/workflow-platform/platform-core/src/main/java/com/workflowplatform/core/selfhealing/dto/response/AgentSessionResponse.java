@@ -19,6 +19,8 @@ public record AgentSessionResponse(
     public record StepView(
             int seq, String type, String role, String content,
             String toolName, Map<String, Object> toolArgs, Map<String, Object> toolResult,
-            String evidenceRef, String policyDecision, Instant createdAt) {
+            String evidenceRef, String policyDecision,
+            String riskTier,
+            Instant createdAt) {
     }
 }

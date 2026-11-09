@@ -147,6 +147,41 @@ export const failureDetailReducer = createReducer(
     evidenceViewer: { open: false, evidenceId: null },
   })),
 
+  // Agent run approval
+  on(FailureDetailActions.approveAgentRun, (state): FailureDetailState => ({
+    ...state,
+    agentRunApprovalStatus: 'loading',
+    agentRunApprovalError: null,
+  })),
+  on(FailureDetailActions.approveAgentRunSuccess, (state): FailureDetailState => ({
+    ...state,
+    agentRunApprovalStatus: 'succeeded',
+    agentRunApprovalError: null,
+  })),
+  on(FailureDetailActions.approveAgentRunFailure, (state, { error }): FailureDetailState => ({
+    ...state,
+    agentRunApprovalStatus: 'failed',
+    agentRunApprovalError: error,
+  })),
+
+  on(FailureDetailActions.rejectAgentRun, (state): FailureDetailState => ({
+    ...state,
+    agentRunApprovalStatus: 'loading',
+    agentRunApprovalError: null,
+  })),
+  on(FailureDetailActions.rejectAgentRunSuccess, (state): FailureDetailState => ({
+    ...state,
+    agentRunApprovalStatus: 'succeeded',
+    agentRunApprovalError: null,
+  })),
+  on(FailureDetailActions.rejectAgentRunFailure, (state, { error }): FailureDetailState => ({
+    ...state,
+    agentRunApprovalStatus: 'failed',
+    agentRunApprovalError: error,
+  })),
+
+  on(FailureDetailActions.reset, (): FailureDetailState => ({ ...initialFailureDetailState })),
+
   on(FailureDetailActions.reset, (): FailureDetailState => ({ ...initialFailureDetailState })),
 );
 

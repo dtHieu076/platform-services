@@ -1,8 +1,8 @@
 import { Routes } from '@angular/router';
 import { provideEffects } from '@ngrx/effects';
 import { provideState } from '@ngrx/store';
-import { AgentSessionEffects } from './failure-detail/store/agent-session.effect';       
-import { agentSessionReducer } from './failure-detail/store/agent-session.reducer';   
+import { AgentSessionEffects } from './failure-detail/store/agent-session.effect';
+import { agentSessionReducer } from './failure-detail/store/agent-session.reducer';
 import { SelfhealingAnalyticsEffects } from './analytics/store/selfhealing-analytics.effect';
 import { selfhealingAnalyticsReducer } from './analytics/store/selfhealing-analytics.reducer';
 import { SelfhealingConfigEffects } from './config/store/selfhealing-config.effect';
@@ -32,6 +32,14 @@ export const routes: Routes = [
         providers: [provideState('failureInbox', failureInboxReducer), provideEffects(FailureInboxEffects)],
         loadComponent: () =>
           import('./failure-inbox/component/failure-inbox.component').then((m) => m.FailureInboxComponent),
+      },
+
+      {
+        path: 'approvals',
+        canActivate: [selfhealingRoleGuard],
+        data: { title: 'menu.selfhealing.approvals', icon: 'selfhealing', selfhealingRole: 'approve' },
+        loadComponent: () =>
+          import('./approvals/component/approvals-list.component').then((m) => m.ApprovalsListComponent),
       },
 
       // 2. Catalog
@@ -112,10 +120,10 @@ export const routes: Routes = [
         canActivate: [selfhealingRoleGuard],
         data: { title: 'menu.selfhealing.failureDetail', icon: 'selfhealing', selfhealingRole: 'view' },
         providers: [
-            provideState('failureDetail', failureDetailReducer),
-            provideEffects(FailureDetailEffects),
-            provideState('agentSession', agentSessionReducer),     
-            provideEffects(AgentSessionEffects),                   
+          provideState('failureDetail', failureDetailReducer),
+          provideEffects(FailureDetailEffects),
+          provideState('agentSession', agentSessionReducer),
+          provideEffects(AgentSessionEffects),
         ],
         loadComponent: () =>
           import('./failure-detail/component/failure-detail.component').then((m) => m.FailureDetailComponent),
