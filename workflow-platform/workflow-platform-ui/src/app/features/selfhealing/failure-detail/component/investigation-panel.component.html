@@ -1,4 +1,4 @@
-<div class="investigation-layout">
+<div class="investigation-layout" [class.investigation-layout--with-plan]="showPlanPanel()">
   <!-- ══════════ CỘT TRÁI: DANH SÁCH PHIÊN ══════════ -->
   <aside class="session-sidebar">
     <div class="sidebar-header">
@@ -46,6 +46,27 @@
           Phiên {{ session.mode }} — {{ session.createdAt | dateRelative }}
         </div>
         <div class="chat-header__meta">
+          @if (plan()) {
+            <button
+              type="button"
+              class="plan-toggle"
+              [class.plan-toggle--active]="showPlanPanel()"
+              [attr.aria-pressed]="showPlanPanel()"
+              (click)="togglePlanPanel()">
+              <svg
+                class="plan-toggle__icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true">
+                <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+                <rect x="9" y="3" width="6" height="4" rx="1" />
+                <path d="M9 12h6M9 16h4" />
+              </svg>
+              <span class="plan-toggle__text">{{ planBadgeText() }}</span>
+            </button>
+          }
           <span>Steps: {{ session.stepCount }}</span>
           <span>Tokens: {{ session.tokensPrompt + session.tokensCompletion }}</span>
         </div>
@@ -145,8 +166,13 @@
             </div>
           }
 
+          <!-- ═══ BÊN PHẢI: PLAN ACTION (make_plan / update_plan_step / abandon_plan) ═══ -->
+          @if (isPlanAction(step)) {
+            <app-plan-bubble [step]="step" [allSteps]="session.steps" [stepIndex]="$index" />
+          }
+
           <!-- ═══ BÊN PHẢI: TOOL RESULT (agent trả kết quả) — trừ khi awaiting approval ═══ -->
-          @if (step.type === 'TOOL_RESULT' && !isAwaitingApproval(step)) {
+          @if (step.type === 'TOOL_RESULT' && !isAwaitingApproval(step) && !isPlanAction(step)) {
             <div class="chat-row chat-row--right">
               <div class="bubble bubble--agent bubble--tool-result">
                 <div class="tool-line" (click)="toggleStep('res_' + step.seq)">
@@ -328,4 +354,7 @@
       </div>
     }
   </main>
+  @if (showPlanPanel() && plan(); as planData) {
+    <app-plan-panel [plan]="planData" (close)="closePlanPanel()" />
+  }
 </div>

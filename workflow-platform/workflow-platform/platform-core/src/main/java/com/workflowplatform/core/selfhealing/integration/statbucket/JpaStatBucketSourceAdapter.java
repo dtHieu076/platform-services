@@ -1,6 +1,6 @@
 package com.workflowplatform.core.selfhealing.integration.statbucket;
 
-import com.workflowplatform.core.selfhealing.domain.entity.StatBucketEntity;
+import com.workflowplatform.core.selfhealing.domain.platform.entity.StatBucketEntity;
 import com.workflowplatform.core.selfhealing.repository.StatBucketRepository;
 import java.util.Optional;
 import java.util.UUID;

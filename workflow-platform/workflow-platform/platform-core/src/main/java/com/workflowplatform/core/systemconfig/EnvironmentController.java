@@ -1,8 +1,8 @@
 package com.workflowplatform.core.systemconfig;
 
 import com.workflowplatform.core.shared.web.ApiResponse;
-import com.workflowplatform.core.systemconfig.dto.request.CreateEnvironmentRequest;
-import com.workflowplatform.core.systemconfig.dto.response.EnvironmentResponse;
+import com.workflowplatform.core.systemconfig.dto.SystemConfigContracts.CreateEnvironmentRequest;
+import com.workflowplatform.core.systemconfig.dto.SystemConfigContracts.EnvironmentResponse;
 import com.workflowplatform.core.systemconfig.service.EnvironmentService;
 import jakarta.validation.Valid;
 import java.util.List;

@@ -1,7 +1,7 @@
 package com.workflowplatform.core.selfhealing.service;
 
-import com.workflowplatform.core.selfhealing.dto.request.ExecuteRemediationRequest;
-import com.workflowplatform.core.selfhealing.dto.response.RemediationRunResponse;
+import com.workflowplatform.core.selfhealing.api.dto.RemediationContracts.ExecuteRemediationRequest;
+import com.workflowplatform.core.selfhealing.api.dto.RemediationContracts.RemediationRunResponse;
 import java.util.List;
 import java.util.UUID;
 

@@ -1,14 +1,13 @@
 package com.workflowplatform.core.selfhealing.repository;
 
+import com.workflowplatform.core.selfhealing.domain.platform.entity.LlmCallLogEntity;
+import com.workflowplatform.core.selfhealing.domain.platform.enums.LlmCallOutcome;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-
-import com.workflowplatform.core.selfhealing.domain.entity.LlmCallLogEntity;
-import com.workflowplatform.core.selfhealing.domain.enums.LlmCallOutcome;
 
 public interface LlmCallLogRepository extends JpaRepository<LlmCallLogEntity, UUID> {
 

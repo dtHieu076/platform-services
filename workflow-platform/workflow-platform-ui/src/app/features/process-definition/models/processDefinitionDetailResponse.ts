@@ -1,5 +1,6 @@
 import { ProcessDefinitionVersionSummaryResponse } from './processDefinitionVersionSummaryResponse';
 import { ProcessDefinitionStatus, ProcessInstanceStats } from './processDefinitionStatus';
+import { QualityWarning } from './bpmnReview';
 
 export interface ProcessDefinitionDetailResponse {
   id?: string;
@@ -17,4 +18,5 @@ export interface ProcessDefinitionDetailResponse {
   updatedAt?: string;
   archivedAt?: string;
   archivedReason?: string;
+  designWarnings?: QualityWarning[];
 }

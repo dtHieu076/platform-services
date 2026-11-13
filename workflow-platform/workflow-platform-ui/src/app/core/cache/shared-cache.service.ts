@@ -1,5 +1,5 @@
 import { computed, inject, Injectable, signal, WritableSignal } from '@angular/core';
-import { finalize, map, Observable, of, tap } from 'rxjs';
+import { finalize, map, Observable, of, shareReplay, tap } from 'rxjs';
 
 import { EnvContextService } from '../context/env-context.service';
 import { TeamResponse, UserResponse } from '../../features/user/models';
@@ -44,6 +44,7 @@ export class SharedCacheService {
     private readonly usersEntry = signal<Entry<UserResponse>>(empty<UserResponse>());
     private readonly topicsEntry = signal<Entry<TopicResponse>>(empty<TopicResponse>());
     private readonly tagsMasterEntry = signal<Entry<TagsMasterResponse>>(empty<TagsMasterResponse>());
+    private readonly inflight = new Map<WritableSignal<Entry<unknown>>, Observable<unknown[]>>();
 
     readonly teams = computed<TeamResponse[]>(() => this.teamsEntry().data);
     readonly users = computed<UserResponse[]>(() => this.usersEntry().data);
@@ -157,8 +158,9 @@ export class SharedCacheService {
             return of(currentEntry.data);
         }
 
-        if (!force && currentEntry.loading) {
-            return of(currentEntry.data);
+        if (!force) {
+            const existing = this.inflight.get(entrySignal as WritableSignal<Entry<unknown>>) as Observable<T[]> | undefined;
+            if (existing) return existing;
         }
 
         entrySignal.update((entry) => ({
@@ -166,7 +168,7 @@ export class SharedCacheService {
             loading: true,
         }));
 
-        return loader().pipe(
+        const request$ = loader().pipe(
             tap((data) => {
                 entrySignal.set({
                     data,
@@ -179,7 +181,12 @@ export class SharedCacheService {
                     ...entry,
                     loading: false,
                 }));
+                this.inflight.delete(entrySignal as WritableSignal<Entry<unknown>>);
             }),
+            shareReplay({ bufferSize: 1, refCount: false }),
         );
+
+        this.inflight.set(entrySignal as WritableSignal<Entry<unknown>>, request$ as Observable<unknown[]>);
+        return request$;
     }
 }

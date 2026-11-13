@@ -25,9 +25,10 @@ const EN = {
   yr: 'y',
 };
 
-@Pipe({ name: 'dateRelative', standalone: true, pure: false })
+@Pipe({ name: 'dateRelative', standalone: true })
 export class DateRelativePipe implements PipeTransform {
   private readonly langService = inject(LanguageService);
+  private readonly lang = this.langService.currentLang;
 
   transform(value: string | Date | null | undefined): string {
     if (!value) return '';
@@ -35,7 +36,7 @@ export class DateRelativePipe implements PipeTransform {
     if (isNaN(date.getTime())) return '';
 
     const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
-    const dict = this.langService.currentLang() === 'en' ? EN : VI;
+    const dict = this.lang() === 'en' ? EN : VI;
     const abs = Math.abs(diffSec);
     const past = diffSec >= 0;
 

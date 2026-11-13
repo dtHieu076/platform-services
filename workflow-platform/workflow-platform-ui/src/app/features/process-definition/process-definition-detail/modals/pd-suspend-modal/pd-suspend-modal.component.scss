@@ -1,34 +1,34 @@
-@use "../../../share/styles" as pd;
-
-:host { display: block; }
+:host {
+  display: block;
+}
 
 .pd-suspend-modal {
-    &__warning-box {
-        margin-top: 16px;
-        padding: 16px;
-        background: #fef3c7; // Warning bg
-        border: 1px solid #fde68a;
-        border-radius: 7px;
-    }
+  &__warning-box {
+    margin-top: var(--space-6);
+    padding: var(--space-6);
+    background: var(--warning-soft);
+    border: 1px solid var(--warning-border);
+    border-radius: var(--radius-md);
+  }
 
-    &__checkbox-label {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        font-weight: 500;
-        font-size: 13px;
-        color: #15243b;
-        cursor: pointer;
+  &__checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    font-weight: var(--weight-medium);
+    font-size: var(--text-base);
+    color: var(--ink);
+    cursor: pointer;
 
-        input[type="checkbox"] {
-            accent-color: #14284b;
-        }
+    input[type="checkbox"] {
+      accent-color: var(--ink-strong);
     }
+  }
 
-    &__warning-text {
-        margin: 12px 0 0;
-        font-size: 12px;
-        color: #92400e; // Warning text
-        line-height: 1.6;
-    }
+  &__warning-text {
+    margin: var(--space-5) 0 0;
+    font-size: var(--text-sm);
+    color: var(--warning);
+    line-height: var(--leading-normal);
+  }
 }

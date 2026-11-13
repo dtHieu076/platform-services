@@ -1,10 +1,10 @@
 package com.workflowplatform.core.selfhealing.service;
 
-import com.workflowplatform.core.selfhealing.dto.request.CreateLlmProviderConfigRequest;
-import com.workflowplatform.core.selfhealing.dto.request.TestLlmConnectionRequest;
-import com.workflowplatform.core.selfhealing.dto.request.UpdateLlmProviderConfigRequest;
-import com.workflowplatform.core.selfhealing.dto.response.LlmProviderConfigResponse;
-import com.workflowplatform.core.selfhealing.dto.response.LlmTestConnectionResponse;
+import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.CreateLlmProviderConfigRequest;
+import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.LlmProviderConfigResponse;
+import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.LlmTestConnectionResponse;
+import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.TestLlmConnectionRequest;
+import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.UpdateLlmProviderConfigRequest;
 import java.util.List;
 import java.util.UUID;
 

@@ -1,99 +1,83 @@
-@use "../../styles" as pd;
-
 :host {
-    display: contents;
+  display: contents;
 }
 
 .pd-modal-shell {
-    &__overlay {
-        @include pd.modal-overlay;
-        padding: var(--pd-space-lg);
-        overflow-y: auto;
+  &__overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(21, 36, 59, 0.4);
+    backdrop-filter: blur(2px);
+    z-index: var(--z-modal);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-6);
+    overflow-y: auto;
+  }
+
+  &__container {
+    background: var(--surface);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-modal);
+    width: 100%;
+    max-height: calc(100vh - var(--space-8) * 2);
+    display: flex;
+    flex-direction: column;
+    animation: modal-in var(--duration-slow) var(--easing-standard);
+
+    &[data-size="sm"] { max-width: 400px; }
+    &[data-size="md"] { max-width: 560px; }
+    &[data-size="lg"] { max-width: 720px; }
+    &[data-size="xl"] { max-width: 90vw; }
+  }
+
+  &__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--space-6);
+    border-bottom: 1px solid var(--line-soft);
+    flex-shrink: 0;
+
+    &--danger .pd-modal-shell__title {
+      color: var(--danger);
+    }
+  }
+
+  &__title {
+    margin: 0;
+    font-size: var(--text-lg);
+    font-weight: var(--weight-medium);
+    color: var(--ink);
+  }
+
+  &__close {
+    background: none;
+    border: none;
+    font-size: 28px;
+    line-height: 1;
+    color: var(--muted);
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: var(--radius-xs);
+    transition: background var(--duration-fast) var(--easing-standard);
+
+    &:hover {
+      background: var(--line-soft);
+      color: var(--ink);
     }
 
-    &__container {
-        background: #ffffff;
-        border-radius: var(--pd-radius-lg);
-        box-shadow: var(--pd-shadow-modal);
-        width: 100%;
-        max-height: calc(100vh - var(--pd-space-2xl) * 2);
-        display: flex;
-        flex-direction: column;
-        z-index: var(--pd-z-modal);
-        animation: pd-modal-in var(--pd-motion-normal) var(--pd-easing-standard);
-
-        &[data-size="sm"] {
-            max-width: 400px;
-        }
-
-        &[data-size="md"] {
-            max-width: 560px;
-        }
-
-        &[data-size="lg"] {
-            max-width: 720px;
-        }
-
-        &[data-size="xl"] {
-            max-width: 90vw;
-        }
+    &:focus-visible {
+      outline: 2px solid var(--accent-ink);
+      outline-offset: 2px;
     }
+  }
 
-    &__header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: var(--pd-space-lg);
-        border-bottom: 1px solid var(--pd-border-subtle);
-        flex-shrink: 0;
-
-        &--danger .pd-modal-shell__title {
-            color: var(--pd-color-error-fg);
-        }
-    }
-
-    &__title {
-        margin: 0;
-        font-size: var(--pd-font-size-xl);
-        font-weight: var(--pd-font-weight-semibold);
-        color: var(--color-gray-800, #1f2937);
-    }
-
-    &__close {
-        background: none;
-        border: none;
-        font-size: 28px;
-        line-height: 1;
-        color: var(--color-gray-500, #6b7280);
-        cursor: pointer;
-        padding: 4px 8px;
-        border-radius: var(--pd-radius-sm);
-        transition: background var(--pd-motion-fast) var(--pd-easing-standard);
-
-        &:hover {
-            background: var(--pd-border-subtle);
-            color: var(--color-gray-800, #1f2937);
-        }
-
-        @include pd.focus-ring;
-    }
-
-    &__body {
-        padding: var(--pd-space-lg);
-        overflow-y: auto;
-        flex: 1;
-        min-height: 0;
-    }
-}
-
-@keyframes pd-modal-in {
-    from {
-        opacity: 0;
-        transform: translateY(-20px) scale(0.98);
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-    }
+  &__body {
+    padding: var(--space-6);
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
+  }
 }

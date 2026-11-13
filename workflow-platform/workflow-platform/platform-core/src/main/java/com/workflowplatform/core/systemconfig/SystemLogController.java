@@ -1,8 +1,8 @@
 package com.workflowplatform.core.systemconfig;
 
 import com.workflowplatform.core.shared.web.ApiResponse;
-import com.workflowplatform.core.systemconfig.dto.request.SystemLogRequest;
-import com.workflowplatform.core.systemconfig.dto.response.SystemLogPageResponse;
+import com.workflowplatform.core.systemconfig.dto.SystemConfigContracts.SystemLogPageResponse;
+import com.workflowplatform.core.systemconfig.dto.SystemConfigContracts.SystemLogRequest;
 import com.workflowplatform.core.systemconfig.service.SystemLogService;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;

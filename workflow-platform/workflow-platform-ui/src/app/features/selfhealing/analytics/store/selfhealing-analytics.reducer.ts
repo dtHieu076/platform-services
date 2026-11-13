@@ -103,6 +103,23 @@ export const selfhealingAnalyticsReducer = createReducer(
     silentErrorsError: error,
   })),
 
+  on(SelfhealingAnalyticsActions.loadEvaluation, (state): SelfhealingAnalyticsState => ({
+    ...state,
+    evaluationStatus: 'loading',
+    evaluationError: null,
+  })),
+  on(SelfhealingAnalyticsActions.loadEvaluationSuccess, (state, { report }): SelfhealingAnalyticsState => ({
+    ...state,
+    evaluationStatus: 'succeeded',
+    evaluation: report,
+    evaluationError: null,
+  })),
+  on(SelfhealingAnalyticsActions.loadEvaluationFailure, (state, { error }): SelfhealingAnalyticsState => ({
+    ...state,
+    evaluationStatus: 'failed',
+    evaluationError: error,
+  })),
+
   on(SelfhealingAnalyticsActions.reset, (): SelfhealingAnalyticsState => ({
     ...initialSelfhealingAnalyticsState,
     range: presetToRange('7d'),

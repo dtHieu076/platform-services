@@ -1,6 +1,11 @@
 import { OperationStatus } from '../../../../share/state/operation-status';
 import { ApplicationError } from '../../../../core/http/http-error.util';
-import { ProcessDefinitionDetailResponse, VersionDiffResponse, ReferencedTopicResponse } from '../../models';
+import {
+  BpmnReview,
+  ProcessDefinitionDetailResponse,
+  VersionDiffResponse,
+  ReferencedTopicResponse,
+} from '../../models';
 import { BackgroundJobResponse } from '../../../background-job/public-api';
 
 export interface ProcessDefinitionDetailState {
@@ -29,6 +34,12 @@ export interface ProcessDefinitionDetailState {
   migrationStatus: OperationStatus;
   migrationResult: BackgroundJobResponse | null;
   migrationError: ApplicationError | null;
+
+  reviewStatus: OperationStatus;
+  reviewsByVersion: Record<number, BpmnReview | null>;
+  reviewError: ApplicationError | null;
+  acceptingFindingIds: string[];
+  dismissingFindingIds: string[];
 }
 
 export const initialProcessDefinitionDetailState: ProcessDefinitionDetailState = {
@@ -51,4 +62,9 @@ export const initialProcessDefinitionDetailState: ProcessDefinitionDetailState =
   migrationStatus: 'idle',
   migrationResult: null,
   migrationError: null,
+  reviewStatus: 'idle',
+  reviewsByVersion: {},
+  reviewError: null,
+  acceptingFindingIds: [],
+  dismissingFindingIds: [],
 };

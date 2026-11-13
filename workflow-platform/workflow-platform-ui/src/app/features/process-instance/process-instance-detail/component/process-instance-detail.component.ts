@@ -1,4 +1,15 @@
-﻿import { Component, HostListener, OnInit, OnDestroy, computed, effect, inject, signal, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  HostListener,
+  OnInit,
+  OnDestroy,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
   AbstractControl,
@@ -43,6 +54,7 @@ import { ProcessInstanceRealtimeStore } from '../../process-instance-realtime.st
   ],
   templateUrl: './process-instance-detail.component.html',
   styleUrl: './process-instance-detail.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
@@ -68,6 +80,15 @@ export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
   // STORE SELECTORS — Root
   // ==========================================================================
   private readonly detailState = this.store.selectSignal((s) => s.processInstanceDetail);
+  private readonly updateVarModalState = this.store.selectSignal(
+    (s: { processInstanceDetail: ProcessInstanceDetailState }) => s.processInstanceDetail.updateVariable,
+  );
+  private readonly moveTokenModalState = this.store.selectSignal(
+    (s: { processInstanceDetail: ProcessInstanceDetailState }) => s.processInstanceDetail.moveToken,
+  );
+  private readonly terminateModalState = this.store.selectSignal(
+    (s: { processInstanceDetail: ProcessInstanceDetailState }) => s.processInstanceDetail.terminate,
+  );
 
   // Load / detail / error
   protected readonly load = computed(() => this.detailState()?.load);
@@ -276,7 +297,7 @@ export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
   /** Effect khởi tạo giá trị form mỗi khi mở modal tương ứng. */
   private registerModalPrefillEffects(): void {
     effect(() => {
-      const ui = this.detailState()?.updateVariable;
+      const ui = this.updateVarModalState();
       if (ui?.modalOpen) {
         this.updateVarForm.patchValue(
           {
@@ -294,7 +315,7 @@ export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
     });
 
     effect(() => {
-      const ui = this.detailState()?.moveToken;
+      const ui = this.moveTokenModalState();
       if (ui?.modalOpen) {
         this.moveTokenForm.patchValue(
           {
@@ -312,7 +333,7 @@ export class ProcessInstanceDetailComponent implements OnInit, OnDestroy {
     });
 
     effect(() => {
-      if (this.detailState()?.terminate?.modalOpen) {
+      if (this.terminateModalState()?.modalOpen) {
         this.terminateForm.reset({
           reason: '',
           notifyActiveWorkers: true,

@@ -3,6 +3,7 @@ import type { OperationStatus } from '../../../../share/state/operation-status';
 import type {
   AnalyticsOverview,
   AutoFixRatePoint,
+  EvaluationReport,
   LlmUsagePoint,
   MttrPoint,
   SilentErrorPoint,
@@ -45,6 +46,10 @@ export interface SelfhealingAnalyticsState {
   readonly silentErrorsStatus: OperationStatus;
   readonly silentErrorsPoints: readonly SilentErrorPoint[];
   readonly silentErrorsError: ApplicationError | null;
+
+  readonly evaluationStatus: OperationStatus;
+  readonly evaluation: EvaluationReport | null;
+  readonly evaluationError: ApplicationError | null;
 }
 
 function makeDefaultRange(): AnalyticsRange {
@@ -81,4 +86,8 @@ export const initialSelfhealingAnalyticsState: SelfhealingAnalyticsState = {
   silentErrorsStatus: 'idle',
   silentErrorsPoints: [],
   silentErrorsError: null,
+
+  evaluationStatus: 'idle',
+  evaluation: null,
+  evaluationError: null,
 };

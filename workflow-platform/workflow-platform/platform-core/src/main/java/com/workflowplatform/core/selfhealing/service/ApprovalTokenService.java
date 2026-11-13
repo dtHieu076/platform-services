@@ -1,6 +1,6 @@
 package com.workflowplatform.core.selfhealing.service;
 
-import com.workflowplatform.core.selfhealing.domain.entity.ApprovalTokenEntity;
+import com.workflowplatform.core.selfhealing.domain.incident.entity.ApprovalTokenEntity;
 import com.workflowplatform.core.selfhealing.repository.ApprovalTokenRepository;
 import com.workflowplatform.core.shared.error.BusinessException;
 import com.workflowplatform.core.shared.error.ErrorCode;

@@ -25,11 +25,14 @@ import {
   PdUnarchiveModalComponent,
   PdUnarchiveSubmit,
 } from '../modals/pd-unarchive-modal/pd-unarchive-modal.component';
+import { PdFindingCardComponent } from '../../share/ui/pd-finding-card/pd-finding-card.component';
+import { PdFindingDetailModalComponent } from '../modals/pd-finding-detail-modal/pd-finding-detail-modal.component';
+import { BpmnFinding, BpmnReview } from '../../models';
 import { PdDiffModalComponent, PdDiffSubmit } from '../modals/pd-diff-modal/pd-diff-modal.component';
 import { PdVersionViewerModalComponent } from '../modals/pd-version-viewer-modal/pd-version-viewer-modal.component';
 import { PdMigrateModalComponent, PdMigrateSubmit } from '../modals/pd-migrate-modal/pd-migrate-modal.component';
 import { PdBpmnViewerPanelComponent } from '../../share/ui/pd-bpmn-viewer-panel/pd-bpmn-viewer-panel.component';
-type TabKey = 'versions' | 'topics';
+type TabKey = 'versions' | 'topics' | 'review';
 
 @Component({
   selector: 'app-process-definition-detail',
@@ -51,6 +54,8 @@ type TabKey = 'versions' | 'topics';
     PdDiffModalComponent,
     PdMigrateModalComponent,
     PdVersionViewerModalComponent,
+    PdFindingCardComponent,
+    PdFindingDetailModalComponent,
   ],
   templateUrl: './process-definition-detail.component.html',
   styleUrl: './process-definition-detail.component.scss',
@@ -93,15 +98,49 @@ export class ProcessDefinitionDetailComponent implements OnInit, OnDestroy {
   protected readonly viewingVersion = signal<number | null>(null);
   protected readonly dropdownOpen = signal(false);
 
+  // --- Review signals ---
+  protected readonly reviewStatus = computed(() => this.state()?.reviewStatus ?? 'idle');
+  protected readonly reviewsByVersion = computed(() => this.state()?.reviewsByVersion ?? {});
+  protected readonly reviewError = computed(() => this.state()?.reviewError ?? null);
+  protected readonly acceptingFindingIds = computed(() => this.state()?.acceptingFindingIds ?? []);
+  protected readonly dismissingFindingIds = computed(() => this.state()?.dismissingFindingIds ?? []);
+
+  protected readonly selectedFindingForDetail = signal<BpmnFinding | null>(null);
+
+  protected readonly currentVersionForReview = computed<number | null>(() => {
+    return this.canvasVersionNumber() ?? this.detail()?.latestVersion ?? null;
+  });
+
+  protected readonly currentReview = computed<BpmnReview | null>(() => {
+    const v = this.currentVersionForReview();
+    return v == null ? null : (this.reviewsByVersion()[v] ?? null);
+  });
+
+  protected readonly currentFindings = computed(() =>
+    (this.currentReview()?.findings ?? []).slice().sort((a, b) => a.priority - b.priority),
+  );
+
+  protected readonly pendingFindingIds = computed(
+    () => new Set([...this.acceptingFindingIds(), ...this.dismissingFindingIds()]),
+  );
+
+  protected readonly isReviewLoading = computed(() => this.reviewStatus() === 'loading' && !this.currentReview());
+
+  protected readonly isReviewRunning = computed(() => {
+    const review = this.currentReview();
+    return (
+      this.reviewStatus() === 'loading' ||
+      (review != null && (review.status === 'PENDING' || review.status === 'RUNNING'))
+    );
+  });
+
   // Background job tracking state for migration
   protected readonly showJobProgressModal = signal(false);
   protected readonly activeJobId = signal<string | null>(null);
 
   // Signal controlling which version is currently rendered on the main canvas
   protected readonly canvasVersionNumber = signal<number | null>(null);
-
   constructor() {
-    // Auto sync forms on state updates
     effect(
       () => {
         const d = this.detail();
@@ -114,7 +153,6 @@ export class ProcessDefinitionDetailComponent implements OnInit, OnDestroy {
       { allowSignalWrites: true },
     );
 
-    // Close modals on write success
     effect(
       () => {
         if (this.actionStatus() === 'succeeded') {
@@ -130,7 +168,6 @@ export class ProcessDefinitionDetailComponent implements OnInit, OnDestroy {
       { allowSignalWrites: true },
     );
 
-    // Auto-open BackgroundJobProgress modal upon successful migration result triggers
     effect(
       () => {
         const result = this.migrationResult();
@@ -138,6 +175,26 @@ export class ProcessDefinitionDetailComponent implements OnInit, OnDestroy {
           this.activeJobId.set(result.id);
           this.showJobProgressModal.set(true);
           this.showMigrateModal.set(false);
+        }
+      },
+      { allowSignalWrites: true },
+    );
+
+    /**
+     * Khi tab "Đánh giá" active và user đổi version → load review cho version mới.
+     */
+    effect(
+      () => {
+        if (this.activeTab() !== 'review') return;
+        const v = this.currentVersionForReview();
+        if (v == null) return;
+        if (this.reviewsByVersion()[v] === undefined) {
+          this.store.dispatch(
+            ProcessDefinitionDetailActions.loadReview({
+              id: this.processId,
+              versionNumber: v,
+            }),
+          );
         }
       },
       { allowSignalWrites: true },
@@ -169,6 +226,95 @@ export class ProcessDefinitionDetailComponent implements OnInit, OnDestroy {
         }),
       );
     }
+  }
+
+  // --- Review handlers ---
+
+  protected onReviewTabClick(): void {
+    this.activeTab.set('review');
+    const v = this.currentVersionForReview();
+    if (v != null && this.reviewsByVersion()[v] === undefined) {
+      this.store.dispatch(
+        ProcessDefinitionDetailActions.loadReview({
+          id: this.processId,
+          versionNumber: v,
+        }),
+      );
+    }
+  }
+
+  protected onTriggerReview(): void {
+    const v = this.currentVersionForReview();
+    if (v == null) return;
+    this.store.dispatch(
+      ProcessDefinitionDetailActions.triggerReview({
+        id: this.processId,
+        versionNumber: v,
+      }),
+    );
+  }
+
+  protected onAcceptFinding(finding: BpmnFinding): void {
+    const v = this.currentVersionForReview();
+    if (v == null) return;
+    this.store.dispatch(
+      ProcessDefinitionDetailActions.acceptFinding({
+        findingId: finding.id,
+        versionNumber: v,
+      }),
+    );
+  }
+
+  protected async onDismissFinding(finding: BpmnFinding): Promise<void> {
+    const ok = await firstValueFrom(
+      this.confirm.confirm({
+        title: 'Bỏ qua vấn đề',
+        message: 'Bạn sẽ không thể hoàn tác quyết định này. Tiếp tục?',
+      }),
+    );
+    if (!ok) return;
+
+    const v = this.currentVersionForReview();
+    if (v == null) return;
+    this.store.dispatch(
+      ProcessDefinitionDetailActions.dismissFinding({
+        findingId: finding.id,
+        versionNumber: v,
+      }),
+    );
+  }
+
+  protected onViewFindingDetail(finding: BpmnFinding): void {
+    this.selectedFindingForDetail.set(finding);
+  }
+
+  protected onCloseFindingDetail(): void {
+    this.selectedFindingForDetail.set(null);
+  }
+
+  protected onViewOnDiagram(finding: BpmnFinding): void {
+    this.selectedFindingForDetail.set(null);
+    document.querySelector('.canvas-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  protected reviewBadgeForVersion(versionNumber: number): {
+    label: string;
+    tone: 'warning' | 'success' | 'muted';
+  } {
+    const review = this.reviewsByVersion()[versionNumber];
+    if (review === null || review === undefined) {
+      return { label: '—', tone: 'muted' };
+    }
+    if (review.status === 'COMPLETED') {
+      if (review.totalFindings === 0) {
+        return { label: 'Thiết kế tốt', tone: 'success' };
+      }
+      return { label: `${review.totalFindings} vấn đề`, tone: 'warning' };
+    }
+    if (review.status === 'FAILED') {
+      return { label: 'Đánh giá lỗi', tone: 'warning' };
+    }
+    return { label: 'Đang đánh giá', tone: 'muted' };
   }
 
   protected async onActivate(): Promise<void> {

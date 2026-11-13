@@ -12,6 +12,15 @@ import type { AgentSession, AgentStepView } from '../../models';
 import { AgentSessionService } from '../../services/agent-session.service';
 import { RemediationService } from '../../services/remediation.service';
 
+interface ApprovalPlanContext {
+  readonly version: number;
+  readonly totalSteps: number;
+  readonly doneCount: number;
+  readonly currentStepNumber: number;
+  readonly currentStepDescription: string | null;
+  readonly remainingStepDescriptions: readonly string[];
+}
+
 interface ApprovalItem {
   readonly sessionId: string;
   readonly failureId: string;
@@ -20,6 +29,7 @@ interface ApprovalItem {
   readonly rationale: string | null;
   readonly riskTier: string | null;
   readonly createdAt: string;
+  readonly planContext: ApprovalPlanContext | null;
 }
 
 interface HumanItem {
@@ -208,6 +218,7 @@ function extractApproval(s: AgentSession): ApprovalItem | null {
     const tr = step.toolResult as Record<string, unknown>;
     if (tr['status'] === 'awaiting_approval' && typeof tr['runId'] === 'string') {
       const rationale = findRationaleFor(s.steps, i, step.toolName);
+      const planContext = extractPlanContext(s.steps, i);
       return {
         sessionId: s.id,
         failureId: s.failureId,
@@ -216,6 +227,7 @@ function extractApproval(s: AgentSession): ApprovalItem | null {
         rationale,
         riskTier: step.riskTier,
         createdAt: s.createdAt,
+        planContext,
       };
     }
   }
@@ -248,4 +260,61 @@ function findRationaleFor(
     return null;
   }
   return null;
+}
+function extractPlanContext(steps: readonly AgentStepView[], currentIndex: number): ApprovalPlanContext | null {
+  let makePlanIndex = -1;
+  let plannedSteps: Array<{ description: string }> = [];
+  let version = 1;
+
+  for (let i = currentIndex - 1; i >= 0; i--) {
+    const st = steps[i];
+    if (st.type !== 'TOOL_RESULT' || st.toolName !== 'make_plan') continue;
+    const result = st.toolResult as Record<string, unknown> | null;
+    if (result?.['status'] !== 'plan_created') continue;
+
+    const args = st.toolArgs as Record<string, unknown> | null;
+    const raw = args?.['steps'];
+    if (!Array.isArray(raw)) continue;
+
+    makePlanIndex = i;
+    plannedSteps = raw
+      .filter((s): s is Record<string, unknown> => !!s && typeof s === 'object')
+      .map((s) => ({ description: typeof s['description'] === 'string' ? s['description'] : '' }));
+    version = typeof result?.['version'] === 'number' ? result['version'] : 1;
+    break;
+  }
+
+  if (makePlanIndex < 0 || plannedSteps.length === 0) return null;
+
+  const doneIndexes = new Set<number>();
+  for (let i = makePlanIndex + 1; i < currentIndex; i++) {
+    const st = steps[i];
+    if (st.type !== 'TOOL_RESULT' || st.toolName !== 'update_plan_step') continue;
+    const args = st.toolArgs as Record<string, unknown> | null;
+    const result = st.toolResult as Record<string, unknown> | null;
+    if (result?.['status'] !== 'step_updated') continue;
+    const idx = typeof args?.['stepIndex'] === 'number' ? args['stepIndex'] : -1;
+    const status = typeof args?.['status'] === 'string' ? args['status'] : '';
+    if (idx >= 0 && (status === 'DONE' || status === 'SKIPPED')) {
+      doneIndexes.add(idx);
+    }
+  }
+
+  const total = plannedSteps.length;
+  const done = doneIndexes.size;
+  const currentIdx = Math.min(done, total - 1);
+  const currentStepDescription = plannedSteps[currentIdx]?.description ?? null;
+  const remainingStepDescriptions = plannedSteps
+    .slice(done + 1)
+    .map((s) => s.description)
+    .filter((s) => s.length > 0);
+
+  return {
+    version,
+    totalSteps: total,
+    doneCount: done,
+    currentStepNumber: currentIdx + 1,
+    currentStepDescription,
+    remainingStepDescriptions,
+  };
 }

@@ -8,3 +8,5 @@ export * from './analytics.model';
 export * from './config.model';
 export * from './filter.model';
 export * from './agent-session.model';
+export * from './performance-insight.model';
+export * from './performance-watch.model';

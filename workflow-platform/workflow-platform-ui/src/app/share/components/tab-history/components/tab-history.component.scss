@@ -27,12 +27,6 @@
   -webkit-font-smoothing: antialiased;
 }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
 /* ── Bar ─────────────────────────────────────────────────── */
 .tab-history {
   display: flex;
@@ -289,15 +283,4 @@
   height: 1px;
   margin: 4px 6px;
   background: var(--tab-line-soft);
-}
-
-/* ── Reduced motion ──────────────────────────────────────── */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    transition: none !important;
-    animation: none !important;
-    scroll-behavior: auto !important;
-  }
 }

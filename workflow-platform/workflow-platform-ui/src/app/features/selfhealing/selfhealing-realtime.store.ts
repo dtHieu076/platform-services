@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { Subject } from 'rxjs';
 import { debounceTime, takeUntil } from 'rxjs/operators';
-
+import { PerformanceInsightActions } from './performance-insight/store/performance-insight.action';
 import { RealtimeService } from '../../core/realtime/realtime.service';
 import { FailureDetailActions } from './failure-detail/store/failure-detail.action';
 import { FailureInboxActions } from './failure-inbox/store/failure-inbox.action';
@@ -13,6 +13,8 @@ const TOPIC_APPROVAL_REQUESTED = 'approval.requested';
 const TOPIC_REMEDIATION_SUCCEEDED = 'remediation.succeeded';
 const TOPIC_REMEDIATION_FAILED = 'remediation.failed';
 const TOPIC_FAILURE_RESOLVED = 'failure.resolved';
+const TOPIC_PERFORMANCE_INSIGHT_CREATED = 'performance.insight.created';
+const TOPIC_PERFORMANCE_INSIGHT_FEEDBACK = 'performance.insight.feedback';
 
 const ALL_TOPICS: readonly string[] = [
   TOPIC_FAILURE_DETECTED,
@@ -21,6 +23,8 @@ const ALL_TOPICS: readonly string[] = [
   TOPIC_REMEDIATION_SUCCEEDED,
   TOPIC_REMEDIATION_FAILED,
   TOPIC_FAILURE_RESOLVED,
+  TOPIC_PERFORMANCE_INSIGHT_CREATED,
+  TOPIC_PERFORMANCE_INSIGHT_FEEDBACK,
 ];
 
 interface RealtimePayload {
@@ -32,6 +36,7 @@ export class SelfhealingRealtimeStore {
   private readonly realtime = inject(RealtimeService);
   private readonly inboxStore = inject(Store<{ failureInbox: unknown }>);
   private readonly detailStore = inject(Store<{ failureDetail: { currentId: string | null } }>);
+  private readonly perfStore = inject(Store<{ performanceInsight: unknown }>);
 
   private currentTeardown: Subject<void> | null = null;
 
@@ -78,6 +83,28 @@ export class SelfhealingRealtimeStore {
           this.detailStore.dispatch(FailureDetailActions.refresh());
         });
     }
+  }
+
+  startForPerformanceInsights(): void {
+    this.teardown();
+    const t = new Subject<void>();
+    this.currentTeardown = t;
+    this.realtime.connect();
+    this.subscribeAll();
+
+    this.realtime
+      .on<{ insightId: string }>(TOPIC_PERFORMANCE_INSIGHT_CREATED)
+      .pipe(debounceTime(500), takeUntil(t))
+      .subscribe(() => {
+        this.perfStore.dispatch(PerformanceInsightActions.refresh());
+      });
+
+    this.realtime
+      .on<{ insightId: string }>(TOPIC_PERFORMANCE_INSIGHT_FEEDBACK)
+      .pipe(debounceTime(500), takeUntil(t))
+      .subscribe(() => {
+        this.perfStore.dispatch(PerformanceInsightActions.refresh());
+      });
   }
 
   stop(): void {

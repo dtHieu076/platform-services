@@ -5,6 +5,7 @@ import { OperationStatus } from '../../../../share/state/operation-status';
 import {
   AssignableServiceOption,
   AssignableWebhookOption,
+  BpmnFinding,
   MigratePreflightResponse,
   ProcessDefinitionDetailResponse,
   ValidateBpmnResponse,
@@ -47,6 +48,12 @@ export interface ProcessDefinitionDeployFormState {
 
   // Map elementId → webhookEndpointId | null
   webhookAssignments: Readonly<Record<string, string | null>>;
+
+  // Agent findings from check
+  agentFindingsStatus: OperationStatus;
+  agentFindings: BpmnFinding[];
+  agentFindingsSummary: string | null;
+  agentFindingsError: ApplicationError | null;
 }
 
 export const initialProcessDefinitionDeployFormState: ProcessDefinitionDeployFormState = {
@@ -80,4 +87,9 @@ export const initialProcessDefinitionDeployFormState: ProcessDefinitionDeployFor
   webhookList: [],
   webhookListError: null,
   webhookAssignments: {},
+
+  agentFindingsStatus: 'idle',
+  agentFindings: [],
+  agentFindingsSummary: null,
+  agentFindingsError: null,
 };

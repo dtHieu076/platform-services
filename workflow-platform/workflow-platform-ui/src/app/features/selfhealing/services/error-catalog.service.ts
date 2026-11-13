@@ -3,7 +3,16 @@ import { inject, Injectable } from '@angular/core';
 import { EnvContextService } from '../../../core/context/env-context.service';
 import { TypedHttpClient } from '../../../core/http/typed-http-client.service';
 import { ApiResponse, PageResponse } from '../../../share/contracts/http';
-import { CatalogListFilter, CatalogMatchResult, CatalogSuggestion, ErrorCatalogEntry, MatchCondition } from '../models';
+import { map } from 'rxjs/operators';
+
+import type {
+  CatalogListFilter,
+  CatalogMatchResult,
+  CatalogSuggestion,
+  ErrorCatalogEntry,
+  MatchCondition,
+} from '../models';
+import { adaptCatalogSuggestion } from '../mappers/catalog-suggestion.adapter';
 
 export type ErrorCatalogWritePayload = Omit<
   ErrorCatalogEntry,
@@ -77,9 +86,15 @@ export class ErrorCatalogService {
     );
   }
 
-  // ASSUMED-CONTRACT: GET /api/v1/selfhealing/catalog/suggestions
   listSuggestions() {
-    return this.http.getJson<ApiResponse<CatalogSuggestion[]>>(`${this.root}/suggestions`, this.opts());
+    return this.http.getJson<ApiResponse<unknown[]>>(`${this.root}/suggestions`, this.opts()).pipe(
+      map((res) => ({
+        ...res,
+        data: Array.isArray(res.data)
+          ? res.data.map(adaptCatalogSuggestion)
+          : (undefined as CatalogSuggestion[] | undefined),
+      })),
+    );
   }
 
   approveSuggestion(id: string) {

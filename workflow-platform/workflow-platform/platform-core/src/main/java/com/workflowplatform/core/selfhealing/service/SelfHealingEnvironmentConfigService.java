@@ -1,13 +1,13 @@
 package com.workflowplatform.core.selfhealing.service;
 
-import com.workflowplatform.core.selfhealing.domain.entity.SelfHealingEnvironmentConfigEntity;
-import com.workflowplatform.core.selfhealing.dto.request.UpdateFeatureFlagRequest;
-import com.workflowplatform.core.selfhealing.dto.request.UpdatePolicyConfigRequest;
-import com.workflowplatform.core.selfhealing.dto.request.UpdateRedactionConfigRequest;
-import com.workflowplatform.core.selfhealing.dto.response.FeatureFlagResponse;
-import com.workflowplatform.core.selfhealing.dto.response.PolicyConfigResponse;
-import com.workflowplatform.core.selfhealing.dto.response.RedactionConfigResponse;
-
+import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.FeatureFlagResponse;
+import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.PerformanceAlertConfigDto;
+import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.PolicyConfigResponse;
+import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.RedactionConfigResponse;
+import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.UpdateFeatureFlagRequest;
+import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.UpdatePolicyConfigRequest;
+import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.UpdateRedactionConfigRequest;
+import com.workflowplatform.core.selfhealing.domain.platform.entity.SelfHealingEnvironmentConfigEntity;
 import java.util.UUID;
 
 public interface SelfHealingEnvironmentConfigService {
@@ -26,4 +26,9 @@ public interface SelfHealingEnvironmentConfigService {
   FeatureFlagResponse getFeatureFlag(UUID environmentId);
 
   FeatureFlagResponse updateFeatureFlag(UUID environmentId, UpdateFeatureFlagRequest req);
+
+  PerformanceAlertConfigDto getPerformanceAlertConfig(UUID environmentId);
+
+  PerformanceAlertConfigDto updatePerformanceAlertConfig(
+      UUID environmentId, PerformanceAlertConfigDto req);
 }

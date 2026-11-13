@@ -5,6 +5,7 @@ import { createActionGroup, emptyProps, props } from '@ngrx/store';
 import {
   AssignableServiceOption,
   AssignableWebhookOption,
+  BpmnFinding,
   DeployProcessDefinitionRequest,
   MigratePreflightResponse,
   ProcessDefinitionDetailResponse,
@@ -43,6 +44,32 @@ export const ProcessDefinitionDeployFormActions = createActionGroup({
     Deploy: props<{ file: File; request: DeployProcessDefinitionRequest }>(),
     'Deploy Success': props<{ response: ProcessDefinitionDetailResponse }>(),
     'Deploy Failure': props<{ error: ApplicationError }>(),
+
+    // Full check (includes assignments) — used when user clicks "Check" with complete form
+    'Full Check': props<{ file: File; request: DeployProcessDefinitionRequest }>(),
+    'Full Check Success': props<{ response: ValidateBpmnResponse }>(),
+    'Full Check Failure': props<{ error: ApplicationError }>(),
+
+    // Clear agent findings when user re-uploads file
+    'Clear Agent Findings': emptyProps(),
+
+    // Store agent findings fetched from reviewId
+    'Load Agent Findings': props<{ reviewId: string }>(),
+    'Load Agent Findings Success': props<{ findings: BpmnFinding[]; summary: string | null }>(),
+    'Load Agent Findings Failure': props<{ error: ApplicationError }>(),
+
+    'Accept Agent Finding': props<{ findingId: string }>(),
+    'Accept Agent Finding Success': props<{ finding: BpmnFinding }>(),
+    'Accept Agent Finding Failure': props<{ error: ApplicationError }>(),
+
+    'Dismiss Agent Finding': props<{ findingId: string }>(),
+    'Dismiss Agent Finding Success': props<{ finding: BpmnFinding }>(),
+    'Dismiss Agent Finding Failure': props<{ error: ApplicationError }>(),
+
+    // Apply Patch
+    'Apply Agent Patch': props<{ findingId: string }>(),
+    'Apply Agent Patch Success': props<{ findingId: string; newBpmnXml: string; fileName: string }>(),
+    'Apply Agent Patch Failure': props<{ error: ApplicationError }>(),
 
     // Deploy new version
     'Deploy New Version': props<{

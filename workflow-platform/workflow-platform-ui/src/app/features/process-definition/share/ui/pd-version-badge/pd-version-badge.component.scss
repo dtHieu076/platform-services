@@ -1,26 +1,31 @@
-@use "../../styles" as pd;
-
 :host {
-    display: inline-flex;
+  display: inline-flex;
 }
 
 .pd-version-badge {
-    @include pd.badge-base;
-    font-family: monospace;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-4);
+  border-radius: var(--radius-xs);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: 1.4;
+  white-space: nowrap;
+  font-family: var(--font-mono);
 
-    &[data-variant="default"] {
-        background: var(--pd-color-badge-version-bg);
-        color: var(--pd-color-badge-version-fg);
-    }
+  &[data-variant="default"] {
+    background: var(--surface-hover);
+    color: var(--muted);
+  }
 
-    &[data-variant="primary"] {
-        background: var(--color-primary-light, #dbeafe);
-        color: var(--color-primary, #2563eb);
-        border: 1px solid var(--color-primary, #2563eb);
-    }
+  &[data-variant="primary"] {
+    background: var(--color-primary-soft);
+    color: var(--ink-strong);
+    border: 1px solid var(--ink-strong);
+  }
 
-    &[data-variant="latest"] {
-        background: var(--pd-color-badge-tag-bg);
-        color: var(--pd-color-badge-tag-fg);
-    }
+  &[data-variant="latest"] {
+    background: var(--color-primary-soft);
+    color: var(--ink-strong);
+  }
 }

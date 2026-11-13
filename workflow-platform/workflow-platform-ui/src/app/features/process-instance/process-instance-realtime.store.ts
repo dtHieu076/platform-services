@@ -1,5 +1,5 @@
-import { DestroyRef, Injectable, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Injectable, inject } from '@angular/core';
+import { Subject, takeUntil } from 'rxjs';
 import { Store } from '@ngrx/store';
 import { RealtimeService, RealtimeEvent } from '../../core/realtime/realtime.service';
 import { ProcessInstanceDetailActions } from './process-instance-detail/store/process-instance-detail.action';
@@ -25,9 +25,8 @@ const TOPIC_VARIABLE_UPDATED = 'instance.variable.updated';
 export class ProcessInstanceRealtimeStore {
   private readonly realtime = inject(RealtimeService);
   private readonly store = inject(Store<{ processInstanceDetail: ProcessInstanceDetailState }>);
-  private readonly destroyRef = inject(DestroyRef);
-
   private connectedInstanceId: string | null = null;
+  private teardown$: Subject<void> | null = null;
 
   /**
    * Bắt đầu subscribe các topic realtime cho instance.
@@ -38,10 +37,10 @@ export class ProcessInstanceRealtimeStore {
     if (this.connectedInstanceId === instanceId) return;
 
     // Nếu đang connect cho instance khác → disconnect trước
-    if (this.connectedInstanceId) {
-      this.disconnect();
-    }
+    this.disconnect();
     this.connectedInstanceId = instanceId;
+    this.teardown$ = new Subject<void>();
+    const teardown$ = this.teardown$;
 
     // Đảm bảo WS đã kết nối
     this.realtime.connect();
@@ -54,14 +53,17 @@ export class ProcessInstanceRealtimeStore {
     this.realtime.subscribe(TOPIC_VARIABLE_UPDATED);
 
     // Bind listeners với filter theo instanceId
-    this.bindElementActivated(instanceId);
-    this.bindElementCompleted(instanceId);
-    this.bindJobCompleted(instanceId);
-    this.bindIncidentOpened(instanceId);
-    this.bindVariableUpdated(instanceId);
+    this.bindElementActivated(instanceId, teardown$);
+    this.bindElementCompleted(instanceId, teardown$);
+    this.bindJobCompleted(instanceId, teardown$);
+    this.bindIncidentOpened(instanceId, teardown$);
+    this.bindVariableUpdated(instanceId, teardown$);
   }
 
   disconnect(): void {
+    this.teardown$?.next();
+    this.teardown$?.complete();
+    this.teardown$ = null;
     this.connectedInstanceId = null;
     this.store.dispatch(ProcessInstanceDetailActions.realtimeReset());
   }
@@ -70,10 +72,10 @@ export class ProcessInstanceRealtimeStore {
   // Topic bindings
   // ==========================================================================
 
-  private bindElementActivated(instanceId: string): void {
+  private bindElementActivated(instanceId: string, destroy$: Subject<void>): void {
     this.realtime
       .on<any>(TOPIC_ELEMENT_ACTIVATED)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(destroy$))
       .subscribe((evt: RealtimeEvent) => {
         const p = evt.payload;
         if (p['instanceId'] !== instanceId) return;
@@ -90,10 +92,10 @@ export class ProcessInstanceRealtimeStore {
       });
   }
 
-  private bindElementCompleted(instanceId: string): void {
+  private bindElementCompleted(instanceId: string, destroy$: Subject<void>): void {
     this.realtime
       .on<any>(TOPIC_ELEMENT_COMPLETED)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(destroy$))
       .subscribe((evt: RealtimeEvent) => {
         const p = evt.payload;
         if (p['instanceId'] !== instanceId) return;
@@ -120,10 +122,10 @@ export class ProcessInstanceRealtimeStore {
       });
   }
 
-  private bindJobCompleted(instanceId: string): void {
+  private bindJobCompleted(instanceId: string, destroy$: Subject<void>): void {
     this.realtime
       .on<any>(TOPIC_JOB_COMPLETED)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(destroy$))
       .subscribe((evt: RealtimeEvent) => {
         const p = evt.payload;
         if (p['instanceId'] !== instanceId) return;
@@ -149,10 +151,10 @@ export class ProcessInstanceRealtimeStore {
       });
   }
 
-  private bindIncidentOpened(instanceId: string): void {
+  private bindIncidentOpened(instanceId: string, destroy$: Subject<void>): void {
     this.realtime
       .on<any>(TOPIC_INCIDENT_OPENED)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(destroy$))
       .subscribe((evt: RealtimeEvent) => {
         const p = evt.payload;
         if (p['instanceId'] !== instanceId) return;
@@ -173,10 +175,10 @@ export class ProcessInstanceRealtimeStore {
       });
   }
 
-  private bindVariableUpdated(instanceId: string): void {
+  private bindVariableUpdated(instanceId: string, destroy$: Subject<void>): void {
     this.realtime
       .on<any>(TOPIC_VARIABLE_UPDATED)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(destroy$))
       .subscribe((evt: RealtimeEvent) => {
         const p = evt.payload;
         if (p['instanceId'] !== instanceId) return;

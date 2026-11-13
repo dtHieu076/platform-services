@@ -1,5 +1,6 @@
 package com.workflowplatform.core.processdefinition.dto.response;
 
+import com.workflowplatform.core.processdefinition.integration.BpmnQualityCheckPort;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -19,12 +20,14 @@ public record ProcessDefinitionDetailResponse(
     Instant createdAt,
     Instant updatedAt,
     Instant archivedAt,
-    String archivedReason) {
+    String archivedReason,
+    List<BpmnQualityCheckPort.QualityWarning> designWarnings) {
 
   public ProcessDefinitionDetailResponse {
     tags = tags == null ? List.of() : List.copyOf(tags);
     versions = versions == null ? List.of() : List.copyOf(versions);
     instanceStats = instanceStats == null ? ProcessInstanceStats.EMPTY : instanceStats;
+    designWarnings = designWarnings == null ? List.of() : List.copyOf(designWarnings);
   }
 
   public record ProcessInstanceStats(long running, long suspended, long incident, long completed) {

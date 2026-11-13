@@ -144,7 +144,9 @@
       "processMap": "Bản đồ quy trình",
       "analytics": "Phân tích",
       "config": "Cấu hình",
-      "approvals": "Việc cần duyệt"
+      "approvals": "Việc cần duyệt",
+      "performanceInsights": "Performance Insights",
+      "performanceInsightDetail": "Chi tiết Performance Insight"
     }
   },
   "dashboard": {
@@ -283,20 +285,21 @@
     "dashboard": "Bảng điều khiển",
     "organizationSettings": "Cài đặt Workspace",
     "section": {
-      "setup": "Thiết lập ban đầu",
-      "modeling": "Định nghĩa quy trình",
-      "runtime": "Giám sát vận hành",
-      "analysis": "Phân tích & Báo cáo",
-      "system": "Cấu hình hệ thống",
-      "selfhealing": "Self-healing"
+      "design": "Thiết kế quy trình",
+      "operations": "Giám sát vận hành",
+      "services": "Dịch vụ & Tích hợp",
+      "selfhealing": "Self-healing",
+      "governance": "Quản trị & Tuân thủ",
+      "administration": "Quản trị hệ thống"
     },
     "selfhealing": {
       "failures": "Sự cố Self-healing",
+      "approvals": "Việc cần duyệt",
+      "performanceInsights": "Performance Insights",
       "processMap": "Bản đồ quy trình",
       "catalog": "Error Catalog",
       "analytics": "Phân tích",
-      "config": "Cấu hình",
-      "approvals": "Việc cần duyệt"
+      "config": "Cấu hình"
     },
     "teams": "Nhóm (Team)",
     "users": "Người dùng",
@@ -309,14 +312,199 @@
     "workers": "Workers",
     "reports": "Báo cáo",
     "auditLogs": "Nhật ký kiểm toán",
+    "inboundWebhooks": "Inbound Webhooks",
+    "outboundWebhooks": "Outbound Webhooks",
     "systemSettings": "Cấu hình hạ tầng",
     "environments": "Môi trường",
     "authSettings": "Xác thực & SSO",
     "alertingSettings": "Cảnh báo",
-    "webhooks": "Webhook",
-    "systemLogs": "Nhật ký hệ thống"
+    "systemLogs": "Nhật ký hệ thống",
+    "aria": {
+      "mainNav": "Điều hướng chính",
+      "toggle": "Thu gọn hoặc mở rộng thanh điều hướng"
+    }
   },
   "selfhealing": {
+    "performance": {
+      "help": {
+        "button": "Trang này làm gì?"
+      },
+      "tabs": {
+        "insights": "Cảnh báo",
+        "watchlist": "Đang theo dõi",
+        "settings": "Cài đặt thông báo"
+      },
+      "health": {
+        "lastCheck": "Lần kiểm tra cuối",
+        "neverRan": "Chưa chạy lần nào — đang chờ chu kỳ đầu tiên",
+        "error": "Chu kỳ gần nhất gặp lỗi",
+        "tracking": "Theo dõi {{count}} element",
+        "ready": "{{count}} sẵn sàng cảnh báo",
+        "learning": "{{count}} đang học",
+        "noElements": "Chưa phát hiện element nào đang chạy — cần thêm traffic",
+        "anomalies": "{{count}} bất thường đang mở",
+        "failed": "{{count}} element lỗi khi scan"
+      },
+      "watchlist": {
+        "learning": "Đang học (còn ~{{hours}} giờ)",
+        "empty": {
+          "title": "Chưa có element nào đang được theo dõi",
+          "message": "Khi job chạy, hệ thống sẽ tự động ghi nhận và theo dõi element đó."
+        },
+        "cols": {
+          "element": "Element",
+          "process": "Process",
+          "detail": "Trạng thái",
+          "action": ""
+        },
+        "lastAt": "Bucket cuối",
+        "status": {
+          "ok": "Ổn định",
+          "anomaly": "Bất thường",
+          "learning": "Đang học (cần thêm {{count}} bucket)",
+          "stale": "Ngừng cập nhật"
+        }
+      },
+      "empty": {
+        "allClearTitle": "Mọi thứ đang ổn",
+        "allClearMessage": "Hệ thống đang theo dõi {{tracked}} element ({{ready}} sẵn sàng cảnh báo, {{learning}} đang học thói quen). Không phát hiện bất thường nào.",
+        "viewWatchlist": "Xem đang theo dõi gì",
+        "title": "Không có insight nào",
+        "message": "Hệ thống đang hoạt động ổn định trong khoảng thời gian này"
+      },
+      "onboarding": {
+        "title": "Performance Insights là gì?",
+        "body": "Trang này KHÔNG hiển thị mọi lần chạy. Nó chỉ cảnh báo khi hệ thống phát hiện:",
+        "bullet1": "Process chạy CHẬM hơn bình thường",
+        "bullet2": "Nhiều job FAIL bất thường",
+        "bullet3": "Có thay đổi (deploy/config) gần đó",
+        "noteTitle": "Lưu ý quan trọng",
+        "noteBody": "Nếu bạn thấy process chạy chậm/fail nhưng trang này không cảnh báo, có thể do chưa có thay đổi (deploy/config) trong vòng 1 giờ gần đó để hệ thống đối chiếu. Khi đó, hãy kiểm tra Failure Inbox — nơi phát hiện sự cố trực tiếp như worker crash, job fail.",
+        "noteLink": "Mở Failure Inbox →",
+        "dismiss": "Đã hiểu"
+      },
+      "notification": {
+        "title": "Thông báo khi có bất thường",
+        "subtitle": "Chọn cách bạn muốn nhận cảnh báo khi Performance Insights phát hiện vấn đề mới.",
+        "enable": "Bật thông báo qua webhook",
+        "hint": "Cảnh báo sẽ được gửi tới các webhook đã cấu hình trong tab Integrations.",
+        "disabledHint": "Bạn sẽ chỉ thấy cảnh báo khi tự mở trang này. Không có thông báo tự động."
+      },
+      "title": "Performance Insights",
+      "subtitle": "Phát hiện suy giảm hiệu năng element qua đa tín hiệu và tương quan với thay đổi hệ thống gần đây",
+      "window": "cửa sổ",
+      "signalsAnomalous": "tín hiệu bất thường",
+      "changesDetected": "thay đổi được phát hiện",
+      "current": "hiện tại",
+      "correlationScore": "Điểm tương quan",
+      "strongCorrelation": "Mạnh",
+      "currentStatus": "Trạng thái",
+      "topCorrelation": "Tương quan chính",
+      "viewDetail": "Xem chi tiết",
+      "noSignalData": "Không có dữ liệu tín hiệu cho insight này",
+      "noCorrelation": "Không có thay đổi hệ thống tương quan trong cửa sổ ±60 phút",
+      "noSuggestion": "Không có gợi ý hành động",
+      "noNarrative": "Phân tích tự động chưa có (LLM provider có thể chưa cấu hình)",
+      "feedbackPrompt": "Insight này có hữu ích không?",
+      "feedbackSubmitting": "Đang ghi nhận phản hồi…",
+      "feedbackThankYou": "Cảm ơn phản hồi của bạn",
+      "chip": {
+        "all": "Tất cả"
+      },
+      "stat": {
+        "total": "Tổng cộng",
+        "note": "Số liệu tính từ trang hiện tại"
+      },
+      "filter": {
+        "status": "Trạng thái",
+        "diagnosis": "Chẩn đoán",
+        "timeRange": "Khoảng thời gian",
+        "elementId": "Element ID",
+        "elementPlaceholder": "Tìm theo element ID…"
+      },
+      "error": {
+        "title": "Không tải được danh sách insight"
+      },
+      "status": {
+        "new": "Mới",
+        "acknowledged": "Đã xem",
+        "actioned": "Đã xử lý",
+        "dismissed": "Đã bỏ qua",
+        "falseAlarm": "Báo sai"
+      },
+      "diagnosis": {
+        "all": "Tất cả",
+        "resourceContention": "Tranh chấp tài nguyên",
+        "logicRegression": "Suy giảm logic",
+        "configMismatch": "Sai cấu hình",
+        "capacityShortage": "Thiếu capacity",
+        "trafficShift": "Dịch chuyển lưu lượng",
+        "unknown": "Chưa xác định"
+      },
+      "signal": {
+        "latencyP95": "Latency p95",
+        "latencyP99": "Latency p99",
+        "throughput": "Throughput",
+        "retryRate": "Tỷ lệ retry",
+        "activationLatency": "Độ trễ kích hoạt",
+        "workerHeartbeatJitter": "Jitter worker"
+      },
+      "direction": {
+        "badWhenHigher": "tăng là xấu",
+        "badWhenLower": "giảm là xấu"
+      },
+      "timePreset": {
+        "h24": "24 giờ",
+        "d7": "7 ngày",
+        "d30": "30 ngày",
+        "all": "Toàn bộ"
+      },
+      "feedback": {
+        "useful": "Hữu ích",
+        "acknowledged": "Đã xem",
+        "falseAlarm": "Báo sai",
+        "dismissed": "Bỏ qua"
+      },
+      "section": {
+        "signalBreakdown": "Phân rã tín hiệu",
+        "correlatedChanges": "Thay đổi tương quan",
+        "narrative": "Phân tích",
+        "suggestedAction": "Hành động đề xuất",
+        "feedback": "Phản hồi",
+        "technicalDetails": "Chi tiết kỹ thuật"
+      },
+      "detail": {
+        "back": "Quay lại danh sách",
+        "loadError": "Không tải được chi tiết insight"
+      },
+      "tech": {
+        "dedupKey": "Dedup key",
+        "topologyContext": "Topology context",
+        "signalCount": "Số tín hiệu",
+        "correlationCount": "Số tương quan",
+        "providerConfig": "LLM provider",
+        "environment": "Environment"
+      },
+      "evaluation": {
+        "tab": "Đánh giá A2",
+        "precision": "Precision",
+        "recall": "Recall",
+        "diagnosisAccuracy": "Độ chính xác chẩn đoán",
+        "silenceCorrectness": "Độ chính xác im lặng",
+        "leadTime": "Lead time",
+        "falsePositiveRate": "Tỷ lệ báo sai",
+        "baseline": "Baseline",
+        "singleMetric": "Single-metric",
+        "flatCorrelation": "Flat correlation",
+        "production": "Production",
+        "comparisonTitle": "So sánh với các baseline",
+        "sampleCount": "Số mẫu",
+        "empty": {
+          "title": "Chưa có dữ liệu đánh giá",
+          "message": "Cần ground truth labels để đo chất lượng A2. Xem hướng dẫn đánh giá để biết chi tiết."
+        }
+      }
+    },
     "common": {
       "aiBadge": "AI",
       "aiTooltip": "Nội dung do AI sinh — cần người duyệt"
@@ -793,6 +981,9 @@
     "analytics": {
       "title": "Phân tích Self-healing",
       "subtitle": "Đo lường hiệu quả tự động hóa và phát hiện hành động gây hại",
+      "tabs": {
+        "overview": "Tổng quan"
+      },
       "apply": "Áp dụng",
       "granularity": "Độ chi tiết",
       "granularity_hour": "Theo giờ",
@@ -908,8 +1099,8 @@
         "noServiceTask": "BPMN không có Service Task nào",
         "serviceCount": "{{count}} service được cấp quyền",
         "onlineCount": "{{count}} đang online",
-        "warningNoOnline": "⚠️ Không có service online",
-        "errorNoPermission": "❌ Chưa cấp quyền"
+        "warningNoOnline": "Không có service online",
+        "errorNoPermission": "Chưa cấp quyền"
       }
     },
     "deploy": {
@@ -923,6 +1114,7 @@
       "failedDesc": "Vui lòng kiểm tra lại cấu trúc BPMN hoặc kết nối Zeebe",
       "success": "Triển khai thành công!",
       "viewDetail": "Xem chi tiết",
+      "previewTitle": "Xem trước sơ đồ quy trình",
       "form": {
         "name": "Tên quy trình",
         "namePlaceholder": "Ví dụ: Quy trình phê duyệt đơn hàng",
@@ -933,12 +1125,26 @@
         "selectFile": "Chọn tệp BPMN",
         "validateButton": "Kiểm tra",
         "deployButton": "Triển khai",
-        "deployNewVersionButton": "Triển khai version mới"
+        "deployNewVersionButton": "Triển khai version mới",
+        "fileSizeHint": "Hỗ trợ tệp .bpmn hoặc .xml, tối đa 10MB"
       },
       "validate": {
         "title": "Kết quả kiểm tra cấu trúc",
-        "valid": "✅ Tệp BPMN hợp lệ, sẵn sàng triển khai",
-        "invalid": "❌ Phát hiện lỗi trong cấu trúc BPMN"
+        "valid": "Tệp BPMN hợp lệ",
+        "invalid": "Phát hiện lỗi trong cấu trúc BPMN"
+      },
+      "checkStatus": {
+        "syntaxOnly": "Kiểm tra cú pháp",
+        "fullCheck": "Kiểm tra toàn bộ",
+        "checking": "Đang kiểm tra...",
+        "canDeploy": "BPMN hợp lệ, sẵn sàng triển khai",
+        "cannotDeploy": "Có lỗi cần sửa trước khi triển khai",
+        "deployRequiresCheck": "Cần chạy kiểm tra toàn bộ và không còn lỗi",
+        "deployErrorsTitle": "Lỗi chặn triển khai",
+        "warningsTitle": "Cảnh báo",
+        "designWarningsTitle": "Vấn đề thiết kế phát hiện bởi rule engine",
+        "agentAnalyzing": "Agent đang phân tích...",
+        "agentFindingsTitle": "Agent phân tích"
       },
       "migrationPolicy": {
         "title": "Chính sách cho instance đang chạy phiên bản cũ",
@@ -949,6 +1155,13 @@
         "processId": "Process ID",
         "version": "Phiên bản",
         "zeebeKey": "Zeebe Key"
+      },
+      "preflight": {
+        "incompatibleTitle": "KHÔNG TƯƠNG THÍCH DI TRÚ TỰ ĐỘNG",
+        "incompatibleDesc": "Thiết kế mới bị thiếu các điểm liên kết ánh xạ cho các phần tử đang chạy hoạt động dưới đây. Vui lòng đổi chính sách hoặc cấu hình map thủ công:",
+        "activeElementMissing": "Phần tử đang hoạt động thiếu liên kết:",
+        "compatibleTitle": "CẤU TRÚC DI TRÚ TƯƠNG THÍCH",
+        "compatibleDesc": "Cấu trúc thiết kế hoàn toàn tương thích. Hệ thống sẽ tự động ánh xạ di trú instances khi hoàn thành deploy."
       }
     },
     "modal": {
@@ -1013,9 +1226,9 @@
       }
     },
     "status": {
-      "active": "🟢 Đang hoạt động",
-      "suspended": "⚪ Tạm ngưng",
-      "archived": "📦 Đã lưu trữ"
+      "active": "Đang hoạt động",
+      "suspended": "Tạm ngưng",
+      "archived": "Đã lưu trữ"
     }
   },
   "service": {

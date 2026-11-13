@@ -1,12 +1,11 @@
 package com.workflowplatform.core.backgroundjob;
 
-import com.workflowplatform.core.backgroundjob.dto.request.CreateBackgroundJobRequest;
-import com.workflowplatform.core.backgroundjob.dto.request.ListBackgroundJobsRequest;
-import com.workflowplatform.core.backgroundjob.dto.response.BackgroundJobDetailsResponse;
-import com.workflowplatform.core.backgroundjob.dto.response.BackgroundJobPageResponse;
-import com.workflowplatform.core.backgroundjob.dto.response.BackgroundJobReceiptResponse;
-import com.workflowplatform.core.backgroundjob.service.BackgroundJobCommandService;
-import com.workflowplatform.core.backgroundjob.service.BackgroundJobQueryService;
+import com.workflowplatform.core.backgroundjob.dto.BackgroundJobContracts.BackgroundJobDetailsResponse;
+import com.workflowplatform.core.backgroundjob.dto.BackgroundJobContracts.BackgroundJobPageResponse;
+import com.workflowplatform.core.backgroundjob.dto.BackgroundJobContracts.BackgroundJobReceiptResponse;
+import com.workflowplatform.core.backgroundjob.dto.BackgroundJobContracts.CreateBackgroundJobRequest;
+import com.workflowplatform.core.backgroundjob.dto.BackgroundJobContracts.ListBackgroundJobsRequest;
+import com.workflowplatform.core.backgroundjob.service.BackgroundJobService;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -29,28 +28,17 @@ public class BackgroundJobController {
 
   private static final UUID SYSTEM_ACTOR_ID = new UUID(0L, 0L);
 
-  private final BackgroundJobCommandService commandService;
-  private final BackgroundJobQueryService queryService;
-
-  // ============================================================
-  // CREATE
-  // ============================================================
+  private final BackgroundJobService service;
 
   @PostMapping
   public ResponseEntity<BackgroundJobReceiptResponse> create(
       @RequestBody CreateBackgroundJobRequest request) {
-
-    return ResponseEntity.status(HttpStatus.CREATED)
-        .body(commandService.create(request, SYSTEM_ACTOR_ID));
+    return ResponseEntity.status(HttpStatus.CREATED).body(service.create(request, SYSTEM_ACTOR_ID));
   }
-
-  // ============================================================
-  // GET / LIST
-  // ============================================================
 
   @GetMapping("/{id}")
   public ResponseEntity<BackgroundJobDetailsResponse> get(@PathVariable UUID id) {
-    return ResponseEntity.ok(queryService.getById(id));
+    return ResponseEntity.ok(service.getById(id));
   }
 
   @GetMapping
@@ -76,27 +64,18 @@ public class BackgroundJobController {
             createdBefore,
             sortBy,
             sortDir);
-
-    return ResponseEntity.ok(queryService.list(request));
+    return ResponseEntity.ok(service.list(request));
   }
-
-  // ============================================================
-  // CANCEL
-  // ============================================================
 
   @PostMapping("/{id}/cancel")
   public ResponseEntity<Void> cancel(@PathVariable UUID id) {
-    commandService.cancel(id, null, null);
+    service.cancel(id, null, null);
     return ResponseEntity.noContent().build();
   }
 
-  // ============================================================
-  // LOG CSV
-  // ============================================================
-
   @GetMapping("/{id}/log.csv")
   public ResponseEntity<StreamingResponseBody> log(@PathVariable UUID id) {
-    StreamingResponseBody body = outputStream -> queryService.writeLogCsv(id, outputStream);
+    StreamingResponseBody body = outputStream -> service.writeLogCsv(id, outputStream);
     return ResponseEntity.ok().contentType(MediaType.TEXT_PLAIN).body(body);
   }
 }

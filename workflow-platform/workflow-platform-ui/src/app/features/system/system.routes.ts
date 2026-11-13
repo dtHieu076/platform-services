@@ -1,4 +1,10 @@
 ﻿import { Routes } from '@angular/router';
+import { provideEffects } from '@ngrx/effects';
+import { provideState } from '@ngrx/store';
+import { SelfhealingConfigEffects } from '../selfhealing/config/store/selfhealing-config.effect';
+import { selfhealingConfigReducer } from '../selfhealing/config/store/selfhealing-config.reducer';
+import { selfhealingFeatureGuard } from '../selfhealing/guards/selfhealing-feature.guard';
+import { selfhealingRoleGuard } from '../selfhealing/guards/selfhealing-role.guard';
 
 export const routes: Routes = [
   {
@@ -39,12 +45,21 @@ export const routes: Routes = [
     loadComponent: () => import('./alerting-settings/alerting-settings').then((m) => m.AlertingSettings),
   },
   {
-    path: 'webhooks',
+    path: 'selfhealing',
+    canActivate: [selfhealingFeatureGuard, selfhealingRoleGuard],
     data: {
-      title: 'menu.system.webhooks',
+      title: 'menu.selfhealing.config',
       icon: 'settings',
+      selfhealingRole: 'system-admin',
     },
-    loadComponent: () => import('./webhook-list/webhook-list').then((m) => m.WebhookList),
+    providers: [provideState('selfhealingConfig', selfhealingConfigReducer), provideEffects(SelfhealingConfigEffects)],
+    loadComponent: () =>
+      import('../selfhealing/config/component/selfhealing-config.component').then((m) => m.SelfhealingConfigComponent),
+  },
+  {
+    path: 'webhooks',
+    redirectTo: '/outbound-webhooks',
+    pathMatch: 'full',
   },
   {
     path: 'environments',

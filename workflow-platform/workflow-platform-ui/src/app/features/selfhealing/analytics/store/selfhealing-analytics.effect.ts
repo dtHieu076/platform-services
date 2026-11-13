@@ -3,7 +3,7 @@ import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
 import { forkJoin, of } from 'rxjs';
 import { catchError, map, switchMap, withLatestFrom } from 'rxjs/operators';
-
+import { PerformanceInsightService } from '../../services/performance-insight.service';
 import { normalizeApiError } from '../../../../core/http/http-error.util';
 import { SelfhealingAnalyticsService } from '../../services/analytics.service';
 import { SelfhealingAnalyticsActions } from './selfhealing-analytics.action';
@@ -15,6 +15,7 @@ export class SelfhealingAnalyticsEffects {
   private readonly actions$ = inject(Actions);
   private readonly store = inject(Store<{ selfhealingAnalytics: SelfhealingAnalyticsState }>);
   private readonly api = inject(SelfhealingAnalyticsService);
+  private readonly perfApi = inject(PerformanceInsightService);
 
   private loadDashboard(state: SelfhealingAnalyticsState) {
     const { range, granularity } = state;
@@ -67,6 +68,18 @@ export class SelfhealingAnalyticsEffects {
       ),
       withLatestFrom(this.store.select(selectSelfhealingAnalyticsState)),
       switchMap(([, state]) => this.loadDashboard(state)),
+    ),
+  );
+
+  readonly loaEvaluation$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(SelfhealingAnalyticsActions.loadEvaluation),
+      switchMap(() =>
+        this.perfApi.getEvaluation().pipe(
+          map((report) => SelfhealingAnalyticsActions.loadEvaluationSuccess({ report })),
+          catchError((err) => of(SelfhealingAnalyticsActions.loadEvaluationFailure({ error: normalizeApiError(err) }))),
+        ),
+      ),
     ),
   );
 }

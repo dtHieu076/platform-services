@@ -1,0 +1,237 @@
+<div class="page-container">
+  <header class="page-hero">
+    <div class="page-hero__main">
+      <div class="page-hero__title-row">
+        <h1 class="page-hero__title">{{ 'selfhealing.performance.title' | translate }}</h1>
+        <button
+          type="button"
+          class="help-btn"
+          (click)="openHelp()"
+          [attr.aria-label]="'selfhealing.performance.help.button' | translate"
+          [title]="'selfhealing.performance.help.button' | translate">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M12 16v-4M12 8h.01"></path>
+          </svg>
+        </button>
+        @if ((health()?.activeAnomalies ?? 0) > 0) {
+          <span class="count-badge">{{ health()!.activeAnomalies }}</span>
+        }
+      </div>
+      <p class="page-hero__subtitle">{{ 'selfhealing.performance.subtitle' | translate }}</p>
+    </div>
+    <div class="page-hero__actions">
+      <button type="button" class="btn btn--secondary" [disabled]="status() === 'loading'" (click)="onRefresh()">
+        {{ 'common.actions.refresh' | translate }}
+      </button>
+    </div>
+  </header>
+
+  <!-- Health banner luôn hiển thị -->
+  <app-system-health-banner [health]="health()" />
+
+  <!-- Tabs -->
+  <nav class="detail-tabs" role="tablist">
+    <button
+      type="button"
+      role="tab"
+      class="detail-tab"
+      [class.detail-tab--active]="activeTab() === 'insights'"
+      (click)="setTab('insights')">
+      {{ 'selfhealing.performance.tabs.insights' | translate }}
+      @if ((health()?.activeAnomalies ?? 0) > 0) {
+        <span class="tab-count">{{ health()!.activeAnomalies }}</span>
+      }
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="detail-tab"
+      [class.detail-tab--active]="activeTab() === 'watchlist'"
+      (click)="setTab('watchlist')">
+      {{ 'selfhealing.performance.tabs.watchlist' | translate }}
+      <span class="tab-count">{{ health()?.totalElementsTracked ?? 0 }}</span>
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="detail-tab"
+      [class.detail-tab--active]="activeTab() === 'settings'"
+      (click)="setTab('settings')">
+      {{ 'selfhealing.performance.tabs.settings' | translate }}
+    </button>
+  </nav>
+
+  <!-- Toolbar lọc dùng chung cho tab insights -->
+  @if (activeTab() === 'insights') {
+    <div class="toolbar-card">
+      <div class="toolbar-grid">
+        <div class="toolbar-section">
+          <span class="section-label">{{ 'selfhealing.performance.filter.status' | translate }}</span>
+          <div class="chip-group">
+            @for (opt of statusOptions; track opt.labelKey) {
+              <button
+                type="button"
+                class="chip chip--sm"
+                [class.chip--active]="isStatusActive(opt.value)"
+                (click)="onStatusChange(opt.value)">
+                {{ opt.labelKey | translate }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="toolbar-section">
+          <span class="section-label">{{ 'selfhealing.performance.filter.diagnosis' | translate }}</span>
+          <div class="chip-group">
+            @for (opt of diagnosisOptions; track opt.labelKey) {
+              <button
+                type="button"
+                class="chip chip--sm"
+                [class.chip--active]="isDiagnosisActive(opt.value)"
+                (click)="onDiagnosisChange(opt.value)">
+                {{ opt.labelKey | translate }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="toolbar-section">
+          <span class="section-label">{{ 'selfhealing.performance.filter.timeRange' | translate }}</span>
+          <div class="chip-group">
+            @for (opt of timePresetOptions; track opt.value) {
+              <button
+                type="button"
+                class="chip chip--sm"
+                [class.chip--active]="isTimePresetActive(opt.value)"
+                (click)="onTimePresetChange(opt.value)">
+                {{ opt.labelKey | translate }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <label class="filter">
+          <span class="section-label">{{ 'selfhealing.performance.filter.elementId' | translate }}</span>
+          <div class="search-field">
+            <input
+              type="text"
+              class="filter__input mono"
+              [ngModel]="searchInput()"
+              (ngModelChange)="searchInput.set($event)"
+              (keyup.enter)="onSearchSubmit()"
+              [placeholder]="'selfhealing.performance.filter.elementPlaceholder' | translate" />
+            @if (searchInput()) {
+              <button type="button" class="search-clear" (click)="onClearSearch()" aria-label="Clear">×</button>
+            }
+          </div>
+        </label>
+      </div>
+    </div>
+  }
+
+  @if (status() === 'loading' && items().length === 0 && activeTab() === 'insights') {
+    <div class="state-card state-card--loading">
+      <div class="spinner"></div>
+      <p>{{ 'common.status.loading' | translate }}</p>
+    </div>
+  }
+
+  @if (status() === 'failed' && activeTab() === 'insights') {
+    <div class="state-card state-card--error">
+      <div class="state-card__body">
+        <strong>{{ 'selfhealing.performance.error.title' | translate }}</strong>
+        <p>{{ error()?.message || ('common.status.error' | translate) }}</p>
+      </div>
+      <button type="button" class="btn btn--secondary btn--sm" (click)="onRefresh()">
+        {{ 'common.actions.refresh' | translate }}
+      </button>
+    </div>
+  }
+
+  <!-- tab content -->
+  @if (activeTab() === 'insights') {
+    @if (status() === 'succeeded' && items().length === 0) {
+      <div class="state-card state-card--empty">
+        <div class="empty-illustration" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M5 13l4 4L19 7" />
+          </svg>
+        </div>
+        <h3>{{ 'selfhealing.performance.empty.allClearTitle' | translate }}</h3>
+        <p>
+          {{
+            'selfhealing.performance.empty.allClearMessage'
+              | translate
+                : {
+                    tracked: health()?.totalElementsTracked ?? 0,
+                    ready: health()?.totalElementsReady ?? 0,
+                    learning: health()?.totalElementsLearning ?? 0,
+                  }
+          }}
+        </p>
+        <button type="button" class="btn btn--secondary btn--sm" (click)="setTab('watchlist')">
+          {{ 'selfhealing.performance.empty.viewWatchlist' | translate }}
+        </button>
+      </div>
+    }
+
+    @if (items().length > 0) {
+      <div class="insight-grid">
+        @for (item of items(); track item.id) {
+          <app-performance-insight-card
+            [item]="item"
+            [feedbackSubmitting]="feedbackSubmitting()"
+            (feedbackSelected)="onCardFeedback(item.id, $event)" />
+        }
+      </div>
+    }
+  }
+
+  @if (activeTab() === 'watchlist') {
+    <app-watchlist-panel [elements]="watchlist()" />
+  }
+
+  @if (activeTab() === 'settings') {
+    <app-notification-config-panel
+      [config]="alertConfig()"
+      [saving]="alertConfigSaving()"
+      (save)="onSaveAlertConfig($event)" />
+  }
+
+  @if (pagination(); as p) {
+    @if (activeTab() === 'insights') {
+      <div class="pagination">
+        <div class="pagination__info">
+          {{ 'common.pagination.page' | translate }} {{ p.page }} / {{ p.totalPages }} · {{ p.totalItems }}
+          {{ 'selfhealing.performance.title' | translate }}
+        </div>
+        <div class="pagination__actions">
+          <button
+            type="button"
+            class="btn btn--secondary btn--sm"
+            [disabled]="(p.page ?? 1) <= 1"
+            (click)="onPageChange((p.page ?? 1) - 1)">
+            {{ 'common.pagination.previous' | translate }}
+          </button>
+          <button
+            type="button"
+            class="btn btn--secondary btn--sm"
+            [disabled]="(p.page ?? 1) >= (p.totalPages ?? 1)"
+            (click)="onPageChange((p.page ?? 1) + 1)">
+            {{ 'common.pagination.next' | translate }}
+          </button>
+        </div>
+      </div>
+    }
+  }
+
+  <app-performance-help-modal [open]="showHelpModal()" (close)="closeHelp()" />
+</div>

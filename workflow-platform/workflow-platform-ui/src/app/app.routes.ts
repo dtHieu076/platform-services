@@ -1,6 +1,10 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth/auth.guard';
 import { guestGuard } from './features/audit/auth/guest.guard';
+import { provideEffects } from '@ngrx/effects';
+import { provideState } from '@ngrx/store';
+import { TEAM_LIST_FEATURE_KEY, teamListReducer } from './features/user/team/store/team-list.reducer';
+import { TeamListEffects } from './features/user/team/store/team-list.effect';
 
 export const routes: Routes = [
   {
@@ -102,6 +106,13 @@ export const routes: Routes = [
     loadChildren: () => import('./features/user/user.routes').then((m) => m.routes),
   },
   {
+    path: 'teams',
+    canActivate: [authGuard],
+    data: { title: 'menu.user.teamList', icon: 'users' },
+    providers: [provideState(TEAM_LIST_FEATURE_KEY, teamListReducer), provideEffects(TeamListEffects)],
+    loadComponent: () => import('./features/user/team/component/team-list.component').then((m) => m.TeamListComponent),
+  },
+  {
     path: 'reports',
     canActivate: [authGuard],
     data: { title: 'menu.report.list', icon: 'reports' },
@@ -124,6 +135,12 @@ export const routes: Routes = [
     canActivate: [authGuard],
     data: { title: 'menu.inboundWebhook.list', icon: 'webhook' },
     loadChildren: () => import('./features/inbound-webhook/inbound-webhook.routes').then((m) => m.routes),
+  },
+  {
+    path: 'outbound-webhooks',
+    canActivate: [authGuard],
+    data: { title: 'menu.system.webhooks', icon: 'webhook' },
+    loadComponent: () => import('./features/system/webhook-list/webhook-list').then((m) => m.WebhookList),
   },
   {
     path: 'selfhealing',

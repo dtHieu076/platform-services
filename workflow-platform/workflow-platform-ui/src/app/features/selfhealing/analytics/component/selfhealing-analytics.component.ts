@@ -7,6 +7,7 @@ import { AutoFixRateChartComponent } from './auto-fix-rate-chart.component';
 import { LlmUsageChartComponent } from './llm-usage-chart.component';
 import { MttrChartComponent } from './mttr-chart.component';
 import { WrongActionsPanelComponent } from './wrong-actions-panel.component';
+import { EvaluationPanelComponent } from './evaluation-panel.component';
 import { SelfhealingAnalyticsActions } from '../store/selfhealing-analytics.action';
 import { selectSelfhealingAnalyticsState } from '../store/selfhealing-analytics.reducer';
 import type {
@@ -25,6 +26,7 @@ import type {
     AutoFixRateChartComponent,
     LlmUsageChartComponent,
     WrongActionsPanelComponent,
+    EvaluationPanelComponent,
   ],
   templateUrl: './selfhealing-analytics.component.html',
   styleUrl: './selfhealing-analytics.component.scss',
@@ -43,6 +45,8 @@ export class SelfhealingAnalyticsComponent implements OnInit, OnDestroy {
   protected readonly autoFixPoints = computed(() => this.state()?.autoFixPoints ?? []);
   protected readonly llmUsagePoints = computed(() => this.state()?.llmUsagePoints ?? []);
   protected readonly wrongActions = computed(() => this.state()?.wrongActions ?? []);
+  protected readonly evaluation = computed(() => this.state()?.evaluation ?? null);
+  protected readonly evaluationStatus = computed(() => this.state()?.evaluationStatus ?? 'idle');
 
   protected readonly customFrom = signal('');
   protected readonly customTo = signal('');
@@ -73,6 +77,13 @@ export class SelfhealingAnalyticsComponent implements OnInit, OnDestroy {
     this.store.dispatch(SelfhealingAnalyticsActions.reset());
   }
 
+  protected readonly activeTab = signal<'overview' | 'evaluation'>('overview');
+  protected setTab(tab: 'overview' | 'evaluation'): void {
+    this.activeTab.set(tab);
+    if (tab === 'evaluation' && !this.evaluation()) {
+      this.store.dispatch(SelfhealingAnalyticsActions.loadEvaluation());
+    }
+  }
   protected setPreset(preset: AnalyticsPreset): void {
     this.store.dispatch(SelfhealingAnalyticsActions.setPreset({ preset }));
   }

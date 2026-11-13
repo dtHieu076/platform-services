@@ -1,6 +1,19 @@
 import { ApplicationError } from '../../../../core/http/http-error.util';
 ﻿import { createActionGroup, emptyProps, props } from '@ngrx/store';
-import { ProcessDefinitionDetailResponse, ProcessDefinitionResponse, VersionDiffResponse, SuspendProcessDefinitionRequest, ArchiveProcessDefinitionRequest, ChangeOwnerRequest, MigrateProcessDefinitionRequest, UpdateMetadataRequest, UnarchiveProcessDefinitionRequest, ReferencedTopicResponse } from '../../models';
+import {
+  ProcessDefinitionDetailResponse,
+  ProcessDefinitionResponse,
+  VersionDiffResponse,
+  SuspendProcessDefinitionRequest,
+  ArchiveProcessDefinitionRequest,
+  ChangeOwnerRequest,
+  MigrateProcessDefinitionRequest,
+  UpdateMetadataRequest,
+  UnarchiveProcessDefinitionRequest,
+  ReferencedTopicResponse,
+  BpmnReview,
+  BpmnFinding,
+} from '../../models';
 import { BackgroundJobResponse } from '../../../background-job/public-api';
 
 export const ProcessDefinitionDetailActions = createActionGroup({
@@ -64,6 +77,25 @@ export const ProcessDefinitionDetailActions = createActionGroup({
     'Update Metadata': props<{ id: string; request: UpdateMetadataRequest }>(),
     'Update Metadata Success': props<{ response: ProcessDefinitionResponse }>(),
     'Update Metadata Failure': props<{ error: ApplicationError }>(),
+
+    // --- BPMN Design Review ---
+    'Load Review': props<{ id: string; versionNumber: number }>(),
+    'Load Review Success': props<{ versionNumber: number; review: BpmnReview | null }>(),
+    'Load Review Failure': props<{ error: ApplicationError }>(),
+
+    'Trigger Review': props<{ id: string; versionNumber: number }>(),
+    'Trigger Review Success': props<{ versionNumber: number; review: BpmnReview }>(),
+    'Trigger Review Failure': props<{ error: ApplicationError }>(),
+
+    'Accept Finding': props<{ findingId: string; versionNumber: number; note?: string }>(),
+    'Accept Finding Success': props<{ finding: BpmnFinding; versionNumber: number }>(),
+    'Accept Finding Failure': props<{ error: ApplicationError }>(),
+
+    'Dismiss Finding': props<{ findingId: string; versionNumber: number; note?: string }>(),
+    'Dismiss Finding Success': props<{ finding: BpmnFinding; versionNumber: number }>(),
+    'Dismiss Finding Failure': props<{ error: ApplicationError }>(),
+
+    'Reset Review': emptyProps(),
 
     // --- Dọn dẹp lỗi và reset state ---
     'Clear Action Error': emptyProps(),

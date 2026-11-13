@@ -1,0 +1,110 @@
+package com.workflowplatform.core.selfhealing.agents.incident.triage;
+
+import com.workflowplatform.core.selfhealing.agents.incident.context.FindingAnalyzer;
+import com.workflowplatform.core.selfhealing.agents.incident.prompt.AgentPromptBuilder;
+import com.workflowplatform.core.selfhealing.agents.incident.triage.catalog.CatalogMatchService;
+import com.workflowplatform.core.selfhealing.agents.incident.triage.catalog.CatalogMatchService.CatalogMatchResult;
+import com.workflowplatform.core.selfhealing.core.agentruntime.AgentSessionManager;
+import com.workflowplatform.core.selfhealing.core.llm.LlmProviderResolver;
+import com.workflowplatform.core.selfhealing.domain.agent.enums.*;
+import com.workflowplatform.core.selfhealing.domain.catalog.entity.ErrorCatalogEntryEntity;
+import com.workflowplatform.core.selfhealing.domain.catalog.enums.*;
+import com.workflowplatform.core.selfhealing.domain.incident.entity.FailureEntity;
+import com.workflowplatform.core.selfhealing.domain.incident.enums.*;
+import com.workflowplatform.core.selfhealing.domain.platform.enums.*;
+import com.workflowplatform.core.selfhealing.repository.FailureRepository;
+import com.workflowplatform.core.selfhealing.service.FailureLifecycleService;
+import com.workflowplatform.core.selfhealing.service.SelfHealingEnvironmentConfigService;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+/*
+Mục đích: nhìn vào failure vừa phát hiện và trả lời 2 câu hỏi:
+- Có sẵn kịch bản (playbook) cho lỗi này chưa?
+- Env này có bật AI không, và có LLM provider đang hoạt động không?
+*/
+
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class FailureTriageWorker {
+
+  private final FailureRepository failures;
+  private final CatalogMatchService catalog;
+  private final FailureLifecycleService lifecycle;
+  private final AgentSessionManager sessions;
+  private final AgentPromptBuilder prompts;
+  private final FindingAnalyzer analyzer;
+  private final SelfHealingEnvironmentConfigService envConfig;
+  private final LlmProviderResolver resolver;
+
+  @Value("${platform.selfhealing.triage.batch-size:50}")
+  private int batchSize;
+
+  @Scheduled(fixedDelayString = "${platform.selfhealing.triage.poll-interval-ms:30000}")
+  public void runOnce() {
+    List<FailureEntity> detected = failures.findDetectedOfEnabledEnvs(PageRequest.of(0, batchSize));
+    if (detected.isEmpty()) return;
+
+    int playbookMatched = 0, agent = 0, degraded = 0;
+    for (FailureEntity f : detected) {
+      try {
+        var cfg = envConfig.getOrCreate(f.getEnvironmentId());
+        Optional<CatalogMatchResult> match = catalog.match(f);
+        if (match.isPresent() && hasPlaybook(match.get())) {
+          playbookMatched++;
+          log.info(
+              "triage_playbook_match failureId={} code={} (agent path used until playbook runner"
+                  + " ships)",
+              f.getId(),
+              match.get().entry().getCode());
+        }
+
+        boolean aiAvailable =
+            cfg.isAiEnabled() && resolver.findActive(f.getEnvironmentId()).isPresent();
+        if (aiAvailable) {
+          var provider = resolver.findActive(f.getEnvironmentId()).orElseThrow();
+          sessions.create(
+              f,
+              "AGENT",
+              "AUTO",
+              AutonomyLevel.valueOf("L" + cfg.getAutonomyLevel()),
+              provider.getId(),
+              provider.getProvider(),
+              provider.getModel(),
+              prompts.buildBriefing(f));
+          agent++;
+        } else {
+          try {
+            analyzer.analyze(f, Set.of(EvidenceGroup.values()));
+          } catch (RuntimeException ex) {
+            log.debug("degraded_analyze_failed {}", ex.getMessage());
+          }
+          lifecycle.transition(
+              f.getId(), FailureStatus.ESCALATED, "degraded: no AI available", null);
+          degraded++;
+        }
+      } catch (RuntimeException ex) {
+        log.warn("triage_route_failed failureId={} error={}", f.getId(), ex.getMessage());
+      }
+    }
+    log.info(
+        "triage_router total={} playbookMatched={} agent={} degraded={}",
+        detected.size(),
+        playbookMatched,
+        agent,
+        degraded);
+  }
+
+  private static boolean hasPlaybook(CatalogMatchResult m) {
+    ErrorCatalogEntryEntity e = m.entry();
+    return e.getPlaybookJson() != null && !e.getPlaybookJson().isEmpty();
+  }
+}

@@ -1,21 +1,19 @@
-@use "../../../share/styles" as pd;
-
 .pd-migrate__checkbox {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    margin-top: 16px;
-    cursor: pointer;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-5);
+  margin-top: var(--space-6);
+  cursor: pointer;
 
-    input[type="checkbox"] {
-        margin-top: 4px;
-        flex-shrink: 0;
-        accent-color: #14284b;
-    }
+  input[type="checkbox"] {
+    margin-top: 4px;
+    flex-shrink: 0;
+    accent-color: var(--ink-strong);
+  }
 
-    span {
-        font-size: 13px;
-        color: #15243b;
-        line-height: 1.5;
-    }
+  span {
+    font-size: var(--text-base);
+    color: var(--ink);
+    line-height: 1.5;
+  }
 }

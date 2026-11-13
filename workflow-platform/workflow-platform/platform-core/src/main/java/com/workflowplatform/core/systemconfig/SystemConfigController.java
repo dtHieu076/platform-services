@@ -2,12 +2,12 @@ package com.workflowplatform.core.systemconfig;
 
 import com.workflowplatform.core.shared.security.ActorContextPort;
 import com.workflowplatform.core.shared.web.ApiResponse;
-import com.workflowplatform.core.systemconfig.dto.request.ExportSystemConfigRequest;
-import com.workflowplatform.core.systemconfig.dto.request.RestoreSystemConfigRequest;
-import com.workflowplatform.core.systemconfig.dto.request.UpdateSystemConfigRequest;
-import com.workflowplatform.core.systemconfig.dto.response.SystemConfigExportResponse;
-import com.workflowplatform.core.systemconfig.dto.response.SystemConfigRestoreResponse;
-import com.workflowplatform.core.systemconfig.dto.response.SystemConfigUpdateResponse;
+import com.workflowplatform.core.systemconfig.dto.SystemConfigContracts.ExportSystemConfigRequest;
+import com.workflowplatform.core.systemconfig.dto.SystemConfigContracts.RestoreSystemConfigRequest;
+import com.workflowplatform.core.systemconfig.dto.SystemConfigContracts.SystemConfigExportResponse;
+import com.workflowplatform.core.systemconfig.dto.SystemConfigContracts.SystemConfigRestoreResponse;
+import com.workflowplatform.core.systemconfig.dto.SystemConfigContracts.SystemConfigUpdateResponse;
+import com.workflowplatform.core.systemconfig.dto.SystemConfigContracts.UpdateSystemConfigRequest;
 import com.workflowplatform.core.systemconfig.service.EnvironmentResolver;
 import com.workflowplatform.core.systemconfig.service.SystemConfigService;
 import jakarta.validation.Valid;

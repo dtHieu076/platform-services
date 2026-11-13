@@ -1,59 +1,45 @@
-@use "../../styles" as pd;
-
 :host {
-    display: block;
+  display: block;
 }
 
 .pd-bpmn-viewer-panel {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  background: #ffffff;
+  background: var(--surface);
 
   &__header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--pd-space-md);
-    margin-bottom: var(--pd-space-sm);
+    gap: var(--space-5);
+    margin-bottom: var(--space-4);
   }
 
   &__title {
     min-width: 0;
     margin: 0;
-    color: var(--color-gray-800, #1f2937);
-    font-size: var(--pd-font-size-lg);
-    font-weight: var(--pd-font-weight-semibold);
+    color: var(--ink);
+    font-size: var(--text-md);
+    font-weight: var(--weight-medium);
   }
 
   &__fullscreen-button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: var(--pd-space-xs);
+    gap: var(--space-2);
     flex-shrink: 0;
-
     min-height: 34px;
-    padding:
-      6px
-      10px;
-
-    border: 1px solid var(--pd-border-color);
-    border-radius: var(--pd-radius-md);
-    background: #ffffff;
-    color: var(--color-gray-700, #374151);
-
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    color: var(--ink);
     font: inherit;
-    font-size: var(--pd-font-size-sm);
+    font-size: var(--text-sm);
     cursor: pointer;
-
-    transition:
-      border-color var(--pd-motion-fast)
-        var(--pd-easing-standard),
-      background var(--pd-motion-fast)
-        var(--pd-easing-standard),
-      color var(--pd-motion-fast)
-        var(--pd-easing-standard);
+    transition: all var(--duration-fast) var(--easing-standard);
 
     svg {
       width: 17px;
@@ -62,19 +48,14 @@
     }
 
     &:hover {
-      border-color:
-        var(--color-primary, #2563eb);
-      background:
-        var(--color-primary-light, #eef2ff);
-      color:
-        var(--color-primary, #2563eb);
+      border-color: var(--ink-strong);
+      background: var(--color-primary-soft);
+      color: var(--ink-strong);
     }
 
     &:focus-visible {
-      outline: none;
-      box-shadow:
-        0 0 0 3px
-        rgba(37, 99, 235, 0.16);
+      outline: 2px solid var(--accent-ink);
+      outline-offset: 3px;
     }
   }
 
@@ -82,30 +63,17 @@
     position: relative;
     min-width: 0;
     overflow: hidden;
-    background: var(--pd-canvas-bg);
-    border-radius: var(--pd-radius-lg);
+    background: var(--surface-soft);
+    border-radius: var(--radius-lg);
 
     &--bordered {
-      border: 1px solid var(--pd-border-color);
+      border: 1px solid var(--line);
     }
 
-    &[data-height="sm"] {
-      height: var(--pd-canvas-height-sm);
-    }
-
-    &[data-height="md"] {
-      height: var(--pd-canvas-height-md);
-    }
-
-    &[data-height="lg"] {
-      height: var(--pd-canvas-height-lg);
-    }
-
-    &[data-height="full"] {
-      flex: 1;
-      height: 100%;
-      min-height: 0;
-    }
+    &[data-height="sm"] { height: var(--pd-canvas-height-sm); }
+    &[data-height="md"] { height: var(--pd-canvas-height-md); }
+    &[data-height="lg"] { height: var(--pd-canvas-height-lg); }
+    &[data-height="full"] { flex: 1; height: 100%; min-height: 0; }
   }
 
   &__viewer {
@@ -118,9 +86,9 @@
   &:fullscreen {
     width: 100vw;
     height: 100vh;
-    padding: var(--pd-space-md);
+    padding: var(--space-5);
     box-sizing: border-box;
-    background: #ffffff;
+    background: var(--surface);
 
     .pd-bpmn-viewer-panel__header {
       flex: 0 0 auto;
@@ -131,29 +99,17 @@
       width: 100%;
       height: auto;
       min-height: 0;
-      border-radius: var(--pd-radius-md);
+      border-radius: var(--radius-md);
     }
   }
 }
 
 @media (max-width: 640px) {
-  .pd-bpmn-viewer-panel {
-    &__fullscreen-button {
-      padding: 7px;
+  .pd-bpmn-viewer-panel__fullscreen-button {
+    padding: 7px;
 
-      span {
-        display: none;
-      }
+    span {
+      display: none;
     }
   }
-}
-
-@keyframes pd-shimmer {
-    0% {
-        background-position: 200% 0;
-    }
-
-    100% {
-        background-position: -200% 0;
-    }
 }

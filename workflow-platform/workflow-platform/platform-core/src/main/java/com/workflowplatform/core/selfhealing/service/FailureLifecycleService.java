@@ -1,6 +1,6 @@
 package com.workflowplatform.core.selfhealing.service;
 
-import com.workflowplatform.core.selfhealing.domain.enums.FailureStatus;
+import com.workflowplatform.core.selfhealing.domain.incident.enums.FailureStatus;
 import java.util.UUID;
 
 public interface FailureLifecycleService {

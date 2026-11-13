@@ -8,37 +8,11 @@
   display: block;
   min-width: 0;
 
-  /* ── Nexura tokens ──────────────────────────────────────────────── */
-  --ink: #15243b;
-  --ink-strong: #14284b;
-  --ink-dark: #1b355d;
-  --muted: #637083;
-  --line: #dce2e9;
-  --line-soft: #e9edf2;
-  --surface: #ffffff;
-  --surface-soft: #f8fafc;
-  --surface-hover: #f3f5f8;
-  --accent: #f97316;
-  --accent-ink: #b6430e;
-  --danger: #b91c1c;
-  --danger-soft: #fee2e2;
-  --warning: #92400e;
-  --warning-soft: #fef3c7;
-  --success: #047857;
-  --success-soft: #d1fae5;
-
-  --font-sans: 'Be Vietnam Pro', sans-serif;
   --easing: cubic-bezier(0.16, 1, 0.3, 1);
 
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   color: var(--ink);
-}
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
 }
 
 /* ==========================================================================
@@ -302,14 +276,5 @@
 
   .pipeline-card__metric-value {
     font-size: 17px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    transition: none !important;
-    animation: none !important;
   }
 }

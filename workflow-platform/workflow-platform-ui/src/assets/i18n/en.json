@@ -143,7 +143,9 @@
       "processMap": "Process Map",
       "analytics": "Analytics",
       "config": "Configuration",
-      "approvals": "Pending approvals"
+      "approvals": "Pending approvals",
+      "performanceInsights": "Performance Insights",
+      "performanceInsightDetail": "Performance Insight"
     }
   },
   "dashboard": {
@@ -280,42 +282,228 @@
   },
   "sidebar": {
     "dashboard": "Dashboard",
-    "organizationSettings": "Workspace Settings",
+    "organizationSettings": "Workspace settings",
     "section": {
-      "setup": "Setup",
-      "modeling": "Modeling",
-      "runtime": "Runtime",
-      "analysis": "Analysis",
-      "system": "System",
-      "selfhealing": "Self-healing"
+      "design": "Process design",
+      "operations": "Operations",
+      "services": "Services & Integration",
+      "selfhealing": "Self-healing",
+      "governance": "Governance & Compliance",
+      "administration": "Administration"
     },
     "selfhealing": {
-      "failures": "Self-healing Failures",
-      "processMap": "Process Map",
+      "failures": "Self-healing failures",
+      "approvals": "Approvals",
+      "performanceInsights": "Performance Insights",
+      "processMap": "Process map",
       "catalog": "Error Catalog",
       "analytics": "Analytics",
-      "config": "Configuration",
-      "approvals": "Pending approvals"
+      "config": "Configuration"
     },
     "teams": "Teams",
     "users": "Users",
     "services": "Services",
-    "definitions": "Process Definitions",
+    "definitions": "Process definitions",
     "topics": "Topics",
-    "instances": "Process Instances",
+    "instances": "Running instances",
     "incidents": "Incidents",
     "jobs": "Jobs",
     "workers": "Workers",
     "reports": "Reports",
-    "auditLogs": "Audit Logs",
-    "systemSettings": "System Settings",
+    "auditLogs": "Audit logs",
+    "inboundWebhooks": "Inbound Webhooks",
+    "outboundWebhooks": "Outbound Webhooks",
+    "systemSettings": "Infrastructure settings",
     "environments": "Environments",
-    "authSettings": "Authentication",
+    "authSettings": "Authentication & SSO",
     "alertingSettings": "Alerting",
-    "webhooks": "Webhooks",
-    "systemLogs": "System Logs"
+    "systemLogs": "System logs",
+    "aria": {
+      "mainNav": "Main navigation",
+      "toggle": "Collapse or expand navigation"
+    }
   },
   "selfhealing": {
+    "performance": {
+      "help": {
+        "button": "What is this page?"
+      },
+      "tabs": {
+        "insights": "Alerts",
+        "watchlist": "Watching",
+        "settings": "Notification settings"
+      },
+      "health": {
+        "lastCheck": "Last check",
+        "neverRan": "Not run yet — waiting for first cycle",
+        "error": "The latest cycle failed",
+        "tracking": "Tracking {{count}} element(s)",
+        "ready": "{{count}} ready for alerting",
+        "learning": "{{count}} learning",
+        "noElements": "No active elements detected yet — more traffic is needed",
+        "anomalies": "{{count}} open anomaly(ies)",
+        "failed": "{{count}} element(s) failed during scan"
+      },
+      "watchlist": {
+        "learning": "Learning ({{hours}}h more needed)",
+        "empty": {
+          "title": "No elements are being watched yet",
+          "message": "As jobs run, elements will be recorded and tracked automatically."
+        },
+        "cols": {
+          "element": "Element",
+          "process": "Process",
+          "detail": "Status",
+          "action": ""
+        },
+        "lastAt": "Last bucket",
+        "status": {
+          "ok": "Stable",
+          "anomaly": "Anomalous",
+          "learning": "Learning ({{count}} more bucket(s) needed)",
+          "stale": "Stale"
+        }
+      },
+      "empty": {
+        "allClearTitle": "All clear",
+        "allClearMessage": "Monitoring {{tracked}} element(s) ({{ready}} ready to alert, {{learning}} still learning their patterns). No anomalies detected.",
+        "viewWatchlist": "See what's being watched",
+        "title": "No insights",
+        "message": "System is running stable during this window"
+      },
+      "onboarding": {
+        "title": "What are Performance Insights?",
+        "body": "This page does NOT list every run. It only alerts you when the system detects:",
+        "bullet1": "A process running SLOWER than usual",
+        "bullet2": "An unusual spike in FAILED jobs",
+        "bullet3": "A nearby change (deploy/config) correlated with the slowdown",
+        "noteTitle": "Important note",
+        "noteBody": "If you see a process running slow or failing but this page shows no alert, it may be because no deploy/config change occurred within the last hour for the system to correlate against. In that case, check the Failure Inbox — which detects direct incidents such as worker crashes and job failures.",
+        "noteLink": "Open Failure Inbox →",
+        "dismiss": "Got it"
+      },
+      "notification": {
+        "title": "Notify me on anomalies",
+        "subtitle": "Choose how you want to receive alerts when Performance Insights detects a new issue.",
+        "enable": "Enable webhook notifications",
+        "hint": "Alerts will be delivered to the webhooks configured in the Integrations tab.",
+        "disabledHint": "You will only see alerts when you open this page yourself. No automatic notifications."
+      },
+      "title": "Performance Insights",
+      "subtitle": "Detects element performance degradation via multi-signal analysis and correlates it with recent system changes",
+      "window": "window",
+      "signalsAnomalous": "signals anomalous",
+      "changesDetected": "changes detected",
+      "current": "current",
+      "correlationScore": "Correlation score",
+      "strongCorrelation": "Strong",
+      "currentStatus": "Status",
+      "topCorrelation": "Top correlation",
+      "viewDetail": "View detail",
+      "noSignalData": "No signal data available for this insight",
+      "noCorrelation": "No correlated system changes within ±60 minutes window",
+      "noSuggestion": "No actionable suggestion available",
+      "noNarrative": "No automated analysis available (LLM provider may not be configured)",
+      "feedbackPrompt": "Was this insight useful?",
+      "feedbackSubmitting": "Recording your feedback…",
+      "feedbackThankYou": "Thanks for your feedback",
+      "chip": {
+        "all": "All"
+      },
+      "stat": {
+        "total": "Total",
+        "note": "Counts computed from the current page"
+      },
+      "filter": {
+        "status": "Status",
+        "diagnosis": "Diagnosis",
+        "timeRange": "Time range",
+        "elementId": "Element ID",
+        "elementPlaceholder": "Search by element ID…"
+      },
+      "error": {
+        "title": "Failed to load insights"
+      },
+      "status": {
+        "new": "New",
+        "acknowledged": "Acknowledged",
+        "actioned": "Actioned",
+        "dismissed": "Dismissed",
+        "falseAlarm": "False alarm"
+      },
+      "diagnosis": {
+        "all": "All",
+        "resourceContention": "Resource contention",
+        "logicRegression": "Logic regression",
+        "configMismatch": "Config mismatch",
+        "capacityShortage": "Capacity shortage",
+        "trafficShift": "Traffic shift",
+        "unknown": "Unknown"
+      },
+      "signal": {
+        "latencyP95": "Latency p95",
+        "latencyP99": "Latency p99",
+        "throughput": "Throughput",
+        "retryRate": "Retry rate",
+        "activationLatency": "Activation latency",
+        "workerHeartbeatJitter": "Worker jitter"
+      },
+      "direction": {
+        "badWhenHigher": "higher is worse",
+        "badWhenLower": "lower is worse"
+      },
+      "timePreset": {
+        "h24": "24h",
+        "d7": "7 days",
+        "d30": "30 days",
+        "all": "All time"
+      },
+      "feedback": {
+        "useful": "Useful",
+        "acknowledged": "Acknowledged",
+        "falseAlarm": "False alarm",
+        "dismissed": "Dismiss"
+      },
+      "section": {
+        "signalBreakdown": "Signal breakdown",
+        "correlatedChanges": "Correlated changes",
+        "narrative": "Analysis",
+        "suggestedAction": "Suggested action",
+        "feedback": "Feedback",
+        "technicalDetails": "Technical details"
+      },
+      "detail": {
+        "back": "Back to insights",
+        "loadError": "Failed to load insight detail"
+      },
+      "tech": {
+        "dedupKey": "Dedup key",
+        "topologyContext": "Topology context",
+        "signalCount": "Signal count",
+        "correlationCount": "Correlation count",
+        "providerConfig": "LLM provider",
+        "environment": "Environment"
+      },
+      "evaluation": {
+        "tab": "A2 Evaluation",
+        "precision": "Precision",
+        "recall": "Recall",
+        "diagnosisAccuracy": "Diagnosis accuracy",
+        "silenceCorrectness": "Silence correctness",
+        "leadTime": "Lead time",
+        "falsePositiveRate": "False positive rate",
+        "baseline": "Baseline",
+        "singleMetric": "Single-metric",
+        "flatCorrelation": "Flat correlation",
+        "production": "Production",
+        "comparisonTitle": "Comparison with baselines",
+        "sampleCount": "Sample count",
+        "empty": {
+          "title": "No evaluation data",
+          "message": "Ground truth labels are required to measure A2 quality. Refer to the evaluation guide for details."
+        }
+      }
+    },
     "common": {
       "aiBadge": "AI",
       "aiTooltip": "AI-generated content — requires human review"
@@ -792,6 +980,9 @@
     "analytics": {
       "title": "Self-healing Analytics",
       "subtitle": "Measure automation efficiency and detect harmful actions",
+      "tabs": {
+        "overview": "Overview"
+      },
       "apply": "Apply",
       "granularity": "Granularity",
       "granularity_hour": "Hourly",
@@ -834,19 +1025,209 @@
   "processDefinition": {
     "list": {
       "title": "Business Processes (BPMN)",
-      "subtitle": "Processes deployed to Zeebe Engine"
+      "subtitle": "Processes deployed to the Zeebe Engine",
+      "deployButton": "Deploy new process",
+      "refreshButton": "Refresh",
+      "searchPlaceholder": "Search by name or BPMN Process ID...",
+      "filterAllStatus": "All statuses",
+      "columns": {
+        "name": "Process name",
+        "processId": "BPMN Process ID",
+        "version": "Version",
+        "team": "Owner team",
+        "runningInstances": "Running instances",
+        "openIncidents": "Open incidents",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "empty": {
+        "title": "No processes yet",
+        "message": "Get started by deploying a new BPMN file",
+        "action": "Deploy now"
+      },
+      "pagination": "Page {{page}} / {{total}} · {{count}} total"
     },
     "detail": {
-      "backToList": "Back to list"
+      "backToList": "Back to list",
+      "loading": "Loading process details...",
+      "actions": {
+        "suspend": "Suspend",
+        "activate": "Reactivate",
+        "editMetadata": "Edit metadata",
+        "changeOwner": "Change owner team",
+        "deployNewVersion": "Deploy new version",
+        "diff": "Compare versions",
+        "migrate": "Migrate instances",
+        "archive": "Archive",
+        "viewBpmn": "View BPMN"
+      },
+      "info": {
+        "title": "Process information",
+        "processId": "Process ID",
+        "bpmnProcessId": "BPMN Process ID",
+        "latestVersion": "Latest version",
+        "ownerTeam": "Owner team",
+        "createdAt": "Created at",
+        "updatedAt": "Updated at",
+        "archivedAt": "Archived at",
+        "archivedReason": "Archive reason",
+        "noTeam": "No team assigned"
+      },
+      "metadataPanel": {
+        "title": "Description & Tags",
+        "noDescription": "No description",
+        "noTags": "No tag"
+      },
+      "stats": {
+        "running": "Running",
+        "suspended": "Suspended",
+        "completed": "Completed",
+        "terminated": "Terminated",
+        "incident": "Incident"
+      },
+      "versions": {
+        "title": "Version history",
+        "count": "{{count}} versions",
+        "latest": "Latest",
+        "deployedBy": "Deployed by {{name}}",
+        "empty": "No versions yet"
+      },
+      "topics": {
+        "title": "Referenced topics",
+        "hint": "Job types this BPMN calls. Check listening services before suspending/archiving.",
+        "noServiceTask": "This BPMN has no Service Task",
+        "serviceCount": "{{count}} authorized service(s)",
+        "onlineCount": "{{count}} online",
+        "warningNoOnline": "No online service",
+        "errorNoPermission": "No permission granted"
+      }
     },
     "deploy": {
       "titleNew": "Deploy BPMN Process",
-      "titleNewVersion": "Deploy new version"
+      "titleNewVersion": "Deploy new version",
+      "subtitleNew": "Upload and deploy a new business process to the Zeebe Engine",
+      "subtitleNewVersion": "For process: {{name}} ({{processId}}) — currently v{{version}}",
+      "processing": "Processing...",
+      "processingDesc": "Analyzing and deploying the BPMN file",
+      "failed": "Deployment failed",
+      "failedDesc": "Please recheck BPMN structure or Zeebe connection",
+      "success": "Deployment succeeded!",
+      "viewDetail": "View details",
+      "previewTitle": "Process diagram preview",
+      "form": {
+        "name": "Process name",
+        "namePlaceholder": "e.g., Order approval workflow",
+        "ownerTeam": "Owner team",
+        "changeSummary": "Change summary",
+        "changeSummaryPlaceholder": "Describe changes in this version...",
+        "bpmnFile": "BPMN file",
+        "selectFile": "Select BPMN file",
+        "validateButton": "Check",
+        "deployButton": "Deploy",
+        "deployNewVersionButton": "Deploy new version",
+        "fileSizeHint": "Supports .bpmn or .xml files, maximum 10MB"
+      },
+      "validate": {
+        "title": "Structure check result",
+        "valid": "BPMN file is valid",
+        "invalid": "Errors detected in BPMN structure"
+      },
+      "checkStatus": {
+        "syntaxOnly": "Check syntax",
+        "fullCheck": "Full check",
+        "checking": "Checking...",
+        "canDeploy": "BPMN is valid and ready to deploy",
+        "cannotDeploy": "Errors must be fixed before deploy",
+        "deployRequiresCheck": "Run full check first with no remaining errors",
+        "deployErrorsTitle": "Blocking errors",
+        "warningsTitle": "Warnings",
+        "designWarningsTitle": "Design issues detected by rule engine",
+        "agentAnalyzing": "Agent is analyzing...",
+        "agentFindingsTitle": "Agent analysis"
+      },
+      "migrationPolicy": {
+        "title": "Policy for instances running the previous version",
+        "keepOld": "Let them finish on the old version (recommended)",
+        "migrate": "Migrate running instances to the new version (auto-map by matching names)"
+      },
+      "result": {
+        "processId": "Process ID",
+        "version": "Version",
+        "zeebeKey": "Zeebe Key"
+      },
+      "preflight": {
+        "incompatibleTitle": "AUTOMATIC MIGRATION INCOMPATIBLE",
+        "incompatibleDesc": "The new design is missing mapping links for the active running elements below. Please change the policy or configure manual mapping:",
+        "activeElementMissing": "Active element missing link:",
+        "compatibleTitle": "MIGRATION STRUCTURE COMPATIBLE",
+        "compatibleDesc": "The design structure is fully compatible. The system will automatically map and migrate instances upon deployment completion."
+      }
+    },
+    "modal": {
+      "editMetadata": {
+        "title": "Update description & tags",
+        "description": "Description",
+        "descriptionPlaceholder": "Describe what this process does...",
+        "tags": "Tags (comma-separated)",
+        "tagsPlaceholder": "e.g., order, payment, urgent"
+      },
+      "changeOwner": {
+        "title": "Change owner team",
+        "newTeam": "New team",
+        "selectTeam": "-- Select team --"
+      },
+      "diff": {
+        "title": "Compare versions",
+        "fromVersion": "From version",
+        "toVersion": "To version",
+        "compareButton": "Compare",
+        "calculating": "Computing diff...",
+        "added": "Added ({{count}})",
+        "removed": "Removed ({{count}})",
+        "modified": "Modified ({{count}})",
+        "noDiff": "No difference between the two versions"
+      },
+      "migrate": {
+        "title": "Migrate running instances",
+        "description": "Backend will auto-map elements by matching names. Incompatible instances stay on the old version.",
+        "targetVersion": "Target version",
+        "backgroundJob": "Background job created",
+        "startButton": "Start migration",
+        "processing": "Processing..."
+      },
+      "bpmnViewer": {
+        "title": "BPMN Diagram — v{{version}}",
+        "loading": "Loading BPMN XML..."
+      }
+    },
+    "confirm": {
+      "suspend": {
+        "title": "Suspend this process?",
+        "message": "New instances cannot be created for this process. Are you sure?",
+        "confirmLabel": "Suspend"
+      },
+      "suspendInstances": {
+        "title": "Suspend running instances too?",
+        "message": "Choose \"Confirm\" to also suspend running instances. Choose \"Cancel\" to only suspend the definition (instances keep running).",
+        "confirmLabel": "Suspend instances too",
+        "cancelLabel": "Suspend definition only"
+      },
+      "activate": {
+        "title": "Reactivate this process?",
+        "message": "New instances can be started again."
+      },
+      "archive": {
+        "title": "Archive this process?",
+        "messageNoRunning": "The process will be moved to archived state (soft delete). Historical data is preserved.",
+        "messageWithRunning": "This process still has {{count}} running instance(s). Force archive will hide them from the main list.",
+        "confirmLabel": "Archive",
+        "forceLabel": "Force archive"
+      }
     },
     "status": {
-      "active": "🟢 Active",
-      "suspended": "⚪ Suspended",
-      "archived": "📦 Archived"
+      "active": "Active",
+      "suspended": "Suspended",
+      "archived": "Archived"
     }
   },
   "service": {

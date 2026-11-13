@@ -1,4 +1,5 @@
 .\mvnw --% -pl platform-core -DskipTests spring-boot:run -Dspring-boot.run.profiles=dev
+.\mvnw --% -pl platform-core -Dmaven.test.skip=true spring-boot:run -Dspring-boot.run.profiles=dev
 
 **Build sdk và deloy lên Nexus:**
 mvn clean deploy -pl platform-sdk,platform-sdk-spring -am

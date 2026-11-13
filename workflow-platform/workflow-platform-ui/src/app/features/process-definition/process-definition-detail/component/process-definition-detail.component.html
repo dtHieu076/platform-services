@@ -403,7 +403,7 @@
           <div class="canvas-panel__body">
             <pd-bpmn-viewer-panel
               [xml]="currentXml()"
-  [loading]="isCanvasLoading()"
+              [loading]="isCanvasLoading()"
               height="md"
               [bordered]="false"
               emptyMessageKey="processDefinition.detail.versions.empty" />
@@ -434,6 +434,17 @@
               <span>{{ 'processDefinition.detail.topics.title' | translate }}</span>
               <span class="tabs__badge">{{ referencedTopics().length }}</span>
             </button>
+
+            <button
+              type="button"
+              role="tab"
+              class="tabs__item"
+              [class.tabs__item--active]="activeTab() === 'review'"
+              [attr.aria-selected]="activeTab() === 'review'"
+              (click)="onReviewTabClick()">
+              <span>{{ 'processDefinition.review.tabTitle' | translate }}</span>
+              <span class="tabs__badge">{{ currentReview()?.totalFindings ?? 0 }}</span>
+            </button>
           </nav>
 
           <!-- ===== VERSIONS TAB ===== -->
@@ -442,7 +453,7 @@
               @for (v of d.versions; track v.versionNumber) {
                 @let isSelected = (viewingVersion() || d.latestVersion) === v.versionNumber;
                 @let isLatest = v.versionNumber === d.latestVersion;
-
+                @let reviewBadge = reviewBadgeForVersion(v.versionNumber);
                 <div class="version-row" [class.version-row--selected]="isSelected">
                   <div class="version-row__info">
                     <div class="version-row__head">
@@ -452,6 +463,14 @@
                       @if (isLatest) {
                         <span class="version-tag">Latest</span>
                       }
+                      <span
+                        class="review-badge"
+                        [class.review-badge--warning]="reviewBadge.tone === 'warning'"
+                        [class.review-badge--success]="reviewBadge.tone === 'success'"
+                        [class.review-badge--muted]="reviewBadge.tone === 'muted'">
+                        <span class="review-badge__dot" aria-hidden="true"></span>
+                        <span>{{ reviewBadge.label }}</span>
+                      </span>
                     </div>
 
                     <div class="version-row__meta">
@@ -539,6 +558,72 @@
               }
             </div>
           }
+
+          @if (activeTab() === 'review') {
+            <div class="tabs__body">
+              @if (isReviewLoading() || isReviewRunning()) {
+                <div class="review-state">
+                  <div class="spinner"></div>
+                  <p class="review-state__title">Đang phân tích BPMN...</p>
+                  <p class="review-state__hint">Thường mất 10-15 giây.</p>
+                </div>
+              } @else if (reviewError()) {
+                <div class="review-state review-state--error">
+                  <p class="review-state__title">Không thể đánh giá</p>
+                  <p class="review-state__hint">{{ reviewError()!.message }}</p>
+                  <button type="button" class="btn btn--secondary btn--sm" (click)="onTriggerReview()">
+                    {{ 'processDefinition.review.action.trigger' | translate }}
+                  </button>
+                </div>
+              } @else if (!currentReview()) {
+                <div class="review-state">
+                  <p class="review-state__title">Chưa có đánh giá cho phiên bản này</p>
+                  <p class="review-state__hint">Đánh giá tự động sẽ chạy trong khoảng 40 giây sau khi deploy.</p>
+                  <button type="button" class="btn btn--primary btn--sm" (click)="onTriggerReview()">
+                    {{ 'processDefinition.review.action.trigger' | translate }}
+                  </button>
+                </div>
+              } @else if (currentReview()!.status === 'FAILED') {
+                <div class="review-state review-state--error">
+                  <p class="review-state__title">Đánh giá thất bại</p>
+                  <p class="review-state__hint">{{ currentReview()!.errorMessage || 'Vui lòng thử lại.' }}</p>
+                  <button type="button" class="btn btn--secondary btn--sm" (click)="onTriggerReview()">
+                    {{ 'processDefinition.review.action.rerun' | translate }}
+                  </button>
+                </div>
+              } @else if (currentReview()!.totalFindings === 0) {
+                <div class="review-state review-state--success">
+                  <p class="review-state__title">Thiết kế tốt</p>
+                  <p class="review-state__hint">{{ currentReview()!.summary }}</p>
+                  <button type="button" class="btn btn--secondary btn--sm" (click)="onTriggerReview()">
+                    {{ 'processDefinition.review.action.rerun' | translate }}
+                  </button>
+                </div>
+              } @else {
+                <div class="review-summary">
+                  <div class="review-summary__text">
+                    <span class="review-summary__label">Tóm tắt đánh giá</span>
+                    <p class="review-summary__body">{{ currentReview()!.summary }}</p>
+                  </div>
+                  <button type="button" class="btn btn--secondary btn--sm" (click)="onTriggerReview()">
+                    {{ 'processDefinition.review.action.rerun' | translate }}
+                  </button>
+                </div>
+
+                <div class="review-findings">
+                  @for (finding of currentFindings(); track finding.id) {
+                    <pd-finding-card
+                      [finding]="finding"
+                      [pending]="pendingFindingIds().has(finding.id)"
+                      (accept)="onAcceptFinding(finding)"
+                      (dismiss)="onDismissFinding(finding)"
+                      (viewDetail)="onViewFindingDetail(finding)"
+                      (viewOnDiagram)="onViewOnDiagram(finding)" />
+                  }
+                </div>
+              }
+            </div>
+          }
         </section>
       </main>
     </div>
@@ -611,6 +696,15 @@
     [xml]="getViewingXml()"
     [loading]="versionXmlStatus() === 'loading'"
     (close)="viewingVersion.set(null)" />
+}
+
+@if (selectedFindingForDetail(); as finding) {
+  <pd-finding-detail-modal
+    [finding]="finding"
+    [pending]="pendingFindingIds().has(finding.id)"
+    (accept)="onAcceptFinding(finding); selectedFindingForDetail.set(null)"
+    (dismiss)="onDismissFinding(finding); selectedFindingForDetail.set(null)"
+    (close)="onCloseFindingDetail()" />
 }
 
 @if (showJobProgressModal() && activeJobId(); as jid) {

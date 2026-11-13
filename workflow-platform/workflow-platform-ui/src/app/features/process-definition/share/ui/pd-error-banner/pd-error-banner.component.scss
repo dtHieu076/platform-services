@@ -1,33 +1,31 @@
-@use "../../styles" as pd;
-
 .pd-error-banner {
-    display: flex;
-    align-items: center;
-    gap: var(--pd-space-md);
-    padding: var(--pd-space-md) var(--pd-space-lg);
-    background: var(--pd-color-error-bg);
-    border: 1px solid var(--pd-color-error-border);
-    border-radius: var(--pd-radius-lg);
-    color: var(--pd-color-error-fg);
-    font-size: var(--pd-font-size-md);
-    margin-bottom: var(--pd-space-lg);
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-6);
+  background: var(--danger-soft);
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-lg);
+  color: var(--danger);
+  font-size: var(--text-base);
+  margin-bottom: var(--space-6);
 
-    &__icon {
-        width: 20px;
-        height: 20px;
-        flex-shrink: 0;
+  &__icon {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+  }
+
+  &__message {
+    flex: 1;
+    line-height: var(--leading-normal);
+  }
+
+  &__actions {
+    flex-shrink: 0;
+
+    &:empty {
+      display: none;
     }
-
-    &__message {
-        flex: 1;
-        line-height: 1.5;
-    }
-
-    &__actions {
-        flex-shrink: 0;
-
-        &:empty {
-            display: none;
-        }
-    }
+  }
 }

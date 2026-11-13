@@ -1,8 +1,19 @@
-@use '../shared/auth-forms' as auth;
-
 :host {
   display: block;
-  @include auth.form-styles;
+  --ink: #15243b;
+  --muted: #637083;
+  --line: #dce2e9;
+  --accent: #f97316;
+  --accent-ink: #b6430e;
+  --danger: #b91c1c;
+  --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
 }
 
 .invite-state {
@@ -12,27 +23,28 @@
   &__icon {
     width: 64px;
     height: 64px;
-    margin: 0 auto 24px;
+    margin: 0 auto var(--space-8);
     display: grid;
     place-items: center;
-    border-radius: 16px;
+    border-radius: var(--radius-xl);
+
     svg { width: 32px; height: 32px; }
   }
 
   h2 {
-    margin: 0 0 12px;
+    margin: 0 0 var(--space-5);
     font-family: var(--font-display);
     font-size: 26px;
     font-weight: 500;
-    line-height: 1.3;
+    line-height: var(--leading-snug);
     color: var(--ink);
   }
 
   p {
-    margin: 0 0 12px;
+    margin: 0 0 var(--space-5);
     color: var(--muted);
-    font-size: 13px;
-    line-height: 1.7;
+    font-size: var(--text-base);
+    line-height: var(--leading-relaxed);
   }
 
   &--success &__icon {
@@ -42,21 +54,24 @@
 
   &--failed &__icon {
     background: #fef2f2;
-    color: #dc2626;
+    color: var(--danger);
   }
 }
 
 .primary-btn {
-  margin-top: 20px;
+  margin-top: var(--space-7);
   padding: 12px 28px;
   border: 0;
-  border-radius: 7px;
-  background: #14284b;
-  color: #fff;
-  font: 600 12px/1.7 var(--font-sans);
+  border-radius: var(--radius-md);
+  background: var(--ink-strong);
+  color: #ffffff;
+  font: 600 var(--text-sm)/var(--leading-relaxed) var(--font-sans);
   cursor: pointer;
-  transition: background-color .18s ease;
+  transition: background-color var(--duration-normal) var(--easing-standard);
 
-  &:hover { background: #1b355d; }
-  &:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 4px; }
+  &:hover { background: var(--ink-dark); }
+  &:focus-visible {
+    outline: 2px solid var(--accent-ink);
+    outline-offset: 4px;
+  }
 }

@@ -1,6 +1,4 @@
 <div class="deploy-container">
-  <!-- Page Header -->
-  <pd-back-link to="/process-definitions" />
   <pd-page-header
     [title]="isNewVersionMode() ? 'processDefinition.deploy.titleNewVersion' : 'processDefinition.deploy.titleNew'"
     subtitle="processDefinition.deploy.subtitleNew" />
@@ -41,34 +39,93 @@
     </pd-state-card>
   }
 
-  <!-- Dry-run Validation alert boxes (US-009) -->
-  @if (validateStatus() === 'succeeded' && validateResult(); as validation) {
-    <div class="validate-card" [class.valid]="validation.valid" [class.invalid]="!validation.valid">
-      <div class="validate-header">
-        <span class="validate-title">
-          {{
-            (validation.valid ? 'processDefinition.deploy.validate.valid' : 'processDefinition.deploy.validate.invalid')
-              | translate
-          }}
+  @if (deployStatus() === 'succeeded' && deployWarnings().length > 0) {
+    <div class="review-banner">
+      <div class="review-banner__header">
+        <span class="review-banner__title">
+          Phát hiện {{ deployWarnings().length }} vấn đề thiết kế có thể gây lỗi khi chạy
         </span>
       </div>
 
+      <ul class="review-banner__list">
+        @for (w of deployWarnings().slice(0, 3); track w.ruleId + w.elementId) {
+          <li>
+            <strong>{{ w.title }}</strong>
+            @if (w.elementName) {
+              <span class="review-banner__element">{{ w.elementName }}</span>
+            }
+          </li>
+        }
+        @if (deployWarnings().length > 3) {
+          <li class="review-banner__more">+{{ deployWarnings().length - 3 }} vấn đề khác</li>
+        }
+      </ul>
+
+      <div class="review-banner__actions">
+        <a [routerLink]="['/process-definitions', deployResult()!.id]" class="btn btn--secondary btn--sm">
+          Xem chi tiết
+        </a>
+      </div>
+    </div>
+  }
+
+  <!-- Dry-run Validation alert boxes (US-009) -->
+  <!-- Comprehensive check result (cú pháp + assignments + anti-patterns + agent findings) -->
+  @if (validateStatus() === 'succeeded' && validateResult(); as validation) {
+    <div
+      class="validate-card"
+      [class.valid]="validation.canDeploy && validation.errors.length === 0"
+      [class.invalid]="!validation.canDeploy || validation.errors.length > 0">
+      <div class="validate-header">
+        <span class="validate-title" style="display: flex; align-items: center; gap: 8px">
+          @if (validation.canDeploy && validation.errors.length === 0) {
+            <!-- Icon Success (Check Circle) -->
+            <svg
+              style="width: 18px; height: 18px; color: var(--color-success)"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+              <polyline points="22 4 12 14.01 9 11.01"></polyline>
+            </svg>
+            BPMN hợp lệ — sẵn sàng deploy
+          } @else {
+            <!-- Icon Error (X Circle) -->
+            <svg
+              style="width: 18px; height: 18px; color: var(--color-error)"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="15" y1="9" x2="9" y2="15"></line>
+              <line x1="9" y1="9" x2="15" y2="15"></line>
+            </svg>
+            Có lỗi cần sửa trước khi deploy
+          }
+        </span>
+      </div>
+
+      <!-- Blocking errors -->
       @if (validation.errors.length > 0) {
         <ul class="error-list">
           @for (error of validation.errors; track $index) {
             <li>
-              <span class="error-message">
-                {{ error }}
-              </span>
+              <span class="error-message">{{ error }}</span>
             </li>
           }
         </ul>
       }
 
+      <!-- Structural warnings (from validator) -->
       @if (validation.warnings.length > 0) {
         <div class="validation-warning-section">
           <div class="validation-warning-title">Cảnh báo</div>
-
           <ul class="warning-list">
             @for (warning of validation.warnings; track $index) {
               <li>{{ warning }}</li>
@@ -76,8 +133,101 @@
           </ul>
         </div>
       }
+
+      <!-- Design warnings (rule-based, always shown) -->
+      @if (validation.designWarnings.length > 0) {
+        <div class="validation-warning-section">
+          <div class="validation-warning-title">Vấn đề thiết kế phát hiện bởi rule engine</div>
+          <ul class="warning-list">
+            @for (w of validation.designWarnings; track w.ruleId + w.elementId) {
+              <li>
+                <strong>{{ w.title }}</strong>
+                @if (w.elementName) {
+                  —
+                  <em>{{ w.elementName }}</em>
+                }
+              </li>
+            }
+          </ul>
+        </div>
+      }
     </div>
+
+    <!-- Agent findings (LLM analysis) — shown when reviewId exists -->
+    @if (validateResult()?.agentReviewId) {
+      <section class="agent-findings-panel">
+        <header class="agent-findings-panel__header">
+          <h3 class="agent-findings-panel__title">
+            <lottie-player
+              src="/agent.json"
+              background="transparent"
+              speed="1"
+              loop
+              autoplay
+              class="agent-findings-panel__icon"></lottie-player>
+            <span>Agent phân tích & Đề xuất</span>
+          </h3>
+          @if (agentFindingsStatus() === 'loading') {
+            <span class="lookup-status">Đang phân tích (có thể mất 10-15 giây)...</span>
+          }
+        </header>
+
+        <!-- Trạng thái đang chờ LLM xử lý -->
+        @if (agentFindingsStatus() === 'loading' || agentFindingsStatus() === 'idle') {
+          <div class="agent-findings-loading">
+            <lottie-player
+              src="/loading-background.json"
+              background="transparent"
+              speed="1"
+              loop
+              autoplay></lottie-player>
+          </div>
+        }
+        <!-- Trạng thái đã có kết quả -->
+        @else if (agentFindings().length > 0) {
+          @if (agentFindingsSummary()) {
+            <p class="agent-findings-panel__summary" style="margin-bottom: 16px; line-height: 1.6">
+              {{ agentFindingsSummary() }}
+            </p>
+          }
+
+          <!-- Hộp gọi hành động (Action Box) -->
+          <div
+            class="agent-action-box"
+            style="padding: 20px; background: var(--surface-soft); border-radius: 8px; border: 1px solid var(--line)">
+            <p style="margin-top: 0; margin-bottom: 16px; font-size: 14px; color: var(--ink)">
+              Agent đã tổng hợp các lỗi và tạo sẵn một bản vá hoàn chỉnh cho file của bạn.
+            </p>
+            <button
+              type="button"
+              class="btn btn-primary"
+              (click)="onGenerateFullPatch()"
+              style="display: flex; align-items: center; gap: 8px">
+              <svg
+                style="width: 16px; height: 16px"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round">
+                <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
+              </svg>
+              Xem File Đề Xuất & Tự Chỉnh Sửa
+            </button>
+          </div>
+        }
+        <!-- Trạng thái lỗi (nếu có) -->
+        @else if (agentFindingsStatus() === 'failed') {
+          <p style="padding: 16px; color: var(--color-error); font-size: 13px">
+            Không thể lấy kết quả phân tích từ Agent. Bạn vẫn có thể xem cảnh báo ở trên và tiếp tục deploy.
+          </p>
+        }
+      </section>
+    }
   }
+  <!-- KẾT THÚC KHỐI @if (validateStatus() === 'succeeded'... -->
+  <!-- DẤU NGOẶC NHỌN NÀY BỊ THIẾU TRONG CODE CỦA BẠN -->
 
   <!-- Preflight Check Warnings for di trú instances (US-004 Scenario 4) -->
   @if (migrationPolicy() === 'MIGRATE' && preflightStatus() === 'succeeded' && preflightResult(); as check) {
@@ -143,13 +293,34 @@
             [class.drag-over]="isDragOver()">
             <input type="file" (change)="onFileSelected($event)" class="file-input" id="file" accept=".bpmn,.xml" />
             <label for="file" class="file-label-box" *ngIf="!selectedFile">
-              <span class="upload-icon">☁️</span>
+              <span class="upload-icon">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round">
+                  <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"></path>
+                  <path d="M12 12v9"></path>
+                  <path d="m16 16-4-4-4 4"></path>
+                </svg>
+              </span>
               <span class="upload-text">{{ 'processDefinition.deploy.form.selectFile' | translate }}</span>
               <span class="upload-subtext">{{ 'processDefinition.deploy.form.fileSizeHint' | translate }}</span>
             </label>
             <div class="file-loaded-banner" *ngIf="selectedFile">
-              <span>
-                📄
+              <span class="file-info">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round">
+                  <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                </svg>
                 <strong>{{ selectedFile.name }}</strong>
                 ({{ selectedFile.size / 1024 | number: '1.0-1' }} KB)
               </span>
@@ -292,15 +463,50 @@
                         <option [value]="wh.id">
                           {{ wh.name }} · {{ wh.provider }}
                           @if (webhookMatchesMessage(wh, ev)) {
-                            ✅ (match)
+                            <span
+                              style="
+                                display: inline-flex;
+                                align-items: center;
+                                gap: 4px;
+                                color: #16a34a;
+                                font-weight: 500;
+                              ">
+                              <svg
+                                style="width: 12px; height: 12px"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round">
+                                <polyline points="20 6 9 17 4 12"></polyline>
+                              </svg>
+                              (match)
+                            </span>
                           }
                         </option>
                       }
                     </select>
 
                     @if (!webhookAssignmentValue(ev.elementId)) {
-                      <span class="assignment-required">
-                        ⚠️ Chưa gán webhook — message sẽ không bao giờ được trigger
+                      <span
+                        class="assignment-required"
+                        style="display: flex; align-items: center; gap: 4px; color: var(--color-warning)">
+                        <!-- Icon Warning (Alert Triangle) -->
+                        <svg
+                          style="width: 14px; height: 14px"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round">
+                          <path
+                            d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                          <line x1="12" y1="9" x2="12" y2="13"></line>
+                          <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                        </svg>
+                        Chưa gán webhook — message sẽ không bao giờ được trigger
                       </span>
                     }
                   </div>
@@ -358,10 +564,31 @@
       }
 
       <div class="form-actions">
-        <button type="button" (click)="onValidate()" [disabled]="!selectedFile" class="btn btn-secondary">
-          {{ 'processDefinition.deploy.form.validateButton' | translate }}
+        <button
+          type="button"
+          (click)="onValidate()"
+          [disabled]="!selectedFile || validateStatus() === 'loading'"
+          class="btn btn-secondary">
+          {{
+            validateStatus() === 'loading'
+              ? 'Đang kiểm tra...'
+              : hasCompleteRequest()
+                ? 'Kiểm tra toàn bộ'
+                : 'Kiểm tra cú pháp'
+          }}
         </button>
-        <button type="submit" [disabled]="isDeployDisabled()" class="btn btn-primary">
+
+        <button
+          type="submit"
+          [disabled]="isDeployDisabled()"
+          [title]="
+            hasUnresolvedTodos()
+              ? 'Vui lòng sửa hết các lỗi TODO trong file trước khi triển khai'
+              : !canDeploy()
+                ? 'Cần chạy kiểm tra toàn bộ và không còn lỗi'
+                : ''
+          "
+          class="btn btn-primary">
           {{
             (isNewVersionMode()
               ? 'processDefinition.deploy.form.deployNewVersionButton'
@@ -373,3 +600,124 @@
     </form>
   </div>
 </div>
+
+<!-- Modal Full Patch Editor -->
+@if (showFullPatchModal() && fullPatchData(); as patch) {
+  <div class="pd-modal">
+    <div class="pd-modal__backdrop" (click)="showFullPatchModal.set(false)"></div>
+
+    <div class="pd-modal__dialog">
+      <header class="pd-modal__header">
+        <h2>Bản vá BPMN hoàn chỉnh</h2>
+        <button class="btn-close" (click)="showFullPatchModal.set(false)">×</button>
+      </header>
+
+      <div class="pd-modal__body">
+        <!-- Sidebar: Danh sách lỗi -->
+        <div class="pd-modal__sidebar">
+          <!-- Đã vá -->
+          @if (totalAppliedCount() > 0) {
+            <h4 class="text-success">Đã vá ({{ totalAppliedCount() }})</h4>
+            <ul>
+              @for (f of appliedFixesList(); track f.findingId) {
+                <li>{{ f.title }}</li>
+              }
+              @for (f of pendingFixes(); track f.findingId) {
+                @if (isPatchApplied(f)) {
+                  <li>{{ f.title }}</li>
+                }
+              }
+            </ul>
+          }
+
+          <!-- Cần xử lý -->
+          @if (unresolvedPendingFixes().length > 0) {
+            <h4 class="text-warning">Cần xử lý ({{ unresolvedPendingFixes().length }})</h4>
+            <p style="font-size: 12px; color: #6b7280; margin-top: 0">
+              Nhấn vào tên lỗi để nhảy đến dòng TODO trong code. Nhấn "Áp dụng gợi ý" để vá tự động.
+            </p>
+            <ul style="list-style: none; padding-left: 0">
+              @for (fix of unresolvedPendingFixes(); track fix.findingId) {
+                <li
+                  class="manual-fix-item"
+                  style="
+                    display: flex;
+                    flex-direction: column;
+                    gap: 8px;
+                    margin-bottom: 12px;
+                    border-bottom: 1px dashed #e5e7eb;
+                    padding-bottom: 12px;
+                  ">
+                  <span
+                    (click)="scrollToTodo(fix)"
+                    style="cursor: pointer; font-weight: 500"
+                    title="Nhấn để tìm dòng TODO[FINDING:{{ fix.findingId }}] trong code">
+                    {{ fix.title }}
+                  </span>
+
+                  @if (fix.canAutoPatch) {
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-warning"
+                      (click)="applyQuickFix(fix)"
+                      style="align-self: flex-start; font-size: 11px; padding: 4px 8px">
+                      Áp dụng gợi ý
+                    </button>
+                  } @else {
+                    <span style="font-size: 11px; color: #b45309; font-style: italic">
+                      Cần sửa thủ công — rule này không tự động vá được
+                    </span>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </div>
+
+        <!-- Editor: Code XML -->
+        <div class="pd-modal__editor-area">
+          <!-- Lớp nền: Hiển thị code có màu -->
+          <div class="code-editor-backdrop" [innerHTML]="highlightedXml()"></div>
+
+          <!-- Lớp trên: Textarea trong suốt để user gõ -->
+          <textarea
+            #codeEditor
+            class="code-editor-textarea"
+            [value]="editableXml()"
+            (input)="onXmlEdit($event)"
+            (scroll)="syncScroll()"
+            spellcheck="false"></textarea>
+        </div>
+      </div>
+
+      <footer class="pd-modal__footer">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          (click)="onDownloadPatch()"
+          style="display: flex; align-items: center; gap: 8px">
+          <svg
+            style="width: 16px; height: 16px"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          Tải xuống file (.bpmn)
+        </button>
+
+        <div style="display: flex; gap: 8px">
+          <button type="button" class="btn btn-secondary" (click)="showFullPatchModal.set(false)">Hủy</button>
+          <button type="button" class="btn btn-primary" (click)="onApplyFullPatch()">
+            Áp dụng thay thế file hiện tại
+          </button>
+        </div>
+      </footer>
+    </div>
+  </div>
+}

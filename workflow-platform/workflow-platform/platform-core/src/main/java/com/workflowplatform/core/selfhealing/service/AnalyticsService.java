@@ -1,11 +1,11 @@
 package com.workflowplatform.core.selfhealing.service;
 
-import com.workflowplatform.core.selfhealing.domain.entity.FailureEntity;
-import com.workflowplatform.core.selfhealing.domain.enums.FailureStatus;
-import com.workflowplatform.core.selfhealing.domain.enums.LlmCallOutcome;
-import com.workflowplatform.core.selfhealing.dto.response.AnalyticsOverviewResponse;
-import com.workflowplatform.core.selfhealing.dto.response.LlmUsagePointResponse;
-import com.workflowplatform.core.selfhealing.dto.response.MttrPointResponse;
+import com.workflowplatform.core.selfhealing.api.dto.AnalyticsContracts.AnalyticsOverviewResponse;
+import com.workflowplatform.core.selfhealing.api.dto.AnalyticsContracts.LlmUsagePointResponse;
+import com.workflowplatform.core.selfhealing.api.dto.AnalyticsContracts.MttrPointResponse;
+import com.workflowplatform.core.selfhealing.domain.incident.entity.FailureEntity;
+import com.workflowplatform.core.selfhealing.domain.incident.enums.FailureStatus;
+import com.workflowplatform.core.selfhealing.domain.platform.enums.LlmCallOutcome;
 import com.workflowplatform.core.selfhealing.repository.FailureRepository;
 import com.workflowplatform.core.selfhealing.repository.LlmCallLogRepository;
 import com.workflowplatform.core.shared.port.ClockPort;

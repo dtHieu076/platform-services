@@ -1,15 +1,15 @@
 package com.workflowplatform.core.selfhealing.service.impl;
 
-import com.workflowplatform.core.selfhealing.domain.entity.ErrorCatalogEntryEntity;
-import com.workflowplatform.core.selfhealing.domain.enums.CatalogSuggestionStatus;
-import com.workflowplatform.core.selfhealing.domain.enums.FailureSeverity;
-import com.workflowplatform.core.selfhealing.dto.mapper.ErrorCatalogEntryMapper;
-import com.workflowplatform.core.selfhealing.dto.request.ApproveCatalogSuggestionRequest;
-import com.workflowplatform.core.selfhealing.dto.request.CreateErrorCatalogEntryRequest;
-import com.workflowplatform.core.selfhealing.dto.request.ListCatalogRequest;
-import com.workflowplatform.core.selfhealing.dto.request.UpdateErrorCatalogEntryRequest;
-import com.workflowplatform.core.selfhealing.dto.response.CatalogSuggestionResponse;
-import com.workflowplatform.core.selfhealing.dto.response.ErrorCatalogEntryResponse;
+import com.workflowplatform.core.selfhealing.api.dto.CatalogContracts.ApproveCatalogSuggestionRequest;
+import com.workflowplatform.core.selfhealing.api.dto.CatalogContracts.CatalogSuggestionResponse;
+import com.workflowplatform.core.selfhealing.api.dto.CatalogContracts.CreateErrorCatalogEntryRequest;
+import com.workflowplatform.core.selfhealing.api.dto.CatalogContracts.ErrorCatalogEntryResponse;
+import com.workflowplatform.core.selfhealing.api.dto.CatalogContracts.ListCatalogRequest;
+import com.workflowplatform.core.selfhealing.api.dto.CatalogContracts.UpdateErrorCatalogEntryRequest;
+import com.workflowplatform.core.selfhealing.api.dto.mapper.ErrorCatalogEntryMapper;
+import com.workflowplatform.core.selfhealing.domain.catalog.entity.ErrorCatalogEntryEntity;
+import com.workflowplatform.core.selfhealing.domain.catalog.enums.CatalogSuggestionStatus;
+import com.workflowplatform.core.selfhealing.domain.incident.enums.FailureSeverity;
 import com.workflowplatform.core.selfhealing.repository.ErrorCatalogEntryRepository;
 import com.workflowplatform.core.selfhealing.repository.specification.ErrorCatalogEntrySpecification;
 import com.workflowplatform.core.selfhealing.service.ErrorCatalogService;
@@ -145,10 +145,9 @@ public class ErrorCatalogServiceImpl implements ErrorCatalogService {
   private ErrorCatalogEntryEntity loadOrThrow(UUID environmentId, UUID entryId) {
     return repo.findById(entryId)
         .filter(e -> Objects.equals(e.getEnvironmentId(), environmentId))
-        .orElseThrow(
-            () ->
-                BusinessException.of(
-                    ErrorCode.VALIDATION_ERROR, "Catalog entry not found: " + entryId));
+        .orElseThrow(() ->
+            BusinessException.of(
+                ErrorCode.VALIDATION_ERROR, "Catalog entry not found: " + entryId));
   }
 
   private static FailureSeverity parseSeverity(String raw) {

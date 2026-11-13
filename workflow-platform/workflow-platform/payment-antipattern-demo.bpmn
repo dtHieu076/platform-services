@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:zeebe="http://camunda.org/schema/zeebe/1.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:modeler="http://camunda.org/schema/modeler/1.0"
+    id="Definitions_InvoiceApprovalV2"
+    targetNamespace="http://bpmn.io/schema/bpmn"
+    modeler:executionPlatform="Camunda Cloud"
+    modeler:executionPlatformVersion="8.0.0">
+
+    <bpmn:process id="invoice-approval-v2" name="Invoice Approval V2" isExecutable="true">
+
+        <bpmn:startEvent id="Start_V2" name="Invoice Received">
+            <bpmn:outgoing>F_S</bpmn:outgoing>
+        </bpmn:startEvent>
+        <bpmn:sequenceFlow id="F_S" sourceRef="Start_V2" targetRef="Task_ValidateV2" />
+
+        <bpmn:serviceTask id="Task_ValidateV2" name="Validate Invoice">
+            <bpmn:extensionElements>
+                <!-- ANTI-PATTERN #1: thiếu retries="..." -->
+                <zeebe:taskDefinition type="invoice-validate-v2" />
+            </bpmn:extensionElements>
+            <bpmn:incoming>F_S</bpmn:incoming>
+            <bpmn:outgoing>F_V</bpmn:outgoing>
+        </bpmn:serviceTask>
+
+        <!-- ANTI-PATTERN #3: boundary timer thiếu attribute cancelActivity -->
+        <bpmn:boundaryEvent id="Boundary_TimerV2" name="Timeout" attachedToRef="Task_ValidateV2">
+            <bpmn:outgoing>F_T</bpmn:outgoing>
+            <bpmn:timerEventDefinition>
+                <bpmn:timeDuration>PT5M</bpmn:timeDuration>
+            </bpmn:timerEventDefinition>
+        </bpmn:boundaryEvent>
+        <bpmn:sequenceFlow id="F_T" sourceRef="Boundary_TimerV2" targetRef="End_Timeout" />
+
+        <bpmn:endEvent id="End_Timeout" name="Timeout Escalated">
+            <bpmn:incoming>F_T</bpmn:incoming>
+        </bpmn:endEvent>
+
+        <bpmn:sequenceFlow id="F_V" sourceRef="Task_ValidateV2" targetRef="GW_AmountV2" />
+
+        <!-- ANTI-PATTERN #2: exclusive gateway thiếu default="..." -->
+        <bpmn:exclusiveGateway id="GW_AmountV2" name="Amount Check">
+            <bpmn:incoming>F_V</bpmn:incoming>
+            <bpmn:outgoing>F_H</bpmn:outgoing>
+            <bpmn:outgoing>F_L</bpmn:outgoing>
+        </bpmn:exclusiveGateway>
+
+        <bpmn:sequenceFlow id="F_H" name="high" sourceRef="GW_AmountV2" targetRef="Task_ApproveV2">
+            <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= amount &gt; 1000</bpmn:conditionExpression>
+        </bpmn:sequenceFlow>
+        <bpmn:sequenceFlow id="F_L" name="low" sourceRef="GW_AmountV2" targetRef="End_Ok">
+            <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= amount &lt;= 1000</bpmn:conditionExpression>
+        </bpmn:sequenceFlow>
+
+        <bpmn:serviceTask id="Task_ApproveV2" name="Approve Invoice">
+            <bpmn:extensionElements>
+                <zeebe:taskDefinition type="invoice-approve-v2" retries="3" />
+            </bpmn:extensionElements>
+            <bpmn:incoming>F_H</bpmn:incoming>
+            <bpmn:outgoing>F_A</bpmn:outgoing>
+        </bpmn:serviceTask>
+        <bpmn:sequenceFlow id="F_A" sourceRef="Task_ApproveV2" targetRef="End_Ok" />
+
+        <bpmn:endEvent id="End_Ok" name="Done">
+            <bpmn:incoming>F_A</bpmn:incoming>
+            <bpmn:incoming>F_L</bpmn:incoming>
+        </bpmn:endEvent>
+
+    </bpmn:process>
+</bpmn:definitions>

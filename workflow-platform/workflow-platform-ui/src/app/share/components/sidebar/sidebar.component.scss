@@ -21,9 +21,6 @@
   --sidebar-accent: #f97316;
   --transition-speed: 200ms;
 }
-*, *::before, *::after { box-sizing: border-box; }
-button, a { -webkit-tap-highlight-color: transparent; }
-button { font-family: inherit; }
 .app-sidebar {
   display: flex;
   flex-direction: column;
@@ -280,5 +277,21 @@ button { font-family: inherit; }
   *, *::before, *::after {
     transition: none !important;
     animation: none !important;
+  }
+}
+.app-sidebar.collapsed .nav-item > .nav-link.active,
+.app-sidebar.collapsed .nav-item.has-active-child > .nav-link {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    left: 4px;
+    top: 50%;
+    width: 3px;
+    height: 18px;
+    background: var(--accent, #f97316);
+    border-radius: 2px;
+    transform: translateY(-50%);
   }
 }

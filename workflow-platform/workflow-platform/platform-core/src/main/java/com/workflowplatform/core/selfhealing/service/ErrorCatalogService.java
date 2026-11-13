@@ -1,11 +1,11 @@
 package com.workflowplatform.core.selfhealing.service;
 
-import com.workflowplatform.core.selfhealing.dto.request.ApproveCatalogSuggestionRequest;
-import com.workflowplatform.core.selfhealing.dto.request.CreateErrorCatalogEntryRequest;
-import com.workflowplatform.core.selfhealing.dto.request.ListCatalogRequest;
-import com.workflowplatform.core.selfhealing.dto.request.UpdateErrorCatalogEntryRequest;
-import com.workflowplatform.core.selfhealing.dto.response.CatalogSuggestionResponse;
-import com.workflowplatform.core.selfhealing.dto.response.ErrorCatalogEntryResponse;
+import com.workflowplatform.core.selfhealing.api.dto.CatalogContracts.ApproveCatalogSuggestionRequest;
+import com.workflowplatform.core.selfhealing.api.dto.CatalogContracts.CatalogSuggestionResponse;
+import com.workflowplatform.core.selfhealing.api.dto.CatalogContracts.CreateErrorCatalogEntryRequest;
+import com.workflowplatform.core.selfhealing.api.dto.CatalogContracts.ErrorCatalogEntryResponse;
+import com.workflowplatform.core.selfhealing.api.dto.CatalogContracts.ListCatalogRequest;
+import com.workflowplatform.core.selfhealing.api.dto.CatalogContracts.UpdateErrorCatalogEntryRequest;
 import java.util.List;
 import java.util.UUID;
 

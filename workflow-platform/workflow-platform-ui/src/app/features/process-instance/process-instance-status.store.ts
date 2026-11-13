@@ -48,6 +48,8 @@ export class ProcessInstanceStatusStore {
 
   /** Guard chống fetch trùng cho cùng 1 instance. */
   private readonly fetching = new Set<string>();
+  private readonly pendingInsertIds = new Set<string>();
+  private flushTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     this.realtime.subscribe(TOPIC_INSTANCE_STATUS);
@@ -58,11 +60,24 @@ export class ProcessInstanceStatusStore {
 
       this.lastEventState.set(p);
 
+      const existing = this.byId().get(p.instanceId);
+      const newStatus = p.status;
+      const newIncident = typeof p.openIncidentCount === 'number' ? p.openIncidentCount : undefined;
+      const newEndTime = p.endTime !== undefined ? p.endTime : undefined;
+      if (
+        existing &&
+        existing.status === newStatus &&
+        existing.openIncidentCount === newIncident &&
+        existing.endTime === newEndTime
+      ) {
+        return;
+      }
+
       const next = new Map(this.byId());
       next.set(p.instanceId, {
-        status: p.status,
-        openIncidentCount: typeof p.openIncidentCount === 'number' ? p.openIncidentCount : undefined,
-        endTime: p.endTime !== undefined ? p.endTime : undefined,
+        status: newStatus,
+        openIncidentCount: newIncident,
+        endTime: newEndTime,
       });
       this.byId.set(next);
     });
@@ -75,10 +90,35 @@ export class ProcessInstanceStatusStore {
   ensureInserted(instanceId: string): void {
     if (!instanceId) return;
     if (this.fetching.has(instanceId)) return;
+    if (this.pendingInsertIds.has(instanceId)) return;
+    if (this.insertsState().some((i) => i.id === instanceId)) return;
+
+    this.pendingInsertIds.add(instanceId);
+
+    if (!this.flushTimer) {
+      this.flushTimer = setTimeout(() => {
+        this.flushTimer = null;
+        this.flushPendingInserts();
+      }, 300);
+    }
+  }
+
+  private flushPendingInserts(): void {
+    const ids = Array.from(this.pendingInsertIds);
+    this.pendingInsertIds.clear();
+
+    const chunkSize = 5;
+    for (let i = 0; i < ids.length; i += chunkSize) {
+      const chunk = ids.slice(i, i + chunkSize);
+      setTimeout(() => chunk.forEach((id) => this.fetchAndInsert(id)), (i / chunkSize) * 60);
+    }
+  }
+
+  private fetchAndInsert(instanceId: string): void {
+    if (this.fetching.has(instanceId)) return;
     if (this.insertsState().some((i) => i.id === instanceId)) return;
 
     this.fetching.add(instanceId);
-
     this.api.processInstanceGetById(this.env.current(), instanceId, false, false).subscribe({
       next: (res) => {
         const d = res?.data;
@@ -108,6 +148,7 @@ export class ProcessInstanceStatusStore {
           if (list.some((i) => i.id === row.id)) return list;
           return [row, ...list];
         });
+        this.fetching.delete(instanceId);
       },
       error: () => {
         this.fetching.delete(instanceId);
@@ -119,6 +160,11 @@ export class ProcessInstanceStatusStore {
   clearInserts(): void {
     this.insertsState.set([]);
     this.fetching.clear();
+    this.pendingInsertIds.clear();
+    if (this.flushTimer) {
+      clearTimeout(this.flushTimer);
+      this.flushTimer = null;
+    }
   }
 
   patchOf(instanceId: string): InstanceStatusPatch | null {

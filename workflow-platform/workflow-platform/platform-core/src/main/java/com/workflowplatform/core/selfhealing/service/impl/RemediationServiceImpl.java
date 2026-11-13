@@ -1,12 +1,12 @@
 package com.workflowplatform.core.selfhealing.service.impl;
 
-import com.workflowplatform.core.selfhealing.domain.entity.FailureEntity;
-import com.workflowplatform.core.selfhealing.domain.entity.RemediationRunEntity;
-import com.workflowplatform.core.selfhealing.domain.enums.RemediationActionType;
-import com.workflowplatform.core.selfhealing.dto.mapper.RemediationRunMapper;
-import com.workflowplatform.core.selfhealing.dto.request.ExecuteRemediationRequest;
-import com.workflowplatform.core.selfhealing.dto.response.RemediationRunResponse;
-import com.workflowplatform.core.selfhealing.pipeline.remediation.RemediationOrchestrator;
+import com.workflowplatform.core.selfhealing.agents.incident.action.RemediationOrchestrator;
+import com.workflowplatform.core.selfhealing.api.dto.RemediationContracts.ExecuteRemediationRequest;
+import com.workflowplatform.core.selfhealing.api.dto.RemediationContracts.RemediationRunResponse;
+import com.workflowplatform.core.selfhealing.api.dto.mapper.RemediationRunMapper;
+import com.workflowplatform.core.selfhealing.domain.incident.entity.FailureEntity;
+import com.workflowplatform.core.selfhealing.domain.incident.entity.RemediationRunEntity;
+import com.workflowplatform.core.selfhealing.domain.incident.enums.RemediationActionType;
 import com.workflowplatform.core.selfhealing.repository.FailureRepository;
 import com.workflowplatform.core.selfhealing.repository.RemediationRunRepository;
 import com.workflowplatform.core.selfhealing.service.RemediationService;

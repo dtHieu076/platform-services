@@ -1,8 +1,8 @@
 package com.workflowplatform.core.selfhealing.service.impl;
 
-import com.workflowplatform.core.selfhealing.domain.entity.FailureEntity;
-import com.workflowplatform.core.selfhealing.domain.entity.FailureTransitionEntity;
-import com.workflowplatform.core.selfhealing.domain.enums.FailureStatus;
+import com.workflowplatform.core.selfhealing.domain.incident.entity.FailureEntity;
+import com.workflowplatform.core.selfhealing.domain.incident.entity.FailureTransitionEntity;
+import com.workflowplatform.core.selfhealing.domain.incident.enums.FailureStatus;
 import com.workflowplatform.core.selfhealing.repository.FailureRepository;
 import com.workflowplatform.core.selfhealing.repository.FailureTransitionRepository;
 import com.workflowplatform.core.selfhealing.service.FailureLifecycleService;

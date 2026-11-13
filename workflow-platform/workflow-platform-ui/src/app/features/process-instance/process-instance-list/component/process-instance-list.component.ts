@@ -58,16 +58,27 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy, AfterVie
   private readonly listState = this.store.selectSignal((s) => s.processInstanceList);
   private readonly refreshedForInstanceIds = new Set<string>();
 
-  readonly panelFilterCount = computed(() =>
-  (this.startedByServiceIdFilter() ? 1 : 0) +
-  (this.startedAfterFilter() ? 1 : 0) +
-  (this.startedBeforeFilter() ? 1 : 0) +
-  (this.hasIncidentFilter() ? 1 : 0),
-);
+  readonly panelFilterCount = computed(
+    () =>
+      (this.startedByServiceIdFilter() ? 1 : 0) +
+      (this.startedAfterFilter() ? 1 : 0) +
+      (this.startedBeforeFilter() ? 1 : 0) +
+      (this.hasIncidentFilter() ? 1 : 0),
+  );
 
   // ==========================================================================
   // View selectors
   // ==========================================================================
+  private readonly patchRowCache = new WeakMap<
+    ProcessInstanceListItemResponse,
+    {
+      status: string | undefined;
+      openIncidentCount: number | undefined;
+      endTime: string | undefined;
+      merged: ProcessInstanceListItemResponse;
+    }
+  >();
+
   protected readonly items = computed<ProcessInstanceListItemResponse[]>(() => {
     const httpItems: ProcessInstanceListItemResponse[] = this.listState()?.list?.items ?? [];
     const patches = this.instanceStatusStore.patches();
@@ -78,12 +89,32 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy, AfterVie
       const patch = item.id ? patches.get(item.id) : null;
       if (!patch) return item;
 
-      return {
+      const mergedStatus = patch.status ?? item.status;
+      const mergedIncident = patch.openIncidentCount !== undefined ? patch.openIncidentCount : item.openIncidentCount;
+      const mergedEndTime = patch.endTime !== undefined ? (patch.endTime ?? undefined) : item.endTime;
+      const cached = this.patchRowCache.get(item);
+      if (
+        cached &&
+        cached.status === mergedStatus &&
+        cached.openIncidentCount === mergedIncident &&
+        cached.endTime === mergedEndTime
+      ) {
+        return cached.merged;
+      }
+
+      const mergedItem = {
         ...item,
-        status: patch.status ?? item.status,
-        openIncidentCount: patch.openIncidentCount !== undefined ? patch.openIncidentCount : item.openIncidentCount,
-        endTime: patch.endTime !== undefined ? (patch.endTime ?? undefined) : item.endTime,
+        status: mergedStatus,
+        openIncidentCount: mergedIncident,
+        endTime: mergedEndTime,
       };
+      this.patchRowCache.set(item, {
+        status: mergedStatus,
+        openIncidentCount: mergedIncident,
+        endTime: mergedEndTime,
+        merged: mergedItem,
+      });
+      return mergedItem;
     });
 
     // 2) Chỉ giữ inserts CHƯA có trong HTTP list
@@ -91,9 +122,7 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy, AfterVie
     const freshInserts = inserts.filter((i: ProcessInstanceListItemResponse) => i.id && !httpIds.has(i.id));
 
     // 3) Sort guard
-    const sortBy = this.sortBy();
-    const sortDir = this.sortDir();
-    const canInsertAtTop = sortBy === 'startTime' && sortDir === 'desc';
+    const canInsertAtTop = this.sortBy() === 'startTime' && this.sortDir() === 'desc';
 
     return canInsertAtTop ? [...freshInserts, ...merged] : merged;
   });

@@ -196,6 +196,109 @@ export const processDefinitionDetailReducer = createReducer(
   })),
 
   on(ProcessDefinitionDetailActions.reset, () => ({ ...initialProcessDefinitionDetailState })),
+
+  // Thêm vào cuối createReducer (trước dấu ) kết thúc):
+
+  // BPMN Design Review
+
+  on(ProcessDefinitionDetailActions.loadReview, (state) => ({
+    ...state,
+    reviewStatus: 'loading' as const,
+    reviewError: null,
+  })),
+
+  on(ProcessDefinitionDetailActions.loadReviewSuccess, (state, { versionNumber, review }) => ({
+    ...state,
+    reviewStatus: 'succeeded' as const,
+    reviewsByVersion: { ...state.reviewsByVersion, [versionNumber]: review },
+  })),
+
+  on(ProcessDefinitionDetailActions.loadReviewFailure, (state, { error }) => ({
+    ...state,
+    reviewStatus: 'failed' as const,
+    reviewError: error,
+  })),
+
+  on(ProcessDefinitionDetailActions.triggerReview, (state) => ({
+    ...state,
+    reviewStatus: 'loading' as const,
+    reviewError: null,
+  })),
+
+  on(ProcessDefinitionDetailActions.triggerReviewSuccess, (state, { versionNumber, review }) => ({
+    ...state,
+    reviewStatus: 'succeeded' as const,
+    reviewsByVersion: { ...state.reviewsByVersion, [versionNumber]: review },
+  })),
+
+  on(ProcessDefinitionDetailActions.triggerReviewFailure, (state, { error }) => ({
+    ...state,
+    reviewStatus: 'failed' as const,
+    reviewError: error,
+  })),
+
+  on(ProcessDefinitionDetailActions.acceptFinding, (state, { findingId }) => ({
+    ...state,
+    acceptingFindingIds: [...state.acceptingFindingIds, findingId],
+  })),
+
+  on(ProcessDefinitionDetailActions.acceptFindingSuccess, (state, { finding, versionNumber }) => {
+    const current = state.reviewsByVersion[versionNumber];
+    if (!current) return state;
+    return {
+      ...state,
+      reviewsByVersion: {
+        ...state.reviewsByVersion,
+        [versionNumber]: {
+          ...current,
+          findings: current.findings.map((f) => (f.id === finding.id ? finding : f)),
+        },
+      },
+      acceptingFindingIds: state.acceptingFindingIds.filter((id) => id !== finding.id),
+    };
+  }),
+
+  on(ProcessDefinitionDetailActions.acceptFindingFailure, (state, { error }) => ({
+    ...state,
+    reviewError: error,
+    acceptingFindingIds: [],
+  })),
+
+  on(ProcessDefinitionDetailActions.dismissFinding, (state, { findingId }) => ({
+    ...state,
+    dismissingFindingIds: [...state.dismissingFindingIds, findingId],
+  })),
+
+  on(ProcessDefinitionDetailActions.dismissFindingSuccess, (state, { finding, versionNumber }) => {
+    const current = state.reviewsByVersion[versionNumber];
+    if (!current) return state;
+    return {
+      ...state,
+      reviewsByVersion: {
+        ...state.reviewsByVersion,
+        [versionNumber]: {
+          ...current,
+          findings: current.findings.map((f) => (f.id === finding.id ? finding : f)),
+        },
+      },
+      dismissingFindingIds: state.dismissingFindingIds.filter((id) => id !== finding.id),
+    };
+  }),
+
+  on(ProcessDefinitionDetailActions.dismissFindingFailure, (state, { error }) => ({
+    ...state,
+    reviewError: error,
+    dismissingFindingIds: [],
+  })),
+
+  on(ProcessDefinitionDetailActions.resetReview, (state) => ({
+    ...state,
+    reviewStatus: 'idle' as const,
+    reviewsByVersion: {},
+    reviewError: null,
+    acceptingFindingIds: [],
+    dismissingFindingIds: [],
+  })),
 );
 
 export const selectProcessDefinitionDetailState =

@@ -44,10 +44,6 @@ public class BackgroundJobItemEntity {
   @Column(name = "created_at", updatable = false)
   private Instant createdAt;
 
-  // ============================================================
-  // FACTORY
-  // ============================================================
-
   public static BackgroundJobItemEntity create(
       UUID jobId, String itemKey, String status, String errorMessage, Instant processedAt) {
 
@@ -63,10 +59,6 @@ public class BackgroundJobItemEntity {
     entity.setProcessedAt(processedAt == null ? Instant.now() : processedAt);
     return entity;
   }
-
-  // ============================================================
-  // VALIDATION
-  // ============================================================
 
   private static String validateItemKey(String value) {
     String normalized = value.trim();

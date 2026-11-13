@@ -74,6 +74,41 @@
               </p>
             }
 
+            @if (item.planContext; as plan) {
+              <div class="plan-context">
+                <div class="plan-context__head">
+                  <svg
+                    class="plan-context__icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    aria-hidden="true">
+                    <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+                    <rect x="9" y="3" width="6" height="4" rx="1" />
+                    <path d="M9 12h6M9 16h4" />
+                  </svg>
+                  <span>
+                    Bước
+                    <strong>{{ plan.currentStepNumber }}/{{ plan.totalSteps }}</strong>
+                    của kế hoạch v{{ plan.version }} · đã xong {{ plan.doneCount }} bước
+                  </span>
+                </div>
+                @if (plan.currentStepDescription) {
+                  <p class="plan-context__row">
+                    <span class="plan-context__label">Bước hiện tại:</span>
+                    {{ plan.currentStepDescription }}
+                  </p>
+                }
+                @if (plan.remainingStepDescriptions.length > 0) {
+                  <p class="plan-context__row">
+                    <span class="plan-context__label">Còn lại:</span>
+                    {{ plan.remainingStepDescriptions.join(' · ') }}
+                  </p>
+                }
+              </div>
+            }
+
             <div class="approval-card__ref">
               <a class="link" [routerLink]="['/selfhealing', item.failureId]">
                 {{ 'selfhealing.approvals.viewDetail' | translate }}

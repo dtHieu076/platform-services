@@ -1,0 +1,128 @@
+<div class="page-container">
+  <a class="back-link" routerLink="/selfhealing/performance-insights">
+    ← {{ 'selfhealing.performance.detail.back' | translate }}
+  </a>
+
+  @if (status() === 'loading' && !detail()) {
+    <div class="state-card state-card--loading">
+      <div class="spinner"></div>
+      <p>{{ 'common.status.loading' | translate }}</p>
+    </div>
+  }
+
+  @if (status() === 'failed') {
+    <div class="state-card state-card--error">
+      <div class="state-card__body">
+        <strong>{{ 'selfhealing.performance.detail.loadError' | translate }}</strong>
+        <p>{{ error()?.message || ('common.status.error' | translate) }}</p>
+      </div>
+      <button type="button" class="btn btn--secondary btn--sm" (click)="onRefresh()">
+        {{ 'common.actions.refresh' | translate }}
+      </button>
+    </div>
+  }
+
+  @if (detail(); as d) {
+    <header class="page-hero">
+      <div class="page-hero__main">
+        <div class="page-hero__title-row">
+          <h1 class="page-hero__title">
+            <code class="page-hero__element-id">{{ d.elementId }}</code>
+          </h1>
+          <app-diagnosis-badge [diagnosis]="d.diagnosisType" />
+        </div>
+        <p class="page-hero__subtitle">
+          {{ d.processKey }} · {{ 'selfhealing.performance.window' | translate }} {{ windowMinutes() }}m ·
+          {{ d.createdAt | dateRelative }}
+        </p>
+        <div class="page-hero__meta">
+          <span class="status-pill" [class]="'status-pill--' + statusTone()">
+            <span class="status-pill__dot" aria-hidden="true"></span>
+            {{ statusLabelKey() | translate }}
+          </span>
+          @if (d.topCorrelation; as c) {
+            <span class="meta-chip">
+              <span class="meta-chip__label">{{ 'selfhealing.performance.topCorrelation' | translate }}:</span>
+              <span class="meta-chip__value">{{ c.changeType }} ({{ c.timeDeltaMinutes }}m)</span>
+            </span>
+          }
+        </div>
+      </div>
+      <div class="page-hero__actions">
+        <button type="button" class="btn btn--secondary" (click)="onRefresh()">
+          {{ 'common.actions.refresh' | translate }}
+        </button>
+      </div>
+    </header>
+
+    <div class="detail-grid">
+      <app-signal-breakdown-panel [breakdown]="d.signalBreakdown" />
+
+      <section class="panel">
+        <header class="panel__header">
+          <h2 class="panel__title">{{ 'selfhealing.performance.section.suggestedAction' | translate }}</h2>
+        </header>
+        <div class="panel__body">
+          <div class="action-type">{{ d.suggestedActionType }}</div>
+          @if (d.suggestedActionDetail) {
+            <p class="action-detail">{{ d.suggestedActionDetail }}</p>
+          } @else {
+            <p class="empty-note">{{ 'selfhealing.performance.noSuggestion' | translate }}</p>
+          }
+        </div>
+      </section>
+    </div>
+
+    <app-correlated-changes-timeline [changes]="d.correlatedChanges" />
+
+    <section class="panel">
+      <header class="panel__header">
+        <h2 class="panel__title">{{ 'selfhealing.performance.section.narrative' | translate }}</h2>
+      </header>
+      <div class="panel__body">
+        @if (d.narrative) {
+          <p class="narrative-text">{{ d.narrative }}</p>
+        } @else {
+          <p class="empty-note">{{ 'selfhealing.performance.noNarrative' | translate }}</p>
+        }
+      </div>
+    </section>
+
+    <app-feedback-panel
+      [status]="d.status"
+      [currentFeedback]="lastFeedback()"
+      [submitting]="feedbackSubmitting()"
+      [errorMessage]="feedbackError()"
+      (feedbackSelected)="onFeedback($event)" />
+
+    <details class="technical-details">
+      <summary class="technical-details__summary">
+        {{ 'selfhealing.performance.section.technicalDetails' | translate }}
+      </summary>
+      <div class="technical-details__body">
+        <dl class="tech-list">
+          <dt>{{ 'selfhealing.performance.tech.dedupKey' | translate }}</dt>
+          <dd>
+            <code>{{ d.dedupKey || '—' }}</code>
+          </dd>
+          <dt>{{ 'selfhealing.performance.tech.topologyContext' | translate }}</dt>
+          <dd>
+            <code>{{ d.topologyContextRaw || '—' }}</code>
+          </dd>
+          <dt>{{ 'selfhealing.performance.tech.signalCount' | translate }}</dt>
+          <dd>{{ d.signalBreakdown.signals.length }}</dd>
+          <dt>{{ 'selfhealing.performance.tech.correlationCount' | translate }}</dt>
+          <dd>{{ d.correlatedChanges.length }}</dd>
+          <dt>{{ 'selfhealing.performance.tech.providerConfig' | translate }}</dt>
+          <dd>
+            <code>{{ d.providerConfigId || '—' }}</code>
+          </dd>
+          <dt>{{ 'selfhealing.performance.tech.environment' | translate }}</dt>
+          <dd>
+            <code>{{ d.environmentId }}</code>
+          </dd>
+        </dl>
+      </div>
+    </details>
+  }
+</div>

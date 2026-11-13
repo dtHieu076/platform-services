@@ -1,34 +1,37 @@
-@use "../../styles" as pd;
-
 :host {
-    display: inline-flex;
+  display: inline-flex;
 }
 
 .pd-status-badge {
-    @include pd.badge-base;
-    gap: var(--pd-space-xs);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 2px var(--space-4);
+  border-radius: var(--radius-xs);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: 1.4;
+  white-space: nowrap;
 
-    &__dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        background: currentColor;
-    }
+  &__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+  }
 
-    /* ==================== VARIANTS ==================== */
+  &[data-status="active"] {
+    background: var(--success-light);
+    color: var(--success);
+  }
 
-    &[data-status="active"] {
-        background: var(--pd-color-status-active-bg);
-        color: var(--pd-color-status-active-fg);
-    }
+  &[data-status="suspended"] {
+    background: var(--warning-soft);
+    color: var(--warning);
+  }
 
-    &[data-status="suspended"] {
-        background: var(--pd-color-status-suspended-bg);
-        color: var(--pd-color-status-suspended-fg);
-    }
-
-    &[data-status="archived"] {
-        background: var(--pd-color-status-archived-bg);
-        color: var(--pd-color-status-archived-fg);
-    }
+  &[data-status="archived"] {
+    background: var(--surface-hover);
+    color: var(--muted);
+  }
 }

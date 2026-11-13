@@ -8,13 +8,14 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 @SpringBootApplication(nameGenerator = FullyQualifiedAnnotationBeanNameGenerator.class)
 @EnableScheduling
-@ConfigurationPropertiesScan(basePackages = {
-                "com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline",
-        "com.workflowplatform.core.selfhealing.config",
-        "com.workflowplatform.core.identityaccess"
-})
+@ConfigurationPropertiesScan(
+    basePackages = {
+      "com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline",
+      "com.workflowplatform.core.selfhealing",
+      "com.workflowplatform.core.identityaccess"
+    })
 public class PlatformCoreApplication {
-    public static void main(String[] args) {
-        SpringApplication.run(PlatformCoreApplication.class, args);
-    }
+  public static void main(String[] args) {
+    SpringApplication.run(PlatformCoreApplication.class, args);
+  }
 }

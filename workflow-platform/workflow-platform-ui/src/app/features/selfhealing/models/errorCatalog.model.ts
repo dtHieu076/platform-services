@@ -40,15 +40,50 @@ export interface ErrorCatalogEntry {
   readonly updatedAt: string;
 }
 
+export interface PlaybookStep {
+  readonly order: number;
+  readonly tool: string;
+  readonly actionType: string;
+  readonly params: Readonly<Record<string, unknown>>;
+  readonly policyDecision: string | null;
+  readonly approvalOutcome: string | null;
+  readonly result: string;
+  readonly evidenceRef: string | null;
+}
+
+export interface PlaybookVerification {
+  readonly type: string;
+  readonly args: Readonly<Record<string, unknown>>;
+  readonly outcome: string;
+}
+
+export interface CatalogPlaybook {
+  readonly version: string;
+  readonly steps: readonly PlaybookStep[];
+  readonly verification: readonly PlaybookVerification[];
+  readonly rootCauseSummary: string;
+  readonly confidence: number;
+  readonly confidenceReasons: readonly string[];
+  readonly matchConditions: Readonly<Record<string, unknown>>;
+  readonly sourceFailureId: string | null;
+}
+
 export interface CatalogSuggestion {
   readonly id: string;
-  readonly fingerprint: string;
-  readonly proposedCode: string;
-  readonly proposedConditions: readonly MatchCondition[];
-  readonly proposedMeaning: string;
-  readonly proposedBy: 'LLM' | 'RULE';
-  readonly confidence: number;
-  readonly status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  readonly environmentId: string;
+  readonly code: string;
+  readonly scopeJobType: string | null;
+  readonly scopeProcessDefinitionId: string | null;
+  readonly businessMeaning: string | null;
+  readonly severity: FailureSeverity | null;
+  readonly matchConditions: Readonly<Record<string, unknown>>;
+  readonly handlingPlan: string | null;
+  readonly playbook: CatalogPlaybook | null;
+  readonly confidence: number | null;
+  readonly estimatedMttrSeconds: number | null;
+  readonly sourceSessionId: string | null;
+  readonly rootCauseSummary: string | null;
+  readonly stepCount: number;
   readonly createdAt: string;
 }
 

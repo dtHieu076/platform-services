@@ -2,6 +2,7 @@ import { createActionGroup, emptyProps, props } from '@ngrx/store';
 
 import type { ApplicationError } from '../../../../core/http/http-error.util';
 import type {
+  EvaluationReport,
   AnalyticsOverview,
   AutoFixRatePoint,
   LlmUsagePoint,
@@ -38,6 +39,10 @@ export const SelfhealingAnalyticsActions = createActionGroup({
 
     'Load SilentErrors Success': props<{ points: SilentErrorPoint[] }>(),
     'Load SilentErrors Failure': props<{ error: ApplicationError }>(),
+
+    'Load Evaluation': emptyProps(),
+    'Load Evaluation Success': props<{ report: EvaluationReport }>(),
+    'Load Evaluation Failure': props<{ error: ApplicationError }>(),
 
     Reset: emptyProps(),
   },

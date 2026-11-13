@@ -32,3 +32,5 @@ export * from './validateBpmnRequest';
 export * from './processDefinitionVersionSummaryResponse';
 export * from './bpmnMessageEventResponse';
 export * from './webhookAssignment';
+export * from './bpmnReview';
+export * from './fullPatchResponse';

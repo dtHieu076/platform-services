@@ -11,6 +11,7 @@ import com.workflowplatform.core.processdefinition.entity.enums.DeploySource;
 import com.workflowplatform.core.processdefinition.entity.enums.MigrationPolicy;
 import com.workflowplatform.core.processdefinition.integration.BpmnHashPort;
 import com.workflowplatform.core.processdefinition.integration.BpmnParserPort;
+import com.workflowplatform.core.processdefinition.integration.BpmnQualityCheckPort;
 import com.workflowplatform.core.processdefinition.integration.BpmnValidatorPort;
 import com.workflowplatform.core.processdefinition.integration.MessageEventWebhookPort;
 import com.workflowplatform.core.processdefinition.integration.ProcessDefinitionAuditPort;
@@ -33,6 +34,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,6 +44,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProcessDefinitionDeploymentServiceImpl implements ProcessDefinitionDeploymentService {
 
   private static final String DEFAULT_RESOURCE_NAME = "process.bpmn";
+
+  @Value("${platform.selfhealing.bpmn-review.soft-gate.min-severity:MEDIUM}")
+  private String minQualitySeverity;
 
   private final ProcessDefinitionRepository processDefinitionRepository;
   private final ProcessDefinitionVersionRepository versionRepository;
@@ -53,6 +58,7 @@ public class ProcessDefinitionDeploymentServiceImpl implements ProcessDefinition
   private final ProcessTopicPort processTopicPort;
   private final ServiceTopicGrantPort serviceTopicGrantPort;
   private final ProcessDefinitionAuditPort audit;
+  private final BpmnQualityCheckPort bpmnQualityCheck;
 
   private final ProcessDeploymentPolicy deploymentPolicy;
   private final BpmnValidationPolicy validationPolicy;
@@ -87,6 +93,9 @@ public class ProcessDefinitionDeploymentServiceImpl implements ProcessDefinition
 
     // 2. Parse BPMN
     BpmnParserPort.ParsedBpmn parsedBpmn = bpmnParser.parse(bpmnContent);
+
+    List<BpmnQualityCheckPort.QualityWarning> designWarnings =
+        bpmnQualityCheck.check(bpmnContent, minQualitySeverity);
 
     // 3. Topic assignments phải khớp chính xác
     deploymentPolicy.validateTopicAssignments(
@@ -194,73 +203,75 @@ public class ProcessDefinitionDeploymentServiceImpl implements ProcessDefinition
     audit.deployed(actorId, processDefinition.getId(), versionNumber);
 
     // 12. Return detail
-    return buildDeployDetail(processDefinition, version);
+    return buildDeployDetail(processDefinition, version, designWarnings);
   }
-
-  // ============================================================
-  // 2. VALIDATE (dry-run)
-  // ============================================================
-
-  // ============================================================
-  // 2. VALIDATE (dry-run)
-  // ============================================================
 
   @Override
   public ValidateBpmnResponse validate(ValidateBpmnRequest request, UUID actorId) {
     Objects.requireNonNull(request, "request");
     Objects.requireNonNull(actorId, "actorId");
 
-    // 1. Content non-empty
     validationPolicy.validateContentNotEmpty(request.bpmnContent());
 
-    // 2. Validate syntax + structure
     ValidateBpmnResponse validationResult = bpmnValidator.validate(request.bpmnContent());
-
-    // 3. Nếu invalid → audit + return luôn (đã có messageEvents từ validator nếu fail sau parse)
     if (!validationResult.valid()) {
       audit.validated(actorId, validationResult.bpmnProcessId(), false);
       return validationResult;
     }
 
-    // 4. Parse metadata + service tasks + message events
     BpmnParserPort.ParsedBpmn parsedBpmn = bpmnParser.parse(request.bpmnContent());
 
     List<ValidateBpmnResponse.BpmnServiceTaskResponse> serviceTasks =
         parsedBpmn.serviceTasks().stream()
-            .map(
-                t ->
-                    new ValidateBpmnResponse.BpmnServiceTaskResponse(
-                        t.elementId(), t.elementName(), t.topicName()))
+            .map(t ->
+                new ValidateBpmnResponse.BpmnServiceTaskResponse(
+                    t.elementId(), t.elementName(), t.topicName()))
             .toList();
 
     List<ValidateBpmnResponse.BpmnMessageEventResponse> messageEvents =
         parsedBpmn.messageEvents().stream()
-            .map(
-                e ->
-                    new ValidateBpmnResponse.BpmnMessageEventResponse(
-                        e.elementId(),
-                        e.elementName(),
-                        e.messageName(),
-                        e.correlationKeyExpr(),
-                        e.elementType()))
+            .map(e ->
+                new ValidateBpmnResponse.BpmnMessageEventResponse(
+                    e.elementId(),
+                    e.elementName(),
+                    e.messageName(),
+                    e.correlationKeyExpr(),
+                    e.elementType()))
             .toList();
 
-    // 5. Build success response — processId từ parser (SSOT với deploy)
+    List<BpmnQualityCheckPort.QualityWarning> designWarnings =
+        bpmnQualityCheck.check(request.bpmnContent(), minQualitySeverity);
+
+    boolean canDeploy = false;
+    List<String> deployErrors = new java.util.ArrayList<>();
+
+    if (request.deployRequest() != null) {
+      try {
+        deploymentPolicy.validateTopicAssignments(
+            parsedBpmn.referencedTopics(), request.deployRequest().topicAssignments());
+        deploymentPolicy.validateWebhookAssignments(
+            parsedBpmn.messageEvents(), request.deployRequest().webhookAssignments());
+        canDeploy = true;
+      } catch (com.workflowplatform.core.shared.error.BusinessException ex) {
+        deployErrors.add(ex.getMessage());
+      }
+    }
+
     ValidateBpmnResponse result =
-        ValidateBpmnResponse.success(
+        new ValidateBpmnResponse(
+            true,
+            canDeploy,
             parsedBpmn.bpmnProcessId(),
+            deployErrors,
             validationResult.warnings(),
             serviceTasks,
-            messageEvents); // ← THÊM tham số thứ 4
+            messageEvents,
+            designWarnings,
+            null);
 
     audit.validated(actorId, result.bpmnProcessId(), true);
-
     return result;
   }
-
-  // ============================================================
-  // PRIVATE
-  // ============================================================
 
   private ServiceTopicGrantPort.ServiceTopicGrant createGrant(
       String topicName,
@@ -290,18 +301,19 @@ public class ProcessDefinitionDeploymentServiceImpl implements ProcessDefinition
   }
 
   private ProcessDefinitionDetailResponse buildDeployDetail(
-      ProcessDefinitionEntity definition, ProcessDefinitionVersionEntity version) {
+      ProcessDefinitionEntity definition,
+      ProcessDefinitionVersionEntity version,
+      List<BpmnQualityCheckPort.QualityWarning> designWarnings) {
 
     var versionSummary = ProcessDefinitionMapper.toVersionSummary(version, null);
 
     return ProcessDefinitionMapper.toDetail(
         definition,
-        null, // ownerTeamName: code cũ truyền teamLookup.name — nhưng ở deploy path
-        // không có để resolve (đã dùng TeamLookupPort trong CommandService).
-        // Ở đây giữ null để khớp hành vi deploy cũ (List.of() tags).
-        List.of(), // tags: deploy path không enrich tags
+        null,
+        List.of(),
         List.of(versionSummary),
-        ProcessDefinitionDetailResponse.ProcessInstanceStats.EMPTY);
+        ProcessDefinitionDetailResponse.ProcessInstanceStats.EMPTY,
+        designWarnings);
   }
 
   private void syncMessageEventWebhookReferences(

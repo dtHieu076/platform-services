@@ -105,6 +105,8 @@ export class ServiceTopologyComponent {
   protected readonly nodeWidth = NODE_WIDTH;
   protected readonly nodeHeight = NODE_HEIGHT;
   private viewportDom: HTMLElement | null = null;
+  private cachedPlatformEl: HTMLElement | null = null;
+  private cachedPlatformViewport: HTMLElement | null = null;
   private centeredGeometryKey: string | null = null;
 
   protected readonly fullscreenSupported =
@@ -251,7 +253,12 @@ export class ServiceTopologyComponent {
 
         const viewport = this.viewportDom;
 
-        const platform = viewport?.querySelector<HTMLElement>('.platform-node') ?? null;
+        let platform = this.cachedPlatformEl;
+        if (!platform || !platform.isConnected || this.cachedPlatformViewport !== viewport) {
+          platform = viewport?.querySelector<HTMLElement>('.platform-node') ?? null;
+          this.cachedPlatformEl = platform;
+          this.cachedPlatformViewport = viewport;
+        }
 
         const forceCenter = this.forceCenter();
 this.forceCenter.set(false); 
@@ -284,13 +291,6 @@ if (!platform) {
 }
 
         if (blockedBy.length > 0 || !viewport || !platform) {
-          console.debug('[TopologyCenter] BLOCKED', {
-            blockedBy,
-            viewportSize,
-            platformPosition: layout.platform,
-            zoom,
-          });
-
           return;
         }
 
@@ -351,27 +351,7 @@ if (!platform) {
         viewport.scrollLeft = requestedLeft;
         viewport.scrollTop = requestedTop;
 
-        const immediate = measure();
-
-        console.log('[TopologyCenter] APPLY', {
-          before,
-          requestedLeft,
-          requestedTop,
-          immediate,
-          canvasSize: layout.size,
-          platformPosition: layout.platform,
-          zoom,
-        });
-
         this.centeredGeometryKey = geometryKey;
-
-        this.document.defaultView?.requestAnimationFrame(() => {
-          if (this.destroyRef.destroyed || !viewport.isConnected || !platform.isConnected) {
-            return;
-          }
-
-          console.log('[TopologyCenter] NEXT_FRAME', measure());
-        });
       },
     });
     this.destroyRef.onDestroy(() => {

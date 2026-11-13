@@ -1,12 +1,13 @@
 package com.workflowplatform.core.selfhealing.service.impl;
 
-import com.workflowplatform.core.selfhealing.domain.entity.SelfHealingEnvironmentConfigEntity;
-import com.workflowplatform.core.selfhealing.dto.request.UpdateFeatureFlagRequest;
-import com.workflowplatform.core.selfhealing.dto.request.UpdatePolicyConfigRequest;
-import com.workflowplatform.core.selfhealing.dto.request.UpdateRedactionConfigRequest;
-import com.workflowplatform.core.selfhealing.dto.response.FeatureFlagResponse;
-import com.workflowplatform.core.selfhealing.dto.response.PolicyConfigResponse;
-import com.workflowplatform.core.selfhealing.dto.response.RedactionConfigResponse;
+import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.FeatureFlagResponse;
+import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.PerformanceAlertConfigDto;
+import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.PolicyConfigResponse;
+import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.RedactionConfigResponse;
+import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.UpdateFeatureFlagRequest;
+import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.UpdatePolicyConfigRequest;
+import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.UpdateRedactionConfigRequest;
+import com.workflowplatform.core.selfhealing.domain.platform.entity.SelfHealingEnvironmentConfigEntity;
 import com.workflowplatform.core.selfhealing.repository.SelfHealingEnvironmentConfigRepository;
 import com.workflowplatform.core.selfhealing.service.SelfHealingEnvironmentConfigService;
 import com.workflowplatform.core.shared.error.BusinessException;
@@ -33,229 +34,271 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional
 public class SelfHealingEnvironmentConfigServiceImpl
-        implements SelfHealingEnvironmentConfigService {
+    implements SelfHealingEnvironmentConfigService {
 
-    private static final List<String> VALID_ACTIONS = List.of(
-            "retry_incident",
-            "update_variable",
-            "terminate_instance",
-            "move_token",
-            "call_webhook");
+  private static final List<String> VALID_ACTIONS =
+      List.of(
+          "retry_incident", "update_variable", "terminate_instance", "move_token", "call_webhook");
 
-    private final SelfHealingEnvironmentConfigRepository repo;
-    private final ClockPort clock;
+  private final SelfHealingEnvironmentConfigRepository repo;
+  private final ClockPort clock;
 
-    @Override
-    public SelfHealingEnvironmentConfigEntity getOrCreate(UUID environmentId) {
-        Objects.requireNonNull(environmentId, "environmentId");
-        return repo.findByEnvironmentId(environmentId)
-                .orElseGet(
-                        () -> {
-                            try {
-                                return repo.save(
-                                        SelfHealingEnvironmentConfigEntity.defaultFor(environmentId, clock.now()));
-                            } catch (DataIntegrityViolationException ex) {
-                                // Race: 2 threads cùng tạo default → lấy cái đã tồn tại
-                                return repo.findByEnvironmentId(environmentId)
-                                        .orElseThrow(
-                                                () -> new IllegalStateException(
-                                                        "Failed to create default environment config", ex));
-                            }
-                        });
+  @Override
+  public SelfHealingEnvironmentConfigEntity getOrCreate(UUID environmentId) {
+    Objects.requireNonNull(environmentId, "environmentId");
+    return repo.findByEnvironmentId(environmentId)
+        .orElseGet(() -> {
+          try {
+            return repo.save(
+                SelfHealingEnvironmentConfigEntity.defaultFor(environmentId, clock.now()));
+          } catch (DataIntegrityViolationException ex) {
+            // Race: 2 threads cùng tạo default → lấy cái đã tồn tại
+            return repo.findByEnvironmentId(environmentId)
+                .orElseThrow(() ->
+                    new IllegalStateException("Failed to create default environment config", ex));
+          }
+        });
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public PerformanceAlertConfigDto getPerformanceAlertConfig(UUID environmentId) {
+    var e = getOrCreate(environmentId);
+    return toAlertConfig(e.getPerformanceAlertConfig());
+  }
+
+  @Override
+  public PerformanceAlertConfigDto updatePerformanceAlertConfig(
+      UUID environmentId, PerformanceAlertConfigDto req) {
+    if (req == null) {
+      throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "SELF_HEALING_REQUEST_REQUIRED");
+    }
+    var e = getOrCreate(environmentId);
+    Map<String, Object> data = new LinkedHashMap<>();
+    data.put("enabled", req.enabled());
+    data.put("channels", req.channels());
+    data.put("webhookIds", req.webhookIds().stream().map(UUID::toString).toList());
+    data.put("minSeverity", req.minSeverity());
+    e.setPerformanceAlertConfig(Map.copyOf(data));
+    e.touch(clock.now());
+    repo.save(e);
+    return toAlertConfig(e.getPerformanceAlertConfig());
+  }
+
+  private static PerformanceAlertConfigDto toAlertConfig(Map<String, Object> raw) {
+    if (raw == null || raw.isEmpty()) {
+      return new PerformanceAlertConfigDto(true, List.of(), List.of(), "NEW");
+    }
+    boolean enabled = Boolean.TRUE.equals(raw.get("enabled"));
+    List<String> channels =
+        raw.get("channels") instanceof List<?> l
+            ? l.stream().map(String::valueOf).toList()
+            : List.of();
+    List<UUID> webhookIds =
+        raw.get("webhookIds") instanceof List<?> l
+            ? l.stream()
+                .map(String::valueOf)
+                .map(s -> {
+                  try {
+                    return UUID.fromString(s);
+                  } catch (IllegalArgumentException ex) {
+                    return null;
+                  }
+                })
+                .filter(java.util.Objects::nonNull)
+                .toList()
+            : List.of();
+    String sev = String.valueOf(raw.getOrDefault("minSeverity", "NEW"));
+    return new PerformanceAlertConfigDto(enabled, channels, webhookIds, sev);
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // Policy
+  // ─────────────────────────────────────────────────────────────
+
+  @Override
+  @Transactional(readOnly = true)
+  public PolicyConfigResponse getPolicy(UUID environmentId) {
+    return toPolicy(getOrCreate(environmentId));
+  }
+
+  @Override
+  public PolicyConfigResponse updatePolicy(UUID environmentId, UpdatePolicyConfigRequest req) {
+    if (req == null) {
+      throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "SELF_HEALING_REQUEST_REQUIRED");
+    }
+    SelfHealingEnvironmentConfigEntity e = getOrCreate(environmentId);
+    Instant now = clock.now();
+
+    if (req.autoApproveMinConfidence() != null) {
+      double v = req.autoApproveMinConfidence();
+      if (v < 0.0 || v > 1.0) {
+        throw BusinessException.of(
+            ErrorCode.VALIDATION_ERROR, "SELF_HEALING_CONFIDENCE_OUT_OF_RANGE");
+      }
+      e.setAutoApproveMinConfidence(BigDecimal.valueOf(v).setScale(3, RoundingMode.HALF_UP));
+    }
+    if (req.autoApproveMaxBlastRadius() != null) {
+      if (req.autoApproveMaxBlastRadius() < 1) {
+        throw BusinessException.of(
+            ErrorCode.VALIDATION_ERROR, "SELF_HEALING_BLAST_RADIUS_MUST_BE_POSITIVE");
+      }
+      e.setAutoApproveMaxBlastRadius(req.autoApproveMaxBlastRadius());
+    }
+    if (req.maxAttemptsPerFailure() != null) {
+      if (req.maxAttemptsPerFailure() < 1) {
+        throw BusinessException.of(
+            ErrorCode.VALIDATION_ERROR, "SELF_HEALING_MAX_ATTEMPTS_MUST_BE_POSITIVE");
+      }
+      e.setMaxAttemptsPerFailure(req.maxAttemptsPerFailure());
+    }
+    if (req.verificationWindowSeconds() != null) {
+      if (req.verificationWindowSeconds() < 10) {
+        throw BusinessException.of(
+            ErrorCode.VALIDATION_ERROR, "SELF_HEALING_VERIFY_WINDOW_TOO_SMALL");
+      }
+      e.setVerificationWindowSeconds(req.verificationWindowSeconds());
+    }
+    if (req.allowedActions() != null) {
+      List<String> sanitized = new ArrayList<>();
+      for (String a : req.allowedActions()) {
+        if (a == null) continue;
+        String upper = a.trim().toUpperCase(Locale.ROOT);
+        if (VALID_ACTIONS.contains(upper) && !sanitized.contains(upper)) {
+          sanitized.add(upper);
+        }
+      }
+      e.setAllowedActions(sanitized);
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // Policy
-    // ─────────────────────────────────────────────────────────────
+    e.touch(now);
+    SelfHealingEnvironmentConfigEntity saved = repo.save(e);
+    log.info(
+        "selfhealing_policy_updated env={} confidence={} blast={} actions={}",
+        environmentId,
+        saved.getAutoApproveMinConfidence(),
+        saved.getAutoApproveMaxBlastRadius(),
+        saved.getAllowedActions().size());
+    return toPolicy(saved);
+  }
 
-    @Override
-    @Transactional(readOnly = true)
-    public PolicyConfigResponse getPolicy(UUID environmentId) {
-        return toPolicy(getOrCreate(environmentId));
+  // ─────────────────────────────────────────────────────────────
+  // Redaction
+  // ─────────────────────────────────────────────────────────────
+
+  @Override
+  @Transactional(readOnly = true)
+  public RedactionConfigResponse getRedaction(UUID environmentId) {
+    return toRedaction(getOrCreate(environmentId));
+  }
+
+  @Override
+  public RedactionConfigResponse updateRedaction(
+      UUID environmentId, UpdateRedactionConfigRequest req) {
+    if (req == null) {
+      throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "SELF_HEALING_REQUEST_REQUIRED");
+    }
+    SelfHealingEnvironmentConfigEntity e = getOrCreate(environmentId);
+    Instant now = clock.now();
+
+    if (req.enabled() != null) e.setRedactionEnabled(req.enabled());
+    if (req.rules() != null) {
+      List<Map<String, Object>> sanitized = new ArrayList<>();
+      for (var r : req.rules()) {
+        if (r == null) continue;
+        String pattern = r.variablePattern() == null ? null : r.variablePattern().trim();
+        if (pattern == null || pattern.isBlank()) continue;
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put(
+            "id",
+            r.id() == null || r.id().isBlank() ? UUID.randomUUID().toString() : r.id().trim());
+        m.put("variablePattern", pattern);
+        m.put("scope", r.scope() == null || r.scope().isBlank() ? "*" : r.scope().trim());
+        sanitized.add(m);
+      }
+      e.setRedactionRules(sanitized);
     }
 
-    @Override
-    public PolicyConfigResponse updatePolicy(UUID environmentId, UpdatePolicyConfigRequest req) {
-        if (req == null) {
-            throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "SELF_HEALING_REQUEST_REQUIRED");
-        }
-        SelfHealingEnvironmentConfigEntity e = getOrCreate(environmentId);
-        Instant now = clock.now();
+    e.touch(now);
+    SelfHealingEnvironmentConfigEntity saved = repo.save(e);
+    log.info(
+        "selfhealing_redaction_updated env={} enabled={} ruleCount={}",
+        environmentId,
+        saved.isRedactionEnabled(),
+        saved.getRedactionRules() == null ? 0 : saved.getRedactionRules().size());
+    return toRedaction(saved);
+  }
 
-        if (req.autoApproveMinConfidence() != null) {
-            double v = req.autoApproveMinConfidence();
-            if (v < 0.0 || v > 1.0) {
-                throw BusinessException.of(
-                        ErrorCode.VALIDATION_ERROR, "SELF_HEALING_CONFIDENCE_OUT_OF_RANGE");
-            }
-            e.setAutoApproveMinConfidence(BigDecimal.valueOf(v).setScale(3, RoundingMode.HALF_UP));
-        }
-        if (req.autoApproveMaxBlastRadius() != null) {
-            if (req.autoApproveMaxBlastRadius() < 1) {
-                throw BusinessException.of(
-                        ErrorCode.VALIDATION_ERROR, "SELF_HEALING_BLAST_RADIUS_MUST_BE_POSITIVE");
-            }
-            e.setAutoApproveMaxBlastRadius(req.autoApproveMaxBlastRadius());
-        }
-        if (req.maxAttemptsPerFailure() != null) {
-            if (req.maxAttemptsPerFailure() < 1) {
-                throw BusinessException.of(
-                        ErrorCode.VALIDATION_ERROR, "SELF_HEALING_MAX_ATTEMPTS_MUST_BE_POSITIVE");
-            }
-            e.setMaxAttemptsPerFailure(req.maxAttemptsPerFailure());
-        }
-        if (req.verificationWindowSeconds() != null) {
-            if (req.verificationWindowSeconds() < 10) {
-                throw BusinessException.of(
-                        ErrorCode.VALIDATION_ERROR, "SELF_HEALING_VERIFY_WINDOW_TOO_SMALL");
-            }
-            e.setVerificationWindowSeconds(req.verificationWindowSeconds());
-        }
-        if (req.allowedActions() != null) {
-            List<String> sanitized = new ArrayList<>();
-            for (String a : req.allowedActions()) {
-                if (a == null)
-                    continue;
-                String upper = a.trim().toUpperCase(Locale.ROOT);
-                if (VALID_ACTIONS.contains(upper) && !sanitized.contains(upper)) {
-                    sanitized.add(upper);
-                }
-            }
-            e.setAllowedActions(sanitized);
-        }
+  // ─────────────────────────────────────────────────────────────
+  // Feature flags
+  // ─────────────────────────────────────────────────────────────
 
-        e.touch(now);
-        SelfHealingEnvironmentConfigEntity saved = repo.save(e);
-        log.info(
-                "selfhealing_policy_updated env={} confidence={} blast={} actions={}",
-                environmentId,
-                saved.getAutoApproveMinConfidence(),
-                saved.getAutoApproveMaxBlastRadius(),
-                saved.getAllowedActions().size());
-        return toPolicy(saved);
+  @Override
+  @Transactional(readOnly = true)
+  public FeatureFlagResponse getFeatureFlag(UUID environmentId) {
+    return toFlag(getOrCreate(environmentId));
+  }
+
+  @Override
+  public FeatureFlagResponse updateFeatureFlag(UUID environmentId, UpdateFeatureFlagRequest req) {
+    if (req == null) {
+      throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "SELF_HEALING_REQUEST_REQUIRED");
+    }
+    SelfHealingEnvironmentConfigEntity e = getOrCreate(environmentId);
+    Instant now = clock.now();
+
+    if (req.selfhealingEnabled() != null) {
+      e.setSelfhealingEnabled(req.selfhealingEnabled());
+    }
+    if (req.aiEnabled() != null) {
+      e.setAiEnabled(req.aiEnabled());
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // Redaction
-    // ─────────────────────────────────────────────────────────────
+    e.touch(now);
+    SelfHealingEnvironmentConfigEntity saved = repo.save(e);
+    log.info(
+        "selfhealing_feature_flag_updated env={} selfhealing={} ai={}",
+        environmentId,
+        saved.isSelfhealingEnabled(),
+        saved.isAiEnabled());
+    return toFlag(saved);
+  }
 
-    @Override
-    @Transactional(readOnly = true)
-    public RedactionConfigResponse getRedaction(UUID environmentId) {
-        return toRedaction(getOrCreate(environmentId));
+  // ─────────────────────────────────────────────────────────────
+  // Mappers
+  // ─────────────────────────────────────────────────────────────
+
+  private static PolicyConfigResponse toPolicy(SelfHealingEnvironmentConfigEntity e) {
+    return new PolicyConfigResponse(
+        e.getAutoApproveMinConfidence() == null
+            ? 0.8
+            : e.getAutoApproveMinConfidence().doubleValue(),
+        e.getAutoApproveMaxBlastRadius(),
+        e.getMaxAttemptsPerFailure(),
+        e.getVerificationWindowSeconds(),
+        e.getAllowedActions() == null ? List.of() : e.getAllowedActions());
+  }
+
+  private static RedactionConfigResponse toRedaction(SelfHealingEnvironmentConfigEntity e) {
+    List<RedactionConfigResponse.RedactionRuleDto> rules = new ArrayList<>();
+    if (e.getRedactionRules() != null) {
+      for (Map<String, Object> m : e.getRedactionRules()) {
+        if (m == null) continue;
+        rules.add(
+            new RedactionConfigResponse.RedactionRuleDto(
+                stringOrNull(m.get("id")),
+                stringOrNull(m.get("variablePattern")),
+                stringOrNull(m.get("scope"))));
+      }
     }
+    return new RedactionConfigResponse(e.isRedactionEnabled(), rules);
+  }
 
-    @Override
-    public RedactionConfigResponse updateRedaction(
-            UUID environmentId, UpdateRedactionConfigRequest req) {
-        if (req == null) {
-            throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "SELF_HEALING_REQUEST_REQUIRED");
-        }
-        SelfHealingEnvironmentConfigEntity e = getOrCreate(environmentId);
-        Instant now = clock.now();
+  private static FeatureFlagResponse toFlag(SelfHealingEnvironmentConfigEntity e) {
+    return new FeatureFlagResponse(e.isSelfhealingEnabled(), e.isAiEnabled());
+  }
 
-        if (req.enabled() != null)
-            e.setRedactionEnabled(req.enabled());
-        if (req.rules() != null) {
-            List<Map<String, Object>> sanitized = new ArrayList<>();
-            for (var r : req.rules()) {
-                if (r == null)
-                    continue;
-                String pattern = r.variablePattern() == null ? null : r.variablePattern().trim();
-                if (pattern == null || pattern.isBlank())
-                    continue;
-                Map<String, Object> m = new LinkedHashMap<>();
-                m.put(
-                        "id",
-                        r.id() == null || r.id().isBlank() ? UUID.randomUUID().toString() : r.id().trim());
-                m.put("variablePattern", pattern);
-                m.put("scope", r.scope() == null || r.scope().isBlank() ? "*" : r.scope().trim());
-                sanitized.add(m);
-            }
-            e.setRedactionRules(sanitized);
-        }
-
-        e.touch(now);
-        SelfHealingEnvironmentConfigEntity saved = repo.save(e);
-        log.info(
-                "selfhealing_redaction_updated env={} enabled={} ruleCount={}",
-                environmentId,
-                saved.isRedactionEnabled(),
-                saved.getRedactionRules() == null ? 0 : saved.getRedactionRules().size());
-        return toRedaction(saved);
-    }
-
-    // ─────────────────────────────────────────────────────────────
-    // Feature flags
-    // ─────────────────────────────────────────────────────────────
-
-    @Override
-    @Transactional(readOnly = true)
-    public FeatureFlagResponse getFeatureFlag(UUID environmentId) {
-        return toFlag(getOrCreate(environmentId));
-    }
-
-    @Override
-    public FeatureFlagResponse updateFeatureFlag(UUID environmentId, UpdateFeatureFlagRequest req) {
-        if (req == null) {
-            throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "SELF_HEALING_REQUEST_REQUIRED");
-        }
-        SelfHealingEnvironmentConfigEntity e = getOrCreate(environmentId);
-        Instant now = clock.now();
-
-        if (req.selfhealingEnabled() != null) {
-            e.setSelfhealingEnabled(req.selfhealingEnabled());
-        }
-        if (req.aiEnabled() != null) {
-            e.setAiEnabled(req.aiEnabled());
-        }
-
-        e.touch(now);
-        SelfHealingEnvironmentConfigEntity saved = repo.save(e);
-        log.info(
-                "selfhealing_feature_flag_updated env={} selfhealing={} ai={}",
-                environmentId,
-                saved.isSelfhealingEnabled(),
-                saved.isAiEnabled());
-        return toFlag(saved);
-    }
-
-    // ─────────────────────────────────────────────────────────────
-    // Mappers
-    // ─────────────────────────────────────────────────────────────
-
-    private static PolicyConfigResponse toPolicy(SelfHealingEnvironmentConfigEntity e) {
-        return new PolicyConfigResponse(
-                e.getAutoApproveMinConfidence() == null
-                        ? 0.8
-                        : e.getAutoApproveMinConfidence().doubleValue(),
-                e.getAutoApproveMaxBlastRadius(),
-                e.getMaxAttemptsPerFailure(),
-                e.getVerificationWindowSeconds(),
-                e.getAllowedActions() == null ? List.of() : e.getAllowedActions());
-    }
-
-    private static RedactionConfigResponse toRedaction(SelfHealingEnvironmentConfigEntity e) {
-        List<RedactionConfigResponse.RedactionRuleDto> rules = new ArrayList<>();
-        if (e.getRedactionRules() != null) {
-            for (Map<String, Object> m : e.getRedactionRules()) {
-                if (m == null)
-                    continue;
-                rules.add(
-                        new RedactionConfigResponse.RedactionRuleDto(
-                                stringOrNull(m.get("id")),
-                                stringOrNull(m.get("variablePattern")),
-                                stringOrNull(m.get("scope"))));
-            }
-        }
-        return new RedactionConfigResponse(e.isRedactionEnabled(), rules);
-    }
-
-    private static FeatureFlagResponse toFlag(SelfHealingEnvironmentConfigEntity e) {
-        return new FeatureFlagResponse(e.isSelfhealingEnabled(), e.isAiEnabled());
-    }
-
-    private static String stringOrNull(Object v) {
-        return v == null ? null : String.valueOf(v);
-    }
+  private static String stringOrNull(Object v) {
+    return v == null ? null : String.valueOf(v);
+  }
 }

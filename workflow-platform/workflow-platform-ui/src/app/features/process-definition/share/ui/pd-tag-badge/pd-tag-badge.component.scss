@@ -1,11 +1,16 @@
-@use "../../styles" as pd;
-
 :host {
-    display: inline-flex;
+  display: inline-flex;
 }
 
 .pd-tag-badge {
-    @include pd.badge-base;
-    background: var(--pd-color-badge-tag-bg);
-    color: var(--pd-color-badge-tag-fg);
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-4);
+  border-radius: var(--radius-xs);
+  background: var(--color-primary-soft);
+  color: var(--ink-strong);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: 1.4;
+  white-space: nowrap;
 }

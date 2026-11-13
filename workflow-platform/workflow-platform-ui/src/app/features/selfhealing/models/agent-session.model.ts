@@ -80,6 +80,33 @@ export interface AgentReport {
   readonly catalogSuggestion: AgentReportCatalogSuggestion | null;
 }
 
+export type AgentPlanStatus = 'ACTIVE' | 'COMPLETED' | 'ABANDONED';
+
+export type AgentPlanStepStatus = 'PENDING' | 'IN_PROGRESS' | 'DONE' | 'FAILED' | 'SKIPPED';
+
+export interface AgentPlanStep {
+  readonly index: number;
+  readonly description: string;
+  readonly expectedTool: string | null;
+  readonly expectedParams: Record<string, unknown>;
+  readonly status: AgentPlanStepStatus;
+  readonly outcome: string | null;
+  readonly evidenceRefs: readonly string[];
+  readonly startedAt: string | null;
+  readonly completedAt: string | null;
+}
+
+export interface AgentPlan {
+  readonly id: string;
+  readonly version: number;
+  readonly status: AgentPlanStatus;
+  readonly rationale: string;
+  readonly steps: readonly AgentPlanStep[];
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly completedAt: string | null;
+}
+
 export interface AgentSession {
   readonly id: string;
   readonly failureId: string;
@@ -92,6 +119,7 @@ export interface AgentSession {
   readonly tokensCompletion: number;
   readonly briefing: Record<string, unknown>;
   readonly report: AgentReport | null;
+  readonly plan: AgentPlan | null;
   readonly steps: readonly AgentStepView[];
   readonly createdAt: string;
   readonly endedAt: string | null;

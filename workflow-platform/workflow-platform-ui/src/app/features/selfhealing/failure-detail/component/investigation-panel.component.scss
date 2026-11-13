@@ -25,10 +25,14 @@
   display: grid;
   grid-template-columns: 280px 1fr;
   height: 100%;
-  min-height: 0; /* ← FIX scroll: cho phép grid shrink */
+  min-height: 0;
   overflow: hidden;
+  transition: grid-template-columns 200ms var(--easing-standard);
 }
 
+.investigation-layout--with-plan {
+  grid-template-columns: 280px 1fr 360px;
+}
 /* ── SIDEBAR ── */
 .session-sidebar {
   display: flex;
@@ -186,6 +190,47 @@
     color: var(--muted);
     font-family: var(--font-mono);
   }
+}
+
+.plan-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color 150ms var(--easing-standard),
+    color 150ms var(--easing-standard),
+    background 150ms var(--easing-standard);
+  font-variant-numeric: tabular-nums;
+}
+.plan-toggle__icon {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+.plan-toggle:hover {
+  border-color: #a8b4c4;
+  color: var(--ink);
+}
+.plan-toggle--active {
+  border-color: var(--ink-strong);
+  background: var(--surface-soft);
+  color: var(--ink-strong);
+}
+.plan-toggle:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
 }
 
 /* ── MESSAGES SCROLL ── */
@@ -616,6 +661,10 @@
   .investigation-layout {
     grid-template-columns: 1fr;
     grid-template-rows: 200px 1fr;
+  }
+  .investigation-layout--with-plan {
+    grid-template-columns: 1fr;
+    grid-template-rows: 200px 1fr 320px;
   }
 
   .session-sidebar {

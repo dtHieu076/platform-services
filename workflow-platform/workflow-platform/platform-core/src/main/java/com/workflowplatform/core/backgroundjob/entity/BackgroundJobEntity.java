@@ -109,20 +109,18 @@ public class BackgroundJobEntity {
   // BUSINESS METHODS
   // ============================================================
 
-  /** Claim job: QUEUED → RUNNING. Chỉ job ở trạng thái QUEUED mới claim được. */
+  /** Claim job: QUEUED → RUNNING. */
   public void start(Instant now) {
     requireStatus(BackgroundJobStatus.QUEUED, "JOB_NOT_QUEUED");
     Objects.requireNonNull(now, "now");
-
     this.status = BackgroundJobStatus.RUNNING.dbValue();
     this.startedAt = now;
   }
 
-  /** Complete job: RUNNING → COMPLETED. Cập nhật result + processedCount. */
+  /** Complete job: RUNNING → COMPLETED. */
   public void complete(Map<String, Object> result, Integer processedCount, Instant now) {
     requireStatus(BackgroundJobStatus.RUNNING, "JOB_NOT_RUNNING");
     Objects.requireNonNull(now, "now");
-
     this.status = BackgroundJobStatus.COMPLETED.dbValue();
     this.result = result == null ? null : Map.copyOf(result);
     if (processedCount != null) {
@@ -131,18 +129,13 @@ public class BackgroundJobEntity {
     this.completedAt = now;
   }
 
-  /**
-   * Fail job: RUNNING → FAILED (hoặc QUEUED → FAILED nếu fail ngay). Code cũ check chỉ "đã
-   * terminal" → throw.
-   */
+  /** Fail job: bất kỳ trạng thái chưa terminal → FAILED. */
   public void fail(String error, Instant now) {
-    BackgroundJobStatus current = statusEnum();
-    if (current.isTerminal()) {
+    if (statusEnum().isTerminal()) {
       throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "JOB_ALREADY_FINISHED");
     }
     Objects.requireNonNull(error, "error");
     Objects.requireNonNull(now, "now");
-
     this.status = BackgroundJobStatus.FAILED.dbValue();
     this.errorMessage = truncate(error);
     this.completedAt = now;
@@ -150,12 +143,10 @@ public class BackgroundJobEntity {
 
   /** Cancel job: chỉ QUEUED mới cancel được. */
   public void cancel(Instant now) {
-    BackgroundJobStatus current = statusEnum();
-    if (current.isTerminal()) {
+    if (statusEnum().isTerminal()) {
       throw BusinessException.of(ErrorCode.INSTANCE_ALREADY_ENDED, "JOB_ALREADY_FINISHED");
     }
     Objects.requireNonNull(now, "now");
-
     this.status = BackgroundJobStatus.CANCELLED.dbValue();
     this.completedAt = now;
   }
@@ -175,10 +166,6 @@ public class BackgroundJobEntity {
   public boolean isTerminal() {
     return statusEnum().isTerminal();
   }
-
-  // ============================================================
-  // INTERNAL
-  // ============================================================
 
   private void requireStatus(BackgroundJobStatus expected, String message) {
     if (!expected.equals(statusEnum())) {

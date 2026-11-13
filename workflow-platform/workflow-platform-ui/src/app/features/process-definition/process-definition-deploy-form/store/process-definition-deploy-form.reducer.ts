@@ -179,6 +179,16 @@ export const processDefinitionDeployFormReducer = createReducer(
     assignableServicesError: null,
   })),
 
+  on(ProcessDefinitionDeployFormActions.acceptAgentFindingSuccess, (state, { finding }) => ({
+    ...state,
+    agentFindings: state.agentFindings.map((f) => (f.id === finding.id ? finding : f)),
+  })),
+
+  on(ProcessDefinitionDeployFormActions.dismissAgentFindingSuccess, (state, { finding }) => ({
+    ...state,
+    agentFindings: state.agentFindings.map((f) => (f.id === finding.id ? finding : f)),
+  })),
+
   // Topic assignments
   on(
     ProcessDefinitionDeployFormActions.setTopicServiceAssignment,
@@ -446,6 +456,60 @@ export const processDefinitionDeployFormReducer = createReducer(
       };
     },
   ),
+
+  // Full check
+  on(ProcessDefinitionDeployFormActions.fullCheck, (state) => ({
+    ...state,
+    validateStatus: 'loading' as const,
+    validateError: null,
+    agentFindingsStatus: 'idle' as const,
+    agentFindings: [],
+    agentFindingsSummary: null,
+  })),
+
+  on(ProcessDefinitionDeployFormActions.fullCheckSuccess, (state, { response }) => ({
+    ...state,
+    validateStatus: 'succeeded' as const,
+    validateResult: response,
+    validateError: null,
+  })),
+
+  on(ProcessDefinitionDeployFormActions.fullCheckFailure, (state, { error }) => ({
+    ...state,
+    validateStatus: 'failed' as const,
+    validateResult: null,
+    validateError: error,
+  })),
+
+  // Agent findings
+  on(ProcessDefinitionDeployFormActions.loadAgentFindings, (state) => ({
+    ...state,
+    agentFindingsStatus: 'loading' as const,
+    agentFindingsError: null,
+  })),
+
+  on(ProcessDefinitionDeployFormActions.loadAgentFindingsSuccess, (state, { findings, summary }) => ({
+    ...state,
+    agentFindingsStatus: 'succeeded' as const,
+    agentFindings: findings,
+    agentFindingsSummary: summary,
+    agentFindingsError: null,
+  })),
+
+  on(ProcessDefinitionDeployFormActions.loadAgentFindingsFailure, (state, { error }) => ({
+    ...state,
+    agentFindingsStatus: 'failed' as const,
+    agentFindings: [],
+    agentFindingsError: error,
+  })),
+
+  on(ProcessDefinitionDeployFormActions.clearAgentFindings, (state) => ({
+    ...state,
+    agentFindingsStatus: 'idle' as const,
+    agentFindings: [],
+    agentFindingsSummary: null,
+    agentFindingsError: null,
+  })),
 
   on(ProcessDefinitionDeployFormActions.resetWebhookAssignments, (state): ProcessDefinitionDeployFormState => ({
     ...state,

@@ -1,7 +1,10 @@
 export interface SidebarMenuItem {
-  label: string;
-  route?: string;
-  icon?: string; // Tên của icon sẽ được ánh xạ qua file cấu hình global
-  readonly exact?: boolean;
-  children?: SidebarMenuItem[]; // Hỗ trợ menu con lồng nhau
+  readonly id: string;
+  readonly labelKey: string;
+  readonly route?: string;
+  readonly icon?: string;
+  readonly matchMode?: 'exact' | 'prefix' | 'auto';
+  readonly roles?: readonly string[];
+  readonly featureFlag?: string;
+  readonly children?: readonly SidebarMenuItem[];
 }

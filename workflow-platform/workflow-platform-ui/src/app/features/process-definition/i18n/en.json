@@ -1,214 +1,238 @@
 {
-    "processDefinition": {
-        "list": {
-            "title": "Business Processes (BPMN)",
-            "subtitle": "Processes deployed to the Zeebe Engine",
-            "deployButton": "Deploy new process",
-            "refreshButton": "Refresh",
-            "searchPlaceholder": "Search by name or BPMN Process ID...",
-            "filterAllStatus": "All statuses",
-            "columns": {
-                "name": "Process name",
-                "processId": "BPMN Process ID",
-                "version": "Version",
-                "team": "Owner team",
-                "runningInstances": "Running instances",
-                "openIncidents": "Open incidents",
-                "status": "Status",
-                "actions": "Actions"
-            },
-            "empty": {
-                "title": "No processes yet",
-                "message": "Get started by deploying a new BPMN file",
-                "action": "Deploy now"
-            },
-            "pagination": "Page {{page}} / {{total}} · {{count}} total",
-            "filterByTags": "Filter by tags:",
-            "clearTagsFilter": "Clear filter ({{count}})"
-        },
-        "detail": {
-            "backToList": "Back to list",
-            "loading": "Loading process details...",
-            "actions": {
-                "suspend": "Suspend",
-                "activate": "Reactivate",
-                "editMetadata": "Edit metadata",
-                "changeOwner": "Change owner team",
-                "deployNewVersion": "Deploy new version",
-                "diff": "Compare versions",
-                "migrate": "Migrate instances",
-                "archive": "Archive",
-                "viewBpmn": "View BPMN",
-                "unarchive": "Restore process",
-                "more": "⋯ More"
-            },
-            "info": {
-                "title": "Process information",
-                "processId": "Process ID",
-                "bpmnProcessId": "BPMN Process ID",
-                "bpmnProcessIdPrefix": "BPMN Process ID:",
-                "latestVersion": "Latest version",
-                "ownerTeam": "Owner team",
-                "createdAt": "Created at",
-                "updatedAt": "Updated at",
-                "archivedAt": "Archived at",
-                "archivedReason": "Archive reason",
-                "noTeam": "No team assigned"
-            },
-            "metadataPanel": {
-                "title": "Description & Tags",
-                "noDescription": "No description",
-                "noTags": "No tag"
-            },
-            "stats": {
-                "running": "Running",
-                "suspended": "Suspended",
-                "completed": "Completed",
-                "terminated": "Terminated",
-                "incident": "Incident"
-            },
-            "versions": {
-                "title": "Version history",
-                "count": "{{count}} versions",
-                "latest": "Latest",
-                "deployedBy": "Deployed by {{name}}",
-                "empty": "No versions yet",
-                "viewOnCanvas": "View on diagram"
-            },
-            "topics": {
-                "title": "Referenced topics",
-                "hint": "Job types this BPMN calls. Check listening services before suspending/archiving.",
-                "noServiceTask": "This BPMN has no Service Task",
-                "serviceCount": "{{count}} authorized service(s)",
-                "onlineCount": "{{count}} online",
-                "warningNoOnline": "⚠️ No online service",
-                "errorNoPermission": "❌ No permission granted"
-            },
-            "canvas": {
-                "title": "Process diagram (v{{version}})",
-                "backToLatest": "Back to latest version (v{{version}})"
-            }
-        },
-        "deploy": {
-            "titleNew": "Deploy BPMN Process",
-            "titleNewVersion": "Deploy new version",
-            "subtitleNew": "Upload and deploy a new business process to the Zeebe Engine",
-            "subtitleNewVersion": "For process: {{name}} ({{processId}}) — currently v{{version}}",
-            "processing": "Processing...",
-            "processingDesc": "Analyzing and deploying the BPMN file",
-            "failed": "Deployment failed",
-            "failedDesc": "Please recheck BPMN structure or Zeebe connection",
-            "success": "Deployment succeeded!",
-            "viewDetail": "View details",
-            "previewTitle": "Process diagram preview",
-            "form": {
-                "name": "Process name",
-                "namePlaceholder": "e.g., Order approval workflow",
-                "ownerTeam": "Owner team",
-                "changeSummary": "Change summary",
-                "changeSummaryPlaceholder": "Describe changes in this version...",
-                "bpmnFile": "BPMN file",
-                "selectFile": "Select BPMN file",
-                "validateButton": "Validate",
-                "deployButton": "Deploy",
-                "deployNewVersionButton": "Deploy new version",
-                "fileSizeHint": "Supports .bpmn or .xml files, maximum 10MB"
-            },
-            "validate": {
-                "title": "Structure check result",
-                "valid": "✅ BPMN file is valid and ready to deploy",
-                "invalid": "❌ Errors detected in BPMN structure"
-            },
-            "migrationPolicy": {
-                "title": "Policy for instances running the previous version",
-                "keepOld": "Let them finish on the old version (recommended)",
-                "migrate": "Migrate running instances to the new version (auto-map by matching names)"
-            },
-            "result": {
-                "processId": "Process ID",
-                "version": "Version",
-                "zeebeKey": "Zeebe Key"
-            },
-            "preflight": {
-                "incompatibleTitle": "⚠️ INCOMPATIBLE AUTOMATIC MIGRATION",
-                "incompatibleDesc": "The new design is missing mapping links for the active running elements below. Please change the policy or configure manual mapping:",
-                "activeElementMissing": "Active element missing link:",
-                "compatibleTitle": "✅ COMPATIBLE MIGRATION STRUCTURE",
-                "compatibleDesc": "The design structure is fully compatible. The system will automatically map and migrate instances upon deployment completion."
-            }
-        },
-        "modal": {
-            "editMetadata": {
-                "title": "Update description & tags",
-                "description": "Description",
-                "descriptionPlaceholder": "Describe what this process does...",
-                "tags": "Tags (comma-separated)",
-                "tagsPlaceholder": "e.g., order, payment, urgent"
-            },
-            "changeOwner": {
-                "title": "Change owner team",
-                "newTeam": "New team",
-                "selectTeam": "-- Select team --"
-            },
-            "diff": {
-                "title": "Compare versions",
-                "fromVersion": "From version",
-                "toVersion": "To version",
-                "compareButton": "Compare",
-                "calculating": "Computing diff...",
-                "added": "Added ({{count}})",
-                "removed": "Removed ({{count}})",
-                "modified": "Modified ({{count}})",
-                "noDiff": "No difference between the two versions"
-            },
-            "migrate": {
-                "title": "Migrate running instances",
-                "description": "Backend will auto-map elements by matching names. Incompatible instances stay on the old version.",
-                "targetVersion": "Target version",
-                "backgroundJob": "Background job created",
-                "startButton": "Start migration",
-                "processing": "Processing...",
-                "reasonLabel": "Reason for migration",
-                "reasonPlaceholder": "Reason for migration (minimum 15 characters)...",
-                "checkboxLabel": "I understand the consequences of migration and confirm the migration"
-            },
-            "bpmnViewer": {
-                "title": "BPMN Diagram — v{{version}}",
-                "loading": "Loading BPMN XML..."
-            },
-            "archive": {
-                "title": "Archive business process",
-                "description": "This action will hide the process from the main active list. All instance history is preserved for reporting and query purposes.",
-                "reasonLabel": "Reason for archiving",
-                "reasonPlaceholder": "Enter the reason for archiving (minimum 10 characters)...",
-                "confirmButton": "Confirm archive"
-            },
-            "forceArchive": {
-                "title": "🚨 FORCE ARCHIVE PROCESS",
-                "warning": "WARNING: This process still has active running instances. Forcing archive will forcefully terminate all of these instances immediately!",
-                "confirmIdLabel": "Type the exact BPMN Process ID to confirm",
-                "reasonLabel": "Reason for force archiving",
-                "reasonPlaceholder": "Enter detailed reason (minimum 20 characters)...",
-                "checkboxLabel": "I confirm that all running instances will be forcefully terminated and I take responsibility for this action.",
-                "confirmButton": "Confirm force archive"
-            },
-            "suspend": {
-                "title": "Suspend business process",
-                "reasonLabel": "Reason for suspension",
-                "reasonPlaceholder": "Enter reason (minimum 10 characters)...",
-                "suspendRunningInstances": "Also suspend active running instances",
-                "warningText": "⚠️ WARNING: This operation will suspend workflow processing for all currently active running instances! (Requires reason of minimum 15 characters).",
-                "confirmButton": "Confirm suspension"
-            },
-            "unarchive": {
-                "title": "Restore archived process",
-                "description": "You are restoring a process that was archived within the 30-day grace period. Please complete the security information below:",
-                "confirmIdLabel": "Re-type exact BPMN Process ID",
-                "reasonLabel": "Reason for restoration",
-                "reasonPlaceholder": "Enter reason for restoration (minimum 20 characters)...",
-                "checkboxLabel": "I understand the consequences of this restore action and confirm restoring the process to active state",
-                "confirmButton": "Confirm restoration"
-            }
-        }
+  "processDefinition": {
+    "list": {
+      "title": "Business Processes (BPMN)",
+      "subtitle": "Processes deployed to the Zeebe Engine",
+      "deployButton": "Deploy new process",
+      "refreshButton": "Refresh",
+      "searchPlaceholder": "Search by name or BPMN Process ID...",
+      "filterAllStatus": "All statuses",
+      "columns": {
+        "name": "Process name",
+        "processId": "BPMN Process ID",
+        "version": "Version",
+        "team": "Owner team",
+        "runningInstances": "Running instances",
+        "openIncidents": "Open incidents",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "empty": {
+        "title": "No processes yet",
+        "message": "Get started by deploying a new BPMN file",
+        "action": "Deploy now"
+      },
+      "pagination": "Page {{page}} / {{total}} · {{count}} total",
+      "filterByTags": "Filter by tags:",
+      "clearTagsFilter": "Clear filter ({{count}})"
+    },
+    "detail": {
+      "backToList": "Back to list",
+      "loading": "Loading process details...",
+      "actions": {
+        "suspend": "Suspend",
+        "activate": "Reactivate",
+        "editMetadata": "Edit metadata",
+        "changeOwner": "Change owner team",
+        "deployNewVersion": "Deploy new version",
+        "diff": "Compare versions",
+        "migrate": "Migrate instances",
+        "archive": "Archive",
+        "viewBpmn": "View BPMN",
+        "unarchive": "Restore process",
+        "more": "⋯ More"
+      },
+      "info": {
+        "title": "Process information",
+        "processId": "Process ID",
+        "bpmnProcessId": "BPMN Process ID",
+        "bpmnProcessIdPrefix": "BPMN Process ID:",
+        "latestVersion": "Latest version",
+        "ownerTeam": "Owner team",
+        "createdAt": "Created at",
+        "updatedAt": "Updated at",
+        "archivedAt": "Archived at",
+        "archivedReason": "Archive reason",
+        "noTeam": "No team assigned"
+      },
+      "metadataPanel": {
+        "title": "Description & Tags",
+        "noDescription": "No description",
+        "noTags": "No tag"
+      },
+      "stats": {
+        "running": "Running",
+        "suspended": "Suspended",
+        "completed": "Completed",
+        "terminated": "Terminated",
+        "incident": "Incident"
+      },
+      "versions": {
+        "title": "Version history",
+        "count": "{{count}} versions",
+        "latest": "Latest",
+        "deployedBy": "Deployed by {{name}}",
+        "empty": "No versions yet",
+        "viewOnCanvas": "View on diagram"
+      },
+      "topics": {
+        "title": "Referenced topics",
+        "hint": "Job types this BPMN calls. Check listening services before suspending/archiving.",
+        "noServiceTask": "This BPMN has no Service Task",
+        "serviceCount": "{{count}} authorized service(s)",
+        "onlineCount": "{{count}} online",
+        "warningNoOnline": "⚠️ No online service",
+        "errorNoPermission": "❌ No permission granted"
+      },
+      "canvas": {
+        "title": "Process diagram (v{{version}})",
+        "backToLatest": "Back to latest version (v{{version}})"
+      }
+    },
+    "deploy": {
+      "titleNew": "Deploy BPMN Process",
+      "titleNewVersion": "Deploy new version",
+      "subtitleNew": "Upload and deploy a new business process to the Zeebe Engine",
+      "subtitleNewVersion": "For process: {{name}} ({{processId}}) — currently v{{version}}",
+      "processing": "Processing...",
+      "processingDesc": "Analyzing and deploying the BPMN file",
+      "failed": "Deployment failed",
+      "failedDesc": "Please recheck BPMN structure or Zeebe connection",
+      "success": "Deployment succeeded!",
+      "viewDetail": "View details",
+      "previewTitle": "Process diagram preview",
+      "form": {
+        "name": "Process name",
+        "namePlaceholder": "e.g., Order approval workflow",
+        "ownerTeam": "Owner team",
+        "changeSummary": "Change summary",
+        "changeSummaryPlaceholder": "Describe changes in this version...",
+        "bpmnFile": "BPMN file",
+        "selectFile": "Select BPMN file",
+        "validateButton": "Validate",
+        "deployButton": "Deploy",
+        "deployNewVersionButton": "Deploy new version",
+        "fileSizeHint": "Supports .bpmn or .xml files, maximum 10MB"
+      },
+      "validate": {
+        "title": "Structure check result",
+        "valid": "✅ BPMN file is valid and ready to deploy",
+        "invalid": "❌ Errors detected in BPMN structure"
+      },
+      "migrationPolicy": {
+        "title": "Policy for instances running the previous version",
+        "keepOld": "Let them finish on the old version (recommended)",
+        "migrate": "Migrate running instances to the new version (auto-map by matching names)"
+      },
+      "result": {
+        "processId": "Process ID",
+        "version": "Version",
+        "zeebeKey": "Zeebe Key"
+      },
+      "preflight": {
+        "incompatibleTitle": "⚠️ INCOMPATIBLE AUTOMATIC MIGRATION",
+        "incompatibleDesc": "The new design is missing mapping links for the active running elements below. Please change the policy or configure manual mapping:",
+        "activeElementMissing": "Active element missing link:",
+        "compatibleTitle": "✅ COMPATIBLE MIGRATION STRUCTURE",
+        "compatibleDesc": "The design structure is fully compatible. The system will automatically map and migrate instances upon deployment completion."
+      }
+    },
+    "modal": {
+      "editMetadata": {
+        "title": "Update description & tags",
+        "description": "Description",
+        "descriptionPlaceholder": "Describe what this process does...",
+        "tags": "Tags (comma-separated)",
+        "tagsPlaceholder": "e.g., order, payment, urgent"
+      },
+      "changeOwner": {
+        "title": "Change owner team",
+        "newTeam": "New team",
+        "selectTeam": "-- Select team --"
+      },
+      "diff": {
+        "title": "Compare versions",
+        "fromVersion": "From version",
+        "toVersion": "To version",
+        "compareButton": "Compare",
+        "calculating": "Computing diff...",
+        "added": "Added ({{count}})",
+        "removed": "Removed ({{count}})",
+        "modified": "Modified ({{count}})",
+        "noDiff": "No difference between the two versions"
+      },
+      "migrate": {
+        "title": "Migrate running instances",
+        "description": "Backend will auto-map elements by matching names. Incompatible instances stay on the old version.",
+        "targetVersion": "Target version",
+        "backgroundJob": "Background job created",
+        "startButton": "Start migration",
+        "processing": "Processing...",
+        "reasonLabel": "Reason for migration",
+        "reasonPlaceholder": "Reason for migration (minimum 15 characters)...",
+        "checkboxLabel": "I understand the consequences of migration and confirm the migration"
+      },
+      "bpmnViewer": {
+        "title": "BPMN Diagram — v{{version}}",
+        "loading": "Loading BPMN XML..."
+      },
+      "archive": {
+        "title": "Archive business process",
+        "description": "This action will hide the process from the main active list. All instance history is preserved for reporting and query purposes.",
+        "reasonLabel": "Reason for archiving",
+        "reasonPlaceholder": "Enter the reason for archiving (minimum 10 characters)...",
+        "confirmButton": "Confirm archive"
+      },
+      "forceArchive": {
+        "title": "🚨 FORCE ARCHIVE PROCESS",
+        "warning": "WARNING: This process still has active running instances. Forcing archive will forcefully terminate all of these instances immediately!",
+        "confirmIdLabel": "Type the exact BPMN Process ID to confirm",
+        "reasonLabel": "Reason for force archiving",
+        "reasonPlaceholder": "Enter detailed reason (minimum 20 characters)...",
+        "checkboxLabel": "I confirm that all running instances will be forcefully terminated and I take responsibility for this action.",
+        "confirmButton": "Confirm force archive"
+      },
+      "suspend": {
+        "title": "Suspend business process",
+        "reasonLabel": "Reason for suspension",
+        "reasonPlaceholder": "Enter reason (minimum 10 characters)...",
+        "suspendRunningInstances": "Also suspend active running instances",
+        "warningText": "⚠️ WARNING: This operation will suspend workflow processing for all currently active running instances! (Requires reason of minimum 15 characters).",
+        "confirmButton": "Confirm suspension"
+      },
+      "unarchive": {
+        "title": "Restore archived process",
+        "description": "You are restoring a process that was archived within the 30-day grace period. Please complete the security information below:",
+        "confirmIdLabel": "Re-type exact BPMN Process ID",
+        "reasonLabel": "Reason for restoration",
+        "reasonPlaceholder": "Enter reason for restoration (minimum 20 characters)...",
+        "checkboxLabel": "I understand the consequences of this restore action and confirm restoring the process to active state",
+        "confirmButton": "Confirm restoration"
+      }
+    },
+    "review": {
+      "tabTitle": "Review",
+      "priority": "Priority",
+      "location": "Location",
+      "impact": "Impact",
+      "suggestion": "Suggested fix",
+      "viewDetailPatch": "View detail",
+      "statusLabel": "Review status",
+      "status": {
+        "accepted": "Accepted",
+        "dismissed": "Dismissed",
+        "open": "Open"
+      },
+      "action": {
+        "accept": "Accept",
+        "dismiss": "Dismiss",
+        "viewOnDiagram": "View on diagram",
+        "trigger": "Run review now",
+        "rerun": "Re-run"
+      },
+      "detailModal": {
+        "title": "Design issue detail"
+      }
     }
+  }
 }

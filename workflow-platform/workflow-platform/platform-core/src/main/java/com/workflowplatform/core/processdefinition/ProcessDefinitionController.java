@@ -5,6 +5,8 @@ import com.workflowplatform.core.processdefinition.dto.response.*;
 import com.workflowplatform.core.processdefinition.service.ProcessDefinitionCommandService;
 import com.workflowplatform.core.processdefinition.service.ProcessDefinitionDeploymentService;
 import com.workflowplatform.core.processdefinition.service.ProcessDefinitionQueryService;
+import com.workflowplatform.core.selfhealing.agents.bpmnreview.intake.BpmnErrorIntakeService;
+import com.workflowplatform.core.shared.error.BusinessException;
 import com.workflowplatform.core.shared.security.ActorContextPort;
 import com.workflowplatform.core.shared.security.ActorPrincipal;
 import com.workflowplatform.core.shared.web.ApiResponse;
@@ -15,12 +17,14 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+@Slf4j
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/v1/process-definitions")
@@ -31,13 +35,10 @@ public class ProcessDefinitionController {
   private final ProcessDefinitionQueryService queryService;
   private final EnvironmentResolver environmentResolver;
   private final ActorContextPort actorContext;
-
-  // ============================================================
-  // DEPLOY
-  // ============================================================
+  private final BpmnErrorIntakeService bpmnErrorIntake;
 
   @PostMapping(value = "/deploy", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-  public ResponseEntity<ApiResponse<ProcessDefinitionDetailResponse>> deploy(
+  public ResponseEntity<?> deploy(
       @RequestHeader("X-Environment") String environment,
       @RequestPart("file") MultipartFile file,
       @Valid @RequestPart("request") DeployProcessDefinitionRequest request)
@@ -48,15 +49,23 @@ public class ProcessDefinitionController {
     String bpmnContent = new String(file.getBytes(), StandardCharsets.UTF_8);
     String fileName = file.getOriginalFilename();
 
-    ProcessDefinitionDetailResponse response =
-        deploymentService.deploy(environmentId, bpmnContent, fileName, request, actorId);
-
-    return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
+    try {
+      ProcessDefinitionDetailResponse response =
+          deploymentService.deploy(environmentId, bpmnContent, fileName, request, actorId);
+      return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
+    } catch (BusinessException ex) {
+      UUID reviewId =
+          bpmnErrorIntake.intakeDeployFailure(environmentId, bpmnContent, ex.getMessage(), actorId);
+      return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+          .body(DeployFailureResponse.of(List.of(ex.getMessage()), reviewId));
+    } catch (RuntimeException ex) {
+      UUID reviewId =
+          bpmnErrorIntake.intakeDeployFailure(
+              environmentId, bpmnContent, String.valueOf(ex.getMessage()), actorId);
+      return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+          .body(DeployFailureResponse.of(List.of(String.valueOf(ex.getMessage())), reviewId));
+    }
   }
-
-  // ============================================================
-  // LIST / DETAIL
-  // ============================================================
 
   @GetMapping
   public ResponseEntity<PageResponse<ProcessDefinitionResponse>> list(
@@ -88,10 +97,6 @@ public class ProcessDefinitionController {
 
     return ResponseEntity.ok(ApiResponse.success(queryService.getVersion(id, versionNumber)));
   }
-
-  // ============================================================
-  // LIFECYCLE — SUSPEND / ACTIVATE / ARCHIVE / UNARCHIVE
-  // ============================================================
 
   @PostMapping("/{id}/suspend")
   public ResponseEntity<ApiResponse<ProcessDefinitionDetailResponse>> suspend(
@@ -125,10 +130,6 @@ public class ProcessDefinitionController {
         ApiResponse.success(commandService.unarchive(id, request, currentActorId())));
   }
 
-  // ============================================================
-  // OWNER / METADATA
-  // ============================================================
-
   @PutMapping("/{id}/owner")
   public ResponseEntity<ApiResponse<ProcessDefinitionDetailResponse>> changeOwner(
       @PathVariable UUID id, @RequestBody ChangeOwnerRequest request) {
@@ -145,21 +146,48 @@ public class ProcessDefinitionController {
         ApiResponse.success(commandService.updateMetadata(id, request, currentActorId())));
   }
 
-  // ============================================================
-  // VALIDATE BPMN (dry-run)
-  // ============================================================
-
   @PostMapping("/validate")
   public ResponseEntity<ApiResponse<ValidateBpmnResponse>> validate(
+      @RequestHeader("X-Environment") String environment,
       @Valid @RequestBody ValidateBpmnRequest request) {
 
-    return ResponseEntity.ok(
-        ApiResponse.success(deploymentService.validate(request, currentActorId())));
-  }
+    UUID environmentId = environmentResolver.resolve(environment);
+    UUID actorId = currentActorId();
+    ValidateBpmnResponse result = deploymentService.validate(request, actorId);
 
-  // ============================================================
-  // DIFF / TOPICS / TAGS
-  // ============================================================
+    UUID reviewId = null;
+
+    try {
+      if (!result.valid()) {
+        reviewId =
+            bpmnErrorIntake.intakeValidateFailure(
+                environmentId, request.bpmnContent(), result.errors(), actorId);
+      } else if (!result.errors().isEmpty() || !result.designWarnings().isEmpty()) {
+        java.util.List<String> issues = new java.util.ArrayList<>(result.errors());
+        result
+            .designWarnings()
+            .forEach(w ->
+                issues.add(
+                    w.ruleId()
+                        + ": "
+                        + w.title()
+                        + (w.elementName() != null ? " (" + w.elementName() + ")" : "")));
+
+        reviewId =
+            bpmnErrorIntake.intakeValidateWarnings(
+                environmentId, request.bpmnContent(), issues, actorId);
+      }
+    } catch (RuntimeException ex) {
+      log.warn("bpmn_error_intake_failed env={} error={}", environmentId, ex.getMessage());
+      // agent unavailable — vẫn trả validate result, chỉ thiếu agentReviewId
+    }
+
+    if (reviewId != null) {
+      result = result.withAgentReviewId(reviewId);
+    }
+
+    return ResponseEntity.ok(ApiResponse.success(result));
+  }
 
   @GetMapping("/{id}/versions/diff")
   public ResponseEntity<VersionDiffResponse> diff(
@@ -181,10 +209,6 @@ public class ProcessDefinitionController {
     return ResponseEntity.ok(queryService.listTagsMaster(new ListTagsMasterRequest(search, limit)));
   }
 
-  // ============================================================
-  // MIGRATE
-  // ============================================================
-
   @PostMapping("/{id}/migrate")
   public ResponseEntity<MigrationRequestResponse> migrate(
       @PathVariable UUID id, @RequestBody MigrateProcessDefinitionRequest request) {
@@ -200,10 +224,6 @@ public class ProcessDefinitionController {
     return ResponseEntity.ok(queryService.migratePreflight(id, targetVersion));
   }
 
-  // ============================================================
-  // LOOKUP
-  // ============================================================
-
   @GetMapping("/lookup")
   public ResponseEntity<List<ProcessDefinitionLookupResponse>> lookup(
       @RequestHeader("X-Environment-Id") UUID environmentId,
@@ -217,14 +237,6 @@ public class ProcessDefinitionController {
             environmentId, actor, new LookupProcessDefinitionsRequest(search, limit)));
   }
 
-  // ============================================================
-  // PRIVATE
-  // ============================================================
-
-  /**
-   * Giữ behavior code cũ: fallback random UUID khi không có actor. Áp dụng cho các endpoint mutate
-   * (deploy, suspend, ...).
-   */
   private UUID currentActorId() {
     return actorContext.findCurrentActor().map(ActorPrincipal::id).orElseGet(UUID::randomUUID);
   }

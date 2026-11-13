@@ -23,6 +23,11 @@ import {
   ProcessDefinitionListItemResponse,
   TagsMasterResponse,
   ValidateBpmnRequest,
+  BpmnReview,
+  BpmnFinding,
+  ReviewFindingRequest,
+  PreviewPatchResponse,
+  FullPatchResponse,
 } from '../models';
 import { ProcessDefinitionListQuery } from '../process-definition-list/types/process-definition-list.interface';
 
@@ -192,6 +197,59 @@ export class ProcessDefinitionService {
       `${this.root}/validate`,
       request,
       this.opts(environment),
+    );
+  }
+
+  processDefinitionTriggerBpmnReview(env: string, versionId: string) {
+    return this.http.postJson<ApiResponse<BpmnReview>>(
+      `/api/v1/selfhealing/bpmn-review/versions/${encodeURIComponent(versionId)}/reviews`,
+      {},
+      this.opts(env),
+    );
+  }
+
+  processDefinitionGetBpmnReview(env: string, reviewId: string) {
+    return this.http.getJson<ApiResponse<BpmnReview>>(
+      `/api/v1/selfhealing/bpmn-review/reviews/${encodeURIComponent(reviewId)}`,
+      this.opts(env),
+    );
+  }
+
+  processDefinitionListBpmnReviews(env: string, versionId: string) {
+    return this.http.getJson<ApiResponse<BpmnReview[]>>(
+      `/api/v1/selfhealing/bpmn-review/versions/${encodeURIComponent(versionId)}/reviews`,
+      this.opts(env),
+    );
+  }
+
+  processDefinitionAcceptFinding(env: string, findingId: string, body: ReviewFindingRequest) {
+    return this.http.postJson<ApiResponse<BpmnFinding>, ReviewFindingRequest>(
+      `/api/v1/selfhealing/bpmn-review/findings/${encodeURIComponent(findingId)}/accept`,
+      body,
+      this.opts(env),
+    );
+  }
+
+  processDefinitionDismissFinding(env: string, findingId: string, body: ReviewFindingRequest) {
+    return this.http.postJson<ApiResponse<BpmnFinding>, ReviewFindingRequest>(
+      `/api/v1/selfhealing/bpmn-review/findings/${encodeURIComponent(findingId)}/dismiss`,
+      body,
+      this.opts(env),
+    );
+  }
+
+  processDefinitionPreviewPatch(env: string, findingId: string, currentXml?: string) {
+    return this.http.postJson<ApiResponse<PreviewPatchResponse>>(
+      `/api/v1/selfhealing/bpmn-review/findings/${encodeURIComponent(findingId)}/preview-patch`,
+      currentXml ? { currentXml } : {},
+      this.opts(env),
+    );
+  }
+  processDefinitionPreviewFullPatch(env: string, reviewId: string) {
+    return this.http.postJson<ApiResponse<FullPatchResponse>>(
+      `/api/v1/selfhealing/bpmn-review/reviews/${encodeURIComponent(reviewId)}/preview-full-patch`,
+      {},
+      this.opts(env),
     );
   }
 }

@@ -1,4 +1,4 @@
-import { Injectable, inject, signal, OnDestroy } from '@angular/core';
+import { Injectable, NgZone, inject, signal, OnDestroy } from '@angular/core';
 import { Subject, timer, Subscription } from 'rxjs';
 import { filter, takeUntil } from 'rxjs/operators';
 import { UserSessionService } from '../auth/user-session.service';
@@ -20,6 +20,7 @@ export class RealtimeService implements OnDestroy {
 
   private readonly session = inject(UserSessionService);
   private readonly env = inject(EnvContextService);
+  private readonly ngZone = inject(NgZone);
 
   private ws: WebSocket | null = null;
   private reconnectDelay = RECONNECT_BASE_MS;
@@ -43,15 +44,11 @@ export class RealtimeService implements OnDestroy {
   // ============================================================
 
   connect(): void {
-    console.log('[WS] connect() called');
-
     if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) {
-      console.log('[WS] already open/connecting');
       return;
     }
 
     const token = this.session.readAccessToken();
-    console.log('[WS] token present?', !!token);
     if (!token) return;
 
     const protocol = location.protocol === 'https:' ? 'wss' : 'ws';
@@ -59,19 +56,13 @@ export class RealtimeService implements OnDestroy {
       `${protocol}://${location.host}/api/v1/ui/ws` +
       `?access_token=${encodeURIComponent(token)}` +
       `&environment=${encodeURIComponent(this.env.current())}`;
-    console.log('[WS] connecting to', url.replace(token, '***'));
-
-    this.ws = new WebSocket(url);
-    this.ws.onopen = () => {
-      console.log('[WS] OPEN');
-      this.handleOpen();
-    };
-    this.ws.onmessage = (ev) => this.handleMessage(ev);
-    this.ws.onclose = (ev) => {
-      console.log('[WS] CLOSE', ev.code, ev.reason);
-      this.handleClose();
-    };
-    this.ws.onerror = (ev) => console.log('[WS] ERROR', ev);
+    this.ngZone.runOutsideAngular(() => {
+      this.ws = new WebSocket(url);
+      this.ws.onopen = () => this.handleOpen();
+      this.ws.onmessage = (ev) => this.handleMessage(ev);
+      this.ws.onclose = () => this.handleClose();
+      this.ws.onerror = () => {};
+    });
   }
 
   disconnect(): void {

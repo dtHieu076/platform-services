@@ -1,7 +1,7 @@
 package com.workflowplatform.core.systemconfig.integration;
 
-import com.workflowplatform.core.systemconfig.dto.request.SystemLogRequest;
-import com.workflowplatform.core.systemconfig.dto.response.SystemLogPageResponse;
+import com.workflowplatform.core.systemconfig.dto.SystemConfigContracts.SystemLogPageResponse;
+import com.workflowplatform.core.systemconfig.dto.SystemConfigContracts.SystemLogRequest;
 
 public interface SystemLogQueryPort {
 

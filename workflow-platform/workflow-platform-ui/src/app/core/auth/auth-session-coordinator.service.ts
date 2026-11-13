@@ -16,6 +16,8 @@ export class AuthSessionCoordinatorService {
   private readonly basePath: string;
   private refreshRequest$: Observable<SessionSnapshot> | null = null;
   private restoreAttempted = false;
+  private refreshCompletedAt: number | null = null;
+  private static readonly REFRESH_CACHE_MS = 30_000;
 
   constructor(
     backend: HttpBackend,
@@ -36,6 +38,16 @@ export class AuthSessionCoordinatorService {
   }
 
   refreshSession(): Observable<SessionSnapshot> {
+    const now = Date.now();
+    if (
+      this.refreshCompletedAt !== null &&
+      now - this.refreshCompletedAt < AuthSessionCoordinatorService.REFRESH_CACHE_MS &&
+      this.session.isAccessTokenValid()
+    ) {
+      const cached = this.session.snapshot();
+      if (cached) return of(cached);
+    }
+
     if (this.refreshRequest$) {
       return this.refreshRequest$;
     }
@@ -63,10 +75,13 @@ export class AuthSessionCoordinatorService {
         tap((snapshot) => {
           this.session.saveSession(snapshot);
           this.restoreAttempted = true;
+          this.refreshCompletedAt = Date.now();
         }),
         catchError((error: unknown) => {
           this.session.clear();
           this.restoreAttempted = true;
+          this.refreshRequest$ = null;
+          this.refreshCompletedAt = null;
           return throwError(() => error);
         }),
         finalize(() => {

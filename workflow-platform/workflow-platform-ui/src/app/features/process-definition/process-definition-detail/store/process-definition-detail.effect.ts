@@ -2,8 +2,8 @@ import { normalizeApiError } from '../../../../core/http/http-error.util';
 import { inject, Injectable } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
-import { of } from 'rxjs';
-import { catchError, filter, map, switchMap, tap, withLatestFrom } from 'rxjs/operators';
+import { merge, of, timer } from 'rxjs';
+import { catchError, filter, map, switchMap, takeUntil, tap, withLatestFrom } from 'rxjs/operators';
 import { ProcessDefinitionDetailActions } from './process-definition-detail.action';
 import { ProcessDefinitionService } from '../../services/process-definition.service';
 import { ProcessDefinitionDetailState } from '../types/process-definition-detail.state';
@@ -253,6 +253,65 @@ export class ProcessDefinitionDetailEffects {
     ),
   );
 
+  loadReview$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ProcessDefinitionDetailActions.loadReview),
+      switchMap(({ id, versionNumber }) =>
+        this.api.processDefinitionListBpmnReviews(this.env.current(), versionNumber.toString()).pipe(
+          map((r) => {
+            const latest = (r.data ?? [])[0] ?? null;
+            return ProcessDefinitionDetailActions.loadReviewSuccess({ versionNumber, review: latest });
+          }),
+          catchError((error) =>
+            of(ProcessDefinitionDetailActions.loadReviewFailure({ error: normalizeApiError(error) })),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  triggerReview$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ProcessDefinitionDetailActions.triggerReview),
+      switchMap(({ id, versionNumber }) =>
+        this.api.processDefinitionTriggerBpmnReview(this.env.current(), versionNumber.toString()).pipe(
+          map((r) => ProcessDefinitionDetailActions.triggerReviewSuccess({ versionNumber, review: r.data! })),
+          catchError((error) =>
+            of(ProcessDefinitionDetailActions.triggerReviewFailure({ error: normalizeApiError(error) })),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  acceptFinding$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ProcessDefinitionDetailActions.acceptFinding),
+      switchMap(({ findingId, versionNumber, note }) =>
+        this.api.processDefinitionAcceptFinding(this.env.current(), findingId, { note }).pipe(
+          map((r) => ProcessDefinitionDetailActions.acceptFindingSuccess({ finding: r.data!, versionNumber })),
+          catchError((error) =>
+            of(ProcessDefinitionDetailActions.acceptFindingFailure({ error: normalizeApiError(error) })),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  dismissFinding$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ProcessDefinitionDetailActions.dismissFinding),
+      switchMap(({ findingId, versionNumber, note }) =>
+        this.api.processDefinitionDismissFinding(this.env.current(), findingId, { note }).pipe(
+          map((r) => ProcessDefinitionDetailActions.dismissFindingSuccess({ finding: r.data!, versionNumber })),
+          catchError((error) =>
+            of(ProcessDefinitionDetailActions.dismissFindingFailure({ error: normalizeApiError(error) })),
+          ),
+        ),
+      ),
+    ),
+  );
+
   autoRefresh$ = createEffect(() =>
     this.actions$.pipe(
       ofType(
@@ -320,5 +379,68 @@ export class ProcessDefinitionDetailEffects {
         }),
       ),
     { dispatch: false },
+  );
+
+  toastReviewSuccess$ = createEffect(
+    () =>
+      this.actions$.pipe(
+        ofType(
+          ProcessDefinitionDetailActions.acceptFindingSuccess,
+          ProcessDefinitionDetailActions.dismissFindingSuccess,
+        ),
+        tap(({ finding }) => {
+          const msg = finding.reviewStatus === 'ACCEPTED' ? 'Đã chấp nhận vấn đề' : 'Đã bỏ qua vấn đề';
+          this.toast.success(msg);
+        }),
+      ),
+    { dispatch: false },
+  );
+
+  toastReviewFailure$ = createEffect(
+    () =>
+      this.actions$.pipe(
+        ofType(
+          ProcessDefinitionDetailActions.acceptFindingFailure,
+          ProcessDefinitionDetailActions.dismissFindingFailure,
+          ProcessDefinitionDetailActions.triggerReviewFailure,
+        ),
+        tap(({ error }) => {
+          this.toast.error(error.message || 'Thao tác đánh giá thất bại');
+        }),
+      ),
+    { dispatch: false },
+  );
+
+  /**
+   * Poll review đang chạy. Mỗi 3s load lại cho tới khi review terminal.
+   * Stop khi: user reset tab, hoặc review đã COMPLETED/FAILED.
+   */
+  pollRunningReview$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ProcessDefinitionDetailActions.loadReviewSuccess, ProcessDefinitionDetailActions.triggerReviewSuccess),
+      filter(({ review }) => review != null && (review.status === 'PENDING' || review.status === 'RUNNING')),
+      switchMap(({ versionNumber }) =>
+        timer(3000, 3000).pipe(
+          takeUntil(
+            merge(
+              this.actions$.pipe(
+                ofType(
+                  ProcessDefinitionDetailActions.loadReviewSuccess,
+                  ProcessDefinitionDetailActions.triggerReviewSuccess,
+                ),
+                filter(({ review }) => review == null || (review.status !== 'PENDING' && review.status !== 'RUNNING')),
+              ),
+              this.actions$.pipe(ofType(ProcessDefinitionDetailActions.resetReview)),
+            ),
+          ),
+          map(() =>
+            ProcessDefinitionDetailActions.loadReview({
+              id: '',
+              versionNumber,
+            }),
+          ),
+        ),
+      ),
+    ),
   );
 }

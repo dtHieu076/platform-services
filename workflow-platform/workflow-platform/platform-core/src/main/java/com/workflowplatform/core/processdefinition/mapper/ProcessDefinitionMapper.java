@@ -9,6 +9,7 @@ import com.workflowplatform.core.processdefinition.dto.response.TagMasterRespons
 import com.workflowplatform.core.processdefinition.entity.ProcessDefinitionEntity;
 import com.workflowplatform.core.processdefinition.entity.ProcessDefinitionVersionEntity;
 import com.workflowplatform.core.processdefinition.entity.TagMasterEntity;
+import com.workflowplatform.core.processdefinition.integration.BpmnQualityCheckPort;
 import java.util.List;
 
 public final class ProcessDefinitionMapper {
@@ -51,10 +52,17 @@ public final class ProcessDefinitionMapper {
       List<String> tags,
       List<ProcessDefinitionVersionSummaryResponse> versions,
       ProcessDefinitionDetailResponse.ProcessInstanceStats instanceStats) {
+    return toDetail(entity, ownerTeamName, tags, versions, instanceStats, List.of());
+  }
 
-    if (entity == null) {
-      return null;
-    }
+  public static ProcessDefinitionDetailResponse toDetail(
+      ProcessDefinitionEntity entity,
+      String ownerTeamName,
+      List<String> tags,
+      List<ProcessDefinitionVersionSummaryResponse> versions,
+      ProcessDefinitionDetailResponse.ProcessInstanceStats instanceStats,
+      List<BpmnQualityCheckPort.QualityWarning> designWarnings) {
+    if (entity == null) return null;
     return new ProcessDefinitionDetailResponse(
         entity.getId(),
         entity.getBpmnProcessId(),
@@ -70,7 +78,8 @@ public final class ProcessDefinitionMapper {
         entity.getCreatedAt(),
         entity.getUpdatedAt(),
         entity.getArchivedAt(),
-        entity.getArchivedReason());
+        entity.getArchivedReason(),
+        designWarnings);
   }
 
   // ============================================================

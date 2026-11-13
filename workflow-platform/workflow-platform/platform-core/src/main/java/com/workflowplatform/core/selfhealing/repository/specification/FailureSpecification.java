@@ -1,8 +1,7 @@
 package com.workflowplatform.core.selfhealing.repository.specification;
 
-import com.workflowplatform.core.selfhealing.domain.entity.FailureEntity;
-import com.workflowplatform.core.selfhealing.dto.request.ListFailuresRequest;
-
+import com.workflowplatform.core.selfhealing.api.dto.FailureContracts.ListFailuresRequest;
+import com.workflowplatform.core.selfhealing.domain.incident.entity.FailureEntity;
 import jakarta.persistence.criteria.Predicate;
 import java.util.ArrayList;
 import java.util.List;

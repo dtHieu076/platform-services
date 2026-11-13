@@ -88,6 +88,23 @@ grpc:
 
 platform:
     selfhealing:
+        bpmn-review:
+            soft-gate:
+                # Ngưỡng severity tối thiểu để hiện cảnh báo trên deploy response
+                # LOW | MEDIUM | HIGH | CRITICAL
+                # Default MEDIUM — bắt GATEWAY_NO_DEFAULT_FLOW  MULTI_INSTANCE_NO_COMPLETION
+                min-severity: ${SELF_HEALING_SOFT_GATE_MIN_SEVERITY:MEDIUM}
+            performance:
+                watch-window: ${SELF_HEALING_PERF_WATCH_WINDOW:60m}
+                watch-interval-ms: ${SELF_HEALING_PERF_WATCH_INTERVAL_MS:900000}
+                initial-delay-ms: ${SELF_HEALING_PERF_INITIAL_DELAY_MS:60000}
+                baseline-lookback: ${SELF_HEALING_PERF_BASELINE_LOOKBACK:14d}
+                correlation-window: ${SELF_HEALING_PERF_CORR_WINDOW:60m}
+                min-correlation-score: ${SELF_HEALING_PERF_MIN_CORR:0.5}
+                baseline-min-samples: ${SELF_HEALING_PERF_MIN_SAMPLES:20}
+                learning-min-buckets: ${SELF_HEALING_PERF_LEARN_MIN_BUCKETS:20}
+                learning-min-hours: ${SELF_HEALING_PERF_LEARN_MIN_HOURS:72}
+                stale-after-hours: ${SELF_HEALING_PERF_STALE_AFTER_H:6}
         agent:
             poll-ms: ${SELF_HEALING_AGENT_POLL_MS:5000}
             lease-seconds: ${SELF_HEALING_AGENT_LEASE_SEC:60}
@@ -120,8 +137,9 @@ platform:
             cache-ttl-minutes: ${SELF_HEALING_LLM_CACHE_TTL_MIN:60}
         suggestion:
             enabled: ${SELF_HEALING_SUGGESTION_ENABLED:true}
-            poll-interval-ms: ${SELF_HEALING_SUGGESTION_POLL_MS:120000}
+            poll-interval-ms: ${SELF_HEALING_SUGGESTION_POLL_MS:30000}
             lookback-hours: ${SELF_HEALING_SUGGESTION_LOOKBACK_H:24}
+            min-confidence: ${SELF_HEALING_SUGGESTION_MIN_CONF:0.5}
         analytics:
             mttr-window-days: ${SELF_HEALING_ANALYTICS_WINDOW_DAYS:30}
         detection:
@@ -185,7 +203,7 @@ platform:
             open-timeout-ms: ${ZEEBE_STREAM_OPEN_TIMEOUT_MS:10000}
             reconnect-delay-ms: ${ZEEBE_STREAM_RECONNECT_DELAY_MS:2000}
             reconnect-max-delay-ms: ${ZEEBE_STREAM_RECONNECT_MAX_DELAY_MS:30000}
-            # Buffer = tổng maxJobsActive các session + slack. Đây là max server-side buffer.
+            # Buffer = tổng maxJobsActive các session  slack. Đây là max server-side buffer.
             buffer-slack: ${ZEEBE_STREAM_BUFFER_SLACK:2}
             # Nếu không nhận job nào trong khoảng này → coi như stream silent, force reconnect.
             idle-watchdog-ms: ${ZEEBE_STREAM_IDLE_WATCHDOG_MS:300000}

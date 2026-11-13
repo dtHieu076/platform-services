@@ -5,6 +5,8 @@ import { Store } from '@ngrx/store';
 
 import { DateRelativePipe } from '../../../../share/pipes/date-relative.pipe';
 import { APP_ICONS } from '../../../../share/icon/icons.token';
+import { PlanBubbleComponent } from './plan-bubble.component';
+import { PlanPanelComponent } from './plan-panel.component';
 import { AgentSessionActions } from '../store/agent-session.action';
 import { selectAgentSessionState } from '../store/agent-session.reducer';
 import { FailureDetailActions } from '../store/failure-detail.action';
@@ -15,7 +17,7 @@ import type { AgentSessionState } from '../types/agent-session.state';
 @Component({
   selector: 'app-investigation-panel',
   standalone: true,
-  imports: [FormsModule, DateRelativePipe, JsonPipe],
+  imports: [FormsModule, DateRelativePipe, JsonPipe, PlanBubbleComponent, PlanPanelComponent],
   templateUrl: './investigation-panel.component.html',
   styleUrl: './investigation-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -49,6 +51,37 @@ export class InvestigationPanelComponent implements OnDestroy {
 
   protected readonly answerText = signal('');
   protected readonly expandedSteps = signal<Set<string>>(new Set());
+
+  protected readonly planOpen = signal(false);
+
+  private userToggledPlan = false;
+
+  protected readonly plan = computed(() => this.selectedSession()?.plan ?? null);
+
+  protected readonly showPlanPanel = computed(() => this.plan() !== null && this.planOpen());
+
+  protected readonly planProgress = computed(() => {
+    const p = this.plan();
+    if (!p) return null;
+    const total = p.steps.length;
+    const done = p.steps.filter((s) => s.status === 'DONE' || s.status === 'SKIPPED').length;
+    const inProgress = p.steps.filter((s) => s.status === 'IN_PROGRESS').length;
+    const current = p.steps.find((s) => s.status === 'IN_PROGRESS') ?? p.steps[done] ?? null;
+    return {
+      total,
+      done,
+      inProgress,
+      currentStepIndex: current ? current.index + 1 : done,
+    };
+  });
+
+  protected readonly planBadgeText = computed(() => {
+    const p = this.planProgress();
+    if (!p) return 'Chưa có kế hoạch';
+    if (p.inProgress > 0) return `Bước ${p.currentStepIndex}/${p.total}`;
+    if (p.done === p.total) return `Xong ${p.total}/${p.total}`;
+    return `Bước ${p.done}/${p.total}`;
+  });
 
   private pollingTimer?: ReturnType<typeof setInterval>;
 
@@ -103,6 +136,22 @@ export class InvestigationPanelComponent implements OnDestroy {
         }, 3000);
       }
     });
+
+    effect(() => {
+      if (this.userToggledPlan) return;
+      const session = this.selectedSession();
+      const plan = this.plan();
+      if (!session || !plan) {
+        this.planOpen.set(false);
+        return;
+      }
+      const active =
+        session.status === 'RUNNING' ||
+        session.status === 'WAITING_APPROVAL' ||
+        session.status === 'WAITING_HUMAN' ||
+        session.status === 'WAITING_OBSERVATION';
+      this.planOpen.set(active);
+    });
   }
 
   ngOnDestroy(): void {
@@ -112,8 +161,8 @@ export class InvestigationPanelComponent implements OnDestroy {
     }
   }
 
-  // FIX #1 — load detail khi click (bắt buộc để có steps)
   protected selectSession(id: string): void {
+    this.userToggledPlan = false;
     this.store.dispatch(AgentSessionActions.selectSession({ sessionId: id }));
     this.store.dispatch(AgentSessionActions.loadDetail({ sessionId: id }));
   }
@@ -160,7 +209,21 @@ export class InvestigationPanelComponent implements OnDestroy {
   protected isHumanRequest(step: AgentStepView): boolean {
     return step.type === 'SYSTEM_NOTE' && !!step.content?.startsWith('[ASK_HUMAN]');
   }
+  protected isPlanAction(step: AgentStepView): boolean {
+    if (step.type !== 'TOOL_RESULT') return false;
+    const name = step.toolName;
+    return name === 'make_plan' || name === 'update_plan_step' || name === 'abandon_plan';
+  }
 
+  protected togglePlanPanel(): void {
+    this.userToggledPlan = true;
+    this.planOpen.update((v) => !v);
+  }
+
+  protected closePlanPanel(): void {
+    this.userToggledPlan = true;
+    this.planOpen.set(false);
+  }
   protected getHumanQuestion(step: AgentStepView): string {
     return step.content?.replace('[ASK_HUMAN]', '').trim() ?? '';
   }

@@ -5,8 +5,6 @@ import { AgentSessionEffects } from './failure-detail/store/agent-session.effect
 import { agentSessionReducer } from './failure-detail/store/agent-session.reducer';
 import { SelfhealingAnalyticsEffects } from './analytics/store/selfhealing-analytics.effect';
 import { selfhealingAnalyticsReducer } from './analytics/store/selfhealing-analytics.reducer';
-import { SelfhealingConfigEffects } from './config/store/selfhealing-config.effect';
-import { selfhealingConfigReducer } from './config/store/selfhealing-config.reducer';
 import { ErrorCatalogEffects } from './error-catalog/store/error-catalog.effect';
 import { errorCatalogReducer } from './error-catalog/store/error-catalog.reducer';
 import { FailureDetailEffects } from './failure-detail/store/failure-detail.effect';
@@ -17,6 +15,8 @@ import { ProcessMapEffects } from './process-map/store/process-map.effect';
 import { processMapReducer } from './process-map/store/process-map.reducer';
 import { selfhealingFeatureGuard } from './guards/selfhealing-feature.guard';
 import { selfhealingRoleGuard } from './guards/selfhealing-role.guard';
+import { performanceInsightReducer } from './performance-insight/store/performance-insight.reducer';
+import { PerformanceInsightEffects } from './performance-insight/store/performance-insight.effect';
 
 export const routes: Routes = [
   {
@@ -40,6 +40,45 @@ export const routes: Routes = [
         data: { title: 'menu.selfhealing.approvals', icon: 'selfhealing', selfhealingRole: 'approve' },
         loadComponent: () =>
           import('./approvals/component/approvals-list.component').then((m) => m.ApprovalsListComponent),
+      },
+
+      // Performance Insights — Inbox
+      {
+        path: 'performance-insights',
+        pathMatch: 'full',
+        canActivate: [selfhealingRoleGuard],
+        data: {
+          title: 'menu.selfhealing.performanceInsights',
+          icon: 'selfhealing',
+          selfhealingRole: 'view',
+        },
+        providers: [
+          provideState('performanceInsight', performanceInsightReducer),
+          provideEffects(PerformanceInsightEffects),
+        ],
+        loadComponent: () =>
+          import('./performance-insight/component/performance-insight-inbox.component').then(
+            (m) => m.PerformanceInsightInboxComponent,
+          ),
+      },
+
+      // Performance Insights — Detail
+      {
+        path: 'performance-insights/:id',
+        canActivate: [selfhealingRoleGuard],
+        data: {
+          title: 'menu.selfhealing.performanceInsightDetail',
+          icon: 'selfhealing',
+          selfhealingRole: 'view',
+        },
+        providers: [
+          provideState('performanceInsight', performanceInsightReducer),
+          provideEffects(PerformanceInsightEffects),
+        ],
+        loadComponent: () =>
+          import('./performance-insight/component/performance-insight-detail.component').then(
+            (m) => m.PerformanceInsightDetailComponent,
+          ),
       },
 
       // 2. Catalog
@@ -104,14 +143,8 @@ export const routes: Routes = [
       // 5. Config
       {
         path: 'config',
-        canActivate: [selfhealingRoleGuard],
-        data: { title: 'menu.selfhealing.config', icon: 'selfhealing', selfhealingRole: 'system-admin' },
-        providers: [
-          provideState('selfhealingConfig', selfhealingConfigReducer),
-          provideEffects(SelfhealingConfigEffects),
-        ],
-        loadComponent: () =>
-          import('./config/component/selfhealing-config.component').then((m) => m.SelfhealingConfigComponent),
+        redirectTo: '/settings/selfhealing',
+        pathMatch: 'full',
       },
 
       // 6. Failure detail — MUST BE LAST
