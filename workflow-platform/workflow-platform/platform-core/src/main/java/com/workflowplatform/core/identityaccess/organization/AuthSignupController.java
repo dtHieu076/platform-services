@@ -2,6 +2,7 @@ package com.workflowplatform.core.identityaccess.organization;
 
 import com.workflowplatform.core.identityaccess.organization.dto.SignupDtos.AcceptInvitationRequest;
 import com.workflowplatform.core.identityaccess.organization.dto.SignupDtos.AcceptInvitationResponse;
+import com.workflowplatform.core.identityaccess.organization.dto.SignupDtos.InvitationPreviewResponse;
 import com.workflowplatform.core.identityaccess.organization.dto.SignupDtos.RegisterUserRequest;
 import com.workflowplatform.core.identityaccess.organization.dto.SignupDtos.RegisterUserResponse;
 import com.workflowplatform.core.identityaccess.organization.dto.SignupDtos.ResendVerificationRequest;
@@ -14,9 +15,11 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -45,6 +48,12 @@ public class AuthSignupController {
       @Valid @RequestBody ResendVerificationRequest request) {
     signupService.resendVerification(request);
     return ResponseEntity.noContent().build();
+  }
+
+  @GetMapping("/invitations/preview")
+  public ResponseEntity<ApiResponse<InvitationPreviewResponse>> previewInvitation(
+      @RequestParam String token) {
+    return ResponseEntity.ok(ApiResponse.success(invitationService.preview(token)));
   }
 
   @PostMapping("/accept-invitation")

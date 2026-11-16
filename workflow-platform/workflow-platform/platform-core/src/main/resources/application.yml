@@ -190,10 +190,11 @@ platform:
         shutdown-grace-period-ms: ${WS_SHUTDOWN_GRACE_MS:25000}
         metrics-throttle-ms: ${WS_METRICS_THROTTLE_MS:500}
     mail:
-        enabled: true
-        from: dangthanhhieudth03@gmail.com
+        enabled: ${MAIL_ENABLED:true}
+        from: ${MAIL_FROM:dangthanhhieudth03@gmail.com}
         from-name: Nexura
-        frontend-base-url: https://platform-services-6tiu-liart.vercel.app
+        frontend-base-url: ${FRONTEND_BASE_URL:https://platform-services-6tiu-liart.vercel.app}
+        logo-url: ${MAIL_LOGO_URL:https://platform-services-6tiu-liart.vercel.app/nexura-logo.png}
     integration:
         metrics:
             aggregation-cron: "${METRICS_DAILY_CRON:0 0 2 * * *}"

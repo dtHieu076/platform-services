@@ -38,6 +38,21 @@ public class OrganizationUserWriterAdapter implements OrganizationUserWriterPort
   }
 
   @Override
+  public UUID createSsoUser(String email, String displayName) {
+    String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
+    if (users.existsByEmail(normalizedEmail)) {
+      throw BusinessException.of(ErrorCode.EMAIL_ALREADY_EXISTS, "EMAIL_ALREADY_EXISTS");
+    }
+    String safeName =
+        (displayName == null || displayName.trim().length() < 2)
+            ? normalizedEmail
+            : displayName.trim();
+    UserEntity user = UserEntity.createSsoUser(normalizedEmail, safeName);
+    user.verifyEmail(clock.now());
+    return users.save(user).getId();
+  }
+
+  @Override
   public void markEmailVerified(UUID userId) {
     users
         .findById(userId)
@@ -102,7 +117,8 @@ public class OrganizationUserWriterAdapter implements OrganizationUserWriterPort
                 u.getDisplayName(),
                 u.getStatus(),
                 u.getDeletedAt(),
-                u.getEmailVerifiedAt()));
+                u.getEmailVerifiedAt(),
+                u.hasLocalPassword()));
   }
 
   @Override
@@ -123,6 +139,7 @@ public class OrganizationUserWriterAdapter implements OrganizationUserWriterPort
                 u.getDisplayName(),
                 u.getStatus(),
                 u.getDeletedAt(),
-                u.getEmailVerifiedAt()));
+                u.getEmailVerifiedAt(),
+                u.hasLocalPassword()));
   }
 }

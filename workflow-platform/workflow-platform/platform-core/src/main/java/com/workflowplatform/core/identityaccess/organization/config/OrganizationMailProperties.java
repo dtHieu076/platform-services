@@ -4,12 +4,13 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "platform.mail")
 public record OrganizationMailProperties(
-    boolean enabled, String from, String fromName, String frontendBaseUrl) {
+    boolean enabled, String from, String fromName, String frontendBaseUrl, String logoUrl) {
 
   public OrganizationMailProperties {
     from = blank(from) ? "no-reply@nexura.local" : from.trim();
     fromName = blank(fromName) ? "Nexura" : fromName.trim();
     frontendBaseUrl = normalizeBaseUrl(frontendBaseUrl);
+    logoUrl = blank(logoUrl) ? null : logoUrl.trim();
   }
 
   private static String normalizeBaseUrl(String value) {

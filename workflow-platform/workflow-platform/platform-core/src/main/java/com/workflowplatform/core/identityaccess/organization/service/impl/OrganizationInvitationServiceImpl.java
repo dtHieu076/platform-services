@@ -4,6 +4,7 @@ import com.workflowplatform.core.identityaccess.organization.dto.OrganizationDto
 import com.workflowplatform.core.identityaccess.organization.dto.OrganizationDtos.InviteMemberRequest;
 import com.workflowplatform.core.identityaccess.organization.dto.SignupDtos.AcceptInvitationRequest;
 import com.workflowplatform.core.identityaccess.organization.dto.SignupDtos.AcceptInvitationResponse;
+import com.workflowplatform.core.identityaccess.organization.dto.SignupDtos.InvitationPreviewResponse;
 import com.workflowplatform.core.identityaccess.organization.entity.OrganizationEntity;
 import com.workflowplatform.core.identityaccess.organization.entity.OrganizationInvitationEntity;
 import com.workflowplatform.core.identityaccess.organization.entity.OrganizationMemberEntity;
@@ -168,6 +169,94 @@ public class OrganizationInvitationServiceImpl implements OrganizationInvitation
   }
 
   @Override
+  @Transactional(readOnly = true)
+  public InvitationPreviewResponse preview(String rawToken) {
+    if (rawToken == null || rawToken.isBlank()) {
+      throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "INVITATION_TOKEN_REQUIRED");
+    }
+    Instant now = clock.now();
+    OrganizationInvitationEntity invitation =
+        invitations
+            .findByTokenHash(sha256(rawToken.trim()))
+            .orElseThrow(
+                () -> BusinessException.of(ErrorCode.VALIDATION_ERROR, "INVITATION_TOKEN_INVALID"));
+    invitation.assertUsable(now);
+
+    OrganizationEntity org =
+        organizations
+            .findByIdAndDeletedAtIsNull(invitation.getOrganizationId())
+            .orElseThrow(
+                () -> BusinessException.of(ErrorCode.VALIDATION_ERROR, "ORGANIZATION_NOT_FOUND"));
+
+    Optional<UserSnapshot> userOpt = userWriter.findByEmail(invitation.getEmail());
+    boolean accountExists = userOpt.isPresent();
+    boolean hasLocalPassword = userOpt.map(UserSnapshot::hasLocalPassword).orElse(false);
+
+    return new InvitationPreviewResponse(
+        org.getId(),
+        org.getName(),
+        invitation.getEmail(),
+        invitation.getRole(),
+        resolveActorDisplayName(invitation.getInvitedBy()),
+        invitation.getExpiresAt(),
+        accountExists,
+        hasLocalPassword);
+  }
+
+  @Override
+  public AcceptInvitationResponse acceptForVerifiedEmail(
+      String rawToken, String verifiedEmail, String displayName) {
+    if (rawToken == null || rawToken.isBlank()) {
+      throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "INVITATION_TOKEN_REQUIRED");
+    }
+    if (verifiedEmail == null || verifiedEmail.isBlank()) {
+      throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "EMAIL_REQUIRED");
+    }
+    Instant now = clock.now();
+    OrganizationInvitationEntity invitation =
+        invitations
+            .findByTokenHash(sha256(rawToken.trim()))
+            .orElseThrow(
+                () -> BusinessException.of(ErrorCode.VALIDATION_ERROR, "INVITATION_TOKEN_INVALID"));
+
+    String normalizedVerified = verifiedEmail.trim().toLowerCase(Locale.ROOT);
+    if (!invitation.getEmail().equalsIgnoreCase(normalizedVerified)) {
+      throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "INVITATION_EMAIL_MISMATCH");
+    }
+    invitation.accept(now);
+
+    Optional<UserSnapshot> existing = userWriter.findByEmail(invitation.getEmail());
+    boolean accountCreated = false;
+    UUID userId;
+
+    if (existing.isPresent()) {
+      UserSnapshot user = existing.get();
+      if (user.isDisabled()) {
+        throw BusinessException.of(ErrorCode.ACCESS_DENIED, "ACCOUNT_DISABLED");
+      }
+      userId = user.id();
+      if (!user.isVerified()) {
+        userWriter.markEmailVerified(userId);
+      }
+    } else {
+      userId = userWriter.createSsoUser(invitation.getEmail(), displayName);
+      accountCreated = true;
+    }
+
+    OrganizationMemberEntity membership = activateMembership(invitation, userId, now);
+    invitations.save(invitation);
+    userWriter.setDefaultOrganization(userId, invitation.getOrganizationId());
+    audit.recordMemberJoined(userId, invitation.getOrganizationId(), membership.getRole());
+
+    return new AcceptInvitationResponse(
+        userId,
+        invitation.getEmail(),
+        invitation.getOrganizationId(),
+        membership.getId(),
+        accountCreated);
+  }
+
+  @Override
   public AcceptInvitationResponse accept(AcceptInvitationRequest request) {
     if (request == null || request.token() == null || request.token().isBlank()) {
       throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "INVITATION_TOKEN_REQUIRED");
@@ -202,6 +291,20 @@ public class OrganizationInvitationServiceImpl implements OrganizationInvitation
       userWriter.markEmailVerified(userId);
       accountCreated = true;
     }
+    OrganizationMemberEntity membership = activateMembership(invitation, userId, now);
+    invitations.save(invitation);
+    userWriter.setDefaultOrganization(userId, invitation.getOrganizationId());
+    audit.recordMemberJoined(userId, invitation.getOrganizationId(), membership.getRole());
+    return new AcceptInvitationResponse(
+        userId,
+        invitation.getEmail(),
+        invitation.getOrganizationId(),
+        membership.getId(),
+        accountCreated);
+  }
+
+  private OrganizationMemberEntity activateMembership(
+      OrganizationInvitationEntity invitation, UUID userId, Instant now) {
     OrganizationMemberEntity membership =
         members
             .findByOrganizationIdAndUserId(invitation.getOrganizationId(), userId)
@@ -214,16 +317,7 @@ public class OrganizationInvitationServiceImpl implements OrganizationInvitation
             .orElseGet(() ->
                 OrganizationMemberEntity.createActive(
                     invitation.getOrganizationId(), userId, invitation.getRole(), now));
-    membership = members.save(membership);
-    invitations.save(invitation);
-    userWriter.setDefaultOrganization(userId, invitation.getOrganizationId());
-    audit.recordMemberJoined(userId, invitation.getOrganizationId(), membership.getRole());
-    return new AcceptInvitationResponse(
-        userId,
-        invitation.getEmail(),
-        invitation.getOrganizationId(),
-        membership.getId(),
-        accountCreated);
+    return members.save(membership);
   }
 
   private OrganizationInvitationEntity loadPendingOrThrow(UUID organizationId, UUID invitationId) {

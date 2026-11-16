@@ -1,182 +1,224 @@
 <app-auth-shell
   pageTitle="Tham gia workspace"
-  pageSubtitle="Hoàn tất vài bước cuối để bắt đầu cộng tác trên Nexura."
+  pageSubtitle="Xác nhận lời mời để bắt đầu cộng tác trên Nexura."
   [brandLines]="['Cùng nhau.', 'Làm nên khác biệt.']">
-  @if (!hasToken()) {
-    <div class="invite-state invite-state--failed">
-      <div class="invite-state__icon">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <circle cx="12" cy="12" r="9"></circle>
-          <path d="M12 8v5"></path>
-          <path d="M12 16.5h.01"></path>
-        </svg>
+  @if (loadingPreview()) {
+    <div class="invite-panel invite-panel--center" role="status" aria-live="polite">
+      <div class="spinner" aria-hidden="true"></div>
+      <p class="loading-text">Đang kiểm tra lời mời...</p>
+    </div>
+  } @else if (previewError()) {
+    <div class="invite-panel">
+      <div class="invite-state invite-state--failed">
+        <div class="invite-state__icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 8v5"></path>
+            <path d="M12 16.5h.01"></path>
+          </svg>
+        </div>
+        <h2>Không thể mở lời mời</h2>
+        <p>{{ previewError() }}</p>
+        <p class="link-below"><a routerLink="/login">Quay lại đăng nhập</a></p>
       </div>
-      <h2>Lời mời không hợp lệ</h2>
-      <p>Đường dẫn mời không tồn tại hoặc thiếu mã xác thực. Vui lòng liên hệ người quản trị workspace.</p>
-      <p class="link-below"><a routerLink="/login">Quay lại đăng nhập</a></p>
     </div>
   } @else if (success()) {
-    <div class="invite-state invite-state--success">
-      <div class="invite-state__icon">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <circle cx="12" cy="12" r="9"></circle>
-          <path d="M8 12l3 3 5-6"></path>
-        </svg>
+    <div class="invite-panel">
+      <div class="invite-state invite-state--success">
+        <div class="invite-state__icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M8 12l3 3 5-6"></path>
+          </svg>
+        </div>
+        <h2>Chào mừng bạn đến {{ preview()?.organizationName || 'Nexura' }}</h2>
+        @if (accountCreated()) {
+          <p>Tài khoản đã được tạo và bạn đã tham gia workspace. Hãy đăng nhập để bắt đầu.</p>
+        } @else {
+          <p>Tài khoản hiện có đã được liên kết với workspace. Hãy đăng nhập để tiếp tục.</p>
+        }
+        <button class="primary-btn" type="button" (click)="goToLogin()">Đăng nhập ngay</button>
       </div>
-      <h2>Chào mừng bạn đến Nexura</h2>
-      @if (accountCreated()) {
-        <p>Tài khoản đã được tạo và bạn đã tham gia workspace. Hãy đăng nhập để bắt đầu.</p>
-      } @else {
-        <p>Tài khoản hiện có đã được liên kết với workspace. Hãy đăng nhập để tiếp tục.</p>
+    </div>
+  } @else if (preview(); as p) {
+    <div class="invite-panel">
+      <!-- Tóm tắt lời mời từ server -->
+      <div class="invite-summary">
+        <div class="invite-summary__row">
+          <span class="invite-summary__label">Workspace</span>
+          <strong class="invite-summary__value">{{ p.organizationName }}</strong>
+        </div>
+        <div class="invite-summary__row">
+          <span class="invite-summary__label">Email được mời</span>
+          <span class="invite-summary__value">{{ p.email }}</span>
+        </div>
+        <div class="invite-summary__row">
+          <span class="invite-summary__label">Người mời</span>
+          <span class="invite-summary__value">{{ p.inviterDisplayName }}</span>
+        </div>
+        <div class="invite-summary__row">
+          <span class="invite-summary__label">Vai trò</span>
+          <span class="role-badge">{{ p.role | titlecase }}</span>
+        </div>
+      </div>
+      @if (errorMessage()) {
+        <div class="alert" role="alert" aria-live="polite">
+          <svg
+            class="alert__icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 8v5"></path>
+            <path d="M12 16.5h.01"></path>
+          </svg>
+          <div class="alert__body">
+            <p class="alert__title">Chưa thể tham gia</p>
+            <p class="alert__message">{{ errorMessage() }}</p>
+          </div>
+        </div>
       }
-      <button class="primary-btn" type="button" (click)="goToLogin()">Đăng nhập ngay</button>
-    </div>
-  } @else {
-    @if (errorMessage()) {
-      <div class="alert" role="alert" aria-live="polite">
-        <svg
-          class="alert__icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          aria-hidden="true">
-          <circle cx="12" cy="12" r="9"></circle>
-          <path d="M12 8v5"></path>
-          <path d="M12 16.5h.01"></path>
-        </svg>
-        <div class="alert__body">
-          <p class="alert__title">Chưa thể tham gia</p>
-          <p class="alert__message">{{ errorMessage() }}</p>
-        </div>
+      <!-- Google 1-click cho cả 2 trường hợp (vào thẳng workspace không cần đặt mật khẩu) -->
+      <div class="google-login-button" [class.is-disabled]="isLoading()">
+        <span class="google-login-button__surface" aria-hidden="true">
+          <svg class="google-login-button__icon" viewBox="0 0 48 48">
+            <path
+              fill="#EA4335"
+              d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+            <path
+              fill="#4285F4"
+              d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+            <path
+              fill="#FBBC05"
+              d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+            <path
+              fill="#34A853"
+              d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+          </svg>
+          <span class="google-login-button__label">Tiếp tục với Google ({{ p.email }})</span>
+        </span>
+        <div #googleBtnContainer class="google-login-button__overlay"></div>
       </div>
-    }
-    <div class="mode-tabs" role="tablist" aria-label="Loại tài khoản">
-      <button
-        type="button"
-        role="tab"
-        class="mode-tabs__btn"
-        [class.is-active]="!hasAccount()"
-        [attr.aria-selected]="!hasAccount()"
-        [disabled]="isLoading()"
-        (click)="setHasAccount(false)">
-        Tạo tài khoản mới
-      </button>
-      <button
-        type="button"
-        role="tab"
-        class="mode-tabs__btn"
-        [class.is-active]="hasAccount()"
-        [attr.aria-selected]="hasAccount()"
-        [disabled]="isLoading()"
-        (click)="setHasAccount(true)">
-        Đã có tài khoản
-      </button>
-    </div>
-    <form
-      #acceptFormElement
-      class="auth-form"
-      [formGroup]="form"
-      (ngSubmit)="onSubmit()"
-      [attr.aria-busy]="isLoading()"
-      novalidate>
-      @if (!hasAccount()) {
-        <div class="form-field">
-          <label class="form-field__label" for="invite-name">Tên hiển thị của bạn</label>
-          <input
-            id="invite-name"
-            class="form-field__input"
-            type="text"
-            formControlName="displayName"
-            autocomplete="name"
-            maxlength="120"
-            placeholder="Nguyễn Văn A"
-            [readonly]="isLoading()"
-            [class.is-invalid]="
-              form.controls.displayName.invalid && (form.controls.displayName.touched || submitAttempted())
-            " />
-          @if (form.controls.displayName.invalid && (form.controls.displayName.touched || submitAttempted())) {
-            <p class="form-field__error" role="alert">Vui lòng nhập tên hiển thị (2–120 ký tự).</p>
-          }
+      @if (p.accountExists) {
+        <div class="divider"><span>Hoặc xác nhận nhanh</span></div>
+        <div class="existing-note">
+          Email
+          <strong>{{ p.email }}</strong>
+          đã có tài khoản Nexura. Bạn có thể bấm nút bên dưới để tham gia ngay, sau đó đăng nhập bằng tài khoản hiện có.
         </div>
-        <div class="form-field">
-          <label class="form-field__label" for="invite-password">Tạo mật khẩu</label>
-          <div class="password-wrapper">
+        <button class="submit-btn" type="button" [disabled]="submitDisabled()" (click)="acceptExistingAccount()">
+          <span class="submit-btn__content" [class.submit-btn__content--hidden]="isLoading()">
+            Chấp nhận &amp; Tham gia {{ p.organizationName }}
+          </span>
+          @if (isLoading()) {
+            <span class="submit-btn__loading" role="status" aria-live="polite">
+              <span class="submit-btn__spinner" aria-hidden="true"></span>
+              <span>Đang xử lý...</span>
+            </span>
+          }
+        </button>
+      } @else {
+        <div class="divider"><span>Hoặc tạo mật khẩu cho email này</span></div>
+        <form
+          #acceptFormElement
+          class="auth-form"
+          [formGroup]="form"
+          (ngSubmit)="onSubmitNewPassword()"
+          [attr.aria-busy]="isLoading()"
+          novalidate>
+          <div class="form-field">
+            <label class="form-field__label" for="invite-name">Tên hiển thị của bạn</label>
             <input
-              id="invite-password"
+              id="invite-name"
               class="form-field__input"
-              [type]="passwordVisible() ? 'text' : 'password'"
-              formControlName="password"
-              autocomplete="new-password"
-              placeholder="Ít nhất 8 ký tự"
+              type="text"
+              formControlName="displayName"
+              autocomplete="name"
+              maxlength="120"
+              placeholder="Nguyễn Văn A"
               [readonly]="isLoading()"
               [class.is-invalid]="
-                form.controls.password.invalid && (form.controls.password.touched || submitAttempted())
+                form.controls.displayName.invalid && (form.controls.displayName.touched || submitAttempted())
               " />
-            <button
-              class="password-toggle"
-              type="button"
-              [disabled]="isLoading()"
-              [attr.aria-label]="passwordVisible() ? 'Ẩn mật khẩu' : 'Hiển thị mật khẩu'"
-              [attr.aria-pressed]="passwordVisible()"
-              (click)="togglePasswordVisibility()">
-              @if (passwordVisible()) {
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                  <path
-                    d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
-                  <line x1="1" y1="1" x2="23" y2="23"></line>
-                </svg>
-              } @else {
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                  <circle cx="12" cy="12" r="3"></circle>
-                </svg>
-              }
-            </button>
+            @if (form.controls.displayName.invalid && (form.controls.displayName.touched || submitAttempted())) {
+              <p class="form-field__error" role="alert">Vui lòng nhập tên hiển thị (2–120 ký tự).</p>
+            }
           </div>
-          @if (passwordStrength().level > 0) {
-            <div class="password-strength" [attr.data-level]="passwordStrength().level">
-              <div class="password-strength__bars">
-                @for (i of [1, 2, 3, 4]; track i) {
-                  <span
-                    class="password-strength__bar"
-                    [class.is-filled]="i <= passwordStrength().level"
-                    [style.--fill-color]="passwordStrength().color"></span>
+          <div class="form-field">
+            <label class="form-field__label" for="invite-password">Mật khẩu đăng nhập</label>
+            <div class="password-wrapper">
+              <input
+                id="invite-password"
+                class="form-field__input"
+                [type]="passwordVisible() ? 'text' : 'password'"
+                formControlName="password"
+                autocomplete="new-password"
+                placeholder="Ít nhất 8 ký tự"
+                [readonly]="isLoading()"
+                [class.is-invalid]="
+                  form.controls.password.invalid && (form.controls.password.touched || submitAttempted())
+                " />
+              <button
+                class="password-toggle"
+                type="button"
+                [disabled]="isLoading()"
+                [attr.aria-label]="passwordVisible() ? 'Ẩn mật khẩu' : 'Hiển thị mật khẩu'"
+                [attr.aria-pressed]="passwordVisible()"
+                (click)="togglePasswordVisibility()">
+                @if (passwordVisible()) {
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path
+                      d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                    <line x1="1" y1="1" x2="23" y2="23"></line>
+                  </svg>
+                } @else {
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
                 }
-              </div>
-              <span class="password-strength__label" [style.color]="passwordStrength().color">
-                {{ passwordStrength().label }}
-              </span>
+              </button>
             </div>
-          }
-          <p class="form-field__hint">Tối thiểu 8 ký tự, gồm chữ hoa, số và ký tự đặc biệt.</p>
-          @if (form.controls.password.invalid && (form.controls.password.touched || submitAttempted())) {
-            <p class="form-field__error" role="alert">
-              Mật khẩu cần ít nhất 8 ký tự, gồm chữ hoa, số và ký tự đặc biệt.
-            </p>
-          }
-        </div>
-      } @else {
-        <div class="existing-account-box">
-          <div class="existing-account-box__title">Liên kết tài khoản Nexura hiện có</div>
-          <p class="existing-account-box__desc">
-            Chúng tôi sẽ xác nhận lời mời qua email của bạn và thêm tài khoản hiện tại vào workspace này.
-          </p>
-        </div>
+            @if (passwordStrength().level > 0) {
+              <div class="password-strength" [attr.data-level]="passwordStrength().level">
+                <div class="password-strength__bars">
+                  @for (i of [1, 2, 3, 4]; track i) {
+                    <span
+                      class="password-strength__bar"
+                      [class.is-filled]="i <= passwordStrength().level"
+                      [style.--fill-color]="passwordStrength().color"></span>
+                  }
+                </div>
+                <span class="password-strength__label" [style.color]="passwordStrength().color">
+                  {{ passwordStrength().label }}
+                </span>
+              </div>
+            }
+            <p class="form-field__hint">Tối thiểu 8 ký tự, gồm chữ hoa, số và ký tự đặc biệt.</p>
+            @if (form.controls.password.invalid && (form.controls.password.touched || submitAttempted())) {
+              <p class="form-field__error" role="alert">
+                Mật khẩu cần ít nhất 8 ký tự, gồm chữ hoa, số và ký tự đặc biệt.
+              </p>
+            }
+          </div>
+          <button class="submit-btn" type="submit" [disabled]="submitDisabled()">
+            <span class="submit-btn__content" [class.submit-btn__content--hidden]="isLoading()">
+              Tạo tài khoản &amp; Tham gia
+            </span>
+            @if (isLoading()) {
+              <span class="submit-btn__loading" role="status" aria-live="polite">
+                <span class="submit-btn__spinner" aria-hidden="true"></span>
+                <span>Đang xử lý...</span>
+              </span>
+            }
+          </button>
+        </form>
       }
-      <button class="submit-btn" type="submit" [disabled]="submitDisabled()">
-        <span class="submit-btn__content" [class.submit-btn__content--hidden]="isLoading()">Tham gia workspace</span>
-        @if (isLoading()) {
-          <span class="submit-btn__loading" role="status" aria-live="polite">
-            <span class="submit-btn__spinner" aria-hidden="true"></span>
-            <span>Đang xử lý...</span>
-          </span>
-        }
-      </button>
       <p class="link-below">
-        Đã có phiên đăng nhập?
-        <a routerLink="/login">Đăng nhập</a>
+        <a routerLink="/login">Quay lại đăng nhập</a>
       </p>
-    </form>
+    </div>
   }
 </app-auth-shell>

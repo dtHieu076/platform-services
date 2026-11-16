@@ -38,6 +38,8 @@ public final class OrganizationPorts {
   public interface OrganizationUserWriterPort {
     UUID createPendingUser(String email, String displayName, String rawPassword);
 
+    UUID createSsoUser(String email, String displayName);
+
     void markEmailVerified(UUID userId);
 
     void setDefaultOrganization(UUID userId, UUID organizationId);
@@ -59,7 +61,8 @@ public final class OrganizationPorts {
         String displayName,
         String status,
         Instant deletedAt,
-        Instant emailVerifiedAt) {
+        Instant emailVerifiedAt,
+        boolean hasLocalPassword) {
       public boolean isVerified() {
         return emailVerifiedAt != null;
       }

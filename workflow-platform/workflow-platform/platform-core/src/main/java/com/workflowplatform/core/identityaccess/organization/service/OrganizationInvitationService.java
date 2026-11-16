@@ -4,6 +4,7 @@ import com.workflowplatform.core.identityaccess.organization.dto.OrganizationDto
 import com.workflowplatform.core.identityaccess.organization.dto.OrganizationDtos.InviteMemberRequest;
 import com.workflowplatform.core.identityaccess.organization.dto.SignupDtos.AcceptInvitationRequest;
 import com.workflowplatform.core.identityaccess.organization.dto.SignupDtos.AcceptInvitationResponse;
+import com.workflowplatform.core.identityaccess.organization.dto.SignupDtos.InvitationPreviewResponse;
 import java.util.List;
 import java.util.UUID;
 
@@ -17,5 +18,10 @@ public interface OrganizationInvitationService {
 
   void revoke(UUID actorUserId, UUID organizationId, UUID invitationId);
 
+  InvitationPreviewResponse preview(String rawToken);
+
   AcceptInvitationResponse accept(AcceptInvitationRequest request);
+
+  AcceptInvitationResponse acceptForVerifiedEmail(
+      String rawToken, String verifiedEmail, String displayName);
 }

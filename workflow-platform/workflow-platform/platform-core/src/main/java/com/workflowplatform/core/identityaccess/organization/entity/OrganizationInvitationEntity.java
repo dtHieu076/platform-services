@@ -93,14 +93,17 @@ public class OrganizationInvitationEntity {
     return acceptedAt == null && revokedAt == null && expiresAt.isAfter(now);
   }
 
+  public void assertUsable(Instant now) {
+    ensureUsable(now);
+  }
+
   public boolean isExpired(Instant now) {
     return !expiresAt.isAfter(now);
   }
 
   private void ensureUsable(Instant now) {
     if (acceptedAt != null) {
-      throw BusinessException.of(
-          ErrorCode.VALIDATION_ERROR, "INVITATION_ALREADY_ACCEPTED");
+      throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "INVITATION_ALREADY_ACCEPTED");
     }
     if (revokedAt != null) {
       throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "INVITATION_REVOKED");
