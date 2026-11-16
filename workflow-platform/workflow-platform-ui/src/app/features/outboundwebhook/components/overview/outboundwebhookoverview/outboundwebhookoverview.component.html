@@ -1,0 +1,145 @@
+<main class="page-container ow-overview">
+  <section class="page-hero">
+    <div class="page-hero__main">
+      <p class="page-hero__eyebrow">OUTBOUND WEBHOOK</p>
+      <h1 class="page-hero__title">Tổng quan gửi dữ liệu</h1>
+      <p class="page-hero__subtitle">
+        Theo dõi khả năng kết nối, tốc độ phản hồi và các sự cố cần xử lý trong một không gian vận hành rõ ràng.
+      </p>
+    </div>
+    <div class="page-hero__actions">
+      <button class="btn btn-secondary" type="button" (click)="refresh()" [disabled]="loading()">Làm mới</button>
+      <a class="btn btn-primary" routerLink="../endpoints/new">Tạo điểm nhận</a>
+    </div>
+  </section>
+  @if (error()) {
+    <section class="alert alert--error">
+      <div class="alert__body">
+        <p class="alert__title">Không thể tải tổng quan</p>
+        <p class="alert__message">{{ error()?.message }}</p>
+      </div>
+    </section>
+  }
+  @if (loading() && !overview()) {
+    <section class="state-card state-card--loading">
+      <span class="spinner"></span>
+      <p>Đang tổng hợp hoạt động webhook...</p>
+    </section>
+  } @else {
+    <section class="metric-grid" aria-label="Chỉ số vận hành">
+      <article class="metric-card">
+        <span class="metric-card__label">Điểm nhận hoạt động</span>
+        <strong class="metric-card__value">{{ overview()?.activeEndpoints ?? 0 }}</strong>
+        <span class="metric-card__hint">{{ overview()?.pausedEndpoints ?? 0 }} đang tạm dừng</span>
+      </article>
+      <article class="metric-card">
+        <span class="metric-card__label">Quy tắc hoạt động</span>
+        <strong class="metric-card__value">{{ overview()?.activeSubscriptions ?? 0 }}</strong>
+        <span class="metric-card__hint">Đang điều phối dữ liệu</span>
+      </article>
+      <article class="metric-card">
+        <span class="metric-card__label">Tỷ lệ thành công 24 giờ</span>
+        <strong class="metric-card__value metric-card__value--success">{{ successRate() }}</strong>
+        <span class="metric-card__hint">{{ overview()?.delivered24h ?? 0 | number }} lượt gửi thành công</span>
+      </article>
+      <article class="metric-card">
+        <span class="metric-card__label">Độ trễ phản hồi</span>
+        <strong class="metric-card__value">{{ latency() }}</strong>
+        <span class="metric-card__hint">95% yêu cầu thấp hơn mức này</span>
+      </article>
+    </section>
+    <section class="overview-grid">
+      <article class="panel-card overview-panel">
+        <header class="panel-head">
+          <div>
+            <h2>Tình trạng vận hành</h2>
+            <p>Khả năng gửi dữ liệu trong 24 giờ gần nhất</p>
+          </div>
+          <a class="link-action" routerLink="../deliveries">Xem lịch sử</a>
+        </header>
+        <div class="health-row">
+          <div class="health-copy">
+            <span>Tổng số lần thử</span>
+            <strong>{{ overview()?.attempts24h ?? 0 | number }}</strong>
+          </div>
+          <div class="health-copy">
+            <span>Sự cố chưa xử lý</span>
+            <strong [class.text-danger]="(overview()?.deadLetters ?? 0) > 0">
+              {{ overview()?.deadLetters ?? 0 | number }}
+            </strong>
+          </div>
+          <div class="health-copy">
+            <span>Dữ liệu chờ lâu nhất</span>
+            <strong>
+              {{ overview()?.oldestPendingAt ? (overview()?.oldestPendingAt | date: 'dd/MM/yyyy HH:mm') : 'Không có' }}
+            </strong>
+          </div>
+        </div>
+        <div class="success-track">
+          <div class="success-track__bar" [style.width.%]="(overview()?.successRate24h ?? 0) * 100"></div>
+        </div>
+      </article>
+      <article class="panel-card overview-panel">
+        <header class="panel-head">
+          <div>
+            <h2>Cần chú ý</h2>
+            <p>Điểm nhận có dấu hiệu không ổn định</p>
+          </div>
+          <a class="link-action" routerLink="../failures">Xem sự cố</a>
+        </header>
+        @if (attentionEndpoints().length) {
+          <div class="attention-list">
+            @for (endpoint of attentionEndpoints(); track endpoint.id) {
+              <a class="attention-item" [routerLink]="['../endpoints', endpoint.id]">
+                <div>
+                  <strong>{{ endpoint.name }}</strong>
+                  <span>{{ endpoint.lastFailureReason || 'Có lỗi gửi dữ liệu gần đây' }}</span>
+                </div>
+                <app-outboundwebhook-endpointstatus [status]="endpoint.status" />
+              </a>
+            }
+          </div>
+        } @else {
+          <div class="quiet-state">
+            <span class="quiet-state__mark"></span>
+            <div>
+              <strong>Hệ thống đang ổn định</strong>
+              <p>Không có điểm nhận nào cần xử lý ngay.</p>
+            </div>
+          </div>
+        }
+      </article>
+    </section>
+    <section class="panel-card quick-panel">
+      <header class="panel-head">
+        <div>
+          <h2>Bắt đầu nhanh</h2>
+          <p>Tạo kết nối mới hoặc điều chỉnh luồng dữ liệu hiện có</p>
+        </div>
+      </header>
+      <div class="quick-grid">
+        <a class="quick-link" routerLink="../endpoints/new">
+          <span class="quick-link__index">01</span>
+          <div>
+            <strong>Tạo điểm nhận</strong>
+            <p>Khai báo nơi hệ thống bên ngoài nhận dữ liệu.</p>
+          </div>
+        </a>
+        <a class="quick-link" routerLink="../subscriptions/new">
+          <span class="quick-link__index">02</span>
+          <div>
+            <strong>Tạo quy tắc gửi</strong>
+            <p>Chọn dữ liệu, điều kiện và thời điểm gửi.</p>
+          </div>
+        </a>
+        <a class="quick-link" routerLink="../failures">
+          <span class="quick-link__index">03</span>
+          <div>
+            <strong>Xử lý sự cố</strong>
+            <p>Kiểm tra và gửi lại dữ liệu thất bại.</p>
+          </div>
+        </a>
+      </div>
+    </section>
+  }
+</main>

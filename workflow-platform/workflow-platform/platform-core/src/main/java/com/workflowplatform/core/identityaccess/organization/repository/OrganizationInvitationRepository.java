@@ -11,7 +11,6 @@ import org.springframework.data.repository.query.Param;
 
 public interface OrganizationInvitationRepository
     extends JpaRepository<OrganizationInvitationEntity, UUID> {
-
   Optional<OrganizationInvitationEntity> findByTokenHash(String tokenHash);
 
   @Query(
@@ -27,7 +26,15 @@ public interface OrganizationInvitationRepository
           + "AND i.acceptedAt IS NULL AND i.revokedAt IS NULL "
           + "AND i.expiresAt > :now")
   boolean existsPending(
-      @Param("orgId") UUID orgId,
-      @Param("email") String email,
-      @Param("now") Instant now);
+      @Param("orgId") UUID orgId, @Param("email") String email, @Param("now") Instant now);
+
+  @org.springframework.data.jpa.repository.Modifying(
+      flushAutomatically = true,
+      clearAutomatically = true)
+  @Query(
+      "UPDATE OrganizationInvitationEntity i SET i.revokedAt = :now "
+          + "WHERE i.organizationId = :orgId AND LOWER(i.email) = LOWER(:email) "
+          + "AND i.acceptedAt IS NULL AND i.revokedAt IS NULL AND i.expiresAt <= :now")
+  int revokeExpiredPending(
+      @Param("orgId") UUID orgId, @Param("email") String email, @Param("now") Instant now);
 }

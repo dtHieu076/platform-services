@@ -32,6 +32,9 @@ export class FailureInboxComponent implements OnInit, OnDestroy {
     () => this.state()?.filter ?? { page: 1, pageSize: 20, sortBy: 'detectedAt', sortDir: 'desc' },
   );
 
+  protected readonly roiSummary = computed(() => this.state()?.roiSummary ?? null);
+  protected readonly roiSummaryLoading = computed(() => this.state()?.roiSummaryStatus === 'loading');
+
   // ─── Summary ────────────────────────────────────
   protected readonly summary = computed(() => this.state()?.summary ?? null);
   protected readonly summaryLoading = computed(() => this.state()?.summaryStatus === 'loading');
@@ -45,6 +48,7 @@ export class FailureInboxComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.store.dispatch(FailureInboxActions.loadList({}));
     this.store.dispatch(FailureInboxActions.loadSummary());
+    this.store.dispatch(FailureInboxActions.loadRoiSummary());
     this.realtimeStore.startForInbox();
   }
 
@@ -68,7 +72,11 @@ export class FailureInboxComponent implements OnInit, OnDestroy {
     if (page < 1 || page > totalPages) return;
     this.store.dispatch(FailureInboxActions.changeFilter({ patch: { page } }));
   }
-
+  protected readonly roiHoursSaved = computed(() => {
+    const r = this.roiSummary();
+    if (!r) return 0;
+    return Math.round(r.totalEstimatedMinutesSaved / 60);
+  });
   private formatDuration(seconds: number): string {
     if (seconds < 60) return `${Math.round(seconds)}s`;
     if (seconds < 3600) return `${(seconds / 60).toFixed(1)}m`;

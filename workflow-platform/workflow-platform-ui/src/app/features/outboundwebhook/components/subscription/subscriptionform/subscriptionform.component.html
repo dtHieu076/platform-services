@@ -1,0 +1,232 @@
+<div class="rule-wizard-page">
+  <!-- ============================================================ -->
+  <!-- PAGE HERO + STATUS BADGE TIẾN ĐỘ                            -->
+  <!-- ============================================================ -->
+  <header class="page-hero">
+    <div class="page-hero__main">
+      <div class="page-hero__title-row">
+        <h1 class="page-hero__title">{{ id() ? 'Cập nhật quy tắc gửi' : 'Tạo quy tắc gửi mới' }}</h1>
+      </div>
+      <p class="page-hero__subtitle">
+        Cấu hình quy tắc chuyển tiếp webhook theo luồng dữ liệu 6 bước: điểm nhận, sự kiện, bộ lọc, chế độ gửi và chính
+        sách thử lại.
+      </p>
+      <!-- CHỈ BÁO BƯỚC HIỆN TẠI -->
+      <div class="page-hero__meta">
+        <span class="meta-chip meta-chip--accent">
+          <span class="meta-chip__label">Tiến trình:</span>
+          <span class="meta-chip__value">
+            Bước {{ step() }}/6 — {{ currentStepTitle() }} ({{ progressPercentage() }}%)
+          </span>
+        </span>
+      </div>
+    </div>
+    <div class="page-hero__actions">
+      <button type="button" class="btn btn--secondary" (click)="cancel()">Hủy</button>
+    </div>
+  </header>
+  <!-- ============================================================ -->
+  <!-- STEPPER VỚI THANH TIẾN ĐỘ CHẠY PHÍA TRÊN                     -->
+  <!-- ============================================================ -->
+  <div class="stepper-container">
+    <!-- THANH PROGRESS BAR XANH CHẠY PHÍA TRÊN -->
+    <div class="stepper-progress">
+      <div class="stepper-progress__bar" [style.width.%]="progressPercentage()"></div>
+    </div>
+    <nav class="step-indicator" aria-label="Các bước tạo quy tắc">
+      @for (label of stepTitles; track label; let i = $index; let last = $last) {
+        <button
+          type="button"
+          class="step-indicator__item"
+          [class.step-indicator__item--current]="step() === i + 1"
+          [class.step-indicator__item--completed]="step() > i + 1"
+          [disabled]="!canNavigateToStep(i + 1)"
+          (click)="goToStep(i + 1)">
+          <span class="step-indicator__number">
+            @if (step() > i + 1) {
+              <!-- Icon dấu tích khi bước đã hoàn thành -->
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true">
+                <path d="M5 13l4 4L19 7" />
+              </svg>
+            } @else {
+              <span>{{ i + 1 }}</span>
+            }
+          </span>
+          <span class="step-indicator__label">{{ label }}</span>
+        </button>
+        @if (!last) {
+          <span
+            class="step-indicator__separator"
+            [class.step-indicator__separator--active]="step() > i + 1"
+            aria-hidden="true"></span>
+        }
+      }
+    </nav>
+  </div>
+  <!-- ============================================================ -->
+  <!-- FORM CARD & STEPS                                            -->
+  <!-- ============================================================ -->
+  <div class="form-card form-body">
+    <!-- STEP 1: ĐIỂM NHẬN & THÔNG TIN CƠ BẢN -->
+    @if (step() === 1) {
+      <section class="wizard-step">
+        <div class="wizard-step__head">
+          <h3>01. Chọn điểm nhận &amp; Thông tin quy tắc</h3>
+          <p>Dữ liệu sự kiện phù hợp với quy tắc này sẽ được chuyển tới điểm nhận bên dưới.</p>
+        </div>
+        <app-outboundwebhook-endpointselector
+          [endpoints]="endpoints()"
+          [selectedId]="endpointId"
+          (selectionChange)="endpointId = $event" />
+        <div class="field-grid field-grid--stacked">
+          <label class="form-field">
+            <span class="form-field__label">
+              Tên quy tắc gửi
+              <span class="text-danger">*</span>
+            </span>
+            <input
+              class="form-field__input"
+              type="text"
+              [(ngModel)]="name"
+              placeholder="Ví dụ: Order Payment Notifications" />
+          </label>
+          <!-- DROPDOWN NHÓM QUẢN LÝ (THAY VÌ NHẬP TAY) -->
+          <label class="form-field">
+            <span class="form-field__label">
+              Nhóm quản lý
+              <span class="text-danger">*</span>
+            </span>
+            <select class="form-field__select" [(ngModel)]="ownerTeamId">
+              <option value="">— Chọn nhóm quản lý —</option>
+              @for (team of cache.teams(); track team.id) {
+                <option [value]="team.id">{{ team.displayName || team.name }}</option>
+              }
+            </select>
+            <span class="form-field__hint">Chỉ thành viên thuộc nhóm này mới có quyền cấu hình quy tắc.</span>
+          </label>
+          <label class="form-field form-field--full">
+            <span class="form-field__label">Mô tả</span>
+            <textarea
+              class="form-field__textarea"
+              rows="2"
+              [(ngModel)]="description"
+              placeholder="Mô tả mục đích của quy tắc gửi..."></textarea>
+          </label>
+        </div>
+      </section>
+    }
+    <!-- STEP 2: DỮ LIỆU CẦN GỬI -->
+    @if (step() === 2) {
+      <section class="wizard-step">
+        <div class="wizard-step__head">
+          <h3>02. Chọn loại sự kiện cần gửi</h3>
+          <p>Chỉ chọn những sự kiện hệ thống nhận thực sự cần để giảm tải lưu lượng mạng.</p>
+        </div>
+        <app-outboundwebhook-eventselector
+          [eventTypes]="catalog()"
+          [selected]="selectedEventTypes"
+          (selectionChange)="selectedEventTypes = $event" />
+      </section>
+    }
+    <!-- STEP 3: ĐIỀU KIỆN LỌC -->
+    @if (step() === 3) {
+      <section class="wizard-step">
+        <div class="wizard-step__head">
+          <h3>03. Điều kiện lọc dữ liệu</h3>
+          <p>Chỉ phát webhook khi nội dung sự kiện thỏa mãn các điều kiện lọc sau.</p>
+        </div>
+        <app-outboundwebhook-filterbuilder
+          [value]="filter"
+          [eventTypes]="selectedCatalog()"
+          (valueChange)="filter = $event" />
+      </section>
+    }
+    <!-- STEP 4: THỜI ĐIỂM GỬI -->
+    @if (step() === 4) {
+      <section class="wizard-step">
+        <div class="wizard-step__head">
+          <h3>04. Thời điểm kích hoạt gửi</h3>
+          <p>Chọn gửi ngay lập tức khi phát sinh sự kiện hoặc tích lũy theo số lượng trong khoảng thời gian.</p>
+        </div>
+        <app-outboundwebhook-triggerform
+          [value]="trigger"
+          [fields]="selectedCatalog()[0]?.filterableFields ?? []"
+          (valueChange)="trigger = $event" />
+      </section>
+    }
+    <!-- STEP 5: XỬ LÝ LỖI -->
+    @if (step() === 5) {
+      <section class="wizard-step">
+        <div class="wizard-step__head">
+          <h3>05. Chính sách thử lại khi thất bại</h3>
+          <p>Kiểm soát số lần gửi lại, khoảng cách thời gian thử và danh sách các mã lỗi HTTP được phép retry.</p>
+        </div>
+        <app-outboundwebhook-deliverypolicyform [value]="policy" (valueChange)="policy = $event" />
+      </section>
+    }
+    <!-- STEP 6: XÁC NHẬN -->
+    @if (step() === 6) {
+      <section class="wizard-step">
+        <div class="wizard-step__head">
+          <h3>06. Kiểm tra &amp; Kích hoạt</h3>
+          <p>Xác nhận lại cấu hình quy tắc trước khi lưu và đưa vào vận hành.</p>
+        </div>
+        <div class="summary-grid">
+          <div class="summary-card">
+            <span class="summary-card__label">Tên quy tắc</span>
+            <strong class="summary-card__value">{{ name || 'Chưa đặt tên' }}</strong>
+          </div>
+          <div class="summary-card">
+            <span class="summary-card__label">Nhóm quản lý</span>
+            <strong class="summary-card__value">{{ getSelectedTeamName() }}</strong>
+          </div>
+          <div class="summary-card">
+            <span class="summary-card__label">Điểm nhận đích</span>
+            <strong class="summary-card__value">{{ getSelectedEndpointName() }}</strong>
+          </div>
+          <div class="summary-card">
+            <span class="summary-card__label">Sự kiện theo dõi</span>
+            <strong class="summary-card__value">{{ selectedEventTypes.length }} loại dữ liệu</strong>
+          </div>
+          <div class="summary-card">
+            <span class="summary-card__label">Chế độ gửi</span>
+            <strong class="summary-card__value">{{ trigger.mode === 'IMMEDIATE' ? 'Gửi ngay' : 'Gom sự kiện' }}</strong>
+          </div>
+          <div class="summary-card">
+            <span class="summary-card__label">Chính sách retry</span>
+            <strong class="summary-card__value">Tối đa {{ policy.maxAttempts }} lần</strong>
+          </div>
+        </div>
+      </section>
+    }
+    <!-- FOOTER ACTIONS -->
+    <footer class="wizard-footer">
+      <button type="button" class="btn btn--secondary" [disabled]="step() === 1" (click)="back()">Quay lại</button>
+      @if (step() < 6) {
+        <button type="button" class="btn btn--primary" [disabled]="isCurrentStepInvalid()" (click)="next()">
+          Tiếp tục
+        </button>
+      } @else {
+        <button
+          type="button"
+          class="btn btn--primary"
+          [disabled]="saving() || !name || !endpointId || !ownerTeamId || !selectedEventTypes.length"
+          (click)="save()">
+          @if (saving()) {
+            <span class="btn__spinner" aria-hidden="true"></span>
+            <span>Đang lưu...</span>
+          } @else {
+            <span>Lưu &amp; Kích hoạt quy tắc</span>
+          }
+        </button>
+      }
+    </footer>
+  </div>
+</div>

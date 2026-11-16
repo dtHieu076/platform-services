@@ -366,6 +366,34 @@
             </div>
           </div>
         </section>
+
+        <!-- Performance insights card -->
+        <section class="panel">
+          <header class="panel__header">
+            <h3>Agent theo dõi</h3>
+          </header>
+          <div class="panel__body">
+            @if (performanceInsightsStatus() === 'loading') {
+              <p class="description-text">Đang tải insight...</p>
+            } @else if (performanceInsights().length === 0) {
+              <p class="description-text">Chưa có performance insight. Agent cần thêm dữ liệu baseline để phân tích.</p>
+            } @else {
+              <p class="description-text" style="margin-bottom: 8px">
+                <strong>{{ perfInsightSummary() }}</strong>
+              </p>
+              <ul class="perf-insight-list">
+                @for (i of performanceInsights().slice(0, 5); track i.id) {
+                  <li>
+                    <a [routerLink]="['/selfhealing/performance-insights', i.id]" class="perf-link">
+                      <code>{{ i.elementId }}</code>
+                      <span class="perf-diag">{{ i.diagnosisType }}</span>
+                    </a>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+        </section>
       </aside>
 
       <!-- ========== MAIN ========== -->

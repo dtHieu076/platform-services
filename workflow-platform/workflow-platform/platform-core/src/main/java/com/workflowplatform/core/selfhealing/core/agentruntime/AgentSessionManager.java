@@ -1,5 +1,6 @@
 package com.workflowplatform.core.selfhealing.core.agentruntime;
 
+import com.workflowplatform.core.selfhealing.agents.incident.recording.AgentReportRenderer;
 import com.workflowplatform.core.selfhealing.domain.agent.entity.AgentPlanEntity;
 import com.workflowplatform.core.selfhealing.domain.agent.entity.AgentSessionEntity;
 import com.workflowplatform.core.selfhealing.domain.agent.entity.AgentStepEntity;
@@ -46,6 +47,7 @@ public class AgentSessionManager {
   private final FailureLifecycleService lifecycle;
   private final ClockPort clock;
   private final AgentPlanRepository plans;
+  private final AgentReportRenderer reportRenderer;
 
   @Transactional
   public AgentSessionEntity create(
@@ -66,7 +68,19 @@ public class AgentSessionManager {
                 AgentSessionStatus.WAITING_APPROVAL,
                 AgentSessionStatus.WAITING_OBSERVATION,
                 AgentSessionStatus.WAITING_HUMAN));
-    if (existing.isPresent()) return existing.get();
+    if (existing.isPresent()) {
+      AgentSessionEntity existingSession = existing.get();
+
+      log.warn(
+          "agent_session_reused failureId={} sessionId={} status={} trigger={} mode={}",
+          failure.getId(),
+          existingSession.getId(),
+          existingSession.getStatus(),
+          existingSession.getTrigger(),
+          existingSession.getMode());
+
+      return existingSession;
+    }
 
     AgentSessionEntity session =
         AgentSessionEntity.create(
@@ -80,9 +94,18 @@ public class AgentSessionManager {
             model,
             briefing,
             clock.now());
+    session.setEstimatedManualMinutes(estimateManualMinutes(failure));
     AgentSessionEntity saved = sessions.save(session);
-
-    // Gắn session hiện tại vào failure (audit + UI)
+    log.info(
+        "agent_session_created sessionId={} failureId={} status={} environmentId={}"
+            + " providerSnapshotId={} trigger={} mode={}",
+        saved.getId(),
+        saved.getFailureId(),
+        saved.getStatus(),
+        saved.getEnvironmentId(),
+        saved.getProviderSnapshotId(),
+        saved.getTrigger(),
+        saved.getMode());
     failures
         .findById(failure.getId())
         .ifPresent(f -> {
@@ -110,6 +133,15 @@ public class AgentSessionManager {
     if (filler != null) filler.accept(step);
     AgentStepEntity saved = steps.save(step);
     s.setStepCount(seq);
+
+    if (type == StepType.HUMAN_REQUEST || type == StepType.HUMAN_ANSWER) {
+      s.recordHumanTouch();
+    } else if (type == StepType.TOOL_RESULT
+        && step.getPolicyDecision() != null
+        && "AUTO".equals(step.getPolicyDecision())) {
+      s.recordAutoAction();
+    }
+
     s.touch(clock.now());
     sessions.save(s);
     return saved;
@@ -184,18 +216,47 @@ public class AgentSessionManager {
   public List<AgentSessionEntity> claimBatch(int limit, String owner, int leaseSeconds) {
     Instant now = clock.now();
     var page = org.springframework.data.domain.PageRequest.of(0, limit);
+
     List<AgentSessionEntity> candidates =
         sessions.claimCandidates(AgentSessionStatus.QUEUED, now, page);
+
+    if (!candidates.isEmpty()) {
+      log.info(
+          "agent_session_claim_candidates owner={} count={} limit={} sessionIds={}",
+          owner,
+          candidates.size(),
+          limit,
+          candidates.stream().map(s -> s.getId().toString()).toList());
+    }
+
     List<AgentSessionEntity> claimed = new ArrayList<>();
+
     for (AgentSessionEntity s : candidates) {
-      if (s.getStatus() != AgentSessionStatus.QUEUED) continue;
+      if (s.getStatus() != AgentSessionStatus.QUEUED) {
+        log.warn(
+            "agent_session_claim_skipped sessionId={} expectedStatus={} actualStatus={}",
+            s.getId(),
+            AgentSessionStatus.QUEUED,
+            s.getStatus());
+        continue;
+      }
+
       s.setStatus(AgentSessionStatus.RUNNING);
       s.setLeaseOwner(owner);
       s.setLeaseUntil(now.plusSeconds(leaseSeconds));
       s.setStartedAt(s.getStartedAt() == null ? now : s.getStartedAt());
       s.touch(now);
+
       claimed.add(sessions.save(s));
+
+      log.info(
+          "agent_session_claimed sessionId={} owner={} leaseUntil={} startedAt={}",
+          s.getId(),
+          owner,
+          s.getLeaseUntil(),
+          s.getStartedAt());
     }
+
     return claimed;
   }
 
@@ -273,6 +334,56 @@ public class AgentSessionManager {
             log.info("agent_session_woken session={} reason={}", sessionId, reason);
           }
         });
+  }
+
+  @Transactional
+  public AgentSessionEntity resumeQueuedSessionImmediately(UUID sessionId, UUID actorId) {
+    AgentSessionEntity session =
+        sessions
+            .findById(sessionId)
+            .orElseThrow(() -> new IllegalStateException("SESSION_NOT_FOUND"));
+
+    Instant now = clock.now();
+
+    if (session.getStatus() != AgentSessionStatus.QUEUED) {
+      log.info(
+          "agent_manual_resume_skipped sessionId={} actorId={} status={} reason=NOT_QUEUED",
+          sessionId,
+          actorId,
+          session.getStatus());
+
+      return session;
+    }
+
+    Instant previousResumeAt = session.getResumeAt();
+
+    if (previousResumeAt == null || !previousResumeAt.isAfter(now)) {
+      log.info(
+          "agent_manual_resume_skipped sessionId={} actorId={} resumeAt={} reason=NOT_DEFERRED",
+          sessionId,
+          actorId,
+          previousResumeAt);
+
+      return session;
+    }
+
+    session.setResumeAt(now);
+    session.setWaitingOn(null);
+    session.setWaitingReason(null);
+    session.setLeaseOwner(null);
+    session.setLeaseUntil(null);
+    session.touch(now);
+
+    AgentSessionEntity resumed = sessions.save(session);
+
+    log.warn(
+        "agent_session_manual_resumed sessionId={} actorId={} previousResumeAt={} resumeAt={}",
+        sessionId,
+        actorId,
+        previousResumeAt,
+        resumed.getResumeAt());
+
+    return resumed;
   }
 
   public void retryLater(UUID sessionId, Duration backoff, String reason) {
@@ -353,6 +464,17 @@ public class AgentSessionManager {
           s.setEndedAt(clock.now());
           s.setLeaseOwner(null);
           s.setLeaseUntil(null);
+
+          failures
+              .findById(s.getFailureId())
+              .ifPresent(f -> {
+                try {
+                  s.setReportMarkdown(reportRenderer.renderMarkdown(s, f, report));
+                } catch (RuntimeException ex) {
+                  // best-effort: không làm fail complete nếu render lỗi
+                }
+              });
+
           s.touch(clock.now());
           sessions.save(s);
         });
@@ -364,11 +486,6 @@ public class AgentSessionManager {
     projectFailure(sessionId, target, "agent-outcome:" + report.outcome());
   }
 
-  /**
-   * Đóng băng tool set 1 lần cho cả phiên — prefix (tool schema) không đổi giữa các lượt. F3: dùng
-   * saveAndFlush để @Version check xảy ra NGAY, tránh 2 runner cùng claim session sinh ra prefix
-   * lệch giữa các lượt mà không ai biết.
-   */
   @Transactional
   public List<String> freezeTools(UUID sessionId, List<String> names) {
     AgentSessionEntity s =
@@ -497,5 +614,26 @@ public class AgentSessionManager {
               "playbook", r.catalogSuggestion().playbook()));
     }
     return m;
+  }
+
+  private static int estimateManualMinutes(FailureEntity failure) {
+    int base =
+        switch (failure.getType()) {
+          case JOB_FAILED -> 5;
+          case INCIDENT -> 10;
+          case STUCK -> 15;
+          case WORKER_SILENT -> 20;
+        };
+    int severityBonus =
+        failure.getSeverity() == null
+            ? 0
+            : switch (failure.getSeverity()) {
+              case LOW -> 0;
+              case MEDIUM -> 5;
+              case HIGH -> 10;
+              case CRITICAL -> 20;
+            };
+    int instanceBonus = Math.min(30, failure.getAffectedInstanceCount() * 2);
+    return base + severityBonus + instanceBonus;
   }
 }

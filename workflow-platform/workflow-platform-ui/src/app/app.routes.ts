@@ -139,8 +139,9 @@ export const routes: Routes = [
   {
     path: 'outbound-webhooks',
     canActivate: [authGuard],
-    data: { title: 'menu.system.webhooks', icon: 'webhook' },
-    loadComponent: () => import('./features/system/webhook-list/webhook-list').then((m) => m.WebhookList),
+    data: { title: 'menu.outboundWebhook.overview', icon: 'webhook' },
+    loadChildren: () =>
+      import('./features/outboundwebhook/outboundwebhook.routes').then((m) => m.OUTBOUND_WEBHOOK_ROUTES),
   },
   {
     path: 'selfhealing',

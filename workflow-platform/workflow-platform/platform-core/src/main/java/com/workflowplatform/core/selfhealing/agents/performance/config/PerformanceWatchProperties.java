@@ -15,42 +15,28 @@ import org.springframework.stereotype.Component;
 @Setter
 public class PerformanceWatchProperties {
 
-  /**
-   * Cửa sổ observation. PHẢI khớp (>=) bucket duration của StatBucketRecorder (60 phút), nếu không
-   * query window sẽ rỗng 75% thời gian. Xem fix bug #2.
-   */
   private Duration watchWindow = Duration.ofMinutes(60);
-
-  /** Chu kỳ chạy watch — FE hiển thị "next run in X" dựa vào giá trị này. */
   private long watchIntervalMs = 900_000L;
-
-  /** Initial delay trước lần chạy đầu tiên sau khi app start. */
   private long initialDelayMs = 60_000L;
-
   private Duration baselineLookback = Duration.ofDays(14);
   private Duration correlationWindow = Duration.ofMinutes(60);
   private double minCorrelationScore = 0.5;
-  private int baselineMinSamples = 20;
+  private int baselineMinSamples = 6;
 
-  /**
-   * Số giờ tối thiểu kể từ bucket đầu tiên để coi element "ready". Với bucket hourly, 72h = 72
-   * bucket. Dùng đơn vị giờ để message cho user tự nhiên hơn ("còn 2 ngày" thay vì "cần 48
-   * bucket").
-   */
-  private int learningMinHours = 72;
-
-  /**
-   * Số bucket tối thiểu để phần nào tin cậy — chặn trường hợp 1 bucket vừa tạo nhưng first==now →
-   * hours=0 → learning; điều này đúng, nhưng khi count=1 và first có giá trị cũ (>72h), ta vẫn
-   * không muốn OK vì 1 bucket không đủ để detect. Số này nhỏ (3-5).
-   */
+  private int learningMinHours = 12;
   private int learningMinBuckets = 3;
 
-  /**
-   * Ngưỡng STALE — sau X giờ không có bucket mới. 2h = 2 chu kỳ bucket (worker off sẽ hiện STALE
-   * sau 2h, chấp nhận được).
-   */
-  private int staleAfterHours = 2;
+  private int staleAfterHours = 6;
+
+  private boolean trendDetectionEnabled = true;
+  private int trendWindowDays = 7;
+  private double trendThresholdPct = 20.0;
+  private int trendDedupeHours = 24;
+
+  private boolean staticInsightsEnabled = true;
+  private int staticIdleWorkerDays = 7;
+  private int staticUnusedElementDays = 14;
+  private long staticPollIntervalMs = 1_800_000L;
 
   private Map<SignalSnapshot.Signal, Double> signalWeights = defaultWeights();
 

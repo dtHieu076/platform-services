@@ -17,6 +17,86 @@
       variant="failed"
       title="processDefinition.deploy.failed"
       description="processDefinition.deploy.failedDesc" />
+
+    @if (deployFailureReviewStatus() === 'loading' || deployFailureReviewStatus() === 'idle') {
+      @if (deployFailureReviewError() === null) {
+        <section class="agent-failure-review-panel agent-failure-review-panel--loading">
+          <lottie-player
+            src="/loading-background.json"
+            background="transparent"
+            speed="1"
+            loop
+            autoplay
+            class="agent-failure-review-panel__lottie"></lottie-player>
+          <p>Agent đang phân tích lỗi (10-15s)...</p>
+        </section>
+      }
+    }
+
+    @if (deployFailureReview()?.status === 'FAILED') {
+      <section class="agent-failure-review-panel agent-failure-review-panel--failed">
+        <div class="agent-failure-review-panel__head">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+          <strong>Agent chưa phân tích được lỗi</strong>
+        </div>
+        <p class="agent-failure-review-panel__hint">{{ deployFailureReview()!.errorMessage }}</p>
+        <a routerLink="/settings/selfhealing" class="btn btn--secondary btn--sm">Mở Config → LLM Providers</a>
+      </section>
+    }
+
+    @if (deployFailureReview()?.status === 'COMPLETED') {
+      <section class="agent-failure-review-panel">
+        <header class="agent-failure-review-panel__header">
+          <div class="agent-failure-review-panel__title">
+            <lottie-player
+              src="/agent.json"
+              background="transparent"
+              speed="1"
+              loop
+              autoplay
+              class="agent-failure-review-panel__icon"></lottie-player>
+            <span>Agent phân tích lỗi</span>
+          </div>
+        </header>
+
+        @if (deployFailureReview()!.summary) {
+          <p class="agent-failure-review-panel__summary">
+            {{ deployFailureReview()!.summary }}
+          </p>
+        }
+
+        @if (deployFailureReview()!.findings.length > 0) {
+          <ul class="agent-failure-review-panel__list">
+            @for (f of deployFailureReview()!.findings; track f.id) {
+              <li class="agent-failure-review-panel__item">
+                <div class="agent-failure-review-panel__item-head">
+                  <pd-severity-badge [severity]="f.severity"></pd-severity-badge>
+                  <strong>{{ f.title }}</strong>
+                </div>
+                @if (f.impact) {
+                  <p class="agent-failure-review-panel__impact">{{ f.impact }}</p>
+                }
+                @if (f.suggestedPatch) {
+                  <div class="agent-failure-review-panel__patch">
+                    <pre>{{ f.suggestedPatch }}</pre>
+                    <button
+                      type="button"
+                      class="btn btn--secondary btn--sm"
+                      (click)="onCopyFailureSuggestion(f.suggestedPatch)">
+                      Copy gợi ý
+                    </button>
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    }
   }
 
   <!-- Success -->

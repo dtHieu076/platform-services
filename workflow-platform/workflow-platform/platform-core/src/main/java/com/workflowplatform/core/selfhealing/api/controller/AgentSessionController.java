@@ -1,14 +1,18 @@
 package com.workflowplatform.core.selfhealing.api.controller;
 
+import com.workflowplatform.core.selfhealing.api.dto.AgentContracts;
 import com.workflowplatform.core.selfhealing.api.dto.AgentContracts.AgentSessionResponse;
 import com.workflowplatform.core.selfhealing.api.dto.AgentContracts.AnswerAgentQuestionRequest;
+import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts;
 import com.workflowplatform.core.selfhealing.service.AgentSessionService;
 import com.workflowplatform.core.shared.security.ActorContextPort;
 import com.workflowplatform.core.shared.security.ActorPrincipal;
 import com.workflowplatform.core.shared.web.ApiResponse;
 import com.workflowplatform.core.systemconfig.service.EnvironmentResolver;
+import java.time.Instant;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -66,5 +70,41 @@ public class AgentSessionController {
     UUID actor = actors.findCurrentActor().map(ActorPrincipal::id).orElse(null);
     return ResponseEntity.ok(
         ApiResponse.success(service.answer(env.resolve(envName), id, request.answer(), actor)));
+  }
+
+  @GetMapping("/roi")
+  public ResponseEntity<
+          ApiResponse<
+              com.workflowplatform.core.selfhealing.api.dto.AgentContracts
+                  .AgentRoiOverviewResponse>>
+      roi(
+          @RequestHeader("X-Environment") String envName,
+          @RequestParam(required = false)
+              @org.springframework.format.annotation.DateTimeFormat(
+                  iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME)
+              java.time.Instant from,
+          @RequestParam(required = false)
+              @org.springframework.format.annotation.DateTimeFormat(
+                  iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME)
+              java.time.Instant to) {
+    UUID envId = env.resolve(envName);
+    return ResponseEntity.ok(ApiResponse.success(service.getRoi(envId, from, to)));
+  }
+
+  @GetMapping("/sessions/{id}/report")
+  public ResponseEntity<ApiResponse<AgentContracts.AgentReportResponse>> report(
+      @RequestHeader("X-Environment") String envName, @PathVariable UUID id) {
+    return ResponseEntity.ok(ApiResponse.success(service.getReport(env.resolve(envName), id)));
+  }
+
+  @GetMapping("/audit-export")
+  public ResponseEntity<ApiResponse<List<ConfigContracts.AuditExportRow>>> auditExport(
+      @RequestHeader("X-Environment") String envName,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+          Instant from,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+          Instant to) {
+    UUID envId = env.resolve(envName);
+    return ResponseEntity.ok(ApiResponse.success(service.auditExport(envId, from, to)));
   }
 }

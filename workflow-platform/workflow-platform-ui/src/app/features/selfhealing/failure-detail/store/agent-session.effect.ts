@@ -21,12 +21,8 @@ export class AgentSessionEffects {
       ofType(AgentSessionActions.loadSessions),
       switchMap(({ failureId }) =>
         this.api.list(failureId).pipe(
-          map((res) =>
-            AgentSessionActions.loadSessionsSuccess({ sessions: res.data ?? [] }),
-          ),
-          catchError((err) =>
-            of(AgentSessionActions.loadSessionsFailure({ error: normalizeApiError(err) })),
-          ),
+          map((res) => AgentSessionActions.loadSessionsSuccess({ sessions: res.data ?? [] })),
+          catchError((err) => of(AgentSessionActions.loadSessionsFailure({ error: normalizeApiError(err) }))),
         ),
       ),
     ),
@@ -41,9 +37,7 @@ export class AgentSessionEffects {
             if (!res.data) throw new Error('Empty response');
             return AgentSessionActions.loadDetailSuccess({ session: res.data });
           }),
-          catchError((err) =>
-            of(AgentSessionActions.loadDetailFailure({ error: normalizeApiError(err) })),
-          ),
+          catchError((err) => of(AgentSessionActions.loadDetailFailure({ error: normalizeApiError(err) }))),
         ),
       ),
     ),
@@ -58,9 +52,7 @@ export class AgentSessionEffects {
             if (!res.data) throw new Error('Empty response');
             return AgentSessionActions.startInvestigationSuccess({ session: res.data });
           }),
-          catchError((err) =>
-            of(AgentSessionActions.startInvestigationFailure({ error: normalizeApiError(err) })),
-          ),
+          catchError((err) => of(AgentSessionActions.startInvestigationFailure({ error: normalizeApiError(err) }))),
         ),
       ),
     ),
@@ -72,9 +64,7 @@ export class AgentSessionEffects {
       switchMap(({ sessionId, reason }) =>
         this.api.cancel(sessionId, reason).pipe(
           map(() => AgentSessionActions.cancelSessionSuccess({ sessionId })),
-          catchError((err) =>
-            of(AgentSessionActions.cancelSessionFailure({ error: normalizeApiError(err) })),
-          ),
+          catchError((err) => of(AgentSessionActions.cancelSessionFailure({ error: normalizeApiError(err) }))),
         ),
       ),
     ),
@@ -89,26 +79,32 @@ export class AgentSessionEffects {
             if (!res.data) throw new Error('Empty response');
             return AgentSessionActions.answerQuestionSuccess({ session: res.data });
           }),
-          catchError((err) =>
-            of(AgentSessionActions.answerQuestionFailure({ error: normalizeApiError(err) })),
-          ),
+          catchError((err) => of(AgentSessionActions.answerQuestionFailure({ error: normalizeApiError(err) }))),
         ),
       ),
     ),
   );
-
+  readonly loadReport$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(AgentSessionActions.loadReport),
+      switchMap(({ sessionId }) =>
+        this.api.getReport(sessionId).pipe(
+          map((res) => {
+            if (!res.data) throw new Error('Empty response');
+            return AgentSessionActions.loadReportSuccess({ report: res.data });
+          }),
+          catchError((err) => of(AgentSessionActions.loadReportFailure({ error: normalizeApiError(err) }))),
+        ),
+      ),
+    ),
+  );
   /** Sau cancel/answer → refresh list (để cập nhật trạng thái mới). */
   readonly reloadAfterChange$ = createEffect(() =>
     this.actions$.pipe(
-      ofType(
-        AgentSessionActions.cancelSessionSuccess,
-        AgentSessionActions.answerQuestionSuccess,
-      ),
+      ofType(AgentSessionActions.cancelSessionSuccess, AgentSessionActions.answerQuestionSuccess),
       withLatestFrom(this.store.select(selectAgentSessionState)),
       filter(([, state]) => !!state.currentFailureId),
-      map(([, state]) =>
-        AgentSessionActions.loadSessions({ failureId: state.currentFailureId! }),
-      ),
+      map(([, state]) => AgentSessionActions.loadSessions({ failureId: state.currentFailureId! })),
     ),
   );
 }

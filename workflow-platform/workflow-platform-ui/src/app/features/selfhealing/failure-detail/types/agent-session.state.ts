@@ -15,6 +15,10 @@ export interface AgentSessionState {
 
   readonly actionStatus: OperationStatus;
   readonly actionError: ApplicationError | null;
+
+  readonly reportStatus: OperationStatus;
+  readonly report: import('../../models').AgentReportView | null;
+  readonly reportError: ApplicationError | null;
 }
 
 export const initialAgentSessionState: AgentSessionState = {
@@ -30,4 +34,8 @@ export const initialAgentSessionState: AgentSessionState = {
 
   actionStatus: 'idle',
   actionError: null,
+
+  reportStatus: 'idle',
+  report: null,
+  reportError: null,
 };

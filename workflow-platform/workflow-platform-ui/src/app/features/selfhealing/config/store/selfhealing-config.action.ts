@@ -51,6 +51,14 @@ export const SelfhealingConfigActions = createActionGroup({
     'Activate Provider Success': props<{ provider: LlmProvider }>(),
     'Activate Provider Failure': props<{ error: ApplicationError }>(),
 
+    'Load Autonomy Progression': emptyProps(),
+    'Load Autonomy Progression Success': props<{ progression: import('../../models').AutonomyProgression }>(),
+    'Load Autonomy Progression Failure': props<{ error: ApplicationError }>(),
+
+    'Update Autonomy Level': props<{ level: number }>(),
+    'Update Autonomy Level Success': props<{ progression: import('../../models').AutonomyProgression }>(),
+    'Update Autonomy Level Failure': props<{ error: ApplicationError }>(),
+
     'Select Provider': props<{ id: string | null }>(),
 
     // ─── Test connection ───────────────────────────────────────

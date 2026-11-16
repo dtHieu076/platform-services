@@ -85,6 +85,11 @@ public class PerformanceSignalReader {
     return stds;
   }
 
+  public Map<SignalSnapshot.Signal, Double> readWindow(
+      UUID processDefinitionId, String elementId, String jobType, Instant from, Instant to) {
+    return readCurrent(processDefinitionId, elementId, jobType, from, to);
+  }
+
   private static Double weightedAverage(
       List<StatBucketEntity> buckets, Function<StatBucketEntity, Number> getter) {
     double sumWeighted = 0.0;

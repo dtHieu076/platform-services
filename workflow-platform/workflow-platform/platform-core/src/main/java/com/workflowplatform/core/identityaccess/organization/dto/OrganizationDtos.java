@@ -36,7 +36,8 @@ public final class OrganizationDtos {
       String role,
       UUID invitedBy,
       Instant expiresAt,
-      Instant createdAt) {}
+      Instant createdAt,
+      boolean expired) {}
 
   public record OrganizationDetailResponse(
       OrganizationResponse organization,
@@ -54,4 +55,8 @@ public final class OrganizationDtos {
   public record InviteMemberRequest(String email, String role) {}
 
   public record UpdateMemberRoleRequest(String role) {}
+
+  public record TransferOwnershipRequest(
+      @jakarta.validation.constraints.NotNull(message = "newOwnerUserId is required")
+          UUID newOwnerUserId) {}
 }

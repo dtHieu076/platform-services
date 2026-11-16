@@ -33,7 +33,22 @@ export const failureInboxReducer = createReducer(
     summaryStatus: 'loading',
     summaryError: null,
   })),
-
+  on(FailureInboxActions.loadRoiSummary, (state): FailureInboxState => ({
+    ...state,
+    roiSummaryStatus: 'loading',
+    roiSummaryError: null,
+  })),
+  on(FailureInboxActions.loadRoiSummarySuccess, (state, { roi }): FailureInboxState => ({
+    ...state,
+    roiSummaryStatus: 'succeeded',
+    roiSummary: roi,
+    roiSummaryError: null,
+  })),
+  on(FailureInboxActions.loadRoiSummaryFailure, (state, { error }): FailureInboxState => ({
+    ...state,
+    roiSummaryStatus: 'failed',
+    roiSummaryError: error,
+  })),
   on(FailureInboxActions.loadSummarySuccess, (state, { summary }): FailureInboxState => ({
     ...state,
     summaryStatus: 'succeeded',

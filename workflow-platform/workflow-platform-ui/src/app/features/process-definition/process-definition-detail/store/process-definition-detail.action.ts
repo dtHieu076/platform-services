@@ -1,5 +1,5 @@
 import { ApplicationError } from '../../../../core/http/http-error.util';
-﻿import { createActionGroup, emptyProps, props } from '@ngrx/store';
+import { createActionGroup, emptyProps, props } from '@ngrx/store';
 import {
   ProcessDefinitionDetailResponse,
   ProcessDefinitionResponse,
@@ -96,6 +96,12 @@ export const ProcessDefinitionDetailActions = createActionGroup({
     'Dismiss Finding Failure': props<{ error: ApplicationError }>(),
 
     'Reset Review': emptyProps(),
+
+    'Load Performance Insights': props<{ processKey: string }>(),
+    'Load Performance Insights Success': props<{
+      items: import('../../../selfhealing/models').PerformanceInsightListItem[];
+    }>(),
+    'Load Performance Insights Failure': props<{ error: ApplicationError }>(),
 
     // --- Dọn dẹp lỗi và reset state ---
     'Clear Action Error': emptyProps(),

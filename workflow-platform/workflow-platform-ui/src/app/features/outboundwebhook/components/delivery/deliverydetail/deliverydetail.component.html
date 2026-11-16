@@ -1,0 +1,93 @@
+<div class="modal-overlay" (click)="close.emit()">
+  <section class="modal modal--lg" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+    <header class="modal__header">
+      <div class="modal__title-group">
+        <h2 class="modal__title">Chi tiết lần gửi (Lần thử {{ attempt().attemptNumber }})</h2>
+        <p class="modal__subtitle">
+          <span class="code-inline">{{ attempt().id }}</span>
+          <span aria-hidden="true">·</span>
+          {{ attempt().occurredAt | date: 'dd/MM/yyyy HH:mm:ss' }}
+        </p>
+      </div>
+      <button type="button" class="modal__close" (click)="close.emit()" aria-label="Đóng">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true">
+          <path d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </header>
+    <div class="modal__body">
+      <div
+        class="result-banner"
+        [class.result-banner--success]="success(attempt().httpStatus)"
+        [class.result-banner--danger]="!success(attempt().httpStatus)">
+        <div class="result-banner__info">
+          <strong>{{ formatHttpStatus(attempt().httpStatus) }}</strong>
+          <span>
+            {{
+              success(attempt().httpStatus)
+                ? 'Hệ thống nhận phản hồi thành công'
+                : attempt().failureClass || 'Gửi thất bại'
+            }}
+          </span>
+        </div>
+        <span class="result-banner__latency">{{ formatLatency(attempt().latencyMs) }}</span>
+      </div>
+      <dl class="info-grid">
+        <div class="info-item info-item--full">
+          <dt>Địa chỉ nhận (Target URL)</dt>
+          <dd>
+            <code class="code-inline text-break">{{ attempt().targetUrl }}</code>
+          </dd>
+        </div>
+        <div class="info-item">
+          <dt>Mã Delivery ID</dt>
+          <dd>
+            <span class="code-inline">{{ attempt().id }}</span>
+          </dd>
+        </div>
+        <div class="info-item">
+          <dt>Mã Sự kiện (Event ID)</dt>
+          <dd>
+            <span class="code-inline">{{ attempt().eventId }}</span>
+          </dd>
+        </div>
+        <div class="info-item">
+          <dt>Số lần thử</dt>
+          <dd>Lần thử thứ {{ attempt().attemptNumber }}</dd>
+        </div>
+        <div class="info-item">
+          <dt>Phân loại lỗi</dt>
+          <dd>
+            @if (attempt().failureClass) {
+              <span class="badge badge--danger">{{ attempt().failureClass }}</span>
+            } @else {
+              <span class="dim">Không có lỗi</span>
+            }
+          </dd>
+        </div>
+      </dl>
+      @if (attempt().responseBodyPreview) {
+        <section class="section">
+          <h3 class="section__title">Phản hồi từ máy chủ nhận (Response Preview)</h3>
+          <pre class="code-block">{{ attempt().responseBodyPreview }}</pre>
+        </section>
+      }
+      @if (attempt().errorMessage) {
+        <section class="section">
+          <h3 class="section__title">Thông tin lỗi (Error Message)</h3>
+          <pre class="code-block code-block--error">{{ attempt().errorMessage }}</pre>
+        </section>
+      }
+    </div>
+    <footer class="modal__footer">
+      <button type="button" class="btn btn--secondary" (click)="close.emit()">Đóng</button>
+    </footer>
+  </section>
+</div>

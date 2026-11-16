@@ -30,7 +30,22 @@ export const selfhealingAnalyticsReducer = createReducer(
     ...state,
     granularity,
   })),
-
+  on(SelfhealingAnalyticsActions.loadRoi, (state): SelfhealingAnalyticsState => ({
+    ...state,
+    roiStatus: 'loading',
+    roiError: null,
+  })),
+  on(SelfhealingAnalyticsActions.loadRoiSuccess, (state, { roi }): SelfhealingAnalyticsState => ({
+    ...state,
+    roiStatus: 'succeeded',
+    roi,
+    roiError: null,
+  })),
+  on(SelfhealingAnalyticsActions.loadRoiFailure, (state, { error }): SelfhealingAnalyticsState => ({
+    ...state,
+    roiStatus: 'failed',
+    roiError: error,
+  })),
   on(SelfhealingAnalyticsActions.loadOverviewSuccess, (state, { overview }): SelfhealingAnalyticsState => ({
     ...state,
     overviewStatus: 'succeeded',

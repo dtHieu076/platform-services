@@ -66,12 +66,42 @@ export const selfhealingConfigReducer = createReducer(
       selectedProviderId: selectedId,
     };
   }),
+  on(SelfhealingConfigActions.loadAutonomyProgression, (state): SelfhealingConfigState => ({
+    ...state,
+    autonomyProgressionStatus: 'loading',
+    autonomyProgressionError: null,
+  })),
+  on(SelfhealingConfigActions.loadAutonomyProgressionSuccess, (state, { progression }): SelfhealingConfigState => ({
+    ...state,
+    autonomyProgressionStatus: 'succeeded',
+    autonomyProgression: progression,
+  })),
+  on(SelfhealingConfigActions.loadAutonomyProgressionFailure, (state, { error }): SelfhealingConfigState => ({
+    ...state,
+    autonomyProgressionStatus: 'failed',
+    autonomyProgressionError: error,
+  })),
   on(SelfhealingConfigActions.loadConfigFailure, (state, { error }): SelfhealingConfigState => ({
     ...state,
     configStatus: 'failed',
     configError: error,
   })),
-
+  on(SelfhealingConfigActions.updateAutonomyLevel, (state): SelfhealingConfigState => ({
+    ...state,
+    autonomyProgressionStatus: 'loading',
+    autonomyProgressionError: null,
+  })),
+  on(SelfhealingConfigActions.updateAutonomyLevelSuccess, (state, { progression }): SelfhealingConfigState => ({
+    ...state,
+    autonomyProgressionStatus: 'succeeded',
+    autonomyProgression: progression,
+    autonomyProgressionError: null,
+  })),
+  on(SelfhealingConfigActions.updateAutonomyLevelFailure, (state, { error }): SelfhealingConfigState => ({
+    ...state,
+    autonomyProgressionStatus: 'failed',
+    autonomyProgressionError: error,
+  })),
   // ─── Provider CRUD (dùng chung llmSaveStatus) ────────────────
   on(
     SelfhealingConfigActions.createProvider,

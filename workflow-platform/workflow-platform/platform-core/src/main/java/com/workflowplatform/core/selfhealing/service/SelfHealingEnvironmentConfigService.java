@@ -1,5 +1,6 @@
 package com.workflowplatform.core.selfhealing.service;
 
+import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts;
 import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.FeatureFlagResponse;
 import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.PerformanceAlertConfigDto;
 import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.PolicyConfigResponse;
@@ -31,4 +32,8 @@ public interface SelfHealingEnvironmentConfigService {
 
   PerformanceAlertConfigDto updatePerformanceAlertConfig(
       UUID environmentId, PerformanceAlertConfigDto req);
+
+  ConfigContracts.AutonomyProgressionResponse getAutonomyProgression(UUID environmentId);
+
+  ConfigContracts.AutonomyProgressionResponse updateAutonomyLevel(UUID environmentId, int level);
 }

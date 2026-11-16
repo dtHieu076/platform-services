@@ -96,3 +96,31 @@ export interface SelfhealingConfig {
   readonly featureFlag: SelfhealingFeatureFlag;
   readonly budget: LlmBudget;
 }
+export interface AutonomyLevelInfo {
+  readonly level: number;
+  readonly label: string;
+  readonly description: string;
+  readonly sessionsAtLevel: number;
+  readonly successRate: number;
+}
+
+export interface AutonomyProgression {
+  readonly current: AutonomyLevelInfo;
+  readonly next: AutonomyLevelInfo | null;
+  readonly canUpgrade: boolean;
+  readonly upgradeCriteria: string;
+  readonly sessionsAtCurrentLevel: number;
+  readonly currentSuccessRate: number;
+}
+
+export interface AuditExportRow {
+  readonly sessionId: string;
+  readonly failureId: string;
+  readonly actionType: string | null;
+  readonly policyDecision: string | null;
+  readonly approvedBy: string | null;
+  readonly approvedAt: string | null;
+  readonly resultStatus: string | null;
+  readonly outcome: string | null;
+  readonly occurredAt: string | null;
+}

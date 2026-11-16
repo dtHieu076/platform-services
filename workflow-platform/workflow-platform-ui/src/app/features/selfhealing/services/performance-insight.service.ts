@@ -21,6 +21,7 @@ import { PerformanceAlertConfig, SystemHealth, WatchlistResponse } from '../mode
 export interface PerformanceInsightFilterParams {
   readonly status?: string;
   readonly elementId?: string;
+  readonly processKey?: string;
   readonly diagnosisType?: string;
   readonly from?: string;
   readonly to?: string;
@@ -48,6 +49,7 @@ export class PerformanceInsightService {
         this.opts({
           status: filter.status,
           elementId: filter.elementId,
+          processKey: filter.processKey,
           diagnosisType: filter.diagnosisType,
           from: filter.from,
           to: filter.to,

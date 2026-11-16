@@ -25,3 +25,5 @@ https://wqfdq95n-8080.asse.devtunnels.ms/api/v1/hooks/15cb13ed-5418-4fb0-bdf7-92
 
 
 Bật lỗi cho fraude service (chế độ test): curl.exe -X POST "http://localhost:8082/api/test/poison?mode=AMOUNT_AS_STRING"
+
+jvqa cglf bxrg usmm

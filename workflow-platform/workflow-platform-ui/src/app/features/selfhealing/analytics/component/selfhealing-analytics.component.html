@@ -91,6 +91,17 @@
       (click)="setTab('evaluation')">
       {{ 'selfhealing.performance.evaluation.tab' | translate }}
     </button>
+    <button type="button" role="tab" class="tab" [class.tab--active]="activeTab() === 'roi'" (click)="setTab('roi')">
+      ROI
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="tab"
+      [class.tab--active]="activeTab() === 'audit'"
+      (click)="setTab('audit')">
+      Audit Export
+    </button>
   </nav>
 
   @if (activeTab() === 'overview') {
@@ -113,5 +124,11 @@
     } @else {
       <app-evaluation-panel [report]="evaluation()" />
     }
+  }
+  @if (activeTab() === 'roi') {
+    <app-roi-panel [roi]="roi()" />
+  }
+  @if (activeTab() === 'audit') {
+    <app-audit-export-panel />
   }
 </div>

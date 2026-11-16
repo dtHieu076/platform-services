@@ -19,6 +19,11 @@ export const FailureInboxActions = createActionGroup({
     'Load Summary Failure': props<{ error: ApplicationError }>(),
 
     'Change Filter': props<{ patch: Partial<FailureListFilter> }>(),
+
+    'Load Roi Summary': emptyProps(),
+    'Load Roi Summary Success': props<{ roi: import('../../models').RoiOverview }>(),
+    'Load Roi Summary Failure': props<{ error: ApplicationError }>(),
+
     Refresh: emptyProps(),
     Reset: emptyProps(),
   },

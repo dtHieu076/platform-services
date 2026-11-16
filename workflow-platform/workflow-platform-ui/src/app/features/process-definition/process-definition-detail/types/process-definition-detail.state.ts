@@ -40,6 +40,10 @@ export interface ProcessDefinitionDetailState {
   reviewError: ApplicationError | null;
   acceptingFindingIds: string[];
   dismissingFindingIds: string[];
+
+  readonly performanceInsightsStatus: OperationStatus;
+  readonly performanceInsights: import('../../../selfhealing/models').PerformanceInsightListItem[];
+  readonly performanceInsightsError: ApplicationError | null;
 }
 
 export const initialProcessDefinitionDetailState: ProcessDefinitionDetailState = {
@@ -67,4 +71,8 @@ export const initialProcessDefinitionDetailState: ProcessDefinitionDetailState =
   reviewError: null,
   acceptingFindingIds: [],
   dismissingFindingIds: [],
+
+  performanceInsightsStatus: 'idle',
+  performanceInsights: [],
+  performanceInsightsError: null,
 };

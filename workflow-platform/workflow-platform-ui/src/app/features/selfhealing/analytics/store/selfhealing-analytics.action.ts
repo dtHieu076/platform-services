@@ -40,6 +40,10 @@ export const SelfhealingAnalyticsActions = createActionGroup({
     'Load SilentErrors Success': props<{ points: SilentErrorPoint[] }>(),
     'Load SilentErrors Failure': props<{ error: ApplicationError }>(),
 
+    'Load Roi': emptyProps(),
+    'Load Roi Success': props<{ roi: import('../../models').RoiOverview }>(),
+    'Load Roi Failure': props<{ error: ApplicationError }>(),
+
     'Load Evaluation': emptyProps(),
     'Load Evaluation Success': props<{ report: EvaluationReport }>(),
     'Load Evaluation Failure': props<{ error: ApplicationError }>(),

@@ -256,6 +256,41 @@ export const processDefinitionDeployFormReducer = createReducer(
     deployStatus: 'failed',
     deployResult: null,
     deployError: error,
+    deployFailureReview: null,
+    deployFailureReviewStatus: 'idle',
+    deployFailureReviewError: null,
+  })),
+
+  on(ProcessDefinitionDeployFormActions.loadDeployFailureReview, (state): ProcessDefinitionDeployFormState => ({
+    ...state,
+    deployFailureReviewStatus: 'loading',
+    deployFailureReviewError: null,
+  })),
+
+  on(
+    ProcessDefinitionDeployFormActions.loadDeployFailureReviewSuccess,
+    (state, { review }): ProcessDefinitionDeployFormState => ({
+      ...state,
+      deployFailureReviewStatus: 'succeeded',
+      deployFailureReview: review,
+      deployFailureReviewError: null,
+    }),
+  ),
+
+  on(
+    ProcessDefinitionDeployFormActions.loadDeployFailureReviewFailure,
+    (state, { error }): ProcessDefinitionDeployFormState => ({
+      ...state,
+      deployFailureReviewStatus: 'failed',
+      deployFailureReviewError: error,
+    }),
+  ),
+
+  on(ProcessDefinitionDeployFormActions.resetDeployFailureReview, (state): ProcessDefinitionDeployFormState => ({
+    ...state,
+    deployFailureReview: null,
+    deployFailureReviewStatus: 'idle',
+    deployFailureReviewError: null,
   })),
 
   // Deploy new version

@@ -1,5 +1,6 @@
 package com.workflowplatform.core.selfhealing.api.controller;
 
+import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts;
 import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.FeatureFlagResponse;
 import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.LlmProviderConfigResponse;
 import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.PerformanceAlertConfigDto;
@@ -51,6 +52,13 @@ public class SelfHealingEnvConfigController {
     return ResponseEntity.ok(
         ApiResponse.success(
             envConfig.getPerformanceAlertConfig(environments.resolve(environment))));
+  }
+
+  @GetMapping("/autonomy-progression")
+  public ResponseEntity<ApiResponse<ConfigContracts.AutonomyProgressionResponse>>
+      getAutonomyProgression(@RequestHeader("X-Environment") String environment) {
+    return ResponseEntity.ok(
+        ApiResponse.success(envConfig.getAutonomyProgression(environments.resolve(environment))));
   }
 
   @PutMapping("/performance-alert")
@@ -106,5 +114,15 @@ public class SelfHealingEnvConfigController {
     return ResponseEntity.ok(
         ApiResponse.success(
             envConfig.updateFeatureFlag(environments.resolve(environment), request)));
+  }
+
+  @PutMapping("/autonomy-level")
+  public ResponseEntity<ApiResponse<ConfigContracts.AutonomyProgressionResponse>>
+      updateAutonomyLevel(
+          @RequestHeader("X-Environment") String environment,
+          @RequestBody ConfigContracts.UpdateAutonomyLevelRequest request) {
+    return ResponseEntity.ok(
+        ApiResponse.success(
+            envConfig.updateAutonomyLevel(environments.resolve(environment), request.level())));
   }
 }

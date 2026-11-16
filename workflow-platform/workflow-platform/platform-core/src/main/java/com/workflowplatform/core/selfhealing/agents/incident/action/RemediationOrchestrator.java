@@ -9,12 +9,8 @@ import com.workflowplatform.core.selfhealing.core.tool.AgentTool;
 import com.workflowplatform.core.selfhealing.domain.agent.entity.*;
 import com.workflowplatform.core.selfhealing.domain.agent.enums.*;
 import com.workflowplatform.core.selfhealing.domain.agent.vo.PolicyDecision;
-import com.workflowplatform.core.selfhealing.domain.catalog.entity.*;
-import com.workflowplatform.core.selfhealing.domain.catalog.enums.*;
 import com.workflowplatform.core.selfhealing.domain.incident.entity.*;
 import com.workflowplatform.core.selfhealing.domain.incident.enums.*;
-import com.workflowplatform.core.selfhealing.domain.platform.entity.*;
-import com.workflowplatform.core.selfhealing.domain.platform.enums.*;
 import com.workflowplatform.core.selfhealing.integration.notification.NotificationPort;
 import com.workflowplatform.core.selfhealing.repository.*;
 import com.workflowplatform.core.selfhealing.service.ApprovalTokenService;
@@ -324,7 +320,7 @@ public class RemediationOrchestrator {
     payload.put("params", run.getParams());
     payload.put("approveUrl", approveUrl);
     payload.put("expiresAt", issued.expiresAt().toString());
-    notifications.dispatch(failure.getEnvironmentId(), "agent.approval.requested", payload);
+    notifications.dispatch(failure.getEnvironmentId(), "selfhealing.approval.requested", payload);
     lifecycle.transition(
         failure.getId(), FailureStatus.AWAITING_APPROVAL, "approval-requested", null);
   }
@@ -335,7 +331,7 @@ public class RemediationOrchestrator {
     try {
       notifications.dispatch(
           envId,
-          success ? "agent.remediation.succeeded" : "agent.remediation.failed",
+          success ? "selfhealing.remediation.succeeded" : "selfhealing.remediation.failed",
           Map.of(
               "runId", run.getId().toString(),
               "failureId", run.getFailureId().toString(),

@@ -22,7 +22,38 @@ export class AgentSessionService {
   listPending() {
     return this.http.getJson<ApiResponse<AgentSession[]>>(`${this.root}/sessions/pending`, this.opts());
   }
+  getReport(sessionId: string) {
+    return this.http.getJson<
+      ApiResponse<{
+        sessionId: string;
+        markdown: string;
+        generatedAt: string | null;
+      }>
+    >(`${this.root}/sessions/${encodeURIComponent(sessionId)}/report`, this.opts());
+  }
 
+  auditExport(params: { from?: string; to?: string }) {
+    return this.http.getJson<ApiResponse<Array<import('../models').AuditExportRow>>>(
+      `${this.root}/audit-export`,
+      this.opts({ from: params.from, to: params.to }),
+    );
+  }
+
+  getRoi(params: { from?: string; to?: string }) {
+    return this.http.getJson<
+      ApiResponse<{
+        from: string;
+        to: string;
+        totalSessions: number;
+        completedSuccess: number;
+        completedPartial: number;
+        failed: number;
+        totalEstimatedMinutesSaved: number;
+        avgHumanTouchesPerIncident: number;
+        trend: Array<{ periodStart: string; savedMinutes: number; sessionCount: number }>;
+      }>
+    >(`${this.root}/roi`, this.opts({ from: params.from, to: params.to }));
+  }
   detail(sessionId: string) {
     return this.http.getJson<ApiResponse<AgentSession>>(
       `${this.root}/sessions/${encodeURIComponent(sessionId)}`,

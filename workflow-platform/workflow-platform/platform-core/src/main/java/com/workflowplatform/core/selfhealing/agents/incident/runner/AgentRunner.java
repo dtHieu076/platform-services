@@ -12,12 +12,7 @@ import com.workflowplatform.core.selfhealing.core.tool.*;
 import com.workflowplatform.core.selfhealing.domain.agent.entity.*;
 import com.workflowplatform.core.selfhealing.domain.agent.enums.*;
 import com.workflowplatform.core.selfhealing.domain.agent.vo.AgentReport;
-import com.workflowplatform.core.selfhealing.domain.catalog.entity.*;
-import com.workflowplatform.core.selfhealing.domain.catalog.enums.*;
 import com.workflowplatform.core.selfhealing.domain.incident.entity.*;
-import com.workflowplatform.core.selfhealing.domain.incident.enums.*;
-import com.workflowplatform.core.selfhealing.domain.platform.entity.*;
-import com.workflowplatform.core.selfhealing.domain.platform.enums.*;
 import com.workflowplatform.core.selfhealing.repository.*;
 import com.workflowplatform.core.selfhealing.service.SelfHealingEnvironmentConfigService;
 import com.workflowplatform.core.shared.port.ClockPort;
@@ -37,7 +32,6 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class AgentRunner {
-
   private final AgentSessionManager sessions;
   private final AgentSessionRepository sessionRepo;
   private final AgentStepRepository stepRepo;
@@ -52,7 +46,6 @@ public class AgentRunner {
   private final SelfHealingProperties properties;
   private final ClockPort clock;
   private final ActionRegistry actionRegistry;
-
   private final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(2);
   private final ExecutorService workerPool = Executors.newFixedThreadPool(8);
   private final ExecutorService readPool = Executors.newFixedThreadPool(16);
@@ -99,23 +92,80 @@ public class AgentRunner {
   }
 
   void tick() {
+    log.debug("agent_tick_started runnerId={}", runnerId);
+
     var claimed = sessions.claimBatch(4, runnerId, leaseSeconds);
-    for (AgentSessionEntity s : claimed) {
-      workerPool.submit(() -> runSafely(s.getId()));
+
+    if (!claimed.isEmpty()) {
+      log.info(
+          "agent_tick_sessions_claimed runnerId={} count={} sessionIds={}",
+          runnerId,
+          claimed.size(),
+          claimed.stream().map(s -> s.getId().toString()).toList());
     }
-    for (AgentSessionEntity s :
-        sessionRepo.findExpiredLeases(AgentSessionStatus.RUNNING, clock.now())) {
+
+    for (AgentSessionEntity s : claimed) {
+      try {
+        log.info(
+            "agent_worker_submitting runnerId={} sessionId={} status={}",
+            runnerId,
+            s.getId(),
+            s.getStatus());
+
+        workerPool.submit(() -> runSafely(s.getId()));
+
+      } catch (RejectedExecutionException ex) {
+        log.error(
+            "agent_worker_submission_rejected runnerId={} sessionId={} error={}",
+            runnerId,
+            s.getId(),
+            ex.getMessage(),
+            ex);
+      }
+    }
+
+    var expiredLeases = sessionRepo.findExpiredLeases(AgentSessionStatus.RUNNING, clock.now());
+
+    for (AgentSessionEntity s : expiredLeases) {
+      log.warn(
+          "agent_session_expired_lease sessionId={} status={} leaseOwner={} leaseUntil={}",
+          s.getId(),
+          s.getStatus(),
+          s.getLeaseOwner(),
+          s.getLeaseUntil());
+
       sessions.wake(s.getId(), "lease-expired");
     }
-    for (AgentSessionEntity s :
-        sessionRepo.findDueWaiting(List.of(AgentSessionStatus.WAITING_OBSERVATION), clock.now())) {
+
+    var dueWaiting =
+        sessionRepo.findDueWaiting(List.of(AgentSessionStatus.WAITING_OBSERVATION), clock.now());
+
+    for (AgentSessionEntity s : dueWaiting) {
+      log.info(
+          "agent_session_observation_due sessionId={} status={} resumeAt={}",
+          s.getId(),
+          s.getStatus(),
+          s.getResumeAt());
+
       sessions.wake(s.getId(), "observation-due");
     }
+
+    log.debug(
+        "agent_tick_completed runnerId={} claimed={} expiredLeases={} dueWaiting={}",
+        runnerId,
+        claimed.size(),
+        expiredLeases.size(),
+        dueWaiting.size());
   }
 
   private void runSafely(UUID sessionId) {
+    log.info("agent_worker_started runnerId={} sessionId={}", runnerId, sessionId);
+
     try {
       run(sessionId);
+
+      log.info("agent_worker_completed runnerId={} sessionId={}", runnerId, sessionId);
+
     } catch (Exception ex) {
       log.error("agent_run_failed sessionId={}", sessionId, ex);
       sessions.fail(sessionId, "runner-exception: " + ex.getMessage());
@@ -123,16 +173,68 @@ public class AgentRunner {
   }
 
   void run(UUID sessionId) {
+    log.info("agent_run_entered sessionId={}", sessionId);
+
     AgentSessionEntity session = sessionRepo.findById(sessionId).orElse(null);
-    if (session == null || session.getStatus() != AgentSessionStatus.RUNNING) return;
+
+    if (session == null) {
+      log.warn("agent_run_skipped sessionId={} reason=SESSION_NOT_FOUND", sessionId);
+      return;
+    }
+
+    log.info(
+        "agent_run_session_loaded sessionId={} status={} failureId={} environmentId={}"
+            + " providerSnapshotId={} stepCount={}",
+        sessionId,
+        session.getStatus(),
+        session.getFailureId(),
+        session.getEnvironmentId(),
+        session.getProviderSnapshotId(),
+        session.getStepCount());
+
+    if (session.getStatus() != AgentSessionStatus.RUNNING) {
+      log.warn(
+          "agent_run_skipped sessionId={} reason=INVALID_STATUS actualStatus={}",
+          sessionId,
+          session.getStatus());
+      return;
+    }
 
     FailureEntity failure = failures.findById(session.getFailureId()).orElse(null);
-    if (failure == null || failure.getStatus().isTerminal()) {
+
+    if (failure == null) {
+      log.warn(
+          "agent_run_skipped sessionId={} reason=FAILURE_NOT_FOUND failureId={}",
+          sessionId,
+          session.getFailureId());
+      return;
+    }
+
+    if (failure.getStatus().isTerminal()) {
+      log.warn(
+          "agent_run_cancelled sessionId={} reason=FAILURE_TERMINAL failureStatus={}",
+          sessionId,
+          failure.getStatus());
+
       sessions.cancel(sessionId, "failure-closed");
       return;
     }
 
+    log.info(
+        "agent_run_failure_loaded sessionId={} failureId={} failureStatus={} failureType={}",
+        sessionId,
+        failure.getId(),
+        failure.getStatus(),
+        failure.getType());
+
     var env = envConfig.getOrCreate(session.getEnvironmentId());
+
+    log.info(
+        "agent_run_environment_loaded sessionId={} environmentId={} allowedActionCount={}",
+        sessionId,
+        session.getEnvironmentId(),
+        env.getAllowedActions() == null ? 0 : env.getAllowedActions().size());
+
     Set<String> allowed =
         env.getAllowedActions() == null ? Set.of() : new HashSet<>(env.getAllowedActions());
 
@@ -140,25 +242,42 @@ public class AgentRunner {
     for (int turn = session.getStepCount(); turn < maxSteps(); turn++) {
       // F6+round: bảo vệ ngân sách (429 không tính vào maxTransient → cần chặn vòng vô hạn)
       if (overBudget(session)) {
+        log.warn(
+            "agent_run_stopped_before_llm sessionId={} reason=BUDGET_EXHAUSTED tokensPrompt={}"
+                + " tokensCached={} tokensCompletion={} startedAt={}",
+            sessionId,
+            session.getTokensPrompt(),
+            session.getTokensCached(),
+            session.getTokensCompletion(),
+            session.getStartedAt());
+
         forceFinish(session, "BUDGET_EXHAUSTED");
         return;
       }
+
       if (session.getWriteCount() >= maxWrites()) {
+        log.warn(
+            "agent_run_stopped_before_llm sessionId={} reason=MAX_WRITES_REACHED writeCount={}"
+                + " maxWrites={}",
+            sessionId,
+            session.getWriteCount(),
+            maxWrites());
+
         forceFinish(session, "MAX_WRITES_REACHED");
         return;
       }
-
       try {
         remediation.advance(session, failure);
       } catch (Exception ex) {
         log.debug("advance_failed {}", ex.getMessage());
       }
-
       sessions.renewLease(sessionId, leaseSeconds);
-
       session = sessionRepo.findById(sessionId).orElse(session);
+      if (session.getStatus() != AgentSessionStatus.RUNNING) {
+        log.warn("agent_run_interrupted sessionId={} status={}", sessionId, session.getStatus());
+        return;
+      }
       if (session.getStatus() != AgentSessionStatus.RUNNING) return;
-
       // Compaction theo lô có hysteresis
       var history = stepRepo.findBySessionIdOrderBySeqAsc(sessionId);
       int cursor = prompts.nextCompactionCursor(session, history);
@@ -166,13 +285,32 @@ public class AgentRunner {
         sessions.setCompactedUntil(sessionId, cursor);
         session = sessionRepo.findById(sessionId).orElse(session);
       }
-
       AgentPlanEntity activePlan = sessions.findActivePlan(sessionId).orElse(null);
       var messages = prompts.messages(session, failure, history, activePlan);
       var toolSpecs = registry.specsByName(frozenTools(session, allowed));
+      int modelTurn =
+          (int) history.stream().filter(step -> step.getType() == StepType.MODEL_TURN).count() + 1;
+      log.info(
+          "agent_llm_request_preparing sessionId={} turn={} providerSnapshotId={} messageCount={}"
+              + " toolCount={} stepCount={}",
+          sessionId,
+          modelTurn,
+          session.getProviderSnapshotId(),
+          messages.size(),
+          toolSpecs.size(),
+          session.getStepCount());
+
+      recordLlmRequest(session, modelTurn, messages, toolSpecs);
+
+      log.info("agent_llm_request_recorded sessionId={} turn={}", sessionId, modelTurn);
 
       AgentModelPort.ModelTurn response;
       try {
+        log.info(
+            "agent_llm_call_started sessionId={} turn={} providerSnapshotId={}",
+            sessionId,
+            modelTurn,
+            session.getProviderSnapshotId());
         response =
             model.chat(
                 new AgentModelPort.ModelRequest(
@@ -180,7 +318,28 @@ public class AgentRunner {
                     session.getProviderSnapshotId(),
                     messages,
                     toolSpecs));
+        log.info(
+            "agent_llm_call_succeeded sessionId={} turn={} model={} promptTokens={}"
+                + " completionTokens={} cachedTokens={} latencyMs={} toolCallCount={}",
+            sessionId,
+            modelTurn,
+            response.model(),
+            response.promptTokens(),
+            response.completionTokens(),
+            response.cachedTokens(),
+            response.latencyMs(),
+            response.toolCalls().size());
       } catch (AgentModelPort.ModelException ex) {
+        log.error(
+            "agent_llm_call_failed sessionId={} turn={} kind={} transient={} retryAfterMs={}"
+                + " message={}",
+            sessionId,
+            modelTurn,
+            ex.kind(),
+            ex.isTransient(),
+            ex.retryAfterMs(),
+            ex.getMessage(),
+            ex);
         switch (ex.kind()) {
           case RATE_LIMIT -> {
             long wait =
@@ -197,6 +356,22 @@ public class AgentRunner {
               continue;
             }
           }
+          case QUOTA_EXHAUSTED -> {
+            String reason =
+                "LLM_QUOTA_EXHAUSTED: Provider đã hết quota. "
+                    + "Vui lòng kiểm tra hạn mức hoặc cấu hình thanh toán của LLM Provider. "
+                    + "Chi tiết: "
+                    + ex.getMessage();
+
+            log.error(
+                "agent_llm_quota_exhausted sessionId={} providerConfigId={} message={}",
+                sessionId,
+                session.getProviderSnapshotId(),
+                ex.getMessage());
+
+            sessions.fail(sessionId, reason);
+            return;
+          }
           default -> {}
         }
         if (ex.isTransient() && session.getTransientFailures() < maxTransient) {
@@ -210,13 +385,11 @@ public class AgentRunner {
         sessions.fail(sessionId, humanizeModelError(ex));
         return;
       }
-
       recordModelTurn(session, response);
       sessions.addUsage(
           sessionId, response.promptTokens(), response.completionTokens(), response.cachedTokens());
       logCall(session, turn, response, messages, toolSpecs);
       session = sessionRepo.findById(sessionId).orElse(session);
-
       if (!response.hasToolCalls()) {
         sessions.incrementStrikes(sessionId);
         session = sessionRepo.findById(sessionId).orElse(session);
@@ -227,7 +400,6 @@ public class AgentRunner {
         recordSystemNote(session, "Call a tool or finish. You have not called any tool.");
         continue;
       }
-
       var outcome = processTurn(session, failure, response, allowed, activePlan);
       if (outcome != null) return;
     }
@@ -267,11 +439,9 @@ public class AgentRunner {
       AgentModelPort.ModelTurn response,
       Set<String> allowed,
       AgentPlanEntity activePlan) {
-
     var readCalls = new ArrayList<AgentTool.ToolCall>();
     AgentTool.ToolCall writeCall = null;
     AgentTool.ToolCall controlCall = null;
-
     for (var c : response.toolCalls()) {
       var spec = registry.specOf(c.name());
       if (spec == null) {
@@ -341,7 +511,6 @@ public class AgentRunner {
         default -> {}
       }
     }
-
     // ── reads ──
     if (!readCalls.isEmpty()) {
       var ctx = buildToolContext(session, failure);
@@ -365,13 +534,11 @@ public class AgentRunner {
             spec.risk());
       }
     }
-
     // ── write ──
     if (writeCall != null) {
       // execute_action: bóc actionType + params từ args
       String actionId = AgentTool.strArg(writeCall.args(), "actionType", null);
       Map<String, Object> params = AgentTool.mapArg(writeCall.args(), "params");
-
       if (actionId == null || actionId.isBlank()) {
         recordToolResult(
             session,
@@ -385,12 +552,9 @@ public class AgentRunner {
             null);
         return null; // để LLM retry với args đúng
       }
-
       ActionDefinition def = actionRegistry.getById(actionId).orElse(null);
       RiskTier actualRisk = def != null ? def.risk() : null;
-
       var decision = remediation.submit(session, failure, actionId, params);
-
       switch (decision.outcome()) {
         case DENY ->
             recordToolResult(
@@ -415,7 +579,6 @@ public class AgentRunner {
           resultData.put("runId", String.valueOf(decision.ledgerRunId()));
           resultData.put("actionType", actionId);
           if (actualRisk != null) resultData.put("risk", actualRisk.name());
-
           recordToolResult(
               session,
               writeCall.callId(),
@@ -444,20 +607,17 @@ public class AgentRunner {
         }
         case AUTO -> {
           sessions.incrementWriteCount(session.getId());
-
           if (activePlan == null && !planHintSent(session.getId())) {
             recordSystemNote(
                 session,
                 "You made changes without a plan. If the fix requires multiple "
                     + "steps, call make_plan to track the remaining work.");
           }
-
           Map<String, Object> resultData = new LinkedHashMap<>();
           resultData.put("status", "executed");
           resultData.put("runId", String.valueOf(decision.ledgerRunId()));
           resultData.put("actionType", actionId);
           if (actualRisk != null) resultData.put("risk", actualRisk.name());
-
           recordToolResult(
               session,
               writeCall.callId(),
@@ -471,7 +631,6 @@ public class AgentRunner {
         }
       }
     }
-
     // ── control ──
     if (controlCall != null) {
       var tool = registry.get(controlCall.name());
@@ -505,7 +664,6 @@ public class AgentRunner {
       }
       return handleDirective(session, failure, controlCall, result.directive());
     }
-
     return null;
   }
 
@@ -638,8 +796,67 @@ public class AgentRunner {
     sessions.complete(session.getId(), report);
   }
 
-  // ── persistence helpers ──
+  private void recordLlmRequest(
+      AgentSessionEntity session,
+      int turn,
+      List<AgentModelPort.Message> messages,
+      List<AgentTool.ToolSpec> toolSpecs) {
+    Map<String, Object> payload = new LinkedHashMap<>();
+    payload.put("turn", turn);
+    payload.put("environmentId", session.getEnvironmentId());
+    payload.put("providerConfigId", session.getProviderSnapshotId());
+    List<Map<String, Object>> messagePayload =
+        messages.stream()
+            .map(message -> {
+              Map<String, Object> item = new LinkedHashMap<>();
+              item.put("role", message.role());
+              item.put("content", message.content());
+              item.put("toolCallId", message.toolCallId());
+              item.put("toolName", message.toolName());
+              item.put(
+                  "toolCalls",
+                  message.toolCalls().stream()
+                      .map(call -> {
+                        Map<String, Object> toolCall = new LinkedHashMap<>();
+                        toolCall.put("callId", call.callId());
+                        toolCall.put("name", call.name());
+                        toolCall.put("args", call.args());
+                        return toolCall;
+                      })
+                      .toList());
+              return item;
+            })
+            .toList();
+    List<Map<String, Object>> toolPayload =
+        toolSpecs.stream()
+            .map(spec -> {
+              Map<String, Object> item = new LinkedHashMap<>();
+              item.put("name", spec.name());
+              item.put("description", spec.description());
+              item.put("kind", spec.kind());
+              item.put("risk", spec.risk());
+              item.put("inputSchema", spec.inputSchema());
+              item.put("systemBoundParams", spec.systemBoundParams());
+              item.put("supportsBatch", spec.supportsBatch());
+              item.put("timeoutSeconds", spec.timeoutSeconds());
+              item.put("maxResultChars", spec.maxResultChars());
+              return item;
+            })
+            .toList();
+    payload.put("messages", messagePayload);
+    payload.put("tools", toolPayload);
+    String content = CanonicalJson.write(payload);
+    sessions.appendStep(
+        session.getId(),
+        StepType.LLM_REQUEST,
+        step -> {
+          step.setRole("agent");
+          step.setContent(content);
+          step.setStatus("OK");
+        });
+  }
 
+  // ── persistence helpers ──
   private void recordModelTurn(AgentSessionEntity session, AgentModelPort.ModelTurn r) {
     sessions.appendStep(
         session.getId(),
@@ -773,7 +990,6 @@ public class AgentRunner {
     String hash = sha256Hex(prefix).substring(0, 16);
     String prev = lastPrefixHash.put(s.getId(), hash);
     if (lastPrefixHash.size() > 1000) lastPrefixHash.clear();
-
     int pt = Math.max(1, r.promptTokens());
     log.info(
         "llm_call session={} turn={} model={} prompt={} cached={} ({}%) completion={} "

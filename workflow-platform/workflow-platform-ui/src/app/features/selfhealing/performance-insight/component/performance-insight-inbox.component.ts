@@ -85,6 +85,9 @@ export class PerformanceInsightInboxComponent implements OnInit, OnDestroy {
     { value: 'CONFIG_MISMATCH', labelKey: 'selfhealing.performance.diagnosis.configMismatch' },
     { value: 'CAPACITY_SHORTAGE', labelKey: 'selfhealing.performance.diagnosis.capacityShortage' },
     { value: 'TRAFFIC_SHIFT', labelKey: 'selfhealing.performance.diagnosis.trafficShift' },
+    { value: 'DEGRADING_TREND', labelKey: 'selfhealing.performance.diagnosis.degradingTrend' },
+    { value: 'IDLE_WORKER', labelKey: 'selfhealing.performance.diagnosis.idleWorker' },
+    { value: 'UNUSED_ELEMENT', labelKey: 'selfhealing.performance.diagnosis.unusedElement' },
   ];
 
   protected readonly timePresetOptions: readonly { value: '24h' | '7d' | '30d' | 'all'; labelKey: string }[] = [

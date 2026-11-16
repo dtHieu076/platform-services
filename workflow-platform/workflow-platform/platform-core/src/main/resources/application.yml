@@ -11,13 +11,21 @@ spring:
     autoconfigure:
         exclude:
             - org.springframework.ai.autoconfigure.openai.OpenAiAutoConfiguration
-
     application:
         name: platform-core
-
     profiles:
         active: ${SPRING_PROFILES_ACTIVE:dev}
-
+    mail:
+        host: smtp.gmail.com
+        port: 587
+        username: dangthanhhieudth03@gmail.com
+        password: jvqacglfbxrgusmm
+        properties:
+            mail:
+                smtp:
+                    auth: true
+                    starttls:
+                        enable: true
     datasource:
         url: "${DB_URL:jdbc:postgresql://ep-nameless-lab-az81dz4r-pooler.c-3.ap-southeast-1.aws.neon.tech/workflow_platform?sslmode=require}"
         username: ${DB_USERNAME:neondb_owner}
@@ -29,10 +37,8 @@ spring:
             idle-timeout: 600000
             max-lifetime: 1800000
             pool-name: PlatformCoreHikari
-
     jackson:
         property-naming-strategy: LOWER_CAMEL_CASE
-
     jpa:
         open-in-view: false
         hibernate:
@@ -44,12 +50,10 @@ spring:
                 order_inserts: true
                 order_updates: true
                 format_sql: false
-
     flyway:
         enabled: true
         baseline-on-migrate: true
         locations: classpath:db/migration
-
     data:
         redis:
             host: caring-aardvark-93890.upstash.io
@@ -60,11 +64,9 @@ spring:
                 enabled: true
             timeout: 5000ms
             connect-timeout: 5000ms
-
 server:
     port: ${SERVER_PORT:8080}
     shutdown: graceful
-
 management:
     endpoints:
         web:
@@ -75,17 +77,14 @@ management:
             show-details: when-authorized
             probes:
                 enabled: true
-
 springdoc:
     default-produces-media-type: application/json
     default-consumes-media-type: application/json
-
 grpc:
     server:
         port: 9090
         enable-reflection: true
         max-inbound-message-size: 67108864
-
 platform:
     selfhealing:
         bpmn-review:
@@ -164,13 +163,11 @@ platform:
             token-ttl-minutes: ${SELF_HEALING_APPROVAL_TTL_MIN:30}
             public-base-url: ${SELF_HEALING_PUBLIC_URL:http://localhost:8080}
             hmac-secret: ${SELF_HEALING_APPROVAL_HMAC_SECRET:changeme-approval-secret}
-
     inbound-webhook:
         # Bật để tin tưởng X-Forwarded-* từ proxy.
         # CHỈ BẬT khi platform đứng sau nginx/ngrok/ingress/ALB.
         # KHÔNG BẬT khi platform expose trực tiếp ra internet (attacker spoof header).
         trust-forwarded-headers: ${TRUST_FORWARDED_HEADERS:false}
-
         # Fallback khi không có header và không truy cập qua proxy.
         # Bỏ default để buộc phải set rõ ràng.
         public-base-url: ${PUBLIC_BASE_URL:}
@@ -178,20 +175,30 @@ platform:
             cron: "${WEBHOOK_CLEANUP_CRON:0 30 2 * * *}"
             retention-days: ${WEBHOOK_CLEANUP_RETENTION_DAYS:90}
             batch-limit: ${WEBHOOK_CLEANUP_BATCH_LIMIT:50000}
-
+    outbound-webhook:
+        dispatch-interval-ms: ${OUTBOUND_WEBHOOK_DISPATCH_INTERVAL_MS:500}
+        dispatch-batch-size: ${OUTBOUND_WEBHOOK_DISPATCH_BATCH_SIZE:100}
+        health-interval-ms: ${OUTBOUND_WEBHOOK_HEALTH_INTERVAL_MS:60000}
+        cleanup-cron: "${OUTBOUND_WEBHOOK_CLEANUP_CRON:0 30 3 * * *}"
+        delivered-retention-days: ${OUTBOUND_WEBHOOK_DELIVERED_RETENTION_DAYS:30}
+        dead-letter-retention-days: ${OUTBOUND_WEBHOOK_DEAD_LETTER_RETENTION_DAYS:90}
+        attempt-log-retention-days: ${OUTBOUND_WEBHOOK_ATTEMPT_RETENTION_DAYS:30}
     worker-ws:
         enabled: true
         ping-interval-ms: ${WS_PING_INTERVAL_MS:30000}
         session-idle-timeout-ms: ${WS_SESSION_IDLE_TIMEOUT_MS:90000}
         shutdown-grace-period-ms: ${WS_SHUTDOWN_GRACE_MS:25000}
         metrics-throttle-ms: ${WS_METRICS_THROTTLE_MS:500}
-
+    mail:
+        enabled: true
+        from: dangthanhhieudth03@gmail.com
+        from-name: Nexura
+        frontend-base-url: https://platform-services-6tiu-liart.vercel.app
     integration:
         metrics:
             aggregation-cron: "${METRICS_DAILY_CRON:0 0 2 * * *}"
             hourly-aggregation-cron: "${METRICS_HOURLY_CRON:0 5 * * * *}"
             hourly-backfill-hours: ${METRICS_HOURLY_BACKFILL_HOURS:48}
-
     zeebe:
         # Unary command path (complete/fail/bpmn-error) vẫn dùng như cũ
         grpc-address: ${ZEEBE_GRPC_ADDRESS:localhost:26500}
@@ -215,7 +222,6 @@ platform:
                 interval-ms: ${ZEEBE_STREAM_LOCK_EXTEND_INTERVAL_MS:60000}
                 threshold-ms: ${ZEEBE_STREAM_LOCK_EXTEND_THRESHOLD_MS:120000}
                 new-timeout-ms: ${ZEEBE_STREAM_LOCK_EXTEND_NEW_TIMEOUT_MS:300000}
-
     zeebe-export:
         state:
             dir: ./state # thư mục RocksDB
@@ -259,13 +265,10 @@ platform:
             projection:
                 poll-interval-ms: ${PROJECTION_POLL_INTERVAL_MS:500}
                 batch-size: ${PROJECTION_BATCH_SIZE:1000}
-
     reports:
         output-dir: ${REPORTS_OUTPUT_DIR:/tmp/platform-reports}
-
     logging:
         query-endpoint: ${LOG_QUERY_ENDPOINT:http://localhost:9200/platform-logs/_search}
-
     security:
         google:
             client-id: ${GOOGLE_CLIENT_ID:223055802401-bm6fst2nmlotb52b3ttumgelk9phbacp.apps.googleusercontent.com}
@@ -289,7 +292,6 @@ platform:
             email: ${ADMIN_EMAIL:admin@workflowplatform.com}
             password: ${ADMIN_PASSWORD:changeme}
             display-name: ${ADMIN_DISPLAY_NAME:Platform Administrator}
-
 logging:
     level:
         root: INFO
@@ -301,7 +303,6 @@ logging:
         com.workflowplatform.core.usertask.infrastructure.zeebeexport: DEBUG
         org.springframework.web.client: DEBUG
         org.springframework.ai.openai: DEBUG
-
 worker:
     registry:
         provider: ${WORKER_REGISTRY_PROVIDER:memory}

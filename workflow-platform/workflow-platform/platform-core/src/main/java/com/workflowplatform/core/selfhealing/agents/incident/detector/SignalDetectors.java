@@ -4,6 +4,8 @@ import com.workflowplatform.core.incident.entity.IncidentEntity;
 import com.workflowplatform.core.incident.repository.IncidentRepository;
 import com.workflowplatform.core.job.entity.JobProjectionEntity;
 import com.workflowplatform.core.job.repository.JobProjectionRepository;
+import com.workflowplatform.core.outboundwebhook.service.OutboundWebhookPublisher;
+import com.workflowplatform.core.outboundwebhook.service.OutboundWebhookPublisher.OutboundWebhookMessage;
 import com.workflowplatform.core.processinstance.entity.ProcessInstanceEntity;
 import com.workflowplatform.core.processinstance.repository.ProcessInstanceRepository;
 import com.workflowplatform.core.selfhealing.domain.incident.enums.FailureSeverity;
@@ -18,9 +20,11 @@ import com.workflowplatform.core.selfhealing.repository.JobRecordRepository;
 import com.workflowplatform.core.shared.port.ClockPort;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -35,13 +39,18 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Component;
 
 public final class SignalDetectors {
-
   private SignalDetectors() {}
+
+  private static final class LoggerHolder {
+    private static final org.slf4j.Logger LOG =
+        org.slf4j.LoggerFactory.getLogger(IncidentDetector.class);
+
+    private LoggerHolder() {}
+  }
 
   @Component
   @RequiredArgsConstructor
   static class JobFailedDetector implements SignalDetector {
-
     private final JobLifecycleSourcePort jobs;
 
     @Override
@@ -82,9 +91,11 @@ public final class SignalDetectors {
   @Component
   @RequiredArgsConstructor
   static class IncidentDetector implements SignalDetector {
-
+    private static final String EVENT_TYPE = "incident.opened";
+    private static final String SCHEMA_VERSION = "1.0";
     private final IncidentRepository incidents;
     private final ProcessInstanceRepository instances;
+    private final OutboundWebhookPublisher outboundWebhookPublisher;
 
     @Override
     public FailureType type() {
@@ -93,58 +104,169 @@ public final class SignalDetectors {
 
     @Override
     public List<DetectionSignal> detect(UUID environmentId, Instant since) {
-      if (environmentId == null || since == null) return List.of();
-
-      Specification<IncidentEntity> spec =
-          (root, cq, cb) -> {
-            Subquery<UUID> piSub = cq.subquery(UUID.class);
-            Root<ProcessInstanceEntity> pi = piSub.from(ProcessInstanceEntity.class);
-            piSub.select(pi.get("id")).where(cb.equal(pi.get("environmentId"), environmentId));
-            return cb.and(
-                cb.equal(cb.lower(root.get("status")), "open"),
-                cb.greaterThan(root.get("createdAt"), since),
-                root.get("processInstanceId").in(piSub));
+      if (environmentId == null || since == null) {
+        return List.of();
+      }
+      Specification<IncidentEntity> specification =
+          (root, query, criteriaBuilder) -> {
+            Subquery<UUID> processInstanceSubquery = query.subquery(UUID.class);
+            Root<ProcessInstanceEntity> processInstanceRoot =
+                processInstanceSubquery.from(ProcessInstanceEntity.class);
+            processInstanceSubquery
+                .select(processInstanceRoot.get("id"))
+                .where(
+                    criteriaBuilder.equal(processInstanceRoot.get("environmentId"), environmentId));
+            return criteriaBuilder.and(
+                criteriaBuilder.equal(criteriaBuilder.lower(root.get("status")), "open"),
+                criteriaBuilder.greaterThan(root.get("createdAt"), since),
+                root.get("processInstanceId").in(processInstanceSubquery));
           };
-      List<IncidentEntity> open = incidents.findAll(spec);
-      if (open.isEmpty()) return List.of();
-
-      Set<UUID> piIds =
-          open.stream()
+      List<IncidentEntity> openIncidents = incidents.findAll(specification);
+      if (openIncidents.isEmpty()) {
+        return List.of();
+      }
+      Set<UUID> processInstanceIds =
+          openIncidents.stream()
               .map(IncidentEntity::getProcessInstanceId)
               .filter(Objects::nonNull)
               .collect(Collectors.toSet());
-      Map<UUID, ProcessInstanceEntity> piById =
-          piIds.isEmpty()
+      Map<UUID, ProcessInstanceEntity> processInstancesById =
+          processInstanceIds.isEmpty()
               ? Map.of()
-              : instances.findAllById(piIds).stream()
+              : instances.findAllById(processInstanceIds).stream()
                   .collect(Collectors.toMap(ProcessInstanceEntity::getId, Function.identity()));
-
-      return open.stream()
-          .map(i -> toSignal(environmentId, i, piById.get(i.getProcessInstanceId())))
+      return openIncidents.stream()
+          .map(incident ->
+              detectIncident(
+                  environmentId,
+                  incident,
+                  processInstancesById.get(incident.getProcessInstanceId())))
           .toList();
     }
 
-    private DetectionSignal toSignal(UUID envId, IncidentEntity i, ProcessInstanceEntity pi) {
+    private DetectionSignal detectIncident(
+        UUID environmentId, IncidentEntity incident, ProcessInstanceEntity processInstance) {
+      DetectionSignal signal = toSignal(environmentId, incident, processInstance);
+      publishIncidentOpened(environmentId, incident, processInstance);
+      return signal;
+    }
+
+    private void publishIncidentOpened(
+        UUID environmentId, IncidentEntity incident, ProcessInstanceEntity processInstance) {
+      Instant occurredAt =
+          incident.getCreatedAt() == null ? Instant.now() : incident.getCreatedAt();
+      UUID sourceEventId = createSourceEventId(environmentId, incident);
+      UUID aggregateId =
+          incident.getProcessInstanceId() == null
+              ? incident.getId()
+              : incident.getProcessInstanceId();
+      UUID processDefinitionId =
+          processInstance == null ? null : processInstance.getProcessDefinitionId();
+      String correlationKey =
+          incident.getProcessInstanceId() == null
+              ? incident.getId().toString()
+              : incident.getProcessInstanceId().toString();
+      OutboundWebhookMessage message =
+          new OutboundWebhookMessage(
+              sourceEventId,
+              environmentId,
+              EVENT_TYPE,
+              SCHEMA_VERSION,
+              aggregateId,
+              processDefinitionId,
+              null,
+              correlationKey,
+              buildWebhookPayload(incident, processInstance),
+              occurredAt);
+      try {
+        outboundWebhookPublisher.publish(message);
+      } catch (RuntimeException exception) {
+        LoggerHolder.LOG.warn(
+            "incident_detector_webhook_publish_failed incidentId={} sourceEventId={} error={}",
+            incident.getId(),
+            sourceEventId,
+            exception.getMessage());
+      }
+    }
+
+    private UUID createSourceEventId(UUID environmentId, IncidentEntity incident) {
+      String source =
+          "selfhealing-incident-detector"
+              + "|"
+              + environmentId
+              + "|"
+              + incident.getId()
+              + "|"
+              + EVENT_TYPE;
+      return UUID.nameUUIDFromBytes(source.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private Map<String, Object> buildWebhookPayload(
+        IncidentEntity incident, ProcessInstanceEntity processInstance) {
+      Map<String, Object> payload = new LinkedHashMap<>();
+      putIfNotNull(payload, "incidentId", incident.getId());
+      putIfNotNull(payload, "processInstanceId", incident.getProcessInstanceId());
+      putIfNotNull(
+          payload,
+          "processDefinitionId",
+          processInstance == null ? null : processInstance.getProcessDefinitionId());
+      putIfNotNull(
+          payload,
+          "processVersion",
+          processInstance == null ? null : processInstance.getProcessVersion());
+      putIfNotNull(payload, "incidentType", incident.getIncidentType());
+      putIfNotBlank(payload, "incidentMessage", incident.getIncidentMessage());
+      putIfNotBlank(payload, "elementId", incident.getElementId());
+      putIfNotNull(payload, "status", incident.getStatus());
+      putIfNotNull(payload, "retryAttempts", incident.getRetryAttempts());
+      putIfNotNull(payload, "createdAt", incident.getCreatedAt());
+      return Map.copyOf(payload);
+    }
+
+    private void putIfNotNull(Map<String, Object> target, String key, Object value) {
+      if (value == null) {
+        return;
+      }
+      if (value instanceof UUID uuid) {
+        target.put(key, uuid.toString());
+        return;
+      }
+      if (value instanceof Enum<?> enumValue) {
+        target.put(key, enumValue.name());
+        return;
+      }
+      target.put(key, value);
+    }
+
+    private void putIfNotBlank(Map<String, Object> target, String key, String value) {
+      if (value == null || value.isBlank()) {
+        return;
+      }
+      target.put(key, value.trim());
+    }
+
+    private DetectionSignal toSignal(
+        UUID environmentId, IncidentEntity incident, ProcessInstanceEntity processInstance) {
       Map<String, Object> evidence =
           Map.of(
               "incidentId",
-              i.getId(),
+              incident.getId(),
               "retryAttempts",
-              i.getRetryAttempts() == null ? 0 : i.getRetryAttempts());
+              incident.getRetryAttempts() == null ? 0 : incident.getRetryAttempts());
       return new DetectionSignal(
           FailureType.INCIDENT,
-          envId,
-          i.getProcessInstanceId(),
-          pi == null ? null : pi.getProcessDefinitionId(),
-          pi == null ? null : pi.getProcessVersion(),
-          i.getElementId(),
+          environmentId,
+          incident.getProcessInstanceId(),
+          processInstance == null ? null : processInstance.getProcessDefinitionId(),
+          processInstance == null ? null : processInstance.getProcessVersion(),
+          incident.getElementId(),
           null,
-          i.getIncidentMessage(),
-          i.getIncidentType(),
+          incident.getIncidentMessage(),
+          incident.getIncidentType(),
           FailureSeverity.HIGH,
-          i.getIncidentType(),
+          incident.getIncidentType(),
           evidence,
-          i.getCreatedAt());
+          incident.getCreatedAt());
     }
   }
 
@@ -152,7 +274,6 @@ public final class SignalDetectors {
   @Component
   @RequiredArgsConstructor
   static class StuckDetector implements SignalDetector {
-
     private final JobProjectionRepository jobs;
     private final StatBucketSourcePort statBuckets;
     private final ClockPort clock;
@@ -174,17 +295,14 @@ public final class SignalDetectors {
     @Override
     public List<DetectionSignal> detect(UUID environmentId, Instant since) {
       if (!enabled || environmentId == null) return List.of();
-
       Specification<JobProjectionEntity> spec =
           (root, cq, cb) ->
               cb.and(
                   cb.equal(root.get("environmentId"), environmentId),
                   root.get("status").in("pending", "locked"));
-
       List<JobProjectionEntity> active = jobs.findAll(spec);
       Instant now = clock.now();
       List<DetectionSignal> signals = new ArrayList<>();
-
       for (JobProjectionEntity job : active) {
         Instant reference =
             job.getActivatedAt() != null ? job.getActivatedAt() : job.getCreatedAt();
@@ -194,21 +312,17 @@ public final class SignalDetectors {
             || job.getTopicName() == null) {
           continue;
         }
-
         var baselineOpt =
             statBuckets.findLatestBaseline(
                 job.getProcessDefinitionId(), job.getElementId(), job.getTopicName());
         if (baselineOpt.isEmpty() || baselineOpt.get().p95Ms() == null) continue;
-
         long buckets =
             statBuckets.countBuckets(
                 job.getProcessDefinitionId(), job.getElementId(), job.getTopicName());
         if (buckets < minBuckets) continue;
-
         long thresholdMs = (long) (baselineOpt.get().p95Ms() * baselineFactor);
         long elapsedMs = Duration.between(reference, now).toMillis();
         if (elapsedMs <= thresholdMs) continue;
-
         signals.add(
             new DetectionSignal(
                 FailureType.STUCK,
@@ -240,9 +354,7 @@ public final class SignalDetectors {
   @Component
   @RequiredArgsConstructor
   static class WorkerSilentDetector implements SignalDetector {
-
     private static final List<String> IN_FLIGHT_STATES = List.of("SENT", "RECEIVED");
-
     private final JobRecordRepository jobRecords;
     private final WorkerSessionSourcePort workers;
     private final ClockPort clock;
@@ -259,20 +371,16 @@ public final class SignalDetectors {
     public List<DetectionSignal> detect(UUID environmentId, Instant since) {
       Instant now = clock.now();
       Instant cutoff = now.minusMillis(heartbeatTimeoutMs);
-
       List<JobRecordEntity> stale =
           jobRecords.findStaleJobsInEnv(environmentId, IN_FLIGHT_STATES, cutoff).stream()
               .filter(j -> j.getWorkerId() != null && !j.getWorkerId().isBlank())
               .toList();
-
       List<DetectionSignal> signals = new ArrayList<>();
       for (JobRecordEntity job : stale) {
         var active = workers.findByWorkerId(job.getWorkerId());
         boolean silent = active.isEmpty() || active.get().lastHeartbeat().isBefore(cutoff);
-
         if (!silent) continue;
         if (job.getUpdatedAt().isBefore(since)) continue;
-
         long silentForMs = Duration.between(job.getUpdatedAt(), now).toMillis();
         signals.add(
             new DetectionSignal(

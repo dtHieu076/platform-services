@@ -1,0 +1,26 @@
+<div class="selector" role="radiogroup" aria-label="Chọn điểm nhận">
+  @if (!activeEndpoints().length) {
+    <div class="state-card state-card--empty compact">
+      <h3>Chưa có điểm nhận</h3>
+      <p>Hãy tạo điểm nhận trước khi cấu hình quy tắc gửi.</p>
+    </div>
+  } @else {
+    @for (endpoint of activeEndpoints(); track endpoint.id) {
+      <button
+        class="endpoint-option"
+        type="button"
+        role="radio"
+        [attr.aria-checked]="selectedId() === endpoint.id"
+        [class.endpoint-option--selected]="selectedId() === endpoint.id"
+        [disabled]="disabled()"
+        (click)="select(endpoint.id)">
+        <span class="endpoint-option__radio"></span>
+        <span class="endpoint-option__body">
+          <strong>{{ endpoint.name }}</strong>
+          <span>{{ endpoint.targetUrl }}</span>
+        </span>
+        <app-outboundwebhook-endpointstatus [status]="endpoint.status" />
+      </button>
+    }
+  }
+</div>

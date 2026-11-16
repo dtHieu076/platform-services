@@ -84,6 +84,8 @@ export class ProcessDefinitionDetailComponent implements OnInit, OnDestroy {
   protected readonly versionXmlStatus = computed(() => this.state()?.versionXmlStatus || 'idle');
   protected readonly migrationResult = computed(() => this.state()?.migrationResult || null);
   protected readonly migrationStatus = computed(() => this.state()?.migrationStatus || 'idle');
+  protected readonly performanceInsights = computed(() => this.state()?.performanceInsights ?? []);
+  protected readonly performanceInsightsStatus = computed(() => this.state()?.performanceInsightsStatus ?? 'idle');
 
   // State Modals & View Toggles
   protected readonly activeTab = signal<TabKey>('versions');
@@ -199,6 +201,19 @@ export class ProcessDefinitionDetailComponent implements OnInit, OnDestroy {
       },
       { allowSignalWrites: true },
     );
+    effect(
+      () => {
+        const d = this.detail();
+        if (d?.bpmnProcessId) {
+          this.store.dispatch(
+            ProcessDefinitionDetailActions.loadPerformanceInsights({
+              processKey: d.bpmnProcessId,
+            }),
+          );
+        }
+      },
+      { allowSignalWrites: true },
+    );
   }
 
   ngOnInit(): void {
@@ -227,9 +242,12 @@ export class ProcessDefinitionDetailComponent implements OnInit, OnDestroy {
       );
     }
   }
-
-  // --- Review handlers ---
-
+  protected perfInsightSummary(): string {
+    const items = this.performanceInsights();
+    if (items.length === 0) return 'Không có insight đang mở';
+    const anomaly = items.filter((i) => i.status === 'NEW' || i.status === 'ACKNOWLEDGED').length;
+    return `${anomaly} insight đang mở trên ${new Set(items.map((i) => i.elementId)).size} element`;
+  }
   protected onReviewTabClick(): void {
     this.activeTab.set('review');
     const v = this.currentVersionForReview();

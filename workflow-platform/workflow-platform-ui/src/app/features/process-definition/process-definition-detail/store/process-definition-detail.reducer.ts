@@ -27,7 +27,21 @@ export const processDefinitionDetailReducer = createReducer(
     status: 'succeeded' as const,
     detail: response,
   })),
-
+  on(ProcessDefinitionDetailActions.loadPerformanceInsights, (state) => ({
+    ...state,
+    performanceInsightsStatus: 'loading' as const,
+    performanceInsightsError: null,
+  })),
+  on(ProcessDefinitionDetailActions.loadPerformanceInsightsSuccess, (state, { items }) => ({
+    ...state,
+    performanceInsightsStatus: 'succeeded' as const,
+    performanceInsights: items,
+  })),
+  on(ProcessDefinitionDetailActions.loadPerformanceInsightsFailure, (state, { error }) => ({
+    ...state,
+    performanceInsightsStatus: 'failed' as const,
+    performanceInsightsError: error,
+  })),
   on(ProcessDefinitionDetailActions.loadDetailFailure, (state, { error }) => ({
     ...state,
     status: 'failed' as const,

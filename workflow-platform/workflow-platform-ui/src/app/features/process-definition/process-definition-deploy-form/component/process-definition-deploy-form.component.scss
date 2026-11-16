@@ -758,3 +758,121 @@
     transform: scale(1) translateY(0);
   }
 }
+.agent-failure-review-panel {
+  margin-top: var(--space-5);
+  padding: var(--space-6);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.agent-failure-review-panel--loading {
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  color: var(--color-gray-500);
+  font-size: var(--text-sm);
+}
+
+.agent-failure-review-panel--failed {
+  background: #fef2f2;
+  border-color: var(--color-danger-border);
+  color: var(--color-danger);
+}
+
+.agent-failure-review-panel__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--weight-semibold);
+}
+
+.agent-failure-review-panel__hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+  color: var(--color-gray-700);
+  white-space: pre-wrap;
+}
+
+.agent-failure-review-panel__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.agent-failure-review-panel__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-md);
+}
+
+.agent-failure-review-panel__icon {
+  width: 28px;
+  height: 28px;
+}
+
+.agent-failure-review-panel__lottie {
+  width: 60px;
+  height: 60px;
+}
+
+.agent-failure-review-panel__summary {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+  color: var(--color-gray-800);
+}
+
+.agent-failure-review-panel__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.agent-failure-review-panel__item {
+  padding: var(--space-4);
+  background: var(--color-gray-50);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.agent-failure-review-panel__item-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.agent-failure-review-panel__impact {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-gray-700);
+}
+
+.agent-failure-review-panel__patch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.agent-failure-review-panel__patch pre {
+  margin: 0;
+  padding: var(--space-3);
+  background: #1e1e1e;
+  color: #d4d4d4;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  white-space: pre-wrap;
+  word-break: break-word;
+}

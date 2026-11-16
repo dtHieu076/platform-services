@@ -31,9 +31,7 @@ export function normalizeApiError(error: unknown): ApplicationError {
         if (typeof detail.code === 'string' || typeof detail.message === 'string') {
           return {
             code: typeof detail.code === 'string' ? detail.code : `HTTP_${error.status}`,
-            message: typeof detail.message === 'string'
-              ? detail.message
-              : error.message || 'Lỗi không xác định',
+            message: typeof detail.message === 'string' ? detail.message : error.message || 'Lỗi không xác định',
             status: error.status,
             details: detail.details,
           };
@@ -61,4 +59,12 @@ export function normalizeApiError(error: unknown): ApplicationError {
   }
 
   return { code: 'UNKNOWN', message: String(error) };
+}
+
+export function extractAgentReviewId(error: unknown): string | null {
+  if (!(error instanceof HttpErrorResponse)) return null;
+  const body = error.error;
+  if (!body || typeof body !== 'object') return null;
+  const raw = (body as { agentReviewId?: unknown }).agentReviewId;
+  return typeof raw === 'string' && raw.length > 0 ? raw : null;
 }

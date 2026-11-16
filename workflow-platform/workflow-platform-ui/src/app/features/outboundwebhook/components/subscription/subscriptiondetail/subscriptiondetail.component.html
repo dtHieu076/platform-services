@@ -1,0 +1,186 @@
+<div class="subscription-detail-page">
+  <a class="back-link" routerLink="../">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <path d="M19 12H5M12 19l-7-7 7-7" />
+    </svg>
+    <span>Quay lại danh sách quy tắc</span>
+  </a>
+  @if (vm().subscription; as item) {
+    <!-- ============================================================ -->
+    <!-- HERO HEADER                                                  -->
+    <!-- ============================================================ -->
+    <header class="page-hero">
+      <div class="page-hero__main">
+        <div class="page-hero__title-row">
+          <h1 class="page-hero__title">{{ item.name }}</h1>
+          <app-outboundwebhook-endpointstatus type="subscription" [status]="item.status" />
+        </div>
+        <p class="page-hero__subtitle">{{ item.description || 'Chưa có mô tả cho quy tắc gửi này.' }}</p>
+      </div>
+      <div class="page-hero__actions">
+        <button type="button" class="btn btn--secondary" (click)="refresh()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 4v6h6M20 20v-6h-6M4 20l16-16" />
+          </svg>
+          <span>Làm mới</span>
+        </button>
+        <a class="btn btn--secondary" routerLink="edit">Chỉnh sửa</a>
+        @if (item.status === 'ACTIVE') {
+          <button type="button" class="btn btn--secondary" (click)="pause()">Tạm dừng</button>
+        } @else {
+          <button type="button" class="btn btn--primary" (click)="activate()">Kích hoạt lại</button>
+        }
+        <button type="button" class="btn btn--danger" (click)="delete()">Xóa</button>
+      </div>
+    </header>
+    <!-- ============================================================ -->
+    <!-- DIỄN GIẢI LUỒNG DỮ LIỆU (STORY CARD)                          -->
+    <!-- ============================================================ -->
+    <section class="story-card">
+      <span class="story-card__label">Tóm tắt luồng dữ liệu tự động</span>
+      <p class="story-card__text">
+        Khi hệ thống phát sinh
+        <strong class="text-accent">{{ summary()?.eventDescription }}</strong>
+        , thỏa mãn điều kiện
+        <strong class="text-ink">{{ summary()?.conditionDescription }}</strong>
+        , Workflow Platform sẽ
+        <strong class="text-accent">{{ summary()?.triggerDescription }}</strong>
+        chuyển tiếp tới điểm nhận
+        <strong class="text-ink">{{ vm().endpoint?.name || 'Điểm nhận đã chọn' }}</strong>
+        .
+      </p>
+    </section>
+    <!-- ============================================================ -->
+    <!-- DETAIL PANELS GRID                                           -->
+    <!-- ============================================================ -->
+    <div class="detail-grid">
+      <!-- PANEL 1: SỰ KIỆN & ĐIỀU KIỆN LỌC -->
+      <article class="panel">
+        <header class="panel__header">
+          <h3 class="panel__title">Dữ liệu &amp; Điều kiện lọc</h3>
+        </header>
+        <div class="panel__body">
+          <dl class="info-list">
+            <div class="info-row">
+              <dt>Sự kiện theo dõi</dt>
+              <dd>
+                <div class="event-chips-list">
+                  @for (code of item.eventTypes; track code) {
+                    <span class="code-inline">{{ code }}</span>
+                  }
+                </div>
+              </dd>
+            </div>
+            <div class="info-row">
+              <dt>Quy tắc kết hợp</dt>
+              <dd>
+                <span class="badge badge-info">
+                  {{ item.filter.logic === 'AND' ? 'Tất cả phải đúng (AND)' : 'Một trong số đó đúng (OR)' }}
+                </span>
+              </dd>
+            </div>
+            <div class="info-row">
+              <dt>Điều kiện chi tiết</dt>
+              <dd>
+                <span class="condition-summary-text">{{ summary()?.conditionDescription }}</span>
+              </dd>
+            </div>
+            <div class="info-row">
+              <dt>Độ ưu tiên xử lý</dt>
+              <dd>
+                <span class="badge">{{ item.priority }}</span>
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </article>
+      <!-- PANEL 2: ĐIỂM NHẬN & CHÍNH SÁCH PHÁT TIN -->
+      <article class="panel">
+        <header class="panel__header">
+          <h3 class="panel__title">Điểm nhận &amp; Thời điểm gửi</h3>
+        </header>
+        <div class="panel__body">
+          <dl class="info-list">
+            <div class="info-row">
+              <dt>Điểm nhận đích</dt>
+              <dd>
+                @if (vm().endpoint; as ep) {
+                  <div class="endpoint-link-box">
+                    <a [routerLink]="['/outboundwebhook/endpoints', ep.id]" class="endpoint-link">
+                      <strong>{{ ep.name }}</strong>
+                    </a>
+                    <span class="endpoint-url-sub">{{ ep.targetUrl }}</span>
+                  </div>
+                } @else {
+                  <span class="dim">{{ item.endpointId }}</span>
+                }
+              </dd>
+            </div>
+            <div class="info-row">
+              <dt>Chế độ kích hoạt</dt>
+              <dd>
+                <strong>
+                  {{ item.trigger.mode === 'IMMEDIATE' ? 'Gửi ngay lập tức' : 'Gom sự kiện (Aggregate)' }}
+                </strong>
+                @if (item.trigger.mode === 'AGGREGATE') {
+                  <span class="dim">
+                    ({{ item.trigger.threshold }} sự kiện / {{ (item.trigger.windowSeconds || 0) / 60 }} phút)
+                  </span>
+                }
+              </dd>
+            </div>
+            <div class="info-row">
+              <dt>Chính sách thử lại</dt>
+              <dd>{{ summary()?.retryDescription }}</dd>
+            </div>
+            <div class="info-row">
+              <dt>Mã HTTP cho phép retry</dt>
+              <dd>
+                <div class="retry-codes-list">
+                  @for (code of item.deliveryPolicy.retryableStatusCodes; track code) {
+                    <span class="badge">{{ code }}</span>
+                  }
+                </div>
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </article>
+    </div>
+    <!-- PANEL 3: QUẢN TRỊ & THỜI GIAN HIỆU LỰC -->
+    <article class="panel">
+      <header class="panel__header">
+        <h3 class="panel__title">Quản trị &amp; Hiệu lực</h3>
+      </header>
+      <div class="panel__body">
+        <div class="meta-stats-grid">
+          <div class="meta-stat-item">
+            <span class="meta-stat-item__label">Nhóm quản lý</span>
+            <!-- HIỂN THỊ TÊN TEAM THỰC TẾ QUA SHARED CACHE -->
+            <strong class="meta-stat-item__value">{{ getTeamName(item.ownerTeamId) }}</strong>
+          </div>
+          <div class="meta-stat-item">
+            <span class="meta-stat-item__label">Thời gian hiệu lực</span>
+            <strong class="meta-stat-item__value">
+              {{ item.startAt ? (item.startAt | date: 'dd/MM/yyyy') : 'Ngay lập tức' }} →
+              {{ item.endAt ? (item.endAt | date: 'dd/MM/yyyy') : 'Không giới hạn' }}
+            </strong>
+          </div>
+          <div class="meta-stat-item">
+            <span class="meta-stat-item__label">Ngày tạo</span>
+            <strong class="meta-stat-item__value">{{ item.createdAt | date: 'dd/MM/yyyy HH:mm' }}</strong>
+          </div>
+          <div class="meta-stat-item">
+            <span class="meta-stat-item__label">Cập nhật gần nhất</span>
+            <strong class="meta-stat-item__value">{{ item.updatedAt | date: 'dd/MM/yyyy HH:mm' }}</strong>
+          </div>
+        </div>
+      </div>
+    </article>
+  } @else {
+    <div class="state-card state-card--loading">
+      <div class="spinner"></div>
+      <p>Đang tải thông tin quy tắc gửi...</p>
+    </div>
+  }
+</div>

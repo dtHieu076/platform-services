@@ -32,7 +32,6 @@ import {
 
 import { ProcessDefinitionService } from '../../services/process-definition.service';
 import { PdBpmnViewerPanelComponent } from '../../share/ui/pd-bpmn-viewer-panel/pd-bpmn-viewer-panel.component';
-import { PdFindingCardComponent } from '../../share/ui/pd-finding-card/pd-finding-card.component';
 import { PdFormFieldComponent } from '../../share/ui/pd-form-field/pd-form-field.component';
 import { PdPageHeaderComponent } from '../../share/ui/pd-page-header/pd-page-header.component';
 import { PdStateCardComponent } from '../../share/ui/pd-state-card/pd-state-card.component';
@@ -106,6 +105,10 @@ export class ProcessDefinitionDeployFormComponent implements OnInit {
   protected readonly agentFindings = computed(() => this.state()?.agentFindings ?? []);
   protected readonly agentFindingsSummary = computed(() => this.state()?.agentFindingsSummary ?? null);
   protected readonly agentFindingsStatus = computed(() => this.state()?.agentFindingsStatus ?? 'idle');
+
+  protected readonly deployFailureReview = computed(() => this.state()?.deployFailureReview ?? null);
+  protected readonly deployFailureReviewStatus = computed(() => this.state()?.deployFailureReviewStatus ?? 'idle');
+  protected readonly deployFailureReviewError = computed(() => this.state()?.deployFailureReviewError ?? null);
 
   protected readonly pendingFindingIds = computed(() => new Set<string>());
 
@@ -638,6 +641,15 @@ export class ProcessDefinitionDeployFormComponent implements OnInit {
         request,
       }),
     );
+  }
+  protected onCopyFailureSuggestion(text: string): void {
+    if (!text) return;
+    try {
+      navigator.clipboard.writeText(text);
+      this.toast.success('Đã copy gợi ý sửa');
+    } catch {
+      this.toast.error('Không copy được');
+    }
   }
 
   protected isDeployDisabled(): boolean {

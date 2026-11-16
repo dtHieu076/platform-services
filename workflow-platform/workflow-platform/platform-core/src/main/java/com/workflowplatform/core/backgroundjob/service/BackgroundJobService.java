@@ -17,6 +17,8 @@ import com.workflowplatform.core.backgroundjob.entity.enums.BackgroundJobType;
 import com.workflowplatform.core.backgroundjob.mapper.BackgroundJobMapper;
 import com.workflowplatform.core.backgroundjob.repository.BackgroundJobItemRepository;
 import com.workflowplatform.core.backgroundjob.repository.BackgroundJobRepository;
+import com.workflowplatform.core.outboundwebhook.service.OutboundWebhookPublisher;
+import com.workflowplatform.core.outboundwebhook.service.OutboundWebhookPublisher.OutboundWebhookMessage;
 import com.workflowplatform.core.shared.error.BusinessException;
 import com.workflowplatform.core.shared.error.ErrorCode;
 import com.workflowplatform.core.shared.port.CachePort;
@@ -42,20 +44,18 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional
 public class BackgroundJobService {
-
   private static final String RESOURCE_TYPE = "background_job";
   private static final String PROGRESS_CACHE_PREFIX = "job:progress:";
-
   private final BackgroundJobRepository jobs;
   private final BackgroundJobItemRepository items;
   private final AuditLogWriter audit;
   private final CachePort cache;
   private final ClockPort clock;
+  private final OutboundWebhookPublisher outboundWebhookPublisher;
 
   // ============================================================
   // COMMAND
   // ============================================================
-
   public BackgroundJobReceiptResponse create(CreateBackgroundJobRequest request, UUID actorId) {
     Objects.requireNonNull(request, "request");
     BackgroundJobType type = BackgroundJobType.from(request.jobType());
@@ -96,7 +96,6 @@ public class BackgroundJobService {
   // ============================================================
   // LIFECYCLE
   // ============================================================
-
   public Optional<ClaimedBackgroundJobResponse> claimNext(BackgroundJobType type) {
     Objects.requireNonNull(type, "type");
     return jobs.findFirstQueued(type.dbValue())
@@ -110,18 +109,84 @@ public class BackgroundJobService {
     BackgroundJobEntity job = loadJob(jobId);
     job.complete(result, processedCount, clock.now());
     jobs.save(job);
+    tryPublish(job, "backgroundjob.completed");
   }
 
   public void fail(UUID jobId, String errorMessage) {
     BackgroundJobEntity job = loadJob(jobId);
     job.fail(errorMessage, clock.now());
     jobs.save(job);
+    tryPublish(job, "backgroundjob.failed");
+  }
+
+  private void tryPublish(BackgroundJobEntity job, String eventType) {
+    UUID environmentId = resolveEnvironmentId(job.getPayload());
+    if (environmentId == null) {
+      return;
+    }
+    UUID sourceEventId =
+        UUID.nameUUIDFromBytes(
+            ("background-job" + "|" + job.getId() + "|" + eventType + "|" + job.getUpdatedAt())
+                .getBytes(StandardCharsets.UTF_8));
+    Map<String, Object> eventData = buildWebhookEventData(job);
+    try {
+      outboundWebhookPublisher.publish(
+          new OutboundWebhookMessage(
+              sourceEventId,
+              environmentId,
+              eventType,
+              "1.0",
+              job.getId(),
+              null,
+              null,
+              job.getId().toString(),
+              eventData,
+              clock.now()));
+    } catch (RuntimeException ignored) {
+    }
+  }
+
+  private UUID resolveEnvironmentId(Map<String, Object> payload) {
+    if (payload == null || payload.isEmpty()) {
+      return null;
+    }
+    Object value = payload.get("environmentId");
+    if (value instanceof UUID environmentId) {
+      return environmentId;
+    }
+    if (!(value instanceof String text)) {
+      return null;
+    }
+    String normalized = text.trim();
+    if (normalized.isEmpty()) {
+      return null;
+    }
+    try {
+      return UUID.fromString(normalized);
+    } catch (IllegalArgumentException ignored) {
+      return null;
+    }
+  }
+
+  private Map<String, Object> buildWebhookEventData(BackgroundJobEntity job) {
+    Map<String, Object> eventData = new java.util.LinkedHashMap<>();
+    eventData.put("jobId", job.getId());
+    eventData.put("jobType", job.getJobType());
+    eventData.put("status", job.getStatus());
+    eventData.put("processedCount", n(job.getProcessedCount()));
+    eventData.put("errorMessage", job.getErrorMessage());
+    eventData.put("createdBy", job.getCreatedBy());
+    eventData.put("createdAt", job.getCreatedAt());
+    eventData.put("updatedAt", job.getUpdatedAt());
+    if (job.getResult() != null) {
+      eventData.put("result", job.getResult());
+    }
+    return Map.copyOf(eventData);
   }
 
   // ============================================================
   // QUERY
   // ============================================================
-
   @Transactional(readOnly = true)
   public BackgroundJobDetailsResponse getById(UUID jobId) {
     BackgroundJobEntity entity = loadJob(jobId);
@@ -185,7 +250,6 @@ public class BackgroundJobService {
   // ============================================================
   // PRIVATE
   // ============================================================
-
   private BackgroundJobDetailsResponse buildDetails(BackgroundJobEntity entity, int matched) {
     int processed = n(entity.getProcessedCount());
     if (BackgroundJobStatus.RUNNING.equals(entity.statusEnum())) {

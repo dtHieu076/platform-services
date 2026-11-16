@@ -1,0 +1,84 @@
+<section class="trigger">
+  <div class="mode-grid">
+    <button
+      type="button"
+      class="mode-card"
+      [class.mode-card--active]="value().mode === 'IMMEDIATE'"
+      (click)="mode('IMMEDIATE')">
+      <span class="mode-card__dot"></span>
+      <div>
+        <strong>Gửi ngay khi có sự kiện</strong>
+        <p>Mỗi sự kiện phù hợp được gửi riêng.</p>
+      </div>
+    </button>
+    <button
+      type="button"
+      class="mode-card"
+      [class.mode-card--active]="value().mode === 'AGGREGATE'"
+      (click)="mode('AGGREGATE')">
+      <span class="mode-card__dot"></span>
+      <div>
+        <strong>Gửi khi đạt số lượng</strong>
+        <p>Gom sự kiện trong một khoảng thời gian.</p>
+      </div>
+    </button>
+  </div>
+  @if (value().mode === 'AGGREGATE') {
+    <div class="aggregate-grid">
+      <label class="form-field">
+        <span class="form-field__label">Số sự kiện tối thiểu</span>
+        <input
+          class="form-field__input"
+          type="number"
+          min="1"
+          [ngModel]="value().threshold"
+          (ngModelChange)="patch({ threshold: $event })" />
+      </label>
+      <label class="form-field">
+        <span class="form-field__label">Trong khoảng thời gian</span>
+        <select
+          class="form-field__select"
+          [ngModel]="value().windowSeconds"
+          (ngModelChange)="patch({ windowSeconds: $event })">
+          @for (option of windows; track option.value) {
+            <option [ngValue]="option.value">{{ option.label }}</option>
+          }
+        </select>
+      </label>
+      <label class="form-field">
+        <span class="form-field__label">Chờ trước khi thông báo lại</span>
+        <select
+          class="form-field__select"
+          [ngModel]="value().cooldownSeconds"
+          (ngModelChange)="patch({ cooldownSeconds: $event })">
+          @for (option of cooldowns; track option.value) {
+            <option [ngValue]="option.value">{{ option.label }}</option>
+          }
+        </select>
+      </label>
+    </div>
+    <div class="group-fields">
+      <span class="section-label">Tính riêng theo từng giá trị</span>
+      <div class="tag-list">
+        @for (field of fields(); track field.path) {
+          <button
+            type="button"
+            class="tag-button"
+            [class.tag-button--active]="value().groupByFields.includes(field.path)"
+            (click)="toggleGroup(field.path)">
+            {{ field.name }}
+          </button>
+        } @empty {
+          <span class="text-muted">Không có trường phù hợp để phân nhóm.</span>
+        }
+      </div>
+    </div>
+    <div class="rule-preview">
+      Khi có
+      <strong>{{ value().threshold }}</strong>
+      sự kiện trong
+      <strong>{{ (value().windowSeconds ?? 0) / 60 }} phút</strong>
+      , hệ thống sẽ tạo một lượt gửi tổng hợp.
+    </div>
+  }
+</section>

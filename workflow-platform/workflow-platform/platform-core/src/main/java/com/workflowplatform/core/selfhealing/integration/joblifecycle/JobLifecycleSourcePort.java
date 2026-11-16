@@ -19,5 +19,6 @@ public interface JobLifecycleSourcePort {
       String errorMessage,
       Integer retryCount,
       Integer retryRemaining,
+      String workerId,
       Instant failedAt) {}
 }

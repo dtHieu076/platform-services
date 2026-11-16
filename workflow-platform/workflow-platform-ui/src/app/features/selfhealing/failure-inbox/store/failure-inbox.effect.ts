@@ -34,7 +34,19 @@ export class FailureInboxEffects {
       }),
     ),
   );
-
+  readonly loadRoiSummary$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(FailureInboxActions.loadRoiSummary, FailureInboxActions.refresh),
+      switchMap(() => {
+        const to = new Date().toISOString();
+        const from = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
+        return this.api.getRoiSummary({ from, to }).pipe(
+          map((res) => FailureInboxActions.loadRoiSummarySuccess({ roi: res.data! })),
+          catchError((err) => of(FailureInboxActions.loadRoiSummaryFailure({ error: normalizeApiError(err) }))),
+        );
+      }),
+    ),
+  );
   readonly loadSummary$ = createEffect(() =>
     this.actions$.pipe(
       ofType(FailureInboxActions.loadSummary),

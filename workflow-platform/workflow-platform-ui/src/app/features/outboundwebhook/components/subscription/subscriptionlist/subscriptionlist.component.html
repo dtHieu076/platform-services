@@ -1,0 +1,183 @@
+<div class="subscription-list-page">
+  <!-- ============================================================ -->
+  <!-- PAGE HERO                                                     -->
+  <!-- ============================================================ -->
+  <header class="page-hero">
+    <div class="page-hero__main">
+      <div class="page-hero__title-row">
+        <h1 class="page-hero__title">Quy tắc gửi dữ liệu</h1>
+      </div>
+      <p class="page-hero__subtitle">
+        Cấu hình sự kiện cần phát, bộ lọc điều kiện, tần suất kích hoạt và chỉ định điểm nhận bên ngoài tương ứng.
+      </p>
+      <div class="page-hero__meta">
+        <span class="meta-chip">
+          <span>{{ vm().total }} quy tắc</span>
+        </span>
+      </div>
+    </div>
+    <div class="page-hero__actions">
+      <button type="button" class="btn btn--secondary" [disabled]="vm().loading" (click)="refresh()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M4 4v6h6M20 20v-6h-6M4 20l16-16" />
+        </svg>
+        <span>Làm mới</span>
+      </button>
+      <a class="btn btn--primary" routerLink="new">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+        <span>Tạo quy tắc gửi</span>
+      </a>
+    </div>
+  </header>
+  <!-- ============================================================ -->
+  <!-- TOOLBAR CARD                                                 -->
+  <!-- ============================================================ -->
+  <div class="toolbar-card">
+    <div class="toolbar-grid">
+      <div class="filter filter--primary">
+        <label class="section-label" for="sub-endpoint">Điểm nhận</label>
+        <select
+          id="sub-endpoint"
+          class="filter__select"
+          [ngModel]="endpointFilter()"
+          (ngModelChange)="onEndpointChange($event)">
+          <option value="">Tất cả điểm nhận</option>
+          @for (e of vm().endpoints; track e.id) {
+            <option [value]="e.id">{{ e.name }}</option>
+          }
+        </select>
+      </div>
+      <div class="filter">
+        <label class="section-label" for="sub-status">Trạng thái</label>
+        <select
+          id="sub-status"
+          class="filter__select"
+          [ngModel]="statusFilter()"
+          (ngModelChange)="onStatusChange($event)">
+          <option [ngValue]="null">Tất cả trạng thái</option>
+          <option value="ACTIVE">Đang hoạt động</option>
+          <option value="PAUSED">Đang tạm dừng</option>
+        </select>
+      </div>
+    </div>
+    <div class="toolbar-footer">
+      <button type="button" class="btn btn--secondary btn--sm" (click)="resetFilters()">Đặt lại bộ lọc</button>
+    </div>
+  </div>
+  <!-- ============================================================ -->
+  <!-- TABLE CARD                                                   -->
+  <!-- ============================================================ -->
+  <div class="table-card">
+    @if (vm().loading && !vm().subscriptions.length) {
+      <div class="state-card state-card--loading">
+        <div class="spinner"></div>
+        <p>Đang tải danh sách quy tắc...</p>
+      </div>
+    } @else if (!vm().subscriptions.length) {
+      <div class="state-card state-card--empty">
+        <div class="empty-illustration" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path
+              d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <h3>Chưa có quy tắc gửi nào</h3>
+        <p>Hãy tạo quy tắc gửi đầu tiên để bắt đầu chuyển tiếp dữ liệu sự kiện từ Workflow ra hệ thống bên ngoài.</p>
+        <a class="btn btn--primary" routerLink="new">Tạo quy tắc mới</a>
+      </div>
+    } @else {
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width: 25%">Tên quy tắc</th>
+              <th style="width: 20%">Điểm nhận đích</th>
+              <th style="width: 15%">Sự kiện theo dõi</th>
+              <th style="width: 18%">Phương thức gửi</th>
+              <th style="width: 12%">Trạng thái</th>
+              <th style="width: 10%" class="text-right">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of vm().subscriptions; track item.id) {
+              <tr>
+                <td>
+                  <div class="sub-name-cell">
+                    <a class="sub-name-link" [routerLink]="[item.id]">{{ item.name }}</a>
+                    @if (item.description) {
+                      <span class="sub-desc" [title]="item.description">{{ item.description }}</span>
+                    }
+                  </div>
+                </td>
+                <td>
+                  <span class="endpoint-target-text">{{ endpointName(item.endpointId) }}</span>
+                </td>
+                <td>
+                  <span class="badge badge-info">{{ item.eventTypes.length }} sự kiện</span>
+                </td>
+                <td>
+                  <span class="trigger-mode-cell">
+                    @if (item.trigger.mode === 'IMMEDIATE') {
+                      <span>Gửi ngay</span>
+                    } @else {
+                      <span>Gom {{ item.trigger.threshold }} sự kiện</span>
+                    }
+                  </span>
+                </td>
+                <td>
+                  <app-outboundwebhook-endpointstatus type="subscription" [status]="item.status" />
+                </td>
+                <td class="text-right">
+                  <div class="row-actions">
+                    <a class="row-action" [routerLink]="[item.id]">Xem</a>
+                    @if (item.status === 'ACTIVE') {
+                      <button type="button" class="row-action" (click)="pause(item.id)">Tạm dừng</button>
+                    } @else {
+                      <button type="button" class="row-action row-action--success" (click)="activate(item.id)">
+                        Kích hoạt
+                      </button>
+                    }
+                    <button type="button" class="row-action row-action--danger" (click)="delete(item.id)">Xóa</button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <footer class="pagination">
+        <div class="pagination__info">
+          Trang
+          <strong>{{ vm().query.page + 1 }}</strong>
+          / {{ totalPages() }} · Tổng
+          <strong>{{ vm().total }}</strong>
+          quy tắc
+        </div>
+        <div class="pagination__actions">
+          <button
+            type="button"
+            class="btn btn--secondary btn--sm"
+            [disabled]="vm().query.page === 0"
+            (click)="page(-1)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+            <span>Trước</span>
+          </button>
+          <button
+            type="button"
+            class="btn btn--secondary btn--sm"
+            [disabled]="vm().query.page + 1 >= totalPages()"
+            (click)="page(1)">
+            <span>Sau</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M9 18l6-6-6-6" />
+            </svg>
+          </button>
+        </div>
+      </footer>
+    }
+  </div>
+</div>

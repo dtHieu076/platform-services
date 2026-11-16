@@ -56,6 +56,21 @@ export class SelfhealingAnalyticsEffects {
 
     return forkJoin([overview$, mttr$, autoFix$, llm$, wrong$, silent$]).pipe(switchMap((actions) => actions));
   }
+  readonly loadRoi$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(SelfhealingAnalyticsActions.loadRoi),
+      withLatestFrom(this.store.select(selectSelfhealingAnalyticsState)),
+      switchMap(([, state]) =>
+        this.api.getRoi(state.range).pipe(
+          map((res) => {
+            if (!res.data) throw new Error('Empty');
+            return SelfhealingAnalyticsActions.loadRoiSuccess({ roi: res.data });
+          }),
+          catchError((err) => of(SelfhealingAnalyticsActions.loadRoiFailure({ error: normalizeApiError(err) }))),
+        ),
+      ),
+    ),
+  );
 
   readonly loadDashboard$ = createEffect(() =>
     this.actions$.pipe(

@@ -1,0 +1,107 @@
+<section class="event-selector">
+  <div class="event-toolbar">
+    <div class="search-input">
+      <input
+        class="search-input__field"
+        type="search"
+        placeholder="Tìm sự kiện..."
+        [ngModel]="search()"
+        (ngModelChange)="search.set($event)" />
+    </div>
+    <select class="filter__select" [ngModel]="category()" (ngModelChange)="category.set($event)">
+      @for (item of categories(); track item) {
+        <option [value]="item">{{ item === 'ALL' ? 'Tất cả nhóm' : item }}</option>
+      }
+    </select>
+  </div>
+  <div class="preset-toolbar">
+    <span class="preset-label">Chọn nhanh theo mẫu:</span>
+    <div class="preset-chips">
+      <button type="button" class="preset-chip" (click)="applyPreset('process')">Vòng đời quy trình</button>
+      <button type="button" class="preset-chip" (click)="applyPreset('task')">Nhiệm vụ công việc</button>
+      <button type="button" class="preset-chip preset-chip--warning" (click)="applyPreset('incident')">
+        Sự cố vận hành
+      </button>
+    </div>
+  </div>
+  <div class="selection-summary">
+    <span>
+      Đã chọn
+      <strong>{{ selected().length }}</strong>
+      loại dữ liệu
+    </span>
+    @if (selected().length) {
+      <button class="link-btn" type="button" (click)="selectionChange.emit([])">Bỏ chọn tất cả</button>
+    }
+  </div>
+  <div class="event-grid">
+    @for (item of filtered(); track item.code) {
+      <div class="event-card" [class.event-card--selected]="isSelected(item.code)" (click)="toggle(item.code)">
+        <span class="event-card__check" aria-hidden="true">{{ isSelected(item.code) ? '✓' : '' }}</span>
+        <div class="event-card__body">
+          <div class="event-card__header-meta">
+            <strong class="event-card__title">{{ item.name }}</strong>
+            <div class="event-card__tags">
+              <!-- Phiên bản Schema -->
+              <span class="version-tag">{{ item.schemaVersion || 'v1.0' }}</span>
+              <!-- Cảnh báo tải sự kiện Production -->
+              @if (isHighVolume(item.code)) {
+                <span class="volume-tag volume-tag--high" title="Cân nhắc dùng chế độ Gom sự kiện (Aggregate) ở Bước 4">
+                  Lưu lượng cao
+                </span>
+              }
+            </div>
+          </div>
+          <code class="event-card__code">{{ item.code }}</code>
+          <p class="event-card__desc">{{ item.description }}</p>
+          <div class="event-card__footer">
+            <span class="filter-count">{{ item.filterableFields.length }} trường hỗ trợ lọc</span>
+            <!-- Nút xem trước JSON Payload mẫu -->
+            <button type="button" class="btn-preview-payload" (click)="openPreview(item, $event)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <polyline points="16 18 22 12 16 6" />
+                <polyline points="8 6 2 12 8 18" />
+              </svg>
+              <span>Xem mẫu JSON</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    } @empty {
+      <div class="state-card state-card--empty compact">
+        <h3>Không có sự kiện phù hợp</h3>
+        <p>Thử thay đổi từ khóa hoặc danh mục sự kiện.</p>
+      </div>
+    }
+  </div>
+</section>
+<!-- Modal xem trước cấu trúc Payload mẫu -->
+@if (previewingEvent(); as preview) {
+  <div class="modal-overlay" (click)="closePreview()">
+    <section class="modal modal--lg" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <header class="modal__header">
+        <div class="modal__title-group">
+          <h2 class="modal__title">Payload mẫu: {{ preview.name }}</h2>
+          <p class="modal__subtitle">
+            <span class="code-inline">{{ preview.code }}</span>
+            <span aria-hidden="true">·</span>
+            Schema: {{ preview.schemaVersion || 'v1.0' }}
+          </p>
+        </div>
+        <button type="button" class="modal__close" (click)="closePreview()" aria-label="Đóng">×</button>
+      </header>
+      <div class="modal__body">
+        <div class="code-box-header">
+          <span class="section-label">JSON Data Payload mẫu</span>
+          <button type="button" class="btn btn--secondary btn--sm" (click)="copySampleJson()">
+            {{ copied() ? 'Đã sao chép' : 'Sao chép JSON' }}
+          </button>
+        </div>
+        <pre class="code-block">{{ preview.samplePayload | json }}</pre>
+      </div>
+      <footer class="modal__footer">
+        <button type="button" class="btn btn--secondary" (click)="closePreview()">Đóng</button>
+      </footer>
+    </section>
+  </div>
+}

@@ -30,6 +30,7 @@ public class PerformanceInsightController {
       @RequestHeader("X-Environment") String environment,
       @RequestParam(required = false) PerformanceInsightStatus status,
       @RequestParam(required = false) String elementId,
+      @RequestParam(required = false) String processKey,
       @RequestParam(required = false) DiagnosisType diagnosisType,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
           Instant from,
@@ -40,7 +41,7 @@ public class PerformanceInsightController {
     UUID envId = environments.resolve(environment);
     var filter =
         new PerformanceInsightQueryService.Filter(
-            envId, status, elementId, diagnosisType, from, to);
+            envId, status, elementId, processKey, diagnosisType, from, to);
     var result = queryService.list(filter, page, pageSize);
     return ResponseEntity.ok(
         PageResponse.of(result.items(), result.page(), result.pageSize(), result.totalItems()));

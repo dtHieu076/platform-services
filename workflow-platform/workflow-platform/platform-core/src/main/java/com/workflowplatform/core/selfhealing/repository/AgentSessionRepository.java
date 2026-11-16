@@ -81,4 +81,7 @@ public interface AgentSessionRepository extends JpaRepository<AgentSessionEntity
         )
       """)
   List<AgentSessionEntity> findLatestForFailures(@Param("failureIds") Collection<UUID> failureIds);
+
+  List<AgentSessionEntity> findByEnvironmentIdAndCreatedAtBetween(
+      UUID environmentId, Instant from, Instant to);
 }

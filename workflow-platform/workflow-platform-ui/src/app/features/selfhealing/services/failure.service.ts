@@ -50,7 +50,12 @@ export class FailureService {
       }),
     );
   }
-
+  getRoiSummary(range: { from: string; to: string }) {
+    return this.http.getJson<ApiResponse<import('../models').RoiOverview>>(
+      '/api/v1/selfhealing/agent/roi',
+      this.opts(range),
+    );
+  }
   getSummary() {
     return this.http.getJson<ApiResponse<FailureSummary>>(`${this.root}/summary`, this.opts());
   }

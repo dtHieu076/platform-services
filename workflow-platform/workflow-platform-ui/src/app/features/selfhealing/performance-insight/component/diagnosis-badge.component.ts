@@ -9,6 +9,9 @@ const KEY_MAP: Record<DiagnosisType, string> = {
   CONFIG_MISMATCH: 'selfhealing.performance.diagnosis.configMismatch',
   CAPACITY_SHORTAGE: 'selfhealing.performance.diagnosis.capacityShortage',
   TRAFFIC_SHIFT: 'selfhealing.performance.diagnosis.trafficShift',
+  DEGRADING_TREND: 'selfhealing.performance.diagnosis.degradingTrend',
+  IDLE_WORKER: 'selfhealing.performance.diagnosis.idleWorker',
+  UNUSED_ELEMENT: 'selfhealing.performance.diagnosis.unusedElement',
   UNKNOWN: 'selfhealing.performance.diagnosis.unknown',
 };
 
@@ -59,6 +62,15 @@ const KEY_MAP: Record<DiagnosisType, string> = {
       }
       .diagnosis--trafficshift,
       .diagnosis--unknown {
+        color: var(--muted);
+      }
+      .diagnosis--degradingtrend {
+        color: var(--warning);
+      }
+      .diagnosis--idleworker {
+        color: var(--muted);
+      }
+      .diagnosis--unusedelement {
         color: var(--muted);
       }
     `,

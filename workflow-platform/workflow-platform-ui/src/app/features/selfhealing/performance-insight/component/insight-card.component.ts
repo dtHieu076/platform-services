@@ -30,8 +30,10 @@ import type { PerformanceFeedback, PerformanceInsightListItem, PerformanceInsigh
         </h3>
         <p class="card__meta">
           <span>{{ item().processKey }}</span>
-          <span class="card__meta-sep">·</span>
-          <span>{{ 'selfhealing.performance.window' | translate }} {{ windowMinutes() }}m</span>
+          @if (!isInformational()) {
+            <span class="card__meta-sep">·</span>
+            <span>{{ 'selfhealing.performance.window' | translate }} {{ windowMinutes() }}m</span>
+          }
         </p>
 
         <div class="card__signals">
@@ -316,6 +318,13 @@ export class PerformanceInsightCardComponent {
 
   protected readonly statusLabelKey = computed(() => statusKey(this.item().status));
   protected readonly statusTone = computed(() => statusTone(this.item().status));
+
+  protected readonly isInformational = computed(
+    () =>
+      this.item().diagnosisType === 'DEGRADING_TREND' ||
+      this.item().diagnosisType === 'IDLE_WORKER' ||
+      this.item().diagnosisType === 'UNUSED_ELEMENT',
+  );
 
   protected readonly windowMinutes = computed(() => {
     const item = this.item();

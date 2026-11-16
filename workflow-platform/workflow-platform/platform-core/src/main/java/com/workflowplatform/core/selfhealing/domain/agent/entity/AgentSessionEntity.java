@@ -80,6 +80,18 @@ public class AgentSessionEntity {
   @Column(name = "write_count", nullable = false)
   private int writeCount;
 
+  @Column(name = "estimated_manual_minutes")
+  private Integer estimatedManualMinutes;
+
+  @Column(name = "human_touches_count", nullable = false)
+  private int humanTouchesCount;
+
+  @Column(name = "auto_actions_count", nullable = false)
+  private int autoActionsCount;
+
+  @Column(name = "report_markdown", columnDefinition = "TEXT")
+  private String reportMarkdown;
+
   @Column(name = "resume_at")
   private Instant resumeAt;
 
@@ -154,6 +166,9 @@ public class AgentSessionEntity {
     e.setBriefingJson(briefing == null ? Map.of() : Map.copyOf(briefing));
     e.setNotesJson(new ArrayList<>());
     e.setStatus(AgentSessionStatus.QUEUED);
+    e.setEstimatedManualMinutes(null);
+    e.setHumanTouchesCount(0);
+    e.setAutoActionsCount(0);
     e.setCreatedAt(now);
     e.setUpdatedAt(now);
     return e;
@@ -167,5 +182,13 @@ public class AgentSessionEntity {
 
   public void touch(Instant now) {
     this.updatedAt = now;
+  }
+
+  public void recordHumanTouch() {
+    this.humanTouchesCount++;
+  }
+
+  public void recordAutoAction() {
+    this.autoActionsCount++;
   }
 }

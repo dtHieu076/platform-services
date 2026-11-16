@@ -1,0 +1,148 @@
+<div class="delivery-list-page">
+  <!-- ============================================================ -->
+  <!-- PAGE HERO                                                     -->
+  <!-- ============================================================ -->
+  <header class="page-hero">
+    <div class="page-hero__main">
+      <div class="page-hero__title-row">
+        <h1 class="page-hero__title">Lịch sử gửi webhook</h1>
+      </div>
+      <p class="page-hero__subtitle">
+        Theo dõi chi tiết từng lần Workflow Platform phát sự kiện tới các hệ thống bên ngoài, bao gồm mã phản hồi HTTP
+        và độ trễ mạng.
+      </p>
+      <div class="page-hero__meta">
+        <span class="meta-chip">
+          @if (endpointId) {
+            <span>{{ attempts().length }} lần gửi gần nhất</span>
+          } @else {
+            <span>Chọn điểm nhận để tra cứu</span>
+          }
+        </span>
+      </div>
+    </div>
+    <div class="page-hero__actions">
+      <button type="button" class="btn btn--secondary" [disabled]="!endpointId || loading()" (click)="load()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M4 4v6h6M20 20v-6h-6M4 20l16-16" />
+        </svg>
+        <span>Làm mới</span>
+      </button>
+    </div>
+  </header>
+  <!-- ============================================================ -->
+  <!-- TOOLBAR CARD                                                 -->
+  <!-- ============================================================ -->
+  <div class="toolbar-card">
+    <div class="toolbar-grid">
+      <div class="filter filter--primary">
+        <label class="section-label" for="endpoint-select">
+          Điểm nhận
+          <span class="text-danger">*</span>
+        </label>
+        <select id="endpoint-select" class="filter__select" [(ngModel)]="endpointId" (ngModelChange)="load()">
+          <option value="">— Chọn điểm nhận —</option>
+          @for (e of endpoints(); track e.id) {
+            <option [value]="e.id">{{ e.name }} ({{ e.targetUrl }})</option>
+          }
+        </select>
+      </div>
+      <div class="filter">
+        <label class="section-label" for="filter-from">Từ thời điểm</label>
+        <input id="filter-from" class="filter__input" type="datetime-local" [(ngModel)]="from" />
+      </div>
+      <div class="filter">
+        <label class="section-label" for="filter-to">Đến thời điểm</label>
+        <input id="filter-to" class="filter__input" type="datetime-local" [(ngModel)]="to" />
+      </div>
+    </div>
+    <div class="toolbar-footer">
+      <button type="button" class="btn btn--secondary btn--sm" [disabled]="!from && !to" (click)="resetFilters()">
+        Xóa mốc thời gian
+      </button>
+      <button type="button" class="btn btn--primary btn--sm" [disabled]="!endpointId || loading()" (click)="load()">
+        Áp dụng lọc
+      </button>
+    </div>
+  </div>
+  <!-- ============================================================ -->
+  <!-- TABLE CARD                                                   -->
+  <!-- ============================================================ -->
+  <div class="table-card">
+    @if (!endpointId) {
+      <div class="state-card state-card--empty">
+        <div class="empty-illustration" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71" />
+            <path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" />
+          </svg>
+        </div>
+        <h3>Chưa chọn điểm nhận</h3>
+        <p>Lịch sử gửi được theo dõi riêng biệt theo từng điểm nhận. Hãy chọn một điểm nhận ở trên để xem lịch sử.</p>
+      </div>
+    } @else if (loading() && !attempts().length) {
+      <div class="state-card state-card--loading">
+        <div class="spinner"></div>
+        <p>Đang tải lịch sử gửi...</p>
+      </div>
+    } @else {
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Thời gian</th>
+              <th>Kết quả HTTP</th>
+              <th>Lần thử</th>
+              <th>Độ trễ</th>
+              <th>Phân loại lỗi</th>
+              <th class="text-right">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of attempts(); track item.id) {
+              <tr class="row-clickable" (click)="selected.set(item)">
+                <td>
+                  <span class="time-cell">{{ item.occurredAt | date: 'dd/MM/yyyy HH:mm:ss' }}</span>
+                </td>
+                <td>
+                  <span
+                    class="status-pill"
+                    [class.status-pill--active]="item.httpStatus && item.httpStatus >= 200 && item.httpStatus < 300"
+                    [class.status-pill--warning]="item.httpStatus && item.httpStatus >= 300 && item.httpStatus < 400"
+                    [class.status-pill--danger]="!item.httpStatus || item.httpStatus >= 400">
+                    {{ item.httpStatus ? 'HTTP ' + item.httpStatus : 'Không phản hồi' }}
+                  </span>
+                </td>
+                <td>
+                  <span class="attempt-badge">Lần {{ item.attemptNumber }}</span>
+                </td>
+                <td>
+                  <span class="mono-cell">{{ item.latencyMs }} ms</span>
+                </td>
+                <td>
+                  @if (item.failureClass) {
+                    <span class="badge badge--danger">{{ item.failureClass }}</span>
+                  } @else {
+                    <span class="dim">—</span>
+                  }
+                </td>
+                <td class="text-right" (click)="$event.stopPropagation()">
+                  <button type="button" class="row-action" (click)="selected.set(item)">Chi tiết</button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6">
+                  <div class="empty-mini">Không có lần gửi nào trong khoảng thời gian này.</div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+  @if (selected()) {
+    <app-outboundwebhook-deliverydetail [attempt]="selected()!" (close)="selected.set(null)" />
+  }
+</div>

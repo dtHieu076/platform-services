@@ -1,0 +1,172 @@
+<div class="deadletter-page">
+  <!-- ============================================================ -->
+  <!-- PAGE HERO                                                     -->
+  <!-- ============================================================ -->
+  <header class="page-hero">
+    <div class="page-hero__main">
+      <div class="page-hero__title-row">
+        <h1 class="page-hero__title">Sự cố gửi dữ liệu</h1>
+      </div>
+      <p class="page-hero__subtitle">
+        Danh sách các sự kiện không thể gửi tới điểm nhận sau toàn bộ số lần thử (Dead Letter). Hãy kiểm tra lý do lỗi
+        từ máy chủ nhận trước khi kích hoạt gửi lại.
+      </p>
+      <div class="page-hero__meta">
+        <span class="meta-chip">
+          @if (endpointId) {
+            <span [class.text-danger]="items().length > 0">{{ items().length }} sự cố cần xử lý</span>
+          } @else {
+            <span>Chọn điểm nhận để kiểm tra</span>
+          }
+        </span>
+      </div>
+    </div>
+    <div class="page-hero__actions">
+      <button type="button" class="btn btn--secondary" [disabled]="!endpointId || loading()" (click)="load()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M4 4v6h6M20 20v-6h-6M4 20l16-16" />
+        </svg>
+        <span>Làm mới</span>
+      </button>
+    </div>
+  </header>
+  <!-- ============================================================ -->
+  <!-- TOOLBAR CARD                                                 -->
+  <!-- ============================================================ -->
+  <div class="toolbar-card">
+    <div class="toolbar-grid">
+      <div class="filter filter--primary">
+        <label class="section-label" for="endpoint-select">
+          Điểm nhận
+          <span class="text-danger">*</span>
+        </label>
+        <select id="endpoint-select" class="filter__select" [(ngModel)]="endpointId" (ngModelChange)="load()">
+          <option value="">— Chọn điểm nhận cần tra cứu —</option>
+          @for (e of endpoints(); track e.id) {
+            <option [value]="e.id">{{ e.name }} ({{ e.targetUrl }})</option>
+          }
+        </select>
+      </div>
+      <div class="filter filter--wide">
+        <label class="section-label" for="replay-reason">Lý do khi gửi lại (Audit reason)</label>
+        <input
+          id="replay-reason"
+          class="filter__input"
+          type="text"
+          placeholder="Ví dụ: Máy chủ bên nhận đã khôi phục sau sự cố mạng..."
+          [(ngModel)]="reason" />
+        <span class="filter__hint">Lý do này sẽ được ghi vào nhật ký hệ thống mỗi khi bấm gửi lại sự kiện.</span>
+      </div>
+    </div>
+    <div class="toolbar-footer">
+      <button type="button" class="btn btn--primary btn--sm" [disabled]="!endpointId || loading()" (click)="load()">
+        Tra cứu sự cố
+      </button>
+    </div>
+  </div>
+  <!-- ============================================================ -->
+  <!-- TABLE CARD                                                   -->
+  <!-- ============================================================ -->
+  <div class="table-card">
+    @if (!endpointId) {
+      <div class="state-card state-card--empty">
+        <div class="empty-illustration" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path
+              d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+          </svg>
+        </div>
+        <h3>Chọn một điểm nhận</h3>
+        <p>Sự cố gửi dữ liệu được theo dõi riêng theo từng điểm nhận. Hãy chọn một điểm nhận ở trên để kiểm tra.</p>
+      </div>
+    } @else if (loading() && !items().length) {
+      <div class="state-card state-card--loading">
+        <div class="spinner"></div>
+        <p>Đang kiểm tra danh sách sự cố...</p>
+      </div>
+    } @else if (!items().length) {
+      <div class="state-card state-card--empty state-card--healthy">
+        <div class="empty-illustration empty-illustration--success" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+            <polyline points="22 4 12 14.01 9 11.01" />
+          </svg>
+        </div>
+        <h3>Không có sự cố nào</h3>
+        <p>Toàn bộ sự kiện gửi tới điểm nhận này đều đã được chuyển thành công hoặc không có dữ liệu tồn đọng.</p>
+      </div>
+    } @else {
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width: 25%">Sự kiện &amp; ID</th>
+              <th style="width: 40%">Nguyên nhân thất bại cuối cùng</th>
+              <th style="width: 12%">Đã thử</th>
+              <th style="width: 13%">Thời gian cuối</th>
+              <th style="width: 10%" class="text-right">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of items(); track item.id) {
+              <tr>
+                <td>
+                  <div class="event-meta">
+                    <strong class="event-type-name">{{ item.eventType }}</strong>
+                    <div class="event-id-row">
+                      <span class="code-inline" [title]="item.sourceEventId">{{ truncateId(item.sourceEventId) }}</span>
+                      <button
+                        type="button"
+                        class="btn-copy-id"
+                        title="Sao chép Event ID"
+                        (click)="copyId(item.sourceEventId)">
+                        Copy
+                      </button>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <div class="failure-detail">
+                    <div class="failure-badges">
+                      @if (item.lastHttpStatus) {
+                        <span class="badge badge--danger">HTTP {{ item.lastHttpStatus }}</span>
+                      } @else {
+                        <span class="badge badge--danger">Mất kết nối</span>
+                      }
+                    </div>
+                    <p class="failure-reason-text" [title]="item.lastFailureReason">
+                      {{ item.lastFailureReason || 'Máy chủ nhận không phản hồi hoặc hết thời gian chờ (Timeout).' }}
+                    </p>
+                  </div>
+                </td>
+                <td>
+                  <span class="attempt-badge">{{ item.attemptCount }} lần thử</span>
+                </td>
+                <td>
+                  <span class="time-cell">{{ item.updatedAt | date: 'dd/MM/yyyy HH:mm' }}</span>
+                </td>
+                <td class="text-right">
+                  <button
+                    type="button"
+                    class="btn btn--secondary btn--sm"
+                    [disabled]="replaying().includes(item.id)"
+                    (click)="replay(item.id)">
+                    @if (replaying().includes(item.id)) {
+                      <span class="btn__spinner" aria-hidden="true"></span>
+                      <span>Đang gửi...</span>
+                    } @else {
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="M4 4v6h6M20 20v-6h-6M4 20l16-16" />
+                      </svg>
+                      <span>Gửi lại</span>
+                    }
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</div>

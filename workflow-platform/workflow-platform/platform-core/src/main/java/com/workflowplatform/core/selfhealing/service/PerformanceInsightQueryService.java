@@ -32,6 +32,7 @@ public class PerformanceInsightQueryService {
       UUID environmentId,
       PerformanceInsightStatus status,
       String elementId,
+      String processKey,
       DiagnosisType diagnosisType,
       Instant from,
       Instant to) {}
@@ -56,6 +57,8 @@ public class PerformanceInsightQueryService {
             predicates.add(cb.equal(root.get("status"), filter.status()));
           if (filter.elementId() != null)
             predicates.add(cb.equal(root.get("elementId"), filter.elementId()));
+          if (filter.processKey() != null && !filter.processKey().isBlank())
+            predicates.add(cb.equal(root.get("processKey"), filter.processKey()));
           if (filter.diagnosisType() != null)
             predicates.add(cb.equal(root.get("diagnosisType"), filter.diagnosisType()));
           if (filter.from() != null)

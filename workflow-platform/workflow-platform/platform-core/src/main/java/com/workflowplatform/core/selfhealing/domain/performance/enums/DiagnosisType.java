@@ -12,10 +12,17 @@ public enum DiagnosisType {
   CONFIG_MISMATCH,
   CAPACITY_SHORTAGE,
   TRAFFIC_SHIFT,
+  DEGRADING_TREND,
+  IDLE_WORKER,
+  UNUSED_ELEMENT,
   UNKNOWN;
 
   public boolean isSuppressed() {
     return this == UNKNOWN || this == TRAFFIC_SHIFT;
+  }
+
+  public boolean isInformational() {
+    return this == DEGRADING_TREND || this == IDLE_WORKER || this == UNUSED_ELEMENT;
   }
 
   public static DiagnosisType determine(SignalSnapshot snapshot, List<CorrelatedChange> changes) {

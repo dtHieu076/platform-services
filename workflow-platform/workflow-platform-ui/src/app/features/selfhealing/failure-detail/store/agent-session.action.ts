@@ -28,6 +28,10 @@ export const AgentSessionActions = createActionGroup({
     'Answer Question Success': props<{ session: AgentSession }>(),
     'Answer Question Failure': props<{ error: ApplicationError }>(),
 
+    'Load Report': props<{ sessionId: string }>(),
+    'Load Report Success': props<{ report: import('../../models').AgentReportView }>(),
+    'Load Report Failure': props<{ error: ApplicationError }>(),
+
     Reset: emptyProps(),
   },
 });

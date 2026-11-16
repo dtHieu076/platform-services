@@ -5,6 +5,7 @@ import { EnvContextService } from '../../../core/context/env-context.service';
 import { TypedHttpClient } from '../../../core/http/typed-http-client.service';
 import { ApiResponse } from '../../../share/contracts/http'; // ← thêm import
 import type {
+  AutonomyProgression,
   CreateLlmProviderPayload,
   LlmConfig,
   LlmProvider,
@@ -41,6 +42,21 @@ export class SelfhealingConfigService {
         data: res.data ? this.aggregate(res.data) : undefined,
       })),
       catchError(() => of({ data: undefined })),
+    );
+  }
+  updateAutonomyLevel(level: number): Observable<AutonomyProgression> {
+    return this.http
+      .putJson<ApiResponse<AutonomyProgression>, { level: number }>(
+        `${this.root}/autonomy-level`,
+        { level },
+        this.opts(),
+      )
+      .pipe(map((res) => res.data!));
+  }
+  getAutonomyProgression(): Observable<AutonomyProgression | null> {
+    return this.http.getJson<ApiResponse<AutonomyProgression>>(`${this.root}/autonomy-progression`, this.opts()).pipe(
+      map((res) => res.data ?? null),
+      catchError(() => of(null)),
     );
   }
 

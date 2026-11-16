@@ -40,3 +40,20 @@ export interface SilentErrorPoint {
   readonly timestamp: string;
   readonly detectedCount: number;
 }
+export interface RoiTrendPoint {
+  readonly periodStart: string;
+  readonly savedMinutes: number;
+  readonly sessionCount: number;
+}
+
+export interface RoiOverview {
+  readonly from: string;
+  readonly to: string;
+  readonly totalSessions: number;
+  readonly completedSuccess: number;
+  readonly completedPartial: number;
+  readonly failed: number;
+  readonly totalEstimatedMinutesSaved: number;
+  readonly avgHumanTouchesPerIncident: number;
+  readonly trend: readonly RoiTrendPoint[];
+}

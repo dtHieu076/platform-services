@@ -11,6 +11,7 @@ export type AgentSessionStatus =
 export type AgentOutcome = 'RESOLVED_VERIFIED' | 'MITIGATED_UNVERIFIED' | 'HANDED_OFF' | 'NO_ACTION_NEEDED';
 
 export type AgentStepType =
+  | 'LLM_REQUEST'
   | 'MODEL_TURN'
   | 'REASONING'
   | 'TOOL_CALL'
@@ -123,4 +124,27 @@ export interface AgentSession {
   readonly steps: readonly AgentStepView[];
   readonly createdAt: string;
   readonly endedAt: string | null;
+}
+export interface AgentReportView {
+  readonly sessionId: string;
+  readonly markdown: string;
+  readonly generatedAt: string | null;
+}
+
+export interface AgentRoiTrendPoint {
+  readonly periodStart: string;
+  readonly savedMinutes: number;
+  readonly sessionCount: number;
+}
+
+export interface AgentRoiOverview {
+  readonly from: string;
+  readonly to: string;
+  readonly totalSessions: number;
+  readonly completedSuccess: number;
+  readonly completedPartial: number;
+  readonly failed: number;
+  readonly totalEstimatedMinutesSaved: number;
+  readonly avgHumanTouchesPerIncident: number;
+  readonly trend: readonly AgentRoiTrendPoint[];
 }

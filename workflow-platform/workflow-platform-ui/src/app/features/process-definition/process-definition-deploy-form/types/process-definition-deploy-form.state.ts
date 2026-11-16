@@ -6,6 +6,7 @@ import {
   AssignableServiceOption,
   AssignableWebhookOption,
   BpmnFinding,
+  BpmnReview,
   MigratePreflightResponse,
   ProcessDefinitionDetailResponse,
   ValidateBpmnResponse,
@@ -54,6 +55,10 @@ export interface ProcessDefinitionDeployFormState {
   agentFindings: BpmnFinding[];
   agentFindingsSummary: string | null;
   agentFindingsError: ApplicationError | null;
+
+  deployFailureReview: BpmnReview | null;
+  deployFailureReviewStatus: OperationStatus;
+  deployFailureReviewError: ApplicationError | null;
 }
 
 export const initialProcessDefinitionDeployFormState: ProcessDefinitionDeployFormState = {
@@ -92,4 +97,8 @@ export const initialProcessDefinitionDeployFormState: ProcessDefinitionDeployFor
   agentFindings: [],
   agentFindingsSummary: null,
   agentFindingsError: null,
+
+  deployFailureReview: null,
+  deployFailureReviewStatus: 'idle',
+  deployFailureReviewError: null,
 };

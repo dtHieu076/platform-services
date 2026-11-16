@@ -150,6 +150,45 @@
         </svg>
         {{ 'selfhealing.detail.tabs.evidence' | translate }}
       </button>
+
+      <button
+        type="button"
+        role="tab"
+        class="detail-tab"
+        [class.detail-tab--active]="activeTab() === 'trace'"
+        (click)="setTab('trace')">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          width="16"
+          height="16"
+          aria-hidden="true">
+          <path d="M4 6h16M4 12h16M4 18h10"></path>
+        </svg>
+        Trace
+      </button>
+
+      <button
+        type="button"
+        role="tab"
+        class="detail-tab"
+        [class.detail-tab--active]="activeTab() === 'report'"
+        (click)="setTab('report')">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          width="16"
+          height="16"
+          aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+          <polyline points="14 2 14 8 20 8"></polyline>
+        </svg>
+        Report
+      </button>
     </nav>
 
     <!-- NỘI DUNG TABS -->
@@ -167,6 +206,25 @@
     <div class="detail-tab-content" [hidden]="activeTab() !== 'evidence'">
       <app-evidence-panel [findings]="d.findings" (evidenceClick)="onEvidenceClick($event)" />
       <app-context-pack-panel [contextPack]="d.contextPack" />
+    </div>
+
+    <div class="detail-tab-content" [hidden]="activeTab() !== 'trace'">
+      @if (agentState()?.detail; as session) {
+        <app-agent-trace-timeline [steps]="session.steps" />
+      } @else {
+        <div class="state-card"><p>Chọn một phiên điều tra ở tab Investigate trước.</p></div>
+      }
+    </div>
+
+    <div class="detail-tab-content" [hidden]="activeTab() !== 'report'">
+      @if (agentReportStatus() === 'loading') {
+        <div class="state-card">
+          <div class="spinner"></div>
+          <p>Đang tải report...</p>
+        </div>
+      } @else {
+        <app-agent-report-view [markdown]="agentReport()?.markdown ?? null" (copy)="onCopyReport()" />
+      }
     </div>
 
     <!-- MODALS -->

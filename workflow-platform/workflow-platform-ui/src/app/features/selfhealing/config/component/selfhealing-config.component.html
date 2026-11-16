@@ -73,6 +73,13 @@
             [errorMessage]="featureFlagSaveError()?.message ?? null"
             (save)="onSaveFeatureFlag($event)" />
         }
+        @case ('autonomy') {
+          <app-autonomy-progression-panel
+            [progression]="autonomyProgression()"
+            [saving]="autonomyProgressionStatus() === 'loading'"
+            [errorMessage]="autonomyProgressionError()?.message ?? null"
+            (upgrade)="onUpgradeAutonomy()" />
+        }
       }
     </div>
   }

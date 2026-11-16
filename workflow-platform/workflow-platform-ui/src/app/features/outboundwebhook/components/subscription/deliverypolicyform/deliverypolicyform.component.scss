@@ -1,0 +1,45 @@
+.policy {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.policy-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+.retry-codes > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.retry-codes button {
+  padding: 7px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+.retry-codes button.active {
+  border-color: var(--ink-strong);
+  background: var(--ink-strong);
+  color: #fff;
+}
+.policy-summary {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.policy-summary strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+@media (max-width: 760px) {
+  .policy-grid {
+    grid-template-columns: 1fr;
+  }
+}

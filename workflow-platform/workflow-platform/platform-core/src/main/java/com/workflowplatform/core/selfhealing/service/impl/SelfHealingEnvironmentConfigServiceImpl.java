@@ -1,5 +1,6 @@
 package com.workflowplatform.core.selfhealing.service.impl;
 
+import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts;
 import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.FeatureFlagResponse;
 import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.PerformanceAlertConfigDto;
 import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.PolicyConfigResponse;
@@ -7,7 +8,11 @@ import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.RedactionCo
 import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.UpdateFeatureFlagRequest;
 import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.UpdatePolicyConfigRequest;
 import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts.UpdateRedactionConfigRequest;
+import com.workflowplatform.core.selfhealing.domain.agent.entity.AgentSessionEntity;
+import com.workflowplatform.core.selfhealing.domain.agent.enums.AgentOutcome;
+import com.workflowplatform.core.selfhealing.domain.agent.enums.AgentSessionStatus;
 import com.workflowplatform.core.selfhealing.domain.platform.entity.SelfHealingEnvironmentConfigEntity;
+import com.workflowplatform.core.selfhealing.repository.AgentSessionRepository;
 import com.workflowplatform.core.selfhealing.repository.SelfHealingEnvironmentConfigRepository;
 import com.workflowplatform.core.selfhealing.service.SelfHealingEnvironmentConfigService;
 import com.workflowplatform.core.shared.error.BusinessException;
@@ -42,6 +47,7 @@ public class SelfHealingEnvironmentConfigServiceImpl
 
   private final SelfHealingEnvironmentConfigRepository repo;
   private final ClockPort clock;
+  private final AgentSessionRepository agentSessions;
 
   @Override
   public SelfHealingEnvironmentConfigEntity getOrCreate(UUID environmentId) {
@@ -115,6 +121,88 @@ public class SelfHealingEnvironmentConfigServiceImpl
   // ─────────────────────────────────────────────────────────────
   // Policy
   // ─────────────────────────────────────────────────────────────
+  @Override
+  @Transactional(readOnly = true)
+  public ConfigContracts.AutonomyProgressionResponse getAutonomyProgression(UUID environmentId) {
+    var cfg = getOrCreate(environmentId);
+    int currentLevel = cfg.getAutonomyLevel();
+
+    Instant since = clock.now().minusSeconds(30L * 24 * 3600);
+
+    List<AgentSessionEntity> sessions =
+        agentSessions.findByEnvironmentIdAndStatusInOrderByCreatedAtDesc(
+            environmentId, List.of(AgentSessionStatus.COMPLETED));
+    List<AgentSessionEntity> recent =
+        sessions.stream()
+            .filter(s -> s.getCreatedAt() != null && !s.getCreatedAt().isBefore(since))
+            .toList();
+
+    long total = recent.size();
+    long success =
+        recent.stream()
+            .filter(s ->
+                s.getOutcome() == AgentOutcome.RESOLVED_VERIFIED
+                    || s.getOutcome() == AgentOutcome.NO_ACTION_NEEDED)
+            .count();
+    double successRate = total == 0 ? 0.0 : (double) success / total;
+
+    var current = buildLevelInfo(currentLevel, total, successRate);
+    var next = currentLevel >= 2 ? null : buildLevelInfo(currentLevel + 1, 0L, 0.0);
+
+    boolean canUpgrade = currentLevel < 2;
+
+    String criteria =
+        currentLevel >= 2
+            ? "Đã ở mức cao nhất"
+            : "Bạn có thể chủ động nâng cấp mức tự chủ của Agent.";
+
+    return new ConfigContracts.AutonomyProgressionResponse(
+        current, next, canUpgrade, criteria, total, successRate);
+  }
+
+  @Override
+  public ConfigContracts.AutonomyProgressionResponse updateAutonomyLevel(
+      UUID environmentId, int level) {
+    if (level < 0 || level > 2) {
+      throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "Autonomy level must be 0, 1 or 2");
+    }
+    var cfg = getOrCreate(environmentId);
+    cfg.setAutonomyLevel(level);
+    cfg.touch(clock.now());
+    repo.save(cfg);
+    log.info("selfhealing_autonomy_updated env={} newLevel={}", environmentId, level);
+    return getAutonomyProgression(environmentId);
+  }
+
+  private ConfigContracts.AutonomyLevelInfo buildLevelInfo(
+      int level, long sessions, double successRate) {
+    return switch (level) {
+      case 0 ->
+          new ConfigContracts.AutonomyLevelInfo(
+              0,
+              "Quan sát",
+              "Agent chỉ phân tích và đưa ra đề xuất, KHÔNG thực thi bất kỳ action nào.",
+              sessions,
+              successRate);
+      case 1 ->
+          new ConfigContracts.AutonomyLevelInfo(
+              1,
+              "Đề xuất",
+              "Agent tự chạy action LOW risk. MEDIUM/HIGH risk cần phê duyệt từ người vận hành.",
+              sessions,
+              successRate);
+      case 2 ->
+          new ConfigContracts.AutonomyLevelInfo(
+              2,
+              "Tự động có duyệt",
+              "Agent tự chạy LOW risk và MEDIUM risk (khi có precedent). HIGH risk vẫn cần duyệt.",
+              sessions,
+              successRate);
+      default ->
+          new ConfigContracts.AutonomyLevelInfo(
+              level, "Unknown", "Không xác định", sessions, successRate);
+    };
+  }
 
   @Override
   @Transactional(readOnly = true)

@@ -22,53 +22,56 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class JpaJobLifecycleSourceAdapter implements JobLifecycleSourcePort {
 
-    private final JobProjectionRepository jobs;
-    private final ProcessInstanceRepository instances;
+  private final JobProjectionRepository jobs;
+  private final ProcessInstanceRepository instances;
 
-    @Override
-    public List<FailedJobSignal> findFailedSince(UUID environmentId, Instant since) {
-        if (environmentId == null || since == null)
-            return List.of();
+  @Override
+  public List<FailedJobSignal> findFailedSince(UUID environmentId, Instant since) {
+    if (environmentId == null || since == null) return List.of();
 
-        Specification<JobProjectionEntity> spec = (root, cq, cb) -> cb.and(
+    Specification<JobProjectionEntity> spec =
+        (root, cq, cb) ->
+            cb.and(
                 cb.equal(root.get("environmentId"), environmentId),
                 cb.equal(root.get("status"), "failed"),
                 cb.greaterThan(root.get("failedAt"), since),
                 cb.or(
-                        cb.isNull(root.get("retryRemaining")),
-                        cb.lessThanOrEqualTo(root.get("retryRemaining"), 0)));
+                    cb.isNull(root.get("retryRemaining")),
+                    cb.lessThanOrEqualTo(root.get("retryRemaining"), 0)));
 
-        List<JobProjectionEntity> failed = jobs.findAll(spec);
-        log.info("job_lifecycle_find_failed env={} since={} found={}",
-                environmentId, since, failed.size());
-        if (failed.isEmpty())
-            return List.of();
+    List<JobProjectionEntity> failed = jobs.findAll(spec);
+    log.info(
+        "job_lifecycle_find_failed env={} since={} found={}", environmentId, since, failed.size());
+    if (failed.isEmpty()) return List.of();
 
-        Set<UUID> piIds = failed.stream()
-                .map(JobProjectionEntity::getProcessInstanceId)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
+    Set<UUID> piIds =
+        failed.stream()
+            .map(JobProjectionEntity::getProcessInstanceId)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
 
-        Map<UUID, ProcessInstanceEntity> piById = piIds.isEmpty()
-                ? Map.of()
-                : instances.findAllById(piIds).stream()
-                        .collect(Collectors.toMap(ProcessInstanceEntity::getId, Function.identity()));
+    Map<UUID, ProcessInstanceEntity> piById =
+        piIds.isEmpty()
+            ? Map.of()
+            : instances.findAllById(piIds).stream()
+                .collect(Collectors.toMap(ProcessInstanceEntity::getId, Function.identity()));
 
-        return failed.stream().map(j -> toSignal(j, piById.get(j.getProcessInstanceId()))).toList();
-    }
+    return failed.stream().map(j -> toSignal(j, piById.get(j.getProcessInstanceId()))).toList();
+  }
 
-    private FailedJobSignal toSignal(JobProjectionEntity j, ProcessInstanceEntity pi) {
-        return new FailedJobSignal(
-                j.getZeebeKey(),
-                j.getProcessInstanceId(),
-                j.getProcessDefinitionId(),
-                pi == null ? null : pi.getProcessVersion(),
-                j.getElementId(),
-                j.getTopicName(),
-                j.getErrorCode(),
-                j.getErrorMessage(),
-                j.getRetryCount(),
-                j.getRetryRemaining(),
-                j.getFailedAt());
-    }
+  private FailedJobSignal toSignal(JobProjectionEntity j, ProcessInstanceEntity pi) {
+    return new FailedJobSignal(
+        j.getZeebeKey(),
+        j.getProcessInstanceId(),
+        j.getProcessDefinitionId(),
+        pi == null ? null : pi.getProcessVersion(),
+        j.getElementId(),
+        j.getTopicName(),
+        j.getErrorCode(),
+        j.getErrorMessage(),
+        j.getRetryCount(),
+        j.getRetryRemaining(),
+        j.getWorkerInstanceId(),
+        j.getFailedAt());
+  }
 }

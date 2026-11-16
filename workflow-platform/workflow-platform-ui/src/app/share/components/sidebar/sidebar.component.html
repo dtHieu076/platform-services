@@ -1,10 +1,12 @@
 <div class="app-sidebar" [class.collapsed]="collapsed() && !mobileOpen()">
   <div class="sidebar-header">
-    @if (!collapsed()) {
+    @if (!collapsed() || mobileOpen()) {
       <div class="logo-area">
         @if (logoUrl()) {
           <img [src]="logoUrl()" [alt]="title()" class="logo-img" />
-          <span class="logo-text">{{ title() }}</span>
+          <span class="logo-text">
+            {{ title() }}
+          </span>
         } @else {
           <svg
             class="brand-wordmark"
@@ -41,11 +43,11 @@
     }
     <button
       class="btn-toggle"
-      (click)="toggleCollapse()"
       type="button"
+      (click)="toggleCollapse()"
       [attr.aria-label]="'sidebar.aria.toggle' | translate">
       <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        @if (collapsed()) {
+        @if (collapsed() && !mobileOpen()) {
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
         } @else {
           <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
@@ -53,61 +55,180 @@
       </svg>
     </button>
   </div>
-
   <nav class="sidebar-nav" [attr.aria-label]="'sidebar.aria.mainNav' | translate">
     <ul class="nav-list">
       @for (item of menuItems(); track item.id) {
         <li
           class="nav-item"
-          [class.has-children]="item.children && item.children.length > 0"
+          [class.has-children]="item.children?.length"
           [class.submenu-open]="isExpanded(item)"
           [class.has-active-child]="hasActiveChild(item)">
-          @if (item.children && item.children.length > 0) {
-            <button type="button" class="nav-link" (click)="toggleSubmenu(item, $event)">
+          @if (item.children?.length) {
+            <!-- Menu cấp 1 có children -->
+            <button
+              type="button"
+              class="nav-link nav-link--parent"
+              [class.active-parent]="hasActiveChild(item)"
+              [attr.aria-expanded]="isExpanded(item)"
+              [attr.aria-controls]="'submenu-' + item.id"
+              (click)="toggleSubmenu(item, $event)">
               @if (item.icon) {
                 <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" [attr.d]="getIconPath(item.icon)" />
                 </svg>
               }
-              @if (!collapsed()) {
-                <span class="nav-label">{{ item.labelKey | translate }}</span>
-                <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  @if (isExpanded(item)) {
-                    <path stroke-linecap="round" stroke-linejoin="round" [attr.d]="getIconPath('chevronUp')" />
-                  } @else {
-                    <path stroke-linecap="round" stroke-linejoin="round" [attr.d]="getIconPath('chevronDown')" />
-                  }
+              @if (!collapsed() || mobileOpen()) {
+                <span class="nav-label">
+                  {{ item.labelKey | translate }}
+                </span>
+                <svg
+                  class="chevron-icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  aria-hidden="true">
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    [attr.d]="getIconPath(isExpanded(item) ? 'chevronUp' : 'chevronDown')" />
                 </svg>
               }
             </button>
-
-            @if (isExpanded(item) && !collapsed()) {
-              <ul class="submenu-list">
+            @if (isExpanded(item) && (!collapsed() || mobileOpen())) {
+              <!-- Menu cấp 2 -->
+              <ul class="submenu-list" [id]="'submenu-' + item.id">
                 @for (subItem of item.children; track subItem.id) {
-                  <li class="submenu-item">
-                    <a
-                      class="submenu-link"
-                      [routerLink]="subItem.route"
-                      routerLinkActive="active"
-                      [routerLinkActiveOptions]="routeMatchOptions(subItem.matchMode)">
-                      @if (subItem.icon) {
+                  <li
+                    class="submenu-item"
+                    [class.has-children]="subItem.children?.length"
+                    [class.submenu-open]="isExpanded(subItem)"
+                    [class.has-active-child]="hasActiveChild(subItem)">
+                    @if (subItem.children?.length) {
+                      <!-- Menu cấp 2 có children -->
+                      <button
+                        type="button"
+                        class="submenu-link submenu-link--parent"
+                        [class.active-parent]="hasActiveChild(subItem)"
+                        [attr.aria-expanded]="isExpanded(subItem)"
+                        [attr.aria-controls]="'third-level-' + subItem.id"
+                        (click)="toggleSubmenu(subItem, $event)">
+                        @if (subItem.icon) {
+                          <svg
+                            class="submenu-icon"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" [attr.d]="getIconPath(subItem.icon)" />
+                          </svg>
+                        }
+                        <span class="submenu-label">
+                          {{ subItem.labelKey | translate }}
+                        </span>
                         <svg
-                          class="submenu-icon"
+                          class="submenu-chevron"
                           viewBox="0 0 24 24"
                           fill="none"
                           stroke="currentColor"
-                          stroke-width="1.5">
-                          <path stroke-linecap="round" stroke-linejoin="round" [attr.d]="getIconPath(subItem.icon)" />
+                          stroke-width="2"
+                          aria-hidden="true">
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            [attr.d]="getIconPath(isExpanded(subItem) ? 'chevronUp' : 'chevronDown')" />
                         </svg>
+                      </button>
+                      @if (isExpanded(subItem)) {
+                        <!-- Menu cấp 3 -->
+                        <ul class="third-level-list" [id]="'third-level-' + subItem.id">
+                          @for (childItem of subItem.children; track childItem.id) {
+                            <li class="third-level-item">
+                              <!--
+                                Sidebar được yêu cầu hỗ trợ đến cấp 3.
+                                Nếu cấp 3 tiếp tục có children, route đầu tiên
+                                của nhánh vẫn được dùng khi click thông qua
+                                cấu hình menu phù hợp.
+                              -->
+                              @if (childItem.children?.length) {
+                                <button
+                                  type="button"
+                                  class="third-level-link third-level-link--parent"
+                                  [class.active-parent]="hasActiveChild(childItem)"
+                                  (click)="toggleSubmenu(childItem, $event)">
+                                  @if (childItem.icon) {
+                                    <svg
+                                      class="third-level-icon"
+                                      viewBox="0 0 24 24"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      stroke-width="1.5">
+                                      <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        [attr.d]="getIconPath(childItem.icon)" />
+                                    </svg>
+                                  }
+                                  <span class="third-level-label">
+                                    {{ childItem.labelKey | translate }}
+                                  </span>
+                                </button>
+                              } @else {
+                                <a
+                                  class="third-level-link"
+                                  [routerLink]="childItem.route"
+                                  routerLinkActive="active"
+                                  [routerLinkActiveOptions]="routeMatchOptions(childItem.matchMode)">
+                                  @if (childItem.icon) {
+                                    <svg
+                                      class="third-level-icon"
+                                      viewBox="0 0 24 24"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      stroke-width="1.5">
+                                      <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        [attr.d]="getIconPath(childItem.icon)" />
+                                    </svg>
+                                  }
+                                  <span class="third-level-label">
+                                    {{ childItem.labelKey | translate }}
+                                  </span>
+                                </a>
+                              }
+                            </li>
+                          }
+                        </ul>
                       }
-
-                      <span class="submenu-label">{{ subItem.labelKey | translate }}</span>
-                    </a>
+                    } @else {
+                      <!-- Menu cấp 2 thông thường -->
+                      <a
+                        class="submenu-link"
+                        [routerLink]="subItem.route"
+                        routerLinkActive="active"
+                        [routerLinkActiveOptions]="routeMatchOptions(subItem.matchMode)">
+                        @if (subItem.icon) {
+                          <svg
+                            class="submenu-icon"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" [attr.d]="getIconPath(subItem.icon)" />
+                          </svg>
+                        }
+                        <span class="submenu-label">
+                          {{ subItem.labelKey | translate }}
+                        </span>
+                      </a>
+                    }
                   </li>
                 }
               </ul>
             }
           } @else {
+            <!-- Menu cấp 1 không có children -->
             <a
               class="nav-link"
               [routerLink]="item.route"
@@ -118,8 +239,10 @@
                   <path stroke-linecap="round" stroke-linejoin="round" [attr.d]="getIconPath(item.icon)" />
                 </svg>
               }
-              @if (!collapsed()) {
-                <span class="nav-label">{{ item.labelKey | translate }}</span>
+              @if (!collapsed() || mobileOpen()) {
+                <span class="nav-label">
+                  {{ item.labelKey | translate }}
+                </span>
               }
             </a>
           }

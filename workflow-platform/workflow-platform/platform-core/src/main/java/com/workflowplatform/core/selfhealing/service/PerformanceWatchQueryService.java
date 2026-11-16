@@ -21,17 +21,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Query service cho watchlist + health — 3 nguồn:
- *
- * <ol>
- *   <li>stat_buckets (aggregate per element)
- *   <li>performance_insight (active insight)
- *   <li>performance_watch_runs (last run)
- * </ol>
- *
- * Chạy độc lập với watch cycle — không block detection.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -42,10 +31,6 @@ public class PerformanceWatchQueryService {
   private final PerformanceWatchRunRepository runs;
   private final PerformanceWatchProperties properties;
   private final ClockPort clock;
-
-  // ============================================================
-  // WATCHLIST
-  // ============================================================
 
   @Transactional(readOnly = true)
   public List<WatchElementStatus> listWatchElements(UUID environmentId) {

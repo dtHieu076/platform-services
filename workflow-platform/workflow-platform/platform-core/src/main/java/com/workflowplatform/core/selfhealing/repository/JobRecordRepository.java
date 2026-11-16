@@ -85,4 +85,6 @@ public interface JobRecordRepository extends JpaRepository<JobRecordEntity, UUID
       nativeQuery = true)
   Double meanActivationLatencyMillis(
       @Param("elementId") String elementId, @Param("from") Instant from, @Param("to") Instant to);
+
+  List<JobRecordEntity> findAllByZeebeJobKeyIn(java.util.Collection<Long> zeebeJobKeys);
 }

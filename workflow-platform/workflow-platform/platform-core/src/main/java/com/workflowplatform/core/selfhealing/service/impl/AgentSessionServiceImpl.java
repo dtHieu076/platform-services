@@ -1,7 +1,9 @@
 package com.workflowplatform.core.selfhealing.service.impl;
 
 import com.workflowplatform.core.selfhealing.agents.incident.prompt.AgentPromptBuilder;
+import com.workflowplatform.core.selfhealing.api.dto.AgentContracts;
 import com.workflowplatform.core.selfhealing.api.dto.AgentContracts.AgentSessionResponse;
+import com.workflowplatform.core.selfhealing.api.dto.ConfigContracts;
 import com.workflowplatform.core.selfhealing.core.agentruntime.AgentSessionManager;
 import com.workflowplatform.core.selfhealing.core.llm.LlmProviderResolver;
 import com.workflowplatform.core.selfhealing.domain.agent.entity.*;
@@ -18,6 +20,7 @@ import com.workflowplatform.core.selfhealing.service.SelfHealingEnvironmentConfi
 import com.workflowplatform.core.shared.error.BusinessException;
 import com.workflowplatform.core.shared.error.ErrorCode;
 import com.workflowplatform.core.shared.port.ClockPort;
+import java.time.Instant;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -36,6 +39,7 @@ public class AgentSessionServiceImpl implements AgentSessionService {
   private final SelfHealingEnvironmentConfigService envConfig;
   private final ClockPort clock;
   private final AgentPlanRepository plans;
+  private final RemediationRunRepository remediationRuns;
 
   @Override
   @Transactional(readOnly = true)
@@ -104,7 +108,12 @@ public class AgentSessionServiceImpl implements AgentSessionService {
             provider.getProvider(),
             provider.getModel(),
             prompts.buildBriefing(failure));
-    return toResponse(session, List.of());
+
+    if (actorId != null) {
+      session = mgr.resumeQueuedSessionImmediately(session.getId(), actorId);
+    }
+
+    return toResponse(session, steps.findBySessionIdOrderBySeqAsc(session.getId()));
   }
 
   @Override
@@ -159,6 +168,143 @@ public class AgentSessionServiceImpl implements AgentSessionService {
     };
   }
 
+  @Override
+  @Transactional(readOnly = true)
+  public AgentContracts.AgentRoiOverviewResponse getRoi(UUID envId, Instant from, Instant to) {
+    Objects.requireNonNull(envId, "envId");
+    Instant effectiveTo = to == null ? clock.now() : to;
+    Instant effectiveFrom = from == null ? effectiveTo.minusSeconds(30L * 24 * 3600) : from;
+
+    List<AgentSessionEntity> all =
+        sessions.findByEnvironmentIdAndCreatedAtBetween(envId, effectiveFrom, effectiveTo);
+
+    long total = all.size();
+    long success = 0, partial = 0, failed = 0;
+    long totalSavedMinutes = 0L;
+    long totalHumanTouches = 0L;
+    Map<String, long[]> weekly = new TreeMap<>();
+
+    for (AgentSessionEntity s : all) {
+      if (s.getOutcome() == null) {
+        failed++;
+        continue;
+      }
+      switch (s.getOutcome()) {
+        case RESOLVED_VERIFIED, NO_ACTION_NEEDED -> success++;
+        case MITIGATED_UNVERIFIED -> partial++;
+        case HANDED_OFF -> failed++;
+      }
+
+      if (s.getOutcome().isSuccess()
+          && s.getStartedAt() != null
+          && s.getEndedAt() != null
+          && s.getEstimatedManualMinutes() != null) {
+        long actualMinutes =
+            Math.max(0L, java.time.Duration.between(s.getStartedAt(), s.getEndedAt()).toMinutes());
+        long saved = Math.max(0L, s.getEstimatedManualMinutes() - actualMinutes);
+        totalSavedMinutes += saved;
+
+        String weekKey = weekKeyOf(s.getCreatedAt());
+        weekly.computeIfAbsent(weekKey, k -> new long[2]);
+        weekly.get(weekKey)[0] += saved;
+        weekly.get(weekKey)[1] += 1;
+      }
+
+      totalHumanTouches += s.getHumanTouchesCount();
+    }
+
+    double avgHuman = total == 0 ? 0.0 : (double) totalHumanTouches / total;
+
+    List<AgentContracts.RoiTrendPoint> trend =
+        weekly.entrySet().stream()
+            .map(e ->
+                new AgentContracts.RoiTrendPoint(
+                    e.getKey(), e.getValue()[0], (int) e.getValue()[1]))
+            .toList();
+
+    return new AgentContracts.AgentRoiOverviewResponse(
+        effectiveFrom.toString(),
+        effectiveTo.toString(),
+        total,
+        success,
+        partial,
+        failed,
+        totalSavedMinutes,
+        avgHuman,
+        trend);
+  }
+
+  private static String weekKeyOf(Instant t) {
+    java.time.LocalDate date = t.atZone(java.time.ZoneOffset.UTC).toLocalDate();
+    java.time.LocalDate monday = date.minusDays(date.getDayOfWeek().getValue() - 1L);
+    return monday.toString();
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public AgentContracts.AgentReportResponse getReport(UUID envId, UUID sessionId) {
+    AgentSessionEntity s = loadOrThrow(envId, sessionId);
+    if (s.getReportMarkdown() == null) {
+      throw BusinessException.of(
+          ErrorCode.VALIDATION_ERROR, "Report chưa sinh — session có thể chưa complete");
+    }
+    return new AgentContracts.AgentReportResponse(s.getId(), s.getReportMarkdown(), s.getEndedAt());
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public List<ConfigContracts.AuditExportRow> auditExport(UUID envId, Instant from, Instant to) {
+    Instant effectiveTo = to == null ? clock.now() : to;
+    Instant effectiveFrom = from == null ? effectiveTo.minusSeconds(30L * 24 * 3600) : from;
+
+    List<AgentSessionEntity> allSessions = sessions.findAll();
+    List<ConfigContracts.AuditExportRow> results = new ArrayList<>();
+
+    for (AgentSessionEntity s : allSessions) {
+      if (!envId.equals(s.getEnvironmentId())) continue;
+      if (s.getCreatedAt() == null
+          || s.getCreatedAt().isBefore(effectiveFrom)
+          || s.getCreatedAt().isAfter(effectiveTo)) continue;
+
+      List<RemediationRunEntity> runs =
+          remediationRuns.findBySessionIdOrderByCreatedAtDesc(s.getId());
+      if (runs.isEmpty()) {
+        results.add(
+            new ConfigContracts.AuditExportRow(
+                s.getId(),
+                s.getFailureId(),
+                "NONE",
+                "NONE",
+                null,
+                null,
+                s.getStatus().name(),
+                s.getOutcome() == null ? null : s.getOutcome().name(),
+                s.getCreatedAt()));
+        continue;
+      }
+
+      for (RemediationRunEntity run : runs) {
+        results.add(
+            new ConfigContracts.AuditExportRow(
+                s.getId(),
+                s.getFailureId(),
+                run.getActionType() == null ? null : run.getActionType().name(),
+                run.getPolicyDecision(),
+                run.getApprovedBy(),
+                run.getApprovedAt(),
+                run.getStatus() == null ? null : run.getStatus().name(),
+                s.getOutcome() == null ? null : s.getOutcome().name(),
+                run.getCreatedAt()));
+      }
+    }
+
+    results.sort(
+        Comparator.comparing(
+            ConfigContracts.AuditExportRow::occurredAt,
+            Comparator.nullsLast(Comparator.reverseOrder())));
+    return results;
+  }
+
   private AgentSessionResponse toResponse(AgentSessionEntity s, List<AgentStepEntity> stepsList) {
     AgentPlanEntity plan = plans.findFirstBySessionIdOrderByVersionDesc(s.getId()).orElse(null);
     return new AgentSessionResponse(
@@ -171,6 +317,10 @@ public class AgentSessionServiceImpl implements AgentSessionService {
         s.getWriteCount(),
         s.getTokensPrompt(),
         s.getTokensCompletion(),
+        s.getEstimatedManualMinutes(),
+        s.getHumanTouchesCount(),
+        s.getAutoActionsCount(),
+        s.getReportMarkdown(),
         s.getBriefingJson(),
         s.getReportJson(),
         toPlanView(plan),

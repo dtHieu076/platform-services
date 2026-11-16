@@ -170,9 +170,9 @@ import BpmnNavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
       ::ng-deep .highlight-selected .djs-visual > rect,
       ::ng-deep .highlight-selected .djs-visual > circle,
       ::ng-deep .highlight-selected .djs-visual > polygon {
-        stroke: #14284b !important;
+        stroke: var(--accent) !important;
         stroke-width: 3px !important;
-        fill: #e9edf2 !important;
+        fill: color-mix(in srgb, var(--accent) 12%, var(--surface)) !important;
       }
 
       ::ng-deep .node-heat-1 .djs-visual > rect,

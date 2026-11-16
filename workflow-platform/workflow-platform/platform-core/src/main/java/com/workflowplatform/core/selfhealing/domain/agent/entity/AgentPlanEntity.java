@@ -1,5 +1,7 @@
 package com.workflowplatform.core.selfhealing.domain.agent.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.*;
@@ -52,6 +54,7 @@ public class AgentPlanEntity {
   @Column(name = "completed_at")
   private Instant completedAt;
 
+  @JsonIgnoreProperties(ignoreUnknown = true)
   public record PlanStep(
       int index,
       String description,
@@ -87,6 +90,7 @@ public class AgentPlanEntity {
           endAt);
     }
 
+    @JsonIgnore
     public boolean isTerminal() {
       return isTerminalStatus(status);
     }

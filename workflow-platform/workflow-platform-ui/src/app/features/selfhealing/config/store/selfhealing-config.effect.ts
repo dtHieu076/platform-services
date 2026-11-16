@@ -40,7 +40,43 @@ export class SelfhealingConfigEffects {
       ),
     ),
   );
-
+  readonly loadAutonomyProgression$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(SelfhealingConfigActions.loadAutonomyProgression),
+      switchMap(() =>
+        this.api.getAutonomyProgression().pipe(
+          map((progression) => {
+            if (!progression) throw new Error('Empty progression');
+            return SelfhealingConfigActions.loadAutonomyProgressionSuccess({ progression });
+          }),
+          catchError((err) =>
+            of(
+              SelfhealingConfigActions.loadAutonomyProgressionFailure({
+                error: normalizeApiError(err),
+              }),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  readonly updateAutonomyLevel$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(SelfhealingConfigActions.updateAutonomyLevel),
+      switchMap(({ level }) =>
+        this.api.updateAutonomyLevel(level).pipe(
+          map((progression) => SelfhealingConfigActions.updateAutonomyLevelSuccess({ progression })),
+          catchError((err) =>
+            of(
+              SelfhealingConfigActions.updateAutonomyLevelFailure({
+                error: normalizeApiError(err),
+              }),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
   // ─── Provider CRUD ────────────────────────────────────────────
 
   readonly createProvider$ = createEffect(() =>
@@ -50,10 +86,7 @@ export class SelfhealingConfigEffects {
         this.api.createProvider(payload).pipe(
           switchMap((provider) =>
             // Tự activate nếu chưa có active nào (BE cũng tự làm, đây là lớp phòng hờ)
-            of(
-              SelfhealingConfigActions.createProviderSuccess({ provider }),
-              SelfhealingConfigActions.loadConfig(),
-            ),
+            of(SelfhealingConfigActions.createProviderSuccess({ provider }), SelfhealingConfigActions.loadConfig()),
           ),
           catchError((err) =>
             of(
@@ -193,9 +226,7 @@ export class SelfhealingConfigEffects {
       ofType(SelfhealingConfigActions.saveFeatureFlag),
       switchMap(({ payload }) =>
         this.api.updateFeatureFlag(payload).pipe(
-          map((featureFlag) =>
-            SelfhealingConfigActions.saveFeatureFlagSuccess({ featureFlag }),
-          ),
+          map((featureFlag) => SelfhealingConfigActions.saveFeatureFlagSuccess({ featureFlag })),
           catchError((err) =>
             of(
               SelfhealingConfigActions.saveFeatureFlagFailure({
@@ -207,6 +238,4 @@ export class SelfhealingConfigEffects {
       ),
     ),
   );
-
-
 }

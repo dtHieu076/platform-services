@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { from, of, timer, last, concat } from 'rxjs';
 import { catchError, filter, map, switchMap, tap, takeWhile } from 'rxjs/operators';
-import { normalizeApiError } from '../../../../core/http/http-error.util';
+import { extractAgentReviewId, normalizeApiError } from '../../../../core/http/http-error.util';
 import { EnvContextService } from '../../../../core/context/env-context.service';
 import { ToastService } from '../../../../share/ui/toast/toast.service';
 import { IntegrationService } from '../../../service/services/integration.service';
@@ -209,35 +209,29 @@ export class ProcessDefinitionDeployFormEffects {
       ),
     ),
   );
-
   readonly deploy$ = createEffect(() =>
     this.actions$.pipe(
       ofType(ProcessDefinitionDeployFormActions.deploy),
-
       switchMap(({ file, request }) =>
         this.processDefinitionApi
           .processDefinitionDeploy(this.env.current(), file, request, 'body', false, {
             httpHeaderAccept: 'application/json' as any,
           })
           .pipe(
-            map((response) =>
-              ProcessDefinitionDeployFormActions.deploySuccess({
-                response: response.data!,
-              }),
-            ),
-
-            catchError((error) =>
-              of(
+            map((response) => ProcessDefinitionDeployFormActions.deploySuccess({ response: response.data! })),
+            catchError((error) => {
+              const agentReviewId = extractAgentReviewId(error);
+              return of(
                 ProcessDefinitionDeployFormActions.deployFailure({
                   error: normalizeApiError(error),
+                  agentReviewId,
                 }),
-              ),
-            ),
+              );
+            }),
           ),
       ),
     ),
   );
-
   readonly deployNewVersion$ = createEffect(() =>
     this.actions$.pipe(
       ofType(ProcessDefinitionDeployFormActions.deployNewVersion),
@@ -256,18 +250,61 @@ export class ProcessDefinitionDeployFormEffects {
               }),
             ),
 
-            catchError((error) =>
-              of(
+            catchError((error) => {
+              const agentReviewId = extractAgentReviewId(error);
+              return of(
                 ProcessDefinitionDeployFormActions.deployNewVersionFailure({
                   error: normalizeApiError(error),
-                }),
-              ),
-            ),
+                  agentReviewId,
+                } as any),
+              );
+            }),
           ),
       ),
     ),
   );
+  readonly triggerReviewPollOnDeployFail$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ProcessDefinitionDeployFormActions.deployFailure),
+      filter(({ agentReviewId }) => !!agentReviewId),
+      map(({ agentReviewId }) =>
+        ProcessDefinitionDeployFormActions.loadDeployFailureReview({
+          reviewId: agentReviewId!,
+        }),
+      ),
+    ),
+  );
 
+  readonly pollDeployFailureReview$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ProcessDefinitionDeployFormActions.loadDeployFailureReview),
+      switchMap(({ reviewId }) =>
+        timer(0, 2500).pipe(
+          switchMap(() =>
+            this.processDefinitionApi.processDefinitionGetBpmnReview(this.env.current(), reviewId).pipe(
+              map((r) => r.data ?? null),
+              catchError(() => of(null)),
+            ),
+          ),
+          takeWhile((review) => review === null || review.status === 'PENDING' || review.status === 'RUNNING', true),
+          last(),
+          map((review) => {
+            if (review === null) {
+              return ProcessDefinitionDeployFormActions.loadDeployFailureReviewFailure({
+                error: {
+                  code: 'REVIEW_POLL_FAILED',
+                  message: 'Không tải được kết quả phân tích',
+                },
+              });
+            }
+            return ProcessDefinitionDeployFormActions.loadDeployFailureReviewSuccess({
+              review,
+            });
+          }),
+        ),
+      ),
+    ),
+  );
   readonly loadPreflightCheck$ = createEffect(() =>
     this.actions$.pipe(
       ofType(ProcessDefinitionDeployFormActions.loadPreflightCheck),

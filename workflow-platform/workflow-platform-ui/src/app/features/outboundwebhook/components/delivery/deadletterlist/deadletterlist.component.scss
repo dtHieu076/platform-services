@@ -1,0 +1,166 @@
+:host {
+  display: block;
+}
+.deadletter-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-9);
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 32px 60px 60px;
+}
+.page-hero {
+  &__main {
+    flex: 1 1 480px;
+  }
+  &__title-row {
+    margin-bottom: var(--space-5);
+  }
+  &__meta {
+    gap: var(--space-4) var(--space-7);
+  }
+}
+.toolbar-card {
+  gap: var(--space-6);
+  padding: var(--space-7) var(--space-8);
+}
+.toolbar-grid {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 2fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+.filter {
+  &__hint {
+    margin-top: var(--space-2);
+    font-size: var(--text-xs);
+    line-height: var(--leading-normal);
+    color: var(--muted);
+  }
+}
+.event-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.event-type-name {
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  color: var(--ink);
+}
+.event-id-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.btn-copy-id {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  font-size: var(--text-2xs);
+  color: var(--accent-ink);
+  cursor: pointer;
+  &:hover {
+    text-decoration: underline;
+  }
+}
+.failure-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 580px;
+}
+.failure-badges {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.failure-reason-text {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--danger);
+  line-height: var(--leading-normal);
+  word-break: break-word;
+}
+.attempt-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-xs);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.data-table {
+  th {
+    padding: var(--space-6);
+  }
+  td {
+    height: 64px;
+    padding: var(--space-6);
+    vertical-align: middle;
+  }
+  th:first-child,
+  td:first-child {
+    padding-left: var(--space-8);
+  }
+  th:last-child,
+  td:last-child {
+    padding-right: var(--space-8);
+  }
+}
+.state-card {
+  &--loading,
+  &--empty {
+    padding: 80px 24px;
+  }
+  &--healthy {
+    h3 {
+      color: var(--success);
+    }
+  }
+}
+.empty-illustration--success {
+  color: var(--success);
+  background: var(--success-soft);
+}
+@media (max-width: 1100px) {
+  .deadletter-page {
+    padding: 32px 32px 40px;
+    gap: var(--space-8);
+  }
+  .toolbar-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 760px) {
+  .deadletter-page {
+    padding: 24px 20px 32px;
+    gap: var(--space-8);
+  }
+  .page-hero {
+    flex-direction: column;
+    align-items: stretch;
+    &__main {
+      flex-basis: 100%;
+    }
+    &__actions {
+      width: 100%;
+    }
+    &__actions .btn {
+      flex: 1 1 auto;
+    }
+  }
+}
+@media (max-width: 480px) {
+  .deadletter-page {
+    padding: 24px 16px;
+  }
+  .toolbar-card {
+    padding: 16px 18px;
+  }
+}

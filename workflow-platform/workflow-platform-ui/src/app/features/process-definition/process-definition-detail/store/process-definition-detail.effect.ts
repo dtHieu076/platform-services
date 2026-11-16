@@ -9,6 +9,7 @@ import { ProcessDefinitionService } from '../../services/process-definition.serv
 import { ProcessDefinitionDetailState } from '../types/process-definition-detail.state';
 import { EnvContextService } from '../../../../core/context/env-context.service';
 import { ToastService } from '../../../../share/ui/toast/toast.service';
+import { PerformanceInsightService } from '../../../selfhealing/services/performance-insight.service';
 
 @Injectable()
 export class ProcessDefinitionDetailEffects {
@@ -17,6 +18,7 @@ export class ProcessDefinitionDetailEffects {
   private readonly store = inject(Store);
   private readonly env = inject(EnvContextService);
   private readonly toast = inject(ToastService);
+  private readonly perfApi = inject(PerformanceInsightService);
 
   // Map action to contextual message
   private readonly SUCCESS_MESSAGES: Record<string, string> = {
@@ -44,7 +46,23 @@ export class ProcessDefinitionDetailEffects {
       ),
     ),
   );
-
+  readonly loadPerformanceInsights$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(ProcessDefinitionDetailActions.loadPerformanceInsights),
+      switchMap(({ processKey }) =>
+        this.perfApi.list({ processKey, page: 1, pageSize: 20 }).pipe(
+          map((res) => ProcessDefinitionDetailActions.loadPerformanceInsightsSuccess({ items: res.items })),
+          catchError((error) =>
+            of(
+              ProcessDefinitionDetailActions.loadPerformanceInsightsFailure({
+                error: normalizeApiError(error),
+              }),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
   refreshDetail$ = createEffect(() =>
     this.actions$.pipe(
       ofType(ProcessDefinitionDetailActions.refreshDetail),

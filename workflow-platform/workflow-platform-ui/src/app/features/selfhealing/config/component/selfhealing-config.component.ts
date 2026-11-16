@@ -17,6 +17,7 @@ import type {
   RedactionConfig,
   SelfhealingFeatureFlag,
 } from '../../models';
+import { AutonomyProgressionPanelComponent } from './autonomy-progression-panel.component';
 
 interface TabMeta {
   readonly key: ConfigTab;
@@ -32,6 +33,7 @@ interface TabMeta {
     PolicyConfigPanelComponent,
     RedactionConfigPanelComponent,
     FeatureFlagPanelComponent,
+    AutonomyProgressionPanelComponent,
   ],
   templateUrl: './selfhealing-config.component.html',
   styleUrl: './selfhealing-config.component.scss',
@@ -54,7 +56,9 @@ export class SelfhealingConfigComponent implements OnInit, OnDestroy {
 
   protected readonly policySaveStatus = computed(() => this.state()?.policySaveStatus ?? 'idle');
   protected readonly policySaveError = computed(() => this.state()?.policySaveError);
-
+  protected readonly autonomyProgression = computed(() => this.state()?.autonomyProgression ?? null);
+  protected readonly autonomyProgressionStatus = computed(() => this.state()?.autonomyProgressionStatus ?? 'idle');
+  protected readonly autonomyProgressionError = computed(() => this.state()?.autonomyProgressionError ?? null);
   protected readonly redactionSaveStatus = computed(() => this.state()?.redactionSaveStatus ?? 'idle');
   protected readonly redactionSaveError = computed(() => this.state()?.redactionSaveError);
 
@@ -75,20 +79,23 @@ export class SelfhealingConfigComponent implements OnInit, OnDestroy {
     { key: 'policy', labelKey: 'selfhealing.config.tabs.policy' },
     { key: 'redaction', labelKey: 'selfhealing.config.tabs.redaction' },
     { key: 'featureFlag', labelKey: 'selfhealing.config.tabs.featureFlag' },
+    { key: 'autonomy', labelKey: 'selfhealing.config.tabs.autonomy' },
   ];
 
   ngOnInit(): void {
     this.store.dispatch(SelfhealingConfigActions.loadConfig());
+    this.store.dispatch(SelfhealingConfigActions.loadAutonomyProgression());
   }
-
   ngOnDestroy(): void {
     this.store.dispatch(SelfhealingConfigActions.reset());
   }
 
   protected setTab(tab: ConfigTab): void {
     this.store.dispatch(SelfhealingConfigActions.setActiveTab({ tab }));
+    if (tab === 'autonomy' && !this.autonomyProgression()) {
+      this.store.dispatch(SelfhealingConfigActions.loadAutonomyProgression());
+    }
   }
-
   protected onTestLlm(adhoc?: LlmTestAdhocPayload): void {
     this.store.dispatch(SelfhealingConfigActions.testLlmConnection({ adhoc }));
   }
@@ -112,7 +119,11 @@ export class SelfhealingConfigComponent implements OnInit, OnDestroy {
   protected onActivateProvider(id: string): void {
     this.store.dispatch(SelfhealingConfigActions.activateProvider({ id }));
   }
-
+  protected onUpgradeAutonomy(): void {
+    const p = this.autonomyProgression();
+    if (!p?.next || !p.canUpgrade) return;
+    this.store.dispatch(SelfhealingConfigActions.updateAutonomyLevel({ level: p.next.level }));
+  }
   protected onSavePolicy(payload: PolicyConfig): void {
     this.store.dispatch(SelfhealingConfigActions.savePolicy({ payload }));
   }

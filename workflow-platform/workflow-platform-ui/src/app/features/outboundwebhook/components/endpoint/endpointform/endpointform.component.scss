@@ -1,0 +1,88 @@
+.endpoint-form-page {
+  height: 100%;
+  overflow: auto;
+}
+.form-layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  max-width: 980px;
+}
+.form-section {
+  padding: 28px;
+}
+.form-section > header {
+  display: flex;
+  gap: 16px;
+  padding-bottom: 22px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.form-section__index {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  font-family: var(--font-display);
+  color: var(--accent-ink);
+}
+.form-section h2,
+.review-section h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 500;
+  color: var(--ink);
+}
+.form-section header p,
+.review-section p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.review-section {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 24px 28px;
+}
+.review-section dl {
+  display: flex;
+  gap: 30px;
+  margin: 0;
+}
+.review-section dl div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.review-section dt {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.review-section dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.page-actions {
+  padding: 18px 0 40px;
+  border: 0;
+}
+@media (max-width: 700px) {
+  .form-section {
+    padding: 20px;
+  }
+  .review-section {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .review-section dl {
+    width: 100%;
+    justify-content: space-between;
+  }
+}

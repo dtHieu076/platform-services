@@ -236,7 +236,12 @@ public class SpringAiModelAdapter implements AgentModelPort {
   private static final Pattern STATUS_PREFIX =
       Pattern.compile("^\\s*(?:HTTP[_ ]?)?(\\d{3})\\s*[-:]");
   private static final Pattern RETRY_IN =
-      Pattern.compile("try again in\\s+(?:(\\d+)m)?\\s*([0-9.]+)(ms|s)");
+      Pattern.compile(
+          "(?i)(?:try again|please retry|retry)"
+              + " in\\s+(?:(\\d+)h)?\\s*(?:(\\d+)m)?\\s*([0-9.]+)(ms|s)");
+
+  private static final Pattern RETRY_DELAY =
+      Pattern.compile("\"retryDelay\"\\s*:\\s*\"([0-9.]+)s\"");
 
   private ModelException classify(RuntimeException ex) {
     int status = -1;
@@ -281,6 +286,12 @@ public class SpringAiModelAdapter implements AgentModelPort {
         || body.contains("model_not_found")
         || body.contains("is not found for API version")) {
       kind = ModelException.Kind.MODEL_NOT_FOUND;
+    } else if (body.toLowerCase(Locale.ROOT).contains("quota exceeded")
+        || body.toLowerCase(Locale.ROOT).contains("requests per day limit exceeded")
+        || body.toLowerCase(Locale.ROOT).contains("resource_exhausted")) {
+
+      kind = ModelException.Kind.QUOTA_EXHAUSTED;
+
     } else if (status == 429 || body.contains("rate_limit_exceeded")) {
       kind = ModelException.Kind.RATE_LIMIT;
     } else {
@@ -302,14 +313,23 @@ public class SpringAiModelAdapter implements AgentModelPort {
   }
 
   private static long parseRetryMs(String body) {
-    Matcher m = RETRY_IN.matcher(body == null ? "" : body);
-    if (!m.find()) return 0;
-    double v = Double.parseDouble(m.group(2));
-    long ms = "ms".equals(m.group(3)) ? (long) v : (long) (v * 1000);
-    if (m.group(1) != null) {
-      ms += Long.parseLong(m.group(1)) * 60_000L;
+    String value = body == null ? "" : body;
+    Matcher delayMatcher = RETRY_DELAY.matcher(value);
+
+    if (delayMatcher.find()) {
+      return Math.max(1_000L, (long) (Double.parseDouble(delayMatcher.group(1)) * 1000));
     }
-    return ms;
+    Matcher matcher = RETRY_IN.matcher(value);
+    if (!matcher.find()) {
+      return 0;
+    }
+    long hours = matcher.group(1) == null ? 0L : Long.parseLong(matcher.group(1));
+    long minutes = matcher.group(2) == null ? 0L : Long.parseLong(matcher.group(2));
+    double amount = Double.parseDouble(matcher.group(3));
+    long finalPart =
+        "ms".equalsIgnoreCase(matcher.group(4)) ? (long) amount : (long) (amount * 1000);
+
+    return hours * 3_600_000L + minutes * 60_000L + finalPart;
   }
 
   private static int cachedTokens(org.springframework.ai.chat.metadata.Usage usage) {

@@ -1,0 +1,319 @@
+<section class="builder">
+  <!-- ============================================================ -->
+  <!-- HEADER & CÁC NÚT THAO TÁC CHÍNH                              -->
+  <!-- ============================================================ -->
+  <div class="builder-head">
+    <div>
+      <h3>Điều kiện lọc dữ liệu</h3>
+      <p>Webhook chỉ phát đi khi sự kiện thỏa mãn các biểu thức lọc bên dưới.</p>
+    </div>
+    <div class="builder-head__actions">
+      <button
+        type="button"
+        class="btn btn--secondary btn--sm"
+        [disabled]="disabled() || (!value().conditions.length && !value().groups?.length)"
+        (click)="testFilter()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+          <polyline points="14 2 14 8 20 8" />
+          <line x1="16" y1="13" x2="8" y2="13" />
+          <line x1="16" y1="17" x2="8" y2="17" />
+        </svg>
+        <span>Kiểm tra với JSON mẫu</span>
+      </button>
+      <button type="button" class="btn btn--secondary btn--sm" [disabled]="disabled()" (click)="addGroup()">
+        + Thêm nhóm điều kiện
+      </button>
+      <button type="button" class="btn btn--primary btn--sm" [disabled]="disabled()" (click)="addCondition()">
+        + Thêm điều kiện
+      </button>
+    </div>
+  </div>
+  <!-- ============================================================ -->
+  <!-- BANNER PHẢN HỒI KẾT QUẢ KIỂM TRA VỚI JSON MẪU                -->
+  <!-- ============================================================ -->
+  @if (testResult(); as res) {
+    <div
+      class="test-feedback"
+      [class.test-feedback--success]="res.matched"
+      [class.test-feedback--warning]="!res.matched">
+      <div class="test-feedback__icon">
+        @if (res.matched) {
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+            <polyline points="22 4 12 14.01 9 11.01" />
+          </svg>
+        } @else {
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+        }
+      </div>
+      <div class="test-feedback__body">
+        <strong>{{ res.matched ? 'Khớp với dữ liệu mẫu!' : 'Không khớp với dữ liệu mẫu' }}</strong>
+        <p>{{ res.matchedCount }}/{{ res.totalTested }} loại sự kiện đã chọn thỏa mãn bộ lọc này.</p>
+      </div>
+      <button type="button" class="test-feedback__close" (click)="testResult.set(null)">×</button>
+    </div>
+  }
+  @if (value().conditions.length || value().groups?.length) {
+    <!-- ============================================================ -->
+    <!-- LOGIC KẾT HỢP GỐC (ROOT AND / OR)                            -->
+    <!-- ============================================================ -->
+    <div class="logic-row">
+      <span class="logic-label">Quy tắc kết hợp chung:</span>
+      <div class="logic-toggle">
+        <button type="button" [class.active]="value().logic === 'AND'" (click)="setLogic('AND')">
+          Tất cả phải đúng (AND)
+        </button>
+        <button type="button" [class.active]="value().logic === 'OR'" (click)="setLogic('OR')">
+          Một trong số đó đúng (OR)
+        </button>
+      </div>
+    </div>
+    <!-- ============================================================ -->
+    <!-- BANNER CẢNH BÁO XUNG ĐỘT KHI DÙNG TRƯỜNG RIÊNG VỚI AND       -->
+    <!-- ============================================================ -->
+    @if (conflictingConditions().length > 0) {
+      <div class="alert alert--warning filter-conflict-alert" role="alert">
+        <svg
+          class="alert__icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true">
+          <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+          <line x1="12" y1="9" x2="12" y2="13" />
+          <line x1="12" y1="17" x2="12.01" y2="17" />
+        </svg>
+        <div class="alert__body">
+          <p class="alert__title">Lưu ý xung đột: Điều kiện lọc trên trường dữ liệu riêng biệt</p>
+          <ul class="conflict-list">
+            @for (c of conflictingConditions(); track c.fieldPath) {
+              <li>
+                Trường
+                <strong>{{ c.fieldName }} ({{ c.fieldPath }})</strong>
+                chỉ có trong sự kiện
+                <em>"{{ c.presentIn.join(', ') }}"</em>
+                , nhưng quy tắc này còn theo dõi cả
+                <em>"{{ c.missingIn.join(', ') }}"</em>
+                .
+              </li>
+            }
+          </ul>
+          <p class="alert__hint">
+            Do đang chọn kết hợp
+            <strong>"Tất cả phải đúng (AND)"</strong>
+            , các sự kiện không chứa trường này sẽ luôn bị chặn lại.
+            <br />
+            <strong>Khuyến nghị:</strong>
+            Chuyển sang kết hợp
+            <em>"Một trong số đó đúng (OR)"</em>
+            hoặc tạo riêng từng Quy tắc gửi cho mỗi loại sự kiện.
+          </p>
+        </div>
+      </div>
+    }
+    <!-- ============================================================ -->
+    <!-- DANH SÁCH ĐIỀU KIỆN CẤP GỐC                                 -->
+    <!-- ============================================================ -->
+    <div class="condition-list">
+      @for (condition of value().conditions; track $index) {
+        <div class="condition-row">
+          <span class="condition-index">{{ $index + 1 }}</span>
+          <!-- CHỌN TRƯỜNG (PHÂN NHÓM CHUNG / RIÊNG NATIVE BẰNG OPTGROUP) -->
+          <select
+            class="form-field__select"
+            [ngModel]="condition.field"
+            (ngModelChange)="patchCondition($index, { field: $event })">
+            <option value="">— Chọn trường dữ liệu —</option>
+            @if (commonFields().length) {
+              <optgroup label="✓ Dùng chung cho tất cả sự kiện đã chọn">
+                @for (field of commonFields(); track field.path) {
+                  <option [value]="field.path">{{ field.name }} ({{ field.path }})</option>
+                }
+              </optgroup>
+            }
+            @for (group of specificFieldGroups(); track group.eventCode) {
+              <optgroup [label]="'⚠ Chỉ có trong: ' + group.eventName">
+                @for (field of group.fields; track field.path) {
+                  <option [value]="field.path">{{ field.name }} ({{ field.path }})</option>
+                }
+              </optgroup>
+            }
+          </select>
+          <!-- CHỌN TOÁN TỬ -->
+          <select
+            class="form-field__select"
+            [ngModel]="condition.operator"
+            (ngModelChange)="patchCondition($index, { operator: $event })">
+            @for (op of operators; track op) {
+              <option [value]="op">{{ operatorLabels[op] }}</option>
+            }
+          </select>
+          <!-- INPUT ĐỘNG DỰA TRÊN DATA TYPE VÀ TOÁN TỬ -->
+          @if (needsValue(condition.operator)) {
+            @switch (getFieldType(condition.field)) {
+              @case ('BOOLEAN') {
+                <select
+                  class="form-field__select"
+                  [ngModel]="condition.value"
+                  (ngModelChange)="patchCondition($index, { value: $event })">
+                  <option value="">— Chọn giá trị —</option>
+                  <option [ngValue]="true">Đúng (True)</option>
+                  <option [ngValue]="false">Sai (False)</option>
+                </select>
+              }
+              @case ('NUMBER') {
+                <input
+                  class="form-field__input"
+                  type="number"
+                  [ngModel]="condition.value"
+                  (ngModelChange)="patchCondition($index, { value: $event })"
+                  placeholder="Nhập số..." />
+              }
+              @default {
+                <input
+                  class="form-field__input"
+                  type="text"
+                  [ngModel]="condition.value"
+                  (ngModelChange)="patchCondition($index, { value: $event })"
+                  [placeholder]="
+                    condition.operator === 'IN' || condition.operator === 'NOTIN'
+                      ? 'Nhập các giá trị, cách nhau bởi dấu phẩy...'
+                      : 'Giá trị so sánh...'
+                  " />
+              }
+            }
+          } @else {
+            <div class="value-placeholder">Không cần giá trị</div>
+          }
+          <button type="button" class="remove-btn" title="Xóa điều kiện này" (click)="removeCondition($index)">
+            ×
+          </button>
+        </div>
+      }
+    </div>
+    <!-- ============================================================ -->
+    <!-- DANH SÁCH NHÓM ĐIỀU KIỆN LỒNG NHAU (NESTED GROUPS)          -->
+    <!-- ============================================================ -->
+    @if (value().groups?.length) {
+      <div class="nested-groups-container">
+        @for (group of value().groups; track $index; let gIdx = $index) {
+          <div class="nested-group">
+            <div class="nested-group__head">
+              <div class="nested-group__logic">
+                <span>Nhóm {{ gIdx + 1 }}:</span>
+                <button type="button" [class.active]="group.logic === 'AND'" (click)="setGroupLogic(gIdx, 'AND')">
+                  AND
+                </button>
+                <button type="button" [class.active]="group.logic === 'OR'" (click)="setGroupLogic(gIdx, 'OR')">
+                  OR
+                </button>
+              </div>
+              <div class="nested-group__actions">
+                <button type="button" class="link-action" (click)="addConditionToGroup(gIdx)">+ Thêm vào nhóm</button>
+                <button type="button" class="btn-remove-group" (click)="removeGroup(gIdx)">Xóa nhóm</button>
+              </div>
+            </div>
+            <div class="condition-list">
+              @for (c of group.conditions; track $index; let cIdx = $index) {
+                <div class="condition-row condition-row--nested">
+                  <span class="condition-index">{{ gIdx + 1 }}.{{ cIdx + 1 }}</span>
+                  <!-- CHỌN TRƯỜNG CHO NHÓM CON -->
+                  <select
+                    class="form-field__select"
+                    [ngModel]="c.field"
+                    (ngModelChange)="patchGroupCondition(gIdx, cIdx, { field: $event })">
+                    <option value="">— Chọn trường dữ liệu —</option>
+                    @if (commonFields().length) {
+                      <optgroup label="✓ Dùng chung cho tất cả sự kiện đã chọn">
+                        @for (field of commonFields(); track field.path) {
+                          <option [value]="field.path">{{ field.name }} ({{ field.path }})</option>
+                        }
+                      </optgroup>
+                    }
+                    @for (grp of specificFieldGroups(); track grp.eventCode) {
+                      <optgroup [label]="'⚠ Chỉ có trong: ' + grp.eventName">
+                        @for (field of grp.fields; track field.path) {
+                          <option [value]="field.path">{{ field.name }} ({{ field.path }})</option>
+                        }
+                      </optgroup>
+                    }
+                  </select>
+                  <!-- TOÁN TỬ CHO NHÓM CON -->
+                  <select
+                    class="form-field__select"
+                    [ngModel]="c.operator"
+                    (ngModelChange)="patchGroupCondition(gIdx, cIdx, { operator: $event })">
+                    @for (op of operators; track op) {
+                      <option [value]="op">{{ operatorLabels[op] }}</option>
+                    }
+                  </select>
+                  <!-- INPUT CHO NHÓM CON -->
+                  @if (needsValue(c.operator)) {
+                    @switch (getFieldType(c.field)) {
+                      @case ('BOOLEAN') {
+                        <select
+                          class="form-field__select"
+                          [ngModel]="c.value"
+                          (ngModelChange)="patchGroupCondition(gIdx, cIdx, { value: $event })">
+                          <option value="">— Chọn giá trị —</option>
+                          <option [ngValue]="true">Đúng (True)</option>
+                          <option [ngValue]="false">Sai (False)</option>
+                        </select>
+                      }
+                      @case ('NUMBER') {
+                        <input
+                          class="form-field__input"
+                          type="number"
+                          [ngModel]="c.value"
+                          (ngModelChange)="patchGroupCondition(gIdx, cIdx, { value: $event })"
+                          placeholder="Nhập số..." />
+                      }
+                      @default {
+                        <input
+                          class="form-field__input"
+                          type="text"
+                          [ngModel]="c.value"
+                          (ngModelChange)="patchGroupCondition(gIdx, cIdx, { value: $event })"
+                          [placeholder]="
+                            c.operator === 'IN' || c.operator === 'NOTIN'
+                              ? 'Nhập các giá trị, cách nhau bởi dấu phẩy...'
+                              : 'Giá trị so sánh...'
+                          " />
+                      }
+                    }
+                  } @else {
+                    <div class="value-placeholder">Không cần giá trị</div>
+                  }
+                  <button
+                    type="button"
+                    class="remove-btn"
+                    title="Xóa điều kiện này"
+                    (click)="removeConditionFromGroup(gIdx, cIdx)">
+                    ×
+                  </button>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    }
+  } @else {
+    <!-- TRẠNG THÁI CHƯA CÓ ĐIỀU KIỆN LỌC -->
+    <div class="no-filter">
+      <div class="no-filter__content">
+        <strong>Chưa thiết lập điều kiện lọc</strong>
+        <p>
+          Hệ thống sẽ gửi tất cả các sự kiện phát sinh thuộc loại dữ liệu đã chọn ở Bước 2. Bạn có thể bấm nút bên trên
+          để tạo điều kiện lọc chi tiết.
+        </p>
+      </div>
+    </div>
+  }
+</section>

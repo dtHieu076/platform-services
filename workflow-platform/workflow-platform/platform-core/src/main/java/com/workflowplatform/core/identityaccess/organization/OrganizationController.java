@@ -7,6 +7,7 @@ import com.workflowplatform.core.identityaccess.organization.dto.OrganizationDto
 import com.workflowplatform.core.identityaccess.organization.dto.OrganizationDtos.OrganizationMemberResponse;
 import com.workflowplatform.core.identityaccess.organization.dto.OrganizationDtos.OrganizationResponse;
 import com.workflowplatform.core.identityaccess.organization.dto.OrganizationDtos.OrganizationSummaryResponse;
+import com.workflowplatform.core.identityaccess.organization.dto.OrganizationDtos.TransferOwnershipRequest;
 import com.workflowplatform.core.identityaccess.organization.dto.OrganizationDtos.UpdateMemberRoleRequest;
 import com.workflowplatform.core.identityaccess.organization.dto.OrganizationDtos.UpdateOrganizationRequest;
 import com.workflowplatform.core.identityaccess.organization.service.OrganizationCommandService;
@@ -72,6 +73,25 @@ public class OrganizationController {
     return ResponseEntity.noContent().build();
   }
 
+  @PutMapping("/{id}/default")
+  public ResponseEntity<Void> setDefault(@PathVariable UUID id) {
+    commandService.setDefault(currentUserId(), id);
+    return ResponseEntity.noContent().build();
+  }
+
+  @PostMapping("/{id}/leave")
+  public ResponseEntity<Void> leave(@PathVariable UUID id) {
+    memberCommandService.leave(currentUserId(), id);
+    return ResponseEntity.noContent().build();
+  }
+
+  @PostMapping("/{id}/transfer-ownership")
+  public ResponseEntity<Void> transferOwnership(
+      @PathVariable UUID id, @Valid @RequestBody TransferOwnershipRequest request) {
+    memberCommandService.transferOwnership(currentUserId(), id, request.newOwnerUserId());
+    return ResponseEntity.noContent().build();
+  }
+
   @GetMapping("/{id}/members")
   public ResponseEntity<ApiResponse<List<OrganizationMemberResponse>>> members(
       @PathVariable UUID id) {
@@ -88,8 +108,7 @@ public class OrganizationController {
   }
 
   @DeleteMapping("/{id}/members/{userId}")
-  public ResponseEntity<Void> removeMember(
-      @PathVariable UUID id, @PathVariable UUID userId) {
+  public ResponseEntity<Void> removeMember(@PathVariable UUID id, @PathVariable UUID userId) {
     memberCommandService.remove(currentUserId(), id, userId);
     return ResponseEntity.noContent().build();
   }

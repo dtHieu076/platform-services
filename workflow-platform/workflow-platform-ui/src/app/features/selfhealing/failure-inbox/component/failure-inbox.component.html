@@ -91,6 +91,20 @@
         </div>
       </div>
     </div>
+
+    <div class="stat-card stat-card--accent">
+      <div class="stat-card__icon" aria-hidden="true">💡</div>
+      <div class="stat-card__body">
+        <div class="stat-card__value">
+          @if (roiSummaryLoading() && !roiSummary()) {
+            <span class="stat-skeleton"></span>
+          } @else {
+            {{ roiHoursSaved() }}h
+          }
+        </div>
+        <div class="stat-card__label">Giờ on-call tiết kiệm (30d)</div>
+      </div>
+    </div>
   </div>
 
   <app-failure-filters [filter]="filter()" (filterChange)="onFilterChange($event)" />

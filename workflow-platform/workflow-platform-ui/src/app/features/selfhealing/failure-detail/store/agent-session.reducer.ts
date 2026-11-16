@@ -1,12 +1,7 @@
 import { createFeatureSelector, createReducer, on } from '@ngrx/store';
-
 import { AgentSessionActions } from './agent-session.action';
-import {
-  AgentSessionState,
-  initialAgentSessionState,
-} from '../types/agent-session.state';
+import { AgentSessionState, initialAgentSessionState } from '../types/agent-session.state';
 import type { AgentSession } from '../../models';
-
 function upsert(sessions: readonly AgentSession[], next: AgentSession): AgentSession[] {
   const existing = sessions.findIndex((s) => s.id === next.id);
   if (existing === -1) return [next, ...sessions];
@@ -14,10 +9,8 @@ function upsert(sessions: readonly AgentSession[], next: AgentSession): AgentSes
   copy[existing] = next;
   return copy;
 }
-
 export const agentSessionReducer = createReducer(
   initialAgentSessionState,
-
   on(AgentSessionActions.loadSessions, (state, { failureId }): AgentSessionState => ({
     ...state,
     currentFailureId: failureId,
@@ -29,15 +22,23 @@ export const agentSessionReducer = createReducer(
       state.selectedSessionId && sessions.some((s) => s.id === state.selectedSessionId)
         ? state.selectedSessionId
         : (sessions[0]?.id ?? null);
+    const listSession = sessions.find((s) => s.id === selectedId) ?? null;
+    const currentDetail = state.detail?.id === selectedId ? state.detail : null;
     return {
       ...state,
       status: 'succeeded',
       sessions,
       selectedSessionId: selectedId,
-      detail: selectedId
-        ? (sessions.find((s) => s.id === selectedId) ?? state.detail)
-        : null,
-      detailStatus: selectedId ? 'succeeded' : 'idle',
+      detail: currentDetail
+        ? {
+            ...currentDetail,
+            ...listSession,
+            steps: currentDetail.steps,
+            report: currentDetail.report ?? listSession?.report ?? null,
+            plan: currentDetail.plan ?? listSession?.plan ?? null,
+          }
+        : listSession,
+      detailStatus: currentDetail ? state.detailStatus : 'idle',
       error: null,
     };
   }),
@@ -46,17 +47,32 @@ export const agentSessionReducer = createReducer(
     status: 'failed',
     error,
   })),
-
+  on(AgentSessionActions.loadReport, (state): AgentSessionState => ({
+    ...state,
+    reportStatus: 'loading',
+    reportError: null,
+  })),
+  on(AgentSessionActions.loadReportSuccess, (state, { report }): AgentSessionState => ({
+    ...state,
+    reportStatus: 'succeeded',
+    report,
+    reportError: null,
+  })),
+  on(AgentSessionActions.loadReportFailure, (state, { error }): AgentSessionState => ({
+    ...state,
+    reportStatus: 'failed',
+    reportError: error,
+  })),
   on(AgentSessionActions.selectSession, (state, { sessionId }): AgentSessionState => {
     const fromList = state.sessions.find((s) => s.id === sessionId) ?? null;
+    const currentDetail = state.detail?.id === sessionId ? state.detail : null;
     return {
       ...state,
       selectedSessionId: sessionId,
-      detail: fromList ?? state.detail,
-      detailStatus: fromList ? 'succeeded' : state.detailStatus,
+      detail: currentDetail ?? fromList,
+      detailStatus: currentDetail ? state.detailStatus : 'idle',
     };
   }),
-
   on(AgentSessionActions.loadDetail, (state): AgentSessionState => ({
     ...state,
     detailStatus: 'loading',
@@ -73,7 +89,6 @@ export const agentSessionReducer = createReducer(
     detailStatus: 'failed',
     detailError: error,
   })),
-
   on(AgentSessionActions.startInvestigation, (state): AgentSessionState => ({
     ...state,
     actionStatus: 'loading',
@@ -92,7 +107,6 @@ export const agentSessionReducer = createReducer(
     actionStatus: 'failed',
     actionError: error,
   })),
-
   on(AgentSessionActions.cancelSession, (state): AgentSessionState => ({
     ...state,
     actionStatus: 'loading',
@@ -107,7 +121,6 @@ export const agentSessionReducer = createReducer(
     actionStatus: 'failed',
     actionError: error,
   })),
-
   on(AgentSessionActions.answerQuestion, (state): AgentSessionState => ({
     ...state,
     actionStatus: 'loading',
@@ -124,8 +137,6 @@ export const agentSessionReducer = createReducer(
     actionStatus: 'failed',
     actionError: error,
   })),
-
   on(AgentSessionActions.reset, (): AgentSessionState => ({ ...initialAgentSessionState })),
 );
-
 export const selectAgentSessionState = createFeatureSelector<AgentSessionState>('agentSession');

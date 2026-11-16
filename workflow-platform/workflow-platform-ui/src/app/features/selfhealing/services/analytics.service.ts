@@ -8,6 +8,7 @@ import {
   AutoFixRatePoint,
   LlmUsagePoint,
   MttrPoint,
+  RoiOverview,
   SilentErrorPoint,
   WrongActionItem,
 } from '../models';
@@ -28,6 +29,10 @@ export class SelfhealingAnalyticsService {
   // ASSUMED-CONTRACT: GET /api/v1/selfhealing/analytics/overview
   getOverview(range?: AnalyticsRange) {
     return this.http.getJson<ApiResponse<AnalyticsOverview>>(`${this.root}/overview`, this.opts(range));
+  }
+
+  getRoi(range: AnalyticsRange) {
+    return this.http.getJson<ApiResponse<RoiOverview>>('/api/v1/selfhealing/agent/roi', this.opts(range));
   }
 
   // ASSUMED-CONTRACT: GET /api/v1/selfhealing/analytics/mttr-trend

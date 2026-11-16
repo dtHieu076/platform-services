@@ -120,6 +120,100 @@ public class PerformanceInsightEntity {
     return Optional.of(entity);
   }
 
+  /** Tạo trend insight — không yêu cầu isCoherent, chỉ cần trend % vượt threshold. */
+  public static PerformanceInsightEntity createTrendJustified(
+      UUID environmentId,
+      UUID providerConfigId,
+      String elementId,
+      String processKey,
+      SignalSnapshot snapshot,
+      double pctChange,
+      List<CorrelatedChange> changes) {
+
+    PerformanceInsightEntity entity = new PerformanceInsightEntity();
+    entity.id = UUID.randomUUID();
+    entity.environmentId = environmentId;
+    entity.providerConfigId = providerConfigId;
+    entity.elementId = elementId;
+    entity.processKey = processKey;
+    entity.diagnosisType = DiagnosisType.DEGRADING_TREND;
+    entity.dedupKey =
+        "trend:"
+            + elementId
+            + ":"
+            + (snapshot.timeWindowStart() == null
+                ? "unknown"
+                : snapshot
+                    .timeWindowStart()
+                    .atZone(java.time.ZoneOffset.UTC)
+                    .toLocalDate()
+                    .toString());
+    entity.signalBreakdown = snapshot.toBreakdownJson();
+    entity.topologyContext = buildTopologyContextFromChanges(changes);
+    entity.suggestedActionType = "INVESTIGATE_TREND";
+    entity.suggestedActionDetail =
+        String.format(
+            "Latency p95 tăng %.1f%% so với tuần trước. Kiểm tra thay đổi gần đây (deploy, config, "
+                + "worker version) hoặc capacity.",
+            pctChange);
+    entity.status = PerformanceInsightStatus.NEW;
+    entity.timeWindowStart = snapshot.timeWindowStart();
+    entity.timeWindowEnd = snapshot.timeWindowEnd();
+    entity.createdAt = Instant.now();
+    entity.updatedAt = entity.createdAt;
+    entity.lastSeenAt = entity.createdAt;
+    return entity;
+  }
+
+  /** Tạo static insight (không có snapshot, không có correlation). */
+  public static PerformanceInsightEntity createStaticJustified(
+      UUID environmentId,
+      UUID providerConfigId,
+      String elementId,
+      String processKey,
+      DiagnosisType diagnosis,
+      String dedupKey,
+      String detail) {
+
+    PerformanceInsightEntity entity = new PerformanceInsightEntity();
+    entity.id = UUID.randomUUID();
+    entity.environmentId = environmentId;
+    entity.providerConfigId = providerConfigId;
+    entity.elementId = elementId;
+    entity.processKey = processKey;
+    entity.diagnosisType = diagnosis;
+    entity.dedupKey = dedupKey;
+    entity.signalBreakdown = "{}";
+    entity.topologyContext = "";
+    entity.suggestedActionType =
+        switch (diagnosis) {
+          case IDLE_WORKER -> "REVIEW_IDLE_WORKER";
+          case UNUSED_ELEMENT -> "REVIEW_UNUSED_ELEMENT";
+          default -> "INVESTIGATE";
+        };
+    entity.suggestedActionDetail = detail;
+    entity.status = PerformanceInsightStatus.NEW;
+    entity.timeWindowStart = Instant.now().minus(java.time.Duration.ofDays(1));
+    entity.timeWindowEnd = Instant.now();
+    entity.createdAt = Instant.now();
+    entity.updatedAt = entity.createdAt;
+    entity.lastSeenAt = entity.createdAt;
+    return entity;
+  }
+
+  private static String buildTopologyContextFromChanges(List<CorrelatedChange> changes) {
+    if (changes == null || changes.isEmpty()) return "";
+    return changes.stream()
+        .map(c ->
+            c.changeType()
+                + "@"
+                + c.timeDeltaMinutes()
+                + "min(r="
+                + String.format("%.2f", c.correlationScore())
+                + ")")
+        .collect(Collectors.joining("; "));
+  }
+
   private static String computeDedupKey(String elementId, UUID changeEventId, Instant windowStart) {
     String raw = elementId + "|" + changeEventId + "|" + windowStart.toEpochMilli();
     return UUID.nameUUIDFromBytes(raw.getBytes()).toString();

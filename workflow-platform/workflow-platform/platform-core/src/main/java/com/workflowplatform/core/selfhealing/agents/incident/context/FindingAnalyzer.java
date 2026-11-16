@@ -5,6 +5,9 @@ import com.workflowplatform.core.selfhealing.domain.incident.entity.*;
 import com.workflowplatform.core.selfhealing.domain.incident.enums.*;
 import com.workflowplatform.core.selfhealing.domain.incident.vo.FailureContext;
 import com.workflowplatform.core.selfhealing.domain.incident.vo.Finding;
+import com.workflowplatform.core.selfhealing.domain.performance.enums.PerformanceInsightStatus;
+import com.workflowplatform.core.selfhealing.domain.platform.entity.JobRecordEntity;
+import com.workflowplatform.core.selfhealing.domain.platform.entity.WorkerLogBundleEntity;
 import com.workflowplatform.core.selfhealing.integration.joblifecycle.JobLifecycleSourcePort;
 import com.workflowplatform.core.selfhealing.integration.processinstance.ProcessInstanceStateSourcePort;
 import com.workflowplatform.core.selfhealing.integration.statbucket.StatBucketSourcePort;
@@ -29,9 +32,12 @@ public class FindingAnalyzer {
   private final ChangeEventRepository changeEvents;
   private final FailureRepository failures;
   private final FailureFindingRepository findingsRepo;
+  private final JobRecordRepository jobRecords;
+  private final WorkerLogBundleRepository workerLogBundles;
   private final EvidenceExtractorRegistry extractors;
   private final TransactionTemplate tx;
   private final ClockPort clock;
+  private final PerformanceInsightRepository performanceInsights;
 
   public List<Finding> analyze(FailureEntity failure, Set<EvidenceGroup> groups) {
     try {
@@ -63,11 +69,10 @@ public class FindingAnalyzer {
             .toList();
 
     var recentChanges =
-        changeEvents.findByChangedAtBetweenOrderByChangedAtAsc(since, clock.now()).stream()
-            .filter(e ->
-                Objects.equals(
-                    e.getDiffSummaryJson().get("environmentId"),
-                    failure.getEnvironmentId().toString()))
+        changeEvents
+            .findByEnvironmentIdAndChangedAtBetweenOrderByChangedAtAsc(
+                failure.getEnvironmentId(), since, clock.now())
+            .stream()
             .limit(20)
             .map(e ->
                 new FailureContext.ChangeSignal(
@@ -126,6 +131,10 @@ public class FindingAnalyzer {
             : instanceStates.getVariablesAt(instanceId, detected);
 
     List<WorkerSessionSourcePort.WorkerSnapshot> ws = resolveWorkers(failedJobs);
+    Map<Long, FailureContext.ContextPullResult> pulledContexts = preloadWorkerContexts(failedJobs);
+    Map<Long, Map<String, Object>> jobMetadata = preloadJobMetadata(failedJobs);
+
+    List<FailureContext.OpenPerformanceInsight> openInsights = loadOpenPerformanceInsights(failure);
 
     return new FailureContext(
         failure,
@@ -138,17 +147,104 @@ public class FindingAnalyzer {
         ws,
         vars,
         Map.of(),
-        Map.of(),
-        Map.of());
+        pulledContexts,
+        jobMetadata,
+        openInsights);
+  }
+
+  private List<FailureContext.OpenPerformanceInsight> loadOpenPerformanceInsights(
+      FailureEntity failure) {
+    if (failure.getElementId() == null || failure.getElementId().isBlank()) {
+      return List.of();
+    }
+    try {
+      return performanceInsights
+          .findActiveInEnv(
+              failure.getEnvironmentId(),
+              List.of(PerformanceInsightStatus.NEW, PerformanceInsightStatus.ACKNOWLEDGED))
+          .stream()
+          .filter(i -> failure.getElementId().equals(i.getElementId()))
+          .limit(3)
+          .map(i ->
+              new FailureContext.OpenPerformanceInsight(
+                  i.getId(),
+                  i.getDiagnosisType().name(),
+                  i.getSuggestedActionType(),
+                  i.getCreatedAt(),
+                  i.getLastSeenAt()))
+          .toList();
+    } catch (RuntimeException ex) {
+      return List.of();
+    }
   }
 
   private List<WorkerSessionSourcePort.WorkerSnapshot> resolveWorkers(
       List<JobLifecycleSourcePort.FailedJobSignal> failedJobs) {
-    Set<String> ids = new HashSet<>();
-    // job_records.workerId — skip trong bản gọn này
-    List<WorkerSessionSourcePort.WorkerSnapshot> out = new ArrayList<>();
+    if (failedJobs == null || failedJobs.isEmpty()) return List.of();
+    Set<String> ids =
+        failedJobs.stream()
+            .map(JobLifecycleSourcePort.FailedJobSignal::workerId)
+            .filter(Objects::nonNull)
+            .filter(s -> !s.isBlank())
+            .collect(java.util.stream.Collectors.toSet());
+    if (ids.isEmpty()) return List.of();
+    List<WorkerSessionSourcePort.WorkerSnapshot> out = new ArrayList<>(ids.size());
     for (String id : ids) {
       workers.findByWorkerId(id).ifPresent(out::add);
+    }
+    return out;
+  }
+
+  private Map<Long, FailureContext.ContextPullResult> preloadWorkerContexts(
+      List<JobLifecycleSourcePort.FailedJobSignal> failedJobs) {
+    if (failedJobs == null || failedJobs.isEmpty()) return Map.of();
+    Set<Long> jobKeys =
+        failedJobs.stream()
+            .map(JobLifecycleSourcePort.FailedJobSignal::zeebeJobKey)
+            .filter(Objects::nonNull)
+            .collect(java.util.stream.Collectors.toSet());
+    if (jobKeys.isEmpty()) return Map.of();
+
+    List<WorkerLogBundleEntity> bundles = workerLogBundles.findLatestByJobKeyIn(jobKeys);
+    if (bundles.isEmpty()) return Map.of();
+
+    Map<Long, FailureContext.ContextPullResult> out = new java.util.HashMap<>();
+    for (WorkerLogBundleEntity b : bundles) {
+      if (b.getJobKey() == null) continue;
+      List<String> lines =
+          b.getLogLinesText() == null
+              ? List.of()
+              : java.util.Arrays.asList(b.getLogLinesText().split("\\r?\\n"));
+      out.put(
+          b.getJobKey(), new FailureContext.ContextPullResult(lines, b.getStackTraceText(), null));
+    }
+    return out;
+  }
+
+  private Map<Long, Map<String, Object>> preloadJobMetadata(
+      List<JobLifecycleSourcePort.FailedJobSignal> failedJobs) {
+    if (failedJobs == null || failedJobs.isEmpty()) return Map.of();
+    Set<Long> jobKeys =
+        failedJobs.stream()
+            .map(JobLifecycleSourcePort.FailedJobSignal::zeebeJobKey)
+            .filter(Objects::nonNull)
+            .collect(java.util.stream.Collectors.toSet());
+    if (jobKeys.isEmpty()) return Map.of();
+
+    List<JobRecordEntity> records = jobRecords.findAllByZeebeJobKeyIn(jobKeys);
+    if (records.isEmpty()) return Map.of();
+
+    Map<Long, Map<String, Object>> out = new java.util.HashMap<>();
+    for (JobRecordEntity r : records) {
+      if (r.getZeebeJobKey() == null) continue;
+      Map<String, Object> meta = new java.util.LinkedHashMap<>();
+      meta.put("state", r.getState());
+      meta.put("retryCount", r.getRetryCount());
+      meta.put("retryRemaining", r.getRetryRemaining());
+      meta.put("workerId", r.getWorkerId());
+      meta.put("durationMs", r.getDurationMs());
+      if (r.getMetadataJson() != null) meta.putAll(r.getMetadataJson());
+      out.put(r.getZeebeJobKey(), Map.copyOf(meta));
     }
     return out;
   }

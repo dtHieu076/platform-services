@@ -22,6 +22,8 @@ import com.workflowplatform.core.identityaccess.user.policy.UserPasswordPolicy;
 import com.workflowplatform.core.shared.error.BusinessException;
 import com.workflowplatform.core.shared.error.ErrorCode;
 import com.workflowplatform.core.shared.port.ClockPort;
+import com.workflowplatform.core.shared.port.RateLimitPort;
+import com.workflowplatform.core.shared.result.RateLimitDecision;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -41,10 +43,11 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional
 public class OrganizationInvitationServiceImpl implements OrganizationInvitationService {
-
   private static final Duration INVITATION_TTL = Duration.ofDays(7);
+  private static final int INVITE_RATE_LIMIT = 30;
+  private static final int RESEND_RATE_LIMIT = 5;
+  private static final Duration RATE_LIMIT_WINDOW = Duration.ofHours(1);
   private static final int TOKEN_BYTES = 32;
-
   private final OrganizationRepository organizations;
   private final OrganizationMemberRepository members;
   private final OrganizationInvitationRepository invitations;
@@ -54,8 +57,8 @@ public class OrganizationInvitationServiceImpl implements OrganizationInvitation
   private final OrganizationAccessGuard guard;
   private final InvitationPolicy invitationPolicy;
   private final UserPasswordPolicy passwordPolicy;
+  private final RateLimitPort rateLimit;
   private final ClockPort clock;
-
   private final SecureRandom secureRandom = new SecureRandom();
 
   @Override
@@ -70,7 +73,6 @@ public class OrganizationInvitationServiceImpl implements OrganizationInvitation
         request.role() == null || request.role().isBlank()
             ? OrganizationMemberEntity.ROLE_MEMBER
             : request.role();
-
     Optional<UserSnapshot> existing = userWriter.findByEmail(email);
     if (existing.isPresent()) {
       boolean alreadyMember =
@@ -80,19 +82,20 @@ public class OrganizationInvitationServiceImpl implements OrganizationInvitation
               .orElse(false);
       invitationPolicy.validateNotAlreadyMember(alreadyMember);
     }
-
+    RateLimitDecision decision =
+        rateLimit.evaluate("org-invite:" + organizationId, INVITE_RATE_LIMIT, RATE_LIMIT_WINDOW);
+    if (!decision.allowed()) {
+      throw BusinessException.of(ErrorCode.TOO_MANY_REQUESTS, "INVITATION_RATE_LIMITED");
+    }
     Instant now = clock.now();
-    invitationPolicy.validateNotPending(
-        invitations.existsPending(organizationId, email, now));
-
+    invitationPolicy.validateNotPending(invitations.existsPending(organizationId, email, now));
+    invitations.revokeExpiredPending(organizationId, email, now);
     OrganizationEntity org =
         organizations
             .findByIdAndDeletedAtIsNull(organizationId)
             .orElseThrow(
-                () ->
-                    BusinessException.of(
-                        ErrorCode.VALIDATION_ERROR, "ORGANIZATION_NOT_FOUND"));
-
+                () -> BusinessException.of(ErrorCode.VALIDATION_ERROR, "ORGANIZATION_NOT_FOUND"));
+    String inviterName = resolveActorDisplayName(actorUserId);
     String rawToken = newRawToken();
     OrganizationInvitationEntity entity =
         OrganizationInvitationEntity.create(
@@ -104,20 +107,18 @@ public class OrganizationInvitationServiceImpl implements OrganizationInvitation
             now.plus(INVITATION_TTL),
             now);
     OrganizationInvitationEntity saved = invitations.save(entity);
-
-    emailPort.sendInvitationEmail(
-        email, org.getName(), actorUserId.toString(), rawToken);
+    emailPort.sendInvitationEmail(email, org.getName(), inviterName, saved.getRole(), rawToken);
     audit.recordMemberInvited(actorUserId, organizationId, email, saved.getRole());
-
-    return OrganizationMapper.toInvitationResponse(saved);
+    return OrganizationMapper.toInvitationResponse(saved, now);
   }
 
   @Override
   @Transactional(readOnly = true)
   public List<InvitationResponse> listPending(UUID actorUserId, UUID organizationId) {
     guard.requireOwner(actorUserId, organizationId);
+    Instant now = clock.now();
     return invitations.findPendingByOrganization(organizationId).stream()
-        .map(OrganizationMapper::toInvitationResponse)
+        .map(inv -> OrganizationMapper.toInvitationResponse(inv, now))
         .toList();
   }
 
@@ -125,11 +126,18 @@ public class OrganizationInvitationServiceImpl implements OrganizationInvitation
   public void resend(UUID actorUserId, UUID organizationId, UUID invitationId) {
     guard.requireOwner(actorUserId, organizationId);
     OrganizationInvitationEntity invitation = loadPendingOrThrow(organizationId, invitationId);
-
-    Instant now = clock.now();
-    if (invitation.isExpired(now)) {
-      throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "INVITATION_EXPIRED");
+    RateLimitDecision decision =
+        rateLimit.evaluate(
+            "org-invite-resend:" + invitationId, RESEND_RATE_LIMIT, RATE_LIMIT_WINDOW);
+    if (!decision.allowed()) {
+      throw BusinessException.of(ErrorCode.TOO_MANY_REQUESTS, "INVITATION_RESEND_RATE_LIMITED");
     }
+    OrganizationEntity org =
+        organizations
+            .findByIdAndDeletedAtIsNull(organizationId)
+            .orElseThrow(
+                () -> BusinessException.of(ErrorCode.VALIDATION_ERROR, "ORGANIZATION_NOT_FOUND"));
+    Instant now = clock.now();
     String rawToken = newRawToken();
     OrganizationInvitationEntity refreshed =
         OrganizationInvitationEntity.create(
@@ -141,13 +149,14 @@ public class OrganizationInvitationServiceImpl implements OrganizationInvitation
             now.plus(INVITATION_TTL),
             now);
     invitation.revoke(now);
-    invitations.save(invitation);
+    invitations.saveAndFlush(invitation);
     invitations.save(refreshed);
-
-    OrganizationEntity org =
-        organizations.findById(organizationId).orElseThrow();
     emailPort.sendInvitationEmail(
-        invitation.getEmail(), org.getName(), actorUserId.toString(), rawToken);
+        invitation.getEmail(),
+        org.getName(),
+        resolveActorDisplayName(actorUserId),
+        refreshed.getRole(),
+        rawToken);
   }
 
   @Override
@@ -168,15 +177,11 @@ public class OrganizationInvitationServiceImpl implements OrganizationInvitation
         invitations
             .findByTokenHash(sha256(request.token().trim()))
             .orElseThrow(
-                () ->
-                    BusinessException.of(
-                        ErrorCode.VALIDATION_ERROR, "INVITATION_TOKEN_INVALID"));
+                () -> BusinessException.of(ErrorCode.VALIDATION_ERROR, "INVITATION_TOKEN_INVALID"));
     invitation.accept(now);
-
     Optional<UserSnapshot> existing = userWriter.findByEmail(invitation.getEmail());
     boolean accountCreated = false;
     UUID userId;
-
     if (existing.isPresent()) {
       UserSnapshot user = existing.get();
       if (user.isDisabled()) {
@@ -193,35 +198,26 @@ public class OrganizationInvitationServiceImpl implements OrganizationInvitation
               ? invitation.getEmail()
               : request.displayName();
       passwordPolicy.validatePasswordPolicy(request.password());
-      userId =
-          userWriter.createPendingUser(invitation.getEmail(), displayName, request.password());
+      userId = userWriter.createPendingUser(invitation.getEmail(), displayName, request.password());
       userWriter.markEmailVerified(userId);
       accountCreated = true;
     }
-
     OrganizationMemberEntity membership =
         members
             .findByOrganizationIdAndUserId(invitation.getOrganizationId(), userId)
-            .orElseGet(
-                () ->
-                    OrganizationMemberEntity.createActive(
-                        invitation.getOrganizationId(),
-                        userId,
-                        invitation.getRole(),
-                        now));
-
-    if (membership.getJoinedAt() == null) {
-      membership.acceptInvitation(now);
-    } else {
-      membership.acceptInvitation(now);
-    }
+            .map(existingMember -> {
+              if (!existingMember.isActive()) {
+                existingMember.rejoin(invitation.getRole(), now);
+              }
+              return existingMember;
+            })
+            .orElseGet(() ->
+                OrganizationMemberEntity.createActive(
+                    invitation.getOrganizationId(), userId, invitation.getRole(), now));
     membership = members.save(membership);
-
     invitations.save(invitation);
     userWriter.setDefaultOrganization(userId, invitation.getOrganizationId());
-
     audit.recordMemberJoined(userId, invitation.getOrganizationId(), membership.getRole());
-
     return new AcceptInvitationResponse(
         userId,
         invitation.getEmail(),
@@ -230,23 +226,27 @@ public class OrganizationInvitationServiceImpl implements OrganizationInvitation
         accountCreated);
   }
 
-  private OrganizationInvitationEntity loadPendingOrThrow(
-      UUID organizationId, UUID invitationId) {
+  private OrganizationInvitationEntity loadPendingOrThrow(UUID organizationId, UUID invitationId) {
     return invitations
         .findById(invitationId)
         .filter(i -> i.getOrganizationId().equals(organizationId))
-        .filter(
-            i -> i.getAcceptedAt() == null && i.getRevokedAt() == null)
+        .filter(i -> i.getAcceptedAt() == null && i.getRevokedAt() == null)
         .orElseThrow(
-            () ->
-                BusinessException.of(
-                    ErrorCode.VALIDATION_ERROR, "INVITATION_NOT_FOUND"));
+            () -> BusinessException.of(ErrorCode.VALIDATION_ERROR, "INVITATION_NOT_FOUND"));
   }
 
   private String newRawToken() {
     byte[] bytes = new byte[TOKEN_BYTES];
     secureRandom.nextBytes(bytes);
     return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+  }
+
+  private String resolveActorDisplayName(UUID actorUserId) {
+    return userWriter
+        .findById(actorUserId)
+        .map(u ->
+            (u.displayName() != null && !u.displayName().isBlank()) ? u.displayName() : u.email())
+        .orElse("Workspace Owner");
   }
 
   private static String sha256(String input) {

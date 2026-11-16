@@ -24,9 +24,11 @@ import type { FailureDetailState } from '../types/failure-detail.state';
 import type { AgentSessionState } from '../types/agent-session.state';
 import type { AgentStepView, ProposedAction } from '../../models';
 import { SelfhealingRealtimeStore } from '../../selfhealing-realtime.store';
+import { AgentSessionActions } from '../store/agent-session.action';
+import { AgentTraceTimelineComponent } from './agent-trace-timeline.component';
+import { AgentReportViewComponent } from './agent-report-view.component';
 
-// Cập nhật lại Type cho 3 tab mới
-type DetailTab = 'investigate' | 'impact' | 'evidence';
+type DetailTab = 'investigate' | 'trace' | 'report' | 'impact' | 'evidence';
 
 interface PendingApproval {
   readonly runId: string;
@@ -51,12 +53,14 @@ interface RootState {
     PrecedentsPanelComponent,
     EvidencePanelComponent,
     ContextPackPanelComponent,
-    InvestigationPanelComponent, // MỚI
+    InvestigationPanelComponent,
     EvidenceViewerComponent,
     ApproveRemediationModalComponent,
     RejectRemediationModalComponent,
     EscalateFailureModalComponent,
     DryRunPreviewModalComponent,
+    AgentTraceTimelineComponent,
+    AgentReportViewComponent,
   ],
   templateUrl: './failure-detail.component.html',
   styleUrl: './failure-detail.component.scss',
@@ -75,7 +79,8 @@ export class FailureDetailComponent implements OnInit, OnDestroy {
   protected readonly status = computed(() => this.state()?.status ?? 'idle');
   protected readonly detail = computed(() => this.state()?.detail ?? null);
   protected readonly error = computed(() => this.state()?.error ?? null);
-
+  protected readonly agentReport = computed(() => this.agentState()?.report ?? null);
+  protected readonly agentReportStatus = computed(() => this.agentState()?.reportStatus ?? 'idle');
   protected readonly approveModal = computed(() => this.state()?.approveModal);
   protected readonly rejectModal = computed(() => this.state()?.rejectModal);
   protected readonly escalateModal = computed(() => this.state()?.escalateModal);
@@ -147,6 +152,25 @@ export class FailureDetailComponent implements OnInit, OnDestroy {
 
   protected setTab(tab: DetailTab): void {
     this.activeTab.set(tab);
+    if (tab === 'report' && !this.agentReport()) {
+      this.onLoadReport();
+    }
+  }
+  protected onLoadReport(): void {
+    const s = this.agentState()?.selectedSessionId;
+    if (!s) return;
+    this.store.dispatch(AgentSessionActions.loadReport({ sessionId: s }));
+  }
+
+  protected onCopyReport(): void {
+    const md = this.agentReport()?.markdown;
+    if (!md) return;
+    try {
+      navigator.clipboard.writeText(md);
+      this.toast.success('Đã copy report');
+    } catch {
+      this.toast.error('Không copy được');
+    }
   }
 
   // ─── Header events ─────────────────────────────

@@ -24,7 +24,15 @@ public record FailureContext(
     Map<String, Object> variablesAtFailure,
     Map<String, Object> lastSuccessVariables,
     Map<Long, ContextPullResult> pulledWorkerContexts,
-    Map<Long, Map<String, Object>> jobRecordMetadata) {
+    Map<Long, Map<String, Object>> jobRecordMetadata,
+    List<OpenPerformanceInsight> openPerformanceInsights) {
+
+  public record OpenPerformanceInsight(
+      UUID insightId,
+      String diagnosisType,
+      String suggestedAction,
+      Instant createdAt,
+      Instant lastSeenAt) {}
 
   public FailureContext {
     Objects.requireNonNull(failure, "failure");
@@ -39,6 +47,8 @@ public record FailureContext(
     pulledWorkerContexts =
         pulledWorkerContexts == null ? Map.of() : Map.copyOf(pulledWorkerContexts);
     jobRecordMetadata = jobRecordMetadata == null ? Map.of() : Map.copyOf(jobRecordMetadata);
+    openPerformanceInsights =
+        openPerformanceInsights == null ? List.of() : List.copyOf(openPerformanceInsights);
   }
 
   public record ChangeSignal(

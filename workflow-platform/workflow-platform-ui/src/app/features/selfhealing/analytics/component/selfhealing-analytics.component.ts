@@ -15,6 +15,8 @@ import type {
   AnalyticsGranularity,
   AnalyticsPreset,
 } from '../types/selfhealing-analytics.state';
+import { RoiPanelComponent } from './roi-panel.component';
+import { AuditExportPanelComponent } from './audit-export-panel.component';
 
 @Component({
   selector: 'app-selfhealing-analytics',
@@ -27,6 +29,8 @@ import type {
     LlmUsageChartComponent,
     WrongActionsPanelComponent,
     EvaluationPanelComponent,
+    RoiPanelComponent,
+    AuditExportPanelComponent,
   ],
   templateUrl: './selfhealing-analytics.component.html',
   styleUrl: './selfhealing-analytics.component.scss',
@@ -76,13 +80,18 @@ export class SelfhealingAnalyticsComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.store.dispatch(SelfhealingAnalyticsActions.reset());
   }
+  protected readonly roi = computed(() => this.state()?.roi ?? null);
 
-  protected readonly activeTab = signal<'overview' | 'evaluation'>('overview');
-  protected setTab(tab: 'overview' | 'evaluation'): void {
+  protected readonly activeTab = signal<'overview' | 'evaluation' | 'roi' | 'audit'>('overview');
+  protected setTab(tab: 'overview' | 'evaluation' | 'roi' | 'audit'): void {
     this.activeTab.set(tab);
     if (tab === 'evaluation' && !this.evaluation()) {
       this.store.dispatch(SelfhealingAnalyticsActions.loadEvaluation());
     }
+    if (tab === 'roi' && !this.roi()) {
+      this.store.dispatch(SelfhealingAnalyticsActions.loadRoi());
+    }
+    // audit tab tự load trong component
   }
   protected setPreset(preset: AnalyticsPreset): void {
     this.store.dispatch(SelfhealingAnalyticsActions.setPreset({ preset }));

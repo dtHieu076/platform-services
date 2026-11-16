@@ -6,11 +6,11 @@
   computed,
   inject,
   effect,
-  DestroyRef,
   ChangeDetectionStrategy,
   AfterViewInit,
   ElementRef,
   ViewChild,
+  HostListener,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
@@ -24,7 +24,6 @@ import {
 } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Store } from '@ngrx/store';
-import { debounceTime, distinctUntilChanged, filter, Subject, takeUntil } from 'rxjs';
 
 import { ProcessInstanceListActions, ProcessInstanceListFilter } from '../store/process-instance-list.action';
 import { ProcessInstanceListState } from '../types/process-instance-list.state';
@@ -33,9 +32,20 @@ import { DateRelativePipe } from '../../../../share/pipes/date-relative.pipe';
 import { toUtcIsoOrUndefined } from '../../../../core/utils/datetime.util';
 import { ProcessInstanceStatusStore } from '../../process-instance-status.store';
 import { RealtimeService } from '../../../../core/realtime/realtime.service';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 type StatusFilter = 'running' | 'suspended' | 'completed' | 'terminated' | 'incident';
+type DatePreset = 'today' | '7d' | '30d';
+type KpiIcon = 'stack' | 'play' | 'pause' | 'alert' | 'check' | 'clock';
+type KpiVariant = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
+
+interface KpiCard {
+  readonly key: string;
+  readonly label: string;
+  readonly value: number | null;
+  readonly variant: KpiVariant;
+  readonly icon: KpiIcon;
+  readonly hint: string | null;
+}
 
 @Component({
   selector: 'app-process-instance-list',
@@ -46,6 +56,11 @@ type StatusFilter = 'running' | 'suspended' | 'completed' | 'terminated' | 'inci
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProcessInstanceListComponent implements OnInit, OnDestroy, AfterViewInit {
+  // ==========================================================================
+  // Static / Injected
+  // ==========================================================================
+  protected readonly Math = Math;
+
   private readonly store = inject(Store<{ processInstanceList: ProcessInstanceListState }>);
   private readonly fb = inject(FormBuilder);
   private readonly instanceStatusStore = inject(ProcessInstanceStatusStore);
@@ -53,6 +68,9 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy, AfterVie
 
   @ViewChild('tableWrapper') private tableWrapper?: ElementRef<HTMLElement>;
 
+  // ==========================================================================
+  // Scroll state (for "new items" banner)
+  // ==========================================================================
   private readonly scrollTop = signal(0);
   protected readonly isScrolled = computed(() => this.scrollTop() > 80);
   private readonly listState = this.store.selectSignal((s) => s.processInstanceList);
@@ -67,7 +85,7 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy, AfterVie
   );
 
   // ==========================================================================
-  // View selectors
+  // View selectors — items merge HTTP + patches + inserts
   // ==========================================================================
   private readonly patchRowCache = new WeakMap<
     ProcessInstanceListItemResponse,
@@ -92,6 +110,7 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy, AfterVie
       const mergedStatus = patch.status ?? item.status;
       const mergedIncident = patch.openIncidentCount !== undefined ? patch.openIncidentCount : item.openIncidentCount;
       const mergedEndTime = patch.endTime !== undefined ? (patch.endTime ?? undefined) : item.endTime;
+
       const cached = this.patchRowCache.get(item);
       if (
         cached &&
@@ -152,6 +171,7 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy, AfterVie
 
   /** Signal realtime connection — dùng cho indicator trên UI. */
   protected readonly realtimeConnected = this.realtime.connected;
+
   protected readonly listStatus = computed(() => this.listState()?.list?.status || 'idle');
   protected readonly listError = computed(() => this.listState()?.list?.error);
   protected readonly pagination = computed(() => this.listState()?.list?.pagination || null);
@@ -187,6 +207,216 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy, AfterVie
 
   // Export CSV
   protected readonly exportStatus = computed(() => this.listState()?.exportCsv?.status ?? 'idle');
+
+  // ==========================================================================
+  // KPI cards — derived best-effort từ pagination + filter
+  //
+  // NOTE: Hiện tại backend chưa trả về tổng hợp theo status trong 1 call.
+  // Ta chỉ có `totalItems` của filter hiện tại. Khi user không chọn status cụ thể
+  // (hoặc chọn duy nhất 1 status), ta mới hiển thị con số. Ngược lại hiển thị "—".
+  //
+  // TODO: Khi có backend aggregate:
+  //   GET /api/v1/process-instances/kpi?environmentId=...
+  //   → { running, suspended, incidents, completed, avgRuntimeMs }
+  //   thì thay bằng signal riêng, không phụ thuộc filter.
+  // ==========================================================================
+  protected readonly kpiCards = computed<KpiCard[]>(() => {
+    const p = this.pagination();
+    const total = p?.totalItems ?? null;
+    const statusF = this.statusFilter();
+    const hasInc = this.hasIncidentFilter();
+
+    const single = (s: StatusFilter) => statusF.length === 1 && statusF[0] === s;
+    const onlyIncident = hasInc && statusF.length === 0;
+
+    return [
+      {
+        key: 'total',
+        label: 'Tổng cộng',
+        value: total,
+        variant: 'neutral',
+        icon: 'stack',
+        hint: 'instances trong bộ lọc',
+      },
+      {
+        key: 'running',
+        label: 'Đang chạy',
+        value: single('running') ? total : null,
+        variant: 'success',
+        icon: 'play',
+        hint: null,
+      },
+      {
+        key: 'suspended',
+        label: 'Tạm dừng',
+        value: single('suspended') ? total : null,
+        variant: 'warning',
+        icon: 'pause',
+        hint: null,
+      },
+      {
+        key: 'incident',
+        label: 'Sự cố',
+        value: single('incident') || onlyIncident ? total : null,
+        variant: 'danger',
+        icon: 'alert',
+        hint: null,
+      },
+      {
+        key: 'completed',
+        label: 'Hoàn tất',
+        value: single('completed') ? total : null,
+        variant: 'info',
+        icon: 'check',
+        hint: null,
+      },
+    ];
+  });
+
+  // ==========================================================================
+  // Row selection (multi-select)
+  // ==========================================================================
+  protected readonly selectedIds = signal<Set<string>>(new Set());
+
+  protected readonly selectedCount = computed(() => this.selectedIds().size);
+
+  protected readonly allRowsSelected = computed(() => {
+    const ids = this.items()
+      .map((i) => i.id)
+      .filter((id): id is string => !!id);
+    if (ids.length === 0) return false;
+    const selected = this.selectedIds();
+    return ids.every((id) => selected.has(id));
+  });
+
+  protected isRowSelected(id?: string): boolean {
+    return !!id && this.selectedIds().has(id);
+  }
+
+  protected toggleRowSelection(id?: string): void {
+    if (!id) return;
+    this.selectedIds.update((set) => {
+      const next = new Set(set);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  protected toggleAllRows(): void {
+    const ids = this.items()
+      .map((i) => i.id)
+      .filter((id): id is string => !!id);
+    const selected = this.selectedIds();
+    const allSelected = ids.length > 0 && ids.every((id) => selected.has(id));
+
+    this.selectedIds.set(allSelected ? new Set() : new Set(ids));
+  }
+
+  protected clearSelection(): void {
+    this.selectedIds.set(new Set());
+  }
+
+  // ==========================================================================
+  // Row action menu (3-dot)
+  // ==========================================================================
+  protected readonly openMenuId = signal<string | null>(null);
+  protected readonly menuPosition = signal<{ top: number; right: number } | null>(null);
+
+  protected toggleActionMenu(id: string, event: MouseEvent): void {
+    event.stopPropagation();
+    if (this.openMenuId() === id) {
+      this.openMenuId.set(null);
+      this.menuPosition.set(null);
+      return;
+    }
+
+    const btn = event.currentTarget as HTMLElement;
+    const rect = btn.getBoundingClientRect();
+
+    // Tính toán vị trí fixed dựa trên viewport
+    this.menuPosition.set({
+      top: rect.bottom + 4,
+      right: window.innerWidth - rect.right,
+    });
+    this.openMenuId.set(id);
+  }
+
+  @HostListener('document:click')
+  protected closeActionMenu(): void {
+    if (this.openMenuId()) {
+      this.openMenuId.set(null);
+      this.menuPosition.set(null);
+    }
+  }
+
+  @HostListener('window:scroll')
+  protected onWindowScroll(): void {
+    // Đóng menu khi cuộn trang để tránh menu bị trôi lơ lửng
+    if (this.openMenuId()) {
+      this.openMenuId.set(null);
+      this.menuPosition.set(null);
+    }
+  }
+
+  // ==========================================================================
+  // Copy to clipboard (Business Key, Instance ID)
+  // ==========================================================================
+  protected async copyToClipboard(text: string, event: Event): Promise<void> {
+    event.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Fallback: execCommand (Safari < 13.1 / context không secure)
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+      } finally {
+        document.body.removeChild(ta);
+      }
+    }
+    this.openMenuId.set(null);
+  }
+
+  // ==========================================================================
+  // Date range presets
+  // ==========================================================================
+  protected readonly datePreset = signal<DatePreset | null>(null);
+
+  protected isPresetActive(p: DatePreset): boolean {
+    return this.datePreset() === p;
+  }
+
+  protected applyDatePreset(p: DatePreset): void {
+    const now = new Date();
+    const from = new Date(now);
+
+    if (p === 'today') {
+      from.setHours(0, 0, 0, 0);
+    } else if (p === '7d') {
+      from.setDate(from.getDate() - 7);
+    } else {
+      from.setDate(from.getDate() - 30);
+    }
+
+    this.startedAfterFilter.set(this.toLocalDatetimeLocal(from));
+    this.startedBeforeFilter.set(this.toLocalDatetimeLocal(now));
+    this.datePreset.set(p);
+    this.applyFilter();
+  }
+
+  /** Chuyển Date → `yyyy-MM-ddTHH:mm` mà input[type=datetime-local] yêu cầu. */
+  private toLocalDatetimeLocal(d: Date): string {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
+      d.getHours(),
+    )}:${pad(d.getMinutes())}`;
+  }
 
   // ==========================================================================
   // Local filter form (US-012)
@@ -287,7 +517,7 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy, AfterVie
   }
 
   // ==========================================================================
-  // US-012: Filter & pagination
+  // Filter & pagination
   // ==========================================================================
   private buildFilter(overrides: Partial<ProcessInstanceListFilter> = {}): ProcessInstanceListFilter {
     return {
@@ -309,6 +539,7 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy, AfterVie
   protected applyFilter(): void {
     this.instanceStatusStore.clearInserts();
     this.refreshedForInstanceIds.clear();
+    this.clearSelection();
     this.store.dispatch(ProcessInstanceListActions.applyFilter({ filter: this.buildFilter() }));
   }
 
@@ -320,9 +551,11 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy, AfterVie
     this.startedAfterFilter.set('');
     this.startedBeforeFilter.set('');
     this.hasIncidentFilter.set(false);
+    this.datePreset.set(null);
 
     this.instanceStatusStore.clearInserts();
     this.refreshedForInstanceIds.clear();
+    this.clearSelection();
 
     this.store.dispatch(ProcessInstanceListActions.resetFilter());
   }
@@ -332,10 +565,12 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy, AfterVie
   }
 
   protected onPageChange(page: number): void {
+    this.clearSelection();
     this.store.dispatch(ProcessInstanceListActions.changePage({ page }));
   }
 
   protected onPageSizeChange(pageSize: number): void {
+    this.clearSelection();
     this.store.dispatch(ProcessInstanceListActions.changePageSize({ pageSize }));
   }
 
@@ -360,7 +595,7 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy, AfterVie
   }
 
   // ==========================================================================
-  // US-011: Start Instance modal
+  // Start Instance modal
   // ==========================================================================
   protected openStartModal(): void {
     this.startForm.reset({ processKey: '', businessKey: '', variablesJson: '{}' });
@@ -399,7 +634,7 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy, AfterVie
   }
 
   // ==========================================================================
-  // US-015 Mở rộng: Bulk Terminate modal
+  // Bulk Terminate modal
   // ==========================================================================
   protected openBulkTerminateModal(): void {
     this.bulkTerminateForm.reset({ reason: '', confirm: false, confirmedCount: '' });
@@ -441,7 +676,7 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy, AfterVie
   }
 
   // ==========================================================================
-  // US-015 MR/S2: Bulk Tracking modal
+  // Bulk Tracking modal
   // ==========================================================================
   protected closeTrackingModal(): void {
     this.store.dispatch(ProcessInstanceListActions.closeBulkTrackingModal());
@@ -461,7 +696,7 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy, AfterVie
   }
 
   // ==========================================================================
-  // Helpers
+  // Helpers — status / tracking
   // ==========================================================================
   protected statusVariant(status: string): 'success' | 'warning' | 'danger' | 'info' | 'neutral' {
     switch (status) {
@@ -505,6 +740,9 @@ export class ProcessInstanceListComponent implements OnInit, OnDestroy, AfterVie
     return s === 'completed' || s === 'failed';
   }
 
+  // ==========================================================================
+  // Validators
+  // ==========================================================================
   private jsonValidator(control: AbstractControl): ValidationErrors | null {
     if (!control.value) return null;
     try {

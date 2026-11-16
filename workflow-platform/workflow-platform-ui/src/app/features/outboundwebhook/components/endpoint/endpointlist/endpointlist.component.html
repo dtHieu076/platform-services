@@ -1,0 +1,219 @@
+<div class="endpoint-list-page">
+  <!-- ============================================================ -->
+  <!-- PAGE HERO                                                     -->
+  <!-- ============================================================ -->
+  <header class="page-hero">
+    <div class="page-hero__main">
+      <div class="page-hero__title-row">
+        <h1 class="page-hero__title">Điểm nhận Outbound Webhook</h1>
+      </div>
+      <p class="page-hero__subtitle">
+        Quản lý các địa chỉ bên ngoài nhận dữ liệu. Một điểm nhận có thể được dùng lại trong nhiều quy tắc gửi.
+      </p>
+      <div class="page-hero__meta">
+        <span class="meta-chip">
+          <span>{{ vm().total }} điểm nhận</span>
+        </span>
+      </div>
+    </div>
+    <div class="page-hero__actions">
+      <button type="button" class="btn btn--secondary" [disabled]="vm().loading" (click)="apply()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M4 4v6h6M20 20v-6h-6M4 20l16-16" />
+        </svg>
+        <span>Làm mới</span>
+      </button>
+      <a class="btn btn--primary" routerLink="new">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+        <span>Tạo điểm nhận</span>
+      </a>
+    </div>
+  </header>
+  <!-- ============================================================ -->
+  <!-- TOOLBAR CARD                                                 -->
+  <!-- ============================================================ -->
+  <div class="toolbar-card">
+    <div class="toolbar-grid">
+      <div class="filter filter--wide">
+        <label class="section-label" for="ep-search">Tìm kiếm</label>
+        <div class="search-input">
+          <svg
+            class="search-input__icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input
+            id="ep-search"
+            class="search-input__field"
+            type="text"
+            placeholder="Tìm theo tên hoặc URL điểm nhận..."
+            [ngModel]="search()"
+            (ngModelChange)="search.set($event)"
+            (keyup.enter)="apply()" />
+        </div>
+      </div>
+      <div class="filter">
+        <label class="section-label" for="ep-status">Trạng thái</label>
+        <select
+          id="ep-status"
+          class="filter__select"
+          [ngModel]="status()"
+          (ngModelChange)="status.set($event); apply()">
+          <option [ngValue]="null">Tất cả trạng thái</option>
+          <option value="ACTIVE">Đang hoạt động</option>
+          <option value="PAUSED">Đang tạm dừng</option>
+          <option value="AUTO_PAUSED">Tự động tạm dừng</option>
+        </select>
+      </div>
+    </div>
+    <div class="toolbar-footer">
+      <button type="button" class="btn btn--secondary btn--sm" (click)="reset()">Đặt lại</button>
+      <button type="button" class="btn btn--primary btn--sm" (click)="apply()">Áp dụng</button>
+    </div>
+  </div>
+  @if (vm().error) {
+    <div class="state-card state-card--error">
+      <svg
+        class="state-card__icon"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true">
+        <path d="M12 9v2m0 4h.01M4.93 4.93l14.14 14.14" />
+      </svg>
+      <div class="state-card__body">
+        <strong>Không tải được danh sách điểm nhận</strong>
+        <p>{{ vm().error?.message || 'Vui lòng thử lại.' }}</p>
+      </div>
+      <button type="button" class="btn btn--secondary btn--sm" (click)="apply()">Thử lại</button>
+    </div>
+  }
+  <!-- ============================================================ -->
+  <!-- DATA TABLE                                                   -->
+  <!-- ============================================================ -->
+  <div class="table-card">
+    @if (vm().loading && !vm().endpoints.length) {
+      <div class="state-card state-card--loading">
+        <div class="spinner"></div>
+        <p>Đang tải danh sách điểm nhận...</p>
+      </div>
+    } @else if (!vm().endpoints.length) {
+      <div class="state-card state-card--empty">
+        <div class="empty-illustration" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71" />
+            <path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" />
+          </svg>
+        </div>
+        <h3>Chưa có điểm nhận phù hợp</h3>
+        <p>Tạo điểm nhận đầu tiên hoặc thay đổi bộ lọc để xem dữ liệu.</p>
+        <a class="btn btn--primary" routerLink="new">Tạo điểm nhận</a>
+      </div>
+    } @else {
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Điểm nhận</th>
+              <th>Trạng thái</th>
+              <th>Giới hạn</th>
+              <th>Hoạt động gần nhất</th>
+              <th class="text-right">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (endpoint of vm().endpoints; track endpoint.id) {
+              <tr>
+                <td>
+                  <div class="endpoint-name-cell">
+                    <a class="endpoint-name-link" [routerLink]="[endpoint.id]">
+                      {{ endpoint.name }}
+                    </a>
+                    <span class="endpoint-url" [title]="endpoint.targetUrl">
+                      {{ endpoint.targetUrl }}
+                    </span>
+                  </div>
+                </td>
+                <td>
+                  <app-outboundwebhook-endpointstatus [status]="endpoint.status" />
+                </td>
+                <td>
+                  <span class="rate-limit-cell">
+                    <strong class="rate-limit-value">{{ endpoint.rateLimitPerSecond }}</strong>
+                    <span class="rate-limit-unit">yêu cầu/giây</span>
+                  </span>
+                </td>
+                <td>
+                  <span class="time-cell">
+                    @if (endpoint.lastSuccessAt || endpoint.lastFailureAt) {
+                      {{ endpoint.lastSuccessAt || endpoint.lastFailureAt | date: 'dd/MM/yyyy HH:mm' }}
+                    } @else {
+                      <span class="dim">Chưa có hoạt động</span>
+                    }
+                  </span>
+                </td>
+                <td class="text-right">
+                  <div class="row-actions">
+                    <a class="row-action" [routerLink]="[endpoint.id]">Xem</a>
+                    @if (endpoint.status === 'ACTIVE') {
+                      <button type="button" class="row-action" (click)="pause(endpoint.id)">Tạm dừng</button>
+                    } @else {
+                      <button type="button" class="row-action row-action--success" (click)="activate(endpoint.id)">
+                        Kích hoạt
+                      </button>
+                    }
+                    <button type="button" class="row-action row-action--danger" (click)="delete(endpoint.id)">
+                      Xóa
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <!-- ============================================================ -->
+      <!-- PAGINATION                                                   -->
+      <!-- ============================================================ -->
+      <footer class="pagination">
+        <div class="pagination__info">
+          Trang
+          <strong>{{ vm().query.page + 1 }}</strong>
+          / {{ totalPages() }} · Tổng
+          <strong>{{ vm().total }}</strong>
+          điểm nhận
+        </div>
+        <div class="pagination__actions">
+          <button
+            type="button"
+            class="btn btn--secondary btn--sm"
+            [disabled]="vm().query.page === 0"
+            (click)="page(-1)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+            <span>Trước</span>
+          </button>
+          <button
+            type="button"
+            class="btn btn--secondary btn--sm"
+            [disabled]="vm().query.page + 1 >= totalPages()"
+            (click)="page(1)">
+            <span>Sau</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M9 18l6-6-6-6" />
+            </svg>
+          </button>
+        </div>
+      </footer>
+    }
+  </div>
+</div>

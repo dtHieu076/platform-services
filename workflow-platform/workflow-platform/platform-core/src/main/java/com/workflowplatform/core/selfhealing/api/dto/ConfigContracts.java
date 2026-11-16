@@ -135,4 +135,28 @@ public final class ConfigContracts {
       llmProviders = llmProviders == null ? List.of() : List.copyOf(llmProviders);
     }
   }
+
+  public record AutonomyLevelInfo(
+      int level, String label, String description, long sessionsAtLevel, double successRate) {}
+
+  public record AutonomyProgressionResponse(
+      AutonomyLevelInfo current,
+      AutonomyLevelInfo next,
+      boolean canUpgrade,
+      String upgradeCriteria,
+      long sessionsAtCurrentLevel,
+      double currentSuccessRate) {}
+
+  public record AuditExportRow(
+      UUID sessionId,
+      UUID failureId,
+      String actionType,
+      String policyDecision,
+      UUID approvedBy,
+      Instant approvedAt,
+      String resultStatus,
+      String outcome,
+      Instant occurredAt) {}
+
+  public record UpdateAutonomyLevelRequest(int level) {}
 }

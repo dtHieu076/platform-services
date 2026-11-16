@@ -7,9 +7,12 @@ import java.util.UUID;
 
 public interface OrganizationCommandService {
 
-    OrganizationResponse create(UUID actorUserId, CreateOrganizationRequest request);
+  OrganizationResponse create(UUID actorUserId, CreateOrganizationRequest request);
 
-    OrganizationResponse update(UUID actorUserId, UUID organizationId, UpdateOrganizationRequest request);
+  OrganizationResponse update(
+      UUID actorUserId, UUID organizationId, UpdateOrganizationRequest request);
 
-    void delete(UUID actorUserId, UUID organizationId);
+  void delete(UUID actorUserId, UUID organizationId);
+
+  void setDefault(UUID actorUserId, UUID organizationId);
 }

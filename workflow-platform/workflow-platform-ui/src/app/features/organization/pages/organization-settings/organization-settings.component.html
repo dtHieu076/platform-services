@@ -4,17 +4,14 @@
       @if (detail(); as d) {
         <div class="page-header__title-row">
           <h1 class="page-header__title">{{ d.organization.name }}</h1>
-
           <div class="page-header__meta">
             <span class="badge badge--plan">{{ d.organization.plan | titlecase }}</span>
             <span class="badge badge--slug">/{{ d.organization.slug }}</span>
           </div>
         </div>
-
         <p class="page-header__subtitle">Quản lý thành viên, lời mời và thông tin workspace của bạn.</p>
       }
     </header>
-
     @if (loading()) {
       <div class="state-card">
         <div class="spinner" aria-hidden="true"></div>
@@ -25,12 +22,53 @@
         <p>{{ loadError() }}</p>
       </div>
     } @else if (detail(); as d) {
-      @if (actionMessage()) {
-        <div class="banner banner--info" role="status">
-          {{ actionMessage() }}
-        </div>
-      }
-
+      <!-- General Settings -->
+      <section class="panel">
+        <header class="panel__header">
+          <div>
+            <h2>Thông tin chung</h2>
+            <p>Cập nhật tên, slug hoặc đặt làm workspace mặc định khi đăng nhập.</p>
+          </div>
+          <button class="btn btn--ghost" type="button" [disabled]="actionBusy() === 'default'" (click)="setAsDefault()">
+            Đặt làm mặc định
+          </button>
+        </header>
+        <form class="general-form" [formGroup]="generalForm" (ngSubmit)="submitGeneral()" novalidate>
+          <div class="general-form__grid">
+            <div class="form-field">
+              <label class="form-field__label" for="org-name">Tên workspace</label>
+              <input
+                id="org-name"
+                class="form-field__input"
+                type="text"
+                formControlName="name"
+                [readonly]="!isOwner() || generalSubmitting()" />
+              @if (generalForm.controls.name.invalid && generalForm.controls.name.touched) {
+                <p class="form-field__error">Tên workspace cần từ 2 đến 255 ký tự.</p>
+              }
+            </div>
+            <div class="form-field">
+              <label class="form-field__label" for="org-slug">Slug</label>
+              <input
+                id="org-slug"
+                class="form-field__input form-field__input--mono"
+                type="text"
+                formControlName="slug"
+                [readonly]="!isOwner() || generalSubmitting()" />
+              @if (generalForm.controls.slug.invalid && generalForm.controls.slug.touched) {
+                <p class="form-field__error">Slug chỉ gồm chữ thường, số và dấu gạch ngang (-).</p>
+              }
+            </div>
+          </div>
+          @if (isOwner()) {
+            <div class="general-form__actions">
+              <button class="btn btn--primary" type="submit" [disabled]="generalSubmitting() || generalForm.pristine">
+                {{ generalSubmitting() ? 'Đang lưu...' : 'Lưu thay đổi' }}
+              </button>
+            </div>
+          }
+        </form>
+      </section>
       <!-- Members -->
       <section class="panel">
         <header class="panel__header">
@@ -38,162 +76,211 @@
             <h2>Thành viên</h2>
             <p>Những người đang có quyền truy cập workspace.</p>
           </div>
-          <span class="badge">{{ d.members.length }} người</span>
-        </header>
-
-        <div class="members-list">
-          @for (member of d.members; track member.userId) {
-            <div class="member-row">
-              <div class="member-row__avatar">
-                {{ (member.displayName || member.email || '?')[0].toUpperCase() }}
-              </div>
-              <div class="member-row__info">
-                <span class="member-row__name">{{ member.displayName || member.email }}</span>
-                <span class="member-row__email">{{ member.email }}</span>
-              </div>
-              <select
-                class="role-select"
-                [value]="member.role"
-                [disabled]="actionBusy() === member.userId"
-                (change)="changeRole(member, $any($event.target).value)">
-                <option value="owner">Owner</option>
-                <option value="member">Member</option>
-              </select>
-              <button
-                class="icon-btn icon-btn--danger"
-                type="button"
-                [disabled]="actionBusy() === member.userId"
-                (click)="removeMember(member)"
-                aria-label="Xoá thành viên">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                  <path d="M3 6h18"></path>
-                  <path d="M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2"></path>
-                  <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"></path>
-                </svg>
-              </button>
-            </div>
-          }
-        </div>
-      </section>
-
-      <!-- Invite -->
-      <section class="panel">
-        <header class="panel__header">
-          <div>
-            <h2>Mời thành viên</h2>
-            <p>Gửi lời mời qua email để thêm người vào workspace.</p>
+          <div class="panel__tools">
+            <input
+              type="search"
+              class="search-input"
+              placeholder="Tìm tên hoặc email..."
+              [value]="memberSearch()"
+              (input)="memberSearch.set($any($event.target).value)" />
+            <span class="badge">{{ d.members.length }} người</span>
           </div>
         </header>
-
-        <form class="invite-form" [formGroup]="inviteForm" (ngSubmit)="submitInvite()" novalidate>
-          <div class="invite-form__row">
-            <div class="form-field form-field--grow">
-              <label class="form-field__label" for="invite-email">Email</label>
-              <input
-                id="invite-email"
-                class="form-field__input"
-                type="email"
-                formControlName="email"
-                placeholder="colleague@company.com"
-                [readonly]="inviteSubmitting()" />
-              <div class="form-field__error-container">
-                @if (inviteForm.controls.email.invalid && inviteForm.controls.email.touched) {
-                  <p class="form-field__error">Email không hợp lệ.</p>
-                }
-              </div>
-            </div>
-            <div class="form-field form-field--compact">
-              <label class="form-field__label" for="invite-role">Vai trò</label>
-              <select id="invite-role" class="form-field__input" formControlName="role">
-                <option value="member">Member</option>
-                <option value="owner">Owner</option>
-              </select>
-              <div class="form-field__error-container"></div>
-            </div>
-                <!-- Nút Submit -->
-    <div class="form-field form-field--action">
-      <!-- THÊM DÒNG NÀY: Label tàng hình để tạo khoảng trống -->
-      <label class="form-field__label" aria-hidden="true">&nbsp;</label>
-      
-      <button class="btn btn--primary" type="submit" [disabled]="inviteSubmitting()">
-        {{ inviteSubmitting() ? 'Đang gửi...' : 'Gửi lời mời' }}
-      </button>
-    </div>
-          </div>
-        </form>
-      </section>
-
-      <!-- Pending invitations -->
-      <section class="panel">
-        <header class="panel__header">
-          <div>
-            <h2>Lời mời đang chờ</h2>
-            <p>Những người chưa chấp nhận lời mời tham gia workspace.</p>
-          </div>
-          <span class="badge">{{ invitations().length }}</span>
-        </header>
-
-        @if (invitations().length === 0) {
-          <p class="empty-hint">Chưa có lời mời nào đang chờ.</p>
+        @if (filteredMembers().length === 0) {
+          <p class="empty-hint">Không tìm thấy thành viên phù hợp.</p>
         } @else {
-          <div class="invitations-list">
-            @for (inv of invitations(); track inv.id) {
-              <div class="invitation-row">
-                <div class="invitation-row__info">
-                  <span class="invitation-row__email">{{ inv.email }}</span>
-                  <span class="invitation-row__meta">
-                    Vai trò: {{ inv.role | titlecase }} · Hết hạn: {{ inv.expiresAt | date: 'short' }}
-                  </span>
+          <div class="members-list">
+            @for (member of filteredMembers(); track member.userId) {
+              <div class="member-row">
+                <div class="member-row__avatar">
+                  {{ (member.displayName || member.email || '?')[0].toUpperCase() }}
                 </div>
-                <button class="btn btn--ghost" type="button" [disabled]="actionBusy() === inv.id" (click)="resend(inv)">
-                  Gửi lại
-                </button>
-                <button
-                  class="btn btn--ghost btn--danger"
-                  type="button"
-                  [disabled]="actionBusy() === inv.id"
-                  (click)="revoke(inv)">
-                  Thu hồi
-                </button>
+                <div class="member-row__info">
+                  <span class="member-row__name">
+                    {{ member.displayName || member.email }}
+                    @if (isSelf(member.userId)) {
+                      <span class="badge badge--self">Bạn</span>
+                    }
+                  </span>
+                  <span class="member-row__email">{{ member.email }}</span>
+                </div>
+                @if (isOwner()) {
+                  <select
+                    class="role-select"
+                    [value]="member.role"
+                    [disabled]="actionBusy() === member.userId || isSelf(member.userId)"
+                    (change)="changeRole(member, $any($event.target).value)">
+                    <option value="owner">Owner</option>
+                    <option value="member">Member</option>
+                  </select>
+                  @if (!isSelf(member.userId)) {
+                    <button
+                      class="btn btn--ghost btn--sm"
+                      type="button"
+                      [disabled]="actionBusy() === member.userId"
+                      (click)="transferOwnership(member)"
+                      title="Chuyển quyền sở hữu workspace cho thành viên này">
+                      Chuyển Owner
+                    </button>
+                    <button
+                      class="icon-btn icon-btn--danger"
+                      type="button"
+                      [disabled]="actionBusy() === member.userId"
+                      (click)="removeMember(member)"
+                      aria-label="Xoá thành viên">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <path d="M3 6h18"></path>
+                        <path d="M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2"></path>
+                        <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"></path>
+                      </svg>
+                    </button>
+                  }
+                } @else {
+                  <span class="badge badge--role">{{ member.role | titlecase }}</span>
+                }
               </div>
             }
           </div>
         }
       </section>
-
-      <!-- Danger zone -->
-      <section class="panel panel--danger">
+      @if (isOwner()) {
+        <!-- Invite -->
+        <section class="panel">
+          <header class="panel__header">
+            <div>
+              <h2>Mời thành viên</h2>
+              <p>Gửi lời mời qua email để thêm người vào workspace.</p>
+            </div>
+          </header>
+          <form class="invite-form" [formGroup]="inviteForm" (ngSubmit)="submitInvite()" novalidate>
+            <div class="invite-form__row">
+              <div class="form-field form-field--grow">
+                <label class="form-field__label" for="invite-email">Email</label>
+                <input
+                  id="invite-email"
+                  class="form-field__input"
+                  type="email"
+                  formControlName="email"
+                  placeholder="colleague@company.com"
+                  [readonly]="inviteSubmitting()" />
+                <div class="form-field__error-container">
+                  @if (inviteForm.controls.email.invalid && inviteForm.controls.email.touched) {
+                    <p class="form-field__error">Email không hợp lệ.</p>
+                  }
+                </div>
+              </div>
+              <div class="form-field form-field--compact">
+                <label class="form-field__label" for="invite-role">Vai trò</label>
+                <select id="invite-role" class="form-field__input" formControlName="role">
+                  <option value="member">Member</option>
+                  <option value="owner">Owner</option>
+                </select>
+                <div class="form-field__error-container"></div>
+              </div>
+              <div class="form-field form-field--action">
+                <label class="form-field__label" aria-hidden="true">&nbsp;</label>
+                <button class="btn btn--primary" type="submit" [disabled]="inviteSubmitting()">
+                  {{ inviteSubmitting() ? 'Đang gửi...' : 'Gửi lời mời' }}
+                </button>
+              </div>
+            </div>
+          </form>
+        </section>
+        <!-- Pending invitations -->
+        <section class="panel">
+          <header class="panel__header">
+            <div>
+              <h2>Lời mời đang chờ</h2>
+              <p>Những người chưa chấp nhận lời mời tham gia workspace.</p>
+            </div>
+            <span class="badge">{{ invitations().length }}</span>
+          </header>
+          @if (invitations().length === 0) {
+            <p class="empty-hint">Chưa có lời mời nào đang chờ.</p>
+          } @else {
+            <div class="invitations-list">
+              @for (inv of invitations(); track inv.id) {
+                <div class="invitation-row">
+                  <div class="invitation-row__info">
+                    <span class="invitation-row__email">
+                      {{ inv.email }}
+                      @if (inv.expired) {
+                        <span class="badge badge--expired">Đã hết hạn</span>
+                      }
+                    </span>
+                    <span class="invitation-row__meta">
+                      Vai trò: {{ inv.role | titlecase }} · Hết hạn: {{ inv.expiresAt | date: 'short' }}
+                    </span>
+                  </div>
+                  <button
+                    class="btn btn--ghost"
+                    type="button"
+                    [disabled]="actionBusy() === inv.id"
+                    (click)="resend(inv)">
+                    Gửi lại
+                  </button>
+                  <button
+                    class="btn btn--ghost btn--danger"
+                    type="button"
+                    [disabled]="actionBusy() === inv.id"
+                    (click)="revoke(inv)">
+                    Thu hồi
+                  </button>
+                </div>
+              }
+            </div>
+          }
+        </section>
+      }
+      <!-- Leave workspace -->
+      <section class="panel">
         <header class="panel__header">
           <div>
-            <h2>Xoá workspace</h2>
-            <p>Hành động không thể hoàn tác. Tất cả dữ liệu sẽ bị xoá vĩnh viễn.</p>
+            <h2>Rời workspace</h2>
+            <p>Ngắt kết nối tài khoản của bạn khỏi workspace này.</p>
           </div>
-        </header>
-
-        @if (deleteError()) {
-          <div class="banner banner--error">{{ deleteError() }}</div>
-        }
-
-        <form class="delete-form" [formGroup]="deleteForm" (ngSubmit)="submitDelete()" novalidate>
-          <div class="form-field">
-            <label class="form-field__label" for="delete-confirm">
-              Nhập
-              <code>{{ d.organization.slug }}</code>
-              để xác nhận
-            </label>
-            <input
-              id="delete-confirm"
-              class="form-field__input"
-              type="text"
-              formControlName="slugConfirm"
-              autocomplete="off"
-              [readonly]="deleteSubmitting()" />
-          </div>
-          <button class="btn btn--danger" type="submit" [disabled]="deleteSubmitting()">
-            {{ deleteSubmitting() ? 'Đang xoá...' : 'Xoá workspace vĩnh viễn' }}
+          <button
+            class="btn btn--ghost btn--danger"
+            type="button"
+            [disabled]="actionBusy() === 'leave'"
+            (click)="leaveWorkspace()">
+            Rời workspace
           </button>
-        </form>
+        </header>
       </section>
+      @if (isOwner()) {
+        <!-- Danger zone -->
+        <section class="panel panel--danger">
+          <header class="panel__header">
+            <div>
+              <h2>Xoá workspace</h2>
+              <p>Hành động không thể hoàn tác. Tất cả dữ liệu sẽ bị xoá vĩnh viễn.</p>
+            </div>
+          </header>
+          @if (deleteError()) {
+            <div class="banner banner--error">{{ deleteError() }}</div>
+          }
+          <form class="delete-form" [formGroup]="deleteForm" (ngSubmit)="submitDelete()" novalidate>
+            <div class="form-field">
+              <label class="form-field__label" for="delete-confirm">
+                Nhập
+                <code>{{ d.organization.slug }}</code>
+                để xác nhận
+              </label>
+              <input
+                id="delete-confirm"
+                class="form-field__input"
+                type="text"
+                formControlName="slugConfirm"
+                autocomplete="off"
+                [readonly]="deleteSubmitting()" />
+            </div>
+            <button class="btn btn--danger" type="submit" [disabled]="deleteSubmitting()">
+              {{ deleteSubmitting() ? 'Đang xoá...' : 'Xoá workspace vĩnh viễn' }}
+            </button>
+          </form>
+        </section>
+      }
     }
   </div>
 </main>

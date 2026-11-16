@@ -35,6 +35,7 @@ export interface InvitationResponse {
   invitedBy: string;
   expiresAt: string;
   createdAt: string;
+  expired: boolean;
 }
 
 export interface OrganizationDetailResponse {
@@ -60,4 +61,8 @@ export interface InviteMemberRequest {
 
 export interface UpdateMemberRoleRequest {
   role: 'owner' | 'member';
+}
+
+export interface TransferOwnershipRequest {
+  newOwnerUserId: string;
 }

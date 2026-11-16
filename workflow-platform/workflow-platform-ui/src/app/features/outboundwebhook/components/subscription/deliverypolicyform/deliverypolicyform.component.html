@@ -1,0 +1,71 @@
+<section class="policy">
+  <div class="policy-grid">
+    <label class="form-field">
+      <span class="form-field__label">Số lần thử tối đa</span>
+      <input
+        class="form-field__input"
+        type="number"
+        min="1"
+        max="100"
+        [ngModel]="value().maxAttempts"
+        (ngModelChange)="patch({ maxAttempts: $event })" />
+    </label>
+    <label class="form-field">
+      <span class="form-field__label">Dừng thử sau</span>
+      <select
+        class="form-field__select"
+        [ngModel]="value().maxEventAgeSeconds"
+        (ngModelChange)="patch({ maxEventAgeSeconds: $event })">
+        <option [ngValue]="3600">1 giờ</option>
+        <option [ngValue]="21600">6 giờ</option>
+        <option [ngValue]="86400">24 giờ</option>
+        <option [ngValue]="259200">3 ngày</option>
+      </select>
+    </label>
+    <label class="form-field">
+      <span class="form-field__label">Thử lại lần đầu sau</span>
+      <input
+        class="form-field__input"
+        type="number"
+        min="1"
+        [ngModel]="value().initialDelaySeconds"
+        (ngModelChange)="patch({ initialDelaySeconds: $event })" />
+    </label>
+    <label class="form-field">
+      <span class="form-field__label">Thời gian chờ tối đa</span>
+      <input
+        class="form-field__input"
+        type="number"
+        min="1"
+        [ngModel]="value().maxDelaySeconds"
+        (ngModelChange)="patch({ maxDelaySeconds: $event })" />
+    </label>
+    <label class="form-field">
+      <span class="form-field__label">Hệ số tăng thời gian</span>
+      <input
+        class="form-field__input"
+        type="number"
+        min="1"
+        step="0.1"
+        [ngModel]="value().backoffMultiplier"
+        (ngModelChange)="patch({ backoffMultiplier: $event })" />
+    </label>
+  </div>
+  <div class="retry-codes">
+    <span class="section-label">Mã phản hồi được phép thử lại</span>
+    <div>
+      @for (code of codes; track code) {
+        <button type="button" [class.active]="value().retryableStatusCodes.includes(code)" (click)="toggle(code)">
+          {{ code }}
+        </button>
+      }
+    </div>
+  </div>
+  <div class="policy-summary">
+    Hệ thống thử tối đa
+    <strong>{{ value().maxAttempts }} lần</strong>
+    trong
+    <strong>{{ formatDuration(value().maxEventAgeSeconds) }}</strong>
+    , bắt đầu sau {{ formatDuration(value().initialDelaySeconds) }}.
+  </div>
+</section>

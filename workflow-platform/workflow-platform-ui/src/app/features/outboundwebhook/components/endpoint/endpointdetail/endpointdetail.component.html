@@ -1,0 +1,261 @@
+<main class="page-container detail-page">
+  <a class="back-link" routerLink="../">Quay lại điểm nhận</a>
+  @if (vm().loading && !vm().endpoint) {
+    <section class="state-card state-card--loading">
+      <span class="spinner"></span>
+      <p>Đang tải điểm nhận...</p>
+    </section>
+  } @else if (vm().endpoint; as endpoint) {
+    <section class="detail-hero">
+      <div class="detail-hero__main">
+        <div class="detail-hero__top">
+          <p class="page-hero__eyebrow">ĐIỂM NHẬN</p>
+          <app-outboundwebhook-endpointstatus [status]="endpoint.status" />
+        </div>
+        <h1>{{ endpoint.name }}</h1>
+        <p class="detail-url">{{ endpoint.targetUrl }}</p>
+        <p class="detail-description">{{ endpoint.description || 'Chưa có mô tả cho điểm nhận này.' }}</p>
+      </div>
+      <div class="detail-hero__actions">
+        <button class="btn btn-secondary" type="button" [disabled]="testing()" (click)="test()">
+          {{ testing() ? 'Đang thử...' : 'Thử kết nối' }}
+        </button>
+        <a class="btn btn-secondary" routerLink="edit">Chỉnh sửa</a>
+        @if (endpoint.status === 'ACTIVE') {
+          <button class="btn btn-primary" type="button" (click)="pause()">Tạm dừng</button>
+        } @else {
+          <button class="btn btn-primary" type="button" (click)="activate()">Kích hoạt lại</button>
+        }
+      </div>
+    </section>
+    @if (endpoint.status === 'AUTO_PAUSED') {
+      <section class="alert alert--warning">
+        <div class="alert__body">
+          <p class="alert__title">Điểm nhận đã được hệ thống tạm dừng</p>
+          <p class="alert__message">
+            {{ endpoint.lastFailureReason || 'Có quá nhiều lỗi liên tiếp. Hãy thử kết nối trước khi kích hoạt lại.' }}
+          </p>
+        </div>
+      </section>
+    }
+    @if (testResult(); as result) {
+      <section class="alert" [class.alert--success]="result.reachable" [class.alert--error]="!result.reachable">
+        <div class="alert__body">
+          <p class="alert__title">{{ result.reachable ? 'Kết nối thành công' : 'Không thể kết nối' }}</p>
+          <p class="alert__message">
+            {{ result.reachable ? 'Hệ thống nhận phản hồi sau ' + result.latencyMs + ' ms.' : result.error }}
+          </p>
+        </div>
+      </section>
+    }
+    <nav class="tabs-nav" aria-label="Chi tiết điểm nhận">
+      <button class="tab-btn" [class.tab-btn--active]="tab() === 'overview'" (click)="setTab('overview')">
+        Tổng quan
+      </button>
+      <button class="tab-btn" [class.tab-btn--active]="tab() === 'subscriptions'" (click)="setTab('subscriptions')">
+        Quy tắc sử dụng
+        <span class="tab-badge">{{ vm().subscriptions.length }}</span>
+      </button>
+      <button class="tab-btn" [class.tab-btn--active]="tab() === 'deliveries'" (click)="setTab('deliveries')">
+        Lịch sử gửi
+      </button>
+      <button class="tab-btn" [class.tab-btn--active]="tab() === 'failures'" (click)="setTab('failures')">
+        Sự cố
+        <span class="tab-badge">{{ vm().metrics?.deadLetters ?? 0 }}</span>
+      </button>
+      <button class="tab-btn" [class.tab-btn--active]="tab() === 'security'" (click)="setTab('security')">
+        Bảo mật
+      </button>
+    </nav>
+    @if (tab() === 'overview') {
+      <section class="detail-grid">
+        <article class="panel-card detail-panel">
+          <h2>Thông tin kết nối</h2>
+          <dl class="detail-list">
+            <div>
+              <dt>Địa chỉ nhận</dt>
+              <dd class="mono">{{ endpoint.targetUrl }}</dd>
+            </div>
+            <div>
+              <dt>Nhóm quản lý</dt>
+              <dd>{{ endpoint.ownerTeamId }}</dd>
+            </div>
+            <div>
+              <dt>Giới hạn gửi</dt>
+              <dd>{{ endpoint.rateLimitPerSecond }} yêu cầu/giây</dd>
+            </div>
+            <div>
+              <dt>Thời gian chờ</dt>
+              <dd>{{ endpoint.timeoutMs / 1000 }} giây</dd>
+            </div>
+            <div>
+              <dt>Ngày tạo</dt>
+              <dd>{{ endpoint.createdAt | date: 'dd/MM/yyyy HH:mm' }}</dd>
+            </div>
+            <div>
+              <dt>Cập nhật gần nhất</dt>
+              <dd>{{ endpoint.updatedAt | date: 'dd/MM/yyyy HH:mm' }}</dd>
+            </div>
+          </dl>
+        </article>
+        <article class="panel-card detail-panel">
+          <h2>Tình trạng 24 giờ</h2>
+          <div class="stat-list">
+            <div>
+              <span>Tỷ lệ thành công</span>
+              <strong class="text-success">{{ successRate() }}</strong>
+            </div>
+            <div>
+              <span>Số lần thử</span>
+              <strong>{{ vm().metrics?.attempts24h ?? 0 | number }}</strong>
+            </div>
+            <div>
+              <span>Độ trễ phản hồi</span>
+              <strong>{{ latency() }}</strong>
+            </div>
+            <div>
+              <span>Sự cố chưa xử lý</span>
+              <strong [class.text-danger]="(vm().metrics?.deadLetters ?? 0) > 0">
+                {{ vm().metrics?.deadLetters ?? 0 }}
+              </strong>
+            </div>
+          </div>
+        </article>
+      </section>
+    }
+    @if (tab() === 'subscriptions') {
+      <section class="panel-card content-panel">
+        <header>
+          <div>
+            <h2>Quy tắc đang sử dụng điểm nhận</h2>
+            <p>Mỗi quy tắc có thể chọn dữ liệu và cách gửi độc lập.</p>
+          </div>
+          <a
+            class="btn btn-primary btn-sm"
+            [routerLink]="['../../subscriptions/new']"
+            [queryParams]="{ endpointId: endpoint.id }">
+            Tạo quy tắc
+          </a>
+        </header>
+        @if (vm().subscriptions.length) {
+          <div class="simple-list">
+            @for (item of vm().subscriptions; track item.id) {
+              <a [routerLink]="['../../subscriptions', item.id]">
+                <div>
+                  <strong>{{ item.name }}</strong>
+                  <span>
+                    {{ item.eventTypes.length }} loại sự kiện ·
+                    {{ item.trigger.mode === 'IMMEDIATE' ? 'Gửi ngay' : 'Theo số lượng' }}
+                  </span>
+                </div>
+                <app-outboundwebhook-endpointstatus type="subscription" [status]="item.status" />
+              </a>
+            }
+          </div>
+        } @else {
+          <div class="state-card state-card--empty compact">
+            <h3>Chưa có quy tắc sử dụng</h3>
+            <p>Tạo quy tắc gửi để bắt đầu chuyển dữ liệu đến điểm nhận này.</p>
+          </div>
+        }
+      </section>
+    }
+    @if (tab() === 'deliveries') {
+      <section class="panel-card content-panel">
+        <header>
+          <div>
+            <h2>Lịch sử gửi gần đây</h2>
+            <p>Các lần kết nối mới nhất đến hệ thống nhận.</p>
+          </div>
+          <a class="link-action" routerLink="../../deliveries">Xem tất cả</a>
+        </header>
+        <div class="simple-list">
+          @for (item of attempts(); track item.id) {
+            <div class="delivery-row">
+              <div>
+                <strong>{{ item.httpStatus ? 'HTTP ' + item.httpStatus : 'Không có phản hồi' }}</strong>
+                <span>{{ item.occurredAt | date: 'dd/MM/yyyy HH:mm:ss' }} · Lần thử {{ item.attemptNumber }}</span>
+              </div>
+              <span
+                [class.text-success]="item.httpStatus && item.httpStatus >= 200 && item.httpStatus < 300"
+                [class.text-danger]="!item.httpStatus || item.httpStatus >= 400">
+                {{ item.latencyMs }} ms
+              </span>
+            </div>
+          } @empty {
+            <div class="empty-mini">Chưa có lần gửi nào.</div>
+          }
+        </div>
+      </section>
+    }
+    @if (tab() === 'failures') {
+      <section class="panel-card content-panel">
+        <header>
+          <div>
+            <h2>Sự cố cần xử lý</h2>
+            <p>Dữ liệu đã hết số lần thử hoặc không thể gửi.</p>
+          </div>
+          <a class="link-action" routerLink="../../failures">Xem tất cả</a>
+        </header>
+        <div class="simple-list">
+          @for (item of deadLetters(); track item.id) {
+            <div class="delivery-row">
+              <div>
+                <strong>{{ item.eventType }}</strong>
+                <span>{{ item.lastFailureReason || 'Không xác định nguyên nhân' }}</span>
+              </div>
+              <span class="text-danger">{{ item.attemptCount }} lần thử</span>
+            </div>
+          } @empty {
+            <div class="quiet-state">
+              <span class="quiet-state__mark"></span>
+              <div>
+                <strong>Không có sự cố</strong>
+                <p>Mọi dữ liệu hiện đều được xử lý bình thường.</p>
+              </div>
+            </div>
+          }
+        </div>
+      </section>
+    }
+    @if (tab() === 'security') {
+      <section class="detail-grid">
+        <article class="panel-card detail-panel">
+          <h2>Khóa xác thực</h2>
+          <p class="panel-copy">
+            Khóa được dùng để ký từng yêu cầu, giúp hệ thống nhận xác minh dữ liệu đến từ Workflow Platform.
+          </p>
+          <dl class="detail-list">
+            <div>
+              <dt>Tiền tố hiện tại</dt>
+              <dd class="mono">{{ endpoint.secretPrefix }}</dd>
+            </div>
+            <div>
+              <dt>Trạng thái</dt>
+              <dd>Đang sử dụng</dd>
+            </div>
+          </dl>
+          <button class="btn btn-secondary" type="button" [disabled]="rotating()" (click)="rotate()">
+            {{ rotating() ? 'Đang đổi khóa...' : 'Đổi khóa xác thực' }}
+          </button>
+        </article>
+        <article class="panel-card detail-panel safety-panel">
+          <h2>Khuyến nghị bảo mật</h2>
+          <ul>
+            <li>Lưu secret trong secret manager, không commit vào mã nguồn.</li>
+            <li>Xác minh chữ ký trước khi xử lý payload.</li>
+            <li>Giới hạn quyền truy cập vào endpoint nhận.</li>
+            <li>Đổi khóa định kỳ hoặc ngay khi nghi ngờ bị lộ.</li>
+          </ul>
+        </article>
+      </section>
+    }
+  }
+  @if (secret()) {
+    <app-outboundwebhook-secretdialog
+      [secret]="secret()!"
+      title="Khóa xác thực mới"
+      (close)="closeSecret()"
+      (confirmed)="closeSecret()" />
+  }
+</main>

@@ -13,6 +13,10 @@ export interface FailureInboxState {
   readonly summaryStatus: OperationStatus;
   readonly summary: FailureSummary | null;
   readonly summaryError: ApplicationError | null;
+
+  readonly roiSummaryStatus: OperationStatus;
+  readonly roiSummary: import('../../models').RoiOverview | null;
+  readonly roiSummaryError: ApplicationError | null;
 }
 
 export const initialFailureListFilter: FailureListFilter = {
@@ -32,4 +36,8 @@ export const initialFailureInboxState: FailureInboxState = {
   summaryStatus: 'idle',
   summary: null,
   summaryError: null,
+
+  roiSummaryStatus: 'idle',
+  roiSummary: null,
+  roiSummaryError: null,
 };

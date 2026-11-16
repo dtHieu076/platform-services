@@ -50,6 +50,10 @@ export interface SelfhealingAnalyticsState {
   readonly evaluationStatus: OperationStatus;
   readonly evaluation: EvaluationReport | null;
   readonly evaluationError: ApplicationError | null;
+
+  readonly roiStatus: OperationStatus;
+  readonly roi: import('../../models').RoiOverview | null;
+  readonly roiError: ApplicationError | null;
 }
 
 function makeDefaultRange(): AnalyticsRange {
@@ -90,4 +94,8 @@ export const initialSelfhealingAnalyticsState: SelfhealingAnalyticsState = {
   evaluationStatus: 'idle',
   evaluation: null,
   evaluationError: null,
+
+  roiStatus: 'idle',
+  roi: null,
+  roiError: null,
 };

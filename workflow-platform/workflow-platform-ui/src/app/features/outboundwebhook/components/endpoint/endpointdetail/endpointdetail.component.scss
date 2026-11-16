@@ -1,0 +1,224 @@
+.detail-page {
+  height: 100%;
+  overflow: auto;
+}
+.detail-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 30px;
+  padding: 30px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+}
+.detail-hero__main {
+  min-width: 0;
+}
+.detail-hero__top {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.detail-hero h1 {
+  margin: 8px 0 0;
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.detail-url {
+  margin: 8px 0 0;
+  overflow: hidden;
+  color: var(--accent-ink);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.detail-description {
+  max-width: 720px;
+  margin: 12px 0 0;
+  color: var(--muted);
+}
+.detail-hero__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+.detail-panel,
+.content-panel {
+  padding: 26px;
+}
+.detail-panel h2,
+.content-panel h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 500;
+  color: var(--ink);
+}
+.content-panel > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 20px;
+}
+.content-panel header p,
+.panel-copy {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.detail-list {
+  margin: 22px 0 0;
+}
+.detail-list div {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 20px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.detail-list div:last-child {
+  border-bottom: 0;
+}
+.detail-list dt {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.detail-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.stat-list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin-top: 22px;
+}
+.stat-list div {
+  display: flex;
+  min-height: 98px;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+.stat-list span {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.stat-list strong {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 500;
+}
+.simple-list {
+  display: flex;
+  flex-direction: column;
+}
+.simple-list > a,
+.delivery-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--line-soft);
+  text-decoration: none;
+}
+.simple-list > a:last-child,
+.delivery-row:last-child {
+  border-bottom: 0;
+}
+.simple-list div > div,
+.simple-list a > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+.simple-list strong {
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.simple-list span {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.quiet-state {
+  display: flex;
+  gap: 13px;
+  padding: 18px;
+  border: 1px solid var(--success-border);
+  border-radius: var(--radius-md);
+  background: var(--success-soft);
+}
+.quiet-state__mark {
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--success);
+}
+.quiet-state p {
+  margin: 3px 0 0;
+  color: #065f46;
+}
+.compact {
+  padding: 42px 20px;
+}
+.safety-panel ul {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 20px 0 0;
+  padding-left: 20px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.detail-panel > .btn {
+  margin-top: 20px;
+}
+@media (max-width: 900px) {
+  .detail-grid {
+    grid-template-columns: 1fr;
+  }
+  .detail-hero {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .detail-hero__actions {
+    width: 100%;
+  }
+}
+@media (max-width: 600px) {
+  .detail-hero {
+    padding: 22px;
+  }
+  .detail-hero h1 {
+    font-size: 28px;
+  }
+  .detail-list div {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .stat-list {
+    grid-template-columns: 1fr;
+  }
+  .tabs-nav {
+    margin-inline: -20px;
+  }
+}

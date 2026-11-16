@@ -6,6 +6,7 @@ import {
   AssignableServiceOption,
   AssignableWebhookOption,
   BpmnFinding,
+  BpmnReview,
   DeployProcessDefinitionRequest,
   MigratePreflightResponse,
   ProcessDefinitionDetailResponse,
@@ -43,7 +44,12 @@ export const ProcessDefinitionDeployFormActions = createActionGroup({
     // Deploy new Process Definition
     Deploy: props<{ file: File; request: DeployProcessDefinitionRequest }>(),
     'Deploy Success': props<{ response: ProcessDefinitionDetailResponse }>(),
-    'Deploy Failure': props<{ error: ApplicationError }>(),
+    'Deploy Failure': props<{ error: ApplicationError; agentReviewId?: string | null }>(),
+
+    'Load Deploy Failure Review': props<{ reviewId: string }>(),
+    'Load Deploy Failure Review Success': props<{ review: BpmnReview }>(),
+    'Load Deploy Failure Review Failure': props<{ error: ApplicationError }>(),
+    'Reset Deploy Failure Review': emptyProps(),
 
     // Full check (includes assignments) — used when user clicks "Check" with complete form
     'Full Check': props<{ file: File; request: DeployProcessDefinitionRequest }>(),
