@@ -8,10 +8,8 @@ import com.workflowplatform.core.selfhealing.core.agentruntime.AgentSessionManag
 import com.workflowplatform.core.selfhealing.core.llm.LlmProviderResolver;
 import com.workflowplatform.core.selfhealing.domain.agent.enums.*;
 import com.workflowplatform.core.selfhealing.domain.catalog.entity.ErrorCatalogEntryEntity;
-import com.workflowplatform.core.selfhealing.domain.catalog.enums.*;
 import com.workflowplatform.core.selfhealing.domain.incident.entity.FailureEntity;
 import com.workflowplatform.core.selfhealing.domain.incident.enums.*;
-import com.workflowplatform.core.selfhealing.domain.platform.enums.*;
 import com.workflowplatform.core.selfhealing.repository.FailureRepository;
 import com.workflowplatform.core.selfhealing.service.FailureLifecycleService;
 import com.workflowplatform.core.selfhealing.service.SelfHealingEnvironmentConfigService;
@@ -48,7 +46,7 @@ public class FailureTriageWorker {
   @Value("${platform.selfhealing.triage.batch-size:50}")
   private int batchSize;
 
-  @Scheduled(fixedDelayString = "${platform.selfhealing.triage.poll-interval-ms:30000}")
+  @Scheduled(fixedDelayString = "${platform.selfhealing.triage.poll-interval-ms:10000}")
   public void runOnce() {
     List<FailureEntity> detected = failures.findDetectedOfEnabledEnvs(PageRequest.of(0, batchSize));
     if (detected.isEmpty()) return;

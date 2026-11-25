@@ -37,10 +37,17 @@ public class FailureDetector {
 
   private static final List<FailureStatus> ACTIVE_STATUSES =
       List.of(
-          FailureStatus.DETECTED, FailureStatus.INVESTIGATING,
-          FailureStatus.AWAITING_APPROVAL, FailureStatus.REMEDIATING,
-          FailureStatus.VERIFYING, FailureStatus.ESCALATED);
+          FailureStatus.DETECTED,
+          FailureStatus.INVESTIGATING,
+          FailureStatus.AWAITING_APPROVAL,
+          FailureStatus.REMEDIATING,
+          FailureStatus.VERIFYING,
+          FailureStatus.ESCALATED);
+
+  private static final Duration WATERMARK_OVERLAP_SAFETY_WINDOW = Duration.ofMinutes(5);
+  private static final Duration WATERMARK_TTL = Duration.ofHours(24);
   private static final int MAX_NORMALIZED_LENGTH = 500;
+
   private static final Pattern UUID_PATTERN =
       Pattern.compile(
           "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
@@ -64,7 +71,7 @@ public class FailureDetector {
   @Value("${platform.selfhealing.detection.lookback-minutes:30}")
   private int lookbackMinutes;
 
-  @Scheduled(fixedDelayString = "${platform.selfhealing.detection.poll-interval-ms:60000}")
+  @Scheduled(fixedDelayString = "${platform.selfhealing.detection.poll-interval-ms:20000}")
   public void runOnce() {
     var envs = environments.findAll();
     log.info(
@@ -138,7 +145,6 @@ public class FailureDetector {
   // Grouping — gộp signal vào failure theo fingerprint.
   // Cửa ngõ từ pipeline detection xuống DB
   // ─────────────────────────────────────────────────────────────
-  // Đoạn mới
   private void groupSignal(DetectionSignal signal, String fp, Instant now) {
     txTemplate.executeWithoutResult(status -> {
       // (a) tìm theo fingerprint

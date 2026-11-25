@@ -2,9 +2,6 @@ package com.workflowplatform.core.selfhealing.core.tool;
 
 import com.workflowplatform.core.selfhealing.domain.agent.entity.AgentSessionEntity;
 import com.workflowplatform.core.selfhealing.domain.agent.enums.*;
-import com.workflowplatform.core.selfhealing.domain.catalog.enums.*;
-import com.workflowplatform.core.selfhealing.domain.incident.enums.*;
-import com.workflowplatform.core.selfhealing.domain.platform.enums.*;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.Function;

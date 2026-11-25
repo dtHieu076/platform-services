@@ -28,8 +28,7 @@ public class AgentSessionController {
   @GetMapping("/sessions")
   public ResponseEntity<ApiResponse<List<AgentSessionResponse>>> list(
       @RequestHeader("X-Environment") String envName, @RequestParam UUID failureId) {
-    UUID envId = env.resolve(envName);
-    return ResponseEntity.ok(ApiResponse.success(service.list(envId, failureId)));
+    return ResponseEntity.ok(ApiResponse.success(service.list(env.resolve(envName), failureId)));
   }
 
   @GetMapping("/sessions/pending")
@@ -73,20 +72,12 @@ public class AgentSessionController {
   }
 
   @GetMapping("/roi")
-  public ResponseEntity<
-          ApiResponse<
-              com.workflowplatform.core.selfhealing.api.dto.AgentContracts
-                  .AgentRoiOverviewResponse>>
-      roi(
-          @RequestHeader("X-Environment") String envName,
-          @RequestParam(required = false)
-              @org.springframework.format.annotation.DateTimeFormat(
-                  iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME)
-              java.time.Instant from,
-          @RequestParam(required = false)
-              @org.springframework.format.annotation.DateTimeFormat(
-                  iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME)
-              java.time.Instant to) {
+  public ResponseEntity<ApiResponse<AgentContracts.AgentRoiOverviewResponse>> roi(
+      @RequestHeader("X-Environment") String envName,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+          Instant from,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+          Instant to) {
     UUID envId = env.resolve(envName);
     return ResponseEntity.ok(ApiResponse.success(service.getRoi(envId, from, to)));
   }

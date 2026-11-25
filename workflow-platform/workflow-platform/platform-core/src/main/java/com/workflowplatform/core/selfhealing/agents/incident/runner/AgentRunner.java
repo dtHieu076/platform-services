@@ -240,7 +240,6 @@ public class AgentRunner {
 
     int repairs = 0;
     for (int turn = session.getStepCount(); turn < maxSteps(); turn++) {
-      // F6+round: bảo vệ ngân sách (429 không tính vào maxTransient → cần chặn vòng vô hạn)
       if (overBudget(session)) {
         log.warn(
             "agent_run_stopped_before_llm sessionId={} reason=BUDGET_EXHAUSTED tokensPrompt={}"

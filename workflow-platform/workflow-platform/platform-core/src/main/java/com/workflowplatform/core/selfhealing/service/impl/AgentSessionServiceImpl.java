@@ -8,12 +8,7 @@ import com.workflowplatform.core.selfhealing.core.agentruntime.AgentSessionManag
 import com.workflowplatform.core.selfhealing.core.llm.LlmProviderResolver;
 import com.workflowplatform.core.selfhealing.domain.agent.entity.*;
 import com.workflowplatform.core.selfhealing.domain.agent.enums.*;
-import com.workflowplatform.core.selfhealing.domain.catalog.entity.*;
-import com.workflowplatform.core.selfhealing.domain.catalog.enums.*;
 import com.workflowplatform.core.selfhealing.domain.incident.entity.*;
-import com.workflowplatform.core.selfhealing.domain.incident.enums.*;
-import com.workflowplatform.core.selfhealing.domain.platform.entity.*;
-import com.workflowplatform.core.selfhealing.domain.platform.enums.*;
 import com.workflowplatform.core.selfhealing.repository.*;
 import com.workflowplatform.core.selfhealing.service.AgentSessionService;
 import com.workflowplatform.core.selfhealing.service.SelfHealingEnvironmentConfigService;
