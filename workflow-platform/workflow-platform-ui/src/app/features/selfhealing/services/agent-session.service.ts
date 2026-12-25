@@ -15,6 +15,14 @@ export class AgentSessionService {
     return { environment: this.env.current(), params };
   }
 
+  resume(sessionId: string) {
+    return this.http.postJson<ApiResponse<AgentSession>>(
+      `${this.root}/sessions/${encodeURIComponent(sessionId)}/resume`,
+      {},
+      this.opts(),
+    );
+  }
+
   list(failureId: string) {
     return this.http.getJson<ApiResponse<AgentSession[]>>(`${this.root}/sessions`, this.opts({ failureId }));
   }

@@ -22,17 +22,28 @@ public class BpmnElementNameResolver {
   private final ProcessDefinitionBpmnAdapter bpmn;
 
   private final Cache<String, Map<String, String>> cache =
-      Caffeine.newBuilder().maximumSize(500).expireAfterWrite(Duration.ofHours(1)).build();
+      Caffeine.newBuilder().maximumSize(500).expireAfterWrite(Duration.ofHours(24)).build();
 
   public String nameOf(UUID definitionId, Integer version, String elementId) {
     if (definitionId == null || version == null || elementId == null) return null;
     String key = definitionId + ":" + version;
     Map<String, String> names = cache.get(key, k -> parse(bpmn.getBpmnXml(definitionId, version)));
+
     if (names.isEmpty()) {
-      cache.invalidate(key);
       return null;
     }
+
     return names.get(elementId);
+  }
+
+  public void warmup(UUID definitionId, Integer version) {
+    if (definitionId == null || version == null || version <= 0) {
+      return;
+    }
+
+    String key = definitionId + ":" + version;
+
+    cache.get(key, k -> parse(bpmn.getBpmnXml(definitionId, version)));
   }
 
   private Map<String, String> parse(String xml) {

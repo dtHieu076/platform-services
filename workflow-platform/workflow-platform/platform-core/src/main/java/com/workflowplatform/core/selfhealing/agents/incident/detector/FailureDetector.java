@@ -74,22 +74,14 @@ public class FailureDetector {
   @Scheduled(fixedDelayString = "${platform.selfhealing.detection.poll-interval-ms:20000}")
   public void runOnce() {
     var envs = environments.findAll();
-    log.info(
-        "selfhealing_detection_start now={} envCount={} envIds={}",
-        clock.now(),
-        envs.size(),
-        envs.stream().map(e -> e.getId().toString()).toList());
     for (EnvironmentEntity env : envs) {
       try {
-        Instant since = resolveSince(env.getId(), FailureType.JOB_FAILED, clock.now());
-        log.info("selfhealing_detection_env env={} since={}", env.getId(), since);
         detectFor(env.getId());
       } catch (RuntimeException ex) {
         log.warn(
             "selfhealing_detection_env_failed env={} error={}", env.getId(), ex.getMessage(), ex);
       }
     }
-    log.info("selfhealing_detection_end");
   }
 
   private void detectFor(UUID envId) {

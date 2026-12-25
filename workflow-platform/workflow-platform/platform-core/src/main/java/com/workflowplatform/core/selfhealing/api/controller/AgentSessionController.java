@@ -44,6 +44,15 @@ public class AgentSessionController {
     return ResponseEntity.ok(ApiResponse.success(service.detail(env.resolve(envName), id)));
   }
 
+  @PostMapping("/sessions/{id}/resume")
+  public ResponseEntity<ApiResponse<AgentSessionResponse>> resume(
+      @RequestHeader("X-Environment") String envName, @PathVariable UUID id) {
+
+    UUID actor = actors.findCurrentActor().map(ActorPrincipal::id).orElse(null);
+
+    return ResponseEntity.ok(ApiResponse.success(service.resume(env.resolve(envName), id, actor)));
+  }
+
   @PostMapping("/failures/{failureId}/investigate")
   public ResponseEntity<ApiResponse<AgentSessionResponse>> investigate(
       @RequestHeader("X-Environment") String envName, @PathVariable UUID failureId) {

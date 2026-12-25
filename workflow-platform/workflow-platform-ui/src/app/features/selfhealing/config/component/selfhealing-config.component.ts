@@ -124,6 +124,20 @@ export class SelfhealingConfigComponent implements OnInit, OnDestroy {
     if (!p?.next || !p.canUpgrade) return;
     this.store.dispatch(SelfhealingConfigActions.updateAutonomyLevel({ level: p.next.level }));
   }
+  protected onDowngradeAutonomy(level: number): void {
+    const currentLevel = this.autonomyProgression()?.current.level;
+
+    if (
+      currentLevel === undefined ||
+      level < 0 ||
+      level >= currentLevel ||
+      this.autonomyProgressionStatus() === 'loading'
+    ) {
+      return;
+    }
+
+    this.store.dispatch(SelfhealingConfigActions.updateAutonomyLevel({ level }));
+  }
   protected onSavePolicy(payload: PolicyConfig): void {
     this.store.dispatch(SelfhealingConfigActions.savePolicy({ payload }));
   }

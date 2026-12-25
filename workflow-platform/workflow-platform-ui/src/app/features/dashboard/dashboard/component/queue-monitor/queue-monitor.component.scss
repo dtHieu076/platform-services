@@ -278,3 +278,183 @@
     font-size: 17px;
   }
 }
+
+/* ==========================================================================
+   Projection / PostgreSQL synchronization
+   ========================================================================== */
+
+.projection-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.projection-section__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.projection-section__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.projection-section__subtitle {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.projection-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.projection-status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.projection-status[data-status='synced'] {
+  color: var(--success);
+}
+
+.projection-status[data-status='pending'] {
+  color: var(--warning);
+}
+
+.projection-status[data-status='unavailable'] {
+  color: var(--danger);
+}
+
+.projection-status[data-status='loading'] {
+  color: var(--muted);
+}
+
+.projection-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.projection-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 12px;
+  background: var(--bg-app, #f3f5f8);
+  border-radius: 10px;
+}
+
+.projection-metric__label {
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.projection-metric__value {
+  font-size: 19px;
+  line-height: 1.4;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.projection-metric small {
+  font-size: 9px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.projection-metric__value.is-danger {
+  color: var(--danger);
+}
+
+.projection-shards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.projection-shards__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  color: var(--ink);
+}
+
+.projection-shards__header span {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.projection-shards__list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.projection-shard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 11px;
+  background: var(--bg-app, #f3f5f8);
+  border-radius: 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.projection-shard strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.projection-section__updated {
+  margin: 0;
+  font-size: 10px;
+  color: var(--muted);
+  text-align: right;
+}
+
+.projection-section__notice {
+  margin: 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--bg-app, #f3f5f8);
+  color: var(--danger);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.projection-section__empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+@media (max-width: 600px) {
+  .projection-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .projection-shards__list {
+    grid-template-columns: 1fr;
+  }
+}

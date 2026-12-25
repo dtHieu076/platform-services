@@ -30,6 +30,57 @@
   @if (detail(); as d) {
     <app-failure-header [detail]="d" (refresh)="onRefresh()" (escalate)="onEscalate()" (verify)="onVerifyNow()" />
 
+    <!-- RETRY POLICY SMOKE TEST -->
+    <section class="policy-check">
+      <div class="policy-check__header">
+        <div>
+          <h2>Kiểm tra Policy Gate</h2>
+          <p>
+            Kiểm tra xem hành động RETRY có được phép tự động thực thi hay không. Không thực hiện thay đổi trên quy
+            trình.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          class="btn btn--secondary btn--sm"
+          [disabled]="retryPolicyCheck().loading"
+          (click)="onCheckRetryPolicy()">
+          {{ retryPolicyCheck().loading ? 'Đang kiểm tra...' : 'Kiểm tra Policy (RETRY)' }}
+        </button>
+      </div>
+
+      @if (retryPolicyCheck().error; as message) {
+        <div class="policy-check__error" role="alert">
+          {{ message }}
+        </div>
+      }
+
+      @if (retryPolicyCheck().result; as result) {
+        <div class="policy-check__result" aria-live="polite">
+          <div>
+            <span>Action</span>
+            <strong>{{ result.actionType }}</strong>
+          </div>
+
+          <div>
+            <span>Decision</span>
+            <strong>{{ result.decision }}</strong>
+          </div>
+
+          <div>
+            <span>Reason</span>
+            <code>{{ result.reason }}</code>
+          </div>
+
+          <div>
+            <span>Cho phép tự động thực thi</span>
+            <strong>{{ result.autoExecutable ? 'Có' : 'Không' }}</strong>
+          </div>
+        </div>
+      }
+    </section>
+
     <!-- BANNER CẢNH BÁO CHỜ DUYỆT (Nếu đang ở tab khác) -->
     @if (pendingApproval(); as pa) {
       <div class="pending-banner">

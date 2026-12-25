@@ -20,6 +20,7 @@ import com.workflowplatform.core.processinstance.dto.response.ProcessInstancePag
 import com.workflowplatform.core.processinstance.dto.response.ProcessInstanceResponse;
 import com.workflowplatform.core.processinstance.dto.response.ProcessInstanceSummaryResponse;
 import com.workflowplatform.core.processinstance.dto.response.ProcessInstanceTimelineResponse;
+import com.workflowplatform.core.processinstance.dto.response.VariableHistoryResponse;
 import com.workflowplatform.core.processinstance.dto.response.VariableOverrideResponse;
 import com.workflowplatform.core.processinstance.service.ProcessInstanceCommandService;
 import com.workflowplatform.core.processinstance.service.ProcessInstanceQueryService;
@@ -30,6 +31,8 @@ import com.workflowplatform.core.shared.web.ApiResponse;
 import com.workflowplatform.core.shared.web.PageResponse;
 import com.workflowplatform.core.systemconfig.service.EnvironmentResolver;
 import jakarta.validation.Valid;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -44,6 +47,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -232,6 +236,47 @@ public class ProcessInstanceController {
     UUID environmentId = environmentResolver.resolve(environment);
     ActorPrincipal actor = actorContext.requireCurrentActor();
     return ResponseEntity.ok(ApiResponse.success(queryService.history(environmentId, id, actor)));
+  }
+
+  @GetMapping("/{id}/history/variables")
+  public ResponseEntity<PageResponse<VariableHistoryResponse>> variableHistory(
+      @RequestHeader("X-Environment") String environment,
+      @PathVariable UUID id,
+      @RequestParam(defaultValue = "1") int page,
+      @RequestParam(defaultValue = "20") int pageSize,
+      @RequestParam(defaultValue = "changedAt") String sortBy,
+      @RequestParam(defaultValue = "desc") String sortDir) {
+
+    UUID environmentId = environmentResolver.resolve(environment);
+    ActorPrincipal actor = actorContext.requireCurrentActor();
+
+    // Reuse dữ liệu Variable History hiện có.
+    ProcessInstanceHistoryResponse history = queryService.history(environmentId, id, actor);
+
+    List<VariableHistoryResponse> items = new ArrayList<>(history.variableHistory());
+
+    // Hiện tại hỗ trợ sắp xếp theo changedAt.
+    Comparator<VariableHistoryResponse> comparator =
+        Comparator.comparing(
+            VariableHistoryResponse::changedAt,
+            "asc".equalsIgnoreCase(sortDir)
+                ? Comparator.nullsLast(Comparator.naturalOrder())
+                : Comparator.nullsLast(Comparator.reverseOrder()));
+
+    items.sort(comparator);
+
+    // Giới hạn phân trang để tránh truy vấn quá lớn.
+    int safePage = Math.max(1, page);
+    int safePageSize = Math.min(100, Math.max(1, pageSize));
+
+    long offset = (long) (safePage - 1) * safePageSize;
+
+    int fromIndex = (int) Math.min(offset, items.size());
+    int toIndex = Math.min(fromIndex + safePageSize, items.size());
+
+    List<VariableHistoryResponse> content = items.subList(fromIndex, toIndex);
+
+    return ResponseEntity.ok(PageResponse.of(content, safePage, safePageSize, items.size()));
   }
 
   @GetMapping("/{id}/timeline")

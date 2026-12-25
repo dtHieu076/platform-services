@@ -37,6 +37,7 @@ public class ZeebeExportIngestController {
   public DeferredResult<ResponseEntity<Void>> ingest(
       @RequestHeader(name = SIGNATURE_HEADER, required = false) String signature,
       @RequestBody String payload) {
+    log.debug("ingest_payload={}", payload);
 
     long receivedAtNanos = System.nanoTime();
 

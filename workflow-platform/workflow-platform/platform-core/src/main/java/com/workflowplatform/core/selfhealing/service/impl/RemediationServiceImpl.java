@@ -20,6 +20,7 @@ import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -49,6 +50,7 @@ public class RemediationServiceImpl implements RemediationService {
   }
 
   @Override
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
   public RemediationRunResponse approve(UUID environmentId, UUID runId, UUID actorId) {
     RemediationRunEntity run = loadRunOrThrow(environmentId, runId);
     return RemediationRunMapper.toResponse(orchestrator.approveAndExecute(run.getId(), actorId));

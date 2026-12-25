@@ -10,9 +10,7 @@ const ALL_ACTIONS: readonly RemediationActionType[] = [
   'RESOLVE_WITH_VARIABLE',
   'CANCEL_INSTANCE',
   'MODIFY_TOKEN',
-  'COMPENSATION',
   'CUSTOM_WEBHOOK',
-  'ESCALATE',
 ];
 
 @Component({

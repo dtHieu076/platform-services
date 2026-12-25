@@ -25,6 +25,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Slf4j
@@ -136,7 +137,7 @@ public class RemediationOrchestrator {
 
   // ── approve/reject — đánh thức session sau khi có quyết định ──
 
-  @Transactional
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
   public RemediationRunEntity approveAndExecute(UUID runId, UUID approverId) {
     RemediationRunEntity run =
         runs.findById(runId)

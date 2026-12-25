@@ -21,7 +21,8 @@
             <div class="var-card__meta">
               @if (v.setBy) {
                 <span class="var-card__meta-item">
-                  Set bởi <strong>{{ v.setBy }}</strong>
+                  Set bởi
+                  <strong>{{ v.setBy }}</strong>
                 </span>
               }
               @if (v.setAt) {
@@ -61,7 +62,8 @@
             @if (v.setBy) {
               <div class="var-card__meta">
                 <span class="var-card__meta-item">
-                  Set bởi <strong>{{ v.setBy }}</strong>
+                  Set bởi
+                  <strong>{{ v.setBy }}</strong>
                 </span>
               </div>
             }
@@ -74,9 +76,15 @@
   @if (technicalVariables().length > 0) {
     <section class="data__section">
       <button type="button" class="data__toggle" (click)="onToggleTechnical()">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
-             [attr.transform]="showTechnical() ? 'rotate(90 12 12)' : ''">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+          [attr.transform]="showTechnical() ? 'rotate(90 12 12)' : ''">
           <path d="M9 18l6-6-6-6" />
         </svg>
         <h3>Dữ liệu kỹ thuật (system variables)</h3>
@@ -97,4 +105,71 @@
       }
     </section>
   }
+  <section class="data__section">
+    <header class="data__header">
+      <div class="data__header-main">
+        <h3>Lịch sử cập nhật gần đây</h3>
+        <span class="count-badge">
+          {{ recentVariableChanges().length }}
+        </span>
+      </div>
+
+      <p class="data__hint">Các thay đổi biến gần nhất của process instance.</p>
+    </header>
+
+    @if (variableHistoryStatus() === 'loading') {
+      <div class="empty-mini">Đang tải lịch sử cập nhật...</div>
+    } @else if (variableHistoryStatus() === 'failed') {
+      <div class="empty-mini">
+        {{ variableHistoryError()?.message || 'Không tải được lịch sử biến' }}
+      </div>
+    } @else if (recentVariableChanges().length === 0) {
+      <div class="empty-mini">Chưa có thay đổi biến nào được ghi nhận.</div>
+    } @else {
+      <div class="data__grid">
+        @for (change of recentVariableChanges(); track $index) {
+          <article class="var-card">
+            <div class="var-card__head">
+              <span class="var-card__name">
+                {{ change.variableName }}
+              </span>
+
+              <span class="var-card__meta-item">
+                {{ changeSource(change) }}
+              </span>
+
+              @if (isSensitiveVariable(change.variableName)) {
+                <button
+                  type="button"
+                  class="link-action"
+                  (click)="
+                    revealedSensitive().has(change.variableName)
+                      ? onHide(change.variableName)
+                      : onReveal(change.variableName)
+                  ">
+                  {{ revealedSensitive().has(change.variableName) ? 'Ẩn' : 'Hiện' }}
+                </button>
+              }
+            </div>
+
+            <div class="var-card__value">
+              {{ formatHistoryValue(change, change.oldValue) }}
+              →
+              {{ formatHistoryValue(change, change.newValue) }}
+            </div>
+
+            <div class="var-card__meta">
+              <span class="var-card__meta-item">
+                {{ change.changedAt | date: 'dd/MM/yyyy HH:mm:ss' }}
+              </span>
+
+              @if (changeReason(change); as reason) {
+                <span class="var-card__meta-item">Lý do: {{ reason }}</span>
+              }
+            </div>
+          </article>
+        }
+      </div>
+    }
+  </section>
 </div>

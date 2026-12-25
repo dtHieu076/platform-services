@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import type { AutonomyProgression } from '../../models';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
 @Component({
   selector: 'app-autonomy-progression-panel',
@@ -65,6 +65,41 @@ import type { AutonomyProgression } from '../../models';
             <div class="upgrade-card upgrade-card--done">
               <div class="upgrade-card__title">Đã ở cấp cao nhất</div>
               <p class="upgrade-card__desc">Agent đang ở mức tự chủ tối đa. Mọi action HIGH risk vẫn cần phê duyệt.</p>
+            </div>
+          }
+
+          @if (progression()!.current.level > 0) {
+            <div class="upgrade-card">
+              <div class="upgrade-card__title">Hạ mức tự chủ của Agent</div>
+
+              <p class="upgrade-card__desc">
+                Chọn trực tiếp mức tự chủ mong muốn. Hệ thống sẽ chuyển thẳng đến cấp đã chọn.
+              </p>
+
+              <label class="level-select">
+                <span>Chọn mức tự chủ</span>
+
+                <select [value]="selectedDowngradeLevel() ?? ''" (change)="onDowngradeLevelChange($event)">
+                  <option value="" disabled>-- Chọn cấp độ --</option>
+                  <option value="0">L0 – Quan sát</option>
+
+                  @if (progression()!.current.level > 1) {
+                    <option value="1">L1 – Đề xuất</option>
+                  }
+                </select>
+              </label>
+
+              <button
+                type="button"
+                class="btn btn--primary"
+                [disabled]="!canConfirmDowngrade()"
+                (click)="onConfirmDowngrade()">
+                {{
+                  selectedDowngradeLevel() === null
+                    ? 'Chọn cấp độ cần hạ'
+                    : 'Đồng ý hạ xuống L' + selectedDowngradeLevel()
+                }}
+              </button>
             </div>
           }
 
@@ -268,6 +303,24 @@ import type { AutonomyProgression } from '../../models';
         animation: spin 0.8s linear infinite;
         margin: 0 auto var(--space-3);
       }
+      .level-select {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        max-width: 360px;
+        font-size: var(--text-sm);
+        color: var(--color-gray-700);
+      }
+
+      .level-select select {
+        height: 38px;
+        padding: 0 12px;
+        border: 1px solid var(--color-gray-300);
+        border-radius: var(--radius-md);
+        background: #fff;
+        color: var(--color-gray-900);
+        font: inherit;
+      }
       @keyframes spin {
         to {
           transform: rotate(360deg);
@@ -286,6 +339,31 @@ export class AutonomyProgressionPanelComponent {
   readonly saving = input<boolean>(false);
   readonly errorMessage = input<string | null>(null);
   readonly upgrade = output<void>();
+
+  readonly downgrade = output<number>();
+
+  protected readonly selectedDowngradeLevel = signal<number | null>(null);
+
+  protected onDowngradeLevelChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    this.selectedDowngradeLevel.set(value === '' ? null : Number(value));
+  }
+
+  protected canConfirmDowngrade(): boolean {
+    const target = this.selectedDowngradeLevel();
+    const current = this.progression()?.current.level;
+
+    return target !== null && current !== undefined && target >= 0 && target < current && !this.saving();
+  }
+
+  protected onConfirmDowngrade(): void {
+    if (!this.canConfirmDowngrade()) return;
+
+    const target = this.selectedDowngradeLevel();
+    if (target === null) return;
+
+    this.downgrade.emit(target);
+  }
 
   protected levelLabel(level: number): string {
     return ['Quan sát', 'Đề xuất', 'Tự động có duyệt'][level] ?? 'Unknown';

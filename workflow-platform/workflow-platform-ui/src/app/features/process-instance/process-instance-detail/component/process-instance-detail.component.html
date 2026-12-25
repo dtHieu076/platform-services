@@ -8,8 +8,15 @@
 
   @if (status() === 'failed' && !detail()) {
     <div class="state-card state-card--error">
-      <svg class="state-card__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg
+        class="state-card__icon"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true">
         <circle cx="12" cy="12" r="9" />
         <path d="M12 8v5M12 16.5h.01" />
       </svg>
@@ -59,14 +66,26 @@
             (click)="toggleDiagramFullscreen()"
             [title]="isBpmnFullscreen() ? 'Thoát toàn màn hình' : 'Xem toàn màn hình'">
             @if (isBpmnFullscreen()) {
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true">
                 <path d="M8 3v5H3M16 3v5h5M8 21v-5H3M16 21v-5h5" />
               </svg>
               <span>Thoát</span>
             } @else {
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true">
                 <path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5" />
               </svg>
               <span>Toàn màn hình</span>
@@ -96,8 +115,14 @@
               (click)="toggleDiagramFullscreen()"
               title="Thoát toàn màn hình (ESC)"
               aria-label="Thoát toàn màn hình">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true">
                 <path d="M8 3v5H3M16 3v5h5M8 21v-5H3M16 21v-5h5" />
               </svg>
               <span>Thoát toàn màn hình</span>
@@ -139,8 +164,14 @@
           class="tab-btn"
           [class.tab-btn--active]="activeTab() === 'story'"
           (click)="setActiveTab('story')">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true">
             <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
             <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
           </svg>
@@ -152,8 +183,14 @@
           class="tab-btn"
           [class.tab-btn--active]="activeTab() === 'data'"
           (click)="setActiveTab('data')">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true">
             <path d="M12 20V10"></path>
             <path d="M18 20V4"></path>
             <path d="M6 20v-4"></path>
@@ -169,8 +206,14 @@
           class="tab-btn"
           [class.tab-btn--active]="activeTab() === 'problems'"
           (click)="setActiveTab('problems')">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true">
             <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
             <line x1="12" y1="9" x2="12" y2="13"></line>
             <line x1="12" y1="17" x2="12.01" y2="17"></line>
@@ -184,8 +227,12 @@
 
       <div class="tab-panel" role="tabpanel">
         @switch (activeTab()) {
-          @case ('story') { <app-story-tab [detail]="d" [elementHistory]="elementHistory()" /> }
-          @case ('data') { <app-data-tab [variables]="d.variables ?? []" [elementHistory]="elementHistory()" /> }
+          @case ('story') {
+            <app-story-tab [detail]="d" [elementHistory]="elementHistory()" />
+          }
+          @case ('data') {
+            <app-data-tab [instanceId]="d.id!" [variables]="d.variables ?? []" [elementHistory]="elementHistory()" />
+          }
           @case ('problems') {
             <app-problems-tab
               [openIncidents]="d.openIncidents ?? []"
@@ -208,8 +255,14 @@
               <p class="modal__subtitle">Thao tác không thể hoàn tác.</p>
             </div>
             <button type="button" class="modal__close" (click)="closeTerminateModal()" aria-label="Đóng">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true">
                 <path d="M6 18L18 6M6 6l12 12" />
               </svg>
             </button>
@@ -217,9 +270,17 @@
 
           <form [formGroup]="terminateForm" (ngSubmit)="onTerminateSubmit()" class="modal__form">
             <div class="alert alert--error" role="alert">
-              <svg class="alert__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                   stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+              <svg
+                class="alert__icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true">
+                <path
+                  d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
                 <line x1="12" y1="9" x2="12" y2="13"></line>
                 <line x1="12" y1="17" x2="12.01" y2="17"></line>
               </svg>
@@ -240,7 +301,8 @@
 
             <div class="form-field">
               <label class="form-field__label">
-                Lý do hủy <span class="form-field__required">*</span>
+                Lý do hủy
+                <span class="form-field__required">*</span>
               </label>
               <textarea
                 formControlName="reason"
@@ -263,7 +325,8 @@
 
             <div class="form-field">
               <label class="form-field__label">
-                Gõ lại Instance ID để xác nhận <span class="form-field__required">*</span>
+                Gõ lại Instance ID để xác nhận
+                <span class="form-field__required">*</span>
               </label>
               <input
                 type="text"
@@ -304,8 +367,14 @@
               <p class="modal__subtitle">Operational override — hành động được ghi audit log.</p>
             </div>
             <button type="button" class="modal__close" (click)="closeUpdateVarModal()" aria-label="Đóng">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true">
                 <path d="M6 18L18 6M6 6l12 12" />
               </svg>
             </button>
@@ -313,9 +382,17 @@
 
           <form [formGroup]="updateVarForm" (ngSubmit)="onUpdateVarSubmit()" class="modal__form">
             <div class="alert alert--warning" role="note">
-              <svg class="alert__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                   stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+              <svg
+                class="alert__icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true">
+                <path
+                  d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
                 <line x1="12" y1="9" x2="12" y2="13"></line>
                 <line x1="12" y1="17" x2="12.01" y2="17"></line>
               </svg>
@@ -336,14 +413,20 @@
 
             <div class="form-field">
               <label class="form-field__label">
-                Tên biến <span class="form-field__required">*</span>
+                Tên biến
+                <span class="form-field__required">*</span>
               </label>
-              <input type="text" formControlName="variableName" class="form-field__input" placeholder="ví dụ: orderTotal" />
+              <input
+                type="text"
+                formControlName="variableName"
+                class="form-field__input"
+                placeholder="ví dụ: orderTotal" />
             </div>
 
             <div class="form-field">
               <label class="form-field__label">
-                Giá trị mới (JSON) <span class="form-field__required">*</span>
+                Giá trị mới (JSON)
+                <span class="form-field__required">*</span>
               </label>
               <textarea
                 formControlName="newValueJson"
@@ -355,7 +438,8 @@
               }
               @if (updateVarForm.get('variableType')?.value) {
                 <p class="form-field__hint">
-                  Kiểu dữ liệu yêu cầu: <code class="code-inline">{{ updateVarForm.get('variableType')?.value }}</code>
+                  Kiểu dữ liệu yêu cầu:
+                  <code class="code-inline">{{ updateVarForm.get('variableType')?.value }}</code>
                 </p>
               }
             </div>
@@ -371,10 +455,14 @@
 
             <div class="form-field">
               <label class="form-field__label">
-                Lý do thay đổi <span class="form-field__required">*</span>
+                Lý do thay đổi
+                <span class="form-field__required">*</span>
               </label>
-              <textarea formControlName="reason" rows="2" class="form-field__textarea"
-                        placeholder="Nhập lý do (tối thiểu 10 ký tự)..."></textarea>
+              <textarea
+                formControlName="reason"
+                rows="2"
+                class="form-field__textarea"
+                placeholder="Nhập lý do (tối thiểu 10 ký tự)..."></textarea>
             </div>
 
             <label class="checkbox">
@@ -387,10 +475,14 @@
 
             <div class="form-field">
               <label class="form-field__label">
-                Gõ lại Instance ID để xác nhận <span class="form-field__required">*</span>
+                Gõ lại Instance ID để xác nhận
+                <span class="form-field__required">*</span>
               </label>
-              <input type="text" formControlName="confirmedInstanceId" class="form-field__input"
-                     [placeholder]="instanceId()" />
+              <input
+                type="text"
+                formControlName="confirmedInstanceId"
+                class="form-field__input"
+                [placeholder]="instanceId()" />
               @if (updateVarInstanceIdMismatch()) {
                 <p class="form-field__error">Instance ID không khớp</p>
               }
@@ -425,8 +517,14 @@
               <p class="modal__subtitle">Rủi ro cao — chỉ dùng khi instance bị kẹt.</p>
             </div>
             <button type="button" class="modal__close" (click)="closeMoveTokenModal()" aria-label="Đóng">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true">
                 <path d="M6 18L18 6M6 6l12 12" />
               </svg>
             </button>
@@ -434,15 +532,25 @@
 
           <form [formGroup]="moveTokenForm" (ngSubmit)="onMoveTokenSubmit()" class="modal__form">
             <div class="alert alert--error" role="alert">
-              <svg class="alert__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                   stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+              <svg
+                class="alert__icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true">
+                <path
+                  d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
                 <line x1="12" y1="9" x2="12" y2="13"></line>
                 <line x1="12" y1="17" x2="12.01" y2="17"></line>
               </svg>
               <div class="alert__body">
                 <p class="alert__title">Use case rủi ro cao nhất</p>
-                <p class="alert__message">Ghi đè trực tiếp state của Zeebe. Chỉ dùng khi instance bị kẹt do lỗi không tự phục hồi.</p>
+                <p class="alert__message">
+                  Ghi đè trực tiếp state của Zeebe. Chỉ dùng khi instance bị kẹt do lỗi không tự phục hồi.
+                </p>
               </div>
             </div>
 
@@ -462,7 +570,8 @@
 
             <div class="form-field">
               <label class="form-field__label">
-                Đến Element ID <span class="form-field__required">*</span>
+                Đến Element ID
+                <span class="form-field__required">*</span>
               </label>
 
               @if (targetElementsStatus() === 'loading') {
@@ -488,10 +597,14 @@
 
             <div class="form-field">
               <label class="form-field__label">
-                Lý do di chuyển <span class="form-field__required">*</span>
+                Lý do di chuyển
+                <span class="form-field__required">*</span>
               </label>
-              <textarea formControlName="reason" rows="2" class="form-field__textarea"
-                        placeholder="Nhập lý do (tối thiểu 10 ký tự)..."></textarea>
+              <textarea
+                formControlName="reason"
+                rows="2"
+                class="form-field__textarea"
+                placeholder="Nhập lý do (tối thiểu 10 ký tự)..."></textarea>
             </div>
 
             <label class="checkbox">
@@ -502,10 +615,14 @@
 
             <div class="form-field">
               <label class="form-field__label">
-                Gõ lại Instance ID để xác nhận <span class="form-field__required">*</span>
+                Gõ lại Instance ID để xác nhận
+                <span class="form-field__required">*</span>
               </label>
-              <input type="text" formControlName="confirmedInstanceId" class="form-field__input"
-                     [placeholder]="instanceId()" />
+              <input
+                type="text"
+                formControlName="confirmedInstanceId"
+                class="form-field__input"
+                [placeholder]="instanceId()" />
               @if (moveTokenInstanceIdMismatch()) {
                 <p class="form-field__error">Instance ID không khớp</p>
               }

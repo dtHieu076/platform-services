@@ -191,7 +191,7 @@ public final class ProcessInstanceMapper {
     }
     return new ProcessInstanceVariableResponse(
         variable.getVariableName(),
-        variable.getValue(),
+        unwrapZeebeValue(variable.getValue()),
         variable.getScopeElementInstanceKey(),
         variable.getUpdatedAt(),
         categorize(variable.getVariableName()));

@@ -132,6 +132,26 @@ public class AgentPlanEntity {
     }
   }
 
+  /**
+   * Reopen a plan automatically closed when the session was handed off. Do not reopen a plan
+   * explicitly abandoned by the agent.
+   */
+  public boolean reopenAfterMaxStepsResume(Instant now) {
+    if (!STATUS_ABANDONED.equals(status)) {
+      return false;
+    }
+
+    if (rationale != null && rationale.contains("[abandoned]")) {
+      return false;
+    }
+
+    this.status = STATUS_ACTIVE;
+    this.completedAt = null;
+    this.updatedAt = now;
+
+    return true;
+  }
+
   public void abandon(String reason, Instant now) {
     requireActive();
     this.status = STATUS_ABANDONED;

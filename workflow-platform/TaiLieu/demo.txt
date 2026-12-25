@@ -1,0 +1,128 @@
+Đồng ý. Chúng ta nên chuyển từ kiểm thử đầy đủ ma trận 8 trường hợp sang **kiểm thử theo đúng các kết quả cần chứng minh trong báo cáo**. Không cần cố kiểm thử mọi quy tắc riêng lẻ của Policy Gate.
+
+Đối chiếu mục 3.3.7 hiện tại, báo cáo đã có bốn nhóm nội dung: phát hiện và tổng hợp sự cố, điều tra và thu thập bằng chứng, kiểm soát và thực thi hành động khắc phục, xác minh kết quả sau khắc phục. Vì vậy, mình đề xuất giữ cấu trúc này và tập trung vào các tình huống có bằng chứng trực quan.&#x20;
+
+Nhom11_NenTangQuanLyQuyTrinh_BaoCao - Copy(6).docx
+
+
+
+## **1. Danh sách bằng chứng thực sự cần có**
+
+Mình đề xuất chỉ cần **4 kịch bản thực nghiệm**, nhưng thu được đủ 5 nhóm bằng chứng bạn yêu cầu. Ta có thể dùng chung kịch bản RETRY thành công để chứng minh cả khả năng tự động thực thi và khả năng khắc phục thành công.
+
+## **1. Bốn kịch bản cần thực hiện**
+
+| Mã | Kịch bản                               | Cấu hình chính                                         | Kết quả cần chứng minh                                                                |
+| -- | -------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| T1 | RETRY tự động và thành công            | L1, RETRY được cấp phép, dịch vụ bên ngoài đã phục hồi | `AUTO` → thực thi thành công → `RESOLVED_VERIFIED`                                    |
+| T2 | Yêu cầu phê duyệt và tiếp tục thực thi | L1, đề xuất `update_variable`                          | `NEED_APPROVAL` → người dùng phê duyệt → thực thi thành công                          |
+| T3 | Từ chối do vượt quyền                  | L0                                                     | `DENY` → `AUTONOMY_L0_READ_ONLY`                                                      |
+| T4 | Khắc phục không thành công             | L1, dịch vụ bên ngoài vẫn lỗi                          | RETRY được thực hiện nhưng xác minh không đạt, Incident chưa được xác nhận giải quyết |
+
+### **T1 – RETRY tự động và khắc phục thành công**
+
+Hai mục tiêu bằng chứng trong một kịch bản
+
+- Tạo Failure do Worker gặp Timeout khi gọi dịch vụ bên ngoài.
+- Khôi phục dịch vụ bên ngoài.
+- Để Incident Agent điều tra và đề xuất RETRY.
+- Policy Gate cho phép `AUTO`.
+- Action Executor thực hiện RETRY.
+- Agent xác minh kết quả và ghi nhận `RESOLVED_VERIFIED`.
+
+**Bằng chứng cần chụp:**
+
+1. Agent đề xuất RETRY và Policy Gate trả về `AUTO`.
+2. Lịch sử thực thi thể hiện RETRY thành công.
+3. Kết quả xác minh hiển thị `RESOLVED_VERIFIED`.
+
+### **T2 – Yêu cầu người dùng phê duyệt**
+
+- Tạo Failure do lỗi sai kiểu dữ liệu của biến `amount`.
+- Agent đề xuất `update_variable`.
+- Policy Gate trả về `NEED_APPROVAL`.
+- Giao diện chuyển hành động sang trạng thái chờ phê duyệt.
+- Người vận hành nhấn phê duyệt.
+- Action Executor cập nhật biến và quy trình tiếp tục.
+
+**Bằng chứng cần chụp:**
+
+1. Màn hình hành động đang chờ người vận hành phê duyệt.
+2. Màn hình sau phê duyệt, thể hiện hành động đã thực thi thành công và kết quả cập nhật biến.
+
+### **T3 – Từ chối do mức tự chủ L0**
+
+- Chuyển mức tự chủ sang L0.
+- Tạo hoặc sử dụng một Failure phù hợp.
+- Để Agent đề xuất hành động RETRY.
+- Policy Gate trả về `DENY`, lý do `AUTONOMY_L0_READ_ONLY`.
+
+**Bằng chứng cần chụp:**
+
+1. Quyết định từ chối của Policy Gate.
+2. Trạng thái cho thấy hành động không được thực thi.
+
+Sau kiểm thử, chuyển lại L1.
+
+### **T4 – Khắc phục không thành công**
+
+- Tạo một Failure mới do Timeout.
+- Giữ nguyên dịch vụ bên ngoài ở trạng thái không khả dụng.
+- Cho phép Agent thực hiện RETRY theo chính sách.
+- Job tiếp tục thất bại.
+- Agent tiến hành xác minh và không xác nhận sự cố đã được khắc phục.
+
+**Bằng chứng cần chụp:**
+
+1. Lịch sử RETRY đã thực hiện nhưng Job tiếp tục thất bại.
+2. Kết quả xác minh không đạt, Incident chưa được xác nhận `RESOLVED_VERIFIED`.
+
+## **2. Cấu hình chung trước khi kiểm thử**
+
+Để hạn chế thay đổi cấu hình qua lại, mình đề xuất:
+
+| Thông số                 | Giá trị                      |
+| ------------------------ | ---------------------------- |
+| Self-healing Enabled     | Bật                          |
+| AI Enabled               | Bật                          |
+| Autonomy Level           | L1                           |
+| Max Blast Radius         | 5                            |
+| Allowed Actions          | RETRY, RESOLVE_WITH_VARIABLE |
+| Max Attempts per Failure | 3                            |
+
+Riêng T3 mới chuyển sang L0. Các tình huống nên dùng Failure/Process Instance riêng để không bị ảnh hưởng bởi lịch sử Retry của lần kiểm thử trước.
+
+**Lưu ý:** Bạn đã tăng Max Blast Radius lên 20 để thử Dry Run với 16 instances. Trước khi thực thi thật, nên đưa về 5 và sử dụng một Failure có phạm vi ảnh hưởng nhỏ. Không cần thực hiện RETRY trên cả 16 instances chỉ để lấy bằng chứng.
+
+## **3. Liên hệ với báo cáo hiện tại**
+
+Ta giữ nguyên mục 3.3.7, không tạo thêm tiểu mục lớn:
+
+| Mục báo cáo                              | Kịch bản cung cấp bằng chứng          |
+| ---------------------------------------- | ------------------------------------- |
+| 3.3.7(a) Phát hiện và tổng hợp sự cố     | Failure và danh sách Process Instance |
+| 3.3.7(b) Điều tra và thu thập bằng chứng | Log, Stack Trace, Agent Report        |
+| 3.3.7(c) Kiểm soát và thực thi hành động | T1, T2, T3                            |
+| 3.3.7(d) Xác minh kết quả sau khắc phục  | T1 và T4                              |
+
+Đây cũng là cấu trúc đang có trong bản báo cáo hiện tại.&#x20;
+
+Nhom11_NenTangQuanLyQuyTrinh_BaoCao - Copy(6).docx
+
+
+
+## **4. Tổng số bằng chứng cần thu thập**
+
+# **4**
+
+Kịch bản thực nghiệm
+
+# **9–10**
+
+Ảnh minh chứng dự kiến
+
+Các ảnh phải thể hiện kết quả thực tế, không phải chỉ là kết quả Dry Run.
+
+**Kết luận:** Không cần tiếp tục PG-03 đến PG-08 theo ma trận cũ như các bài kiểm thử độc lập. Ta tập trung hoàn thành T1 → T2 → T3 → T4. Các kiểm thử Dry Run đã làm trước đó chỉ đóng vai trò xác nhận sơ bộ Policy Gate.
+
+**Bước tiếp theo là T1:** dùng một Failure có phạm vi ảnh hưởng nhỏ, kiểm tra Agent tự RETRY và xác minh thành công. Đây là kịch bản quan trọng nhất vì có thể cung cấp bằng chứng cho hai nội dung của báo cáo cùng lúc.

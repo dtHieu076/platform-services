@@ -35,201 +35,206 @@ import org.springframework.web.socket.WebSocketSession;
 @RequiredArgsConstructor
 public class WorkerSessionServiceImpl implements WorkerSessionService {
 
-    private static final int DEFAULT_MAX_JOBS = 50;
-    private static final long DEFAULT_JOB_TIMEOUT_MS = 300_000L;
+  private static final int DEFAULT_MAX_JOBS = 50;
+  private static final long DEFAULT_JOB_TIMEOUT_MS = 300_000L;
 
-    private final WorkerSessionRegistry registry;
-    private final WorkerStreamCoordinator coordinator;
-    private final ServiceWorkerAuthorizationPort authorization;
-    private final WorkerLifecyclePort workerLifecycle;
-    private final ObjectMapper objectMapper;
-    private final UiRealtimePublisher realtime;
+  private final WorkerSessionRegistry registry;
+  private final WorkerStreamCoordinator coordinator;
+  private final ServiceWorkerAuthorizationPort authorization;
+  private final WorkerLifecyclePort workerLifecycle;
+  private final ObjectMapper objectMapper;
+  private final UiRealtimePublisher realtime;
 
-    @Override
-    public RegisterOutcome register(WebSocketSession ws, WsMessages.Register r) {
-        AuthenticatedServiceResponse authenticated = principalOf(ws);
-        if (authenticated == null) {
-            return RegisterOutcome.failure("unauthenticated", 4401);
-        }
-        if (r.workerId() == null || r.workerId().isBlank()) {
-            return RegisterOutcome.failure("missing-worker-id", 4400);
-        }
-        if (r.topics() == null || r.topics().isEmpty()) {
-            return RegisterOutcome.failure("missing-topics", 4400);
-        }
-
-        ServicePrincipal servicePrincipal = toServicePrincipal(authenticated);
-
-        List<TopicName> requested = r.topics().stream().map(TopicName::of).toList();
-        List<WorkerTopicGrant> grants = authorization.evaluateTopicGrants(servicePrincipal, requested);
-
-        Set<String> granted = new HashSet<>();
-        List<WsMessages.RejectedTopic> rejected = new ArrayList<>();
-        for (WorkerTopicGrant g : grants) {
-            if (g.granted()) {
-                granted.add(g.topicName().value());
-            } else {
-                rejected.add(
-                        new WsMessages.RejectedTopic(
-                                g.topicName().value(), g.reason() == null ? "UNKNOWN" : g.reason().name()));
-            }
-        }
-
-        if (granted.isEmpty()) {
-            log.warn("ws_register_no_granted_topics workerId={} rejected={}", r.workerId(), rejected);
-            return RegisterOutcome.failure("no-granted-topics", 4403);
-        }
-
-        int maxJobs = resolveEffectiveMaxJobs(authenticated, r.maxJobsActive());
-        long jobTimeout = r.jobTimeoutMs() == null || r.jobTimeoutMs() <= 0
-                ? DEFAULT_JOB_TIMEOUT_MS
-                : r.jobTimeoutMs();
-
-        String sdkVersion = extractMetadataString(r.metadata(), "version");
-        Instant registeredAt = Instant.now();
-
-        WorkerSession session = new WorkerSession(
-                ws.getId(),
-                r.workerId(),
-                authenticated,
-                granted,
-                maxJobs,
-                jobTimeout,
-                ws,
-                objectMapper,
-                sdkVersion,
-                registeredAt);
-
-        registry.register(session);
-
-        try {
-            realtime.publishWorkerStatus(
-                    authenticated.environmentId(),
-                    r.workerId(),
-                    authenticated.serviceId(),
-                    "online",
-                    new ArrayList<>(granted),
-                    Instant.now());
-        } catch (RuntimeException e) {
-            log.warn("ui_broadcast_online_failed error={}", e.getMessage());
-        }
-
-        coordinator.ensureStreamsFor(granted);
-
-        persistWorkerBestEffort(servicePrincipal, r, grants, maxJobs, jobTimeout);
-
-        log.info(
-                "ws_registered workerId={} sessionId={} granted={} rejected={}",
-                r.workerId(),
-                ws.getId(),
-                granted,
-                rejected);
-
-        return RegisterOutcome.success(session, List.copyOf(granted), rejected);
+  @Override
+  public RegisterOutcome register(WebSocketSession ws, WsMessages.Register r) {
+    AuthenticatedServiceResponse authenticated = principalOf(ws);
+    if (authenticated == null) {
+      return RegisterOutcome.failure("unauthenticated", 4401);
+    }
+    if (r.workerId() == null || r.workerId().isBlank()) {
+      return RegisterOutcome.failure("missing-worker-id", 4400);
+    }
+    if (r.topics() == null || r.topics().isEmpty()) {
+      return RegisterOutcome.failure("missing-topics", 4400);
     }
 
-    @Override
-    public void onCapacity(String sessionId, int slots) {
-        coordinator.onCapacity(sessionId, slots);
+    ServicePrincipal servicePrincipal = toServicePrincipal(authenticated);
+
+    List<TopicName> requested = r.topics().stream().map(TopicName::of).toList();
+    List<WorkerTopicGrant> grants = authorization.evaluateTopicGrants(servicePrincipal, requested);
+
+    Set<String> granted = new HashSet<>();
+    List<WsMessages.RejectedTopic> rejected = new ArrayList<>();
+    for (WorkerTopicGrant g : grants) {
+      if (g.granted()) {
+        granted.add(g.topicName().value());
+      } else {
+        rejected.add(
+            new WsMessages.RejectedTopic(
+                g.topicName().value(), g.reason() == null ? "UNKNOWN" : g.reason().name()));
+      }
     }
 
-    @Override
-    public void onHeartbeat(String sessionId, List<Long> activeJobKeys) {
-        coordinator.onHeartbeat(sessionId, activeJobKeys);
+    if (granted.isEmpty()) {
+      log.warn("ws_register_no_granted_topics workerId={} rejected={}", r.workerId(), rejected);
+      return RegisterOutcome.failure("no-granted-topics", 4403);
     }
 
-    @Override
-    public void onJobFinished(String sessionId, long jobKey) {
-        coordinator.onJobFinished(sessionId, jobKey);
+    int maxJobs = resolveEffectiveMaxJobs(authenticated, r.maxJobsActive());
+    long jobTimeout =
+        r.jobTimeoutMs() == null || r.jobTimeoutMs() <= 0
+            ? DEFAULT_JOB_TIMEOUT_MS
+            : r.jobTimeoutMs();
+
+    String sdkVersion = extractMetadataString(r.metadata(), "sdkVersion");
+    log.info(
+        "ws_worker_sdk_metadata workerId={} sdkVersion={} serviceVersion={}",
+        r.workerId(),
+        sdkVersion,
+        extractMetadataString(r.metadata(), "version"));
+    Instant registeredAt = Instant.now();
+
+    WorkerSession session =
+        new WorkerSession(
+            ws.getId(),
+            r.workerId(),
+            authenticated,
+            granted,
+            maxJobs,
+            jobTimeout,
+            ws,
+            objectMapper,
+            sdkVersion,
+            registeredAt);
+
+    registry.register(session);
+
+    try {
+      realtime.publishWorkerStatus(
+          authenticated.environmentId(),
+          r.workerId(),
+          authenticated.serviceId(),
+          "online",
+          new ArrayList<>(granted),
+          Instant.now());
+    } catch (RuntimeException e) {
+      log.warn("ui_broadcast_online_failed error={}", e.getMessage());
     }
 
-    @Override
-    public void onSessionClosed(String sessionId) {
-        registry.remove(sessionId);
+    coordinator.ensureStreamsFor(granted);
+
+    persistWorkerBestEffort(servicePrincipal, r, grants, maxJobs, jobTimeout);
+
+    log.info(
+        "ws_registered workerId={} sessionId={} granted={} rejected={}",
+        r.workerId(),
+        ws.getId(),
+        granted,
+        rejected);
+
+    return RegisterOutcome.success(session, List.copyOf(granted), rejected);
+  }
+
+  @Override
+  public void onCapacity(String sessionId, int slots) {
+    coordinator.onCapacity(sessionId, slots);
+  }
+
+  @Override
+  public void onHeartbeat(String sessionId, List<Long> activeJobKeys) {
+    coordinator.onHeartbeat(sessionId, activeJobKeys);
+  }
+
+  @Override
+  public void onJobFinished(String sessionId, long jobKey) {
+    coordinator.onJobFinished(sessionId, jobKey);
+  }
+
+  @Override
+  public void onSessionClosed(String sessionId) {
+    registry.remove(sessionId);
+  }
+
+  @Override
+  public void closeAll(String reason) {
+    for (WorkerSession s : registry.all()) {
+      s.close(reason);
+    }
+  }
+
+  @Override
+  public void onContextPullResponse(WsMessages.ContextPullResponse response) {
+    registry.completePull(response);
+  }
+
+  private static String extractMetadataString(Map<String, Object> meta, String key) {
+    if (meta == null) return null;
+    Object v = meta.get(key);
+    if (v == null) return null;
+    String s = String.valueOf(v).trim();
+    return s.isEmpty() ? null : s;
+  }
+
+  private AuthenticatedServiceResponse principalOf(WebSocketSession ws) {
+    Object principal = ws.getAttributes().get(ApiKeyHandshakeInterceptor.ATTR_PRINCIPAL);
+    return principal instanceof AuthenticatedServiceResponse asr ? asr : null;
+  }
+
+  private ServicePrincipal toServicePrincipal(AuthenticatedServiceResponse authenticated) {
+    return new ServicePrincipal(
+        ServiceId.of(authenticated.serviceId()),
+        authenticated.serviceName(),
+        authenticated.environmentId(),
+        authenticated.ownerTeamId());
+  }
+
+  private void persistWorkerBestEffort(
+      ServicePrincipal principal,
+      WsMessages.Register r,
+      List<WorkerTopicGrant> grants,
+      int maxJobs,
+      long jobTimeout) {
+    try {
+      workerLifecycle.register(
+          new WorkerRegistration(
+              WorkerId.of(r.workerId()),
+              principal,
+              grants,
+              MaxJobs.of(maxJobs),
+              JobTimeout.of(jobTimeout),
+              r.metadata(),
+              Instant.now()));
+    } catch (RuntimeException e) {
+      log.warn("ws_worker_persist_failed workerId={} error={}", r.workerId(), e.getMessage());
+    }
+  }
+
+  private int resolveEffectiveMaxJobs(
+      AuthenticatedServiceResponse authenticated, Integer sdkReported) {
+
+    Integer policyMax = authenticated.maxConcurrentTasks();
+
+    int sdkValue = sdkReported == null || sdkReported <= 0 ? Integer.MAX_VALUE : sdkReported;
+    int policyValue = policyMax == null || policyMax <= 0 ? Integer.MAX_VALUE : policyMax;
+    int effective = Math.min(sdkValue, policyValue);
+
+    if (effective == Integer.MAX_VALUE) {
+      effective = DEFAULT_MAX_JOBS;
+      log.warn(
+          "worker_max_jobs_fallback serviceId={} workerId={} — neither SDK nor policy "
+              + "provided maxJobsActive; using default {}",
+          authenticated.serviceId(),
+          "?",
+          DEFAULT_MAX_JOBS);
+    } else if (policyValue < sdkValue) {
+      log.info(
+          "worker_max_jobs_capped_by_policy serviceId={} sdkReported={} policyMax={} effective={}",
+          authenticated.serviceId(),
+          sdkReported,
+          policyMax,
+          effective);
     }
 
-    @Override
-    public void closeAll(String reason) {
-        for (WorkerSession s : registry.all()) {
-            s.close(reason);
-        }
-    }
-
-    @Override
-    public void onContextPullResponse(WsMessages.ContextPullResponse response) {
-        registry.completePull(response);
-    }
-
-    private static String extractMetadataString(Map<String, Object> meta, String key) {
-        if (meta == null)
-            return null;
-        Object v = meta.get(key);
-        if (v == null)
-            return null;
-        String s = String.valueOf(v).trim();
-        return s.isEmpty() ? null : s;
-    }
-
-    private AuthenticatedServiceResponse principalOf(WebSocketSession ws) {
-        Object principal = ws.getAttributes().get(ApiKeyHandshakeInterceptor.ATTR_PRINCIPAL);
-        return principal instanceof AuthenticatedServiceResponse asr ? asr : null;
-    }
-
-    private ServicePrincipal toServicePrincipal(AuthenticatedServiceResponse authenticated) {
-        return new ServicePrincipal(
-                ServiceId.of(authenticated.serviceId()),
-                authenticated.serviceName(),
-                authenticated.environmentId(),
-                authenticated.ownerTeamId());
-    }
-
-    private void persistWorkerBestEffort(
-            ServicePrincipal principal,
-            WsMessages.Register r,
-            List<WorkerTopicGrant> grants,
-            int maxJobs,
-            long jobTimeout) {
-        try {
-            workerLifecycle.register(
-                    new WorkerRegistration(
-                            WorkerId.of(r.workerId()),
-                            principal,
-                            grants,
-                            MaxJobs.of(maxJobs),
-                            JobTimeout.of(jobTimeout),
-                            r.metadata(),
-                            Instant.now()));
-        } catch (RuntimeException e) {
-            log.warn("ws_worker_persist_failed workerId={} error={}", r.workerId(), e.getMessage());
-        }
-    }
-
-    private int resolveEffectiveMaxJobs(
-            AuthenticatedServiceResponse authenticated, Integer sdkReported) {
-
-        Integer policyMax = authenticated.maxConcurrentTasks();
-
-        int sdkValue = sdkReported == null || sdkReported <= 0 ? Integer.MAX_VALUE : sdkReported;
-        int policyValue = policyMax == null || policyMax <= 0 ? Integer.MAX_VALUE : policyMax;
-        int effective = Math.min(sdkValue, policyValue);
-
-        if (effective == Integer.MAX_VALUE) {
-            effective = DEFAULT_MAX_JOBS;
-            log.warn(
-                    "worker_max_jobs_fallback serviceId={} workerId={} — neither SDK nor policy "
-                            + "provided maxJobsActive; using default {}",
-                    authenticated.serviceId(),
-                    "?",
-                    DEFAULT_MAX_JOBS);
-        } else if (policyValue < sdkValue) {
-            log.info(
-                    "worker_max_jobs_capped_by_policy serviceId={} sdkReported={} policyMax={} effective={}",
-                    authenticated.serviceId(),
-                    sdkReported,
-                    policyMax,
-                    effective);
-        }
-
-        return effective;
-    }
+    return effective;
+  }
 }

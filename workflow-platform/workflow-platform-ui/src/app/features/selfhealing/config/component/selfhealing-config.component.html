@@ -78,7 +78,8 @@
             [progression]="autonomyProgression()"
             [saving]="autonomyProgressionStatus() === 'loading'"
             [errorMessage]="autonomyProgressionError()?.message ?? null"
-            (upgrade)="onUpgradeAutonomy()" />
+            (upgrade)="onUpgradeAutonomy()"
+            (downgrade)="onDowngradeAutonomy($event)" />
         }
       }
     </div>

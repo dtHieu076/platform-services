@@ -81,14 +81,9 @@ public class PolicyGate {
               + env.getAutoApproveMaxBlastRadius());
     }
 
-    // Rule 8: MEDIUM + autonomy < L2 hoặc không có precedent
-    if (action.risk() == RiskTier.MEDIUM) {
-      boolean hasPrecedent =
-          memory.hasVerifiedPrecedent(
-              in.failure().getEnvironmentId(), in.failure().getFingerprint(), action.id());
-      if (autonomy.ordinal() < AutonomyLevel.L2.ordinal() || !hasPrecedent) {
-        return PolicyDecision.needApproval(8, "MEDIUM_RISK_NO_PRECEDENT_OR_LOW_AUTONOMY");
-      }
+    // Rule 8: MEDIUM requires approval only below L2
+    if (action.risk() == RiskTier.MEDIUM && autonomy.ordinal() < AutonomyLevel.L2.ordinal()) {
+      return PolicyDecision.needApproval(8, "MEDIUM_RISK_LOW_AUTONOMY");
     }
 
     // Rule 9: retry quá limit

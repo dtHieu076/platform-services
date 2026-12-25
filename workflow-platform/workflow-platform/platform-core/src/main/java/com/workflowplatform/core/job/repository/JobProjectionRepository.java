@@ -18,32 +18,32 @@ public interface JobProjectionRepository
         extends JpaRepository<JobProjectionEntity, Long>,
         JpaSpecificationExecutor<JobProjectionEntity> {
 
-    // ============================================================
-    // BASIC LOOKUP
-    // ============================================================
+  // ============================================================
+  // BASIC LOOKUP
+  // ============================================================
 
-    Optional<JobProjectionEntity> findByZeebeKey(Long zeebeKey);
+  Optional<JobProjectionEntity> findByZeebeKey(Long zeebeKey);
 
-    List<JobProjectionEntity> findByEnvironmentIdAndZeebeKeyIn(
-            UUID environmentId, Collection<Long> zeebeKeys);
+  List<JobProjectionEntity> findByEnvironmentIdAndZeebeKeyIn(
+          UUID environmentId, Collection<Long> zeebeKeys);
 
-    // ============================================================
-    // SERVICE LOOKUP — dùng bởi ServiceJobLookupAdapter
-    // ============================================================
+  // ============================================================
+  // SERVICE LOOKUP — dùng bởi ServiceJobLookupAdapter
+  // ============================================================
 
-    long countByLockedByServiceIdAndStatus(UUID serviceId, String status);
+  long countByLockedByServiceIdAndStatus(UUID serviceId, String status);
 
-    long countByLockedByServiceIdAndStatusAndCompletedAtAfter(
-            UUID serviceId, String status, Instant since);
+  long countByLockedByServiceIdAndStatusAndCompletedAtAfter(
+          UUID serviceId, String status, Instant since);
 
-    List<JobProjectionEntity> findByLockedByServiceIdAndStatusAndCompletedAtAfterOrderByCompletedAtDesc(
-            UUID serviceId, String status, Instant since, Pageable pageable);
+  List<JobProjectionEntity> findByLockedByServiceIdAndStatusAndCompletedAtAfterOrderByCompletedAtDesc(
+          UUID serviceId, String status, Instant since, Pageable pageable);
 
-    // ============================================================
-    // METRICS AGGREGATION — dùng bởi ServiceMetricsAggregationAdapter
-    // ============================================================
+  // ============================================================
+  // METRICS AGGREGATION — dùng bởi ServiceMetricsAggregationAdapter
+  // ============================================================
 
-    @Query(value = """
+  @Query(value = """
             SELECT
               j.locked_by_service_id             AS serviceId,
               COUNT(*)                           AS total,
@@ -62,9 +62,9 @@ public interface JobProjectionRepository
               AND j.locked_by_service_id IS NOT NULL
             GROUP BY j.locked_by_service_id
             """, nativeQuery = true)
-    List<Object[]> aggregateServiceMetrics(@Param("from") Instant from, @Param("to") Instant to);
+  List<Object[]> aggregateServiceMetrics(@Param("from") Instant from, @Param("to") Instant to);
 
-    @Query(value = """
+  @Query(value = """
             SELECT
               COUNT(*)                           AS total,
               COUNT(*) FILTER (WHERE j.status = 'completed') AS completed,
@@ -81,20 +81,20 @@ public interface JobProjectionRepository
               AND j.completed_at >= :from
               AND j.completed_at < :to
             """, nativeQuery = true)
-    List<Object[]> aggregateServiceMetricsForService(
-            @Param("serviceId") UUID serviceId, @Param("from") Instant from, @Param("to") Instant to);
+  List<Object[]> aggregateServiceMetricsForService(
+          @Param("serviceId") UUID serviceId, @Param("from") Instant from, @Param("to") Instant to);
 
-    // ============================================================
-    // LIVE-STATS AGGREGATION — dùng bởi ServiceQueryServiceImpl.liveStats()
-    // ============================================================
+  // ============================================================
+  // LIVE-STATS AGGREGATION — dùng bởi ServiceQueryServiceImpl.liveStats()
+  // ============================================================
 
-    /**
-     * Tổng hợp 24h cho một service.
-     *
-     * <p>Alias cột phải khớp getter của interface projection: {@code completed}, {@code failed},
-     * {@code averageDurationMs}.
-     */
-    @Query(value = """
+  /**
+   * Tổng hợp 24h cho một service.
+   *
+   * <p>Alias cột phải khớp getter của interface projection: {@code completed}, {@code failed},
+   * {@code averageDurationMs}.
+   */
+  @Query(value = """
             SELECT
               COUNT(*) FILTER (WHERE j.status = 'completed') AS completed,
               COUNT(*) FILTER (WHERE j.status = 'failed')    AS failed,
@@ -104,17 +104,17 @@ public interface JobProjectionRepository
               AND j.locked_by_service_id = :serviceId
               AND j.completed_at >= :since
             """, nativeQuery = true)
-    ServiceJobPort.ServiceJobSummaryProjection summary24hForService(
-            @Param("environmentId") UUID environmentId,
-            @Param("serviceId") UUID serviceId,
-            @Param("since") Instant since);
+  ServiceJobPort.ServiceJobSummaryProjection summary24hForService(
+          @Param("environmentId") UUID environmentId,
+          @Param("serviceId") UUID serviceId,
+          @Param("since") Instant since);
 
-    /**
-     * Số job pending theo topic.
-     *
-     * <p>Trả mảng Object[]: [0]=topicName (String), [1]=count (Number)
-     */
-    @Query(value = """
+  /**
+   * Số job pending theo topic.
+   *
+   * <p>Trả mảng Object[]: [0]=topicName (String), [1]=count (Number)
+   */
+  @Query(value = """
             SELECT j.topic_name, COUNT(*)
             FROM job_projection j
             WHERE j.environment_id = :environmentId
@@ -122,26 +122,26 @@ public interface JobProjectionRepository
               AND j.topic_name IN (:topicNames)
             GROUP BY j.topic_name
             """, nativeQuery = true)
-    List<Object[]> countPendingByTopicNames(
-            @Param("environmentId") UUID environmentId, @Param("topicNames") List<String> topicNames);
+  List<Object[]> countPendingByTopicNames(
+          @Param("environmentId") UUID environmentId, @Param("topicNames") List<String> topicNames);
 
-    /** Thời điểm tạo của job pending cũ nhất trong danh sách topic. */
-    @Query(value = """
+  /** Thời điểm tạo của job pending cũ nhất trong danh sách topic. */
+  @Query(value = """
             SELECT MIN(j.created_at)
             FROM job_projection j
             WHERE j.environment_id = :environmentId
               AND j.status = 'pending'
               AND j.topic_name IN (:topicNames)
             """, nativeQuery = true)
-    Instant findOldestPendingCreatedAt(
-            @Param("environmentId") UUID environmentId, @Param("topicNames") List<String> topicNames);
+  Instant findOldestPendingCreatedAt(
+          @Param("environmentId") UUID environmentId, @Param("topicNames") List<String> topicNames);
 
-    /**
-     * Thời điểm bắt đầu xử lý lâu nhất theo từng worker (dùng để tính "running since").
-     *
-     * <p>Trả mảng Object[]: [0]=workerInstanceId (String), [1]=minLockedAt (Instant)
-     */
-    @Query(value = """
+  /**
+   * Thời điểm bắt đầu xử lý lâu nhất theo từng worker (dùng để tính "running since").
+   *
+   * <p>Trả mảng Object[]: [0]=workerInstanceId (String), [1]=minLockedAt (Instant)
+   */
+  @Query(value = """
             SELECT j.worker_instance_id, MIN(j.locked_at)
             FROM job_projection j
             WHERE j.environment_id = :environmentId
@@ -150,18 +150,18 @@ public interface JobProjectionRepository
               AND j.status = 'locked'
             GROUP BY j.worker_instance_id
             """, nativeQuery = true)
-    List<Object[]> findOldestActiveByWorker(
-            @Param("environmentId") UUID environmentId,
-            @Param("serviceId") UUID serviceId,
-            @Param("workerIds") List<String> workerIds);
+  List<Object[]> findOldestActiveByWorker(
+          @Param("environmentId") UUID environmentId,
+          @Param("serviceId") UUID serviceId,
+          @Param("workerIds") List<String> workerIds);
 
-    /**
-     * Metrics 60s theo worker.
-     *
-     * <p>Trả mảng Object[]: [0]=workerInstanceId, [1]=completed, [2]=failed, [3]=avgDurationMs
-     * (Double), [4]=p95DurationMs (Double, do PERCENTILE_CONT trả về double)
-     */
-    @Query(value = """
+  /**
+   * Metrics 60s theo worker.
+   *
+   * <p>Trả mảng Object[]: [0]=workerInstanceId, [1]=completed, [2]=failed, [3]=avgDurationMs
+   * (Double), [4]=p95DurationMs (Double, do PERCENTILE_CONT trả về double)
+   */
+  @Query(value = """
             SELECT
               j.worker_instance_id                           AS workerInstanceId,
               COUNT(*) FILTER (WHERE j.status = 'completed') AS completed,
@@ -176,18 +176,18 @@ public interface JobProjectionRepository
               AND j.completed_at >= :since
             GROUP BY j.worker_instance_id
             """, nativeQuery = true)
-    List<Object[]> aggregateWorkerMetricsSince(
-            @Param("environmentId") UUID environmentId,
-            @Param("serviceId") UUID serviceId,
-            @Param("workerIds") List<String> workerIds,
-            @Param("since") Instant since);
+  List<Object[]> aggregateWorkerMetricsSince(
+          @Param("environmentId") UUID environmentId,
+          @Param("serviceId") UUID serviceId,
+          @Param("workerIds") List<String> workerIds,
+          @Param("since") Instant since);
 
-    /**
-     * Số job completed theo topic kể từ mốc thời gian.
-     *
-     * <p>Trả mảng Object[]: [0]=topicName, [1]=count
-     */
-    @Query(value = """
+  /**
+   * Số job completed theo topic kể từ mốc thời gian.
+   *
+   * <p>Trả mảng Object[]: [0]=topicName, [1]=count
+   */
+  @Query(value = """
             SELECT j.topic_name, COUNT(*)
             FROM job_projection j
             WHERE j.environment_id = :environmentId
@@ -196,17 +196,17 @@ public interface JobProjectionRepository
               AND j.completed_at >= :since
             GROUP BY j.topic_name
             """, nativeQuery = true)
-    List<Object[]> countCompletedByTopicSince(
-            @Param("environmentId") UUID environmentId,
-            @Param("topicNames") List<String> topicNames,
-            @Param("since") Instant since);
+  List<Object[]> countCompletedByTopicSince(
+          @Param("environmentId") UUID environmentId,
+          @Param("topicNames") List<String> topicNames,
+          @Param("since") Instant since);
 
-    /**
-     * Số job failed theo topic kể từ mốc thời gian.
-     *
-     * <p>Trả mảng Object[]: [0]=topicName, [1]=count
-     */
-    @Query(value = """
+  /**
+   * Số job failed theo topic kể từ mốc thời gian.
+   *
+   * <p>Trả mảng Object[]: [0]=topicName, [1]=count
+   */
+  @Query(value = """
             SELECT j.topic_name, COUNT(*)
             FROM job_projection j
             WHERE j.environment_id = :environmentId
@@ -215,17 +215,17 @@ public interface JobProjectionRepository
               AND j.completed_at >= :since
             GROUP BY j.topic_name
             """, nativeQuery = true)
-    List<Object[]> countFailedByTopicSince(
-            @Param("environmentId") UUID environmentId,
-            @Param("topicNames") List<String> topicNames,
-            @Param("since") Instant since);
+  List<Object[]> countFailedByTopicSince(
+          @Param("environmentId") UUID environmentId,
+          @Param("topicNames") List<String> topicNames,
+          @Param("since") Instant since);
 
-    /**
-     * Thời lượng xử lý trung bình theo topic kể từ mốc thời gian.
-     *
-     * <p>Trả mảng Object[]: [0]=topicName, [1]=avgDurationMs (Double)
-     */
-    @Query(value = """
+  /**
+   * Thời lượng xử lý trung bình theo topic kể từ mốc thời gian.
+   *
+   * <p>Trả mảng Object[]: [0]=topicName, [1]=avgDurationMs (Double)
+   */
+  @Query(value = """
             SELECT j.topic_name, AVG(j.processing_duration_ms)
             FROM job_projection j
             WHERE j.environment_id = :environmentId
@@ -234,24 +234,24 @@ public interface JobProjectionRepository
               AND j.completed_at >= :since
             GROUP BY j.topic_name
             """, nativeQuery = true)
-    List<Object[]> avgDurationByTopicSince(
-            @Param("environmentId") UUID environmentId,
-            @Param("topicNames") List<String> topicNames,
-            @Param("since") Instant since);
+  List<Object[]> avgDurationByTopicSince(
+          @Param("environmentId") UUID environmentId,
+          @Param("topicNames") List<String> topicNames,
+          @Param("since") Instant since);
 
-    // ============================================================
-    // PROCESS-INSTANCE LOOKUP — dùng bởi processinstance module
-    // ============================================================
+  // ============================================================
+  // PROCESS-INSTANCE LOOKUP — dùng bởi processinstance module
+  // ============================================================
 
-    List<JobProjectionEntity> findByProcessInstanceIdAndStatusIn(
-            UUID processInstanceId, Collection<String> statuses);
+  List<JobProjectionEntity> findByProcessInstanceIdAndStatusIn(
+          UUID processInstanceId, Collection<String> statuses);
 
-    // ============================================================
-    // PROJECTION WRITE — upsert từ ProjectionWorker
-    // ============================================================
+  // ============================================================
+  // PROJECTION WRITE — upsert từ ProjectionWorker
+  // ============================================================
 
-    @Modifying
-    @Query(nativeQuery = true, value = """
+  @Modifying
+  @Query(nativeQuery = true, value = """
             INSERT INTO job_projection (
               zeebe_key, intent, status, worker, worker_instance_id,
               locked_by_service_id, locked_by_service_name, lock_expiry_time,
@@ -304,42 +304,42 @@ public interface JobProjectionRepository
               variables              = EXCLUDED.variables,
               updated_at             = now()
             """)
-    void upsert(
-            @Param("zeebeKey") Long zeebeKey,
-            @Param("intent") String intent,
-            @Param("status") String status,
-            @Param("worker") String worker,
-            @Param("workerInstanceId") String workerInstanceId,
-            @Param("lockedByServiceId") UUID lockedByServiceId,
-            @Param("lockedByServiceName") String lockedByServiceName,
-            @Param("lockExpiryTime") Instant lockExpiryTime,
-            @Param("retries") Integer retries,
-            @Param("retryCount") Integer retryCount,
-            @Param("retryRemaining") Integer retryRemaining,
-            @Param("errorCode") String errorCode,
-            @Param("errorMessage") String errorMessage,
-            @Param("errorDetails") String errorDetails,
-            @Param("processInstanceKey") Long processInstanceKey,
-            @Param("processInstanceId") UUID processInstanceId,
-            @Param("processKey") String processKey,
-            @Param("businessKey") String businessKey,
-            @Param("processDefinitionId") UUID processDefinitionId,
-            @Param("elementInstanceKey") Long elementInstanceKey,
-            @Param("elementId") String elementId,
-            @Param("elementName") String elementName,
-            @Param("topicId") UUID topicId,
-            @Param("topicName") String topicName,
-            @Param("bpmnProcessId") String bpmnProcessId,
-            @Param("createdAt") Instant createdAt,
-            @Param("activatedAt") Instant activatedAt,
-            @Param("completedAt") Instant completedAt,
-            @Param("failedAt") Instant failedAt,
-            @Param("canceledAt") Instant canceledAt,
-            @Param("processingDurationMs") Integer processingDurationMs,
-            @Param("variables") String variables,
-            @Param("environmentId") UUID environmentId);
+  void upsert(
+          @Param("zeebeKey") Long zeebeKey,
+          @Param("intent") String intent,
+          @Param("status") String status,
+          @Param("worker") String worker,
+          @Param("workerInstanceId") String workerInstanceId,
+          @Param("lockedByServiceId") UUID lockedByServiceId,
+          @Param("lockedByServiceName") String lockedByServiceName,
+          @Param("lockExpiryTime") Instant lockExpiryTime,
+          @Param("retries") Integer retries,
+          @Param("retryCount") Integer retryCount,
+          @Param("retryRemaining") Integer retryRemaining,
+          @Param("errorCode") String errorCode,
+          @Param("errorMessage") String errorMessage,
+          @Param("errorDetails") String errorDetails,
+          @Param("processInstanceKey") Long processInstanceKey,
+          @Param("processInstanceId") UUID processInstanceId,
+          @Param("processKey") String processKey,
+          @Param("businessKey") String businessKey,
+          @Param("processDefinitionId") UUID processDefinitionId,
+          @Param("elementInstanceKey") Long elementInstanceKey,
+          @Param("elementId") String elementId,
+          @Param("elementName") String elementName,
+          @Param("topicId") UUID topicId,
+          @Param("topicName") String topicName,
+          @Param("bpmnProcessId") String bpmnProcessId,
+          @Param("createdAt") Instant createdAt,
+          @Param("activatedAt") Instant activatedAt,
+          @Param("completedAt") Instant completedAt,
+          @Param("failedAt") Instant failedAt,
+          @Param("canceledAt") Instant canceledAt,
+          @Param("processingDurationMs") Integer processingDurationMs,
+          @Param("variables") String variables,
+          @Param("environmentId") UUID environmentId);
 
-    @Query(value = """
+  @Query(value = """
             SELECT j.process_definition_id,
                    j.element_id,
                    j.topic_name,
@@ -358,10 +358,10 @@ public interface JobProjectionRepository
               AND j.topic_name IS NOT NULL
             GROUP BY j.process_definition_id, j.element_id, j.topic_name
             """, nativeQuery = true)
-    List<Object[]> aggregateByProcessElementTopic(
-            @Param("from") Instant from, @Param("to") Instant to);
+  List<Object[]> aggregateByProcessElementTopic(
+          @Param("from") Instant from, @Param("to") Instant to);
 
-    @Query(value = """
+  @Query(value = """
             SELECT * FROM job_projection j
             WHERE j.environment_id = :environmentId
               AND j.status = 'completed'
@@ -370,8 +370,18 @@ public interface JobProjectionRepository
             ORDER BY j.completed_at DESC
             LIMIT 1
             """, nativeQuery = true)
-    Optional<JobProjectionEntity> findTopSuccessSample(
-            @Param("environmentId") UUID environmentId,
-            @Param("elementId") String elementId,
-            @Param("topicName") String topicName);
+  Optional<JobProjectionEntity> findTopSuccessSample(
+          @Param("environmentId") UUID environmentId,
+          @Param("elementId") String elementId,
+          @Param("topicName") String topicName);
+
+  @Query(
+      value =
+          """
+          SELECT *
+          FROM public.job_projection
+          WHERE zeebe_key = :jobKey
+          """,
+      nativeQuery = true)
+  Optional<JobProjectionEntity> findProjectionByZeebeKeyNative(@Param("jobKey") Long jobKey);
 }

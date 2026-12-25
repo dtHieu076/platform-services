@@ -25,4 +25,6 @@ public interface AgentSessionService {
   AgentContracts.AgentReportResponse getReport(UUID envId, UUID sessionId);
 
   List<ConfigContracts.AuditExportRow> auditExport(UUID envId, Instant from, Instant to);
+
+  AgentSessionResponse resume(UUID envId, UUID sessionId, UUID actorId);
 }

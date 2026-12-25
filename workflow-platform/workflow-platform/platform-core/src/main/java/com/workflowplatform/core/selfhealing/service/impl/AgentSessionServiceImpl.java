@@ -66,6 +66,18 @@ public class AgentSessionServiceImpl implements AgentSessionService {
 
   @Override
   @Transactional
+  public AgentSessionResponse resume(UUID envId, UUID sessionId, UUID actorId) {
+
+    // Validate session ownership and environment.
+    loadOrThrow(envId, sessionId);
+
+    AgentSessionEntity resumed = mgr.resumeAfterMaxSteps(sessionId, actorId);
+
+    return toResponse(resumed, steps.findBySessionIdOrderBySeqAsc(sessionId));
+  }
+
+  @Override
+  @Transactional
   public AgentSessionResponse investigate(UUID envId, UUID failureId, UUID actorId) {
     FailureEntity failure =
         failures

@@ -58,11 +58,6 @@ public class FailureTriageWorker {
         Optional<CatalogMatchResult> match = catalog.match(f);
         if (match.isPresent() && hasPlaybook(match.get())) {
           playbookMatched++;
-          log.info(
-              "triage_playbook_match failureId={} code={} (agent path used until playbook runner"
-                  + " ships)",
-              f.getId(),
-              match.get().entry().getCode());
         }
 
         boolean aiAvailable =
@@ -93,12 +88,6 @@ public class FailureTriageWorker {
         log.warn("triage_route_failed failureId={} error={}", f.getId(), ex.getMessage());
       }
     }
-    log.info(
-        "triage_router total={} playbookMatched={} agent={} degraded={}",
-        detected.size(),
-        playbookMatched,
-        agent,
-        degraded);
   }
 
   private static boolean hasPlaybook(CatalogMatchResult m) {

@@ -1,6 +1,7 @@
 package com.workflowplatform.core.jobgateway.integration.adapter;
 
 import com.workflowplatform.core.jobgateway.integration.ProcessInstanceLookupPort;
+import com.workflowplatform.core.processinstance.entity.ProcessInstanceEntity;
 import com.workflowplatform.core.processinstance.repository.ProcessInstanceRepository;
 import java.util.Optional;
 import java.util.UUID;
@@ -23,8 +24,11 @@ public final class JpaProcessInstanceLookupAdapter implements ProcessInstanceLoo
 
   @Override
   public Optional<UUID> findInstanceIdByZeebeProcessInstanceKey(long zeebeProcessInstanceKey) {
-    return repository
-        .findByZeebeProcessInstanceKey(zeebeProcessInstanceKey)
-        .map(entity -> entity.getId());
+
+    if (zeebeProcessInstanceKey <= 0L) {
+      return Optional.empty();
+    }
+
+    return Optional.of(ProcessInstanceEntity.deterministicId(zeebeProcessInstanceKey));
   }
 }

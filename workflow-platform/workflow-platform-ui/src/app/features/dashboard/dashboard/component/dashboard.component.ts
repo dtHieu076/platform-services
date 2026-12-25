@@ -1,4 +1,4 @@
-﻿import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+﻿import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -12,15 +12,10 @@ import { PipelineStatsStore } from '../store/pipeline-status.store';
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
 })
-export class DashboardComponent implements OnInit, OnDestroy {
+export class DashboardComponent implements OnInit {
   private readonly pipelineStore = inject(PipelineStatsStore);
 
   ngOnInit(): void {
     this.pipelineStore.connect();
-  }
-
-  ngOnDestroy(): void {
-    // RealtimeService là singleton, WS connection giữ nguyên.
-    // Không cần unsubscribe — store chỉ ngừng nhận update khi tab đóng.
   }
 }

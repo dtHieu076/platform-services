@@ -47,6 +47,24 @@ export class QueueMonitorComponent {
   protected readonly lagSparklinePath = computed(() => buildSparkline(this.lagSeries(), 80, 20));
 
   protected readonly statusLabelKey = computed(() => `dashboard.pipeline.status.${this.health()}`);
+
+  // ── Projection / PostgreSQL synchronization ──
+
+  protected readonly projectionHasData = this.store.projectionHasData;
+
+  protected readonly projectionPendingCount = this.store.projectionPendingCount;
+
+  protected readonly projectionTotalProjected = this.store.projectionTotalProjected;
+
+  protected readonly projectionTotalFailed = this.store.projectionTotalFailed;
+
+  protected readonly projectionShards = this.store.projectionShards;
+
+  protected readonly projectionStatus = this.store.projectionStatus;
+
+  protected readonly projectionFetchFailed = this.store.projectionFetchFailed;
+
+  protected readonly projectionSampledAt = this.store.projectionSampledAt;
 }
 
 function buildSparkline(data: readonly number[], w: number, h: number): string {

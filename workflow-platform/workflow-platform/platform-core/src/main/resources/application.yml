@@ -56,10 +56,10 @@ spring:
         locations: classpath:db/migration
     data:
         redis:
-            host: caring-aardvark-93890.upstash.io
+            host: valued-dolphin-211748.upstash.io
             port: 6379
             username: default
-            password: "gQAAAAAAAW7CAAIgcDExMmQ5ZDAyMjgxMGQ0OTg0OGY3NTNkMDY1NGMxOTY1Mg"
+            password: "gQAAAAAAAzskAAIgcDFlMGE2ZjFhMDVlMmI0YzQ1OGM4MWIwMjI0YjQ0YWJjZA"
             ssl:
                 enabled: true
             timeout: 5000ms
@@ -87,6 +87,8 @@ grpc:
         max-inbound-message-size: 67108864
 platform:
     selfhealing:
+        tool-debug:
+            enabled: ${SELF_HEALING_TOOL_DEBUG_ENABLED:true}
         bpmn-review:
             soft-gate:
                 # Ngưỡng severity tối thiểu để hiện cảnh báo trên deploy response
@@ -107,11 +109,11 @@ platform:
         agent:
             poll-ms: ${SELF_HEALING_AGENT_POLL_MS:5000}
             lease-seconds: ${SELF_HEALING_AGENT_LEASE_SEC:60}
-            max-steps: ${SELF_HEALING_AGENT_MAX_STEPS:25}
+            max-steps: ${SELF_HEALING_AGENT_MAX_STEPS:100}
             max-writes: ${SELF_HEALING_AGENT_MAX_WRITES:5}
             max-transient: ${SELF_HEALING_AGENT_MAX_TRANSIENT:3}
-            max-session-minutes: ${SELF_HEALING_AGENT_MAX_MIN:30}
-            max-tokens: ${SELF_HEALING_AGENT_MAX_TOKENS:150000}
+            max-session-minutes: ${SELF_HEALING_AGENT_MAX_MIN:10080}
+            max-tokens: ${SELF_HEALING_AGENT_MAX_TOKENS:300000}
             history-budget-tokens: ${SELF_HEALING_AGENT_HISTORY_BUDGET:6000}
             # LlmGateway
             provider-tpm: ${SELF_HEALING_AGENT_TPM:8000}
@@ -160,7 +162,7 @@ platform:
             auto-approve-min-confidence: ${SELF_HEALING_AUTO_CONFIDENCE:0.8}
             auto-approve-max-blast-radius: ${SELF_HEALING_AUTO_BLAST:5}
         approval:
-            token-ttl-minutes: ${SELF_HEALING_APPROVAL_TTL_MIN:30}
+            token-ttl-minutes: ${SELF_HEALING_APPROVAL_TTL_MIN:10080}
             public-base-url: ${SELF_HEALING_PUBLIC_URL:http://localhost:8080}
             hmac-secret: ${SELF_HEALING_APPROVAL_HMAC_SECRET:changeme-approval-secret}
     inbound-webhook:
@@ -251,7 +253,7 @@ platform:
                 max-batch-bytes: ${BATCH_MAX_BYTES:262144}
                 checkpoint-interval-batches: ${CHECKPOINT_INTERVAL:10}
             backpressure:
-                max-inflight-records: ${MAX_INFLIGHT:50000}
+                max-inflight-records: ${MAX_INFLIGHT:30}
                 reject-policy: ${REJECT_POLICY:reject}
                 block-timeout-ms: ${BLOCK_TIMEOUT_MS:1000}
             # Timeline worker
@@ -304,6 +306,7 @@ logging:
         com.workflowplatform.core.usertask.infrastructure.zeebeexport: DEBUG
         org.springframework.web.client: DEBUG
         org.springframework.ai.openai: DEBUG
+        com.workflowplatform.core.platform.workflowengine.zeebe.export.ZeebeExportIngestController: DEBUG
 worker:
     registry:
         provider: ${WORKER_REGISTRY_PROVIDER:memory}

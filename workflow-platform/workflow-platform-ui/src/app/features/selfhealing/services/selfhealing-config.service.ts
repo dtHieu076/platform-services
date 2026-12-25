@@ -12,15 +12,42 @@ import type {
   LlmTestConnectionResult,
   PolicyConfig,
   RedactionConfig,
+  RemediationActionType,
   SelfhealingConfig,
   SelfhealingFeatureFlag,
   UpdateLlmProviderPayload,
 } from '../models';
 
+// Backend action IDs used by Self-Healing Policy
+const UI_TO_API_POLICY_ACTION = {
+  RETRY: 'retry_incident',
+  RESOLVE_WITH_VARIABLE: 'update_variable',
+  CANCEL_INSTANCE: 'terminate_instance',
+  MODIFY_TOKEN: 'move_token',
+  CUSTOM_WEBHOOK: 'call_webhook',
+} as const;
+
+type SupportedPolicyAction = keyof typeof UI_TO_API_POLICY_ACTION;
+
+type ApiPolicyActionId = (typeof UI_TO_API_POLICY_ACTION)[SupportedPolicyAction];
+
+const API_TO_UI_POLICY_ACTION: Record<ApiPolicyActionId, SupportedPolicyAction> = {
+  retry_incident: 'RETRY',
+  update_variable: 'RESOLVE_WITH_VARIABLE',
+  terminate_instance: 'CANCEL_INSTANCE',
+  move_token: 'MODIFY_TOKEN',
+  call_webhook: 'CUSTOM_WEBHOOK',
+};
+
+// Backend returns action IDs as strings, not UI enum values.
+type ApiPolicyConfig = Omit<PolicyConfig, 'allowedActions'> & {
+  readonly allowedActions: readonly string[];
+};
+
 interface DetailResponse {
   readonly activeLlm: LlmProvider | null;
   readonly llmProviders: readonly LlmProvider[];
-  readonly policy: PolicyConfig;
+  readonly policy: ApiPolicyConfig;
   readonly redaction: RedactionConfig;
   readonly featureFlag: SelfhealingFeatureFlag;
 }
@@ -116,9 +143,11 @@ export class SelfhealingConfigService {
 
   // ─── Policy / Redaction / Flag ───────────────────────────
   updatePolicy(body: PolicyConfig): Observable<PolicyConfig> {
+    const payload = this.toApiPolicy(body);
+
     return this.http
-      .putJson<ApiResponse<PolicyConfig>, PolicyConfig>(`${this.root}/policy`, body, this.opts())
-      .pipe(map((res) => res.data!));
+      .putJson<ApiResponse<ApiPolicyConfig>, ApiPolicyConfig>(`${this.root}/policy`, payload, this.opts())
+      .pipe(map((res) => this.toUiPolicy(res.data!)));
   }
 
   updateRedaction(body: RedactionConfig): Observable<RedactionConfig> {
@@ -172,10 +201,32 @@ export class SelfhealingConfigService {
     return {
       llm,
       llmProviders: providers,
-      policy: detail?.policy ?? this.defaultPolicy(),
+      policy: detail?.policy ? this.toUiPolicy(detail.policy) : this.defaultPolicy(),
       redaction: detail?.redaction ?? { enabled: true, rules: [] },
       featureFlag: detail?.featureFlag ?? { selfhealingEnabled: true, aiEnabled: true },
       budget: llm.budget,
+    };
+  }
+
+  private toUiPolicy(policy: ApiPolicyConfig): PolicyConfig {
+    const allowedActions = (policy.allowedActions ?? [])
+      .map((actionId) => (API_TO_UI_POLICY_ACTION as Partial<Record<string, SupportedPolicyAction>>)[actionId])
+      .filter((action): action is SupportedPolicyAction => action !== undefined);
+
+    return {
+      ...policy,
+      allowedActions: [...new Set(allowedActions)],
+    };
+  }
+
+  private toApiPolicy(policy: PolicyConfig): ApiPolicyConfig {
+    const allowedActions = policy.allowedActions
+      .map((action) => (UI_TO_API_POLICY_ACTION as Partial<Record<RemediationActionType, ApiPolicyActionId>>)[action])
+      .filter((actionId): actionId is ApiPolicyActionId => actionId !== undefined);
+
+    return {
+      ...policy,
+      allowedActions: [...new Set(allowedActions)],
     };
   }
 
@@ -185,15 +236,7 @@ export class SelfhealingConfigService {
       autoApproveMaxBlastRadius: 5,
       maxAttemptsPerFailure: 3,
       verificationWindowSeconds: 120,
-      allowedActions: [
-        'RETRY',
-        'RESOLVE_WITH_VARIABLE',
-        'CANCEL_INSTANCE',
-        'MODIFY_TOKEN',
-        'COMPENSATION',
-        'CUSTOM_WEBHOOK',
-        'ESCALATE',
-      ],
+      allowedActions: ['RETRY', 'RESOLVE_WITH_VARIABLE', 'CANCEL_INSTANCE', 'MODIFY_TOKEN', 'CUSTOM_WEBHOOK'],
     };
   }
 }

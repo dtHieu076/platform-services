@@ -5,6 +5,14 @@ import { TypedHttpClient } from '../../../core/http/typed-http-client.service';
 import { ApiResponse } from '../../../share/contracts/http';
 import { DryRunResult, RemediationActionType, RemediationRun } from '../models';
 
+export interface PolicyDryRunResult {
+  readonly actionType: string;
+  readonly params: Record<string, unknown>;
+  readonly decision: 'AUTO' | 'NEED_APPROVAL' | 'DENY';
+  readonly reason: string;
+  readonly autoExecutable: boolean;
+}
+
 export interface ExecuteRemediationRequest {
   readonly actionType: RemediationActionType;
   readonly parameters: Record<string, unknown>;
@@ -60,6 +68,14 @@ export class RemediationService {
   dryRun(failureId: string) {
     return this.http.postJson<ApiResponse<DryRunResult>>(
       `${this.root}/dry-run/${encodeURIComponent(failureId)}`,
+      {},
+      this.opts(),
+    );
+  }
+
+  dryRunRetryPolicy(failureId: string) {
+    return this.http.postJson<ApiResponse<PolicyDryRunResult>>(
+      `${this.root}/dry-run/${encodeURIComponent(failureId)}?actionType=RETRY`,
       {},
       this.opts(),
     );

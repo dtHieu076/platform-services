@@ -9,10 +9,13 @@ import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.r
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.state.KeySpace;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.state.PShardStateStore;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.state.Reducer;
+import com.workflowplatform.core.processinstance.entity.ProcessInstanceEntity;
 import com.workflowplatform.core.processinstance.integration.adapter.BpmnElementNameResolver;
 import com.workflowplatform.core.processinstance.integration.port.ProcessDefinitionLookupPort;
+import com.workflowplatform.core.processinstance.repository.ProcessInstanceRepository;
 import com.workflowplatform.core.shared.port.CachePort;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -49,6 +52,7 @@ public class ProcessInstanceReducer implements Reducer {
   private final BpmnElementNameResolver names;
   private final WsCoalescingQueue wsQueue;
   private final OutboundWebhookPublisher outboundWebhookPublisher;
+  private final ProcessInstanceRepository processInstances;
 
   @Override
   public String valueType() {
@@ -95,7 +99,8 @@ public class ProcessInstanceReducer implements Reducer {
     ProcessInstanceState currentState =
         existing.orElseGet(() -> createInitialState(record, processInstanceKey, occurredAt));
     if (currentState == null) {
-      return;
+      throw new IllegalStateException(
+          "PROCESS_INSTANCE_STATE_UNAVAILABLE piKey=" + processInstanceKey);
     }
     ProcessInstanceState stateWithBusinessKey = applyBusinessKey(currentState, record.value());
     ProcessInstanceState nextState =
@@ -115,15 +120,40 @@ public class ProcessInstanceReducer implements Reducer {
 
   private ProcessInstanceState createInitialState(
       ZeebeExportedRecord record, long processInstanceKey, Instant occurredAt) {
+
     UUID environmentId = readEnvironmentFromCache(processInstanceKey);
+
+    // Cache đã hết hạn: khôi phục thông tin từ PostgreSQL.
     if (environmentId == null) {
-      LOG.debug("pi_reducer_env_cache_miss zeebeKey={}", processInstanceKey);
-      return null;
+      ProcessInstanceEntity projection =
+          processInstances.findByZeebeProcessInstanceKey(processInstanceKey).orElse(null);
+
+      if (projection == null) {
+        LOG.debug("pi_reducer_env_cache_miss zeebeKey={}", processInstanceKey);
+        return null;
+      }
+
+      environmentId = projection.getEnvironmentId();
+
+      cache.put(
+          ENV_CACHE_PREFIX + processInstanceKey, environmentId.toString(), Duration.ofMinutes(10));
+
+      LOG.warn(
+          "pi_reducer_rehydrated_from_projection zeebeKey={} instanceId={} environmentId={}",
+          processInstanceKey,
+          projection.getId(),
+          environmentId);
+
+      long position = record.position() == null ? 0L : record.position();
+
+      return ProcessInstanceState.fromProjection(projection, position, occurredAt);
     }
+
     String processKey = record.value().path("bpmnProcessId").asText(null);
     if (processKey == null || processKey.isBlank()) {
       return null;
     }
+
     var definition = definitions.findByProcessKey(environmentId, processKey).orElse(null);
     if (definition == null) {
       LOG.debug(
@@ -133,6 +163,7 @@ public class ProcessInstanceReducer implements Reducer {
           processInstanceKey);
       return null;
     }
+
     return ProcessInstanceState.initial(
         processInstanceKey,
         environmentId,

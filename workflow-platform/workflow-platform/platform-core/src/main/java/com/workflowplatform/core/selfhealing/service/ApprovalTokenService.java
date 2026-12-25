@@ -25,7 +25,7 @@ public class ApprovalTokenService {
 
   public ApprovalTokenService(
       ApprovalTokenRepository repo,
-      @Value("${platform.selfhealing.approval.token-ttl-minutes:30}") int tokenTtlMinutes) {
+      @Value("${platform.selfhealing.approval.token-ttl-minutes:10080}") int tokenTtlMinutes) {
     this.repo = repo;
     this.tokenTtlMinutes = tokenTtlMinutes;
   }

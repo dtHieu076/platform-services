@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.web.client.RestTemplateBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -37,6 +38,7 @@ import org.springframework.web.client.RestTemplate;
  * <p>5 action hiện tại tương ứng 1-1 với 5 {@code @Bean} cũ trong {@code WriteTools.java}. Logic
  * bên trong executor giữ nguyên byte-for-byte.
  */
+@Slf4j
 @Configuration
 public class ActionExecutors {
 
@@ -177,12 +179,14 @@ public class ActionExecutors {
           Object value = args.get("value");
           String rationale = AgentTool.strArg(args, "rationale", "self-healing update variable");
 
+          String auditReason =
+              rationale.startsWith("[AI Agent]") ? rationale : "[AI Agent] " + rationale;
           try {
             instanceCommands.updateVariable(
                 ctx.environmentId(),
                 instanceId,
                 new UpdateVariableRequest(
-                    variableName, value, null, padNote(rationale), Boolean.TRUE),
+                    variableName, value, null, padNote(auditReason), Boolean.TRUE),
                 null);
 
             UUID resolvedIncident = null;
@@ -195,7 +199,14 @@ public class ActionExecutors {
                     resolvedIncident,
                     new ResolveIncidentRequest(padNote("resolved by variable update")),
                     null);
-              } catch (RuntimeException ignored) {
+              } catch (RuntimeException ex) {
+                log.warn(
+                    "update_variable_incident_resolution_failed instanceId={} incidentId={}"
+                        + " error={}",
+                    instanceId,
+                    resolvedIncident,
+                    ex.getMessage(),
+                    ex);
               }
             }
 
@@ -208,6 +219,15 @@ public class ActionExecutors {
             }
             return AgentTool.ToolResult.ok(out, null);
           } catch (RuntimeException ex) {
+            log.error(
+                "update_variable_execution_failed instanceId={} variableName={} valueType={}"
+                    + " error={}",
+                instanceId,
+                variableName,
+                value == null ? "null" : value.getClass().getSimpleName(),
+                ex.getMessage(),
+                ex);
+
             return AgentTool.ToolResult.error("UPDATE_VARIABLE_FAILED: " + ex.getMessage());
           }
         });

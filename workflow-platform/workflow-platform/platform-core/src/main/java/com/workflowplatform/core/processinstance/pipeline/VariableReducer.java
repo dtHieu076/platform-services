@@ -9,6 +9,8 @@ import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.r
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.state.KeySpace;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.state.PShardStateStore;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.state.Reducer;
+import com.workflowplatform.core.processinstance.entity.ProcessInstanceEntity;
+import com.workflowplatform.core.processinstance.repository.ProcessInstanceRepository;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.time.Instant;
@@ -27,6 +29,7 @@ public class VariableReducer implements Reducer {
 
   private final ObjectMapper objectMapper;
   private final WsCoalescingQueue wsQueue;
+  private final ProcessInstanceRepository processInstances;
 
   @Override
   public String valueType() {
@@ -48,13 +51,33 @@ public class VariableReducer implements Reducer {
 
     ProcessInstanceState pi =
         store.get(KeySpace.PROCESS_INSTANCE, piKey, ProcessInstanceState.class).orElse(null);
+
+    if (pi == null) {
+      ProcessInstanceEntity projection =
+          processInstances.findByZeebeProcessInstanceKey(piKey).orElse(null);
+
+      if (projection != null) {
+        // Khôi phục trạng thái gốc từ PostgreSQL khi RocksDB chưa có.
+        pi = ProcessInstanceState.fromProjection(projection, pos, at);
+
+        // Ghi vào cùng WriteBatch với VariableState để bảo đảm tính nhất quán.
+        store.put(KeySpace.PROCESS_INSTANCE, piKey, pi, batch);
+
+        LOG.warn(
+            "variable_reducer_rehydrated_process_instance piKey={} instanceId={} name={}",
+            piKey,
+            projection.getId(),
+            name);
+      }
+    }
+
     if (pi == null) {
       throw new IllegalStateException(
           "VARIABLE_REQUIRES_PI_STATE piKey="
               + piKey
               + " name="
               + name
-              + " — record VARIABLE phải được reduce sau PROCESS_INSTANCE");
+              + " — không tìm thấy Process Instance trong RocksDB và PostgreSQL");
     }
 
     Map<String, Object> parsed = parseValue(v.path("value"));

@@ -1,0 +1,672 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+src/
+  main/
+    java/
+      com/
+        fraud_service_demo/
+          api/
+            DemoTestController.java
+            OrderControllerV2.java
+            OrderFulfillmentV2Controller.java
+            StartOrderRequest.java
+          FraudHandler.java
+          FraudServiceApplication.java
+    resources/
+      application.properties
+Dockerfile
+pom.xml
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="src/main/java/com/fraud_service_demo/api/DemoTestController.java">
+package com.fraud_service_demo.api;
+
+import java.time.Instant;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Endpoint test-mode CHỈ dùng cho demo self-healing.
+ *
+ * <p>Cho phép "đầu độc" payload trước khi start workflow để kích hoạt các failure
+ * scenario có chủ đích:
+ *
+ * <ul>
+ *   <li>AMOUNT_AS_STRING: amount bị đổi thành "NOT_A_NUMBER" → SDK không parse được
+ *       BigDecimal → VariableTypeException → JOB_FAILED với TYPE_DRIFT evidence
+ *       → agent đề xuất update_variable (MEDIUM risk, cần approval).
+ * </ul>
+ *
+ * <p><b>Không bật trên production</b> — chỉ service demo.
+ */
+@RestController
+@RequestMapping("/api/test")
+public class DemoTestController {
+
+    public enum Mode {
+        NONE,
+        AMOUNT_AS_STRING
+    }
+
+    private static final AtomicReference<Mode> MODE = new AtomicReference<>(Mode.NONE);
+
+    @PostMapping("/poison")
+    public Map<String, Object> setPoison(@RequestParam String mode) {
+        Mode next;
+        try {
+            next = Mode.valueOf(mode.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            return Map.of(
+                    "error", "INVALID_MODE",
+                    "allowed", java.util.List.of(Mode.values()),
+                    "received", mode);
+        }
+        MODE.set(next);
+        return Map.of("poisonMode", next.name(), "setAt", Instant.now().toString());
+    }
+
+    @GetMapping("/poison")
+    public Map<String, Object> getPoison() {
+        return Map.of("poisonMode", MODE.get().name());
+    }
+
+    /** Called by OrderControllerV2 before putting variables into workflow. */
+    public static Mode current() {
+        return MODE.get();
+    }
+}
+</file>
+
+<file path="src/main/java/com/fraud_service_demo/api/OrderControllerV2.java">
+package com.fraud_service_demo.api;
+
+import com.workflowplatform.sdk.client.WorkflowPlatformClient;
+import com.workflowplatform.sdk.dto.process.ProcessInstanceResponse;
+import com.workflowplatform.sdk.dto.process.StartProcessInstanceRequest;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Entry point cho BPMN mới {@code order-purchase} (có webhook payment).
+ * Tách riêng khỏi {@link OrderController} để test flow cũ không bị ảnh hưởng.
+ */
+@RestController
+@RequestMapping("/api/orders/v2")
+public class OrderControllerV2 {
+
+    private static final Logger LOG = LoggerFactory.getLogger(OrderControllerV2.class);
+    private static final String PROCESS_KEY = "order-purchase-v3";
+
+    private final WorkflowPlatformClient client;
+
+    public OrderControllerV2(WorkflowPlatformClient client) {
+        this.client = client;
+    }
+
+    @PostMapping
+    public ResponseEntity<ProcessInstanceResponse> startOrder(@RequestBody StartOrderRequest req) {
+
+        String orderId = (req.orderId() != null && !req.orderId().isBlank())
+                ? req.orderId()
+                : "ORD-" + UUID.randomUUID().toString().substring(0, 8);
+        String businessKey = (req.businessKey() != null && !req.businessKey().isBlank())
+                ? req.businessKey()
+                : orderId;
+
+        Map<String, Object> variables = new HashMap<>();
+        variables.put("orderId", orderId);
+        variables.put("customerId", req.customerId());
+        variables.put("customerEmail", req.customerEmail());
+        variables.put("shippingAddress", req.shippingAddress());
+        variables.put("items", req.items() == null ? List.of() : req.items());
+
+        // DEMO POISON: đổi amount thành String để trigger VariableTypeException
+        // ở fraud-service worker (parse BigDecimal). Xem DemoTestController.
+        if (DemoTestController.current() == DemoTestController.Mode.AMOUNT_AS_STRING) {
+            variables.put("amount", "NOT_A_NUMBER");
+            LOG.warn("[ORDER-V2] DEMO POISON ACTIVE — amount forced to 'NOT_A_NUMBER'"
+                    + " (original amount={})", req.amount());
+        } else {
+            variables.put("amount", req.amount());
+        }
+
+        LOG.info("[ORDER-V2] Starting process '{}' businessKey={} orderId={} amount={}",
+                PROCESS_KEY, businessKey, orderId, req.amount());
+
+        StartProcessInstanceRequest sdkRequest = StartProcessInstanceRequest.builder()
+                .processKey(PROCESS_KEY)
+                .businessKey(businessKey)
+                .variables(variables)
+                .callerReference("fraud-service-demo")
+                .build();
+
+        ProcessInstanceResponse response = client.processInstance().start(sdkRequest);
+
+        LOG.info("[ORDER-V2] Started instance id={} zeebeKey={} status={}",
+                response.getId(), response.getZeebeProcessInstanceKey(), response.getStatus());
+
+        return ResponseEntity.accepted().body(response);
+    }
+}
+</file>
+
+<file path="src/main/java/com/fraud_service_demo/api/OrderFulfillmentV2Controller.java">
+package com.fraud_service_demo.api;
+
+import com.workflowplatform.sdk.client.WorkflowPlatformClient;
+import com.workflowplatform.sdk.dto.process.ProcessInstanceResponse;
+import com.workflowplatform.sdk.dto.process.StartProcessInstanceRequest;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController
+@RequestMapping("/api/orders/fulfillment-v2")
+public class OrderFulfillmentV2Controller {
+
+    private static final Logger LOG =
+            LoggerFactory.getLogger(OrderFulfillmentV2Controller.class);
+
+    private static final String PROCESS_KEY = "order-fulfillment-v2";
+    private static final int MAX_BATCH_SIZE = 100;
+
+    private final WorkflowPlatformClient client;
+
+    public OrderFulfillmentV2Controller(WorkflowPlatformClient client) {
+        this.client = client;
+    }
+
+    // ============================================================
+    // START ONE ORDER
+    // ============================================================
+
+    @PostMapping
+    public ResponseEntity<ProcessInstanceResponse> startOrder(
+            @RequestBody StartOrderRequest req) {
+
+        validateInput(req.customerId(), req.amount());
+
+        String orderId = hasText(req.orderId())
+                ? req.orderId().trim()
+                : generateOrderId();
+
+        String businessKey = hasText(req.businessKey())
+                ? req.businessKey().trim()
+                : orderId;
+
+        ProcessInstanceResponse response = createInstance(
+                orderId,
+                businessKey,
+                req.customerId(),
+                req.customerEmail(),
+                req.amount(),
+                req.shippingAddress(),
+                req.items()
+        );
+
+        return ResponseEntity.accepted().body(response);
+    }
+
+    // ============================================================
+    // START BATCH ORDERS
+    // ============================================================
+
+    @PostMapping("/batch")
+    public ResponseEntity<BatchStartOrderResponse> startBatch(
+            @RequestBody BatchStartOrderRequest req) {
+
+        if (req.count() == null
+                || req.count() < 1
+                || req.count() > MAX_BATCH_SIZE) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "count must be between 1 and " + MAX_BATCH_SIZE
+            );
+        }
+
+        validateInput(req.customerId(), req.amount());
+
+        String orderPrefix = hasText(req.orderIdPrefix())
+                ? req.orderIdPrefix().trim()
+                : "ORD-LOAD";
+
+        String businessPrefix = hasText(req.businessKeyPrefix())
+                ? req.businessKeyPrefix().trim()
+                : orderPrefix;
+
+        List<BatchStartResult> results = new ArrayList<>();
+
+        int started = 0;
+
+        for (int i = 1; i <= req.count(); i++) {
+
+            String suffix = String.format("%02d", i);
+
+            String orderId = orderPrefix + "-" + suffix;
+            String businessKey = businessPrefix + "-" + suffix;
+
+            try {
+                ProcessInstanceResponse response = createInstance(
+                        orderId,
+                        businessKey,
+                        req.customerId(),
+                        req.customerEmail(),
+                        req.amount(),
+                        req.shippingAddress(),
+                        req.items()
+                );
+
+                started++;
+
+                results.add(new BatchStartResult(
+                        i,
+                        orderId,
+                        businessKey,
+                        true,
+                        response.getId(),
+                        response.getZeebeProcessInstanceKey(),
+                        response.getStatus(),
+                        null
+                ));
+
+            } catch (RuntimeException ex) {
+
+                LOG.error(
+                        "Failed to start order {}: {}",
+                        orderId,
+                        ex.getMessage()
+                );
+
+                results.add(new BatchStartResult(
+                        i,
+                        orderId,
+                        businessKey,
+                        false,
+                        null,
+                        null,
+                        null,
+                        ex.getMessage()
+                ));
+            }
+        }
+
+        int failed = req.count() - started;
+
+        BatchStartOrderResponse result = new BatchStartOrderResponse(
+                PROCESS_KEY,
+                req.count(),
+                started,
+                failed,
+                results
+        );
+
+        return ResponseEntity.status(
+                failed == 0
+                        ? HttpStatus.ACCEPTED
+                        : HttpStatus.MULTI_STATUS
+        ).body(result);
+    }
+
+    // ============================================================
+    // PROCESS INSTANCE CREATION
+    // ============================================================
+
+    private ProcessInstanceResponse createInstance(
+            String orderId,
+            String businessKey,
+            String customerId,
+            String customerEmail,
+            BigDecimal amount,
+            String shippingAddress,
+            List<Map<String, Object>> items) {
+
+        Map<String, Object> variables = new HashMap<>();
+
+        variables.put("orderId", orderId);
+        variables.put("customerId", customerId);
+        variables.put("customerEmail", customerEmail);
+        variables.put("amount", amount);
+        variables.put("shippingAddress", shippingAddress);
+        variables.put("items", items == null ? List.of() : items);
+
+        StartProcessInstanceRequest request =
+                StartProcessInstanceRequest.builder()
+                        .processKey(PROCESS_KEY)
+                        .businessKey(businessKey)
+                        .variables(variables)
+                        .callerReference("fraud-service-demo-order-fulfillment-v2")
+                        .build();
+
+        ProcessInstanceResponse response =
+                client.processInstance().start(request);
+
+        LOG.info(
+                "[ORDER-FULFILLMENT-V2] Started order={} businessKey={} instanceId={} zeebeKey={}",
+                orderId,
+                businessKey,
+                response.getId(),
+                response.getZeebeProcessInstanceKey()
+        );
+
+        return response;
+    }
+
+    // ============================================================
+    // VALIDATION / HELPERS
+    // ============================================================
+
+    private void validateInput(String customerId, BigDecimal amount) {
+
+        if (!hasText(customerId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "customerId is required"
+            );
+        }
+
+        if (amount == null || amount.signum() < 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "A valid amount is required"
+            );
+        }
+    }
+
+    private boolean hasText(String value) {
+        return value != null && !value.isBlank();
+    }
+
+    private String generateOrderId() {
+        return "ORD-" + UUID.randomUUID()
+                .toString().substring(0, 8);
+    }
+
+    // ============================================================
+    // REQUEST / RESPONSE DTO
+    // ============================================================
+
+    public record BatchStartOrderRequest(
+            Integer count,
+            String orderIdPrefix,
+            String businessKeyPrefix,
+            String customerId,
+            String customerEmail,
+            BigDecimal amount,
+            String shippingAddress,
+            List<Map<String, Object>> items
+    ) {}
+
+    public record BatchStartResult(
+            int index,
+            String orderId,
+            String businessKey,
+            boolean success,
+            String processInstanceId,
+            Long zeebeProcessInstanceKey,
+            String status,
+            String error
+    ) {}
+
+    public record BatchStartOrderResponse(
+            String processKey,
+            int requested,
+            int started,
+            int failed,
+            List<BatchStartResult> results
+    ) {}
+}
+</file>
+
+<file path="src/main/java/com/fraud_service_demo/api/StartOrderRequest.java">
+package com.fraud_service_demo.api;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Payload demo để khởi động process order-fulfillment-v2. Các field map 1-1 với biến mà các Job
+ * Worker đang đọc.
+ */
+public record StartOrderRequest(
+    String orderId,
+    String customerId,
+    String customerEmail,
+    BigDecimal amount,
+    String shippingAddress,
+    List<Map<String, Object>> items, // [{ "sku": "SKU-A", "qty": 2 }]
+    String businessKey // optional
+    ) {}
+</file>
+
+<file path="src/main/java/com/fraud_service_demo/FraudHandler.java">
+package com.fraud_service_demo;
+
+import com.workflowplatform.sdk.annotation.JobWorker;
+import com.workflowplatform.sdk.annotation.Variable;
+import com.workflowplatform.sdk.api.model.Job;
+import com.workflowplatform.sdk.api.result.JobResult;
+import java.math.BigDecimal;
+import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+@Component
+public class FraudHandler {
+
+  private static final Logger LOG = LoggerFactory.getLogger(FraudHandler.class);
+  private static final BigDecimal FRAUD_THRESHOLD = new BigDecimal("10000000"); // 10 triệu
+
+  @JobWorker(topic = "fraud-check", maxJobsActive = 5, jobTimeoutMs = 30_000L)
+  public JobResult handle(
+      Job job,
+      @Variable("orderId") String orderId,
+      @Variable("customerId") String customerId,
+      @Variable("amount") BigDecimal amount) {
+
+    LOG.info(
+        "[FRAUD] Start: jobKey={} orderId={} customerId={} amount={}",
+        job.getJobKey().asLong(),
+        orderId,
+        customerId,
+        amount);
+
+    boolean fraudPassed = amount.compareTo(FRAUD_THRESHOLD) <= 0;
+    int fraudScore = fraudPassed ? 10 : 90;
+
+    LOG.info(
+        "[FRAUD] Result: orderId={} fraudPassed={} fraudScore={}",
+        orderId,
+        fraudPassed,
+        fraudScore);
+
+    // test tạo lỗi
+    try {
+      Thread.sleep(10_000L);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      return JobResult.fail("Interrupted during sleep");
+    }
+
+    return JobResult.complete(
+        Map.of(
+            "fraudPassed", fraudPassed,
+            "fraudScore", fraudScore));
+  }
+}
+</file>
+
+<file path="src/main/java/com/fraud_service_demo/FraudServiceApplication.java">
+package com.fraud_service_demo;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class FraudServiceApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(FraudServiceApplication.class, args);
+    }
+}
+</file>
+
+<file path="src/main/resources/application.properties">
+spring.application.name=fraud-service
+server.port=8082
+
+workflow-platform.url=http://localhost:8080
+workflow-platform.api-version=v1
+workflow-platform.api-key=wfp_XnbJbS0YnRkYw2zrF7Ul-7YUrZxKqCzBbDuEjJ-5sgI
+workflow-platform.environment=dev
+workflow-platform.default-timeout=10s
+workflow-platform.long-poll-timeout=30s
+workflow-platform.worker.service-name=fraud-service
+workflow-platform.worker.version=1.0.0
+
+logging.level.com.workflowplatform.sdk=DEBUG
+logging.level.com.demo=DEBUG
+</file>
+
+<file path="Dockerfile">
+# ---------- Stage 1: build ----------
+FROM maven:3.9-eclipse-temurin-21 AS builder
+WORKDIR /build
+
+ARG SERVICE_DIR
+RUN test -n "$SERVICE_DIR" || (echo "SERVICE_DIR is required" && exit 1)
+
+COPY infra/maven-settings.xml /root/.m2/settings.xml
+COPY ${SERVICE_DIR}/pom.xml .
+COPY ${SERVICE_DIR}/src ./src
+
+RUN mvn -B clean package -DskipTests
+
+# ---------- Stage 2: runtime ----------
+FROM eclipse-temurin:21-jre-alpine
+WORKDIR /app
+
+RUN addgroup -S app && adduser -S app -G app
+COPY --from=builder /build/target/*.jar app.jar
+RUN chown -R app:app /app
+USER app
+
+ENTRYPOINT ["java","-XX:+UseContainerSupport","-jar","/app/app.jar"]
+</file>
+
+<file path="pom.xml">
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.fraud_service_demo</groupId>
+    <artifactId>fraud-service-demo</artifactId>
+    <version>1.0-SNAPSHOT</version>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.2.5</version>
+        <relativePath/>
+    </parent>
+
+    <properties>
+        <java.version>21</java.version>
+    </properties>
+
+    <dependencies>
+        <!-- Spring Boot Web -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+
+        <!-- Thư viện platform -->
+        <dependency>
+            <groupId>com.workflowplatform</groupId>
+            <artifactId>platform-sdk-spring</artifactId>
+            <version>1.0.0-SNAPSHOT</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>
+</file>
+
+</files>

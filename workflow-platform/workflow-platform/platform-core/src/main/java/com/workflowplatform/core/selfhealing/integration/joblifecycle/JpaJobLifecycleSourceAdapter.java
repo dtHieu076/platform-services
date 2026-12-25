@@ -40,8 +40,6 @@ public class JpaJobLifecycleSourceAdapter implements JobLifecycleSourcePort {
                     cb.lessThanOrEqualTo(root.get("retryRemaining"), 0)));
 
     List<JobProjectionEntity> failed = jobs.findAll(spec);
-    log.info(
-        "job_lifecycle_find_failed env={} since={} found={}", environmentId, since, failed.size());
     if (failed.isEmpty()) return List.of();
 
     Set<UUID> piIds =

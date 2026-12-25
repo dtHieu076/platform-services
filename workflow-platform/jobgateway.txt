@@ -1,0 +1,4419 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+domain/
+  model/
+    ActivatedJob.java
+    JobGatewayCommandResult.java
+    ServicePrincipal.java
+    WorkerRegistration.java
+    WorkerTopicGrant.java
+  policy/
+    JobCompletionPolicy.java
+    JobFailurePolicy.java
+    WorkerAuthorizationPolicy.java
+    WorkerFetchPolicy.java
+    WorkerRegistrationPolicy.java
+  valueobject/
+    ApiKey.java
+    BpmnErrorCode.java
+    JobKey.java
+    JobTimeout.java
+    LongPollTimeout.java
+    MaxJobs.java
+    RetryBackoff.java
+    ServiceId.java
+    TopicName.java
+    TopicRejectionReason.java
+    WorkerId.java
+dto/
+  WsMessages.java
+integration/
+  adapter/
+    IntegrationServiceCredentialAuthenticationAdapter.java
+    IntegrationServiceWorkerAuthorizationAdapter.java
+    JpaProcessInstanceLookupAdapter.java
+    RateLimitAdapter.java
+    StreamReconnectAdapter.java
+    SystemWorkerTimeAdapter.java
+    WorkerLifecycleAdapter.java
+    WorkerLiveStatsAdapter.java
+    ZeebeActiveJobRegistryAdapter.java
+    ZeebeJobCommandAdapter.java
+    ZeebeJobStreamAdapter.java
+    ZeebeJobTimeoutAdapter.java
+  ActiveJobRegistryPort.java
+  JobCommandPort.java
+  JobStreamPort.java
+  JobTimeoutPort.java
+  ProcessInstanceLookupPort.java
+  RateLimitPort.java
+  ServiceCredentialAuthenticationPort.java
+  ServiceWorkerAuthorizationPort.java
+  WorkerLifecyclePort.java
+  WorkerTimePort.java
+service/
+  impl/
+    JobGatewayCommandServiceImpl.java
+    WorkerSessionServiceImpl.java
+  JobGatewayCommandService.java
+  WorkerSessionService.java
+session/
+  JobFlowMetrics.java
+  LockExtender.java
+  PendingJobQueue.java
+  StreamLifecycleManager.java
+  WorkerMetricsThrottle.java
+  WorkerSession.java
+  WorkerSessionRegistry.java
+  WorkerSessionWatchdog.java
+  WorkerStreamCoordinator.java
+ApiKeyHandshakeInterceptor.java
+WorkerWebSocketConfig.java
+WorkerWebSocketHandler.java
+WorkerWebSocketShutdown.java
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="domain/model/ActivatedJob.java">
+package com.workflowplatform.core.jobgateway.domain.model;
+
+import com.workflowplatform.core.jobgateway.domain.valueobject.JobKey;
+import com.workflowplatform.core.jobgateway.domain.valueobject.TopicName;
+import java.time.Instant;
+import java.util.Map;
+import java.util.UUID;
+
+public record ActivatedJob(
+        JobKey jobKey,
+        TopicName topicName,
+        UUID processInstanceId,
+        String processKey,
+        String elementId,
+        String elementName,
+        Map<String, Object> variables,
+        Instant deadline,
+        Integer retryCount) {
+    public ActivatedJob {
+        variables = variables == null ? Map.of() : Map.copyOf(variables);
+    }
+}
+</file>
+
+<file path="domain/model/JobGatewayCommandResult.java">
+package com.workflowplatform.core.jobgateway.domain.model;
+
+import com.workflowplatform.core.jobgateway.domain.valueobject.JobKey;
+import java.time.Instant;
+import java.util.UUID;
+
+public record JobGatewayCommandResult(
+        JobKey jobKey,
+        String status,
+        Integer retryRemaining,
+        Boolean incidentCreated,
+        UUID incidentId,
+        String errorCode,
+        Instant occurredAt) {
+}
+</file>
+
+<file path="domain/model/ServicePrincipal.java">
+package com.workflowplatform.core.jobgateway.domain.model;
+
+import com.workflowplatform.core.jobgateway.domain.valueobject.ServiceId;
+import java.util.Objects;
+import java.util.UUID;
+
+public record ServicePrincipal(ServiceId serviceId, String serviceName, UUID environmentId, UUID ownerTeamId) {
+    public ServicePrincipal {
+        Objects.requireNonNull(serviceId, "serviceId");
+        Objects.requireNonNull(environmentId, "environmentId");
+    }
+}
+</file>
+
+<file path="domain/model/WorkerRegistration.java">
+package com.workflowplatform.core.jobgateway.domain.model;
+
+import com.workflowplatform.core.jobgateway.domain.valueobject.JobTimeout;
+import com.workflowplatform.core.jobgateway.domain.valueobject.MaxJobs;
+import com.workflowplatform.core.jobgateway.domain.valueobject.WorkerId;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+public record WorkerRegistration(
+        WorkerId workerId,
+        ServicePrincipal servicePrincipal,
+        List<WorkerTopicGrant> topicGrants,
+        MaxJobs maxJobs,
+        JobTimeout jobTimeout,
+        Map<String, Object> metadata,
+        Instant registeredAt) {
+    public WorkerRegistration {
+        topicGrants = topicGrants == null ? List.of() : List.copyOf(topicGrants);
+        metadata = metadata == null ? Map.of() : Map.copyOf(metadata);
+    }
+}
+</file>
+
+<file path="domain/model/WorkerTopicGrant.java">
+package com.workflowplatform.core.jobgateway.domain.model;
+
+import com.workflowplatform.core.jobgateway.domain.valueobject.TopicName;
+import com.workflowplatform.core.jobgateway.domain.valueobject.TopicRejectionReason;
+import java.util.Objects;
+
+public record WorkerTopicGrant(TopicName topicName, boolean granted, TopicRejectionReason reason) {
+
+  public WorkerTopicGrant {
+    Objects.requireNonNull(topicName, "topicName must not be null");
+    if (granted && reason != null) {
+      throw new IllegalArgumentException("granted=true must not carry a rejection reason");
+    }
+    if (!granted && reason == null) {
+      throw new IllegalArgumentException("granted=false must carry a rejection reason");
+    }
+  }
+
+  public static WorkerTopicGrant granted(TopicName topicName) {
+    return new WorkerTopicGrant(topicName, true, null);
+  }
+
+  public static WorkerTopicGrant rejected(TopicName topicName, TopicRejectionReason reason) {
+    return new WorkerTopicGrant(topicName, false, reason);
+  }
+}
+</file>
+
+<file path="domain/policy/JobCompletionPolicy.java">
+package com.workflowplatform.core.jobgateway.domain.policy;
+
+import com.workflowplatform.core.jobgateway.domain.valueobject.JobKey;
+import com.workflowplatform.core.jobgateway.domain.valueobject.WorkerId;
+import org.springframework.stereotype.Component;
+
+@Component
+public final class JobCompletionPolicy {
+  public void validate(JobKey jobKey, WorkerId workerId) {
+    if (jobKey == null || workerId == null) {
+      throw new IllegalArgumentException("jobKey and workerId are required");
+    }
+  }
+}
+</file>
+
+<file path="domain/policy/JobFailurePolicy.java">
+package com.workflowplatform.core.jobgateway.domain.policy;
+
+import com.workflowplatform.core.jobgateway.domain.valueobject.JobKey;
+import com.workflowplatform.core.jobgateway.domain.valueobject.WorkerId;
+import org.springframework.stereotype.Component;
+
+@Component
+public final class JobFailurePolicy {
+  public void validate(JobKey jobKey, WorkerId workerId) {
+    if (jobKey == null || workerId == null) {
+      throw new IllegalArgumentException("jobKey and workerId are required");
+    }
+  }
+}
+</file>
+
+<file path="domain/policy/WorkerAuthorizationPolicy.java">
+package com.workflowplatform.core.jobgateway.domain.policy;
+
+import com.workflowplatform.core.jobgateway.domain.model.WorkerTopicGrant;
+import com.workflowplatform.core.shared.error.BusinessException;
+import com.workflowplatform.core.shared.error.ErrorCode;
+import java.util.List;
+import org.springframework.stereotype.Component;
+
+@Component
+public final class WorkerAuthorizationPolicy {
+
+  public void requireAtLeastOneGrantedTopic(List<WorkerTopicGrant> grants) {
+    boolean hasGrantedTopic = grants != null && grants.stream().anyMatch(WorkerTopicGrant::granted);
+    if (!hasGrantedTopic) {
+      throw BusinessException.of(
+          ErrorCode.SERVICE_NOT_AUTHORIZED,
+          "Worker không có Topic nào được cấp phép. "
+              + "Kiểm tra Service Topic Permissions và trạng thái Topic.");
+    }
+  }
+}
+</file>
+
+<file path="domain/policy/WorkerFetchPolicy.java">
+package com.workflowplatform.core.jobgateway.domain.policy;
+
+import com.workflowplatform.core.jobgateway.domain.valueobject.MaxJobs;
+import org.springframework.stereotype.Component;
+
+@Component
+public final class WorkerFetchPolicy {
+  public MaxJobs normalizeMaxJobs(Integer requestedMaxJobs) {
+    return MaxJobs.of(requestedMaxJobs);
+  }
+}
+</file>
+
+<file path="domain/policy/WorkerRegistrationPolicy.java">
+package com.workflowplatform.core.jobgateway.domain.policy;
+
+import com.workflowplatform.core.jobgateway.domain.valueobject.TopicName;
+import java.util.List;
+import org.springframework.stereotype.Component;
+
+@Component
+public final class WorkerRegistrationPolicy {
+  public void validateTopics(List<TopicName> topics) {
+    if (topics == null || topics.isEmpty()) {
+      throw new IllegalArgumentException("at least one topic is required");
+    }
+  }
+}
+</file>
+
+<file path="domain/valueobject/ApiKey.java">
+package com.workflowplatform.core.jobgateway.domain.valueobject;
+
+import java.util.Objects;
+
+public record ApiKey(String value) {
+    public ApiKey {
+        Objects.requireNonNull(value, "apiKey");
+        value = value.trim();
+        if (value.isBlank()) {
+            throw new IllegalArgumentException("apiKey must not be blank");
+        }
+    }
+
+    public static ApiKey of(String value) {
+        return new ApiKey(value);
+    }
+}
+</file>
+
+<file path="domain/valueobject/BpmnErrorCode.java">
+package com.workflowplatform.core.jobgateway.domain.valueobject;
+
+import java.util.Objects;
+
+public record BpmnErrorCode(String value) {
+    public BpmnErrorCode {
+        Objects.requireNonNull(value, "bpmnErrorCode");
+        value = value.trim();
+        if (value.isBlank() || value.length() > 255) {
+            throw new IllegalArgumentException("invalid bpmn error code");
+        }
+    }
+
+    public static BpmnErrorCode of(String value) {
+        return new BpmnErrorCode(value);
+    }
+}
+</file>
+
+<file path="domain/valueobject/JobKey.java">
+package com.workflowplatform.core.jobgateway.domain.valueobject;
+
+public record JobKey(Long value) {
+    public JobKey {
+        if (value == null || value <= 0) {
+            throw new IllegalArgumentException("jobKey must be positive");
+        }
+    }
+
+    public static JobKey of(Long value) {
+        return new JobKey(value);
+    }
+}
+</file>
+
+<file path="domain/valueobject/JobTimeout.java">
+package com.workflowplatform.core.jobgateway.domain.valueobject;
+
+public record JobTimeout(Long millis) {
+    public static final long DEFAULT_MILLIS = 300_000L;
+
+    public JobTimeout {
+        millis = millis == null ? DEFAULT_MILLIS : millis;
+        if (millis <= 0) {
+            throw new IllegalArgumentException("jobTimeout must be positive");
+        }
+    }
+
+    public static JobTimeout of(Long millis) {
+        return new JobTimeout(millis);
+    }
+}
+</file>
+
+<file path="domain/valueobject/LongPollTimeout.java">
+package com.workflowplatform.core.jobgateway.domain.valueobject;
+
+public record LongPollTimeout(Long millis) {
+    public LongPollTimeout {
+        millis = millis == null ? 0L : millis;
+        if (millis < 0) {
+            throw new IllegalArgumentException("longPoll timeout must not be negative");
+        }
+    }
+
+    public static LongPollTimeout of(Long millis) {
+        return new LongPollTimeout(millis);
+    }
+}
+</file>
+
+<file path="domain/valueobject/MaxJobs.java">
+package com.workflowplatform.core.jobgateway.domain.valueobject;
+
+public record MaxJobs(Integer value) {
+    public static final int DEFAULT_VALUE = 10;
+
+    public MaxJobs {
+        value = value == null ? DEFAULT_VALUE : value;
+        if (value <= 0) {
+            throw new IllegalArgumentException("maxJobs must be positive");
+        }
+    }
+
+    public static MaxJobs of(Integer value) {
+        return new MaxJobs(value);
+    }
+}
+</file>
+
+<file path="domain/valueobject/RetryBackoff.java">
+package com.workflowplatform.core.jobgateway.domain.valueobject;
+
+public record RetryBackoff(Long millis) {
+    public RetryBackoff {
+        if (millis != null && millis < 0) {
+            throw new IllegalArgumentException("retryBackoff must not be negative");
+        }
+    }
+
+    public static RetryBackoff of(Long millis) {
+        return new RetryBackoff(millis);
+    }
+}
+</file>
+
+<file path="domain/valueobject/ServiceId.java">
+package com.workflowplatform.core.jobgateway.domain.valueobject;
+
+import java.util.Objects;
+import java.util.UUID;
+
+public record ServiceId(UUID value) {
+    public ServiceId {
+        Objects.requireNonNull(value, "serviceId");
+    }
+
+    public static ServiceId of(UUID value) {
+        return new ServiceId(value);
+    }
+}
+</file>
+
+<file path="domain/valueobject/TopicName.java">
+package com.workflowplatform.core.jobgateway.domain.valueobject;
+
+import java.util.Objects;
+
+public record TopicName(String value) {
+    public TopicName {
+        Objects.requireNonNull(value, "topicName");
+        value = value.trim();
+        if (value.isBlank() || value.length() > 255) {
+            throw new IllegalArgumentException("invalid topicName");
+        }
+    }
+
+    public static TopicName of(String value) {
+        return new TopicName(value);
+    }
+}
+</file>
+
+<file path="domain/valueobject/TopicRejectionReason.java">
+package com.workflowplatform.core.jobgateway.domain.valueobject;
+
+/*
+ * Lý do một topic bị từ chối cấp phép khi Woker đăng ký.
+ */
+public enum TopicRejectionReason {
+  /** Service không có `service_topic_permission` active với Topic này. */
+  NO_PERMISSION,
+  /** Topic không tồn tại trong environment yêu cầu. */
+  TOPIC_NOT_FOUND,
+  /** Topic tồn tại nhưng không ở trạng thái `active`. */
+  TOPIC_INACTIVE
+}
+</file>
+
+<file path="domain/valueobject/WorkerId.java">
+package com.workflowplatform.core.jobgateway.domain.valueobject;
+
+import java.util.Objects;
+
+public record WorkerId(String value) {
+    public WorkerId {
+        Objects.requireNonNull(value, "workerId");
+        value = value.trim();
+        if (value.isBlank() || value.length() > 128) {
+            throw new IllegalArgumentException("invalid workerId");
+        }
+    }
+
+    public static WorkerId of(String value) {
+        return new WorkerId(value);
+    }
+}
+</file>
+
+<file path="dto/WsMessages.java">
+package com.workflowplatform.core.jobgateway.dto;
+
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+public final class WsMessages {
+  private WsMessages() {}
+
+  // ============================================================
+  // INCOMING (Worker → Core)
+  // ============================================================
+
+  @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type", visible = true)
+  @JsonSubTypes({
+    @JsonSubTypes.Type(value = Register.class, name = "register"),
+    @JsonSubTypes.Type(value = Capacity.class, name = "capacity"),
+    @JsonSubTypes.Type(value = Complete.class, name = "complete"),
+    @JsonSubTypes.Type(value = Fail.class, name = "fail"),
+    @JsonSubTypes.Type(value = BpmnError.class, name = "bpmn-error"),
+    @JsonSubTypes.Type(value = Heartbeat.class, name = "heartbeat"),
+    @JsonSubTypes.Type(value = Deregister.class, name = "deregister"),
+    @JsonSubTypes.Type(value = Pong.class, name = "pong")
+  })
+  public sealed interface Incoming
+      permits Register,
+          Capacity,
+          Complete,
+          Fail,
+          BpmnError,
+          Heartbeat,
+          Deregister,
+          Pong,
+          ContextPullResponse {}
+
+  public record Register(
+      String workerId,
+      List<String> topics,
+      Integer maxJobsActive,
+      Long jobTimeoutMs,
+      Map<String, Object> metadata)
+      implements Incoming {
+    public Register {
+      topics = topics == null ? List.of() : List.copyOf(topics);
+      metadata = metadata == null ? Map.of() : Map.copyOf(metadata);
+    }
+  }
+
+  public record Capacity(int availableSlots) implements Incoming {}
+
+  public record Complete(long jobKey, Map<String, Object> variables) implements Incoming {
+    public Complete {
+      variables = variables == null ? Map.of() : Map.copyOf(variables);
+    }
+  }
+
+  public record Fail(
+      long jobKey,
+      String errorMessage,
+      String errorDetails,
+      Long retryBackoffMs,
+      String throwableClass,
+      String stackTraceText,
+      List<String> logLines,
+      Long durationMs)
+      implements Incoming {
+    public Fail {
+      logLines = logLines == null ? List.of() : List.copyOf(logLines);
+    }
+  }
+
+  public record BpmnError(
+      long jobKey, String errorCode, String errorMessage, Map<String, Object> variables)
+      implements Incoming {
+    public BpmnError {
+      variables = variables == null ? Map.of() : Map.copyOf(variables);
+    }
+  }
+
+  public record Heartbeat(List<Long> activeJobKeys) implements Incoming {
+    public Heartbeat {
+      activeJobKeys = activeJobKeys == null ? List.of() : List.copyOf(activeJobKeys);
+    }
+  }
+
+  public record Deregister(String reason) implements Incoming {}
+
+  public record Pong() implements Incoming {}
+
+  public record ContextPullRequest(
+      String requestId, long jobKey, String fromTs, String toTs, int maxLines) {
+    public static ContextPullRequest of(String id, long k, String from, String to, int n) {
+      return new ContextPullRequest(id, k, from, to, n);
+    }
+  }
+
+  public record ContextPullResponse(
+      String requestId, long jobKey, List<String> logLines, String stackTrace, String errorReason)
+      implements Incoming {
+    public ContextPullResponse {
+      logLines = logLines == null ? List.of() : List.copyOf(logLines);
+    }
+  }
+
+  // ============================================================
+  // OUTGOING (Core → Worker)
+  // ============================================================
+
+  public record Registered(
+      String type,
+      String sessionId,
+      List<String> grantedTopics,
+      List<RejectedTopic> rejectedTopics,
+      Instant serverTime) {
+    public static Registered of(
+        String sessionId, List<String> granted, List<RejectedTopic> rejected) {
+      return new Registered(
+          "registered", sessionId, List.copyOf(granted), List.copyOf(rejected), Instant.now());
+    }
+  }
+
+  public record RejectedTopic(String topicName, String reason) {}
+
+  public record Job(
+      String type,
+      Long jobKey,
+      String topicName,
+      String processInstanceId,
+      String processKey,
+      String elementId,
+      String elementName,
+      Long elementInstanceKey,
+      Map<String, Object> variables,
+      Instant deadline,
+      Integer retryCount) {
+    public static Job of(
+        Long jobKey,
+        String topicName,
+        String processInstanceId,
+        String processKey,
+        String elementId,
+        String elementName,
+        Long elementInstanceKey,
+        Map<String, Object> variables,
+        Instant deadline,
+        Integer retryCount) {
+      return new Job(
+          "job",
+          jobKey,
+          topicName,
+          processInstanceId,
+          processKey,
+          elementId,
+          elementName,
+          elementInstanceKey,
+          variables == null ? Map.of() : variables,
+          deadline,
+          retryCount);
+    }
+  }
+
+  public record Ping(String type) {
+    public static Ping of() {
+      return new Ping("ping");
+    }
+  }
+
+  public record Shutdown(String type, String reason, long gracePeriodMs) {
+    public static Shutdown of(String reason, long graceMs) {
+      return new Shutdown("shutdown", reason, graceMs);
+    }
+  }
+
+  public record ReRegisterRequired(String type, String reason) {
+    public static ReRegisterRequired of(String reason) {
+      return new ReRegisterRequired("re-register-required", reason);
+    }
+  }
+}
+</file>
+
+<file path="integration/adapter/IntegrationServiceCredentialAuthenticationAdapter.java">
+package com.workflowplatform.core.jobgateway.integration.adapter;
+
+import com.workflowplatform.core.integration.dto.ServiceContracts.AuthenticatedServiceResponse;
+import com.workflowplatform.core.integration.integration.port.ServiceApiKeyAuthenticationPort;
+import com.workflowplatform.core.jobgateway.domain.model.ServicePrincipal;
+import com.workflowplatform.core.jobgateway.domain.valueobject.ApiKey;
+import com.workflowplatform.core.jobgateway.domain.valueobject.ServiceId;
+import com.workflowplatform.core.jobgateway.integration.ServiceCredentialAuthenticationPort;
+import com.workflowplatform.core.shared.error.BusinessException;
+import com.workflowplatform.core.shared.error.ErrorCode;
+import com.workflowplatform.core.systemconfig.service.EnvironmentResolver;
+import java.util.Objects;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+
+@Component
+@RequiredArgsConstructor
+public final class IntegrationServiceCredentialAuthenticationAdapter
+        implements ServiceCredentialAuthenticationPort {
+
+    private final ServiceApiKeyAuthenticationPort apiKeyAuthentication;
+    private final EnvironmentResolver environments;
+
+    @Override
+    public ServicePrincipal authenticate(ApiKey apiKey, String environment) {
+        Objects.requireNonNull(apiKey, "apiKey must not be null");
+        Objects.requireNonNull(environment, "environment must not be null");
+
+        UUID requestedEnvironmentId = environments.resolve(environment);
+
+        AuthenticatedServiceResponse service = apiKeyAuthentication
+                .authenticate(apiKey.value())
+                .orElseThrow(
+                        () -> BusinessException.of(
+                                ErrorCode.UNAUTHENTICATED, "API key không hợp lệ hoặc đã hết hạn"));
+
+        if (!service.environmentId().equals(requestedEnvironmentId)) {
+            throw BusinessException.of(
+                    ErrorCode.SERVICE_NOT_AUTHORIZED,
+                    "Service không thuộc environment yêu cầu. "
+                            + "Kiểm tra header X-Environment và credential.");
+        }
+
+        return new ServicePrincipal(
+                ServiceId.of(service.serviceId()),
+                service.serviceName(),
+                service.environmentId(),
+                service.ownerTeamId());
+    }
+}
+</file>
+
+<file path="integration/adapter/IntegrationServiceWorkerAuthorizationAdapter.java">
+package com.workflowplatform.core.jobgateway.integration.adapter;
+
+import com.workflowplatform.core.integration.entity.ServiceTopicPermissionEntity;
+import com.workflowplatform.core.integration.repository.ServiceTopicPermissionRepository;
+import com.workflowplatform.core.jobgateway.domain.model.ServicePrincipal;
+import com.workflowplatform.core.jobgateway.domain.model.WorkerTopicGrant;
+import com.workflowplatform.core.jobgateway.domain.valueobject.TopicName;
+import com.workflowplatform.core.jobgateway.domain.valueobject.TopicRejectionReason;
+import com.workflowplatform.core.jobgateway.integration.ServiceWorkerAuthorizationPort;
+import com.workflowplatform.core.topic.entity.TopicEntity;
+import com.workflowplatform.core.topic.repository.TopicRepository;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+
+@Component
+@RequiredArgsConstructor
+public final class IntegrationServiceWorkerAuthorizationAdapter
+    implements ServiceWorkerAuthorizationPort {
+
+  private static final String ACTIVE_STATUS = "active";
+
+  private final ServiceTopicPermissionRepository permissions;
+  private final TopicRepository topics;
+
+  @Override
+  public List<WorkerTopicGrant> evaluateTopicGrants(
+      ServicePrincipal principal, List<TopicName> requestedTopics) {
+
+    Objects.requireNonNull(principal, "principal must not be null");
+    if (requestedTopics == null || requestedTopics.isEmpty()) {
+      return List.of();
+    }
+
+    UUID serviceId = principal.serviceId().value();
+    UUID environmentId = principal.environmentId();
+
+    Set<String> grantedTopicNames =
+        permissions.findByServiceIdAndRevokedAtIsNull(serviceId).stream()
+            .map(ServiceTopicPermissionEntity::getTopicName)
+            .filter(name -> name != null && !name.isBlank())
+            .collect(Collectors.toUnmodifiableSet());
+
+    return requestedTopics.stream()
+        .map(topic -> evaluateOne(topic, environmentId, grantedTopicNames))
+        .toList();
+  }
+
+  private WorkerTopicGrant evaluateOne(
+      TopicName topicName, UUID environmentId, Set<String> grantedTopicNames) {
+
+    Optional<TopicEntity> maybeTopic =
+        topics.findByEnvironmentIdAndName(environmentId, topicName.value());
+    if (maybeTopic.isEmpty()) {
+      return WorkerTopicGrant.rejected(topicName, TopicRejectionReason.TOPIC_NOT_FOUND);
+    }
+    TopicEntity topic = maybeTopic.get();
+    if (!ACTIVE_STATUS.equalsIgnoreCase(topic.getStatus())) {
+      return WorkerTopicGrant.rejected(topicName, TopicRejectionReason.TOPIC_INACTIVE);
+    }
+    if (!grantedTopicNames.contains(topicName.value())) {
+      return WorkerTopicGrant.rejected(topicName, TopicRejectionReason.NO_PERMISSION);
+    }
+    return WorkerTopicGrant.granted(topicName);
+  }
+}
+</file>
+
+<file path="integration/adapter/JpaProcessInstanceLookupAdapter.java">
+package com.workflowplatform.core.jobgateway.integration.adapter;
+
+import com.workflowplatform.core.jobgateway.integration.ProcessInstanceLookupPort;
+import com.workflowplatform.core.processinstance.repository.ProcessInstanceRepository;
+import java.util.Optional;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+
+@Component
+@RequiredArgsConstructor
+public final class JpaProcessInstanceLookupAdapter implements ProcessInstanceLookupPort {
+
+  private final ProcessInstanceRepository repository;
+
+  @Override
+  public Optional<UUID> findEnvironmentIdByProcessInstanceId(UUID processInstanceId) {
+    if (processInstanceId == null) {
+      return Optional.empty();
+    }
+    return repository.findById(processInstanceId).map(entity -> entity.getEnvironmentId());
+  }
+
+  @Override
+  public Optional<UUID> findInstanceIdByZeebeProcessInstanceKey(long zeebeProcessInstanceKey) {
+    return repository
+        .findByZeebeProcessInstanceKey(zeebeProcessInstanceKey)
+        .map(entity -> entity.getId());
+  }
+}
+</file>
+
+<file path="integration/adapter/RateLimitAdapter.java">
+package com.workflowplatform.core.jobgateway.integration.adapter;
+
+import com.workflowplatform.core.jobgateway.domain.model.ServicePrincipal;
+import com.workflowplatform.core.jobgateway.integration.RateLimitPort;
+import org.springframework.stereotype.Component;
+
+@Component
+public final class RateLimitAdapter implements RateLimitPort {
+  @Override
+  public void check(ServicePrincipal principal, String action) {
+    // Adapter boundary. Wire to platform rate limit service in a later hardening pass if needed.
+  }
+}
+</file>
+
+<file path="integration/adapter/StreamReconnectAdapter.java">
+package com.workflowplatform.core.jobgateway.integration.adapter;
+
+import com.workflowplatform.core.jobgateway.session.StreamLifecycleManager;
+import com.workflowplatform.core.shared.port.WorkflowEngineReconnectPort;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+
+@Component
+@RequiredArgsConstructor
+public final class StreamReconnectAdapter implements WorkflowEngineReconnectPort {
+
+  private final StreamLifecycleManager streamLifecycle;
+
+  @Override
+  public void forceReconnectAll(String reason) {
+    streamLifecycle.forceReconnectAll(reason);
+  }
+}
+</file>
+
+<file path="integration/adapter/SystemWorkerTimeAdapter.java">
+package com.workflowplatform.core.jobgateway.integration.adapter;
+
+import com.workflowplatform.core.jobgateway.integration.WorkerTimePort;
+import java.time.Clock;
+import java.time.Instant;
+import org.springframework.stereotype.Component;
+
+@Component
+public final class SystemWorkerTimeAdapter implements WorkerTimePort {
+  private final Clock clock;
+
+  public SystemWorkerTimeAdapter(Clock clock) {
+    this.clock = clock;
+  }
+
+  @Override
+  public Instant now() {
+    return clock.instant();
+  }
+}
+</file>
+
+<file path="integration/adapter/WorkerLifecycleAdapter.java">
+package com.workflowplatform.core.jobgateway.integration.adapter;
+
+import com.workflowplatform.core.jobgateway.domain.model.WorkerRegistration;
+import com.workflowplatform.core.jobgateway.domain.model.WorkerTopicGrant;
+import com.workflowplatform.core.jobgateway.integration.WorkerLifecyclePort;
+import com.workflowplatform.core.worker.dto.request.RefreshWorkerHeartbeatRequest;
+import com.workflowplatform.core.worker.dto.request.RegisterWorkerRequest;
+import com.workflowplatform.core.worker.dto.response.ActiveWorkerResponse;
+import com.workflowplatform.core.worker.dto.response.WorkerHeartbeatResponse;
+import com.workflowplatform.core.worker.service.WorkerCommandService;
+import com.workflowplatform.core.worker.service.WorkerQueryService;
+import java.time.Instant;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+
+@Component
+@RequiredArgsConstructor
+public final class WorkerLifecycleAdapter implements WorkerLifecyclePort {
+
+  private final WorkerCommandService workerCommands;
+  private final WorkerQueryService workerQueries;
+
+  // ============================================================
+  // REGISTER
+  // ============================================================
+
+  @Override
+  public ActiveWorker register(WorkerRegistration registration) {
+    var principal = registration.servicePrincipal();
+
+    RegisterWorkerRequest request =
+        new RegisterWorkerRequest(
+            registration.workerId().value(),
+            principal.serviceId().value(),
+            principal.environmentId(),
+            principal.serviceName(),
+            registration.topicGrants().stream()
+                .filter(WorkerTopicGrant::granted)
+                .map(grant -> grant.topicName().value())
+                .toList(),
+            registration.maxJobs().value(),
+            registration.jobTimeout().millis(),
+            registration.metadata(),
+            registration.registeredAt());
+
+    ActiveWorkerResponse response = workerCommands.register(request);
+    return toActiveWorker(response);
+  }
+
+  // ============================================================
+  // FIND ACTIVE
+  // ============================================================
+
+  @Override
+  public Optional<ActiveWorker> findActive(String workerId) {
+    return workerQueries.findActiveById(workerId).map(this::toActiveWorker);
+  }
+
+  // ============================================================
+  // HEARTBEAT
+  // ============================================================
+
+  @Override
+  public HeartbeatResult heartbeat(
+      String workerId,
+      UUID serviceId,
+      UUID environmentId,
+      Map<String, Object> metadata,
+      Instant heartbeatAt) {
+
+    RefreshWorkerHeartbeatRequest request =
+        new RefreshWorkerHeartbeatRequest(
+            workerId, serviceId, environmentId, metadata, heartbeatAt);
+
+    WorkerHeartbeatResponse response = workerCommands.refreshHeartbeat(request);
+
+    return new HeartbeatResult(
+        response.acknowledged(), response.requiresReregister(), response.lastHeartbeat());
+  }
+
+  @Override
+  public void unregister(String workerId) {
+    if (workerId == null || workerId.isBlank()) return;
+    workerCommands.unregister(workerId);
+  }
+
+  @Override
+  public void markDisconnected(String workerId, Instant at) {
+    if (workerId == null || workerId.isBlank()) return;
+    workerCommands.markDisconnected(workerId, at);
+  }
+
+  // ============================================================
+  // MAPPING
+  // ============================================================
+
+  private ActiveWorker toActiveWorker(ActiveWorkerResponse view) {
+    return new ActiveWorker(
+        view.workerId(),
+        view.serviceId(),
+        view.environmentId(),
+        view.grantedTopics(),
+        view.registeredAt(),
+        view.lastHeartbeat());
+  }
+}
+</file>
+
+<file path="integration/adapter/WorkerLiveStatsAdapter.java">
+package com.workflowplatform.core.jobgateway.integration.adapter;
+
+import com.workflowplatform.core.integration.integration.port.WorkerLiveStatsPort;
+import com.workflowplatform.core.jobgateway.session.WorkerSession;
+import com.workflowplatform.core.jobgateway.session.WorkerSessionRegistry;
+import com.workflowplatform.core.worker.entity.Worker;
+import com.workflowplatform.core.worker.repository.WorkerRepository;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+
+@Component
+@RequiredArgsConstructor
+public final class WorkerLiveStatsAdapter implements WorkerLiveStatsPort {
+
+  private final WorkerSessionRegistry registry;
+  private final WorkerRepository workerRepository;
+
+  @Override
+  public LiveStats liveStats(String serviceId) {
+
+    Map<String, Worker> registeredWorkers =
+        workerRepository.findActiveWorkers().stream()
+            .collect(
+                java.util.stream.Collectors.toUnmodifiableMap(
+                    Worker::workerId, worker -> worker, (left, right) -> right));
+
+    List<WorkerSession> sessions = registry.findByServiceId(serviceId);
+
+    int totalCapacity = sessions.stream().mapToInt(WorkerSession::getMaxJobsActive).sum();
+    int totalInFlight = sessions.stream().mapToInt(s -> s.getInFlightJobs().get()).sum();
+
+    List<WorkerStats> workers =
+        sessions.stream()
+            .map(
+                session -> {
+                  Worker registered = registeredWorkers.get(session.getWorkerId());
+
+                  Map<String, Object> metadata =
+                      registered == null ? Map.of() : registered.metadata();
+
+                  return new WorkerStats(
+                      session.getWorkerId(),
+                      session.getMaxJobsActive(),
+                      session.getInFlightJobs().get(),
+                      session.inFlightByTopicSnapshot(),
+                      List.copyOf(session.getGrantedTopics()),
+                      Instant.ofEpochMilli(session.getLastHeartbeatAt().get()),
+                      metadataString(metadata, "version"),
+                      metadataString(metadata, "zone"),
+                      registered == null ? null : registered.registeredAt());
+                })
+            .toList();
+
+    return new LiveStats(
+        new CoreStats(sessions.size(), sessions.size(), totalCapacity, totalInFlight), workers);
+  }
+
+  private static String metadataString(Map<String, Object> metadata, String key) {
+    if (metadata == null) {
+      return null;
+    }
+    Object value = metadata.get(key);
+    if (value == null) {
+      return null;
+    }
+    String normalized = String.valueOf(value).trim();
+    return normalized.isEmpty() ? null : normalized;
+  }
+}
+</file>
+
+<file path="integration/adapter/ZeebeActiveJobRegistryAdapter.java">
+package com.workflowplatform.core.jobgateway.integration.adapter;
+
+import com.workflowplatform.core.jobgateway.integration.ActiveJobRegistryPort;
+import com.workflowplatform.core.jobgateway.integration.JobTimeoutPort;
+import java.time.Duration;
+import java.util.List;
+import java.util.Objects;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+@Slf4j
+@Component
+public final class ZeebeActiveJobRegistryAdapter implements ActiveJobRegistryPort {
+
+  private final JobTimeoutPort timeoutPort;
+  private final long defaultTimeoutMs;
+
+  public ZeebeActiveJobRegistryAdapter(
+      JobTimeoutPort timeoutPort,
+      @Value("${platform.zeebe.job-extend-timeout-ms:300000}") long defaultTimeoutMs) {
+    this.timeoutPort = Objects.requireNonNull(timeoutPort, "timeoutPort");
+    this.defaultTimeoutMs = defaultTimeoutMs;
+  }
+
+  @Override
+  public int extendDeadlines(String workerId, List<Long> activeJobKeys) {
+    if (activeJobKeys == null || activeJobKeys.isEmpty()) {
+      return 0;
+    }
+
+    int extended = 0;
+    for (Long jobKey : activeJobKeys) {
+      if (jobKey == null || jobKey <= 0) {
+        continue;
+      }
+      if (timeoutPort.updateJobTimeout(jobKey, Duration.ofMillis(defaultTimeoutMs))) {
+        extended++;
+      }
+    }
+
+    log.debug(
+        "deadlines_extended workerId={} requested={} extended={} timeoutMs={}",
+        workerId,
+        activeJobKeys.size(),
+        extended,
+        defaultTimeoutMs);
+
+    return extended;
+  }
+}
+</file>
+
+<file path="integration/adapter/ZeebeJobCommandAdapter.java">
+package com.workflowplatform.core.jobgateway.integration.adapter;
+
+import com.workflowplatform.core.jobgateway.domain.model.JobGatewayCommandResult;
+import com.workflowplatform.core.jobgateway.domain.valueobject.JobKey;
+import com.workflowplatform.core.jobgateway.domain.valueobject.RetryBackoff;
+import com.workflowplatform.core.jobgateway.integration.JobCommandPort;
+import com.workflowplatform.core.platform.workflowengine.zeebe.config.ZeebeClientConfiguration.ZeebeClientHolder;
+import com.workflowplatform.core.platform.workflowengine.zeebe.error.ZeebeExceptionTranslator;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+/**
+ * Unary command adapter tới Zeebe.
+ *
+ * <p>Việc fetch job (trước đây dùng ActivateJobs long-poll) đã được tách sang {@link
+ * ZeebeJobStreamAdapter}. Adapter này chỉ còn phát lệnh complete / fail / throwBpmnError.
+ */
+@Component
+public final class ZeebeJobCommandAdapter implements JobCommandPort {
+
+  private static final Logger LOG = LoggerFactory.getLogger(ZeebeJobCommandAdapter.class);
+
+  private final ZeebeClientHolder zeebeClientHolder;
+  private final ZeebeExceptionTranslator exceptions;
+  private final Clock clock;
+
+  public ZeebeJobCommandAdapter(
+      ZeebeClientHolder zeebeClientHolder, ZeebeExceptionTranslator exceptions, Clock clock) {
+    this.zeebeClientHolder = zeebeClientHolder;
+    this.exceptions = exceptions;
+    this.clock = clock;
+  }
+
+  // =================================================================
+  // Complete
+  // =================================================================
+
+  @Override
+  public JobGatewayCommandResult complete(JobKey jobKey, Map<String, Object> variables) {
+    Objects.requireNonNull(jobKey, "jobKey");
+
+    Map<String, Object> safeVariables = variables == null ? Map.of() : variables;
+
+    long startedAtNanos = System.nanoTime();
+    LOG.info(
+        "zeebe_complete_command_started jobKey={} variableCount={} variableNames={}",
+        jobKey.value(),
+        safeVariables.size(),
+        variableNames(safeVariables));
+
+    try {
+      return exceptions.execute(
+          "complete job",
+          () -> {
+            zeebeClientHolder
+                .current()
+                .newCompleteCommand(jobKey.value())
+                .variables(safeVariables)
+                .send()
+                .join();
+
+            Instant completedAt = clock.instant();
+            LOG.info(
+                "zeebe_complete_command_acknowledged jobKey={} completedAt={} elapsedMs={}",
+                jobKey.value(),
+                completedAt,
+                elapsedMillis(startedAtNanos));
+
+            return new JobGatewayCommandResult(
+                jobKey, "completed", null, false, null, null, completedAt);
+          });
+    } catch (RuntimeException exception) {
+      LOG.error(
+          "zeebe_complete_command_failed jobKey={} elapsedMs={} errorType={} errorMessage={}",
+          jobKey.value(),
+          elapsedMillis(startedAtNanos),
+          exception.getClass().getName(),
+          exception.getMessage(),
+          exception);
+      throw exception;
+    }
+  }
+
+  // =================================================================
+  // Fail
+  // =================================================================
+
+  @Override
+  public JobGatewayCommandResult fail(
+      JobKey jobKey, String errorMessage, String errorDetails, RetryBackoff retryBackoff) {
+
+    Objects.requireNonNull(jobKey, "jobKey");
+
+    long startedAtNanos = System.nanoTime();
+    LOG.info("zeebe_fail_command_started jobKey={}", jobKey.value());
+
+    try {
+      return exceptions.execute(
+          "fail job",
+          () -> {
+            String combined = combineErrorMessage(errorMessage, errorDetails);
+
+            zeebeClientHolder
+                .current()
+                .newFailCommand(jobKey.value())
+                .retries(0)
+                .errorMessage(combined)
+                .send()
+                .join();
+
+            Instant failedAt = clock.instant();
+            LOG.info(
+                "zeebe_fail_command_acknowledged jobKey={} failedAt={} elapsedMs={}",
+                jobKey.value(),
+                failedAt,
+                elapsedMillis(startedAtNanos));
+
+            return new JobGatewayCommandResult(jobKey, "failed", 0, false, null, null, failedAt);
+          });
+    } catch (RuntimeException exception) {
+      LOG.error(
+          "zeebe_fail_command_failed jobKey={} elapsedMs={} errorType={} errorMessage={}",
+          jobKey.value(),
+          elapsedMillis(startedAtNanos),
+          exception.getClass().getName(),
+          exception.getMessage(),
+          exception);
+      throw exception;
+    }
+  }
+
+  // =================================================================
+  // Throw BPMN error
+  // =================================================================
+
+  @Override
+  public JobGatewayCommandResult throwBpmnError(
+      JobKey jobKey, String errorCode, String errorMessage, Map<String, Object> variables) {
+
+    Objects.requireNonNull(jobKey, "jobKey");
+
+    Map<String, Object> safeVariables = variables == null ? Map.of() : variables;
+
+    long startedAtNanos = System.nanoTime();
+    LOG.info("zeebe_bpmn_error_command_started jobKey={} errorCode={}", jobKey.value(), errorCode);
+
+    try {
+      return exceptions.execute(
+          "throw bpmn error",
+          () -> {
+            zeebeClientHolder
+                .current()
+                .newThrowErrorCommand(jobKey.value())
+                .errorCode(errorCode)
+                .errorMessage(errorMessage == null ? "" : errorMessage)
+                .variables(safeVariables)
+                .send()
+                .join();
+
+            Instant completedAt = clock.instant();
+            LOG.info(
+                "zeebe_bpmn_error_command_acknowledged jobKey={} errorCode={} elapsedMs={}",
+                jobKey.value(),
+                errorCode,
+                elapsedMillis(startedAtNanos));
+
+            return new JobGatewayCommandResult(
+                jobKey, "bpmn_error_thrown", null, false, null, errorCode, completedAt);
+          });
+    } catch (RuntimeException exception) {
+      LOG.error(
+          "zeebe_bpmn_error_command_failed jobKey={} errorCode={} elapsedMs={} errorMessage={}",
+          jobKey.value(),
+          errorCode,
+          elapsedMillis(startedAtNanos),
+          exception.getMessage(),
+          exception);
+      throw exception;
+    }
+  }
+
+  // =================================================================
+  // Helpers
+  // =================================================================
+
+  private static String combineErrorMessage(String message, String details) {
+    if (details == null || details.isBlank()) {
+      return message;
+    }
+    return message + "\n---\n" + details;
+  }
+
+  private static Set<String> variableNames(Map<String, Object> variables) {
+    if (variables == null || variables.isEmpty()) {
+      return Set.of();
+    }
+    return new TreeSet<>(variables.keySet());
+  }
+
+  private static long elapsedMillis(long startedAtNanos) {
+    return (System.nanoTime() - startedAtNanos) / 1_000_000L;
+  }
+}
+</file>
+
+<file path="integration/adapter/ZeebeJobStreamAdapter.java">
+package com.workflowplatform.core.jobgateway.integration.adapter;
+
+import com.workflowplatform.core.jobgateway.domain.model.ActivatedJob;
+import com.workflowplatform.core.jobgateway.domain.valueobject.JobKey;
+import com.workflowplatform.core.jobgateway.domain.valueobject.TopicName;
+import com.workflowplatform.core.jobgateway.integration.JobStreamPort;
+import com.workflowplatform.core.jobgateway.integration.ProcessInstanceLookupPort;
+import com.workflowplatform.core.platform.workflowengine.zeebe.config.ZeebeClientConfiguration.ZeebeClientHolder;
+import io.camunda.zeebe.client.ZeebeClient;
+import io.camunda.zeebe.client.api.ZeebeFuture;
+import io.camunda.zeebe.client.api.response.StreamJobsResponse;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+@Component
+public final class ZeebeJobStreamAdapter implements JobStreamPort {
+
+  private static final Logger LOG = LoggerFactory.getLogger(ZeebeJobStreamAdapter.class);
+
+  private final ZeebeClientHolder zeebeClientHolder;
+  private final ProcessInstanceLookupPort processInstances;
+
+  public ZeebeJobStreamAdapter(
+      ZeebeClientHolder zeebeClientHolder, ProcessInstanceLookupPort processInstances) {
+    this.zeebeClientHolder = Objects.requireNonNull(zeebeClientHolder, "zeebeClientHolder");
+    this.processInstances = Objects.requireNonNull(processInstances, "processInstances");
+  }
+
+  @Override
+  public StreamSubscription openStream(StreamRequest request, StreamListener listener) {
+
+    Objects.requireNonNull(request, "request");
+    Objects.requireNonNull(listener, "listener");
+
+    String topic = request.topic().value();
+    Duration lockTimeout = Duration.ofMillis(request.lockTimeout().millis());
+    Duration openTimeout = request.openTimeout();
+    long startedAtNanos = System.nanoTime();
+
+    ZeebeClient client = zeebeClientHolder.current();
+
+    LOG.info(
+        "zeebe_stream_open_requested" + " topic={} lockTimeoutMs={} bufferSize={}",
+        topic,
+        lockTimeout.toMillis(),
+        request.bufferSize().value());
+
+    try {
+      /*
+       * StreamJobsCommand không hỗ trợ maxJobsToActivate.
+       * Backpressure được quản lý tại StreamLifecycleManager và WorkerSession.
+       */
+      ZeebeFuture<StreamJobsResponse> future =
+          client
+              .newStreamJobsCommand()
+              .jobType(topic)
+              .consumer(
+                  zeebeJob -> {
+                    if (zeebeJob == null) {
+                      LOG.error(
+                          "zeebe_stream_job_rejected" + " topic={} reason=null_activated_job",
+                          topic);
+                      return;
+                    }
+
+                    long jobReceivedAtNanos = System.nanoTime();
+
+                    LOG.info(
+                        "zeebe_stream_job_received"
+                            + " topic={} jobKey={} processInstanceKey={}"
+                            + " elementId={} retries={} deadlineEpochMs={}",
+                        topic,
+                        zeebeJob.getKey(),
+                        zeebeJob.getProcessInstanceKey(),
+                        zeebeJob.getElementId(),
+                        zeebeJob.getRetries(),
+                        zeebeJob.getDeadline());
+
+                    try {
+                      ActivatedJob mapped = mapToDomain(zeebeJob);
+
+                      LOG.debug(
+                          "zeebe_stream_job_mapped"
+                              + " topic={} jobKey={} processInstanceId={}"
+                              + " elapsedMs={}",
+                          topic,
+                          zeebeJob.getKey(),
+                          mapped.processInstanceId(),
+                          elapsedMillis(jobReceivedAtNanos));
+
+                      listener.onJob(mapped);
+
+                      LOG.info(
+                          "zeebe_stream_job_delivered"
+                              + " topic={} jobKey={} processInstanceId={}"
+                              + " elapsedMs={}",
+                          topic,
+                          zeebeJob.getKey(),
+                          mapped.processInstanceId(),
+                          elapsedMillis(jobReceivedAtNanos));
+                    } catch (RuntimeException exception) {
+                      LOG.error(
+                          "zeebe_stream_consumer_failed"
+                              + " topic={} jobKey={} processInstanceKey={}"
+                              + " elapsedMs={} errorType={} errorMessage={}",
+                          topic,
+                          zeebeJob.getKey(),
+                          zeebeJob.getProcessInstanceKey(),
+                          elapsedMillis(jobReceivedAtNanos),
+                          exception.getClass().getName(),
+                          exception.getMessage(),
+                          exception);
+                    }
+                  })
+              .timeout(lockTimeout)
+              .send();
+
+      ZeebeStreamSubscription subscription =
+          new ZeebeStreamSubscription(request.topic(), future, listener);
+
+      LOG.info(
+          "zeebe_stream_open_submitted"
+              + " topic={} lockTimeoutMs={}"
+              + " bufferSize={} elapsedMs={}",
+          topic,
+          lockTimeout.toMillis(),
+          request.bufferSize().value(),
+          elapsedMillis(startedAtNanos));
+
+      return subscription;
+    } catch (RuntimeException exception) {
+      LOG.error(
+          "zeebe_stream_open_failed"
+              + " topic={} lockTimeoutMs={} openTimeoutMs={}"
+              + " bufferSize={} elapsedMs={}"
+              + " errorType={} errorMessage={}",
+          topic,
+          lockTimeout.toMillis(),
+          openTimeout.toMillis(),
+          request.bufferSize().value(),
+          elapsedMillis(startedAtNanos),
+          exception.getClass().getName(),
+          exception.getMessage(),
+          exception);
+
+      throw exception;
+    }
+  }
+
+  // =================================================================
+  // Mapping
+  // =================================================================
+
+  private ActivatedJob mapToDomain(io.camunda.zeebe.client.api.response.ActivatedJob zeebeJob) {
+
+    Objects.requireNonNull(zeebeJob, "zeebeJob");
+
+    UUID processInstanceId = null;
+
+    try {
+      processInstanceId =
+          processInstances
+              .findInstanceIdByZeebeProcessInstanceKey(zeebeJob.getProcessInstanceKey())
+              .orElse(null);
+    } catch (RuntimeException exception) {
+      /*
+       * Không làm mất job chỉ vì read model của process instance chưa đồng bộ.
+       * Job vẫn được chuyển tiếp với processInstanceId bằng null.
+       */
+      LOG.warn(
+          "zeebe_process_instance_lookup_failed"
+              + " processInstanceKey={} jobKey={}"
+              + " errorType={} errorMessage={}",
+          zeebeJob.getProcessInstanceKey(),
+          zeebeJob.getKey(),
+          exception.getClass().getName(),
+          exception.getMessage());
+    }
+
+    Instant deadline = Instant.ofEpochMilli(zeebeJob.getDeadline());
+
+    return new ActivatedJob(
+        JobKey.of(zeebeJob.getKey()),
+        TopicName.of(zeebeJob.getType()),
+        processInstanceId,
+        zeebeJob.getBpmnProcessId(),
+        zeebeJob.getElementId(),
+        null,
+        zeebeJob.getVariablesAsMap(),
+        deadline,
+        zeebeJob.getRetries());
+  }
+
+  private static long elapsedMillis(long startedAtNanos) {
+    return (System.nanoTime() - startedAtNanos) / 1_000_000L;
+  }
+
+  // =================================================================
+  // Subscription
+  // =================================================================
+
+  private static final class ZeebeStreamSubscription implements StreamSubscription {
+
+    private final TopicName topic;
+    private final ZeebeFuture<StreamJobsResponse> future;
+    private final StreamListener listener;
+
+    private final AtomicBoolean closed = new AtomicBoolean(false);
+    private final AtomicBoolean closeNotified = new AtomicBoolean(false);
+
+    private ZeebeStreamSubscription(
+        TopicName topic, ZeebeFuture<StreamJobsResponse> future, StreamListener listener) {
+
+      this.topic = Objects.requireNonNull(topic, "topic");
+      this.future = Objects.requireNonNull(future, "future");
+      this.listener = Objects.requireNonNull(listener, "listener");
+
+      observeCompletion();
+    }
+
+    private void observeCompletion() {
+      future.whenComplete(
+          (response, throwable) -> {
+            closed.set(true);
+
+            if (throwable == null) {
+              LOG.warn(
+                  "zeebe_stream_completed" + " topic={} reason=broker_stream_completed",
+                  topic.value());
+
+              notifyStreamClosed(null);
+              return;
+            }
+
+            Throwable cause = unwrapCompletionCause(throwable);
+
+            /*
+             * Cancellation thường xuất hiện khi close() chủ động hủy future.
+             * Đây không phải transport failure.
+             */
+            if (cause instanceof CancellationException) {
+              LOG.info(
+                  "zeebe_stream_cancelled" + " topic={} reason=subscription_closed", topic.value());
+
+              notifyStreamClosed(null);
+              return;
+            }
+
+            LOG.error(
+                "zeebe_stream_failed" + " topic={} errorType={} errorMessage={}",
+                topic.value(),
+                cause.getClass().getName(),
+                cause.getMessage(),
+                cause);
+
+            notifyStreamClosed(cause);
+          });
+    }
+
+    @Override
+    public TopicName topic() {
+      return topic;
+    }
+
+    @Override
+    public boolean isActive() {
+      return !closed.get() && !future.isDone();
+    }
+
+    @Override
+    public void close() {
+      if (!closed.compareAndSet(false, true)) {
+        return;
+      }
+
+      try {
+        boolean cancelled = future.cancel(true);
+
+        LOG.info(
+            "zeebe_stream_close_requested" + " topic={} futureCancelled={}",
+            topic.value(),
+            cancelled);
+      } catch (RuntimeException exception) {
+        LOG.warn(
+            "zeebe_stream_close_failed" + " topic={} errorType={} errorMessage={}",
+            topic.value(),
+            exception.getClass().getName(),
+            exception.getMessage(),
+            exception);
+
+        notifyStreamClosed(exception);
+        return;
+      }
+
+      /*
+       * Không phụ thuộc hoàn toàn vào completion callback của future.
+       * closeNotified bảo đảm listener chỉ nhận một thông báo đóng stream.
+       */
+      notifyStreamClosed(null);
+    }
+
+    private void notifyStreamClosed(Throwable cause) {
+      if (!closeNotified.compareAndSet(false, true)) {
+        return;
+      }
+
+      try {
+        listener.onStreamClosed(cause);
+      } catch (RuntimeException listenerException) {
+        LOG.error(
+            "zeebe_stream_close_listener_failed"
+                + " topic={} originalCauseType={}"
+                + " listenerErrorType={} listenerErrorMessage={}",
+            topic.value(),
+            cause == null ? null : cause.getClass().getName(),
+            listenerException.getClass().getName(),
+            listenerException.getMessage(),
+            listenerException);
+      }
+    }
+
+    private static Throwable unwrapCompletionCause(Throwable throwable) {
+      Throwable current = Objects.requireNonNull(throwable, "throwable");
+
+      while ((current instanceof CompletionException || current instanceof ExecutionException)
+          && current.getCause() != null) {
+        current = current.getCause();
+      }
+
+      return current;
+    }
+  }
+}
+</file>
+
+<file path="integration/adapter/ZeebeJobTimeoutAdapter.java">
+package com.workflowplatform.core.jobgateway.integration.adapter;
+
+import com.workflowplatform.core.jobgateway.integration.JobTimeoutPort;
+import com.workflowplatform.core.platform.workflowengine.zeebe.error.ZeebeExceptionTranslator;
+import io.camunda.zeebe.client.ZeebeClient;
+import java.time.Duration;
+import java.util.Objects;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class ZeebeJobTimeoutAdapter implements JobTimeoutPort {
+
+  private final ZeebeClient zeebeClient;
+  private final ZeebeExceptionTranslator exceptions;
+
+  @Override
+  public boolean updateJobTimeout(long jobKey, Duration newTimeout) {
+    Objects.requireNonNull(newTimeout, "newTimeout");
+    if (jobKey <= 0) {
+      return false;
+    }
+    try {
+      exceptions.execute(
+          "update job timeout",
+          () -> zeebeClient.newUpdateTimeoutCommand(jobKey).timeout(newTimeout).send().join());
+      return true;
+    } catch (RuntimeException e) {
+      log.warn(
+          "job_timeout_update_failed jobKey={} timeout={} error={}",
+          jobKey,
+          newTimeout,
+          e.getMessage());
+      return false;
+    }
+  }
+}
+</file>
+
+<file path="integration/ActiveJobRegistryPort.java">
+package com.workflowplatform.core.jobgateway.integration;
+
+import java.util.List;
+
+public interface ActiveJobRegistryPort {
+  int extendDeadlines(String workerId, List<Long> activeJobKeys);
+}
+</file>
+
+<file path="integration/JobCommandPort.java">
+package com.workflowplatform.core.jobgateway.integration;
+
+import com.workflowplatform.core.jobgateway.domain.model.JobGatewayCommandResult;
+import com.workflowplatform.core.jobgateway.domain.valueobject.JobKey;
+import com.workflowplatform.core.jobgateway.domain.valueobject.RetryBackoff;
+import java.util.Map;
+
+/**
+ * Unary command port tới workflow engine.
+ *
+ * <p>Chỉ chứa các lệnh một chiều (complete / fail / throwBpmnError). Việc fetch job đã chuyển sang
+ * {@link JobStreamPort} — broker push job qua server-side streaming RPC.
+ */
+public interface JobCommandPort {
+
+  JobGatewayCommandResult complete(JobKey jobKey, Map<String, Object> variables);
+
+  JobGatewayCommandResult fail(
+      JobKey jobKey, String errorMessage, String errorDetails, RetryBackoff retryBackoff);
+
+  JobGatewayCommandResult throwBpmnError(
+      JobKey jobKey, String errorCode, String errorMessage, Map<String, Object> variables);
+}
+</file>
+
+<file path="integration/JobStreamPort.java">
+package com.workflowplatform.core.jobgateway.integration;
+
+import com.workflowplatform.core.jobgateway.domain.model.ActivatedJob;
+import com.workflowplatform.core.jobgateway.domain.valueobject.JobTimeout;
+import com.workflowplatform.core.jobgateway.domain.valueobject.MaxJobs;
+import com.workflowplatform.core.jobgateway.domain.valueobject.TopicName;
+import java.time.Duration;
+import java.util.Objects;
+
+public interface JobStreamPort {
+
+  StreamSubscription openStream(StreamRequest request, StreamListener listener);
+
+  record StreamRequest(
+      TopicName topic, // nghe topic nào?
+      MaxJobs bufferSize, // Zeebe được đẩy tối đa bao nhiêu job?
+      JobTimeout lockTimeout, // giữ lock mỗi job trong bao lâu?
+      Duration openTimeout // chờ mở stream tối đa bao lâu?
+      ) {
+
+    public StreamRequest {
+      Objects.requireNonNull(topic, "topic");
+      Objects.requireNonNull(bufferSize, "bufferSize");
+      Objects.requireNonNull(lockTimeout, "lockTimeout");
+      Objects.requireNonNull(openTimeout, "openTimeout");
+      if (openTimeout.isZero() || openTimeout.isNegative()) {
+        throw new IllegalArgumentException("openTimeout must be positive");
+      }
+    }
+  }
+
+  /** Callback nhận sự kiện từ stream. Mọi exception trong {@code onJob} phải được nuốt. */
+  interface StreamListener {
+
+    void onJob(ActivatedJob job);
+
+    /**
+     * Gọi khi stream đóng (chủ động hoặc do lỗi). Caller chịu trách nhiệm quyết định có mở lại
+     * stream hay không.
+     */
+    void onStreamClosed(Throwable cause);
+  }
+
+  /** Handle để đóng stream. */
+  interface StreamSubscription extends AutoCloseable {
+
+    TopicName topic();
+
+    boolean isActive();
+
+    @Override
+    void close();
+  }
+}
+</file>
+
+<file path="integration/JobTimeoutPort.java">
+package com.workflowplatform.core.jobgateway.integration;
+
+import java.time.Duration;
+
+public interface JobTimeoutPort {
+  boolean updateJobTimeout(long jobKey, Duration newTimeout);
+}
+</file>
+
+<file path="integration/ProcessInstanceLookupPort.java">
+package com.workflowplatform.core.jobgateway.integration;
+
+import java.util.Optional;
+import java.util.UUID;
+
+public interface ProcessInstanceLookupPort {
+
+  /** Tra environment UUID của một process instance (Platform-side UUID). */
+  Optional<UUID> findEnvironmentIdByProcessInstanceId(UUID processInstanceId);
+
+  /** Tra ngược Platform UUID của process instance từ Zeebe process instance key. */
+  Optional<UUID> findInstanceIdByZeebeProcessInstanceKey(long zeebeProcessInstanceKey);
+}
+</file>
+
+<file path="integration/RateLimitPort.java">
+package com.workflowplatform.core.jobgateway.integration;
+
+import com.workflowplatform.core.jobgateway.domain.model.ServicePrincipal;
+
+public interface RateLimitPort {
+  void check(ServicePrincipal principal, String action);
+}
+</file>
+
+<file path="integration/ServiceCredentialAuthenticationPort.java">
+package com.workflowplatform.core.jobgateway.integration;
+
+import com.workflowplatform.core.jobgateway.domain.model.ServicePrincipal;
+import com.workflowplatform.core.jobgateway.domain.valueobject.ApiKey;
+
+public interface ServiceCredentialAuthenticationPort {
+  ServicePrincipal authenticate(ApiKey apiKey, String environment);
+}
+</file>
+
+<file path="integration/ServiceWorkerAuthorizationPort.java">
+package com.workflowplatform.core.jobgateway.integration;
+
+import com.workflowplatform.core.jobgateway.domain.model.ServicePrincipal;
+import com.workflowplatform.core.jobgateway.domain.model.WorkerTopicGrant;
+import com.workflowplatform.core.jobgateway.domain.valueobject.TopicName;
+import java.util.List;
+
+public interface ServiceWorkerAuthorizationPort {
+  List<WorkerTopicGrant> evaluateTopicGrants(
+      ServicePrincipal principal, List<TopicName> requestedTopics);
+}
+</file>
+
+<file path="integration/WorkerLifecyclePort.java">
+package com.workflowplatform.core.jobgateway.integration;
+
+import com.workflowplatform.core.jobgateway.domain.model.WorkerRegistration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface WorkerLifecyclePort {
+
+  ActiveWorker register(WorkerRegistration registration);
+
+  Optional<ActiveWorker> findActive(String workerId);
+
+  HeartbeatResult heartbeat(
+      String workerId,
+      UUID serviceId,
+      UUID environmentId,
+      Map<String, Object> metadata,
+      Instant heartbeatAt);
+
+  record ActiveWorker(
+      String workerId,
+      UUID serviceId,
+      UUID environmentId,
+      List<String> grantedTopics,
+      Instant registeredAt,
+      Instant lastHeartbeat) {
+    public ActiveWorker {
+      grantedTopics = grantedTopics == null ? List.of() : List.copyOf(grantedTopics);
+    }
+  }
+
+  record HeartbeatResult(boolean acknowledged, boolean requiresReregister, Instant lastHeartbeat) {}
+
+  void unregister(String workerId);
+
+  void markDisconnected(String workerId, Instant at);
+}
+</file>
+
+<file path="integration/WorkerTimePort.java">
+package com.workflowplatform.core.jobgateway.integration;
+
+import java.time.Instant;
+
+public interface WorkerTimePort {
+  Instant now();
+}
+</file>
+
+<file path="service/impl/JobGatewayCommandServiceImpl.java">
+package com.workflowplatform.core.jobgateway.service.impl;
+
+import com.workflowplatform.core.jobgateway.domain.valueobject.JobKey;
+import com.workflowplatform.core.jobgateway.domain.valueobject.RetryBackoff;
+import com.workflowplatform.core.jobgateway.integration.JobCommandPort;
+import com.workflowplatform.core.jobgateway.service.JobGatewayCommandService;
+import com.workflowplatform.core.jobgateway.service.WorkerSessionService;
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class JobGatewayCommandServiceImpl implements JobGatewayCommandService {
+
+  private final JobCommandPort jobs;
+  private final WorkerSessionService sessions;
+
+  @Override
+  public void complete(String sessionId, long jobKey, Map<String, Object> variables) {
+    try {
+      jobs.complete(JobKey.of(jobKey), variables);
+      sessions.onJobFinished(sessionId, jobKey);
+    } catch (RuntimeException e) {
+      log.warn(
+          "ws_complete_failed sessionId={} jobKey={} error={}", sessionId, jobKey, e.getMessage());
+    }
+  }
+
+  @Override
+  public void fail(
+      String sessionId,
+      long jobKey,
+      String errorMessage,
+      String errorDetails,
+      Long retryBackoffMs) {
+    try {
+      jobs.fail(JobKey.of(jobKey), errorMessage, errorDetails, RetryBackoff.of(retryBackoffMs));
+      sessions.onJobFinished(sessionId, jobKey);
+    } catch (RuntimeException e) {
+      log.warn("ws_fail_failed sessionId={} jobKey={} error={}", sessionId, jobKey, e.getMessage());
+    }
+  }
+
+  @Override
+  public void throwBpmnError(
+      String sessionId,
+      long jobKey,
+      String errorCode,
+      String errorMessage,
+      Map<String, Object> variables) {
+    try {
+      jobs.throwBpmnError(JobKey.of(jobKey), errorCode, errorMessage, variables);
+      sessions.onJobFinished(sessionId, jobKey);
+    } catch (RuntimeException e) {
+      log.warn(
+          "ws_bpmn_error_failed sessionId={} jobKey={} error={}",
+          sessionId,
+          jobKey,
+          e.getMessage());
+    }
+  }
+}
+</file>
+
+<file path="service/impl/WorkerSessionServiceImpl.java">
+package com.workflowplatform.core.jobgateway.service.impl;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.workflowplatform.core.integration.dto.ServiceContracts.AuthenticatedServiceResponse;
+import com.workflowplatform.core.jobgateway.ApiKeyHandshakeInterceptor;
+import com.workflowplatform.core.jobgateway.domain.model.ServicePrincipal;
+import com.workflowplatform.core.jobgateway.domain.model.WorkerRegistration;
+import com.workflowplatform.core.jobgateway.domain.model.WorkerTopicGrant;
+import com.workflowplatform.core.jobgateway.domain.valueobject.JobTimeout;
+import com.workflowplatform.core.jobgateway.domain.valueobject.MaxJobs;
+import com.workflowplatform.core.jobgateway.domain.valueobject.ServiceId;
+import com.workflowplatform.core.jobgateway.domain.valueobject.TopicName;
+import com.workflowplatform.core.jobgateway.domain.valueobject.WorkerId;
+import com.workflowplatform.core.jobgateway.dto.WsMessages;
+import com.workflowplatform.core.jobgateway.integration.ServiceWorkerAuthorizationPort;
+import com.workflowplatform.core.jobgateway.integration.WorkerLifecyclePort;
+import com.workflowplatform.core.jobgateway.service.WorkerSessionService;
+import com.workflowplatform.core.jobgateway.session.WorkerSession;
+import com.workflowplatform.core.jobgateway.session.WorkerSessionRegistry;
+import com.workflowplatform.core.jobgateway.session.WorkerStreamCoordinator;
+import com.workflowplatform.core.realtime.UiRealtimePublisher;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.web.socket.WebSocketSession;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class WorkerSessionServiceImpl implements WorkerSessionService {
+
+    private static final int DEFAULT_MAX_JOBS = 50;
+    private static final long DEFAULT_JOB_TIMEOUT_MS = 300_000L;
+
+    private final WorkerSessionRegistry registry;
+    private final WorkerStreamCoordinator coordinator;
+    private final ServiceWorkerAuthorizationPort authorization;
+    private final WorkerLifecyclePort workerLifecycle;
+    private final ObjectMapper objectMapper;
+    private final UiRealtimePublisher realtime;
+
+    @Override
+    public RegisterOutcome register(WebSocketSession ws, WsMessages.Register r) {
+        AuthenticatedServiceResponse authenticated = principalOf(ws);
+        if (authenticated == null) {
+            return RegisterOutcome.failure("unauthenticated", 4401);
+        }
+        if (r.workerId() == null || r.workerId().isBlank()) {
+            return RegisterOutcome.failure("missing-worker-id", 4400);
+        }
+        if (r.topics() == null || r.topics().isEmpty()) {
+            return RegisterOutcome.failure("missing-topics", 4400);
+        }
+
+        ServicePrincipal servicePrincipal = toServicePrincipal(authenticated);
+
+        List<TopicName> requested = r.topics().stream().map(TopicName::of).toList();
+        List<WorkerTopicGrant> grants = authorization.evaluateTopicGrants(servicePrincipal, requested);
+
+        Set<String> granted = new HashSet<>();
+        List<WsMessages.RejectedTopic> rejected = new ArrayList<>();
+        for (WorkerTopicGrant g : grants) {
+            if (g.granted()) {
+                granted.add(g.topicName().value());
+            } else {
+                rejected.add(
+                        new WsMessages.RejectedTopic(
+                                g.topicName().value(), g.reason() == null ? "UNKNOWN" : g.reason().name()));
+            }
+        }
+
+        if (granted.isEmpty()) {
+            log.warn("ws_register_no_granted_topics workerId={} rejected={}", r.workerId(), rejected);
+            return RegisterOutcome.failure("no-granted-topics", 4403);
+        }
+
+        int maxJobs = resolveEffectiveMaxJobs(authenticated, r.maxJobsActive());
+        long jobTimeout = r.jobTimeoutMs() == null || r.jobTimeoutMs() <= 0
+                ? DEFAULT_JOB_TIMEOUT_MS
+                : r.jobTimeoutMs();
+
+        String sdkVersion = extractMetadataString(r.metadata(), "version");
+        Instant registeredAt = Instant.now();
+
+        WorkerSession session = new WorkerSession(
+                ws.getId(),
+                r.workerId(),
+                authenticated,
+                granted,
+                maxJobs,
+                jobTimeout,
+                ws,
+                objectMapper,
+                sdkVersion,
+                registeredAt);
+
+        registry.register(session);
+
+        try {
+            realtime.publishWorkerStatus(
+                    authenticated.environmentId(),
+                    r.workerId(),
+                    authenticated.serviceId(),
+                    "online",
+                    new ArrayList<>(granted),
+                    Instant.now());
+        } catch (RuntimeException e) {
+            log.warn("ui_broadcast_online_failed error={}", e.getMessage());
+        }
+
+        coordinator.ensureStreamsFor(granted);
+
+        persistWorkerBestEffort(servicePrincipal, r, grants, maxJobs, jobTimeout);
+
+        log.info(
+                "ws_registered workerId={} sessionId={} granted={} rejected={}",
+                r.workerId(),
+                ws.getId(),
+                granted,
+                rejected);
+
+        return RegisterOutcome.success(session, List.copyOf(granted), rejected);
+    }
+
+    @Override
+    public void onCapacity(String sessionId, int slots) {
+        coordinator.onCapacity(sessionId, slots);
+    }
+
+    @Override
+    public void onHeartbeat(String sessionId, List<Long> activeJobKeys) {
+        coordinator.onHeartbeat(sessionId, activeJobKeys);
+    }
+
+    @Override
+    public void onJobFinished(String sessionId, long jobKey) {
+        coordinator.onJobFinished(sessionId, jobKey);
+    }
+
+    @Override
+    public void onSessionClosed(String sessionId) {
+        registry.remove(sessionId);
+    }
+
+    @Override
+    public void closeAll(String reason) {
+        for (WorkerSession s : registry.all()) {
+            s.close(reason);
+        }
+    }
+
+    @Override
+    public void onContextPullResponse(WsMessages.ContextPullResponse response) {
+        registry.completePull(response);
+    }
+
+    private static String extractMetadataString(Map<String, Object> meta, String key) {
+        if (meta == null)
+            return null;
+        Object v = meta.get(key);
+        if (v == null)
+            return null;
+        String s = String.valueOf(v).trim();
+        return s.isEmpty() ? null : s;
+    }
+
+    private AuthenticatedServiceResponse principalOf(WebSocketSession ws) {
+        Object principal = ws.getAttributes().get(ApiKeyHandshakeInterceptor.ATTR_PRINCIPAL);
+        return principal instanceof AuthenticatedServiceResponse asr ? asr : null;
+    }
+
+    private ServicePrincipal toServicePrincipal(AuthenticatedServiceResponse authenticated) {
+        return new ServicePrincipal(
+                ServiceId.of(authenticated.serviceId()),
+                authenticated.serviceName(),
+                authenticated.environmentId(),
+                authenticated.ownerTeamId());
+    }
+
+    private void persistWorkerBestEffort(
+            ServicePrincipal principal,
+            WsMessages.Register r,
+            List<WorkerTopicGrant> grants,
+            int maxJobs,
+            long jobTimeout) {
+        try {
+            workerLifecycle.register(
+                    new WorkerRegistration(
+                            WorkerId.of(r.workerId()),
+                            principal,
+                            grants,
+                            MaxJobs.of(maxJobs),
+                            JobTimeout.of(jobTimeout),
+                            r.metadata(),
+                            Instant.now()));
+        } catch (RuntimeException e) {
+            log.warn("ws_worker_persist_failed workerId={} error={}", r.workerId(), e.getMessage());
+        }
+    }
+
+    private int resolveEffectiveMaxJobs(
+            AuthenticatedServiceResponse authenticated, Integer sdkReported) {
+
+        Integer policyMax = authenticated.maxConcurrentTasks();
+
+        int sdkValue = sdkReported == null || sdkReported <= 0 ? Integer.MAX_VALUE : sdkReported;
+        int policyValue = policyMax == null || policyMax <= 0 ? Integer.MAX_VALUE : policyMax;
+        int effective = Math.min(sdkValue, policyValue);
+
+        if (effective == Integer.MAX_VALUE) {
+            effective = DEFAULT_MAX_JOBS;
+            log.warn(
+                    "worker_max_jobs_fallback serviceId={} workerId={} — neither SDK nor policy "
+                            + "provided maxJobsActive; using default {}",
+                    authenticated.serviceId(),
+                    "?",
+                    DEFAULT_MAX_JOBS);
+        } else if (policyValue < sdkValue) {
+            log.info(
+                    "worker_max_jobs_capped_by_policy serviceId={} sdkReported={} policyMax={} effective={}",
+                    authenticated.serviceId(),
+                    sdkReported,
+                    policyMax,
+                    effective);
+        }
+
+        return effective;
+    }
+}
+</file>
+
+<file path="service/JobGatewayCommandService.java">
+package com.workflowplatform.core.jobgateway.service;
+
+import java.util.Map;
+
+public interface JobGatewayCommandService {
+
+  void complete(String sessionId, long jobKey, Map<String, Object> variables);
+
+  void fail(
+      String sessionId, long jobKey, String errorMessage, String errorDetails, Long retryBackoffMs);
+
+  void throwBpmnError(
+      String sessionId,
+      long jobKey,
+      String errorCode,
+      String errorMessage,
+      Map<String, Object> variables);
+}
+</file>
+
+<file path="service/WorkerSessionService.java">
+package com.workflowplatform.core.jobgateway.service;
+
+import com.workflowplatform.core.jobgateway.dto.WsMessages;
+import com.workflowplatform.core.jobgateway.session.WorkerSession;
+import java.util.List;
+import org.springframework.web.socket.WebSocketSession;
+
+public interface WorkerSessionService {
+
+  /**
+   * Xử lý đăng ký worker: validate, evaluate grants, tạo WorkerSession, persist best-effort. Trả về
+   * outcome để handler gửi response tương ứng.
+   */
+  RegisterOutcome register(WebSocketSession ws, WsMessages.Register request);
+
+  void onCapacity(String sessionId, int slots);
+
+  void onHeartbeat(String sessionId, List<Long> activeJobKeys);
+
+  void onJobFinished(String sessionId, long jobKey);
+
+  void onSessionClosed(String sessionId);
+
+  void closeAll(String reason);
+
+  void onContextPullResponse(WsMessages.ContextPullResponse response);
+
+  record RegisterOutcome(
+      boolean success,
+      WorkerSession session,
+      List<String> grantedTopics,
+      List<WsMessages.RejectedTopic> rejectedTopics,
+      String failureReason,
+      int closeCode) {
+
+    public RegisterOutcome {
+      grantedTopics = grantedTopics == null ? List.of() : List.copyOf(grantedTopics);
+      rejectedTopics = rejectedTopics == null ? List.of() : List.copyOf(rejectedTopics);
+    }
+
+    public static RegisterOutcome success(
+        WorkerSession session, List<String> granted, List<WsMessages.RejectedTopic> rejected) {
+      return new RegisterOutcome(true, session, granted, rejected, null, 0);
+    }
+
+    public static RegisterOutcome failure(String reason, int closeCode) {
+      return new RegisterOutcome(false, null, List.of(), List.of(), reason, closeCode);
+    }
+  }
+}
+</file>
+
+<file path="session/JobFlowMetrics.java">
+package com.workflowplatform.core.jobgateway.session;
+
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
+import java.time.Duration;
+import org.springframework.stereotype.Component;
+
+/**
+ * Metrics cho luồng nhận job: Zeebe push → Core dispatch → SDK receive.
+ *
+ * <p><b>Metric vàng cần theo dõi:</b>
+ *
+ * <ul>
+ *   <li>{@code jobgateway.jobs.dropped} — PHẢI LUÔN = 0. Nếu > 0 → có bug.
+ *   <li>{@code jobgateway.queue.rejected} — số lần queue đầy. > 0 = capacity không đủ.
+ *   <li>{@code jobgateway.queue.wait.latency} — p99 &lt; 1s là mục tiêu.
+ * </ul>
+ */
+@Component
+public class JobFlowMetrics {
+
+  private final Counter jobsReceived;
+  private final Counter jobsDispatched;
+  private final Counter jobsQueued;
+  private final Counter jobsDequeued;
+  private final Counter jobsFailedExplicit;
+  private final Counter jobsDropped;
+  private final Counter queueRejected;
+  private final Timer queueWaitLatency;
+
+  public JobFlowMetrics(MeterRegistry registry) {
+    this.jobsReceived =
+        Counter.builder("jobgateway.jobs.received")
+            .description("Số job nhận từ Zeebe stream")
+            .register(registry);
+    this.jobsDispatched =
+        Counter.builder("jobgateway.jobs.dispatched")
+            .description("Số job đã gửi xuống SDK worker")
+            .register(registry);
+    this.jobsQueued =
+        Counter.builder("jobgateway.jobs.queued")
+            .description("Số job đưa vào pending queue")
+            .register(registry);
+    this.jobsDequeued =
+        Counter.builder("jobgateway.jobs.dequeued")
+            .description("Số job lấy ra khỏi pending queue để dispatch")
+            .register(registry);
+    this.jobsFailedExplicit =
+        Counter.builder("jobgateway.jobs.failed.explicit")
+            .description("Số job fail explicit do queue full (backpressure)")
+            .register(registry);
+    this.jobsDropped =
+        Counter.builder("jobgateway.jobs.dropped")
+            .description("Số job bị bỏ rơi không thông báo cho Zeebe (phải = 0)")
+            .register(registry);
+    this.queueRejected =
+        Counter.builder("jobgateway.queue.rejected")
+            .description("Số lần offer vào queue bị từ chối do đầy")
+            .register(registry);
+    this.queueWaitLatency =
+        Timer.builder("jobgateway.queue.wait.latency")
+            .description("Thời gian job chờ trong pending queue")
+            .register(registry);
+  }
+
+  public void recordReceived() {
+    jobsReceived.increment();
+  }
+
+  public void recordDispatched() {
+    jobsDispatched.increment();
+  }
+
+  public void recordQueued() {
+    jobsQueued.increment();
+  }
+
+  public void recordDequeued() {
+    jobsDequeued.increment();
+  }
+
+  public void recordFailedExplicit() {
+    jobsFailedExplicit.increment();
+  }
+
+  public void recordDropped() {
+    jobsDropped.increment();
+  }
+
+  public void recordQueueRejected() {
+    queueRejected.increment();
+  }
+
+  public void recordQueueWait(Duration d) {
+    if (d != null && !d.isNegative()) {
+      queueWaitLatency.record(d);
+    }
+  }
+}
+</file>
+
+<file path="session/LockExtender.java">
+package com.workflowplatform.core.jobgateway.session;
+
+import com.workflowplatform.core.jobgateway.integration.JobTimeoutPort;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+/**
+ * Renew lock cho job đang chờ trong {@link PendingJobQueue}.
+ *
+ * <p>Chạy định kỳ, chỉ renew những job sắp hết hạn lock (còn &lt;= threshold). Tránh gọi gRPC không
+ * cần thiết cho job mới vào queue.
+ *
+ * <p><b>Nguyên tắc:</b> Lock là lease. Job trong queue chưa được xử lý → phải giữ lock bằng cách
+ * renew trước khi hết hạn. Nếu không renew, Zeebe sẽ redeliver và có thể gây duplicate processing.
+ *
+ * <p><b>Ví dụ cấu hình:</b> lock timeout ban đầu 5 phút, renew mỗi 60s, renew trước khi còn &lt; 2
+ * phút. Vậy mỗi job trong queue sẽ được renew ~3 lần trước khi hết lock.
+ */
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class LockExtender {
+
+  private final PendingJobQueue pendingQueue;
+  private final JobTimeoutPort timeoutPort;
+
+  @Value("${platform.zeebe.stream.lock-extend.threshold-ms:120000}")
+  private long renewThresholdMs;
+
+  @Value("${platform.zeebe.stream.lock-extend.new-timeout-ms:300000}")
+  private long newTimeoutMs;
+
+  @Scheduled(fixedDelayString = "${platform.zeebe.stream.lock-extend.interval-ms:60000}")
+  public void renewQueuedJobs() {
+    Instant now = Instant.now();
+    Map<String, List<PendingJobQueue.QueuedJob>> snapshot = pendingQueue.snapshotAll();
+
+    if (snapshot.isEmpty()) {
+      return;
+    }
+
+    AtomicInteger scanned = new AtomicInteger();
+    AtomicInteger renewed = new AtomicInteger();
+    AtomicInteger failed = new AtomicInteger();
+
+    snapshot.forEach(
+        (topic, jobs) -> {
+          for (PendingJobQueue.QueuedJob queued : jobs) {
+            scanned.incrementAndGet();
+
+            Instant deadline = queued.lockDeadline();
+            if (deadline == null) {
+              continue;
+            }
+
+            long remainingMs = Duration.between(now, deadline).toMillis();
+            if (remainingMs > renewThresholdMs) {
+              // Còn nhiều thời gian — chưa cần renew
+              continue;
+            }
+
+            try {
+              boolean ok =
+                  timeoutPort.updateJobTimeout(
+                      queued.job().jobKey().value(), Duration.ofMillis(newTimeoutMs));
+              if (ok) {
+                renewed.incrementAndGet();
+              } else {
+                failed.incrementAndGet();
+              }
+            } catch (RuntimeException ex) {
+              failed.incrementAndGet();
+              log.warn(
+                  "lock_extend_failed topic={} jobKey={} error={}",
+                  topic,
+                  queued.job().jobKey().value(),
+                  ex.getMessage());
+            }
+          }
+        });
+
+    if (renewed.get() > 0 || failed.get() > 0) {
+      log.info(
+          "lock_extend_cycle scanned={} renewed={} failed={} queueTotal={}",
+          scanned.get(),
+          renewed.get(),
+          failed.get(),
+          pendingQueue.totalSize());
+    }
+  }
+}
+</file>
+
+<file path="session/PendingJobQueue.java">
+package com.workflowplatform.core.jobgateway.session;
+
+import com.workflowplatform.core.jobgateway.domain.model.ActivatedJob;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+/**
+ * Bounded per-topic queue giữ job khi chưa dispatch được xuống worker session.
+ *
+ * <p>Đây là lớp đệm giữa Zeebe stream (push) và worker session. Job được đẩy vào đây khi {@link
+ * StreamLifecycleManager.TopicStream#onJob} không tìm thấy session có slot. Job trong queue được
+ * {@link LockExtender} renew lock định kỳ để tránh bị Zeebe redeliver sau lock timeout.
+ *
+ * <p><b>Nguyên tắc:</b>
+ *
+ * <ul>
+ *   <li>Bounded: mỗi topic có capacity riêng, khi đầy caller phải fail explicit.
+ *   <li>Thread-safe: dùng {@link ConcurrentLinkedQueue} + counter CAS để offer/poll O(1).
+ *   <li>Zero silent drop: không bao giờ bỏ rơi job mà không thông báo cho caller.
+ * </ul>
+ */
+@Component
+public class PendingJobQueue {
+
+  private static final Logger LOG = LoggerFactory.getLogger(PendingJobQueue.class);
+
+  private final ConcurrentHashMap<String, ConcurrentLinkedQueue<QueuedJob>> queues =
+      new ConcurrentHashMap<>();
+  private final ConcurrentHashMap<String, AtomicInteger> sizes = new ConcurrentHashMap<>();
+
+  private final int capacityPerTopic;
+
+  public PendingJobQueue(
+      @Value("${platform.zeebe.stream.pending-queue.capacity:10000}") int capacityPerTopic) {
+    this.capacityPerTopic = Math.max(1, capacityPerTopic);
+    LOG.info("pending_job_queue_initialized capacityPerTopic={}", this.capacityPerTopic);
+  }
+
+  /**
+   * Đẩy job vào queue của topic.
+   *
+   * @return true nếu accept, false nếu queue đầy → caller phải fail explicit về Zeebe.
+   */
+  public boolean offer(String topic, ActivatedJob job, Instant lockDeadline) {
+    Objects.requireNonNull(topic, "topic");
+    Objects.requireNonNull(job, "job");
+
+    AtomicInteger size = sizes.computeIfAbsent(topic, k -> new AtomicInteger(0));
+
+    // Bounded reserve qua CAS để tránh vượt capacity
+    while (true) {
+      int current = size.get();
+      if (current >= capacityPerTopic) {
+        return false;
+      }
+      if (size.compareAndSet(current, current + 1)) {
+        break;
+      }
+    }
+
+    queueFor(topic).offer(new QueuedJob(job, Instant.now(), lockDeadline));
+    return true;
+  }
+
+  /** Lấy job ra khỏi queue, trả null nếu rỗng. */
+  public QueuedJob poll(String topic) {
+    ConcurrentLinkedQueue<QueuedJob> q = queues.get(topic);
+    if (q == null) {
+      return null;
+    }
+    QueuedJob job = q.poll();
+    if (job != null) {
+      AtomicInteger size = sizes.get(topic);
+      if (size != null) {
+        size.decrementAndGet();
+      }
+    }
+    return job;
+  }
+
+  /** Số job đang chờ của topic. */
+  public int size(String topic) {
+    AtomicInteger size = sizes.get(topic);
+    return size == null ? 0 : size.get();
+  }
+
+  /** Tổng số job đang chờ tất cả topic. */
+  public int totalSize() {
+    return sizes.values().stream().mapToInt(AtomicInteger::get).sum();
+  }
+
+  /**
+   * Snapshot read-only toàn bộ queue — dùng cho {@link LockExtender} và metrics. Iterator của
+   * {@link ConcurrentLinkedQueue} là weakly consistent nên không cần lock.
+   */
+  public Map<String, List<QueuedJob>> snapshotAll() {
+    Map<String, List<QueuedJob>> snapshot = new LinkedHashMap<>();
+    queues.forEach(
+        (topic, q) -> {
+          List<QueuedJob> items = List.copyOf(q);
+          if (!items.isEmpty()) {
+            snapshot.put(topic, items);
+          }
+        });
+    return snapshot;
+  }
+
+  private ConcurrentLinkedQueue<QueuedJob> queueFor(String topic) {
+    return queues.computeIfAbsent(topic, t -> new ConcurrentLinkedQueue<>());
+  }
+
+  /**
+   * Value object bọc {@link ActivatedJob} cùng metadata queue.
+   *
+   * @param lockDeadline deadline của Zeebe lock tại thời điểm enqueue. Dùng để {@link LockExtender}
+   *     quyết định job nào cần renew.
+   */
+  public record QueuedJob(ActivatedJob job, Instant enqueuedAt, Instant lockDeadline) {
+
+    public QueuedJob {
+      Objects.requireNonNull(job, "job");
+      Objects.requireNonNull(enqueuedAt, "enqueuedAt");
+    }
+
+    public Duration queuedFor() {
+      return Duration.between(enqueuedAt, Instant.now());
+    }
+  }
+}
+</file>
+
+<file path="session/StreamLifecycleManager.java">
+package com.workflowplatform.core.jobgateway.session;
+
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import com.workflowplatform.core.integration.entity.ServiceEntity;
+import com.workflowplatform.core.integration.repository.ServiceRepository;
+import com.workflowplatform.core.jobgateway.domain.model.ActivatedJob;
+import com.workflowplatform.core.jobgateway.domain.valueobject.JobKey;
+import com.workflowplatform.core.jobgateway.domain.valueobject.JobTimeout;
+import com.workflowplatform.core.jobgateway.domain.valueobject.MaxJobs;
+import com.workflowplatform.core.jobgateway.domain.valueobject.RetryBackoff;
+import com.workflowplatform.core.jobgateway.domain.valueobject.TopicName;
+import com.workflowplatform.core.jobgateway.integration.JobCommandPort;
+import com.workflowplatform.core.jobgateway.integration.JobStreamPort;
+import com.workflowplatform.core.jobgateway.integration.JobStreamPort.StreamListener;
+import com.workflowplatform.core.jobgateway.integration.JobStreamPort.StreamRequest;
+import com.workflowplatform.core.jobgateway.integration.JobStreamPort.StreamSubscription;
+import com.workflowplatform.core.jobgateway.integration.ProcessInstanceLookupPort;
+import com.workflowplatform.core.outboundwebhook.service.OutboundWebhookPublisher;
+import com.workflowplatform.core.outboundwebhook.service.OutboundWebhookPublisher.OutboundWebhookMessage;
+import com.workflowplatform.core.platform.workflowengine.zeebe.config.ZeebeClientConfiguration.ZeebeClientHolder;
+import com.workflowplatform.core.realtime.UiRealtimePublisher;
+import com.workflowplatform.core.shared.port.CachePort;
+import jakarta.annotation.PreDestroy;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Function;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+@Component
+public class StreamLifecycleManager {
+  private static final Logger LOG = LoggerFactory.getLogger(StreamLifecycleManager.class);
+  private static final String WORKER_CACHE_PREFIX = "zeebe:jobw:";
+  private static final String FIELD_SEP = "\u001F";
+  private static final String JOB_FAILED_EVENT_TYPE = "job.failed";
+  private static final String QUEUE_FULL_REASON = "CORE_QUEUE_FULL";
+  private static final String WEBHOOK_SCHEMA_VERSION = "1.0";
+  private static final long QUEUE_FULL_RETRY_BACKOFF_MS = 1_000L;
+
+  private final CachePort cache;
+  private final ServiceRepository serviceRepository;
+  private final Function<UUID, String> serviceNameLoader;
+  private final Cache<UUID, String> serviceNameCache;
+  private final JobStreamPort streamPort;
+  private final WorkerSessionRegistry registry;
+  private final ZeebeClientHolder zeebeClientHolder;
+  private final UiRealtimePublisher realtimePublisher;
+  private final WorkerMetricsThrottle metricsThrottle;
+  private final PendingJobQueue pendingQueue;
+  private final JobCommandPort jobCommandPort;
+  private final JobFlowMetrics jobFlowMetrics;
+  private final OutboundWebhookPublisher outboundWebhookPublisher;
+  private final ProcessInstanceLookupPort processInstances;
+
+  private final Duration openTimeout;
+  private final long reconnectBaseDelayMs;
+  private final long reconnectMaxDelayMs;
+  private final int bufferSlack;
+  private final long idleWatchdogMs;
+  private final int consecutiveFailureThreshold;
+  private final Map<String, TopicStream> streams = new ConcurrentHashMap<>();
+  private final ScheduledExecutorService scheduler;
+
+  public StreamLifecycleManager(
+      JobStreamPort streamPort,
+      WorkerSessionRegistry registry,
+      ZeebeClientHolder zeebeClientHolder,
+      UiRealtimePublisher realtimePublisher,
+      WorkerMetricsThrottle metricsThrottle,
+      PendingJobQueue pendingQueue,
+      JobCommandPort jobCommandPort,
+      JobFlowMetrics jobFlowMetrics,
+      OutboundWebhookPublisher outboundWebhookPublisher,
+      ProcessInstanceLookupPort processInstances,
+      CachePort cache,
+      ServiceRepository serviceRepository,
+      @Value("${platform.zeebe.stream.open-timeout-ms:10000}") long openTimeoutMs,
+      @Value("${platform.zeebe.stream.reconnect-delay-ms:2000}") long reconnectBaseDelayMs,
+      @Value("${platform.zeebe.stream.reconnect-max-delay-ms:30000}") long reconnectMaxDelayMs,
+      @Value("${platform.zeebe.stream.buffer-slack:2}") int bufferSlack,
+      @Value("${platform.zeebe.stream.idle-watchdog-ms:300000}") long idleWatchdogMs,
+      @Value("${platform.zeebe.stream.consecutive-failure-threshold:3}")
+          int consecutiveFailureThreshold) {
+    this.streamPort = Objects.requireNonNull(streamPort, "streamPort");
+    this.registry = Objects.requireNonNull(registry, "registry");
+    this.zeebeClientHolder = Objects.requireNonNull(zeebeClientHolder, "zeebeClientHolder");
+    this.realtimePublisher = Objects.requireNonNull(realtimePublisher, "realtimePublisher");
+    this.metricsThrottle = Objects.requireNonNull(metricsThrottle, "metricsThrottle");
+    this.pendingQueue = Objects.requireNonNull(pendingQueue, "pendingQueue");
+    this.jobCommandPort = Objects.requireNonNull(jobCommandPort, "jobCommandPort");
+    this.jobFlowMetrics = Objects.requireNonNull(jobFlowMetrics, "jobFlowMetrics");
+    this.outboundWebhookPublisher =
+        Objects.requireNonNull(outboundWebhookPublisher, "outboundWebhookPublisher");
+    this.processInstances = Objects.requireNonNull(processInstances, "processInstances");
+    this.cache = Objects.requireNonNull(cache, "cache");
+    this.serviceRepository = Objects.requireNonNull(serviceRepository, "serviceRepository");
+    this.openTimeout = Duration.ofMillis(Math.max(1_000L, openTimeoutMs));
+    this.reconnectBaseDelayMs = Math.max(100L, reconnectBaseDelayMs);
+    this.reconnectMaxDelayMs = Math.max(this.reconnectBaseDelayMs, reconnectMaxDelayMs);
+    this.bufferSlack = Math.max(1, bufferSlack);
+    this.idleWatchdogMs = Math.max(10_000L, idleWatchdogMs);
+    this.consecutiveFailureThreshold = Math.max(1, consecutiveFailureThreshold);
+    this.serviceNameLoader =
+        serviceId -> {
+          if (serviceId == null) {
+            return "";
+          }
+          return serviceRepository.findById(serviceId).map(ServiceEntity::getName).orElse("");
+        };
+    this.serviceNameCache =
+        Caffeine.newBuilder().maximumSize(1_000).expireAfterWrite(Duration.ofMinutes(5)).build();
+    this.scheduler =
+        Executors.newSingleThreadScheduledExecutor(
+            new ThreadFactory() {
+              private final AtomicInteger sequence = new AtomicInteger(1);
+
+              @Override
+              public Thread newThread(Runnable runnable) {
+                Thread thread =
+                    new Thread(runnable, "zeebe-stream-scheduler-" + sequence.getAndIncrement());
+                thread.setDaemon(true);
+                return thread;
+              }
+            });
+    this.scheduler.scheduleWithFixedDelay(this::runWatchdog, 30L, 30L, TimeUnit.SECONDS);
+    LOG.info(
+        "stream_lifecycle_manager_initialized openTimeoutMs={} reconnectBaseMs={} reconnectMaxMs={}"
+            + " bufferSlack={} idleWatchdogMs={} failureThreshold={} pendingQueueCapacity={}",
+        this.openTimeout.toMillis(),
+        this.reconnectBaseDelayMs,
+        this.reconnectMaxDelayMs,
+        this.bufferSlack,
+        this.idleWatchdogMs,
+        this.consecutiveFailureThreshold,
+        pendingQueue.totalSize());
+  }
+
+  public void ensureStreamsFor(Collection<String> topics) {
+    if (topics == null || topics.isEmpty()) {
+      return;
+    }
+    for (String topic : topics) {
+      if (topic == null || topic.isBlank()) {
+        continue;
+      }
+      ensureStream(topic.trim());
+    }
+  }
+
+  public void reapIdleStreams() {
+    Set<String> activeTopics = registry.activeTopics();
+    for (Map.Entry<String, TopicStream> entry : streams.entrySet()) {
+      if (!activeTopics.contains(entry.getKey())) {
+        entry.getValue().stop("no-active-session");
+      }
+    }
+  }
+
+  public void onSessionClosed(WorkerSession session) {
+    if (session == null) {
+      return;
+    }
+    for (String topic : session.getGrantedTopics()) {
+      boolean stillNeeded = registry.hasAnySessionForTopic(topic);
+      if (stillNeeded) {
+        continue;
+      }
+      TopicStream stream = streams.get(topic);
+      if (stream != null) {
+        stream.stop("no-active-session");
+      }
+    }
+  }
+
+  public void forceReconnectAll(String reason) {
+    LOG.warn("stream_force_reconnect_all reason={} streamCount={}", reason, streams.size());
+    streams.values().forEach(stream -> stream.forceReconnect(reason));
+  }
+
+  public void drainPendingQueue(String topic) {
+    if (topic == null || topic.isBlank()) {
+      return;
+    }
+    TopicStream stream = streams.get(topic);
+    if (stream != null) {
+      stream.drainQueue();
+    }
+  }
+
+  private void ensureStream(String topic) {
+    streams.computeIfAbsent(topic, TopicStream::new).start();
+  }
+
+  private void runWatchdog() {
+    try {
+      for (TopicStream stream : streams.values()) {
+        stream.checkIdle();
+      }
+    } catch (RuntimeException exception) {
+      LOG.warn("stream_watchdog_failed error={}", exception.getMessage(), exception);
+    }
+  }
+
+  @PreDestroy
+  void shutdown() {
+    LOG.info("stream_lifecycle_manager_shutdown streams={}", streams.size());
+    scheduler.shutdownNow();
+    streams.values().forEach(stream -> stream.stop("shutdown"));
+  }
+
+  private final class TopicStream implements StreamListener {
+    private final AtomicBoolean drainInProgress = new AtomicBoolean(false);
+    private final String topic;
+    private final AtomicBoolean running = new AtomicBoolean(false);
+    private final AtomicLong lastJobAtMs = new AtomicLong(0L);
+    private final AtomicInteger consecutiveFailures = new AtomicInteger(0);
+    private volatile StreamSubscription subscription;
+    private volatile int currentBackoffMs;
+
+    TopicStream(String topic) {
+      this.topic = Objects.requireNonNull(topic, "topic");
+      this.currentBackoffMs = (int) reconnectBaseDelayMs;
+    }
+
+    TopicStream start() {
+      if (!running.compareAndSet(false, true)) {
+        return this;
+      }
+      LOG.info("topic_stream_starting topic={}", topic);
+      open();
+      return this;
+    }
+
+    void stop(String reason) {
+      if (!running.compareAndSet(true, false)) {
+        return;
+      }
+      LOG.info("topic_stream_stopping topic={} reason={}", topic, reason);
+      closeSubscription();
+      streams.remove(topic, this);
+    }
+
+    void forceReconnect(String reason) {
+      if (!running.get()) {
+        return;
+      }
+      LOG.info("topic_stream_force_reconnect topic={} reason={}", topic, reason);
+      currentBackoffMs = (int) reconnectBaseDelayMs;
+      closeSubscription();
+    }
+
+    private void open() {
+      if (!running.get()) {
+        return;
+      }
+      if (!registry.hasAnySessionForTopic(topic)) {
+        LOG.debug("topic_stream_open_skipped topic={} reason=no-active-session", topic);
+        stop("no-active-session");
+        return;
+      }
+      int buffer = computeBuffer();
+      StreamRequest request =
+          new StreamRequest(
+              TopicName.of(topic), MaxJobs.of(buffer), JobTimeout.of(300_000L), openTimeout);
+      try {
+        StreamSubscription newSubscription = streamPort.openStream(request, this);
+        subscription = newSubscription;
+        lastJobAtMs.set(System.currentTimeMillis());
+        consecutiveFailures.set(0);
+        currentBackoffMs = (int) reconnectBaseDelayMs;
+        LOG.info("topic_stream_opened topic={} buffer={}", topic, buffer);
+      } catch (RuntimeException exception) {
+        onOpenFailure(exception);
+      }
+    }
+
+    private int computeBuffer() {
+      int totalMax = registry.totalMaxJobsActive(topic);
+      if (totalMax <= 0) {
+        totalMax = 1;
+      }
+      int dynamicSlack = Math.max(bufferSlack, totalMax / 10);
+      return totalMax + dynamicSlack;
+    }
+
+    private void onOpenFailure(Throwable cause) {
+      int failures = consecutiveFailures.incrementAndGet();
+      LOG.warn(
+          "topic_stream_open_failed topic={} consecutiveFailures={} error={}",
+          topic,
+          failures,
+          cause == null ? "unknown" : cause.getMessage());
+      if (failures >= consecutiveFailureThreshold) {
+        LOG.warn(
+            "topic_stream_recreating_client topic={} consecutiveFailures={} threshold={}",
+            topic,
+            failures,
+            consecutiveFailureThreshold);
+        try {
+          zeebeClientHolder.recreate();
+        } catch (RuntimeException exception) {
+          LOG.warn("zeebe_client_recreate_failed error={}", exception.getMessage());
+        }
+        consecutiveFailures.set(0);
+      }
+      scheduleReconnect();
+    }
+
+    private void scheduleReconnect() {
+      if (!running.get()) {
+        return;
+      }
+      long delay = withJitter(currentBackoffMs);
+      currentBackoffMs = (int) Math.min(reconnectMaxDelayMs, currentBackoffMs * 2L);
+      LOG.info("topic_stream_reconnect_scheduled topic={} delayMs={}", topic, delay);
+      scheduler.schedule(
+          () -> {
+            if (running.get()) {
+              open();
+            }
+          },
+          delay,
+          TimeUnit.MILLISECONDS);
+    }
+
+    private long withJitter(long base) {
+      double factor = 0.8 + Math.random() * 0.4;
+      return Math.max(100L, (long) (base * factor));
+    }
+
+    private void closeSubscription() {
+      StreamSubscription current = subscription;
+      subscription = null;
+      if (current == null) {
+        return;
+      }
+      try {
+        current.close();
+      } catch (RuntimeException exception) {
+        LOG.warn("topic_stream_close_failed topic={} error={}", topic, exception.getMessage());
+      }
+    }
+
+    @Override
+    public void onJob(ActivatedJob job) {
+      lastJobAtMs.set(System.currentTimeMillis());
+      jobFlowMetrics.recordReceived();
+      if (tryDispatch(job)) {
+        return;
+      }
+      enqueue(job);
+    }
+
+    private boolean tryDispatch(ActivatedJob job) {
+      Optional<WorkerSession> target = registry.selectForDispatch(topic);
+      if (target.isEmpty()) {
+        return false;
+      }
+      WorkerSession session = target.get();
+      long jobKey = job.jobKey().value();
+      if (!session.tryAcceptJob(topic, jobKey)) {
+        return false;
+      }
+      try {
+        session.send(buildJobMessage(job));
+        registry.trackJobDispatch(jobKey, session.getWorkerId());
+        cacheWorkerContext(jobKey, session);
+        jobFlowMetrics.recordDispatched();
+        LOG.info(
+            "stream_job_dispatched topic={} jobKey={} sessionId={} workerId={} inFlight={}",
+            topic,
+            jobKey,
+            session.getSessionId(),
+            session.getWorkerId(),
+            session.getInFlightJobs().get());
+        broadcastMetrics(session);
+        return true;
+      } catch (RuntimeException exception) {
+        session.onJobFinished(jobKey);
+        LOG.warn(
+            "stream_job_send_failed topic={} jobKey={} sessionId={} error={}",
+            topic,
+            jobKey,
+            session.getSessionId(),
+            exception.getMessage());
+        broadcastMetrics(session);
+        return false;
+      }
+    }
+
+    private void enqueue(ActivatedJob job) {
+      Instant lockDeadline = job.deadline();
+      boolean accepted = pendingQueue.offer(topic, job, lockDeadline);
+      if (!accepted) {
+        handleQueueFull(job);
+        return;
+      }
+      jobFlowMetrics.recordQueued();
+      LOG.debug(
+          "job_queued topic={} jobKey={} queueSize={} deadline={}",
+          topic,
+          job.jobKey().value(),
+          pendingQueue.size(topic),
+          lockDeadline);
+    }
+
+    private void handleQueueFull(ActivatedJob job) {
+      jobFlowMetrics.recordQueueRejected();
+      try {
+        jobCommandPort.fail(
+            JobKey.of(job.jobKey().value()),
+            QUEUE_FULL_REASON,
+            "Pending queue for topic '" + topic + "' is full (capacity reached)",
+            RetryBackoff.of(QUEUE_FULL_RETRY_BACKOFF_MS));
+        jobFlowMetrics.recordFailedExplicit();
+        publishQueueFullFailure(job);
+        LOG.warn(
+            "pending_queue_full_fail_explicit topic={} jobKey={} queueSize={}",
+            topic,
+            job.jobKey().value(),
+            pendingQueue.size(topic));
+      } catch (RuntimeException exception) {
+        jobFlowMetrics.recordDropped();
+        LOG.error(
+            "fail_explicit_failed topic={} jobKey={} error={} — job will be redelivered by Zeebe"
+                + " lock timeout",
+            topic,
+            job.jobKey().value(),
+            exception.getMessage());
+      }
+    }
+
+    private void publishQueueFullFailure(ActivatedJob job) {
+      if (job.processInstanceId() == null) {
+        return;
+      }
+      try {
+        processInstances
+            .findEnvironmentIdByProcessInstanceId(job.processInstanceId())
+            .ifPresent(environmentId -> publishQueueFullFailure(environmentId, job));
+      } catch (RuntimeException exception) {
+        LOG.warn(
+            "job_failure_environment_resolution_failed topic={} jobKey={} processInstanceId={}"
+                + " error={}",
+            topic,
+            job.jobKey().value(),
+            job.processInstanceId(),
+            exception.getMessage());
+      }
+    }
+
+    private void publishQueueFullFailure(UUID environmentId, ActivatedJob job) {
+      Instant occurredAt = Instant.now();
+      UUID sourceEventId = createQueueFullSourceEventId(environmentId, job);
+      OutboundWebhookMessage message =
+          new OutboundWebhookMessage(
+              sourceEventId,
+              environmentId,
+              JOB_FAILED_EVENT_TYPE,
+              WEBHOOK_SCHEMA_VERSION,
+              resolveAggregateId(job),
+              null,
+              null,
+              resolveCorrelationKey(job),
+              buildQueueFullFailureData(job),
+              occurredAt);
+      try {
+        outboundWebhookPublisher.publish(message);
+      } catch (RuntimeException exception) {
+        LOG.warn(
+            "outbound_webhook_publish_failed event={} topic={} jobKey={} processInstanceId={}"
+                + " sourceEventId={} error={}",
+            JOB_FAILED_EVENT_TYPE,
+            topic,
+            job.jobKey().value(),
+            job.processInstanceId(),
+            sourceEventId,
+            exception.getMessage());
+      }
+    }
+
+    private UUID createQueueFullSourceEventId(UUID environmentId, ActivatedJob job) {
+      String source =
+          "job"
+              + "|"
+              + environmentId
+              + "|"
+              + job.jobKey().value()
+              + "|"
+              + JOB_FAILED_EVENT_TYPE
+              + "|"
+              + QUEUE_FULL_REASON;
+      return UUID.nameUUIDFromBytes(source.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private UUID resolveAggregateId(ActivatedJob job) {
+      if (job.processInstanceId() != null) {
+        return job.processInstanceId();
+      }
+      return UUID.nameUUIDFromBytes(
+          ("zeebe-job" + "|" + job.jobKey().value()).getBytes(StandardCharsets.UTF_8));
+    }
+
+    private String resolveCorrelationKey(ActivatedJob job) {
+      if (job.processInstanceId() != null) {
+        return job.processInstanceId().toString();
+      }
+      return Long.toString(job.jobKey().value());
+    }
+
+    private Map<String, Object> buildQueueFullFailureData(ActivatedJob job) {
+      Map<String, Object> data = new LinkedHashMap<>();
+      data.put("jobKey", job.jobKey().value());
+      data.put("topicName", topic);
+      data.put("reason", QUEUE_FULL_REASON);
+      data.put("message", "Pending queue for topic '" + topic + "' is full");
+      data.put("queueSize", pendingQueue.size(topic));
+      data.put("retryBackoffMs", QUEUE_FULL_RETRY_BACKOFF_MS);
+      data.put("retryCount", job.retryCount());
+      if (job.processInstanceId() != null) {
+        data.put("processInstanceId", job.processInstanceId().toString());
+      }
+      putIfNotNull(data, "processKey", job.processKey());
+      putIfNotBlank(data, "elementId", job.elementId());
+      putIfNotBlank(data, "elementName", job.elementName());
+      putIfNotNull(data, "deadline", job.deadline());
+      return Map.copyOf(data);
+    }
+
+    private void putIfNotNull(Map<String, Object> target, String key, Object value) {
+      if (value != null) {
+        target.put(key, value);
+      }
+    }
+
+    private void putIfNotBlank(Map<String, Object> target, String key, String value) {
+      if (value != null && !value.isBlank()) {
+        target.put(key, value.trim());
+      }
+    }
+
+    void drainQueue() {
+      if (!drainInProgress.compareAndSet(false, true)) {
+        return;
+      }
+      try {
+        int safetyBound = 10_000;
+        while (safetyBound-- > 0) {
+          Optional<WorkerSession> target = registry.selectForDispatch(topic);
+          if (target.isEmpty()) {
+            return;
+          }
+          PendingJobQueue.QueuedJob queued = pendingQueue.poll(topic);
+          if (queued == null) {
+            return;
+          }
+          WorkerSession session = target.get();
+          ActivatedJob job = queued.job();
+          long jobKey = job.jobKey().value();
+          if (!session.tryAcceptJob(topic, jobKey)) {
+            pendingQueue.offer(topic, job, job.deadline());
+            return;
+          }
+          try {
+            session.send(buildJobMessage(job));
+            registry.trackJobDispatch(jobKey, session.getWorkerId());
+            cacheWorkerContext(jobKey, session);
+            jobFlowMetrics.recordDispatched();
+            jobFlowMetrics.recordDequeued();
+            jobFlowMetrics.recordQueueWait(queued.queuedFor());
+            LOG.info(
+                "stream_job_dispatched_from_queue topic={} jobKey={} sessionId={} workerId={}"
+                    + " queueWaitMs={}",
+                topic,
+                jobKey,
+                session.getSessionId(),
+                session.getWorkerId(),
+                queued.queuedFor().toMillis());
+            broadcastMetrics(session);
+          } catch (RuntimeException exception) {
+            session.onJobFinished(jobKey);
+            pendingQueue.offer(topic, job, job.deadline());
+            LOG.warn(
+                "drain_send_failed topic={} jobKey={} error={}",
+                topic,
+                jobKey,
+                exception.getMessage());
+            return;
+          }
+        }
+      } finally {
+        drainInProgress.set(false);
+      }
+    }
+
+    private com.workflowplatform.core.jobgateway.dto.WsMessages.Job buildJobMessage(
+        ActivatedJob job) {
+      return com.workflowplatform.core.jobgateway.dto.WsMessages.Job.of(
+          job.jobKey().value(),
+          job.topicName().value(),
+          job.processInstanceId() == null ? null : job.processInstanceId().toString(),
+          job.processKey(),
+          job.elementId(),
+          job.elementName(),
+          null,
+          job.variables(),
+          job.deadline(),
+          job.retryCount());
+    }
+
+    private void cacheWorkerContext(long jobKey, WorkerSession session) {
+      try {
+        var principal = session.getPrincipal();
+        UUID serviceId = principal == null ? null : principal.serviceId();
+        String serviceName =
+            serviceId == null ? "" : serviceNameCache.get(serviceId, serviceNameLoader);
+        String payload =
+            session.getWorkerId()
+                + FIELD_SEP
+                + (serviceId == null ? "" : serviceId.toString())
+                + FIELD_SEP
+                + (serviceName == null ? "" : serviceName);
+        cache.put(WORKER_CACHE_PREFIX + jobKey, payload, Duration.ofHours(2));
+      } catch (RuntimeException exception) {
+        LOG.warn(
+            "worker_context_cache_write_failed jobKey={} error={}", jobKey, exception.getMessage());
+      }
+    }
+
+    @Override
+    public void onStreamClosed(Throwable cause) {
+      if (!running.get()) {
+        return;
+      }
+      LOG.warn(
+          "topic_stream_closed topic={} cause={} — scheduling reconnect",
+          topic,
+          cause == null ? "unknown" : cause.getMessage());
+      subscription = null;
+      scheduleReconnect();
+    }
+
+    void checkIdle() {
+      if (!running.get()) {
+        return;
+      }
+      if (!registry.hasAnySessionForTopic(topic)) {
+        stop("no-active-session");
+        return;
+      }
+      StreamSubscription current = subscription;
+      if (current == null || !current.isActive()) {
+        return;
+      }
+      long idleMs = System.currentTimeMillis() - lastJobAtMs.get();
+      if (idleMs < idleWatchdogMs) {
+        return;
+      }
+      LOG.warn(
+          "topic_stream_idle_detected topic={} idleMs={} thresholdMs={} — forcing reconnect",
+          topic,
+          idleMs,
+          idleWatchdogMs);
+      closeSubscription();
+    }
+
+    private void broadcastMetrics(WorkerSession session) {
+      try {
+        if (!metricsThrottle.tryAcquire(session.getWorkerId())) {
+          return;
+        }
+        var principal = session.getPrincipal();
+        if (principal == null) {
+          return;
+        }
+        realtimePublisher.publishWorkerStatus(
+            principal.environmentId(),
+            session.getWorkerId(),
+            principal.serviceId(),
+            "online",
+            new ArrayList<>(session.getGrantedTopics()),
+            Instant.now(),
+            session.getInFlightJobs().get(),
+            session.getMaxJobsActive(),
+            session.inFlightByTopicSnapshot());
+      } catch (RuntimeException exception) {
+        LOG.warn(
+            "broadcast_metrics_failed workerId={} error={}",
+            session.getWorkerId(),
+            exception.getMessage());
+      }
+    }
+  }
+}
+</file>
+
+<file path="session/WorkerMetricsThrottle.java">
+package com.workflowplatform.core.jobgateway.session;
+
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.atomic.AtomicLong;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+/**
+ * Throttle WS broadcast metrics cho mỗi worker — tối đa 1 event / N ms / worker.
+ *
+ * <p>Tránh flood WebSocket khi worker nhận nhiều job liên tiếp (VD: 100 jobs/s). FE cũng có thể tự
+ * xử lý, nhưng throttle ở BE giúp giảm tải network + serialize cost.
+ */
+@Component
+public final class WorkerMetricsThrottle {
+
+  private final long minIntervalMs;
+  private final ConcurrentMap<String, AtomicLong> lastEmitAt = new ConcurrentHashMap<>();
+
+  public WorkerMetricsThrottle(
+      @Value("${platform.worker-ws.metrics-throttle-ms:500}") long minIntervalMs) {
+    this.minIntervalMs = Math.max(0L, minIntervalMs);
+  }
+
+  /**
+   * @return true nếu được phép emit (đã cập nhật timestamp), false nếu bị throttle.
+   */
+  public boolean tryAcquire(String workerId) {
+    if (workerId == null || workerId.isBlank()) {
+      return false;
+    }
+    if (minIntervalMs == 0L) {
+      return true;
+    }
+    long now = System.currentTimeMillis();
+    AtomicLong last = lastEmitAt.computeIfAbsent(workerId, k -> new AtomicLong(0L));
+    while (true) {
+      long prev = last.get();
+      if (now - prev < minIntervalMs) {
+        return false;
+      }
+      if (last.compareAndSet(prev, now)) {
+        return true;
+      }
+    }
+  }
+
+  /** Dọn entry khi worker bị remove khỏi registry (tránh leak). */
+  public void forget(String workerId) {
+    if (workerId != null) {
+      lastEmitAt.remove(workerId);
+    }
+  }
+}
+</file>
+
+<file path="session/WorkerSession.java">
+package com.workflowplatform.core.jobgateway.session;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.workflowplatform.core.integration.dto.ServiceContracts.AuthenticatedServiceResponse;
+import java.io.IOException;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import lombok.Getter;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketSession;
+
+@Slf4j
+@Getter
+public final class WorkerSession {
+
+  private final String sessionId;
+  private final String workerId;
+  private final AuthenticatedServiceResponse principal;
+  private final Set<String> grantedTopics;
+  private final int maxJobsActive;
+  private final long jobTimeoutMs;
+  private final WebSocketSession ws;
+  private final ObjectMapper objectMapper;
+
+  private final AtomicInteger reportedCapacity = new AtomicInteger(0);
+  private final AtomicInteger inFlightJobs = new AtomicInteger(0);
+  private final Set<Long> activeJobKeys = ConcurrentHashMap.newKeySet();
+  private final AtomicLong lastHeartbeatAt = new AtomicLong(0L);
+  private final AtomicBoolean closed = new AtomicBoolean(false);
+  private final Object sendLock = new Object();
+  private final ConcurrentMap<String, AtomicInteger> inFlightByTopic = new ConcurrentHashMap<>();
+  private final ConcurrentMap<Long, String> topicByJobKey = new ConcurrentHashMap<>();
+
+  private final String sdkVersion;
+  private final Instant registeredAt;
+
+  public WorkerSession(
+      String sessionId,
+      String workerId,
+      AuthenticatedServiceResponse principal,
+      Set<String> grantedTopics,
+      int maxJobsActive,
+      long jobTimeoutMs,
+      WebSocketSession ws,
+      ObjectMapper objectMapper,
+      String sdkVersion,
+      Instant registeredAt) {
+    this.sessionId = sessionId;
+    this.workerId = workerId;
+    this.principal = principal;
+    this.grantedTopics = Set.copyOf(grantedTopics);
+    this.maxJobsActive = maxJobsActive;
+    this.reportedCapacity.set(maxJobsActive);
+    this.jobTimeoutMs = jobTimeoutMs;
+    this.ws = ws;
+    this.objectMapper = objectMapper;
+    this.sdkVersion = sdkVersion;
+    this.registeredAt = registeredAt;
+  }
+
+  // ============================================================
+  // Capacity / job accounting
+  // ============================================================
+
+  public int requestableSlots() {
+    return Math.max(0, reportedCapacity.get() - inFlightJobs.get());
+  }
+
+  public void onCapacityReported(int slots) {
+    reportedCapacity.set(Math.min(Math.max(0, slots), maxJobsActive));
+  }
+
+  public String getSdkVersion() {
+    return sdkVersion;
+  }
+
+  public Instant getRegisteredAt() {
+    return registeredAt;
+  }
+
+  public boolean supportsContextPull() {
+    return sdkVersion != null && !sdkVersion.isBlank() && compareVersions(sdkVersion, "1.1.0") >= 0;
+  }
+
+  /**
+   * Atomic check-and-increment để dùng từ stream dispatch. Trả về true nếu session còn chỗ và job
+   * đã được "reserve" — caller chịu trách nhiệm gửi message và gọi {@link #onJobFinished(long)} khi
+   * job kết thúc.
+   *
+   * <p>Khác với {@link #onJobDispatched(long)} (không check) — method cũ chỉ dùng khi caller đã
+   * chắc chắn còn capacity (pull model).
+   */
+  public boolean tryAcceptJob(String topic, long jobKey) {
+    if (isClosed()) {
+      return false;
+    }
+    while (true) {
+      int current = inFlightJobs.get();
+      int capacity = reportedCapacity.get();
+      if (current >= capacity) {
+        return false;
+      }
+      if (inFlightJobs.compareAndSet(current, current + 1)) {
+        activeJobKeys.add(jobKey);
+        if (topic != null && !topic.isBlank()) {
+          topicByJobKey.put(jobKey, topic);
+          inFlightByTopic.computeIfAbsent(topic, k -> new AtomicInteger()).incrementAndGet();
+        }
+        return true;
+      }
+    }
+  }
+
+  public void onJobDispatched(long jobKey) {
+    inFlightJobs.incrementAndGet();
+    activeJobKeys.add(jobKey);
+  }
+
+  public void onJobFinished(long jobKey) {
+    String topic = topicByJobKey.remove(jobKey);
+    if (topic != null) {
+      AtomicInteger counter = inFlightByTopic.get(topic);
+      if (counter != null) {
+        counter.decrementAndGet();
+      }
+    }
+    if (activeJobKeys.remove(jobKey)) {
+      inFlightJobs.decrementAndGet();
+    }
+  }
+
+  public Map<String, Integer> inFlightByTopicSnapshot() {
+    Map<String, Integer> snapshot = new HashMap<>();
+    inFlightByTopic.forEach((topic, counter) -> snapshot.put(topic, counter.get()));
+    return Map.copyOf(snapshot);
+  }
+
+  public void onHeartbeat() {
+    lastHeartbeatAt.set(System.currentTimeMillis());
+  }
+
+  public Set<Long> activeJobKeys() {
+    return Set.copyOf(activeJobKeys);
+  }
+
+  public boolean isClosed() {
+    return closed.get() || !ws.isOpen();
+  }
+
+  public void send(Object message) {
+    if (isClosed()) return;
+    try {
+      String json = objectMapper.writeValueAsString(message);
+      synchronized (sendLock) {
+        if (ws.isOpen()) ws.sendMessage(new TextMessage(json));
+      }
+    } catch (IOException e) {
+      log.warn(
+          "ws_send_failed sessionId={} workerId={} error={}", sessionId, workerId, e.getMessage());
+    }
+  }
+
+  public void close(String reason) {
+    if (closed.compareAndSet(false, true)) {
+      try {
+        ws.close(new CloseStatus(1000, reason));
+      } catch (IOException ignored) {
+        // session đã đóng
+      }
+    }
+  }
+
+  private static int compareVersions(String v, String min) {
+    String[] va = v.split("\\.");
+    String[] vb = min.split("\\.");
+    int n = Math.max(va.length, vb.length);
+    for (int i = 0; i < n; i++) {
+      int a = i < va.length ? parseSafe(va[i]) : 0;
+      int b = i < vb.length ? parseSafe(vb[i]) : 0;
+      if (a != b) return Integer.compare(a, b);
+    }
+    return 0;
+  }
+
+  private static int parseSafe(String s) {
+    try {
+      return Integer.parseInt(s);
+    } catch (NumberFormatException e) {
+      return 0;
+    }
+  }
+}
+</file>
+
+<file path="session/WorkerSessionRegistry.java">
+package com.workflowplatform.core.jobgateway.session;
+
+import com.workflowplatform.core.jobgateway.dto.WsMessages;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
+
+@Slf4j
+@Component
+public class WorkerSessionRegistry {
+
+  private final ObjectProvider<WorkerStreamCoordinator> coordinatorProvider;
+
+  private final ConcurrentMap<String, WorkerSession> sessions = new ConcurrentHashMap<>();
+  private final ConcurrentMap<String, String> workerIdToSession = new ConcurrentHashMap<>();
+  private final ConcurrentMap<Long, String> jobKeyToWorkerId = new ConcurrentHashMap<>();
+  private final ConcurrentMap<String, PendingPull> pendingPulls = new ConcurrentHashMap<>();
+
+  private record PendingPull(
+      String workerId, CompletableFuture<WsMessages.ContextPullResponse> future) {}
+
+  public WorkerSessionRegistry(ObjectProvider<WorkerStreamCoordinator> coordinatorProvider) {
+    this.coordinatorProvider = coordinatorProvider;
+  }
+
+  public void register(WorkerSession session) {
+    String previous = workerIdToSession.put(session.getWorkerId(), session.getSessionId());
+    if (previous != null && !previous.equals(session.getSessionId())) {
+      WorkerSession old = sessions.remove(previous);
+      if (old != null) {
+        log.info(
+            "ws_session_replaced oldSessionId={} newSessionId={} workerId={}",
+            previous,
+            session.getSessionId(),
+            session.getWorkerId());
+        old.close("replaced-by-new-session");
+        coordinatorProvider.getObject().onSessionClosed(old);
+      }
+    }
+    sessions.put(session.getSessionId(), session);
+    log.info(
+        "ws_session_registered sessionId={} workerId={} grantedTopics={}",
+        session.getSessionId(),
+        session.getWorkerId(),
+        session.getGrantedTopics());
+  }
+
+  public Optional<WorkerSession> find(String sessionId) {
+    return Optional.ofNullable(sessions.get(sessionId));
+  }
+
+  public List<WorkerSession> findByServiceId(String serviceId) {
+    if (serviceId == null || serviceId.isBlank()) {
+      return List.of();
+    }
+    return sessions.values().stream()
+        .filter(
+            s -> {
+              var principal = s.getPrincipal();
+              return principal != null
+                  && principal.serviceId() != null
+                  && serviceId.equals(principal.serviceId().toString());
+            })
+        .toList();
+  }
+
+  public void remove(String sessionId) {
+    WorkerSession removed = sessions.remove(sessionId);
+    if (removed == null) return;
+    workerIdToSession.remove(removed.getWorkerId(), sessionId);
+    coordinatorProvider.getObject().onSessionClosed(removed);
+    log.info(
+        "ws_session_removed sessionId={} workerId={} inFlight={}",
+        sessionId,
+        removed.getWorkerId(),
+        removed.getInFlightJobs().get());
+  }
+
+  public Collection<WorkerSession> all() {
+    return List.copyOf(sessions.values());
+  }
+
+  // ============================================================
+  // Stream dispatch — chọn session nhận job
+  // ============================================================
+
+  /**
+   * Chọn 1 session có topic được cấp, chưa đóng, còn capacity. Ưu tiên session có ít in-flight job
+   * nhất (least-loaded).
+   *
+   * <p>Trả về empty nếu không có session nào phù hợp — caller phải chấp nhận job bị "trả lại"
+   * (không complete/fail), Zeebe sẽ redeliver sau lock timeout.
+   */
+  public Optional<WorkerSession> selectForDispatch(String topic) {
+    if (topic == null || topic.isBlank()) {
+      return Optional.empty();
+    }
+    return sessions.values().stream()
+        .filter(s -> !s.isClosed())
+        .filter(s -> s.getGrantedTopics().contains(topic))
+        .filter(s -> s.requestableSlots() > 0)
+        .min(Comparator.comparingInt(s -> s.getInFlightJobs().get()));
+  }
+
+  /** Tổng số slot còn trống của tất cả session có topic — dùng để tính buffer stream. */
+  public int totalRequestableSlots(String topic) {
+    return sessions.values().stream()
+        .filter(s -> !s.isClosed())
+        .filter(s -> s.getGrantedTopics().contains(topic))
+        .mapToInt(WorkerSession::requestableSlots)
+        .sum();
+  }
+
+  /** Tổng maxJobsActive của tất cả session có topic — dùng khi mở stream lần đầu. */
+  public int totalMaxJobsActive(String topic) {
+    return sessions.values().stream()
+        .filter(s -> !s.isClosed())
+        .filter(s -> s.getGrantedTopics().contains(topic))
+        .mapToInt(WorkerSession::getMaxJobsActive)
+        .sum();
+  }
+
+  /** Có session nào đang cần topic này không — dùng để quyết định đóng stream. */
+  public boolean hasAnySessionForTopic(String topic) {
+    return sessions.values().stream()
+        .anyMatch(s -> !s.isClosed() && s.getGrantedTopics().contains(topic));
+  }
+
+  /** Danh sách topic mà các session đang cần — dùng để dọn stream dư thừa. */
+  public java.util.Set<String> activeTopics() {
+    return sessions.values().stream()
+        .filter(s -> !s.isClosed())
+        .flatMap(s -> s.getGrantedTopics().stream())
+        .collect(java.util.stream.Collectors.toUnmodifiableSet());
+  }
+
+  public void trackJobDispatch(long jobKey, String workerId) {
+    if (workerId == null || workerId.isBlank()) {
+      return;
+    }
+    jobKeyToWorkerId.put(jobKey, workerId);
+  }
+
+  public Optional<String> findWorkerIdByJobKey(long jobKey) {
+    return Optional.ofNullable(jobKeyToWorkerId.get(jobKey));
+  }
+
+  public void forgetJob(long jobKey) {
+    jobKeyToWorkerId.remove(jobKey);
+  }
+
+  public java.util.concurrent.CompletableFuture<WsMessages.ContextPullResponse> registerPendingPull(
+      String requestId, String workerId) {
+    var future = new java.util.concurrent.CompletableFuture<WsMessages.ContextPullResponse>();
+    pendingPulls.put(requestId, new PendingPull(workerId, future));
+    return future;
+  }
+
+  public void completePull(WsMessages.ContextPullResponse response) {
+    PendingPull pending = pendingPulls.remove(response.requestId());
+    if (pending != null) {
+      pending.future().complete(response);
+    }
+  }
+
+  public void failPendingPulls(String workerId, String reason) {
+    pendingPulls.forEach(
+        (requestId, pending) -> {
+          if (workerId.equals(pending.workerId())) {
+            pendingPulls.remove(requestId);
+            pending.future().completeExceptionally(new IllegalStateException(reason));
+          }
+        });
+  }
+
+  public Optional<WorkerSession> activeSessionForJobKey(long jobKey) {
+    String workerId = jobKeyToWorkerId.get(jobKey);
+    if (workerId == null) return Optional.empty();
+    String sessionId = workerIdToSession.get(workerId);
+    if (sessionId == null) return Optional.empty();
+    return find(sessionId);
+  }
+}
+</file>
+
+<file path="session/WorkerSessionWatchdog.java">
+package com.workflowplatform.core.jobgateway.session;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class WorkerSessionWatchdog {
+
+  // Cần cải tiến để phát hiện worker chủ động off hay do bị sập
+
+  //   private final WorkerSessionRegistry registry;
+  //   private final WorkerSessionService sessionService;
+
+  //   @Value("${platform.worker-ws.session-idle-timeout-ms:90000}")
+  //   private long idleTimeoutMs;
+
+  //   @Scheduled(fixedDelayString = "${platform.worker-ws.watchdog-interval-ms:30000}")
+  //   public void scan() {
+  //     long now = System.currentTimeMillis();
+  //     for (WorkerSession s : registry.all()) {
+  //       long last = s.getLastHeartbeatAt().get();
+  //       long idle = now - last;
+  //       if (last > 0 && idle > idleTimeoutMs) {
+  //         log.warn("worker_session_idle_timeout workerId={} idleMs={}", s.getWorkerId(), idle);
+  //         s.close("idle-timeout");
+  //         sessionService.onSessionClosed(s.getSessionId());
+  //       }
+  //     }
+  //   }
+}
+</file>
+
+<file path="session/WorkerStreamCoordinator.java">
+package com.workflowplatform.core.jobgateway.session;
+
+import com.workflowplatform.core.integration.dto.ServiceContracts.AuthenticatedServiceResponse;
+import com.workflowplatform.core.jobgateway.domain.valueobject.JobKey;
+import com.workflowplatform.core.jobgateway.domain.valueobject.RetryBackoff;
+import com.workflowplatform.core.jobgateway.integration.JobCommandPort;
+import com.workflowplatform.core.jobgateway.integration.WorkerLifecyclePort;
+import com.workflowplatform.core.realtime.UiRealtimePublisher;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+
+/**
+ * Facade điều phối giữa SDK WebSocket session và Zeebe stream. class này chỉ làm 3 việc:
+ *
+ * <ul>
+ *   <li>Khi session báo capacity → đảm bảo stream cho các topic đã được mở.
+ *   <li>Khi session heartbeat → chỉ cập nhật trạng thái; stream tự push job, không cần poke.
+ *   <li>Khi session đóng → release in-flight job + dọn stream nếu không còn ai dùng topic.
+ * </ul>
+ */
+@Slf4j
+@Component
+public class WorkerStreamCoordinator {
+
+  private final WorkerSessionRegistry registry;
+  private final StreamLifecycleManager streamLifecycle;
+  private final JobCommandPort jobs;
+  private final WorkerLifecyclePort workerLifecycle;
+  private final UiRealtimePublisher realtime;
+  private final WorkerMetricsThrottle metricsThrottle;
+  private final ScheduledExecutorService cleanupScheduler;
+
+  public WorkerStreamCoordinator(
+      WorkerSessionRegistry registry,
+      StreamLifecycleManager streamLifecycle,
+      JobCommandPort jobs,
+      WorkerLifecyclePort workerLifecycle,
+      UiRealtimePublisher realtime,
+      WorkerMetricsThrottle metricsThrottle) {
+    this.registry = registry;
+    this.streamLifecycle = streamLifecycle;
+    this.jobs = jobs;
+    this.workerLifecycle = workerLifecycle;
+    this.realtime = realtime;
+    this.metricsThrottle = metricsThrottle;
+    this.cleanupScheduler =
+        Executors.newSingleThreadScheduledExecutor(
+            r -> {
+              Thread t = new Thread(r, "job-dispatch-map-cleanup");
+              t.setDaemon(true);
+              return t;
+            });
+  }
+
+  // ============================================================
+  // Entry points — gọi từ WorkerSessionServiceImpl
+  // ============================================================
+
+  /** Đảm bảo mỗi topic trong {@code topics} có stream đang mở (idempotent). */
+  public void ensureStreamsFor(Collection<String> topics) {
+    streamLifecycle.ensureStreamsFor(topics);
+  }
+
+  public void onCapacity(String sessionId, int slots) {
+    Optional<WorkerSession> session = registry.find(sessionId);
+    if (session.isEmpty()) {
+      return;
+    }
+    WorkerSession s = session.get();
+    s.onCapacityReported(slots);
+
+    // Lazy open stream cho các topic của session (idempotent)
+    streamLifecycle.ensureStreamsFor(s.getGrantedTopics());
+
+    // SDK vừa tăng slot → kéo job từ queue xuống
+    for (String topic : s.getGrantedTopics()) {
+      streamLifecycle.drainPendingQueue(topic);
+    }
+  }
+
+  public void onHeartbeat(String sessionId, List<Long> activeJobKeys) {
+    registry
+        .find(sessionId)
+        .ifPresent(
+            s -> {
+              s.onHeartbeat();
+              Instant now = Instant.now();
+              try {
+                AuthenticatedServiceResponse principal = s.getPrincipal();
+                workerLifecycle.heartbeat(
+                    s.getWorkerId(),
+                    principal.serviceId(),
+                    principal.environmentId(),
+                    Map.of("activeJobKeys", activeJobKeys),
+                    now);
+
+                realtime.publishWorkerStatus(
+                    principal.environmentId(),
+                    s.getWorkerId(),
+                    principal.serviceId(),
+                    "online",
+                    new ArrayList<>(s.getGrantedTopics()),
+                    now,
+                    s.getInFlightJobs().get(),
+                    s.getMaxJobsActive(),
+                    s.inFlightByTopicSnapshot());
+              } catch (RuntimeException ex) {
+                log.warn(
+                    "ws_heartbeat_persist_failed sessionId={} workerId={} error={}",
+                    sessionId,
+                    s.getWorkerId(),
+                    ex.getMessage());
+              }
+
+              streamLifecycle.ensureStreamsFor(s.getGrantedTopics());
+              // Không drain ở đây — heartbeat không thay đổi capacity.
+              // Drain đã được trigger bởi onJobFinished và onCapacity.
+            });
+  }
+
+  public void onJobFinished(String sessionId, long jobKey) {
+    registry
+        .find(sessionId)
+        .ifPresent(
+            s -> {
+              s.onJobFinished(jobKey);
+
+              // Trigger drain cho mọi topic của session — job trong queue sẽ được dispatch
+              for (String topic : s.getGrantedTopics()) {
+                streamLifecycle.drainPendingQueue(topic);
+              }
+
+              if (metricsThrottle.tryAcquire(s.getWorkerId())) {
+                var p = s.getPrincipal();
+                realtime.publishWorkerStatus(
+                    p.environmentId(),
+                    s.getWorkerId(),
+                    p.serviceId(),
+                    "online",
+                    new ArrayList<>(s.getGrantedTopics()),
+                    Instant.now(),
+                    s.getInFlightJobs().get(),
+                    s.getMaxJobsActive(),
+                    s.inFlightByTopicSnapshot());
+              }
+            });
+
+    cleanupScheduler.schedule(() -> registry.forgetJob(jobKey), 30, TimeUnit.SECONDS);
+  }
+
+  public void onSessionClosed(WorkerSession session) {
+    if (session == null) return;
+
+    try {
+      registry.failPendingPulls(session.getWorkerId(), "SESSION_CLOSED");
+    } catch (RuntimeException ex) {
+      log.warn(
+          "fail_pending_pulls_failed workerId={} error={}", session.getWorkerId(), ex.getMessage());
+    }
+
+    // 1. Release in-flight jobs (giữ nguyên)
+    for (Long jobKey : session.activeJobKeys()) {
+      try {
+        jobs.fail(
+            JobKey.of(jobKey),
+            "Worker disconnected",
+            "Session closed unexpectedly",
+            RetryBackoff.of(null));
+      } catch (RuntimeException ex) {
+        log.warn("release_inflight_failed jobKey={} error={}", jobKey, ex.getMessage());
+      }
+    }
+
+    // 2. FIX: SOFT disconnect thay vì hard unregister.
+    //    - Dashboard thấy offline NGAY (findActiveWorkers filter disconnectedAt)
+    //    - Zeebe export vẫn lookup được (findActiveById không filter)
+    //    - TTL tự dọn entry sau 5m (đã bump ở application.yml)
+    try {
+      workerLifecycle.markDisconnected(session.getWorkerId(), Instant.now());
+      log.info(
+          "worker_session_marked_disconnected workerId={} inFlight={}",
+          session.getWorkerId(),
+          session.getInFlightJobs().get());
+    } catch (RuntimeException ex) {
+      log.warn(
+          "worker_mark_disconnected_failed workerId={} error={}",
+          session.getWorkerId(),
+          ex.getMessage());
+    }
+
+    // 3. Dọn stream (giữ nguyên)
+    streamLifecycle.onSessionClosed(session);
+
+    // 4. Broadcast UI offline (giữ nguyên) — đây là kênh realtime chính
+    try {
+      var p = session.getPrincipal();
+      realtime.publishWorkerStatus(
+          p.environmentId(),
+          session.getWorkerId(),
+          p.serviceId(),
+          "offline",
+          new ArrayList<>(session.getGrantedTopics()),
+          Instant.now());
+    } catch (RuntimeException ex) {
+      log.warn("ui_broadcast_offline_failed error={}", ex.getMessage());
+    }
+  }
+}
+</file>
+
+<file path="ApiKeyHandshakeInterceptor.java">
+package com.workflowplatform.core.jobgateway;
+
+import com.workflowplatform.core.integration.dto.ServiceContracts.AuthenticatedServiceResponse;
+import com.workflowplatform.core.integration.integration.port.ServiceApiKeyAuthenticationPort;
+import com.workflowplatform.core.systemconfig.service.EnvironmentResolver;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.server.ServerHttpRequest;
+import org.springframework.http.server.ServerHttpResponse;
+import org.springframework.stereotype.Component;
+import org.springframework.web.socket.WebSocketHandler;
+import org.springframework.web.socket.server.HandshakeInterceptor;
+
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class ApiKeyHandshakeInterceptor implements HandshakeInterceptor {
+
+    public static final String ATTR_PRINCIPAL = "principal";
+    private static final String HEADER_API_KEY = "X-Api-Key";
+    private static final String HEADER_ENV = "X-Environment";
+
+    private final ServiceApiKeyAuthenticationPort auth;
+    private final EnvironmentResolver environments;
+
+    @Override
+    public boolean beforeHandshake(
+            ServerHttpRequest request,
+            ServerHttpResponse response,
+            WebSocketHandler wsHandler,
+            Map<String, Object> attributes) {
+
+        String apiKey = request.getHeaders().getFirst(HEADER_API_KEY);
+        String env = request.getHeaders().getFirst(HEADER_ENV);
+
+        if (apiKey == null || apiKey.isBlank() || env == null || env.isBlank()) {
+            response.setStatusCode(HttpStatus.UNAUTHORIZED);
+            return false;
+        }
+
+        Optional<AuthenticatedServiceResponse> authenticated = auth.authenticate(apiKey.trim());
+        if (authenticated.isEmpty()) {
+            log.warn("ws_handshake_auth_failed reason=invalid_api_key");
+            response.setStatusCode(HttpStatus.UNAUTHORIZED);
+            return false;
+        }
+
+        UUID requestedEnv;
+        try {
+            requestedEnv = environments.resolve(env);
+        } catch (RuntimeException e) {
+            response.setStatusCode(HttpStatus.BAD_REQUEST);
+            return false;
+        }
+
+        if (!Objects.equals(authenticated.get().environmentId(), requestedEnv)) {
+            log.warn(
+                    "ws_handshake_env_mismatch serviceId={} expected={} got={}",
+                    authenticated.get().serviceId(),
+                    authenticated.get().environmentId(),
+                    requestedEnv);
+            response.setStatusCode(HttpStatus.FORBIDDEN);
+            return false;
+        }
+
+        attributes.put(ATTR_PRINCIPAL, authenticated.get());
+        return true;
+    }
+
+    @Override
+    public void afterHandshake(
+            ServerHttpRequest request,
+            ServerHttpResponse response,
+            WebSocketHandler wsHandler,
+            Exception exception) {
+        // no-op
+    }
+}
+</file>
+
+<file path="WorkerWebSocketConfig.java">
+package com.workflowplatform.core.jobgateway;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.socket.config.annotation.EnableWebSocket;
+import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
+import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry;
+
+@Configuration
+@EnableWebSocket
+@RequiredArgsConstructor
+public class WorkerWebSocketConfig implements WebSocketConfigurer {
+
+  private final WorkerWebSocketHandler handler;
+  private final ApiKeyHandshakeInterceptor authInterceptor;
+
+  @Override
+  public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
+    registry
+        .addHandler(handler, "/api/v1/sdk/workers/ws")
+        .addInterceptors(authInterceptor)
+        .setAllowedOriginPatterns("*");
+  }
+}
+</file>
+
+<file path="WorkerWebSocketHandler.java">
+package com.workflowplatform.core.jobgateway;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.workflowplatform.core.jobgateway.dto.WsMessages;
+import com.workflowplatform.core.jobgateway.service.JobGatewayCommandService;
+import com.workflowplatform.core.jobgateway.service.WorkerSessionService;
+import java.io.IOException;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.handler.TextWebSocketHandler;
+
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class WorkerWebSocketHandler extends TextWebSocketHandler {
+
+  private final WorkerSessionService sessionService;
+  private final JobGatewayCommandService jobCommandService;
+  private final ObjectMapper objectMapper;
+
+  // ============================================================
+  // LIFECYCLE
+  // ============================================================
+
+  @Override
+  public void afterConnectionEstablished(WebSocketSession session) {
+    log.info("ws_connection_established sessionId={}", session.getId());
+  }
+
+  @Override
+  public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+    sessionService.onSessionClosed(session.getId());
+    log.info(
+        "ws_connection_closed sessionId={} code={} reason={}",
+        session.getId(),
+        status.getCode(),
+        status.getReason());
+  }
+
+  @Override
+  public void handleTransportError(WebSocketSession session, Throwable exception) {
+    log.warn("ws_transport_error sessionId={} error={}", session.getId(), exception.getMessage());
+    sessionService.onSessionClosed(session.getId());
+  }
+
+  // ============================================================
+  // MESSAGE DISPATCH
+  // ============================================================
+
+  @Override
+  protected void handleTextMessage(WebSocketSession session, TextMessage message) throws Exception {
+    WsMessages.Incoming incoming;
+    try {
+      incoming = objectMapper.readValue(message.getPayload(), WsMessages.Incoming.class);
+    } catch (Exception e) {
+      log.warn("ws_bad_message sessionId={} error={}", session.getId(), e.getMessage());
+      session.close(new CloseStatus(4400, "bad-message"));
+      return;
+    }
+
+    switch (incoming) {
+      case WsMessages.Register r -> handleRegister(session, r);
+      case WsMessages.Capacity c -> sessionService.onCapacity(session.getId(), c.availableSlots());
+      case WsMessages.Heartbeat h -> sessionService.onHeartbeat(session.getId(), h.activeJobKeys());
+      case WsMessages.Complete c ->
+          jobCommandService.complete(session.getId(), c.jobKey(), c.variables());
+      case WsMessages.Fail f ->
+          jobCommandService.fail(
+              session.getId(), f.jobKey(), f.errorMessage(), f.errorDetails(), f.retryBackoffMs());
+      case WsMessages.BpmnError e ->
+          jobCommandService.throwBpmnError(
+              session.getId(), e.jobKey(), e.errorCode(), e.errorMessage(), e.variables());
+      case WsMessages.Deregister d -> {
+        log.info("ws_deregister sessionId={} reason={}", session.getId(), d.reason());
+        session.close(new CloseStatus(1000, "deregister"));
+      }
+      case WsMessages.ContextPullResponse r -> sessionService.onContextPullResponse(r);
+      case WsMessages.Pong p -> {
+        /* alive */
+      }
+    }
+  }
+
+  // ============================================================
+  // REGISTER
+  // ============================================================
+
+  private void handleRegister(WebSocketSession session, WsMessages.Register request) {
+    WorkerSessionService.RegisterOutcome outcome = sessionService.register(session, request);
+
+    if (!outcome.success()) {
+      sendSafe(session, WsMessages.ReRegisterRequired.of(outcome.failureReason()));
+      closeQuietly(session, outcome.closeCode(), outcome.failureReason());
+      return;
+    }
+
+    outcome
+        .session()
+        .send(
+            WsMessages.Registered.of(
+                session.getId(), outcome.grantedTopics(), outcome.rejectedTopics()));
+  }
+
+  // ============================================================
+  // WEBSOCKET HELPERS
+  // ============================================================
+
+  private void sendSafe(WebSocketSession session, Object message) {
+    try {
+      session.sendMessage(new TextMessage(objectMapper.writeValueAsString(message)));
+    } catch (IOException e) {
+      log.warn("ws_send_failed sessionId={} error={}", session.getId(), e.getMessage());
+    }
+  }
+
+  private void closeQuietly(WebSocketSession session, int code, String reason) {
+    try {
+      session.close(new CloseStatus(code, reason));
+    } catch (Exception ignored) {
+      // session đã đóng
+    }
+  }
+}
+</file>
+
+<file path="WorkerWebSocketShutdown.java">
+package com.workflowplatform.core.jobgateway;
+
+import com.workflowplatform.core.jobgateway.dto.WsMessages;
+import com.workflowplatform.core.jobgateway.service.WorkerSessionService;
+import com.workflowplatform.core.jobgateway.session.WorkerSession;
+import com.workflowplatform.core.jobgateway.session.WorkerSessionRegistry;
+import jakarta.annotation.PreDestroy;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class WorkerWebSocketShutdown {
+
+  private final WorkerSessionRegistry registry;
+  private final WorkerSessionService sessionService;
+
+  @Value("${platform.worker-ws.shutdown-grace-period-ms:25000}")
+  private long gracePeriodMs;
+
+  @PreDestroy
+  public void shutdown() {
+    var sessions = registry.all();
+    log.info(
+        "ws_broadcast_shutdown sessionCount={} gracePeriodMs={}", sessions.size(), gracePeriodMs);
+
+    for (WorkerSession s : sessions) {
+      s.send(WsMessages.Shutdown.of("graceful", gracePeriodMs));
+    }
+
+    try {
+      Thread.sleep(gracePeriodMs);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
+
+    sessionService.closeAll("server-shutdown");
+    log.info("ws_shutdown_completed");
+  }
+}
+</file>
+
+</files>

@@ -3,7 +3,9 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslatePipe } from '@ngx-translate/core';
-
+import { Subscription } from 'rxjs';
+import { RemediationService } from '../../services/remediation.service';
+import type { PolicyDryRunResult } from '../../services/remediation.service';
 import { DEFAULT_FEATURE_FLAGS, FEATURE_FLAGS } from '../../../../core/feature-flags/feature-flag.token';
 import { ToastService } from '../../../../share/ui/toast/toast.service';
 import { EvidenceViewerComponent } from '../../share/evidence-viewer.component';
@@ -75,7 +77,8 @@ export class FailureDetailComponent implements OnInit, OnDestroy {
 
   private readonly state = this.store.selectSignal(selectFailureDetailState);
   private readonly agentState = this.store.selectSignal(selectAgentSessionState);
-
+  private readonly remediationService = inject(RemediationService);
+  private readonly subscriptions = new Subscription();
   protected readonly status = computed(() => this.state()?.status ?? 'idle');
   protected readonly detail = computed(() => this.state()?.detail ?? null);
   protected readonly error = computed(() => this.state()?.error ?? null);
@@ -93,7 +96,15 @@ export class FailureDetailComponent implements OnInit, OnDestroy {
   protected readonly activeTab = signal<DetailTab>('investigate');
   protected readonly rejectingRunId = signal<string | null>(null);
   protected readonly rejectReason = signal('');
-
+  protected readonly retryPolicyCheck = signal<{
+    loading: boolean;
+    result: PolicyDryRunResult | null;
+    error: string | null;
+  }>({
+    loading: false,
+    result: null,
+    error: null,
+  });
   protected readonly pendingApproval = computed<PendingApproval | null>(() => {
     const a = this.agentState();
     if (!a) return null;
@@ -146,6 +157,7 @@ export class FailureDetailComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
     this.realtimeStore.stop();
     this.store.dispatch(FailureDetailActions.reset());
   }
@@ -185,6 +197,44 @@ export class FailureDetailComponent implements OnInit, OnDestroy {
   protected onVerifyNow(): void {
     if (!this.failureId) return;
     this.store.dispatch(FailureDetailActions.verifyNow({ failureId: this.failureId }));
+  }
+
+  protected onCheckRetryPolicy(): void {
+    if (!this.failureId || this.retryPolicyCheck().loading) return;
+
+    this.retryPolicyCheck.set({
+      loading: true,
+      result: null,
+      error: null,
+    });
+
+    const sub = this.remediationService.dryRunRetryPolicy(this.failureId).subscribe({
+      next: (response) => {
+        if (!response.data) {
+          this.retryPolicyCheck.set({
+            loading: false,
+            result: null,
+            error: 'API không trả về dữ liệu Dry Run.',
+          });
+          return;
+        }
+
+        this.retryPolicyCheck.set({
+          loading: false,
+          result: response.data,
+          error: null,
+        });
+      },
+      error: (err: unknown) => {
+        this.retryPolicyCheck.set({
+          loading: false,
+          result: null,
+          error: err instanceof Error ? err.message : 'Không thể kiểm tra Policy Gate.',
+        });
+      },
+    });
+
+    this.subscriptions.add(sub);
   }
 
   // ─── Pending approval banner ───────────────────

@@ -1,9 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Store } from '@ngrx/store';
 import { DateRelativePipe } from '../../../../../share/pipes/date-relative.pipe';
-import { VariableItem } from '../../../models';
 import { ProcessInstanceDetailState } from '../../types/process-instance-detail.state';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { VariableHistoryItem, VariableItem } from '../../../models';
+import { ProcessInstanceHistoryActions } from '../../../process-instance-history/store/process-instance-history.action';
+import { ProcessInstanceHistoryState } from '../../../process-instance-history/types/process-instance-history.state';
 
 export type VariableCategory = 'business' | 'technical' | 'sensitive';
 
@@ -29,14 +31,44 @@ const SENSITIVE_PATTERN = /(password|token|secret|ssn|credit|auth|api[_-]?key)/i
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DataTabComponent {
-  private readonly store = inject(Store<{ processInstanceDetail: ProcessInstanceDetailState }>);
+  private readonly store = inject(
+    Store<{
+      processInstanceDetail: ProcessInstanceDetailState;
+      processInstanceHistory: ProcessInstanceHistoryState;
+    }>,
+  );
 
+  readonly instanceId = input.required<string>();
   readonly variables = input<readonly VariableItem[]>([]);
   readonly elementHistory = input<readonly any[]>([]);
 
   private readonly state = this.store.selectSignal((s) => s.processInstanceDetail);
   private readonly latestVariables = computed(() => this.state()?.realtime?.latestVariables ?? new Map());
+  private readonly historyState = this.store.selectSignal((s) => s.processInstanceHistory);
 
+  protected readonly recentVariableChanges = computed(() => this.historyState()?.variables?.items ?? []);
+
+  protected readonly variableHistoryStatus = computed(() => this.historyState()?.variables?.status ?? 'idle');
+
+  protected readonly variableHistoryError = computed(() => this.historyState()?.variables?.error ?? null);
+
+  constructor() {
+    effect(() => {
+      const id = this.instanceId();
+
+      if (id) {
+        this.store.dispatch(
+          ProcessInstanceHistoryActions.loadVariableHistory({
+            id,
+            page: 1,
+            pageSize: 5,
+            sortBy: 'changedAt',
+            sortDir: 'desc',
+          }),
+        );
+      }
+    });
+  }
   protected readonly showTechnical = signal(false);
   protected readonly revealedSensitive = signal<Set<string>>(new Set());
 
@@ -126,5 +158,30 @@ export class DataTabComponent {
       next.delete(name);
       return next;
     });
+  }
+  protected changeSource(change: VariableHistoryItem): string {
+    if (change.changeReason?.startsWith('[AI Agent]')) {
+      return 'AI Agent';
+    }
+
+    return change.changedBy ? 'Người dùng' : 'Hệ thống';
+  }
+
+  protected changeReason(change: VariableHistoryItem): string | null {
+    const reason = change.changeReason?.replace(/^\[AI Agent\]\s*/, '').trim();
+
+    return reason || null;
+  }
+
+  protected isSensitiveVariable(name: string): boolean {
+    return SENSITIVE_PATTERN.test(name);
+  }
+
+  protected formatHistoryValue(change: VariableHistoryItem, value: unknown): string {
+    if (this.isSensitiveVariable(change.variableName) && !this.revealedSensitive().has(change.variableName)) {
+      return '••••••••';
+    }
+
+    return this.formatValue(value);
   }
 }

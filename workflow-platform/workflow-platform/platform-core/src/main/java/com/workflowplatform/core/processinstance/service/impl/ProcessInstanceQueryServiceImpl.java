@@ -439,7 +439,7 @@ public class ProcessInstanceQueryServiceImpl implements ProcessInstanceQueryServ
     for (var entry : byVarName.entrySet()) {
       String varName = entry.getKey();
       covered.add(varName);
-      Object prevValue = null;
+      Object prevValue = initialVars.get(varName);
 
       for (ProcessInstanceTimelineEventEntity event : entry.getValue()) {
         Map<String, Object> emitted = event.getVariablesEmitted();

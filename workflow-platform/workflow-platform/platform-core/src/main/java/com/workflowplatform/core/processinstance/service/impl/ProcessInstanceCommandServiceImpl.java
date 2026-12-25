@@ -25,6 +25,7 @@ import com.workflowplatform.core.processinstance.entity.ProcessInstanceEntity;
 import com.workflowplatform.core.processinstance.entity.enums.StartedByType;
 import com.workflowplatform.core.processinstance.entity.enums.TimelineEventSource;
 import com.workflowplatform.core.processinstance.entity.enums.TimelineEventType;
+import com.workflowplatform.core.processinstance.integration.adapter.BpmnElementNameResolver;
 import com.workflowplatform.core.processinstance.integration.port.BackgroundJobPort;
 import com.workflowplatform.core.processinstance.integration.port.ProcessDefinitionLookupPort;
 import com.workflowplatform.core.processinstance.integration.port.ServiceProcessPermissionPort;
@@ -92,6 +93,8 @@ public class ProcessInstanceCommandServiceImpl implements ProcessInstanceCommand
   private final HighRiskOperationPolicy highRiskPolicy;
   private final BulkTerminateProcessInstancePolicy bulkPolicy;
 
+  private final BpmnElementNameResolver elementNameResolver;
+
   // ============================================================
   // 1. START
   // ============================================================
@@ -104,6 +107,8 @@ public class ProcessInstanceCommandServiceImpl implements ProcessInstanceCommand
           ErrorCode.UNAUTHENTICATED, "Authenticated actor is required to start a process instance");
     }
     var definition = definitions.requireActiveByProcessKey(environmentId, request.processKey());
+    // Chuẩn bị BPMN element metadata khi PostgreSQL còn hoạt động.
+    elementNameResolver.warmup(definition.processDefinitionId(), definition.latestVersion());
     startPolicy.requireProcessActive(definition.active());
     enforceStartPermission(actor, definition);
     Map<String, Object> effectiveVariables =
@@ -130,7 +135,23 @@ public class ProcessInstanceCommandServiceImpl implements ProcessInstanceCommand
       started = zeebe.start(request.processKey(), effectiveVariables, request.businessKey());
     }
     Long zeebeKey = started.zeebeProcessInstanceKey();
+
+    Instant startedAt = clock.now();
+
+    // Giữ cache Environment hiện tại để tương thích các luồng cũ.
     cache.put(ENV_CACHE_PREFIX + zeebeKey, environmentId.toString(), ENV_CACHE_TTL);
+
+    // Seed Process Instance State vào RocksDB.
+    // Không chờ Zeebe Export phải truy vấn PostgreSQL để tạo state ban đầu.
+    stateWriter.ensureInitialState(
+        zeebeKey,
+        environmentId,
+        definition.processDefinitionId(),
+        definition.latestVersion(),
+        definition.processKey(),
+        request.businessKey(),
+        startedAt);
+
     final StartedByType startedByType;
     final UUID startedByUserId;
     final UUID startedByServiceId;
@@ -184,7 +205,7 @@ public class ProcessInstanceCommandServiceImpl implements ProcessInstanceCommand
                         startedByUserId,
                         startedByServiceId,
                         effectiveVariables,
-                        clock.now())));
+                        startedAt)));
     afterCommit(() ->
         wsQueue.offer(
             new WsUpdate(

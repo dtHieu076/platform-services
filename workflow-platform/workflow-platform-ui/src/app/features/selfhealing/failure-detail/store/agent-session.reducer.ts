@@ -107,6 +107,27 @@ export const agentSessionReducer = createReducer(
     actionStatus: 'failed',
     actionError: error,
   })),
+  on(AgentSessionActions.resumeSession, (state): AgentSessionState => ({
+    ...state,
+    actionStatus: 'loading',
+    actionError: null,
+  })),
+
+  on(AgentSessionActions.resumeSessionSuccess, (state, { session }): AgentSessionState => ({
+    ...state,
+    actionStatus: 'succeeded',
+    actionError: null,
+    sessions: upsert(state.sessions, session),
+    selectedSessionId: session.id,
+    detail: session,
+    detailStatus: 'succeeded',
+  })),
+
+  on(AgentSessionActions.resumeSessionFailure, (state, { error }): AgentSessionState => ({
+    ...state,
+    actionStatus: 'failed',
+    actionError: error,
+  })),
   on(AgentSessionActions.cancelSession, (state): AgentSessionState => ({
     ...state,
     actionStatus: 'loading',

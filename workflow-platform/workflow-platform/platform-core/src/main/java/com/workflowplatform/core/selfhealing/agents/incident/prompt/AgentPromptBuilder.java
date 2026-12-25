@@ -221,9 +221,13 @@ public class AgentPromptBuilder {
   /** State + Case file: working memory sống sót qua việc xóa tool result. */
   private String tail(AgentSessionEntity s, List<AgentStepEntity> history, AgentPlanEntity plan) {
     int cut = s.getCompactedUntilSeq();
+
+    long modelRequests =
+        history.stream().filter(step -> step.getType() == StepType.LLM_REQUEST).count();
+
     var sb = new StringBuilder("## State\n");
-    sb.append("step ")
-        .append(s.getStepCount())
+    sb.append("LLM requests ")
+        .append(modelRequests)
         .append('/')
         .append(budget().maxSteps() == null ? 25 : budget().maxSteps())
         .append(" writes ")

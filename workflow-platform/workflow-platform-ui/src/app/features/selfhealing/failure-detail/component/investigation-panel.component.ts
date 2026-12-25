@@ -45,6 +45,16 @@ export class InvestigationPanelComponent implements OnDestroy {
   protected readonly planOpen = signal(false);
   private userToggledPlan = false;
   protected readonly plan = computed(() => this.selectedSession()?.plan ?? null);
+  protected canResumeSession = computed(() => {
+    const session = this.selectedSession();
+
+    return (
+      !!session &&
+      session.status === 'COMPLETED' &&
+      session.outcome === 'HANDED_OFF' &&
+      session.steps.some((step) => step.type === 'SYSTEM_NOTE' && step.content?.includes('Mã lý do: MAX_STEPS_REACHED'))
+    );
+  });
   protected readonly showPlanPanel = computed(() => this.plan() !== null && this.planOpen());
   protected readonly planProgress = computed(() => {
     const p = this.plan();
@@ -141,6 +151,19 @@ export class InvestigationPanelComponent implements OnDestroy {
   }
   protected startInvestigation(): void {
     this.store.dispatch(AgentSessionActions.startInvestigation({ failureId: this.failureId() }));
+  }
+  protected resumeSession(): void {
+    const session = this.selectedSession();
+
+    if (!session || !this.canResumeSession()) {
+      return;
+    }
+
+    this.store.dispatch(
+      AgentSessionActions.resumeSession({
+        sessionId: session.id,
+      }),
+    );
   }
   protected toggleStep(stepSeq: number | string): void {
     this.expandedSteps.update((set) => {

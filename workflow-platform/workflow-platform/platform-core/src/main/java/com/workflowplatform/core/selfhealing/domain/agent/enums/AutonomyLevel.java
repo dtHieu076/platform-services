@@ -9,8 +9,8 @@ public enum AutonomyLevel {
     return switch (this) {
       case L0 -> false;
       case L1 -> tier == RiskTier.LOW;
-      case L2 -> tier == RiskTier.LOW || (tier == RiskTier.MEDIUM && hasVerifiedPrecedent);
+      case L2 -> tier == RiskTier.LOW || tier == RiskTier.MEDIUM;
     };
   }
 }
-// Mức tự chủ theo env. L0 = chỉ đọc; L1 = LOW tự chạy; L2 = MEDIUM có precedent tự chạy.
+// L0 = chỉ đọc; L1 = LOW tự chạy; L2 = LOW và MEDIUM tự chạy.

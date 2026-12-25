@@ -1,0 +1,1460 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+dashboard/
+  component/
+    queue-monitor/
+      queue-monitor.component.html
+      queue-monitor.component.scss
+      queue-monitor.component.ts
+    dashboard.component.html
+    dashboard.component.scss
+    dashboard.component.ts
+  store/
+    dashboard.action.ts
+    dashboard.effect.ts
+    dashboard.reducer.ts
+    pipeline-status.store.ts
+  types/
+    dashboard.interface.ts
+    dashboard.state.ts
+models/
+  dashboardOverviewResponse.ts
+  index.ts
+  pipelinePartitionView.ts
+  pipelineStatsResponse.ts
+  projectionPendingResponse.ts
+  topFailingProcess.ts
+services/
+  dashboard.service.ts
+dashboard.routes.ts
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="dashboard/component/queue-monitor/queue-monitor.component.html">
+<article class="pipeline-card" [attr.data-status]="health()">
+  <header class="pipeline-card__header">
+    <div class="pipeline-card__title-row">
+      <h2 class="pipeline-card__title">{{ 'dashboard.pipeline.title' | translate }}</h2>
+      @if (hasData()) {
+        <span class="status-pill status-pill--{{ health() }}">
+          <span class="status-pill__dot"></span>
+          {{ statusLabelKey() | translate }}
+        </span>
+      }
+    </div>
+    <p class="pipeline-card__subtitle">{{ 'dashboard.pipeline.subtitle' | translate }}</p>
+  </header>
+
+  <!-- ===== Primary gauge: Backpressure ===== -->
+  <div class="pipeline-card__gauge">
+    <div class="pipeline-card__gauge-head">
+      <span class="pipeline-card__metric">
+        <span class="pipeline-card__metric-value">{{ inflightRecords() | number }}</span>
+        <span class="pipeline-card__metric-unit">records</span>
+        <span class="pipeline-card__metric-divider">/</span>
+        <span class="pipeline-card__metric-capacity">{{ maxInflightRecords() | number }}</span>
+      </span>
+      <span class="pipeline-card__usage">{{ inflightPct() | number: '1.1-1' }}%</span>
+
+      @if (inflightSeries().length > 1) {
+        <svg class="pipeline-card__sparkline" viewBox="0 0 80 20" preserveAspectRatio="none" aria-hidden="true">
+          <polyline [attr.points]="lagSparklinePath()" fill="none" stroke="#4f46e5" stroke-width="1.5" />
+        </svg>
+      }
+    </div>
+
+    <div class="pipeline-card__bar">
+      <div class="pipeline-card__bar-fill" [style.width.%]="inflightPct()"></div>
+    </div>
+  </div>
+
+  <!-- ===== WAL stats ===== -->
+  <dl class="pipeline-card__stats">
+    <div class="pipeline-card__stat">
+      <dt>{{ 'dashboard.pipeline.walAppended' | translate }}</dt>
+      <dd>{{ walLastAppended() | number }}</dd>
+    </div>
+    <div class="pipeline-card__stat">
+      <dt>{{ 'dashboard.pipeline.walDurable' | translate }}</dt>
+      <dd>{{ walLastDurable() | number }}</dd>
+    </div>
+    <div class="pipeline-card__stat">
+      <dt>{{ 'dashboard.pipeline.durableLag' | translate }}</dt>
+      <dd [class.is-warning]="walDurableLag() > 1000" [class.is-danger]="walDurableLag() > 100_000">
+        {{ walDurableLag() | number }}
+      </dd>
+    </div>
+    <div class="pipeline-card__stat">
+      <dt>{{ 'dashboard.pipeline.deadLetters' | translate }}</dt>
+      <dd [class.is-danger]="unresolvedDeadLetters() > 0">
+        {{ unresolvedDeadLetters() | number }}
+      </dd>
+    </div>
+  </dl>
+
+  <!-- ===== Projection / PostgreSQL synchronization ===== -->
+  <section class="projection-section">
+    <header class="projection-section__header">
+      <div>
+        <h3 class="projection-section__title">PostgreSQL Synchronization</h3>
+
+        <p class="projection-section__subtitle">Exact pending entries stored in RocksDB</p>
+      </div>
+
+      <span class="projection-status" [attr.data-status]="projectionStatus()">
+        @switch (projectionStatus()) {
+          @case ('loading') {
+            Loading
+          }
+          @case ('synced') {
+            Synchronized
+          }
+          @case ('pending') {
+            Pending
+          }
+          @case ('unavailable') {
+            Unavailable
+          }
+        }
+      </span>
+    </header>
+
+    @if (projectionFetchFailed()) {
+      <p class="projection-section__notice">Unable to refresh RocksDB statistics. Displayed values may be outdated.</p>
+    }
+
+    @if (projectionHasData()) {
+      <!-- Main projection metrics -->
+      <div class="projection-metrics">
+        <div class="projection-metric projection-metric--primary">
+          <span class="projection-metric__label">Pending in RocksDB</span>
+
+          <strong class="projection-metric__value" [class.is-danger]="projectionPendingCount() > 0">
+            {{ projectionPendingCount() | number }}
+          </strong>
+
+          <small>PROJECTION_PENDING · Exact count</small>
+        </div>
+
+        <div class="projection-metric">
+          <span class="projection-metric__label">Projected successfully</span>
+
+          <strong class="projection-metric__value">
+            {{ projectionTotalProjected() | number }}
+          </strong>
+
+          <small>Since backend started</small>
+        </div>
+
+        <div class="projection-metric">
+          <span class="projection-metric__label">Projection failures</span>
+
+          <strong class="projection-metric__value" [class.is-danger]="projectionTotalFailed() > 0">
+            {{ projectionTotalFailed() | number }}
+          </strong>
+
+          <small>Failed entries since backend started</small>
+        </div>
+      </div>
+
+      <!-- Physical Shard details -->
+      <div class="projection-shards">
+        <div class="projection-shards__header">
+          <strong>Pending by Physical Shard</strong>
+
+          <span>{{ projectionShards().length }} shards</span>
+        </div>
+
+        <div class="projection-shards__list">
+          @for (shard of projectionShards(); track shard.physicalShardId) {
+            <div class="projection-shard">
+              <span>Physical Shard {{ shard.physicalShardId }}</span>
+
+              <strong>
+                {{ shard.pendingCount | number }}
+              </strong>
+            </div>
+          }
+        </div>
+      </div>
+
+      <p class="projection-section__updated">
+        Exact count per shard · Updated
+        {{ projectionSampledAt() | date: 'HH:mm:ss' }}
+      </p>
+    } @else {
+      <p class="projection-section__empty">Waiting for the first RocksDB statistics response.</p>
+    }
+  </section>
+
+  <!-- ===== Runtime config ===== -->
+  <dl class="pipeline-card__stats pipeline-card__stats--compact">
+    <div class="pipeline-card__stat">
+      <dt>{{ 'dashboard.pipeline.partitions' | translate }}</dt>
+      <dd>{{ physicalShardCount() }} / {{ virtualShardCount() }}</dd>
+    </div>
+    <div class="pipeline-card__stat">
+      <dt>{{ 'dashboard.pipeline.batch' | translate }}</dt>
+      <dd>{{ batchSize() }} · {{ batchLingerMs() }}ms</dd>
+    </div>
+    <div class="pipeline-card__stat">
+      <dt>{{ 'dashboard.pipeline.checkpoints' | translate }}</dt>
+      <dd>{{ checkpointCount() }}</dd>
+    </div>
+  </dl>
+</article>
+</file>
+
+<file path="dashboard/component/queue-monitor/queue-monitor.component.scss">
+/* ==========================================================================
+   Pipeline Card — Nexura restrained workspace style
+   Load Be Vietnam Pro (400/500/600) in index.html.
+   Template & logic unchanged.
+   ========================================================================== */
+
+:host {
+  display: block;
+  min-width: 0;
+
+  --easing: cubic-bezier(0.16, 1, 0.3, 1);
+
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  color: var(--ink);
+}
+
+/* ==========================================================================
+   Card shell
+   ========================================================================== */
+.pipeline-card {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 24px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  min-width: 0;
+}
+
+/* ==========================================================================
+   Header
+   ========================================================================== */
+.pipeline-card__header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pipeline-card__title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pipeline-card__title {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+
+.pipeline-card__subtitle {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+/* ==========================================================================
+   Status pill — minimal dot + label
+   ========================================================================== */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  background: transparent;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+
+.status-pill__dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.status-pill--healthy {
+  color: var(--success);
+}
+
+.status-pill--warning {
+  color: var(--warning);
+}
+
+.status-pill--critical {
+  color: var(--danger);
+}
+
+/* ==========================================================================
+   Gauge
+   ========================================================================== */
+.pipeline-card__gauge {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pipeline-card__gauge-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pipeline-card__metric {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+
+.pipeline-card__metric-value {
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.pipeline-card__metric-unit {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+  margin-left: 2px;
+}
+
+.pipeline-card__metric-divider,
+.pipeline-card__metric-capacity {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.pipeline-card__usage {
+  margin-left: auto;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.pipeline-card__sparkline {
+  width: 80px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+/* Override inline stroke attribute (#4f46e5) → ink */
+.pipeline-card__sparkline polyline {
+  stroke: var(--ink-strong);
+}
+
+/* Bar — 6px, solid navy, quy đổi trạng thái sang warning/danger */
+.pipeline-card__bar {
+  position: relative;
+  height: 6px;
+  background: var(--line-soft);
+  border-radius: 3px;
+}
+
+.pipeline-card__bar-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--ink-strong);
+  transition:
+    width 300ms var(--easing),
+    background-color 300ms var(--easing);
+}
+
+.pipeline-card[data-status='warning'] .pipeline-card__bar-fill {
+  background: var(--warning);
+}
+
+.pipeline-card[data-status='critical'] .pipeline-card__bar-fill {
+  background: var(--danger);
+}
+
+.pipeline-card__bar-marker {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: var(--muted);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.pipeline-card__bar-marker::after {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+/* ==========================================================================
+   Stats grid
+   ========================================================================== */
+.pipeline-card__stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+  margin: 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.pipeline-card__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pipeline-card__stat dt {
+  font-size: 11px;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.pipeline-card__stat dd {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.7;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.pipeline-card__stat dd.is-warning {
+  color: var(--warning);
+}
+
+.pipeline-card__stat dd.is-danger {
+  color: var(--danger);
+}
+
+.pipeline-card__stats--compact {
+  padding-top: 16px;
+  border-top: 1px dashed var(--line-soft);
+}
+
+/* ==========================================================================
+   Responsive & motion
+   ========================================================================== */
+@media (max-width: 600px) {
+  .pipeline-card {
+    padding: 20px;
+    gap: 20px;
+  }
+
+  .pipeline-card__stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .pipeline-card__metric-value {
+    font-size: 17px;
+  }
+}
+
+/* ==========================================================================
+   Projection / PostgreSQL synchronization
+   ========================================================================== */
+
+.projection-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.projection-section__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.projection-section__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.projection-section__subtitle {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.projection-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.projection-status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.projection-status[data-status='synced'] {
+  color: var(--success);
+}
+
+.projection-status[data-status='pending'] {
+  color: var(--warning);
+}
+
+.projection-status[data-status='unavailable'] {
+  color: var(--danger);
+}
+
+.projection-status[data-status='loading'] {
+  color: var(--muted);
+}
+
+.projection-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.projection-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 12px;
+  background: var(--bg-app, #f3f5f8);
+  border-radius: 10px;
+}
+
+.projection-metric__label {
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.projection-metric__value {
+  font-size: 19px;
+  line-height: 1.4;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.projection-metric small {
+  font-size: 9px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.projection-metric__value.is-danger {
+  color: var(--danger);
+}
+
+.projection-shards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.projection-shards__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  color: var(--ink);
+}
+
+.projection-shards__header span {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.projection-shards__list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.projection-shard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 11px;
+  background: var(--bg-app, #f3f5f8);
+  border-radius: 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.projection-shard strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.projection-section__updated {
+  margin: 0;
+  font-size: 10px;
+  color: var(--muted);
+  text-align: right;
+}
+
+.projection-section__notice {
+  margin: 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--bg-app, #f3f5f8);
+  color: var(--danger);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.projection-section__empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+@media (max-width: 600px) {
+  .projection-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .projection-shards__list {
+    grid-template-columns: 1fr;
+  }
+}
+</file>
+
+<file path="dashboard/component/queue-monitor/queue-monitor.component.ts">
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { TranslatePipe } from '@ngx-translate/core';
+import { PipelineStatsStore } from '../../store/pipeline-status.store';
+
+
+@Component({
+  selector: 'app-queue-monitor',
+  standalone: true,
+  imports: [CommonModule, TranslatePipe],
+  templateUrl: './queue-monitor.component.html',
+  styleUrl: './queue-monitor.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class QueueMonitorComponent {
+  private readonly store = inject(PipelineStatsStore);
+
+  protected readonly hasData = this.store.hasData;
+  protected readonly health = this.store.health;
+
+  // ── WAL ──
+  protected readonly walLastAppended = this.store.walLastAppended;
+  protected readonly walLastDurable = this.store.walLastDurable;
+  protected readonly walDurableLag = this.store.walDurableLag;
+
+  // ── Backpressure ──
+  protected readonly inflightRecords = this.store.inflightRecords;
+  protected readonly maxInflightRecords = this.store.maxInflightRecords;
+  protected readonly inflightPct = this.store.inflightPct;
+
+  // ── Partition ──
+  protected readonly virtualShardCount = this.store.virtualShardCount;
+  protected readonly physicalShardCount = this.store.physicalShardCount;
+
+  // ── Batch ──
+  protected readonly batchSize = this.store.batchSize;
+  protected readonly batchLingerMs = this.store.batchLingerMs;
+
+  // ── Checkpoint & Dead letter ──
+  protected readonly checkpointCount = this.store.checkpointCount;
+  protected readonly unresolvedDeadLetters = this.store.unresolvedDeadLetters;
+
+  // ── Sparkline ──
+  protected readonly lagSeries = this.store.durabilitySeries$;
+  protected readonly inflightSeries = this.store.inflightSeries$;
+
+  protected readonly lagSparklinePath = computed(() => buildSparkline(this.lagSeries(), 80, 20));
+
+  protected readonly statusLabelKey = computed(() => `dashboard.pipeline.status.${this.health()}`);
+
+  // ── Projection / PostgreSQL synchronization ──
+
+  protected readonly projectionHasData = this.store.projectionHasData;
+
+  protected readonly projectionPendingCount = this.store.projectionPendingCount;
+
+  protected readonly projectionTotalProjected = this.store.projectionTotalProjected;
+
+  protected readonly projectionTotalFailed = this.store.projectionTotalFailed;
+
+  protected readonly projectionShards = this.store.projectionShards;
+
+  protected readonly projectionStatus = this.store.projectionStatus;
+
+  protected readonly projectionFetchFailed = this.store.projectionFetchFailed;
+
+  protected readonly projectionSampledAt = this.store.projectionSampledAt;
+}
+
+function buildSparkline(data: readonly number[], w: number, h: number): string {
+  if (data.length < 2) return '';
+  const max = Math.max(...data, 1);
+  const step = w / (data.length - 1);
+  return data
+    .map((v, i) => {
+      const x = i * step;
+      const y = h - (v / max) * (h - 2) - 1;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(' ');
+}
+</file>
+
+<file path="dashboard/component/dashboard.component.html">
+<div class="dashboard-container">
+  <header class="dashboard-header">
+    <h1 class="dashboard-title">{{ 'dashboard.title' | translate }}</h1>
+    <p class="dashboard-subtitle">{{ 'dashboard.subtitle' | translate }}</p>
+  </header>
+
+  <div class="dashboard-grid">
+    <app-queue-monitor />
+    <!-- Các widget tiếp theo sẽ thêm ở đây -->
+  </div>
+</div>
+</file>
+
+<file path="dashboard/component/dashboard.component.scss">
+/* ==========================================================================
+   Dashboard shell — Nexura restrained workspace style
+   Load Be Vietnam Pro (400/500/600) + Playfair Display (400/500) in index.html.
+   ========================================================================== */
+
+:host {
+  display: block;
+  height: 100%;
+  overflow-y: auto;
+  background: var(--bg-app, #f3f5f8);
+
+}
+
+/* ==========================================================================
+   Container
+   ========================================================================== */
+.dashboard-container {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  padding: 32px 60px 60px;
+  max-width: 1440px;
+  margin: 0 auto;
+  min-width: 0;
+}
+
+/* ==========================================================================
+   Header
+   ========================================================================== */
+.dashboard-header {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.dashboard-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+
+.dashboard-subtitle {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--muted);
+  max-width: 640px;
+  text-wrap: pretty;
+}
+
+/* ==========================================================================
+   Grid
+   ========================================================================== */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  gap: 20px;
+  min-width: 0;
+}
+
+/* ==========================================================================
+   Responsive
+   ========================================================================== */
+@media (max-width: 1100px) {
+  .dashboard-container {
+    padding: 24px 32px 32px;
+    gap: 24px;
+  }
+
+  .dashboard-title {
+    font-size: 30px;
+  }
+}
+
+@media (max-width: 760px) {
+  .dashboard-container {
+    padding: 20px 20px 28px;
+    gap: 24px;
+  }
+
+  .dashboard-title {
+    font-size: 28px;
+  }
+
+  .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .dashboard-container {
+    padding: 16px 16px 24px;
+  }
+
+  .dashboard-title {
+    font-size: 26px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+</file>
+
+<file path="dashboard/component/dashboard.component.ts">
+import { Component, OnInit, inject } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { TranslatePipe } from '@ngx-translate/core';
+
+import { QueueMonitorComponent } from './queue-monitor/queue-monitor.component';
+import { PipelineStatsStore } from '../store/pipeline-status.store';
+
+@Component({
+  selector: 'app-dashboard',
+  standalone: true,
+  imports: [CommonModule, TranslatePipe, QueueMonitorComponent],
+  templateUrl: './dashboard.component.html',
+  styleUrl: './dashboard.component.scss',
+})
+export class DashboardComponent implements OnInit {
+  private readonly pipelineStore = inject(PipelineStatsStore);
+
+  ngOnInit(): void {
+    this.pipelineStore.connect();
+  }
+}
+</file>
+
+<file path="dashboard/store/dashboard.action.ts">
+import { ApplicationError } from '../../../../core/http/http-error.util';
+﻿import { createActionGroup, emptyProps, props } from '@ngrx/store';
+import { DashboardOverviewResponse } from '../../models';
+
+export const DashboardActions = createActionGroup({
+  source: 'Dashboard',
+  events: {
+    'Load Overview': emptyProps(),
+    'Load Overview Success': props<{ response: DashboardOverviewResponse }>(),
+    'Load Overview Failure': props<{ error: ApplicationError }>(),
+  },
+});
+</file>
+
+<file path="dashboard/store/dashboard.effect.ts">
+import { normalizeApiError } from '../../../../core/http/http-error.util';
+import { Injectable } from '@angular/core';
+import { Actions, createEffect, ofType } from '@ngrx/effects';
+import { of } from 'rxjs';
+import { catchError, map, switchMap } from 'rxjs/operators';
+import { DashboardService } from '../../services/dashboard.service';
+import { DashboardActions } from './dashboard.action';
+
+@Injectable()
+export class DashboardEffects {
+  constructor(
+    private readonly actions$: Actions,
+    private readonly dashboardService: DashboardService,
+  ) {}
+
+  loadOverview$ = createEffect(() => this.actions$.pipe(
+    ofType(DashboardActions.loadOverview),
+    switchMap(() => this.dashboardService.overview().pipe(
+      map(response => DashboardActions.loadOverviewSuccess({ response: response.data! })),
+      catchError(error => of(DashboardActions.loadOverviewFailure({ error:normalizeApiError(error)}))),
+    )),
+  ));
+}
+</file>
+
+<file path="dashboard/store/dashboard.reducer.ts">
+import { createReducer, on } from '@ngrx/store';
+import { DashboardState, initialDashboardState } from '../types/dashboard.state';
+import { DashboardActions } from './dashboard.action';
+
+export const dashboardReducer = createReducer(
+  initialDashboardState,
+  on(DashboardActions.loadOverview, (state) => ({
+    ...state,
+    status: 'loading',
+    error: null,
+  })),
+  on(DashboardActions.loadOverviewSuccess, (state, { response }) => ({
+    ...state,
+    status: 'succeeded',
+    overview: response,
+  })),
+  on(DashboardActions.loadOverviewFailure, (state, { error }) => ({
+    ...state,
+    status: 'failed',
+    error,
+  })),
+);
+</file>
+
+<file path="dashboard/store/pipeline-status.store.ts">
+import { Injectable, computed, inject, signal } from '@angular/core';
+
+import { RealtimeService } from '../../../../core/realtime/realtime.service';
+import { DashboardService } from '../../services/dashboard.service';
+import { PipelineHealth, PipelineStatsResponse, ProjectionPendingResponse, ProjectionStatus } from '../../models';
+
+/**
+ * Topic WS backend publish pipeline stats định kỳ.
+ * Khớp với UiRealtimePublisher.TOPIC_ZEEBE_EXPORT_PIPELINE.
+ */
+const TOPIC = 'zeebe.export.pipeline';
+
+/**
+ * Topic WS backend publish projection-pending statistics.
+ * Khớp với UiRealtimePublisher.TOPIC_ZEEBE_EXPORT_PROJECTION.
+ */
+const PROJECTION_TOPIC = 'zeebe.export.projection';
+
+const SPARKLINE_MAX_POINTS = 30;
+
+/**
+ * Signal store theo dõi trạng thái Zeebe Export Pipeline.
+ *
+ * Pipeline:
+ * - WebSocket là nguồn dữ liệu chính.
+ * - HTTP chỉ lấy snapshot ban đầu.
+ *
+ * Projection:
+ * - WebSocket là nguồn cập nhật chính.
+ * - HTTP chỉ lấy snapshot ban đầu.
+ *
+ * Không sử dụng polling định kỳ.
+ */
+@Injectable({ providedIn: 'root' })
+export class PipelineStatsStore {
+  private readonly realtime = inject(RealtimeService);
+  private readonly api = inject(DashboardService);
+
+  private readonly currentState = signal<PipelineStatsResponse | null>(null);
+  private readonly durabilitySeries = signal<readonly number[]>([]);
+  private readonly inflightSeries = signal<readonly number[]>([]);
+
+  readonly current = this.currentState.asReadonly();
+  readonly durabilitySeries$ = this.durabilitySeries.asReadonly();
+  readonly inflightSeries$ = this.inflightSeries.asReadonly();
+
+  readonly hasData = computed(() => this.currentState() !== null);
+
+  // ── WAL ──
+
+  readonly walLastAppended = computed(() => this.currentState()?.walLastAppendedSequence ?? 0);
+
+  readonly walLastDurable = computed(() => this.currentState()?.walLastDurableSequence ?? 0);
+
+  readonly walDurableLag = computed(() => this.currentState()?.walDurableLag ?? 0);
+
+  // ── Backpressure ──
+
+  readonly inflightRecords = computed(() => this.currentState()?.inflightRecords ?? 0);
+
+  readonly maxInflightRecords = computed(() => this.currentState()?.maxInflightRecords ?? 1);
+
+  readonly inflightPct = computed(() => {
+    const max = this.maxInflightRecords();
+
+    return max <= 0 ? 0 : Math.min(100, (this.inflightRecords() / max) * 100);
+  });
+
+  // ── Partition ──
+
+  readonly virtualShardCount = computed(() => this.currentState()?.virtualShardCount ?? 0);
+
+  readonly physicalShardCount = computed(() => this.currentState()?.physicalShardCount ?? 0);
+
+  // ── Batch ──
+
+  readonly batchSize = computed(() => this.currentState()?.batchSize ?? 0);
+
+  readonly batchLingerMs = computed(() => this.currentState()?.batchLingerMs ?? 0);
+
+  // ── Checkpoint & Dead letter ──
+
+  readonly checkpointCount = computed(() => this.currentState()?.checkpointCount ?? 0);
+
+  readonly unresolvedDeadLetters = computed(() => this.currentState()?.unresolvedDeadLetters ?? 0);
+
+  // ── Metadata ──
+
+  readonly sampledAt = computed(() => this.currentState()?.sampledAt ?? null);
+
+  // ── Pipeline Health ──
+
+  readonly health = computed<PipelineHealth>(() => {
+    const lag = this.walDurableLag();
+    const deadLetters = this.unresolvedDeadLetters();
+    const bp = this.inflightPct();
+
+    if (deadLetters > 100 || lag > 100_000 || bp >= 95) {
+      return 'critical';
+    }
+
+    if (deadLetters > 0 || lag > 1_000 || bp >= 80) {
+      return 'warning';
+    }
+
+    return 'healthy';
+  });
+
+  // ── Projection / PostgreSQL Synchronization ──
+
+  private readonly projectionState = signal<ProjectionPendingResponse | null>(null);
+
+  private readonly projectionRequestFailed = signal(false);
+
+  readonly projectionCurrent = this.projectionState.asReadonly();
+
+  readonly projectionHasData = computed(() => this.projectionState() !== null);
+
+  readonly projectionPendingCount = computed(() => this.projectionState()?.totalPendingCount ?? 0);
+
+  readonly projectionTotalProjected = computed(() => this.projectionState()?.projectionTotalProjected ?? 0);
+
+  readonly projectionTotalFailed = computed(() => this.projectionState()?.projectionTotalFailed ?? 0);
+
+  readonly projectionShards = computed(() => this.projectionState()?.shards ?? []);
+
+  readonly projectionSampledAt = computed(() => this.projectionState()?.sampledAt ?? null);
+
+  readonly projectionFetchFailed = this.projectionRequestFailed.asReadonly();
+
+  /**
+   * Trạng thái đồng bộ độc lập với Pipeline Health.
+   */
+  readonly projectionStatus = computed<ProjectionStatus>(() => {
+    if (this.projectionRequestFailed()) {
+      return 'unavailable';
+    }
+
+    if (!this.projectionState()) {
+      return 'loading';
+    }
+
+    return this.projectionPendingCount() > 0 ? 'pending' : 'synced';
+  });
+
+  // ── Connection ──
+
+  private connected = false;
+
+  /**
+   * Khởi tạo các luồng realtime.
+   *
+   * WebSocket là nguồn cập nhật chính cho cả Pipeline và Projection.
+   * HTTP chỉ được sử dụng để lấy snapshot ban đầu.
+   */
+  connect(): void {
+    if (this.connected) {
+      return;
+    }
+
+    this.connected = true;
+
+    // 1. Subscribe Pipeline statistics.
+    this.realtime.subscribe(TOPIC);
+
+    this.realtime.on<PipelineStatsResponse>(TOPIC).subscribe((ev) => {
+      this.apply(ev.payload as PipelineStatsResponse);
+    });
+
+    // 2. Subscribe Projection statistics.
+    this.realtime.subscribe(PROJECTION_TOPIC);
+
+    this.realtime.on<ProjectionPendingResponse>(PROJECTION_TOPIC).subscribe((ev) => {
+      this.applyProjection(ev.payload);
+    });
+
+    // 3. Initial HTTP snapshot for Pipeline.
+    this.api.pipelineStats().subscribe({
+      next: (res) => {
+        if (res?.data) {
+          this.apply(res.data);
+        }
+      },
+      error: () => {
+        // Keep current state.
+        // WebSocket will continue providing updates.
+      },
+    });
+
+    // 4. Initial HTTP snapshot for Projection.
+    this.api.projectionPending().subscribe({
+      next: (res) => {
+        if (res?.data) {
+          this.applyProjection(res.data);
+        } else {
+          this.projectionRequestFailed.set(true);
+        }
+      },
+      error: () => {
+        // Keep current state.
+        // WebSocket can still provide Projection updates.
+        if (!this.projectionState()) {
+          this.projectionRequestFailed.set(true);
+        }
+      },
+    });
+  }
+
+  // ── Apply Pipeline Snapshot ──
+
+  private apply(snapshot: PipelineStatsResponse): void {
+    if (typeof snapshot?.walLastAppendedSequence !== 'number') {
+      return;
+    }
+
+    this.currentState.set(snapshot);
+
+    this.durabilitySeries.update((prev) => push(prev, snapshot.walDurableLag));
+
+    this.inflightSeries.update((prev) => push(prev, snapshot.inflightRecords));
+  }
+
+  // ── Apply Projection Snapshot ──
+
+  /**
+   * Cập nhật Projection state từ REST hoặc WebSocket.
+   *
+   * Snapshot cũ hơn không được phép ghi đè dữ liệu mới hơn.
+   */
+  private applyProjection(snapshot: ProjectionPendingResponse): void {
+    if (!snapshot || typeof snapshot.totalPendingCount !== 'number') {
+      return;
+    }
+
+    const current = this.projectionState();
+
+    if (current) {
+      const incomingTime = Date.parse(snapshot.sampledAt);
+      const currentTime = Date.parse(current.sampledAt);
+
+      if (Number.isFinite(incomingTime) && Number.isFinite(currentTime) && incomingTime < currentTime) {
+        return;
+      }
+    }
+
+    this.projectionState.set(snapshot);
+    this.projectionRequestFailed.set(false);
+  }
+}
+
+// ── Utility ──
+
+function push(arr: readonly number[], value: number): readonly number[] {
+  const next = [...arr, value];
+
+  return next.length > SPARKLINE_MAX_POINTS ? next.slice(next.length - SPARKLINE_MAX_POINTS) : next;
+}
+</file>
+
+<file path="dashboard/types/dashboard.interface.ts">
+// Định nghĩa DTO, Request/Response body đặc thù cho dashboard tại đây
+</file>
+
+<file path="dashboard/types/dashboard.state.ts">
+import { OperationStatus } from '../../../../share/state/operation-status';
+import { ApplicationError } from '../../../../core/http/http-error.util';
+﻿import { DashboardOverviewResponse } from '../../models';
+
+export interface DashboardState {
+  status: OperationStatus;
+  overview: DashboardOverviewResponse | null;
+  error: ApplicationError | null;
+}
+
+export const initialDashboardState: DashboardState = {
+  status: 'idle',
+  overview: null,
+  error: null,
+};
+</file>
+
+<file path="models/dashboardOverviewResponse.ts">
+import { TopFailingProcess } from './topFailingProcess';
+
+
+export interface DashboardOverviewResponse { 
+    runningInstanceCount?: number;
+    openIncidentCount?: number;
+    jobThroughputPerMinute?: number;
+    topFailingProcesses?: Array<TopFailingProcess>;
+    serviceOnlineCount?: number;
+    serviceOfflineCount?: number;
+    syncConsumerLagSeconds?: number;
+}
+</file>
+
+<file path="models/index.ts">
+export * from './dashboardOverviewResponse';
+export * from './topFailingProcess';
+export * from './pipelineStatsResponse';
+export * from './pipelinePartitionView';
+export * from './projectionPendingResponse';
+</file>
+
+<file path="models/pipelinePartitionView.ts">
+/**
+ * Response từ GET /api/v1/zeebe-export/pipeline/partitions.
+ */
+export interface PartitionAssignmentView {
+  readonly virtualShardCount: number;
+  readonly physicalShardCount: number;
+  readonly pShardToVShards: Record<string, number[]>;
+}
+</file>
+
+<file path="models/pipelineStatsResponse.ts">
+export type PipelineHealth = 'healthy' | 'warning' | 'critical';
+
+/**
+ * Response từ GET /api/v1/zeebe-export/pipeline/stats.
+ * Snapshot của Zeebe Export Pipeline tại một thời điểm.
+ */
+export interface PipelineStatsResponse {
+  // ── WAL (Write-Ahead Log) ──
+  readonly walLastAppendedSequence: number;
+  readonly walLastDurableSequence: number;
+  readonly walDurableLag: number;
+
+  // ── Backpressure ──
+  readonly inflightRecords: number;
+  readonly maxInflightRecords: number;
+
+  // ── Partition ──
+  readonly virtualShardCount: number;
+  readonly physicalShardCount: number;
+
+  // ── Batch ──
+  readonly batchSize: number;
+  readonly batchLingerMs: number;
+
+  // ── Checkpoint & Dead letter ──
+  readonly checkpointCount: number;
+  readonly unresolvedDeadLetters: number;
+
+  // ── Metadata ──
+  readonly sampledAt: string;
+}
+
+/** Derived health — tính từ PipelineStatsResponse */
+export interface PipelineHealthView {
+  readonly level: PipelineHealth;
+  readonly durabilityPct: number; // % sequence đã fsync
+  readonly backpressurePct: number; // % inflight / max
+}
+</file>
+
+<file path="models/projectionPendingResponse.ts">
+export interface ProjectionShardPendingResponse {
+  readonly physicalShardId: number;
+  readonly pendingCount: number;
+}
+
+export interface ProjectionPendingResponse {
+  readonly totalPendingCount: number;
+  readonly physicalShardCount: number;
+  readonly projectionTotalProjected: number;
+  readonly projectionTotalFailed: number;
+  readonly countAccuracy: 'EXACT_PER_SHARD';
+  readonly sampledAt: string;
+  readonly shards: readonly ProjectionShardPendingResponse[];
+}
+
+export type ProjectionStatus = 'loading' | 'synced' | 'pending' | 'unavailable';
+</file>
+
+<file path="models/topFailingProcess.ts">
+export interface TopFailingProcess { 
+    processDefinitionId?: string;
+    processName?: string;
+    openIncidentCount?: number;
+}
+</file>
+
+<file path="services/dashboard.service.ts">
+import { ApiResponse } from '../../../share/contracts/http';
+import { inject, Injectable } from '@angular/core';
+import { TypedHttpClient } from '../../../core/http/typed-http-client.service';
+import { EnvContextService } from '../../../core/context/env-context.service';
+import {
+  DashboardOverviewResponse,
+  PartitionAssignmentView,
+  PipelineStatsResponse,
+  ProjectionPendingResponse,
+} from '../models';
+
+@Injectable({ providedIn: 'root' })
+export class DashboardService {
+  private readonly http = inject(TypedHttpClient);
+  private readonly env = inject(EnvContextService);
+
+  overview() {
+    return this.http.getJson<ApiResponse<DashboardOverviewResponse>>('/api/v1/dashboard/overview', {
+      environment: this.env.current(),
+    });
+  }
+
+  pipelineStats() {
+    return this.http.getJson<ApiResponse<PipelineStatsResponse>>('/api/v1/zeebe-export/pipeline/stats', {
+      environment: this.env.current(),
+    });
+  }
+
+  pipelinePartitions() {
+    return this.http.getJson<ApiResponse<PartitionAssignmentView>>('/api/v1/zeebe-export/pipeline/partitions', {
+      environment: this.env.current(),
+    });
+  }
+
+  projectionPending() {
+    return this.http.getJson<ApiResponse<ProjectionPendingResponse>>(
+      '/api/v1/zeebe-export/pipeline/projection-pending',
+      { environment: this.env.current() },
+    );
+  }
+}
+</file>
+
+<file path="dashboard.routes.ts">
+import { Routes } from '@angular/router';
+
+export const routes: Routes = [
+  {
+    path: '',
+    data: {
+      title: 'menu.dashboard',
+      icon: 'dashboard',
+    },
+    loadComponent: () => import('./dashboard/component/dashboard.component').then((m) => m.DashboardComponent),
+  },
+];
+</file>
+
+</files>

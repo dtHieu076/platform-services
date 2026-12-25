@@ -4,6 +4,7 @@ import com.workflowplatform.core.selfhealing.agents.incident.recording.AgentRepo
 import com.workflowplatform.core.selfhealing.domain.agent.entity.AgentPlanEntity;
 import com.workflowplatform.core.selfhealing.domain.agent.entity.AgentSessionEntity;
 import com.workflowplatform.core.selfhealing.domain.agent.entity.AgentStepEntity;
+import com.workflowplatform.core.selfhealing.domain.agent.enums.AgentOutcome;
 import com.workflowplatform.core.selfhealing.domain.agent.enums.AgentSessionStatus;
 import com.workflowplatform.core.selfhealing.domain.agent.enums.AutonomyLevel;
 import com.workflowplatform.core.selfhealing.domain.agent.enums.StepType;
@@ -16,6 +17,7 @@ import com.workflowplatform.core.selfhealing.repository.AgentStepRepository;
 import com.workflowplatform.core.selfhealing.repository.FailureRepository;
 import com.workflowplatform.core.selfhealing.service.FailureLifecycleService;
 import com.workflowplatform.core.shared.error.BusinessException;
+import com.workflowplatform.core.shared.error.ErrorCode;
 import com.workflowplatform.core.shared.port.ClockPort;
 import java.time.Duration;
 import java.time.Instant;
@@ -96,16 +98,6 @@ public class AgentSessionManager {
             clock.now());
     session.setEstimatedManualMinutes(estimateManualMinutes(failure));
     AgentSessionEntity saved = sessions.save(session);
-    log.info(
-        "agent_session_created sessionId={} failureId={} status={} environmentId={}"
-            + " providerSnapshotId={} trigger={} mode={}",
-        saved.getId(),
-        saved.getFailureId(),
-        saved.getStatus(),
-        saved.getEnvironmentId(),
-        saved.getProviderSnapshotId(),
-        saved.getTrigger(),
-        saved.getMode());
     failures
         .findById(failure.getId())
         .ifPresent(f -> {
@@ -219,16 +211,6 @@ public class AgentSessionManager {
 
     List<AgentSessionEntity> candidates =
         sessions.claimCandidates(AgentSessionStatus.QUEUED, now, page);
-
-    if (!candidates.isEmpty()) {
-      log.info(
-          "agent_session_claim_candidates owner={} count={} limit={} sessionIds={}",
-          owner,
-          candidates.size(),
-          limit,
-          candidates.stream().map(s -> s.getId().toString()).toList());
-    }
-
     List<AgentSessionEntity> claimed = new ArrayList<>();
 
     for (AgentSessionEntity s : candidates) {
@@ -248,13 +230,6 @@ public class AgentSessionManager {
       s.touch(now);
 
       claimed.add(sessions.save(s));
-
-      log.info(
-          "agent_session_claimed sessionId={} owner={} leaseUntil={} startedAt={}",
-          s.getId(),
-          owner,
-          s.getLeaseUntil(),
-          s.getStartedAt());
     }
 
     return claimed;
@@ -384,6 +359,133 @@ public class AgentSessionManager {
         resumed.getResumeAt());
 
     return resumed;
+  }
+
+  @Transactional
+  public AgentSessionEntity resumeAfterMaxSteps(UUID sessionId, UUID actorId) {
+
+    AgentSessionEntity session =
+        sessions
+            .findById(sessionId)
+            .orElseThrow(() -> new IllegalStateException("SESSION_NOT_FOUND"));
+
+    // Idempotent: repeated requests must not create another resume operation.
+    if (session.getStatus() == AgentSessionStatus.QUEUED
+        || session.getStatus() == AgentSessionStatus.RUNNING) {
+      return session;
+    }
+
+    // Only resume sessions that were handed off after MAX_STEPS_REACHED.
+    if (session.getStatus() != AgentSessionStatus.COMPLETED
+        || session.getOutcome() != AgentOutcome.HANDED_OFF) {
+      throw BusinessException.of(
+          ErrorCode.SELF_HEALING_INVALID_TRANSITION, "SESSION_NOT_RESUMABLE");
+    }
+
+    boolean stoppedByMaxSteps =
+        steps.findBySessionIdOrderBySeqAsc(sessionId).stream()
+            .filter(step -> step.getType() == StepType.SYSTEM_NOTE)
+            .map(AgentStepEntity::getContent)
+            .filter(content -> content != null)
+            .anyMatch(content -> content.contains("Mã lý do: MAX_STEPS_REACHED"));
+
+    if (!stoppedByMaxSteps) {
+      throw BusinessException.of(
+          ErrorCode.SELF_HEALING_INVALID_TRANSITION, "SESSION_NOT_STOPPED_BY_MAX_STEPS");
+    }
+
+    FailureEntity failure =
+        failures
+            .findById(session.getFailureId())
+            .orElseThrow(() -> new IllegalStateException("FAILURE_NOT_FOUND"));
+
+    if (failure.getStatus() == FailureStatus.RESOLVED) {
+      throw BusinessException.of(
+          ErrorCode.SELF_HEALING_INVALID_TRANSITION, "FAILURE_ALREADY_RESOLVED");
+    }
+
+    // Prevent two active agent sessions from handling the same Failure.
+    List<AgentSessionStatus> activeStatuses =
+        List.of(
+            AgentSessionStatus.QUEUED,
+            AgentSessionStatus.RUNNING,
+            AgentSessionStatus.WAITING_APPROVAL,
+            AgentSessionStatus.WAITING_OBSERVATION,
+            AgentSessionStatus.WAITING_HUMAN);
+
+    boolean anotherActiveSession =
+        sessions
+            .findFirstByFailureIdAndStatusInOrderByCreatedAtDesc(
+                session.getFailureId(), activeStatuses)
+            .filter(other -> !other.getId().equals(sessionId))
+            .isPresent();
+
+    if (anotherActiveSession) {
+      throw BusinessException.of(
+          ErrorCode.SELF_HEALING_INVALID_TRANSITION, "ANOTHER_ACTIVE_SESSION_EXISTS");
+    }
+
+    Instant now = clock.now();
+
+    // Reopen Failure lifecycle.
+    if (failure.getStatus() == FailureStatus.ESCALATED) {
+      lifecycle.transition(
+          failure.getId(),
+          FailureStatus.INVESTIGATING,
+          "agent-session-resumed-after-MAX_STEPS_REACHED",
+          actorId);
+    } else if (failure.getStatus() != FailureStatus.INVESTIGATING) {
+      throw BusinessException.of(
+          ErrorCode.SELF_HEALING_INVALID_TRANSITION,
+          "FAILURE_NOT_RESUMABLE_" + failure.getStatus());
+    }
+
+    // Restore the automatically closed plan, if available.
+    plans
+        .findFirstBySessionIdOrderByVersionDesc(sessionId)
+        .ifPresent(plan -> {
+          if (plan.reopenAfterMaxStepsResume(now)) {
+            plans.save(plan);
+          }
+        });
+
+    // Requeue the same session. Preserve previous history and counters.
+    session.setStatus(AgentSessionStatus.QUEUED);
+    session.setOutcome(null);
+    session.setReportJson(null);
+    session.setReportMarkdown(null);
+    session.setEndedAt(null);
+
+    session.setResumeAt(now);
+    session.setWaitingOn(null);
+    session.setWaitingReason(null);
+    session.setLeaseOwner(null);
+    session.setLeaseUntil(null);
+
+    session.touch(now);
+
+    AgentSessionEntity resumed = sessions.save(session);
+
+    // Add an audit/history record and guide the LLM to continue, not restart.
+    appendStep(
+        sessionId,
+        StepType.SYSTEM_NOTE,
+        step -> {
+          step.setRole("system");
+          step.setContent(
+              "[AGENT_RESUMED] Continued the existing investigation after "
+                  + "MAX_STEPS_REACHED. Preserve previous evidence and completed actions. "
+                  + "Do not repeat actions already confirmed as executed. "
+                  + "Continue from the remaining unresolved work.");
+        });
+
+    log.warn(
+        "agent_session_resumed sessionId={} failureId={} actorId={} reason=MAX_STEPS_REACHED",
+        sessionId,
+        session.getFailureId(),
+        actorId);
+
+    return sessions.findById(sessionId).orElse(resumed);
   }
 
   public void retryLater(UUID sessionId, Duration backoff, String reason) {

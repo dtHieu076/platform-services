@@ -47,8 +47,7 @@
     </div>
     <div class="pipeline-card__stat">
       <dt>{{ 'dashboard.pipeline.durableLag' | translate }}</dt>
-      <dd [class.is-warning]="walDurableLag() > 1000"
-          [class.is-danger]="walDurableLag() > 100_000">
+      <dd [class.is-warning]="walDurableLag() > 1000" [class.is-danger]="walDurableLag() > 100_000">
         {{ walDurableLag() | number }}
       </dd>
     </div>
@@ -59,6 +58,101 @@
       </dd>
     </div>
   </dl>
+
+  <!-- ===== Projection / PostgreSQL synchronization ===== -->
+  <section class="projection-section">
+    <header class="projection-section__header">
+      <div>
+        <h3 class="projection-section__title">PostgreSQL Synchronization</h3>
+
+        <p class="projection-section__subtitle">Exact pending entries stored in RocksDB</p>
+      </div>
+
+      <span class="projection-status" [attr.data-status]="projectionStatus()">
+        @switch (projectionStatus()) {
+          @case ('loading') {
+            Loading
+          }
+          @case ('synced') {
+            Synchronized
+          }
+          @case ('pending') {
+            Pending
+          }
+          @case ('unavailable') {
+            Unavailable
+          }
+        }
+      </span>
+    </header>
+
+    @if (projectionFetchFailed()) {
+      <p class="projection-section__notice">Unable to refresh RocksDB statistics. Displayed values may be outdated.</p>
+    }
+
+    @if (projectionHasData()) {
+      <!-- Main projection metrics -->
+      <div class="projection-metrics">
+        <div class="projection-metric projection-metric--primary">
+          <span class="projection-metric__label">Pending in RocksDB</span>
+
+          <strong class="projection-metric__value" [class.is-danger]="projectionPendingCount() > 0">
+            {{ projectionPendingCount() | number }}
+          </strong>
+
+          <small>PROJECTION_PENDING · Exact count</small>
+        </div>
+
+        <div class="projection-metric">
+          <span class="projection-metric__label">Projected successfully</span>
+
+          <strong class="projection-metric__value">
+            {{ projectionTotalProjected() | number }}
+          </strong>
+
+          <small>Since backend started</small>
+        </div>
+
+        <div class="projection-metric">
+          <span class="projection-metric__label">Projection failures</span>
+
+          <strong class="projection-metric__value" [class.is-danger]="projectionTotalFailed() > 0">
+            {{ projectionTotalFailed() | number }}
+          </strong>
+
+          <small>Failed entries since backend started</small>
+        </div>
+      </div>
+
+      <!-- Physical Shard details -->
+      <div class="projection-shards">
+        <div class="projection-shards__header">
+          <strong>Pending by Physical Shard</strong>
+
+          <span>{{ projectionShards().length }} shards</span>
+        </div>
+
+        <div class="projection-shards__list">
+          @for (shard of projectionShards(); track shard.physicalShardId) {
+            <div class="projection-shard">
+              <span>Physical Shard {{ shard.physicalShardId }}</span>
+
+              <strong>
+                {{ shard.pendingCount | number }}
+              </strong>
+            </div>
+          }
+        </div>
+      </div>
+
+      <p class="projection-section__updated">
+        Exact count per shard · Updated
+        {{ projectionSampledAt() | date: 'HH:mm:ss' }}
+      </p>
+    } @else {
+      <p class="projection-section__empty">Waiting for the first RocksDB statistics response.</p>
+    }
+  </section>
 
   <!-- ===== Runtime config ===== -->
   <dl class="pipeline-card__stats pipeline-card__stats--compact">

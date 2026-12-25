@@ -249,13 +249,21 @@ public class SelfHealingEnvironmentConfigServiceImpl
     }
     if (req.allowedActions() != null) {
       List<String> sanitized = new ArrayList<>();
-      for (String a : req.allowedActions()) {
-        if (a == null) continue;
-        String upper = a.trim().toUpperCase(Locale.ROOT);
-        if (VALID_ACTIONS.contains(upper) && !sanitized.contains(upper)) {
-          sanitized.add(upper);
+
+      for (String action : req.allowedActions()) {
+        if (action == null || action.isBlank()) {
+          continue;
+        }
+
+        // Normalize action ID to lowercase
+        String normalized = action.trim().toLowerCase(Locale.ROOT);
+
+        // Keep only supported actions and remove duplicates
+        if (VALID_ACTIONS.contains(normalized) && !sanitized.contains(normalized)) {
+          sanitized.add(normalized);
         }
       }
+
       e.setAllowedActions(sanitized);
     }
 

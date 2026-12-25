@@ -1,6 +1,6 @@
 export interface VariableItem {
   variableName?: string;
-  currentValue?: object;
+  currentValue?: unknown;
   scopeElementInstanceKey?: number;
   updatedAt?: string;
 }

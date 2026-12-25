@@ -1,0 +1,4136 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+migration/
+  V1__environments.sql
+  V10__audit_logs.sql
+  V11__monitoring_alert.sql
+  V12__webhooks.sql
+  V13__background_jobs.sql
+  V14__sync_checkpoints.sql
+  V15__service_health_check_history.sql
+  V16__ep004_extensions.sql
+  V17__background_jobs_optimization.sql
+  V18__create_tags_master_and_update_process_tags.sql
+  V19__drop_unique_zeebe_key.sql
+  V2__system_configs.sql
+  V20__add_position_to_sync_tables.sql
+  V21__remove_kafka_columns.sql
+  V22__user_tasks.sql
+  V23__domain_event_outbox.sql
+  V24__align_service_security_schema.sql
+  V25__security_and_login_schema.sql
+  V26__revoked_tokens.sql
+  V27__user_password_history.sql
+  V28__add_kafka_transport_columns_to_services.sql
+  V29__sso_persistence.sql
+  V3__teams.sql
+  V30__align_alert_notifications_schema.sql
+  V31__align_schema_with_refactored_model.sql
+  V32__align_service_health_latency_type.sql
+  V33__align_topic_config_audit_columns.sql
+  V34__create_refresh_token_sessions.sql
+  V35__create_process_topic_references.sql
+  V36__add_service_topic_permission_revocation_actor.sql
+  V37__service_credential_secret_reference.sql
+  V38__ensure_position_on_sync_tables.sql
+  V39__drop_legacy_process_instance_variable_current_value.sql
+  V4__process_definitions.sql
+  V40__process_instance_timeline_events.sql
+  V41__relax_jobs_activity_id.sql
+  V42__drop_legacy_process_instance_element_columns.sql
+  V43__add_created_at_to_background_job_items.sql
+  V44__add_updated_at_to_background_jobs.sql
+  V45__mark_service_heartbeat_columns_legacy.sql
+  V46__service_metrics_daily.sql
+  V47__service_credential_usage.sql
+  V48__worker_live_observability.sql
+  V49__inbound_webhooks.sql
+  V5__process_instances.sql
+  V50__service_metrics_range_support.sql
+  V51__zeebe_export_pipeline.sql
+  V52__checkpoint_add_virtual_shard_id.sql
+  V53__phase3b_cleanup.sql
+  V54__rename_tables_to_projection.sql
+  V55__projection_checkpoint.sql
+  V56__create_process_message_event_references.sql
+  V57__add_locked_at_to_job_projection.sql
+  V58__fix_webhook_dedup_status_aware.sql
+  V59__selfhealing_failure_lifecycle.sql
+  V6__jobs_incidents.sql
+  V60__selfhealing_failure_error_fields.sql
+  V61__selfhealing_llm_provider_configs.sql
+  V62__llm_provider_protocol_support.sql
+  V63__create_failure_context_snapshots.sql
+  V64__selfhealing_agent.sql
+  V65__rename_triaged_to_investigating.sql
+  V66__public_saas_organization_layer.sql
+  V67__selfhealing_agent_token_optimization.sql
+  V68__expand_llm_provider_list.sql
+  V69__selfhealing_agent_plans.sql
+  V7__topics.sql
+  V70__bpmn_design_review.sql
+  V71__selfhealing_performance_watch.sql
+  V72__bpmn_review_error_intake.sql
+  V73__bpmn_reviews_trigger_check_values.sql
+  V74__bpmn_reviews_validate_warning_and_dedup_index.sql
+  V75__performance_watch_observability.sql
+  V76__outboundwebhook.sql
+  V77__outboundwebhook_add_name_column.sql
+  V78__agent_session_roi_and_report.sql
+  V79__outbound_webhook_routing.sql
+  V8__services_integration.sql
+  V9__users_roles.sql
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="migration/V1__environments.sql">
+-- Enables gen_random_uuid() used as the default value for every UUID primary key
+-- across the schema (see 03-database-spec-v2.md section 1: "UUID lam primary key").
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+-- environments: isolates data between dev / staging / production (UC-44).
+CREATE TABLE environments (
+    id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name           VARCHAR(100)  NOT NULL,
+    display_name   VARCHAR(255)  NOT NULL,
+    description    TEXT,
+    is_production  BOOLEAN       NOT NULL DEFAULT false,
+    created_at     TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    updated_at     TIMESTAMPTZ   NOT NULL DEFAULT now(),
+
+    CONSTRAINT uq_environments_name UNIQUE (name)
+);
+</file>
+
+<file path="migration/V10__audit_logs.sql">
+-- audit_logs: append-only trail of every high-risk administrative action
+-- (UC-20, UC-51). Never UPDATE or DELETE rows in this table.
+CREATE TABLE audit_logs (
+    id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    environment_id      UUID          REFERENCES environments(id),
+    actor_type          VARCHAR(50)   NOT NULL,
+    actor_user_id       UUID          REFERENCES users(id),
+    actor_service_id    UUID          REFERENCES services(id),
+    action              VARCHAR(255)  NOT NULL,
+    resource_type       VARCHAR(100)  NOT NULL,
+    resource_id         VARCHAR(255)  NOT NULL,
+    resource_name       VARCHAR(255),
+    before_state        JSONB,
+    after_state         JSONB,
+    reason              TEXT,
+    ip_address          VARCHAR(45),
+    user_agent          TEXT,
+    request_id          VARCHAR(255),
+    created_at          TIMESTAMPTZ   NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_audit_logs_actor_user_created ON audit_logs (actor_user_id, created_at);
+CREATE INDEX idx_audit_logs_resource ON audit_logs (resource_type, resource_id);
+CREATE INDEX idx_audit_logs_action_created ON audit_logs (action, created_at);
+CREATE INDEX idx_audit_logs_environment_created ON audit_logs (environment_id, created_at);
+</file>
+
+<file path="migration/V11__monitoring_alert.sql">
+-- notification_channels: outbound alert destinations (UC-57).
+CREATE TABLE notification_channels (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    environment_id  UUID          NOT NULL REFERENCES environments(id),
+    name            VARCHAR(255)  NOT NULL,
+    channel_type    VARCHAR(50)   NOT NULL,
+    config          JSONB         NOT NULL,
+    enabled         BOOLEAN       NOT NULL DEFAULT true,
+    created_by      UUID          REFERENCES users(id),
+    created_at      TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    updated_at      TIMESTAMPTZ   NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_notification_channels_environment ON notification_channels (environment_id);
+
+-- alert_rules: threshold-based alerting configuration (UC-56).
+-- Sửa lại định nghĩa bảng alert_rules như sau:
+CREATE TABLE alert_rules (
+    id                          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    environment_id              UUID          NOT NULL REFERENCES environments(id),
+    name                        VARCHAR(255)  NOT NULL,
+    metric_type                 VARCHAR(100)  NOT NULL,
+    threshold_operator          VARCHAR(10)   NOT NULL,
+    threshold_value             DECIMAL(18,4) NOT NULL,
+    window_minutes              INTEGER       NOT NULL,
+    notification_channel_id     UUID          NOT NULL REFERENCES notification_channels(id),
+    owner_team_id               UUID          REFERENCES teams(id),
+    extra_filters               JSONB,                    -- <-- BỔ SUNG DÒNG NÀY
+    enabled                     BOOLEAN       NOT NULL DEFAULT true,
+    created_by                  UUID          REFERENCES users(id),
+    created_at                  TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    updated_at                  TIMESTAMPTZ   NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_alert_rules_environment ON alert_rules (environment_id);
+CREATE INDEX idx_alert_rules_owner_team ON alert_rules (owner_team_id);
+
+-- alert_notifications: dispatch history for triggered alert rules.
+CREATE TABLE alert_notifications (
+    id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    alert_rule_id     UUID          NOT NULL REFERENCES alert_rules(id),
+    triggered_value   DECIMAL(18,4) NOT NULL,
+    message           TEXT,
+    sent_successfully BOOLEAN       NOT NULL DEFAULT false,
+    error_message     TEXT,
+    triggered_at      TIMESTAMPTZ   NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_alert_notifications_rule ON alert_notifications (alert_rule_id);
+</file>
+
+<file path="migration/V12__webhooks.sql">
+-- Thay thế toàn bộ nội dung file V12__webhooks.sql:
+
+-- 1. Bảng webhook_subscriptions (Sửa kiểu dữ liệu event_types sang JSONB)
+-- Sửa định nghĩa bảng webhook_subscriptions như sau:
+CREATE TABLE webhook_subscriptions (
+    id                              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    environment_id                  UUID          NOT NULL REFERENCES environments(id),
+    target_url                      TEXT          NOT NULL,
+    event_types                     JSONB         NOT NULL,
+    scope_team_id                   UUID          REFERENCES teams(id),                  -- <-- BỔ SUNG DÒNG NÀY
+    scope_process_definition_id     UUID          REFERENCES process_definitions(id),
+    secret_encrypted                TEXT          NOT NULL,
+    active                          BOOLEAN       NOT NULL DEFAULT true,
+    created_by                      UUID          REFERENCES users(id),
+    created_at                      TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    updated_at                      TIMESTAMPTZ   NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_webhook_subscriptions_environment ON webhook_subscriptions (environment_id);
+
+-- 2. Bảng webhook_delivery_logs (Sửa tên cột và bổ sung cột attempt_number)
+CREATE TABLE webhook_delivery_logs (
+    id                          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    webhook_subscription_id     UUID          NOT NULL REFERENCES webhook_subscriptions(id),
+    event_type                  VARCHAR(100)  NOT NULL,
+    payload                     TEXT          NOT NULL,
+    http_status                 INTEGER,                                        -- <-- ĐỒNG BỘ TÊN CỘT
+    success                     BOOLEAN       NOT NULL DEFAULT false,
+    attempt_number              INTEGER       NOT NULL DEFAULT 1,               -- <-- BỔ SUNG CỘT
+    error_message               TEXT,
+    delivered_at                TIMESTAMPTZ   NOT NULL DEFAULT now()            -- <-- ĐỒNG BỘ TÊN CỘT
+);
+
+CREATE INDEX idx_webhook_delivery_logs_subscription ON webhook_delivery_logs (webhook_subscription_id);
+</file>
+
+<file path="migration/V13__background_jobs.sql">
+-- background_jobs: generic asynchronous job queue shared by bulk retry
+-- (UC-28), instance migration (UC-10), config restore (UC-46), and report
+-- export (UC-58).
+CREATE TABLE background_jobs (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    job_type        VARCHAR(50)   NOT NULL,
+    status          VARCHAR(50)   NOT NULL DEFAULT 'queued',
+    payload         JSONB         NOT NULL,
+    result          JSONB,
+    error_message   TEXT,
+    created_by      UUID          REFERENCES users(id),
+    created_at      TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    started_at      TIMESTAMPTZ,
+    completed_at    TIMESTAMPTZ
+);
+
+CREATE INDEX idx_background_jobs_type_status ON background_jobs (job_type, status);
+CREATE INDEX idx_background_jobs_created_by_created ON background_jobs (created_by, created_at);
+</file>
+
+<file path="migration/V14__sync_checkpoints.sql">
+-- sync_checkpoints: last processed position of the Sync Consumer per Zeebe
+-- Exporter partition, so the consumer can resume without losing or
+-- duplicating records after a restart.
+CREATE TABLE sync_checkpoints (
+    partition_id            INTEGER PRIMARY KEY,
+    last_record_position    BIGINT        NOT NULL,
+    last_processed_at       TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    consumer_instance       VARCHAR(255)
+);
+</file>
+
+<file path="migration/V15__service_health_check_history.sql">
+-- V15__service_health_check_history.sql
+-- Tạo bảng lưu vết lịch sử kiểm tra sức khỏe (Health Check History) của các dịch vụ vệ tinh (US-030).
+CREATE TABLE service_health_checks (
+    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    service_id    UUID         NOT NULL REFERENCES services(id),
+    checked_at    TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    method        VARCHAR(50)  NOT NULL, -- rest_heartbeat | kafka_probe
+    success       BOOLEAN      NOT NULL,
+    latency_ms    INTEGER      NOT NULL,
+    error_detail  TEXT
+);
+
+-- Index tối ưu hóa tốc độ truy vấn lịch sử health check mới nhất của từng service.
+CREATE INDEX idx_shc_service_time ON service_health_checks (service_id, checked_at DESC);
+</file>
+
+<file path="migration/V16__ep004_extensions.sql">
+-- =====================================================
+-- V16: EP-004 Extensions - Satellite Service Management
+-- =====================================================
+
+-- 1. Bổ sung cột cấu hình giới hạn tải (US-031)
+ALTER TABLE services ADD COLUMN IF NOT EXISTS max_concurrent_tasks INTEGER DEFAULT 10;
+ALTER TABLE services ADD COLUMN IF NOT EXISTS max_tasks_per_second DECIMAL(10,2) DEFAULT 5.0;
+ALTER TABLE services ADD COLUMN IF NOT EXISTS suspension_reason TEXT;
+
+-- 2. Bảng lịch sử health check (US-030)
+CREATE TABLE IF NOT EXISTS service_health_checks (
+    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    service_id    UUID         NOT NULL REFERENCES services(id) ON DELETE CASCADE,
+    checked_at    TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    method        VARCHAR(50)  NOT NULL, -- rest_heartbeat | kafka_probe
+    success       BOOLEAN      NOT NULL,
+    latency_ms    INTEGER      NOT NULL,
+    error_detail  TEXT
+);
+
+-- 3. Index tối ưu real-time unique check (US-026)
+CREATE UNIQUE INDEX IF NOT EXISTS uq_services_env_name_lower
+  ON services (environment_id, LOWER(name))
+  WHERE deleted_at IS NULL;
+
+-- 4. Index tối ưu truy vấn lịch sử health check theo service
+CREATE INDEX IF NOT EXISTS idx_shc_service_time
+  ON service_health_checks (service_id, checked_at DESC);
+</file>
+
+<file path="migration/V17__background_jobs_optimization.sql">
+-- =========================================================================
+-- V17: Tối ưu hóa hiệu năng Background Job Progress & Xuất dữ liệu Log CSV
+-- =========================================================================
+
+-- 1. Bổ sung cột đếm số lượng thực thể đã xử lý trong lô (Bulk)
+ALTER TABLE background_jobs ADD COLUMN IF NOT EXISTS processed_count INT NOT NULL DEFAULT 0;
+
+-- 2. Tạo bảng lưu trữ nhật ký chi tiết xử lý từng thực thể (Item-level processing log)
+CREATE TABLE IF NOT EXISTS background_job_items (
+    id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    background_job_id UUID NOT NULL,
+    item_key          VARCHAR(255) NOT NULL, -- Ví dụ: instance_id
+    status            VARCHAR(50) NOT NULL,  -- success | failed | skipped
+    error_message     TEXT,
+    processed_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    CONSTRAINT fk_bg_job_items_job FOREIGN KEY (background_job_id) REFERENCES background_jobs(id) ON DELETE CASCADE
+);
+
+-- 3. Tạo chỉ mục tối ưu hóa tốc độ truy vấn phục vụ việc stream xuất Log CSV
+CREATE INDEX IF NOT EXISTS idx_bg_job_items_job_id_processed ON background_job_items (background_job_id, processed_at ASC);
+</file>
+
+<file path="migration/V18__create_tags_master_and_update_process_tags.sql">
+-- 1. Tạo bảng tags_master nếu chưa tồn tại (khớp với TagMasterEntity)
+CREATE TABLE IF NOT EXISTS tags_master (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name        VARCHAR(100) NOT NULL UNIQUE,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- 2. Di cư dữ liệu cũ từ process_tags.tag sang tags_master (nếu có dữ liệu)
+-- Chuẩn hóa dữ liệu bằng cách chuyển thành viết thường (lowercase) và cắt khoảng trắng thừa
+INSERT INTO tags_master (id, name, created_at)
+SELECT DISTINCT gen_random_uuid(), LOWER(TRIM(tag)), now()
+FROM process_tags
+WHERE tag IS NOT NULL AND tag <> ''
+ON CONFLICT (name) DO NOTHING;
+
+-- 3. Thêm cột tag_master_id vào bảng process_tags
+ALTER TABLE process_tags ADD COLUMN IF NOT EXISTS tag_master_id UUID;
+
+-- 4. Cập nhật giá trị cho cột tag_master_id dựa trên liên kết name trong tags_master
+UPDATE process_tags pt
+SET tag_master_id = tm.id
+FROM tags_master tm
+WHERE LOWER(TRIM(pt.tag)) = tm.name;
+
+-- 5. Thiết lập ràng buộc NOT NULL cho cột tag_master_id sau khi đã cập nhật dữ liệu thành công
+ALTER TABLE process_tags ALTER COLUMN tag_master_id SET NOT NULL;
+
+-- 6. Xóa ràng buộc UNIQUE cũ uq_process_tags_definition_tag
+ALTER TABLE process_tags DROP CONSTRAINT IF EXISTS uq_process_tags_definition_tag;
+
+-- 7. Xóa cột tag kiểu VARCHAR không còn sử dụng
+ALTER TABLE process_tags DROP COLUMN IF EXISTS tag;
+
+-- 8. Tạo ràng buộc UNIQUE mới kết hợp (process_definition_id, tag_master_id)
+ALTER TABLE process_tags ADD CONSTRAINT uq_process_tags_definition_tag_master UNIQUE (process_definition_id, tag_master_id);
+
+-- 9. Thêm ràng buộc khóa ngoại từ process_tags liên kết đến tags_master
+ALTER TABLE process_tags ADD CONSTRAINT fk_process_tags_tag_master FOREIGN KEY (tag_master_id) REFERENCES tags_master(id);
+</file>
+
+<file path="migration/V19__drop_unique_zeebe_key.sql">
+-- V19: Loại bỏ ràng buộc unique của zeebe_process_definition_key để hỗ trợ redeploy sơ đồ BPMN trùng lặp
+ALTER TABLE process_definition_versions 
+    DROP CONSTRAINT IF EXISTS uq_pdv_zeebe_definition_key;
+
+-- Tạo index thay thế để tối ưu hiệu năng truy vấn theo khóa của Zeebe
+CREATE INDEX IF NOT EXISTS idx_pdv_zeebe_key 
+    ON process_definition_versions (zeebe_process_definition_key);
+</file>
+
+<file path="migration/V2__system_configs.sql">
+-- system_configs: infrastructure / engine / security / communication settings
+-- managed exclusively through the AdminUI (UC-41, UC-42, UC-43).
+-- Note: updated_by references the users table, created later in V9. The
+-- foreign key is intentionally omitted here and NOT retro-added, since
+-- system configuration may be seeded before any user account exists;
+-- referential integrity for this column is enforced at the application layer.
+CREATE TABLE system_configs (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    environment_id  UUID          REFERENCES environments(id),
+    config_group    VARCHAR(100)  NOT NULL,
+    config_key      VARCHAR(255)  NOT NULL,
+    config_value    TEXT          NOT NULL,
+    is_secret       BOOLEAN       NOT NULL DEFAULT false,
+    version         INTEGER       NOT NULL DEFAULT 1,
+    previous_value  TEXT,
+    updated_by      UUID,
+    created_at      TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    updated_at      TIMESTAMPTZ   NOT NULL DEFAULT now(),
+
+    CONSTRAINT uq_system_configs_group_key UNIQUE (environment_id, config_group, config_key)
+);
+
+CREATE INDEX idx_system_configs_environment ON system_configs (environment_id);
+</file>
+
+<file path="migration/V20__add_position_to_sync_tables.sql">
+-- V20: Bổ sung cột position cho cơ chế Idempotent UPSERT theo Zeebe Webhook.
+-- Cột position dùng cho WHERE existing.position < EXCLUDED.position
+-- để chống ghi đè record cũ khi Zeebe replay hoặc reorder event.
+
+ALTER TABLE process_instances
+    ADD COLUMN IF NOT EXISTS position BIGINT DEFAULT 0 NOT NULL;
+
+ALTER TABLE process_instance_elements
+    ADD COLUMN IF NOT EXISTS position BIGINT DEFAULT 0 NOT NULL;
+
+ALTER TABLE process_instance_variables
+    ADD COLUMN IF NOT EXISTS position BIGINT DEFAULT 0 NOT NULL;
+
+ALTER TABLE jobs
+    ADD COLUMN IF NOT EXISTS position BIGINT DEFAULT 0 NOT NULL;
+
+ALTER TABLE incidents
+    ADD COLUMN IF NOT EXISTS position BIGINT DEFAULT 0 NOT NULL;
+</file>
+
+<file path="migration/V21__remove_kafka_columns.sql">
+-- V21__remove_kafka_columns.sql
+-- Loại bỏ các cột lưu cấu hình Kafka của các dịch vụ vệ tinh do đã gỡ bỏ hạ tầng Kafka
+ALTER TABLE services DROP COLUMN IF EXISTS kafka_command_topic;
+ALTER TABLE services DROP COLUMN IF EXISTS kafka_result_topic;
+</file>
+
+<file path="migration/V22__user_tasks.sql">
+-- Create table to hold synchronized Zeebe User Task records
+CREATE TABLE user_tasks (
+    id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    environment_id          UUID NOT NULL REFERENCES environments(id),
+    zeebe_user_task_key     BIGINT NOT NULL UNIQUE,
+    process_instance_id     UUID NOT NULL REFERENCES process_instances(id),
+    element_instance_key    BIGINT NOT NULL,
+    bpmn_element_id         VARCHAR(255) NOT NULL,
+    bpmn_process_id         VARCHAR(255) NOT NULL,
+    state                   VARCHAR(50) NOT NULL 
+                            CHECK (state IN ('created','claimed','completed','canceled')),
+    assignee                VARCHAR(255),
+    candidate_groups        JSONB,
+    candidate_users         JSONB,
+    variables               JSONB,
+    form_key                VARCHAR(255),
+    priority                INT,
+    due_date                TIMESTAMPTZ,
+    follow_up_date          TIMESTAMPTZ,
+    created_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
+    claimed_at              TIMESTAMPTZ,
+    completed_at            TIMESTAMPTZ,
+    position                BIGINT NOT NULL
+);
+
+-- Optimize searches for active tasks assigned to specific users
+CREATE INDEX idx_user_tasks_assignee_state    ON user_tasks (assignee, state);
+
+-- Optimize process instance tracking
+CREATE INDEX idx_user_tasks_instance          ON user_tasks (process_instance_id);
+
+-- Optimize multi-tenant scope filtering
+CREATE INDEX idx_user_tasks_env_state         ON user_tasks (environment_id, state);
+
+-- Optimize order-by creation date queries
+CREATE INDEX idx_user_tasks_state_created     ON user_tasks (state, created_at);
+
+-- GIN Indexing for fast containment queries on nested JSONB arrays
+CREATE INDEX idx_user_tasks_candidate_groups  ON user_tasks USING GIN (candidate_groups);
+CREATE INDEX idx_user_tasks_candidate_users   ON user_tasks USING GIN (candidate_users);
+
+-- Partial index targeting only active tasks to drastically reduce scan sizes
+CREATE INDEX idx_user_tasks_pending           ON user_tasks (assignee) 
+                                              WHERE state IN ('created','claimed');
+</file>
+
+<file path="migration/V23__domain_event_outbox.sql">
+CREATE TABLE domain_event_outbox (
+    event_id UUID PRIMARY KEY,
+    event_type VARCHAR(255) NOT NULL,
+    source_module VARCHAR(100),
+    occurred_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    payload TEXT NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+    attempts INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    published_at TIMESTAMP WITH TIME ZONE
+);
+CREATE INDEX idx_domain_event_outbox_pending
+    ON domain_event_outbox (status, occurred_at, event_id);
+</file>
+
+<file path="migration/V24__align_service_security_schema.sql">
+-- Align service credential persistence with the current integration domain.
+-- This migration preserves lifecycle fields from V8 and fields used by the
+-- current ServiceCredential domain model.
+
+ALTER TABLE service_credentials
+    RENAME COLUMN client_id TO api_key_prefix;
+
+ALTER TABLE service_credentials
+    ADD COLUMN label VARCHAR(255);
+
+ALTER TABLE service_credentials
+    ADD COLUMN issued_by UUID;
+
+-- Existing V8 rows represent service credentials.
+UPDATE service_credentials
+SET credential_type = 'api_key'
+WHERE credential_type IS NULL
+   OR btrim(credential_type) = '';
+
+ALTER TABLE service_credentials
+    ALTER COLUMN credential_type SET DEFAULT 'api_key';
+
+ALTER TABLE service_credentials
+    ALTER COLUMN credential_type SET NOT NULL;
+
+-- Normalize lifecycle state from the existing revocation timestamp.
+UPDATE service_credentials
+SET status = CASE
+    WHEN revoked_at IS NOT NULL THEN 'revoked'
+    WHEN expires_at IS NOT NULL AND expires_at <= now() THEN 'expired'
+    ELSE 'active'
+END
+WHERE status IS NULL
+   OR btrim(status) = '';
+
+ALTER TABLE service_credentials
+    ALTER COLUMN status SET DEFAULT 'active';
+
+ALTER TABLE service_credentials
+    ALTER COLUMN status SET NOT NULL;
+
+ALTER TABLE service_credentials
+    DROP CONSTRAINT IF EXISTS uq_service_credentials_client_id;
+
+ALTER TABLE service_credentials
+    ADD CONSTRAINT uq_service_credentials_api_key_prefix
+        UNIQUE (api_key_prefix);
+
+CREATE INDEX IF NOT EXISTS idx_service_credentials_prefix_status
+    ON service_credentials (api_key_prefix, status);
+
+-- Keep topic_id as the relational identity and add topic_name as the
+-- authorization snapshot used by the current integration domain.
+ALTER TABLE service_topic_permissions
+    ADD COLUMN topic_name VARCHAR(255);
+
+UPDATE service_topic_permissions permission
+SET topic_name = topic.name
+FROM topics topic
+WHERE topic.id = permission.topic_id
+  AND permission.topic_name IS NULL;
+
+ALTER TABLE service_topic_permissions
+    ALTER COLUMN topic_name SET NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_stp_service_active
+    ON service_topic_permissions (service_id)
+    WHERE revoked_at IS NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_stp_active_service_topic
+    ON service_topic_permissions (service_id, topic_id)
+    WHERE revoked_at IS NULL;
+</file>
+
+<file path="migration/V25__security_and_login_schema.sql">
+-- =========================================================================
+-- V25: Bổ sung Schema cho Quản trị Bảo mật & Xác thực nội bộ (UC-UR-10, US-053, US-056)
+-- =========================================================================
+
+-- 1. Bổ sung cờ cưỡng chế đổi mật khẩu vào bảng users (US-056 S3)
+ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT false;
+
+-- 2. Bảng theo dõi các lần đăng nhập thất bại và kiểm soát Brute-force (US-053 S4)
+CREATE TABLE IF NOT EXISTS login_failures (
+    id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    email              VARCHAR(255) NOT NULL,
+    ip_address         VARCHAR(45),
+    failed_attempts    INTEGER      NOT NULL DEFAULT 0,
+    first_failure_at   TIMESTAMPTZ,
+    locked_until       TIMESTAMPTZ,
+
+    CONSTRAINT uq_login_failures_email UNIQUE (email)
+);
+
+CREATE INDEX IF NOT EXISTS idx_login_failures_email ON login_failures (email);
+CREATE INDEX IF NOT EXISTS idx_login_failures_locked_until ON login_failures (locked_until);
+</file>
+
+<file path="migration/V26__revoked_tokens.sql">
+-- =========================================================================
+-- V26: Bổ sung Schema quản lý Danh sách Đen Thu hồi Token (Blacklist / UC-UR-13 / US-057)
+-- =========================================================================
+
+CREATE TABLE IF NOT EXISTS revoked_tokens (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    token_hash  VARCHAR(64)  NOT NULL,
+    jti         VARCHAR(255),
+    user_id     UUID         REFERENCES users(id),
+    revoked_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    expiry_at   TIMESTAMPTZ  NOT NULL
+);
+
+-- Index tối ưu hóa kiểm tra nhanh trạng thái thu hồi của token trong JwtAuthenticationFilter & Handler
+CREATE UNIQUE INDEX IF NOT EXISTS uq_revoked_tokens_hash ON revoked_tokens (token_hash);
+CREATE INDEX IF NOT EXISTS idx_revoked_tokens_user ON revoked_tokens (user_id);
+-- Index tối ưu hóa cho Cronjob định kỳ dọn dẹp các token đã quá hạn
+CREATE INDEX IF NOT EXISTS idx_revoked_tokens_expiry ON revoked_tokens (expiry_at);
+</file>
+
+<file path="migration/V27__user_password_history.sql">
+-- =========================================================================
+-- V27: Bổ sung Schema quản lý Lịch sử Mật khẩu Người dùng (Password History - UC-UR-12 / US-055 S4)
+-- =========================================================================
+
+CREATE TABLE IF NOT EXISTS user_password_history (
+    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id       UUID         NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    password_hash VARCHAR(255) NOT NULL,
+    created_at    TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+
+-- Chỉ mục tối ưu hóa truy vấn các mật khẩu gần nhất của một người dùng
+CREATE INDEX IF NOT EXISTS idx_uph_user_created ON user_password_history (user_id, created_at DESC);
+</file>
+
+<file path="migration/V28__add_kafka_transport_columns_to_services.sql">
+-- =========================================================================
+-- V28: Bổ sung lại các cột lưu cấu hình Kafka Transport cho Services (US-033 / UC-SM-01)
+-- =========================================================================
+
+ALTER TABLE services
+    ADD COLUMN IF NOT EXISTS kafka_command_topic VARCHAR(255),
+    ADD COLUMN IF NOT EXISTS kafka_result_topic VARCHAR(255);
+
+CREATE INDEX IF NOT EXISTS idx_services_communication_mode ON services (communication_mode);
+</file>
+
+<file path="migration/V29__sso_persistence.sql">
+CREATE TABLE sso_configurations (
+    id              UUID          PRIMARY KEY,
+    provider        VARCHAR(50)   NOT NULL,
+    issuer_url      VARCHAR(2048) NOT NULL,
+    client_id       VARCHAR(255)  NOT NULL,
+    client_secret   TEXT          NOT NULL,
+    redirect_uri    VARCHAR(2048) NOT NULL,
+    enabled         BOOLEAN       NOT NULL DEFAULT FALSE,
+    updated_at      TIMESTAMPTZ   NOT NULL
+);
+
+CREATE INDEX idx_sso_configurations_updated_at
+    ON sso_configurations (updated_at DESC);
+
+
+CREATE TABLE sso_login_states (
+    id              UUID          PRIMARY KEY,
+    state           VARCHAR(255)  NOT NULL,
+    pkce_verifier   VARCHAR(255)  NOT NULL,
+    pkce_challenge  VARCHAR(255)  NOT NULL,
+    redirect_uri    VARCHAR(2048) NOT NULL,
+    expires_at      TIMESTAMPTZ   NOT NULL,
+    created_at      TIMESTAMPTZ   NOT NULL,
+
+    CONSTRAINT uq_sso_login_states_state UNIQUE (state)
+);
+
+CREATE INDEX idx_sso_login_states_expires_at
+    ON sso_login_states (expires_at);
+</file>
+
+<file path="migration/V3__teams.sql">
+-- teams: base ownership/scoping unit used throughout the platform (UC-08, UC-50).
+CREATE TABLE teams (
+    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name          VARCHAR(100)  NOT NULL,
+    display_name  VARCHAR(255)  NOT NULL,
+    description   TEXT,
+    created_at    TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    updated_at    TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    deleted_at    TIMESTAMPTZ,
+
+    CONSTRAINT uq_teams_name UNIQUE (name)
+);
+</file>
+
+<file path="migration/V30__align_alert_notifications_schema.sql">
+ALTER TABLE alert_notifications
+    ADD COLUMN environment_id UUID,
+    ADD COLUMN payload_json JSONB;
+
+UPDATE alert_notifications notification
+SET environment_id = rule.environment_id
+FROM alert_rules rule
+WHERE rule.id = notification.alert_rule_id;
+
+UPDATE alert_notifications
+SET payload_json = jsonb_build_object(
+    'triggeredValue', triggered_value,
+    'message', message,
+    'sentSuccessfully', sent_successfully,
+    'errorMessage', error_message
+);
+
+ALTER TABLE alert_notifications
+    ALTER COLUMN environment_id SET NOT NULL,
+    ALTER COLUMN payload_json SET NOT NULL;
+
+ALTER TABLE alert_notifications
+    ADD CONSTRAINT fk_alert_notifications_environment
+        FOREIGN KEY (environment_id)
+        REFERENCES environments(id);
+
+CREATE INDEX idx_alert_notifications_environment
+    ON alert_notifications (environment_id);
+</file>
+
+<file path="migration/V31__align_schema_with_refactored_model.sql">
+-- Align the accumulated PostgreSQL schema with the persistence model after refactoring.
+-- Legacy columns are retained. New columns are backfilled only where a deterministic mapping exists.
+
+-- Background jobs
+ALTER TABLE background_job_items
+    ADD COLUMN job_id UUID;
+UPDATE background_job_items SET job_id = background_job_id WHERE job_id IS NULL;
+ALTER TABLE background_job_items ALTER COLUMN job_id SET NOT NULL;
+CREATE INDEX idx_background_job_items_job_id ON background_job_items (job_id);
+
+ALTER TABLE background_jobs
+    ADD COLUMN matched_count INTEGER NOT NULL DEFAULT 0,
+    ADD COLUMN affected_count INTEGER NOT NULL DEFAULT 0,
+    ADD COLUMN failed_count INTEGER NOT NULL DEFAULT 0;
+
+-- Password reset persistence introduced by the refactored identity-access model
+CREATE TABLE password_reset_tokens (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash VARCHAR(255) NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL
+);
+CREATE UNIQUE INDEX uq_password_reset_tokens_hash ON password_reset_tokens (token_hash);
+CREATE INDEX idx_password_reset_tokens_user ON password_reset_tokens (user_id);
+CREATE INDEX idx_password_reset_tokens_expiry ON password_reset_tokens (expires_at);
+
+-- Incident model
+ALTER TABLE incident_comments
+    ADD COLUMN content TEXT,
+    ADD COLUMN created_by UUID;
+UPDATE incident_comments
+SET content = comment,
+    created_by = commented_by
+WHERE content IS NULL OR created_by IS NULL;
+ALTER TABLE incident_comments
+    ALTER COLUMN content SET NOT NULL,
+    ALTER COLUMN created_by SET NOT NULL;
+ALTER TABLE incident_comments
+    ADD CONSTRAINT fk_incident_comments_created_by FOREIGN KEY (created_by) REFERENCES users(id);
+
+ALTER TABLE incidents
+    ADD COLUMN process_definition_id UUID,
+    ADD COLUMN zeebe_job_key BIGINT,
+    ADD COLUMN element_id VARCHAR(255);
+ALTER TABLE incidents
+    ADD CONSTRAINT fk_incidents_process_definition FOREIGN KEY (process_definition_id) REFERENCES process_definitions(id);
+
+-- Integration service health read/write model
+ALTER TABLE service_health_checks
+    ADD COLUMN status VARCHAR(50),
+    ADD COLUMN message TEXT,
+    ADD COLUMN metadata JSONB;
+UPDATE service_health_checks
+SET status = CASE WHEN success THEN 'up' ELSE 'down' END,
+    message = error_detail
+WHERE status IS NULL;
+ALTER TABLE service_health_checks ALTER COLUMN status SET NOT NULL;
+ALTER TABLE service_health_checks
+    ALTER COLUMN method DROP NOT NULL,
+    ALTER COLUMN success DROP NOT NULL,
+    ALTER COLUMN latency_ms DROP NOT NULL;
+
+-- Job read model introduced by refactoring
+ALTER TABLE jobs
+    ADD COLUMN environment_id UUID,
+    ADD COLUMN process_definition_id UUID,
+    ADD COLUMN process_key VARCHAR(255),
+    ADD COLUMN business_key VARCHAR(255),
+    ADD COLUMN topic_name VARCHAR(255),
+    ADD COLUMN element_id VARCHAR(255),
+    ADD COLUMN element_name VARCHAR(255),
+    ADD COLUMN locked_by_service_name VARCHAR(255),
+    ADD COLUMN variables JSONB;
+UPDATE jobs
+SET element_id = activity_id,
+    element_name = activity_name
+WHERE element_id IS NULL;
+ALTER TABLE jobs
+    ADD CONSTRAINT fk_jobs_environment FOREIGN KEY (environment_id) REFERENCES environments(id),
+    ADD CONSTRAINT fk_jobs_process_definition FOREIGN KEY (process_definition_id) REFERENCES process_definitions(id);
+
+-- Notification model
+ALTER TABLE alert_rules ADD COLUMN comparison_operator VARCHAR(50);
+UPDATE alert_rules SET comparison_operator = threshold_operator WHERE comparison_operator IS NULL;
+ALTER TABLE alert_rules ALTER COLUMN comparison_operator SET NOT NULL;
+
+ALTER TABLE notification_channels
+    ADD COLUMN type VARCHAR(50),
+    ADD COLUMN config_json TEXT;
+UPDATE notification_channels
+SET type = channel_type,
+    config_json = config::text
+WHERE type IS NULL OR config_json IS NULL;
+ALTER TABLE notification_channels
+    ALTER COLUMN type SET NOT NULL,
+    ALTER COLUMN config_json SET NOT NULL;
+
+ALTER TABLE webhook_delivery_logs
+    ADD COLUMN environment_id UUID,
+    ADD COLUMN payload_json TEXT,
+    ADD COLUMN status VARCHAR(50),
+    ADD COLUMN attempt_count INTEGER;
+UPDATE webhook_delivery_logs log
+SET environment_id = subscription.environment_id,
+    payload_json = log.payload,
+    status = CASE WHEN log.success THEN 'delivered' ELSE 'failed' END,
+    attempt_count = log.attempt_number
+FROM webhook_subscriptions subscription
+WHERE subscription.id = log.webhook_subscription_id;
+ALTER TABLE webhook_delivery_logs
+    ALTER COLUMN environment_id SET NOT NULL,
+    ALTER COLUMN payload_json SET NOT NULL,
+    ALTER COLUMN status SET NOT NULL,
+    ALTER COLUMN attempt_count SET NOT NULL;
+ALTER TABLE webhook_delivery_logs
+    ADD CONSTRAINT fk_webhook_delivery_logs_environment FOREIGN KEY (environment_id) REFERENCES environments(id);
+
+ALTER TABLE webhook_subscriptions
+    ADD COLUMN event_types_json TEXT,
+    ADD COLUMN description TEXT;
+UPDATE webhook_subscriptions
+SET event_types_json = event_types::text
+WHERE event_types_json IS NULL;
+ALTER TABLE webhook_subscriptions ALTER COLUMN event_types_json SET NOT NULL;
+
+-- Process-instance persistence model
+ALTER TABLE process_instances
+    ADD COLUMN process_key VARCHAR(255),
+    ADD COLUMN variables JSONB;
+UPDATE process_instances
+SET process_key = zeebe_process_instance_key::text,
+    variables = initial_variables
+WHERE process_key IS NULL;
+ALTER TABLE process_instances ALTER COLUMN process_key SET NOT NULL;
+
+ALTER TABLE process_instance_elements
+    ADD COLUMN activated_at TIMESTAMPTZ,
+    ADD COLUMN completed_at TIMESTAMPTZ;
+UPDATE process_instance_elements
+SET activated_at = entered_at,
+    completed_at = exited_at
+WHERE activated_at IS NULL;
+ALTER TABLE process_instance_elements ALTER COLUMN activated_at SET NOT NULL;
+
+ALTER TABLE process_instance_variables ADD COLUMN variable_value JSONB;
+UPDATE process_instance_variables SET variable_value = current_value WHERE variable_value IS NULL;
+ALTER TABLE process_instance_variables ALTER COLUMN variable_value SET NOT NULL;
+
+-- Topic model
+ALTER TABLE topics ADD COLUMN status VARCHAR(50) NOT NULL DEFAULT 'active';
+
+ALTER TABLE topic_configs
+    ADD COLUMN max_retry_count INTEGER,
+    ADD COLUMN retry_backoff_millis BIGINT,
+    ADD COLUMN retry_timeout_millis BIGINT;
+UPDATE topic_configs
+SET max_retry_count = retry_max_count,
+    retry_backoff_millis = retry_initial_interval_ms::BIGINT,
+    retry_timeout_millis = lock_timeout_ms::BIGINT
+WHERE max_retry_count IS NULL;
+ALTER TABLE topic_configs
+    ALTER COLUMN max_retry_count SET NOT NULL,
+    ALTER COLUMN retry_backoff_millis SET NOT NULL,
+    ALTER COLUMN retry_timeout_millis SET NOT NULL;
+</file>
+
+<file path="migration/V32__align_service_health_latency_type.sql">
+-- ServiceHealthCheckJpaEntity.latencyMs is java.lang.Long.
+-- PostgreSQL INTEGER maps to JDBC INTEGER, while Hibernate expects JDBC BIGINT.
+ALTER TABLE service_health_checks
+    ALTER COLUMN latency_ms TYPE BIGINT
+    USING latency_ms::BIGINT;
+</file>
+
+<file path="migration/V33__align_topic_config_audit_columns.sql">
+-- TopicConfigJpaEntity extends BaseEntity, which requires created_at and updated_at.
+-- updated_at already exists; created_at is added and backfilled deterministically.
+ALTER TABLE topic_configs
+    ADD COLUMN created_at TIMESTAMPTZ;
+
+UPDATE topic_configs
+SET created_at = updated_at
+WHERE created_at IS NULL;
+
+ALTER TABLE topic_configs
+    ALTER COLUMN created_at SET DEFAULT now(),
+    ALTER COLUMN created_at SET NOT NULL;
+</file>
+
+<file path="migration/V34__create_refresh_token_sessions.sql">
+CREATE TABLE refresh_token_sessions (
+    id UUID PRIMARY KEY,
+    user_id UUID NOT NULL REFERENCES users(id),
+    token_hash VARCHAR(64) NOT NULL UNIQUE,
+    family_id UUID NOT NULL,
+    parent_token_id UUID NULL REFERENCES refresh_token_sessions(id),
+    replaced_by_token_id UUID NULL REFERENCES refresh_token_sessions(id),
+    issued_at TIMESTAMPTZ NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    absolute_expires_at TIMESTAMPTZ NOT NULL,
+    rotated_at TIMESTAMPTZ NULL,
+    revoked_at TIMESTAMPTZ NULL,
+    revocation_reason VARCHAR(100) NULL,
+    created_ip VARCHAR(64) NULL,
+    user_agent VARCHAR(512) NULL
+);
+CREATE INDEX idx_refresh_token_sessions_user_id ON refresh_token_sessions(user_id);
+CREATE INDEX idx_refresh_token_sessions_family_id ON refresh_token_sessions(family_id);
+CREATE INDEX idx_refresh_token_sessions_expires_at ON refresh_token_sessions(expires_at);
+CREATE INDEX idx_refresh_token_sessions_user_active ON refresh_token_sessions(user_id, revoked_at);
+</file>
+
+<file path="migration/V35__create_process_topic_references.sql">
+-- Lưu quan hệ giữa từng phiên bản quy trình,
+-- Service Task trong BPMN và Topic tương ứng.
+--
+-- Mỗi Service Task thuộc một phiên bản quy trình
+-- chỉ có một Topic được tham chiếu.
+
+CREATE TABLE process_topic_references (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    process_definition_id UUID NOT NULL,
+    process_definition_version_id UUID NOT NULL,
+    topic_id UUID NOT NULL,
+
+    element_id VARCHAR(255) NOT NULL,
+    element_name VARCHAR(255),
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    CONSTRAINT fk_ptr_process_definition
+        FOREIGN KEY (process_definition_id)
+        REFERENCES process_definitions(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_ptr_process_definition_version
+        FOREIGN KEY (process_definition_version_id)
+        REFERENCES process_definition_versions(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_ptr_topic
+        FOREIGN KEY (topic_id)
+        REFERENCES topics(id),
+
+    CONSTRAINT uq_ptr_version_element
+        UNIQUE (
+            process_definition_version_id,
+            element_id
+        )
+);
+
+CREATE INDEX idx_ptr_process_definition
+    ON process_topic_references (
+        process_definition_id
+    );
+
+CREATE INDEX idx_ptr_process_definition_version
+    ON process_topic_references (
+        process_definition_version_id
+    );
+
+CREATE INDEX idx_ptr_topic
+    ON process_topic_references (
+        topic_id
+    );
+</file>
+
+<file path="migration/V36__add_service_topic_permission_revocation_actor.sql">
+ALTER TABLE service_topic_permissions
+    ADD COLUMN revoked_by UUID;
+</file>
+
+<file path="migration/V37__service_credential_secret_reference.sql">
+-- V37__service_credential_secret_reference.sql
+-- Chuyển service_credentials từ lưu secret_hash (SHA-256) sang secret_reference (opaque),
+-- theo UC-SM-02 / US-091 / BR-055/056/057.
+--
+-- Lưu ý: migration này KHÔNG backfill credential cũ. Mọi credential đang tồn tại
+-- với secret_hash sẽ không còn dùng được và phải được cấp lại.
+
+-- 1. Bảng lưu blob secret của Local Secret Store Adapter.
+CREATE TABLE IF NOT EXISTS service_credential_secret_blobs (
+    reference       VARCHAR(64)  PRIMARY KEY,
+    encrypted_blob  TEXT         NOT NULL,
+    created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+-- 2. Thêm cột secret_reference vào service_credentials.
+ALTER TABLE service_credentials
+    ADD COLUMN IF NOT EXISTS secret_reference VARCHAR(64);
+
+-- 3. Drop cột secret_hash (không còn dùng).
+ALTER TABLE service_credentials
+    DROP COLUMN IF EXISTS secret_hash;
+
+-- 4. Đặt NOT NULL cho secret_reference.
+ALTER TABLE service_credentials
+    ALTER COLUMN secret_reference SET NOT NULL;
+</file>
+
+<file path="migration/V38__ensure_position_on_sync_tables.sql">
+-- Idempotent: chỉ ADD nếu chưa có
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                   WHERE table_name='process_instance_elements' AND column_name='position') THEN
+        ALTER TABLE process_instance_elements ADD COLUMN position BIGINT NOT NULL DEFAULT 0;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                   WHERE table_name='process_instance_variables' AND column_name='position') THEN
+        ALTER TABLE process_instance_variables ADD COLUMN position BIGINT NOT NULL DEFAULT 0;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                   WHERE table_name='jobs' AND column_name='position') THEN
+        ALTER TABLE jobs ADD COLUMN position BIGINT NOT NULL DEFAULT 0;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                   WHERE table_name='incidents' AND column_name='position') THEN
+        ALTER TABLE incidents ADD COLUMN position BIGINT NOT NULL DEFAULT 0;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                   WHERE table_name='user_tasks' AND column_name='position') THEN
+        ALTER TABLE user_tasks ADD COLUMN position BIGINT NOT NULL DEFAULT 0;
+    END IF;
+END $$;
+</file>
+
+<file path="migration/V39__drop_legacy_process_instance_variable_current_value.sql">
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'process_instance_variables'
+          AND column_name = 'current_value'
+    ) THEN
+        ALTER TABLE process_instance_variables
+            DROP COLUMN current_value;
+    END IF;
+END
+$$;
+</file>
+
+<file path="migration/V4__process_definitions.sql">
+-- process_definitions: platform-level metadata layered on top of Zeebe process
+-- definitions (UC-01..UC-08, UC-12). created_by / archived_by reference the
+-- users table created later in V9; omitted as foreign keys for the same
+-- forward-reference reason documented in V2.
+CREATE TABLE process_definitions (
+    id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    environment_id    UUID          NOT NULL REFERENCES environments(id),
+    bpmn_process_id   VARCHAR(255)  NOT NULL,
+    name              VARCHAR(255)  NOT NULL,
+    description       TEXT,
+    owner_team_id     UUID          REFERENCES teams(id),
+    status            VARCHAR(50)   NOT NULL DEFAULT 'active',
+    latest_version    INTEGER       NOT NULL DEFAULT 1,
+    created_by        UUID,
+    created_at        TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    updated_at        TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    archived_at       TIMESTAMPTZ,
+    archived_by       UUID,
+    archived_reason   TEXT
+);
+
+-- Unique per environment + bpmn_process_id, but only while not archived,
+-- so an archived key can be re-deployed as a brand new active definition.
+CREATE UNIQUE INDEX uq_process_definitions_env_key
+    ON process_definitions (environment_id, bpmn_process_id)
+    WHERE archived_at IS NULL;
+
+CREATE INDEX idx_process_definitions_owner_team ON process_definitions (owner_team_id);
+CREATE INDEX idx_process_definitions_status ON process_definitions (status);
+
+-- process_definition_versions: one row per successful Zeebe deployment (UC-04, UC-09).
+-- Mở file V4__process_definitions.sql, sửa bảng process_definition_versions:
+CREATE TABLE process_definition_versions (
+    id                              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    process_definition_id           UUID          NOT NULL REFERENCES process_definitions(id),
+    version_number                  INTEGER       NOT NULL,
+    zeebe_deployment_key            BIGINT        NOT NULL,
+    zeebe_process_definition_key    BIGINT        NOT NULL,
+    bpmn_content                    TEXT          NOT NULL,
+    bpmn_hash                       VARCHAR(64)   NOT NULL,
+    deploy_source                   VARCHAR(50)   NOT NULL,
+    migration_policy                VARCHAR(50),
+    deployed_by                     UUID,
+    deployed_at                     TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    change_summary                  TEXT,
+    created_at                      TIMESTAMPTZ   NOT NULL DEFAULT now(), -- <-- BỔ SUNG
+    updated_at                      TIMESTAMPTZ   NOT NULL DEFAULT now(), -- <-- BỔ SUNG
+
+    CONSTRAINT uq_pdv_definition_version UNIQUE (process_definition_id, version_number),
+    CONSTRAINT uq_pdv_zeebe_definition_key UNIQUE (zeebe_process_definition_key)
+);
+
+CREATE INDEX idx_pdv_process_definition ON process_definition_versions (process_definition_id);
+
+-- process_tags: free-form classification tags (UC-12).
+CREATE TABLE process_tags (
+    id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    process_definition_id   UUID          NOT NULL REFERENCES process_definitions(id),
+    tag                     VARCHAR(100)  NOT NULL,
+    created_by              UUID,
+    created_at              TIMESTAMPTZ   NOT NULL DEFAULT now(),
+
+    CONSTRAINT uq_process_tags_definition_tag UNIQUE (process_definition_id, tag)
+);
+</file>
+
+<file path="migration/V40__process_instance_timeline_events.sql">
+-- V40: Bảng timeline append-only cho process instance.
+-- Ghi mọi bước: instance lifecycle, element, job, variable, incident, usertask.
+-- Nguồn ghi: CORE handlers (SDK-facing) + ZEEBE_EXPORT handlers.
+
+CREATE TABLE process_instance_timeline_events (
+    id                     UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
+    process_instance_id    UUID         NOT NULL REFERENCES process_instances(id) ON DELETE CASCADE,
+    environment_id         UUID         NOT NULL REFERENCES environments(id),
+    occurred_at            TIMESTAMPTZ  NOT NULL,
+    zeebe_position         BIGINT,
+    event_type             VARCHAR(64)  NOT NULL,
+    source                 VARCHAR(16)  NOT NULL,
+
+    actor_type             VARCHAR(16),
+    actor_id               UUID,
+
+    worker_instance_id     VARCHAR(255),
+    worker_service_id      UUID,
+    worker_service_name    VARCHAR(255),
+
+    element_id             VARCHAR(255),
+    element_name           VARCHAR(255),
+    element_instance_key   BIGINT,
+    job_key                BIGINT,
+    topic_name             VARCHAR(255),
+
+    variables_received     JSONB,
+    variables_emitted      JSONB,
+
+    error_code             VARCHAR(255),
+    error_message          TEXT,
+    duration_ms            INTEGER,
+
+    correlation_id         VARCHAR(255),
+    request_id             VARCHAR(255),
+    metadata               JSONB,
+
+    created_at             TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_pitl_instance_occurred
+    ON process_instance_timeline_events (process_instance_id, occurred_at, created_at);
+
+CREATE INDEX idx_pitl_type_occurred
+    ON process_instance_timeline_events (event_type, occurred_at);
+
+CREATE INDEX idx_pitl_worker
+    ON process_instance_timeline_events (worker_instance_id);
+
+-- Idempotent cho ZEEBE_EXPORT replay: (instance, position) unique khi position IS NOT NULL.
+CREATE UNIQUE INDEX uq_pitl_instance_position
+    ON process_instance_timeline_events (process_instance_id, zeebe_position)
+    WHERE zeebe_position IS NOT NULL;
+</file>
+
+<file path="migration/V41__relax_jobs_activity_id.sql">
+-- V41__relax_jobs_activity_id.sql
+ALTER TABLE jobs ALTER COLUMN activity_id DROP NOT NULL;
+</file>
+
+<file path="migration/V42__drop_legacy_process_instance_element_columns.sql">
+ALTER TABLE process_instance_elements DROP COLUMN entered_at;
+ALTER TABLE process_instance_elements DROP COLUMN exited_at;
+</file>
+
+<file path="migration/V43__add_created_at_to_background_job_items.sql">
+-- V43: Bổ sung cột created_at cho background_job_items.
+-- Entity BackgroundJobItemEntity khai báo @CreationTimestamp trên createdAt,
+-- nhưng migration V17 chưa tạo cột này. Backfill = processed_at để có giá trị
+-- hợp lý cho các row cũ.
+
+ALTER TABLE background_job_items
+    ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ;
+
+UPDATE background_job_items
+SET created_at = processed_at
+WHERE created_at IS NULL;
+
+ALTER TABLE background_job_items
+    ALTER COLUMN created_at SET DEFAULT now(),
+    ALTER COLUMN created_at SET NOT NULL;
+</file>
+
+<file path="migration/V44__add_updated_at_to_background_jobs.sql">
+-- V44: Bổ sung cột updated_at cho background_jobs.
+-- Entity BackgroundJobEntity khai báo @UpdateTimestamp trên updatedAt,
+-- nhưng migration V13 chưa tạo cột này. Backfill = created_at để có giá trị
+-- hợp lý cho các row cũ (idempotent với IF NOT EXISTS).
+
+ALTER TABLE background_jobs
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ;
+
+UPDATE background_jobs
+SET updated_at = created_at
+WHERE updated_at IS NULL;
+
+ALTER TABLE background_jobs
+    ALTER COLUMN updated_at SET DEFAULT now(),
+    ALTER COLUMN updated_at SET NOT NULL;
+</file>
+
+<file path="migration/V45__mark_service_heartbeat_columns_legacy.sql">
+-- V45: Đánh dấu 2 cột legacy từ cơ chế REST polling.
+--
+-- Cơ chế mới: worker heartbeat được ghi vào worker registry (Redis / memory),
+-- KHÔNG còn update 2 cột này. FE sẽ derive connection status từ worker count.
+--
+-- Giữ cột để backward compat — sẽ xóa trong refactor sau khi FE migration xong.
+-- Thêm COMMENT để dễ nhận diện khi audit schema.
+
+COMMENT ON COLUMN services.last_heartbeat_at IS
+  'DEPRECATED (since V45): legacy từ REST polling. Cơ chế mới dùng worker registry. '
+  'Sẽ xóa trong refactor tương lai.';
+
+COMMENT ON COLUMN services.connection_status IS
+  'DEPRECATED (since V45): legacy từ REST polling. FE derive từ worker registry. '
+  'Sẽ xóa trong refactor tương lai.';
+</file>
+
+<file path="migration/V46__service_metrics_daily.sql">
+-- Time-series metrics per service, aggregated daily by Scheduled worker.
+CREATE TABLE service_metrics_daily (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    service_id      UUID          NOT NULL REFERENCES services(id) ON DELETE CASCADE,
+    metric_date     DATE          NOT NULL,
+    total_jobs      BIGINT        NOT NULL DEFAULT 0,
+    success_count   BIGINT        NOT NULL DEFAULT 0,
+    failure_count   BIGINT        NOT NULL DEFAULT 0,
+    p50_ms          INTEGER,
+    p95_ms          INTEGER,
+    p99_ms          INTEGER,
+    avg_ms          INTEGER,
+    created_at      TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    updated_at      TIMESTAMPTZ   NOT NULL DEFAULT now(),
+
+    CONSTRAINT uq_service_metrics_daily UNIQUE (service_id, metric_date)
+);
+
+CREATE INDEX idx_service_metrics_daily_service_date
+    ON service_metrics_daily (service_id, metric_date DESC);
+</file>
+
+<file path="migration/V47__service_credential_usage.sql">
+-- Track last used time + daily use count for each service credential.
+ALTER TABLE service_credentials
+    ADD COLUMN IF NOT EXISTS last_used_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS last_used_ip VARCHAR(64);
+
+CREATE TABLE IF NOT EXISTS credential_usage_stats (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    credential_id   UUID          NOT NULL REFERENCES service_credentials(id) ON DELETE CASCADE,
+    usage_date      DATE          NOT NULL,
+    use_count       BIGINT        NOT NULL DEFAULT 0,
+    created_at      TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    updated_at      TIMESTAMPTZ   NOT NULL DEFAULT now(),
+
+    CONSTRAINT uq_credential_usage_stats UNIQUE (credential_id, usage_date)
+);
+
+CREATE INDEX idx_credential_usage_stats_cred_date
+    ON credential_usage_stats (credential_id, usage_date DESC);
+</file>
+
+<file path="migration/V48__worker_live_observability.sql">
+ALTER TABLE jobs
+    ADD COLUMN IF NOT EXISTS locked_at TIMESTAMPTZ;
+
+CREATE INDEX IF NOT EXISTS idx_jobs_pending_topic_created
+    ON jobs (environment_id, topic_name, created_at)
+    WHERE status = 'pending';
+
+CREATE INDEX IF NOT EXISTS idx_jobs_worker_status_locked
+    ON jobs (
+        environment_id,
+        locked_by_service_id,
+        worker_instance_id,
+        status,
+        locked_at
+    )
+    WHERE worker_instance_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_jobs_worker_completed
+    ON jobs (
+        environment_id,
+        locked_by_service_id,
+        worker_instance_id,
+        completed_at
+    )
+    WHERE worker_instance_id IS NOT NULL
+      AND completed_at IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_incidents_job_status_created
+    ON incidents (job_id, status, created_at)
+    WHERE job_id IS NOT NULL;
+</file>
+
+<file path="migration/V49__inbound_webhooks.sql">
+-- Inbound webhook feature: 2 bảng phục vụ cấu hình endpoint + nhật ký event.
+-- Tham chiếu: ThietKeInboundWebhook.md
+
+-- ============================================================
+-- Bảng webhook_endpoints: cấu hình điểm nhận webhook
+-- ============================================================
+CREATE TABLE webhook_endpoints (
+    id                          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    environment_id              UUID          NOT NULL REFERENCES environments(id),
+    name                        VARCHAR(255)  NOT NULL,
+    description                 TEXT,
+    provider                    VARCHAR(50)   NOT NULL,
+    path_secret                 VARCHAR(64)   NOT NULL,
+    checksum_key_encrypted      TEXT          NOT NULL,
+    checksum_key_prefix         VARCHAR(16)   NOT NULL,
+    signature_header            VARCHAR(100)  NOT NULL,
+    signature_algorithm         VARCHAR(50)   NOT NULL,
+    action_type                 VARCHAR(50)   NOT NULL,
+    target_process_key          VARCHAR(255),
+    target_message_name         VARCHAR(255),
+    target_signal_name          VARCHAR(255),
+    payload_mapping_json        JSONB,
+    ip_allowlist_json           JSONB,
+    rate_limit_per_min          INTEGER       NOT NULL DEFAULT 100,
+    enabled                     BOOLEAN       NOT NULL DEFAULT true,
+    owner_team_id               UUID          REFERENCES teams(id),
+    created_by                  UUID          REFERENCES users(id),
+    created_at                  TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    updated_at                  TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    disabled_at                 TIMESTAMPTZ,
+    deleted_at                  TIMESTAMPTZ,
+
+    CONSTRAINT uq_whep_path_secret UNIQUE (path_secret),
+    CONSTRAINT chk_whep_action_target CHECK (
+        (action_type = 'start_process'    AND target_process_key  IS NOT NULL) OR
+        (action_type = 'correlate_message' AND target_message_name IS NOT NULL) OR
+        (action_type = 'broadcast_signal'  AND target_signal_name  IS NOT NULL)
+    ),
+    CONSTRAINT chk_whep_rate_limit CHECK (rate_limit_per_min BETWEEN 1 AND 100000)
+);
+
+CREATE INDEX idx_whep_env_status
+    ON webhook_endpoints (environment_id, enabled)
+    WHERE deleted_at IS NULL;
+
+CREATE INDEX idx_whep_env_owner_team
+    ON webhook_endpoints (environment_id, owner_team_id)
+    WHERE deleted_at IS NULL;
+
+CREATE INDEX idx_whep_path_secret
+    ON webhook_endpoints (path_secret)
+    WHERE deleted_at IS NULL;
+
+
+-- ============================================================
+-- Bảng webhook_events: nhật ký mọi request đến
+-- ============================================================
+CREATE TABLE webhook_events (
+    id                          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    endpoint_id                 UUID          NOT NULL REFERENCES webhook_endpoints(id),
+    environment_id              UUID          NOT NULL REFERENCES environments(id),
+    received_at                 TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    http_method                 VARCHAR(10)   NOT NULL,
+    source_ip                   VARCHAR(45),
+    user_agent                  TEXT,
+    headers_json                JSONB,
+    raw_body                    TEXT,
+    body_size_bytes             INTEGER,
+    signature_valid             BOOLEAN,
+    signature_value             VARCHAR(512),
+    status                      VARCHAR(32)   NOT NULL,
+    http_response_code          INTEGER,
+    error_message               TEXT,
+    mapped_variables            JSONB,
+    triggered_instance_id       UUID          REFERENCES process_instances(id),
+    triggered_at                TIMESTAMPTZ,
+    processing_duration_ms      INTEGER,
+    dedup_key                   VARCHAR(255)
+);
+
+CREATE INDEX idx_we_endpoint_received
+    ON webhook_events (endpoint_id, received_at DESC);
+
+CREATE INDEX idx_we_env_received
+    ON webhook_events (environment_id, received_at DESC);
+
+CREATE INDEX idx_we_instance
+    ON webhook_events (triggered_instance_id);
+
+CREATE INDEX idx_we_status_received
+    ON webhook_events (endpoint_id, status, received_at DESC);
+
+-- Chống race condition: 2 request song song cùng dedup_key sẽ fail unique.
+-- Partial unique index: chỉ áp dụng khi dedup_key IS NOT NULL.
+CREATE UNIQUE INDEX uq_we_endpoint_dedup
+    ON webhook_events (endpoint_id, dedup_key)
+    WHERE dedup_key IS NOT NULL;
+</file>
+
+<file path="migration/V5__process_instances.sql">
+-- process_instances: shadow record synced from Zeebe via the Sync Consumer
+-- (Exporter -> Kafka -> Sync Consumer, see ARCHITECTURE.md section 4).
+-- started_by_service_id references services, created later in V8; omitted
+-- as a foreign key here for the same forward-reference reason as V2.
+CREATE TABLE process_instances (
+    id                            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    environment_id                UUID          NOT NULL REFERENCES environments(id),
+    zeebe_process_instance_key    BIGINT        NOT NULL,
+    process_definition_id         UUID          NOT NULL REFERENCES process_definitions(id),
+    process_version               INTEGER       NOT NULL,
+    status                        VARCHAR(50)   NOT NULL,
+    started_by_type               VARCHAR(50)   NOT NULL,
+    started_by_user_id            UUID,
+    started_by_service_id         UUID,
+    started_by_external_key       VARCHAR(255),
+    business_key                  VARCHAR(255),
+    initial_variables              JSONB,
+    start_time                    TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    end_time                      TIMESTAMPTZ,
+    terminate_reason               TEXT,
+    terminated_by                 UUID,
+    created_at                    TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    updated_at                    TIMESTAMPTZ   NOT NULL DEFAULT now(),
+
+    CONSTRAINT uq_process_instances_zeebe_key UNIQUE (zeebe_process_instance_key)
+);
+
+CREATE INDEX idx_process_instances_env_status ON process_instances (environment_id, status);
+CREATE INDEX idx_process_instances_definition_status ON process_instances (process_definition_id, status);
+CREATE INDEX idx_process_instances_business_key ON process_instances (business_key);
+CREATE INDEX idx_process_instances_started_by_service ON process_instances (started_by_service_id);
+
+-- process_instance_elements: full activation history of every BPMN element
+-- instance, replacing the Camunda 7 activity-instance query API.
+CREATE TABLE process_instance_elements (
+    id                       UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    process_instance_id      UUID          NOT NULL REFERENCES process_instances(id),
+    element_instance_key     BIGINT        NOT NULL,
+    element_id               VARCHAR(255)  NOT NULL,
+    element_name             VARCHAR(255),
+    element_type             VARCHAR(100)  NOT NULL,
+    state                    VARCHAR(50)   NOT NULL,
+    entered_at               TIMESTAMPTZ   NOT NULL,
+    exited_at                TIMESTAMPTZ,
+    assignee_service_id      UUID,
+
+    CONSTRAINT uq_pie_element_instance_key UNIQUE (element_instance_key)
+);
+
+CREATE INDEX idx_pie_instance_state ON process_instance_elements (process_instance_id, state);
+CREATE INDEX idx_pie_instance_entered ON process_instance_elements (process_instance_id, entered_at);
+
+-- process_instance_variables: current-value snapshot maintained by the Sync
+-- Consumer, replacing the Camunda 7 synchronous variables query API.
+CREATE TABLE process_instance_variables (
+    id                              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    process_instance_id             UUID          NOT NULL REFERENCES process_instances(id),
+    variable_name                   VARCHAR(255)  NOT NULL,
+    current_value                   JSONB         NOT NULL,
+    scope_element_instance_key      BIGINT        NOT NULL,
+    updated_at                      TIMESTAMPTZ   NOT NULL DEFAULT now(),
+
+    CONSTRAINT uq_piv_instance_name_scope UNIQUE (process_instance_id, variable_name, scope_element_instance_key)
+);
+
+-- instance_token_moves: audit trail for manual token relocation (UC-22),
+-- the highest-risk operational override in the platform.
+CREATE TABLE instance_token_moves (
+    id                            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    process_instance_id           UUID          NOT NULL REFERENCES process_instances(id),
+    from_element_instance_key     BIGINT        NOT NULL,
+    from_element_id               VARCHAR(255)  NOT NULL,
+    from_element_name             VARCHAR(255),
+    to_element_id                 VARCHAR(255)  NOT NULL,
+    to_element_name               VARCHAR(255),
+    move_reason                   TEXT          NOT NULL,
+    moved_by                      UUID          NOT NULL,
+    moved_at                      TIMESTAMPTZ   NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_itm_process_instance ON instance_token_moves (process_instance_id);
+CREATE INDEX idx_itm_from_element_instance_key ON instance_token_moves (from_element_instance_key);
+</file>
+
+<file path="migration/V50__service_metrics_range_support.sql">
+-- V50: Hỗ trợ truy vấn metrics theo range (from/to/granularity).
+-- Gộp V50/V51/V52 trong kế hoạch Service Detail Analytics - Phase 1 Backend.
+--
+-- 1. Bảng rollup hourly — phục vụ granularity=hour cho range ngắn.
+-- 2. Index range query trên service_metrics_daily.
+-- 3. Index failure breakdown theo topic (dùng cho Phase 2).
+
+-- ============================================================
+-- 1. Bảng service_metrics_hourly
+-- ============================================================
+CREATE TABLE IF NOT EXISTS service_metrics_hourly (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    service_id      UUID          NOT NULL REFERENCES services(id) ON DELETE CASCADE,
+    metric_hour     TIMESTAMPTZ   NOT NULL,
+    total_jobs      BIGINT        NOT NULL DEFAULT 0,
+    success_count   BIGINT        NOT NULL DEFAULT 0,
+    failure_count   BIGINT        NOT NULL DEFAULT 0,
+    p50_ms          INTEGER,
+    p95_ms          INTEGER,
+    p99_ms          INTEGER,
+    avg_ms          INTEGER,
+    created_at      TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    updated_at      TIMESTAMPTZ   NOT NULL DEFAULT now(),
+
+    CONSTRAINT uq_service_metrics_hourly UNIQUE (service_id, metric_hour)
+);
+
+CREATE INDEX IF NOT EXISTS idx_service_metrics_hourly_service_hour
+    ON service_metrics_hourly (service_id, metric_hour DESC);
+
+-- ============================================================
+-- 2. Index range query trên service_metrics_daily
+-- ============================================================
+-- Bảng đã có UNIQUE (service_id, metric_date) từ V46.
+-- Bổ sung index DESC để sort nhanh khi kéo range dài.
+CREATE INDEX IF NOT EXISTS idx_service_metrics_daily_service_date_desc
+    ON service_metrics_daily (service_id, metric_date DESC);
+
+-- ============================================================
+-- 3. Index failure breakdown theo topic (dùng Phase 2)
+-- ============================================================
+CREATE INDEX IF NOT EXISTS idx_jobs_service_status_topic_completed
+    ON jobs (locked_by_service_id, status, topic_name, completed_at DESC)
+    WHERE completed_at IS NOT NULL;
+</file>
+
+<file path="migration/V51__zeebe_export_pipeline.sql">
+-- ============================================================
+-- V51: Zeebe Export Pipeline — Checkpoints + Dead Letters
+-- ============================================================
+--
+-- Thay thế cơ chế in-memory queue bằng WAL + checkpoint + dead letter
+-- table. Đây là nền tảng cho durability, recovery, và observability.
+
+-- ============================================================
+-- 1. Bảng checkpoint per physical shard
+-- ============================================================
+CREATE TABLE zeebe_export_checkpoints (
+    partition_id          INTEGER       PRIMARY KEY,
+    last_wal_sequence     BIGINT        NOT NULL DEFAULT 0,
+    last_processed_at     TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    consumer_instance_id  VARCHAR(255)  NOT NULL,
+    updated_at            TIMESTAMPTZ   NOT NULL DEFAULT now(),
+
+    CONSTRAINT chk_ze_ckpt_sequence CHECK (last_wal_sequence >= 0)
+);
+
+-- Không cần index vì partition_id là PK. Số partition nhỏ (< 100).
+
+COMMENT ON TABLE zeebe_export_checkpoints IS
+    'Per-partition checkpoint cho Zeebe Export Pipeline. Mỗi physical shard có 1 row.';
+COMMENT ON COLUMN zeebe_export_checkpoints.last_wal_sequence IS
+    'WAL sequence cuối cùng đã được apply + commit thành công.';
+
+-- ============================================================
+-- 2. Bảng dead letters
+-- ============================================================
+CREATE TABLE zeebe_export_dead_letters (
+    id                    UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
+    wal_sequence          BIGINT        NOT NULL,
+    value_type            VARCHAR(50)   NOT NULL,
+    intent                VARCHAR(50),
+    record_key            BIGINT,
+    process_instance_key  BIGINT,
+    payload               JSONB         NOT NULL,
+    reason                TEXT          NOT NULL,
+    error_class           VARCHAR(255),
+    error_message         TEXT,
+    failed_at             TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    retry_count           INTEGER       NOT NULL DEFAULT 0,
+    resolved_at           TIMESTAMPTZ
+);
+
+CREATE INDEX idx_zedl_failed_at
+    ON zeebe_export_dead_letters (failed_at DESC)
+    WHERE resolved_at IS NULL;
+
+CREATE INDEX idx_zedl_value_type
+    ON zeebe_export_dead_letters (value_type, failed_at DESC);
+
+CREATE INDEX idx_zedl_sequence
+    ON zeebe_export_dead_letters (wal_sequence);
+
+COMMENT ON TABLE zeebe_export_dead_letters IS
+    'Record không xử lý được — persist để có thể replay sau khi fix.';
+
+-- ============================================================
+-- 3. Drop bảng cũ không còn dùng (nếu tồn tại)
+-- ============================================================
+-- Không có bảng cũ cần drop vì pipeline cũ dùng in-memory queue.
+</file>
+
+<file path="migration/V52__checkpoint_add_virtual_shard_id.sql">
+-- Thêm cột virtual_shard_id cho composite key
+ALTER TABLE zeebe_export_checkpoints
+    ADD COLUMN virtual_shard_id INT NOT NULL DEFAULT 0;
+
+-- Đổi primary key thành composite
+ALTER TABLE zeebe_export_checkpoints
+    DROP CONSTRAINT zeebe_export_checkpoints_pkey,
+    ADD CONSTRAINT zeebe_export_checkpoints_pkey
+        PRIMARY KEY (partition_id, virtual_shard_id);
+
+-- Bỏ default sau khi data cũ đã được migrate
+ALTER TABLE zeebe_export_checkpoints
+    ALTER COLUMN virtual_shard_id DROP DEFAULT;
+
+-- Index phụ để query theo pShard
+CREATE INDEX idx_checkpoint_partition
+    ON zeebe_export_checkpoints (partition_id);
+</file>
+
+<file path="migration/V53__phase3b_cleanup.sql">
+-- ============================================================
+-- PHASE 3B — Cleanup + mở rộng job_projection
+-- ============================================================
+
+-- 1. Xóa bảng legacy
+DROP TABLE IF EXISTS job CASCADE;
+DROP TABLE IF EXISTS zeebe_export_checkpoints CASCADE;
+
+-- 2. Job projection — read model cho module job
+--    Phải chứa ĐỦ field mà JobDetailResponse/JobListItemResponse cần.
+--    Field nào không có từ Zeebe event → nullable, các worker khác UPDATE sau.
+CREATE TABLE IF NOT EXISTS job_projection (
+  zeebe_key                BIGINT PRIMARY KEY,
+  intent                   VARCHAR(50),
+
+  -- Status
+  status                   VARCHAR(30) NOT NULL,
+
+  -- Worker
+  worker                   VARCHAR(255),
+  worker_instance_id       VARCHAR(255),
+  locked_by_service_id     UUID,
+  locked_by_service_name   VARCHAR(255),
+  lock_expiry_time         TIMESTAMPTZ,
+
+  -- Retries
+  retries                  INTEGER NOT NULL DEFAULT 0,
+  retry_count              INTEGER NOT NULL DEFAULT 0,
+  retry_remaining          INTEGER,
+
+  -- Errors
+  error_code               VARCHAR(100),
+  error_message            TEXT,
+  error_details            TEXT,
+
+  -- Process context
+  process_instance_key     BIGINT,
+  process_instance_id      UUID,
+  process_key              VARCHAR(64),
+  business_key             VARCHAR(255),
+  process_definition_id    UUID,
+
+  -- Element
+  element_instance_key     BIGINT,
+  element_id               VARCHAR(255),
+  element_name             VARCHAR(255),
+
+  -- Topic
+  topic_id                 UUID,
+  topic_name               VARCHAR(255),
+
+  -- BPMN
+  bpmn_process_id          VARCHAR(255),
+
+  -- Timing
+  created_at               TIMESTAMPTZ,
+  activated_at             TIMESTAMPTZ,
+  completed_at             TIMESTAMPTZ,
+  failed_at                TIMESTAMPTZ,
+  canceled_at              TIMESTAMPTZ,
+  processing_duration_ms   INTEGER,
+
+  -- Payload
+  variables                JSONB,
+
+  -- Metadata
+  environment_id           UUID NOT NULL,
+  updated_at               TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_job_proj_env_status
+  ON job_projection(environment_id, status);
+CREATE INDEX IF NOT EXISTS idx_job_proj_env_created
+  ON job_projection(environment_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_job_proj_pi
+  ON job_projection(process_instance_key);
+CREATE INDEX IF NOT EXISTS idx_job_proj_topic
+  ON job_projection(topic_name);
+CREATE INDEX IF NOT EXISTS idx_job_proj_locked_service
+  ON job_projection(locked_by_service_id);
+CREATE INDEX IF NOT EXISTS idx_job_proj_completed
+  ON job_projection(completed_at DESC) WHERE status = 'failed';
+
+COMMENT ON TABLE job_projection IS 'Read model for JOB, projected from RocksDB (Phase 3+)';
+</file>
+
+<file path="migration/V54__rename_tables_to_projection.sql">
+-- ============================================================
+-- V54: Đại cải cách Zeebe Export Pipeline
+-- ============================================================
+-- (formerly V55; renumbered to V54 after V53__phase3b_cleanup removal)
+--
+-- 1. Rename các bảng read model sang hậu tố `_projection` để phản ánh
+--    đúng vai trò: chúng được ghi bởi ProjectionWorker từ RocksDB,
+--    không nằm trong write path của command.
+-- 2. Drop bảng legacy `jobs` (đã được thay bởi `job_projection` ở V53).
+-- 3. Bổ sung `environment_id` cho `incident_projection` — bảng `incidents`
+--    gốc (V6) chưa bao giờ có cột này; ProjectionWriter và index
+--    idx_ip_env_status đều cần.
+-- 4. Thêm index tối ưu UPSERT cho ProjectionWriter.
+-- ============================================================
+
+-- ------------------------------------------------------------
+-- 1. Rename read-model tables
+-- ------------------------------------------------------------
+ALTER TABLE process_instances           RENAME TO process_instance_projection;
+ALTER TABLE process_instance_elements   RENAME TO element_instance_projection;
+ALTER TABLE process_instance_variables  RENAME TO variable_projection;
+ALTER TABLE incidents                   RENAME TO incident_projection;
+ALTER TABLE user_tasks                  RENAME TO user_task_projection;
+ALTER TABLE incident_projection DROP CONSTRAINT IF EXISTS incidents_job_id_fkey;
+DROP TABLE IF EXISTS jobs CASCADE;
+ALTER TABLE incident_projection DROP COLUMN IF EXISTS job_id;
+ALTER TABLE incident_projection ADD COLUMN IF NOT EXISTS environment_id UUID;
+
+UPDATE incident_projection i
+SET environment_id = pi.environment_id
+FROM process_instance_projection pi
+WHERE pi.id = i.process_instance_id
+  AND i.environment_id IS NULL;
+
+-- ------------------------------------------------------------
+-- 4. Index bổ sung cho ProjectionWriter UPSERT (ngoài PK)
+-- ------------------------------------------------------------
+CREATE INDEX IF NOT EXISTS idx_pip_env_status
+    ON process_instance_projection (environment_id, status);
+
+CREATE INDEX IF NOT EXISTS idx_eip_pi_status
+    ON element_instance_projection (process_instance_id, state);
+
+CREATE INDEX IF NOT EXISTS idx_vp_pi
+    ON variable_projection (process_instance_id);
+
+CREATE INDEX IF NOT EXISTS idx_ip_env_status
+    ON incident_projection (environment_id, status);
+
+CREATE INDEX IF NOT EXISTS idx_utp_env_state
+    ON user_task_projection (environment_id, state);
+
+-- ------------------------------------------------------------
+-- 5. Comments đánh dấu semantics
+-- ------------------------------------------------------------
+COMMENT ON TABLE process_instance_projection IS 'Read model for process instance, projected from RocksDB (Phase 3+)';
+COMMENT ON TABLE element_instance_projection IS 'Read model for element instance, projected from RocksDB (Phase 3+)';
+COMMENT ON TABLE variable_projection          IS 'Read model for process variable, projected from RocksDB (Phase 3+)';
+COMMENT ON TABLE incident_projection          IS 'Read model for incident, projected from RocksDB (Phase 3+)';
+COMMENT ON TABLE user_task_projection         IS 'Read model for user task, projected from RocksDB (Phase 3+)';
+</file>
+
+<file path="migration/V55__projection_checkpoint.sql">
+-- ============================================================
+-- V56: Projection recovery support
+-- ============================================================
+-- Bổ sung cột `projected_at` cho mọi bảng projection để
+-- ProjectionRecoveryService biết record nào đã sync, record nào chưa.
+-- ============================================================
+
+ALTER TABLE job_projection           ADD COLUMN IF NOT EXISTS projected_at TIMESTAMPTZ;
+ALTER TABLE process_instance_projection ADD COLUMN IF NOT EXISTS projected_at TIMESTAMPTZ;
+ALTER TABLE incident_projection      ADD COLUMN IF NOT EXISTS projected_at TIMESTAMPTZ;
+ALTER TABLE user_task_projection     ADD COLUMN IF NOT EXISTS projected_at TIMESTAMPTZ;
+ALTER TABLE element_instance_projection ADD COLUMN IF NOT EXISTS projected_at TIMESTAMPTZ;
+ALTER TABLE variable_projection      ADD COLUMN IF NOT EXISTS projected_at TIMESTAMPTZ;
+
+-- Backfill để tránh NULL khi scan lần đầu
+UPDATE job_projection           SET projected_at = now() WHERE projected_at IS NULL;
+UPDATE process_instance_projection SET projected_at = now() WHERE projected_at IS NULL;
+UPDATE incident_projection      SET projected_at = now() WHERE projected_at IS NULL;
+UPDATE user_task_projection     SET projected_at = now() WHERE projected_at IS NULL;
+UPDATE element_instance_projection SET projected_at = now() WHERE projected_at IS NULL;
+UPDATE variable_projection      SET projected_at = now() WHERE projected_at IS NULL;
+
+ALTER TABLE job_projection           ALTER COLUMN projected_at SET NOT NULL;
+ALTER TABLE process_instance_projection ALTER COLUMN projected_at SET NOT NULL;
+ALTER TABLE incident_projection      ALTER COLUMN projected_at SET NOT NULL;
+ALTER TABLE user_task_projection     ALTER COLUMN projected_at SET NOT NULL;
+ALTER TABLE element_instance_projection ALTER COLUMN projected_at SET NOT NULL;
+ALTER TABLE variable_projection      ALTER COLUMN projected_at SET NOT NULL;
+</file>
+
+<file path="migration/V56__create_process_message_event_references.sql">
+-- Bảng map (process_definition_version, element) → webhook endpoint
+-- Ghi nhận webhook nào trigger message catch event nào trong từng version.
+
+CREATE TABLE process_message_event_references (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    process_definition_id UUID NOT NULL,
+    process_definition_version_id UUID NOT NULL,
+    webhook_endpoint_id UUID NOT NULL,
+
+    element_id VARCHAR(255) NOT NULL,
+    element_name VARCHAR(255),
+    message_name VARCHAR(255) NOT NULL,
+    correlation_key_expr VARCHAR(500),
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    CONSTRAINT fk_pmer_definition
+        FOREIGN KEY (process_definition_id)
+        REFERENCES process_definitions(id) ON DELETE CASCADE,
+
+    CONSTRAINT fk_pmer_version
+        FOREIGN KEY (process_definition_version_id)
+        REFERENCES process_definition_versions(id) ON DELETE CASCADE,
+
+    CONSTRAINT fk_pmer_webhook
+        FOREIGN KEY (webhook_endpoint_id)
+        REFERENCES webhook_endpoints(id),
+
+    CONSTRAINT uq_pmer_version_element
+        UNIQUE (process_definition_version_id, element_id)
+);
+
+CREATE INDEX idx_pmer_definition
+    ON process_message_event_references (process_definition_id);
+
+CREATE INDEX idx_pmer_version
+    ON process_message_event_references (process_definition_version_id);
+
+CREATE INDEX idx_pmer_webhook
+    ON process_message_event_references (webhook_endpoint_id);
+
+CREATE INDEX idx_pmer_message_name
+    ON process_message_event_references (process_definition_id, message_name);
+
+COMMENT ON TABLE process_message_event_references IS
+    'Map BPMN message event → inbound webhook endpoint trigger. Immutable per version.';
+</file>
+
+<file path="migration/V57__add_locked_at_to_job_projection.sql">
+ALTER TABLE job_projection
+    ADD COLUMN IF NOT EXISTS locked_at TIMESTAMPTZ;
+</file>
+
+<file path="migration/V58__fix_webhook_dedup_status_aware.sql">
+-- V58: Sửa bug dedup — chỉ dedup request đã được PROCESSED thành công.
+--
+-- Bug cũ: 401/403/429 cũng bị lưu với dedup_key. Khi PayOS retry cùng body
+-- (sau khi user fix key), hệ thống coi là "duplicated" → 200 OK nhưng KHÔNG
+-- trigger workflow. Việc này khiến quy trình không bao giờ chạy dù key đã đúng.
+--
+-- Fix:
+--   1. Rebuild unique index chỉ áp dụng cho status = 'processed'.
+--   2. App layer chỉ dedup khi status = 'processed'.
+--      Rejected/processing_failed → cho phép retry với cùng body.
+
+-- 1. Drop unique index cũ (áp dụng cho mọi status)
+DROP INDEX IF EXISTS uq_we_endpoint_dedup;
+
+-- 2. Unique index mới — chỉ dedup khi request đã xử lý thành công
+CREATE UNIQUE INDEX uq_we_endpoint_dedup_processed
+    ON webhook_events (endpoint_id, dedup_key)
+    WHERE dedup_key IS NOT NULL
+      AND status = 'processed';
+
+-- 3. Index phụ để lookup nhanh theo status (dùng cho existsBy...AndStatus)
+CREATE INDEX IF NOT EXISTS idx_we_endpoint_dedup_status
+    ON webhook_events (endpoint_id, dedup_key, status)
+    WHERE dedup_key IS NOT NULL;
+
+-- Đánh dấu các row rejected/processing_failed cũ là "superseded"
+-- để dễ filter trong event log, không ảnh hưởng logic dedup.
+-- Không xóa dedup_key để giữ audit trail.
+COMMENT ON COLUMN webhook_events.dedup_key IS
+    'SHA-256 của raw body. Unique chỉ khi status = processed. '
+    'Rejected/processing_failed được phép trùng để retry PayOS hoạt động.';
+</file>
+
+<file path="migration/V59__selfhealing_failure_lifecycle.sql">
+CREATE TABLE failures (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    environment_id UUID NOT NULL REFERENCES environments(id),
+    fingerprint VARCHAR(64) NOT NULL,
+    type VARCHAR(32) NOT NULL,
+    status VARCHAR(32) NOT NULL DEFAULT 'DETECTED',
+    severity VARCHAR(16) NOT NULL DEFAULT 'MEDIUM',
+    process_definition_id UUID REFERENCES process_definitions(id),
+    process_definition_version INTEGER,
+    element_id VARCHAR(255),
+    job_type VARCHAR(255),
+    affected_instance_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+    affected_instance_count INTEGER NOT NULL DEFAULT 0,
+    context_pack_ref VARCHAR(255),
+    classification_source VARCHAR(16),
+    diagnosis JSONB,
+    impact JSONB,
+    owner_team_id UUID REFERENCES teams(id),
+    sla_deadline TIMESTAMPTZ,
+    detected_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    triaged_at TIMESTAMPTZ,
+    resolved_at TIMESTAMPTZ,
+    created_by UUID,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_failures_fingerprint_status ON failures (fingerprint, status);
+CREATE INDEX idx_failures_status_severity_detected ON failures (status, severity, detected_at DESC);
+CREATE INDEX idx_failures_sla_deadline ON failures (sla_deadline) WHERE resolved_at IS NULL;
+CREATE INDEX idx_failures_env_status ON failures (environment_id, status);
+
+CREATE TABLE failure_instances (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    failure_id UUID NOT NULL REFERENCES failures(id) ON DELETE CASCADE,
+    process_instance_id UUID NOT NULL,
+    evidence_summary JSONB NOT NULL DEFAULT '{}'::jsonb,
+    detected_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_failure_instances UNIQUE (failure_id, process_instance_id)
+);
+
+CREATE INDEX idx_failure_instances_failure ON failure_instances (failure_id);
+CREATE INDEX idx_failure_instances_pi ON failure_instances (process_instance_id);
+
+CREATE TABLE failure_transitions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    failure_id UUID NOT NULL REFERENCES failures(id) ON DELETE CASCADE,
+    from_status VARCHAR(32),
+    to_status VARCHAR(32) NOT NULL,
+    reason TEXT,
+    actor_id UUID,
+    actor_type VARCHAR(32),
+    occurred_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_failure_transitions_failure ON failure_transitions (failure_id, occurred_at);
+
+CREATE TABLE failure_findings (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    failure_id UUID NOT NULL REFERENCES failures(id) ON DELETE CASCADE,
+    evidence_id VARCHAR(32) NOT NULL,
+    evidence_group VARCHAR(32) NOT NULL,
+    content TEXT NOT NULL,
+    data_ref VARCHAR(500),
+    confidence DOUBLE PRECISION,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_failure_findings UNIQUE (failure_id, evidence_id)
+);
+
+CREATE INDEX idx_failure_findings_failure ON failure_findings (failure_id);
+
+CREATE TABLE error_catalog_entries (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    environment_id UUID NOT NULL REFERENCES environments(id),
+    code VARCHAR(100) NOT NULL,
+    scope_process_definition_id UUID REFERENCES process_definitions(id),
+    scope_job_type VARCHAR(255),
+    match_conditions JSONB NOT NULL DEFAULT '{}'::jsonb,
+    business_meaning TEXT,
+    owner_id UUID,
+    severity VARCHAR(16) NOT NULL DEFAULT 'MEDIUM',
+    sla_hours INTEGER,
+    handling_plan TEXT,
+    auto_policy JSONB NOT NULL DEFAULT '{}'::jsonb,
+    source VARCHAR(16) NOT NULL DEFAULT 'MANUAL',
+    suggestion_status VARCHAR(16),
+    approved_by UUID,
+    approved_at TIMESTAMPTZ,
+    enabled BOOLEAN NOT NULL DEFAULT true,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_ece_scope_pd ON error_catalog_entries (scope_process_definition_id);
+CREATE INDEX idx_ece_scope_jt ON error_catalog_entries (scope_job_type);
+CREATE INDEX idx_ece_source_status ON error_catalog_entries (source, suggestion_status);
+CREATE INDEX idx_ece_env_enabled ON error_catalog_entries (environment_id, enabled);
+CREATE UNIQUE INDEX uq_ece_code_scope ON error_catalog_entries (
+    environment_id, code,
+    COALESCE(scope_process_definition_id, '00000000-0000-0000-0000-000000000000'::uuid),
+    COALESCE(scope_job_type, '')
+);
+
+CREATE TABLE remediation_runs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    failure_id UUID NOT NULL REFERENCES failures(id) ON DELETE CASCADE,
+    action_type VARCHAR(32) NOT NULL,
+    params JSONB NOT NULL DEFAULT '{}'::jsonb,
+    status VARCHAR(32) NOT NULL DEFAULT 'PENDING',
+    policy_decision VARCHAR(64),
+    policy_reason TEXT,
+    approved_by UUID,
+    approved_at TIMESTAMPTZ,
+    executed_at TIMESTAMPTZ,
+    execution_result JSONB,
+    verification_result JSONB,
+    verified_at TIMESTAMPTZ,
+    attempt_count INTEGER NOT NULL DEFAULT 1,
+    idempotency_key VARCHAR(128),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_rr_failure ON remediation_runs (failure_id, created_at DESC);
+CREATE INDEX idx_rr_status ON remediation_runs (status);
+CREATE UNIQUE INDEX uq_rr_idempotency ON remediation_runs (idempotency_key) WHERE idempotency_key IS NOT NULL;
+CREATE UNIQUE INDEX uq_rr_active_per_failure ON remediation_runs (failure_id)
+    WHERE status IN ('PENDING', 'AWAITING_APPROVAL', 'EXECUTING', 'VERIFYING');
+
+CREATE TABLE approval_tokens (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    token_hash VARCHAR(128) NOT NULL UNIQUE,
+    failure_id UUID NOT NULL REFERENCES failures(id) ON DELETE CASCADE,
+    remediation_run_id UUID NOT NULL REFERENCES remediation_runs(id) ON DELETE CASCADE,
+    expires_at TIMESTAMPTZ NOT NULL,
+    used_at TIMESTAMPTZ,
+    used_by UUID,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_at_failure ON approval_tokens (failure_id);
+CREATE INDEX idx_at_expiry ON approval_tokens (expires_at) WHERE used_at IS NULL;
+
+CREATE TABLE job_records (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    zeebe_job_key BIGINT NOT NULL UNIQUE,
+    process_instance_id UUID,
+    element_id VARCHAR(255),
+    topic_name VARCHAR(255),
+    worker_id VARCHAR(255),
+    service_id UUID,
+    state VARCHAR(32) NOT NULL DEFAULT 'CREATED',
+    retry_count INTEGER NOT NULL DEFAULT 0,
+    retry_remaining INTEGER,
+    error_class VARCHAR(255),
+    error_message TEXT,
+    duration_ms INTEGER,
+    metadata_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+    worker_log_bundle_ref UUID,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    activated_at TIMESTAMPTZ,
+    sent_to_worker_at TIMESTAMPTZ,
+    worker_received_at TIMESTAMPTZ,
+    completed_at TIMESTAMPTZ,
+    failed_at TIMESTAMPTZ,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_jr_pi ON job_records (process_instance_id);
+CREATE INDEX idx_jr_worker ON job_records (worker_id);
+CREATE INDEX idx_jr_state_created ON job_records (state, created_at DESC);
+CREATE INDEX idx_jr_topic ON job_records (topic_name);
+
+CREATE TABLE change_events (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    event_type VARCHAR(32) NOT NULL,
+    target_id VARCHAR(255) NOT NULL,
+    target_type VARCHAR(64) NOT NULL,
+    changed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    actor_id UUID,
+    diff_summary_json JSONB NOT NULL DEFAULT '{}'::jsonb
+);
+
+CREATE INDEX idx_ce_type_changed ON change_events (event_type, changed_at DESC);
+CREATE INDEX idx_ce_target ON change_events (target_type, target_id);
+
+CREATE TABLE worker_log_bundles (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    job_key BIGINT NOT NULL,
+    worker_id VARCHAR(255),
+    captured_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    log_lines_text TEXT,
+    stack_trace_text TEXT,
+    source VARCHAR(16) NOT NULL DEFAULT 'PUSH',
+    redaction_applied BOOLEAN NOT NULL DEFAULT false
+);
+
+CREATE INDEX idx_wlb_job ON worker_log_bundles (job_key);
+CREATE INDEX idx_wlb_worker ON worker_log_bundles (worker_id);
+
+CREATE TABLE stat_buckets (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    process_definition_id UUID NOT NULL,
+    element_id VARCHAR(255) NOT NULL,
+    job_type VARCHAR(255) NOT NULL,
+    bucket_start TIMESTAMPTZ NOT NULL,
+    bucket_duration_minutes INTEGER NOT NULL,
+    total_jobs BIGINT NOT NULL DEFAULT 0,
+    failed_jobs BIGINT NOT NULL DEFAULT 0,
+    p50_ms INTEGER,
+    p95_ms INTEGER,
+    p99_ms INTEGER,
+    avg_ms INTEGER,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_stat_bucket UNIQUE (
+        process_definition_id, element_id, job_type, bucket_start, bucket_duration_minutes)
+);
+
+CREATE INDEX idx_sb_lookup ON stat_buckets
+    (process_definition_id, element_id, job_type, bucket_start DESC);
+
+CREATE TABLE llm_call_logs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    purpose VARCHAR(64) NOT NULL,
+    provider VARCHAR(64),
+    model VARCHAR(128),
+    prompt_tokens INTEGER,
+    completion_tokens INTEGER,
+    latency_ms INTEGER,
+    outcome VARCHAR(32) NOT NULL,
+    failure_id UUID,
+    redacted_prompt_hash VARCHAR(64),
+    occurred_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_lcl_occurred ON llm_call_logs (occurred_at DESC);
+CREATE INDEX idx_lcl_failure ON llm_call_logs (failure_id);
+CREATE INDEX idx_lcl_outcome ON llm_call_logs (outcome);
+</file>
+
+<file path="migration/V6__jobs_incidents.sql">
+-- jobs: shadow record for Zeebe Jobs (UC-24, UC-32). topic_id and
+-- locked_by_service_id reference tables created later (V7, V8); omitted as
+-- foreign keys for the same forward-reference reason documented in V2.
+CREATE TABLE jobs (
+    id                        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    zeebe_job_key             BIGINT        NOT NULL,
+    process_instance_id       UUID          REFERENCES process_instances(id),
+    element_instance_key      BIGINT,
+    topic_id                  UUID,
+    activity_id               VARCHAR(255)  NOT NULL,
+    activity_name             VARCHAR(255),
+    status                    VARCHAR(50)   NOT NULL,
+    locked_by_service_id      UUID,
+    lock_expiry_time          TIMESTAMPTZ,
+    worker_instance_id        VARCHAR(255),
+    retry_count                INTEGER       NOT NULL DEFAULT 0,
+    retry_remaining           INTEGER,
+    error_message              TEXT,
+    error_details              TEXT,
+    error_code                VARCHAR(100),
+    completed_at               TIMESTAMPTZ,
+    processing_duration_ms     INTEGER,
+    created_at                 TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    updated_at                 TIMESTAMPTZ   NOT NULL DEFAULT now(),
+
+    CONSTRAINT uq_jobs_zeebe_job_key UNIQUE (zeebe_job_key)
+);
+
+CREATE INDEX idx_jobs_topic_status ON jobs (topic_id, status);
+CREATE INDEX idx_jobs_process_instance ON jobs (process_instance_id);
+CREATE INDEX idx_jobs_locked_by_service_status ON jobs (locked_by_service_id, status);
+
+-- incidents: shadow record for Zeebe Incidents (UC-25..UC-29). topic_id
+-- references topics, created later in V7; omitted as a foreign key for the
+-- same forward-reference reason documented in V2.
+CREATE TABLE incidents (
+    id                       UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    zeebe_incident_key       BIGINT        NOT NULL,
+    process_instance_id      UUID          REFERENCES process_instances(id),
+    job_id                   UUID          REFERENCES jobs(id),
+    topic_id                 UUID,
+    element_instance_key     BIGINT,
+    incident_type            VARCHAR(100)  NOT NULL,
+    incident_message         TEXT,
+    status                   VARCHAR(50)   NOT NULL,
+    retry_attempts           INTEGER       NOT NULL DEFAULT 0,
+    last_retry_at            TIMESTAMPTZ,
+    resolved_at              TIMESTAMPTZ,
+    resolved_by              UUID,
+    resolution_note          TEXT,
+    created_at               TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    updated_at                TIMESTAMPTZ   NOT NULL DEFAULT now(),
+
+    CONSTRAINT uq_incidents_zeebe_incident_key UNIQUE (zeebe_incident_key)
+);
+
+CREATE INDEX idx_incidents_instance_status ON incidents (process_instance_id, status);
+CREATE INDEX idx_incidents_topic_status ON incidents (topic_id, status);
+CREATE INDEX idx_incidents_status_created ON incidents (status, created_at);
+
+-- incident_comments: free-form operator notes attached to an incident.
+CREATE TABLE incident_comments (
+    id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    incident_id    UUID          NOT NULL REFERENCES incidents(id),
+    comment        TEXT          NOT NULL,
+    commented_by   UUID          NOT NULL,
+    created_at     TIMESTAMPTZ   NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_incident_comments_incident ON incident_comments (incident_id);
+</file>
+
+<file path="migration/V60__selfhealing_failure_error_fields.sql">
+ALTER TABLE failures
+    ADD COLUMN IF NOT EXISTS error_code VARCHAR(255),
+    ADD COLUMN IF NOT EXISTS normalized_message TEXT;
+
+CREATE INDEX IF NOT EXISTS idx_failures_error_code ON failures (error_code);
+
+ALTER TABLE llm_call_logs
+    ADD COLUMN IF NOT EXISTS environment_id UUID;
+
+CREATE INDEX IF NOT EXISTS idx_lcl_env_occurred
+    ON llm_call_logs (environment_id, occurred_at DESC);
+</file>
+
+<file path="migration/V61__selfhealing_llm_provider_configs.sql">
+-- User có thể tạo nhiều LLM provider (OpenAI, Ollama, Azure, custom)
+-- và chỉ được ACTIVE 1 tại 1 thời điểm mỗi environment.
+-- API key được mã hoá AES-256-GCM trước khi lưu.
+
+CREATE TABLE llm_provider_configs (
+    id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    environment_id      UUID          NOT NULL REFERENCES environments(id),
+    name                VARCHAR(100)  NOT NULL,       -- tên gợi nhớ, vd "GPT-4o Prod"
+    provider            VARCHAR(50)   NOT NULL,       -- openai|ollama|azure-openai|custom
+    base_url            VARCHAR(2048),                -- NULL → dùng default theo provider
+    model               VARCHAR(128)  NOT NULL,       -- vd "gpt-4o-mini"
+    api_key_encrypted   TEXT,                          -- AES-256-GCM, base64(iv||ct)
+    api_key_prefix      VARCHAR(32),                  -- vd "sk-proj...z456" để hiển thị
+    timeout_ms          INTEGER       NOT NULL DEFAULT 30000,
+    temperature         NUMERIC(3,2)  NOT NULL DEFAULT 0.20,
+    max_tokens          INTEGER,
+    cache_enabled       BOOLEAN       NOT NULL DEFAULT TRUE,
+    enabled             BOOLEAN       NOT NULL DEFAULT TRUE,
+    is_active           BOOLEAN       NOT NULL DEFAULT FALSE,
+    created_by          UUID          REFERENCES users(id),
+    created_at          TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    updated_at          TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    deleted_at          TIMESTAMPTZ,
+
+    CONSTRAINT chk_lpc_provider CHECK (
+        provider IN ('openai','ollama','azure-openai','custom','openai-compatible')
+    )
+);
+
+-- Chỉ 1 row active / environment (khi chưa xoá)
+CREATE UNIQUE INDEX uq_lpc_active_per_env
+    ON llm_provider_configs (environment_id)
+    WHERE is_active = TRUE AND deleted_at IS NULL;
+
+-- Tên gợi nhớ không trùng trong 1 env
+CREATE UNIQUE INDEX uq_lpc_name_per_env
+    ON llm_provider_configs (environment_id, LOWER(name))
+    WHERE deleted_at IS NULL;
+
+CREATE INDEX idx_lpc_env_enabled
+    ON llm_provider_configs (environment_id, enabled)
+    WHERE deleted_at IS NULL;
+
+CREATE INDEX idx_lpc_env_created
+    ON llm_provider_configs (environment_id, created_at DESC)
+    WHERE deleted_at IS NULL;
+
+COMMENT ON TABLE llm_provider_configs IS
+    'Cấu hình LLM provider — nhiều row/env, chọn 1 active. API key mã hoá at-rest.';
+
+-- Gộp Policy, Redaction, Feature flags và LLM budget vào 1 bảng
+-- để đọc 1 lần khi runtime. Được PolicyGate / Redactor / BudgetGuard
+-- / FailureTriageWorker sử dụng thay @Value.
+
+CREATE TABLE selfhealing_environment_configs (
+    id                            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    environment_id                UUID          NOT NULL UNIQUE REFERENCES environments(id),
+
+    -- ── Auto-approval policy ──
+    auto_approve_min_confidence   NUMERIC(4,3)  NOT NULL DEFAULT 0.800,
+    auto_approve_max_blast_radius INTEGER       NOT NULL DEFAULT 5,
+    max_attempts_per_failure      INTEGER       NOT NULL DEFAULT 3,
+    verification_window_seconds   INTEGER       NOT NULL DEFAULT 120,
+    allowed_actions               JSONB         NOT NULL DEFAULT '[]'::jsonb,
+
+    -- ── Redaction ──
+    redaction_enabled             BOOLEAN       NOT NULL DEFAULT TRUE,
+    redaction_rules               JSONB         NOT NULL DEFAULT '[]'::jsonb,
+
+    -- ── Feature flags ──
+    selfhealing_enabled           BOOLEAN       NOT NULL DEFAULT TRUE,
+    ai_enabled                    BOOLEAN       NOT NULL DEFAULT TRUE,
+
+    -- ── LLM budget ──
+    max_calls_per_minute          INTEGER       NOT NULL DEFAULT 20,
+    max_calls_per_day             INTEGER       NOT NULL DEFAULT 1000,
+
+    created_at                    TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    updated_at                    TIMESTAMPTZ   NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_sec_env ON selfhealing_environment_configs (environment_id);
+
+COMMENT ON TABLE selfhealing_environment_configs IS
+    'Cấu hình runtime (policy, redaction, flag, budget) — 1 row/environment.';
+</file>
+
+<file path="migration/V62__llm_provider_protocol_support.sql">
+-- V62: Mở rộng danh sách provider được phép cho LLM config
+-- để hỗ trợ thêm Gemini (Google) và Anthropic (Claude).
+--
+-- Đây là thay đổi CHỈ mở rộng — không xoá dữ liệu, không đổi schema.
+
+ALTER TABLE llm_provider_configs
+    DROP CONSTRAINT IF EXISTS chk_lpc_provider;
+
+ALTER TABLE llm_provider_configs
+    ADD CONSTRAINT chk_lpc_provider CHECK (
+        provider IN (
+            'openai',
+            'openai-compatible',
+            'deepseek',
+            'gemini',
+            'google',
+            'anthropic',
+            'claude',
+            'ollama',
+            'azure-openai',
+            'custom'
+        )
+    );
+
+COMMENT ON CONSTRAINT chk_lpc_provider ON llm_provider_configs IS
+    'Whitelist provider ids — đồng bộ với LlmProtocolResolver ở BE và llm-provider-profiles.ts ở FE';
+</file>
+
+<file path="migration/V63__create_failure_context_snapshots.sql">
+CREATE TABLE failure_context_snapshots (
+    id              UUID PRIMARY KEY,
+    failure_id      UUID NOT NULL,
+    environment_id  UUID NOT NULL,
+    prompt_hash     VARCHAR(64),
+    context_json    JSONB NOT NULL,
+    captured_at     TIMESTAMPTZ NOT NULL,
+    llm_called_at   TIMESTAMPTZ,
+    llm_call_log_id UUID,
+    CONSTRAINT fk_fcs_failure FOREIGN KEY (failure_id) REFERENCES failures(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_fcs_failure_id ON failure_context_snapshots(failure_id);
+</file>
+
+<file path="migration/V64__selfhealing_agent.sql">
+-- 1. Agent tables
+CREATE TABLE agent_sessions (
+    id UUID PRIMARY KEY,
+    environment_id UUID NOT NULL,
+    failure_id UUID NOT NULL REFERENCES failures(id),
+    status VARCHAR(32) NOT NULL,
+    mode VARCHAR(16) NOT NULL,
+    trigger_source VARCHAR(16) NOT NULL,
+    provider_snapshot_id UUID,
+    provider_snapshot VARCHAR(64),
+    model_snapshot VARCHAR(128),
+    autonomy_level VARCHAR(8) NOT NULL,
+    briefing_json JSONB NOT NULL DEFAULT '{}',
+    notes_json JSONB NOT NULL DEFAULT '[]',
+    success_criteria_json JSONB,
+    step_count INT NOT NULL DEFAULT 0,
+    tokens_prompt BIGINT NOT NULL DEFAULT 0,
+    tokens_completion BIGINT NOT NULL DEFAULT 0,
+    write_count INT NOT NULL DEFAULT 0,
+    resume_at TIMESTAMPTZ,
+    waiting_on UUID,
+    waiting_reason TEXT,
+    lease_owner VARCHAR(128),
+    lease_until TIMESTAMPTZ,
+    transient_failures INT NOT NULL DEFAULT 0,
+    finish_rejections INT NOT NULL DEFAULT 0,
+    strikes INT NOT NULL DEFAULT 0,
+    outcome VARCHAR(32),
+    report_json JSONB,
+    started_at TIMESTAMPTZ,
+    ended_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL,
+    version BIGINT NOT NULL DEFAULT 0
+);
+
+-- Unique 1 phiên active / failure
+CREATE UNIQUE INDEX ux_agent_active_session_per_failure
+    ON agent_sessions(failure_id)
+    WHERE status IN ('QUEUED', 'RUNNING', 'WAITING_APPROVAL', 'WAITING_OBSERVATION', 'WAITING_HUMAN');
+
+CREATE INDEX ix_agent_sessions_claim
+    ON agent_sessions(status, resume_at) WHERE status = 'QUEUED';
+CREATE INDEX ix_agent_sessions_env ON agent_sessions(environment_id);
+CREATE INDEX ix_agent_sessions_failure ON agent_sessions(failure_id);
+
+CREATE TABLE agent_steps (
+    id UUID PRIMARY KEY,
+    session_id UUID NOT NULL REFERENCES agent_sessions(id) ON DELETE CASCADE,
+    seq INT NOT NULL,
+    type VARCHAR(32) NOT NULL,
+    role VARCHAR(16),
+    content TEXT,
+    tool_name VARCHAR(64),
+    tool_args_json JSONB,
+    tool_result_json JSONB,
+    evidence_ref VARCHAR(16),
+    policy_decision VARCHAR(32),
+    risk_tier VARCHAR(16),
+    tokens_in INT,
+    tokens_out INT,
+    latency_ms INT,
+    status VARCHAR(16) NOT NULL DEFAULT 'OK',
+    created_at TIMESTAMPTZ NOT NULL,
+    CONSTRAINT ux_step_session_seq UNIQUE (session_id, seq)
+);
+
+CREATE INDEX ix_agent_steps_session ON agent_steps(session_id, seq);
+
+-- 2. Bổ sung cột
+-- failures.status is VARCHAR(32) (V59), not an enum type, so adding the
+-- INVESTIGATING state needs no schema change on the status column.
+
+ALTER TABLE failures ADD COLUMN IF NOT EXISTS current_session_id UUID;
+
+ALTER TABLE remediation_runs ADD COLUMN IF NOT EXISTS session_id UUID;
+ALTER TABLE remediation_runs ADD COLUMN IF NOT EXISTS step_id UUID;
+ALTER TABLE remediation_runs ADD COLUMN IF NOT EXISTS scope_json JSONB;
+-- uq_rr_idempotency already exists (V59) with the same definition; do not create a duplicate.
+
+ALTER TABLE llm_call_logs ADD COLUMN IF NOT EXISTS session_id UUID;
+ALTER TABLE llm_call_logs ADD COLUMN IF NOT EXISTS step_id UUID;
+
+ALTER TABLE error_catalog_entries ADD COLUMN IF NOT EXISTS playbook_json JSONB;
+
+ALTER TABLE change_events ADD COLUMN IF NOT EXISTS environment_id UUID;
+UPDATE change_events ce
+SET environment_id = pi.environment_id
+FROM process_instance_projection pi
+WHERE ce.environment_id IS NULL
+  AND ce.target_type = 'PROCESS_INSTANCE'
+  AND pi.id::text = ce.target_id;
+CREATE INDEX IF NOT EXISTS ix_change_events_env ON change_events(environment_id, changed_at);
+
+ALTER TABLE selfhealing_environment_configs
+    ADD COLUMN IF NOT EXISTS autonomy_level INT NOT NULL DEFAULT 1;
+ALTER TABLE selfhealing_environment_configs
+    ADD COLUMN IF NOT EXISTS registered_webhooks JSONB NOT NULL DEFAULT '[]';
+
+-- 3. Data migration cho pipeline cũ
+-- 3.1 TRIAGED cũ → DETECTED (để router pick up). CTE giữ đúng các row
+-- vừa đổi để ghi transition, không phụ thuộc vào updated_at = NOW().
+WITH moved AS (
+    UPDATE failures SET status = 'DETECTED', updated_at = NOW()
+    WHERE status = 'TRIAGED'
+    RETURNING id
+)
+INSERT INTO failure_transitions (id, failure_id, from_status, to_status, reason, actor_type, occurred_at)
+SELECT gen_random_uuid(), id, 'TRIAGED', 'DETECTED', 'migration-to-agent', 'SYSTEM', NOW()
+FROM moved;
+
+-- 3.2 Đang active khi upgrade → ESCALATED (không ai xử lý)
+UPDATE failures SET status = 'ESCALATED', updated_at = NOW()
+WHERE status IN ('AWAITING_APPROVAL', 'REMEDIATING', 'VERIFYING');
+
+-- 3.3 Backfill playbook từ auto_policy (nếu có)
+UPDATE error_catalog_entries
+SET playbook_json = auto_policy
+WHERE playbook_json IS NULL
+  AND auto_policy IS NOT NULL
+  AND auto_policy::text <> '{}';
+</file>
+
+<file path="migration/V65__rename_triaged_to_investigating.sql">
+UPDATE failures
+SET status = 'INVESTIGATING'
+WHERE status = 'TRIAGED';
+
+UPDATE failure_transitions
+SET to_status = 'INVESTIGATING'
+WHERE to_status = 'TRIAGED';
+
+UPDATE failure_transitions
+SET from_status = 'INVESTIGATING'
+WHERE from_status = 'TRIAGED';
+</file>
+
+<file path="migration/V66__public_saas_organization_layer.sql">
+-- 1.1 organizations: top-level tenant
+CREATE TABLE organizations (
+    id              UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
+    name            VARCHAR(255) NOT NULL,
+    slug            VARCHAR(64)  NOT NULL,
+    owner_user_id   UUID         NOT NULL REFERENCES users(id),
+    plan            VARCHAR(32)  NOT NULL DEFAULT 'free',
+    status          VARCHAR(32)  NOT NULL DEFAULT 'active',
+    settings        JSONB        NOT NULL DEFAULT '{}'::jsonb,
+    deleted_at      TIMESTAMPTZ,
+    created_at      TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    updated_at      TIMESTAMPTZ  NOT NULL DEFAULT now(),
+
+    CONSTRAINT chk_organizations_plan
+        CHECK (plan IN ('free', 'pro', 'enterprise')),
+    CONSTRAINT chk_organizations_status
+        CHECK (status IN ('active', 'suspended', 'deleted'))
+);
+
+-- Slug unique trong phạm vi active (cho phép tái sử dụng slug
+-- của org đã soft-delete trong tương lai).
+CREATE UNIQUE INDEX uq_organizations_slug_lower
+    ON organizations (LOWER(slug))
+    WHERE deleted_at IS NULL;
+
+CREATE INDEX idx_organizations_owner
+    ON organizations (owner_user_id)
+    WHERE deleted_at IS NULL;
+
+CREATE INDEX idx_organizations_status
+    ON organizations (status)
+    WHERE deleted_at IS NULL;
+
+COMMENT ON TABLE organizations IS
+    'Top-level tenant. Personal workspace = 1 member; team workspace = N members.';
+COMMENT ON COLUMN organizations.owner_user_id IS
+    'Bootstrap owner. Đảm bảo có ít nhất 1 owner active qua MemberRolePolicy ở app.';
+
+-- 1.2 organization_members: source of truth cho role owner/member
+CREATE TABLE organization_members (
+    id               UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id  UUID         NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    user_id          UUID         NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role             VARCHAR(16)  NOT NULL,
+    status           VARCHAR(16)  NOT NULL DEFAULT 'active',
+    invited_by       UUID         REFERENCES users(id),
+    invited_at       TIMESTAMPTZ,
+    joined_at        TIMESTAMPTZ,
+    created_at       TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    updated_at       TIMESTAMPTZ  NOT NULL DEFAULT now(),
+
+    CONSTRAINT uq_organization_members
+        UNIQUE (organization_id, user_id),
+    CONSTRAINT chk_organization_members_role
+        CHECK (role IN ('owner', 'member')),
+    CONSTRAINT chk_organization_members_status
+        CHECK (status IN ('active', 'invited', 'removed'))
+);
+
+CREATE INDEX idx_organization_members_org_active
+    ON organization_members (organization_id)
+    WHERE status = 'active';
+
+CREATE INDEX idx_organization_members_user_active
+    ON organization_members (user_id)
+    WHERE status = 'active';
+
+COMMENT ON TABLE organization_members IS
+    'Nguồn sự thật của role owner/member. Tách hoàn toàn khỏi user_roles.';
+
+-- 1.3 organization_invitations: pending invite tokens
+CREATE TABLE organization_invitations (
+    id               UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id  UUID         NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    email            VARCHAR(255) NOT NULL,
+    role             VARCHAR(16)  NOT NULL,
+    token_hash       VARCHAR(64)  NOT NULL,
+    invited_by       UUID         NOT NULL REFERENCES users(id),
+    expires_at       TIMESTAMPTZ  NOT NULL,
+    accepted_at      TIMESTAMPTZ,
+    revoked_at       TIMESTAMPTZ,
+    created_at       TIMESTAMPTZ  NOT NULL DEFAULT now(),
+
+    CONSTRAINT uq_organization_invitations_token
+        UNIQUE (token_hash),
+    CONSTRAINT chk_organization_invitations_role
+        CHECK (role IN ('owner', 'member'))
+);
+
+-- Chỉ 1 invitation PENDING / (org, email)
+CREATE UNIQUE INDEX uq_organization_invitations_pending
+    ON organization_invitations (organization_id, LOWER(email))
+    WHERE accepted_at IS NULL AND revoked_at IS NULL;
+
+CREATE INDEX idx_organization_invitations_org
+    ON organization_invitations (organization_id, created_at DESC);
+
+CREATE INDEX idx_organization_invitations_email
+    ON organization_invitations (LOWER(email))
+    WHERE accepted_at IS NULL AND revoked_at IS NULL;
+
+CREATE INDEX idx_organization_invitations_expiry
+    ON organization_invitations (expires_at)
+    WHERE accepted_at IS NULL AND revoked_at IS NULL;
+
+COMMENT ON TABLE organization_invitations IS
+    'Single-use tokens. token_hash = SHA-256(raw), không bao giờ lưu raw.';
+
+-- 1.4 email_verification_tokens: public signup verification
+CREATE TABLE email_verification_tokens (
+    id          UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id     UUID         NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash  VARCHAR(64)  NOT NULL,
+    expires_at  TIMESTAMPTZ  NOT NULL,
+    used_at     TIMESTAMPTZ,
+    created_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
+
+    CONSTRAINT uq_email_verification_tokens_token
+        UNIQUE (token_hash)
+);
+
+CREATE INDEX idx_email_verification_tokens_user
+    ON email_verification_tokens (user_id)
+    WHERE used_at IS NULL;
+
+CREATE INDEX idx_email_verification_tokens_expiry
+    ON email_verification_tokens (expires_at)
+    WHERE used_at IS NULL;
+
+COMMENT ON TABLE email_verification_tokens IS
+    'Xác minh email khi signup. TTL 24h. Nhiều row/user cho phép resend.';
+
+-- ============================================================
+-- 2. ALTER EXISTING TABLES
+-- ============================================================
+
+-- 2.1 environments
+ALTER TABLE environments
+    ADD COLUMN IF NOT EXISTS organization_id UUID REFERENCES organizations(id),
+    ADD COLUMN IF NOT EXISTS is_default BOOLEAN NOT NULL DEFAULT false;
+
+-- Mỗi org tối đa 1 default env
+CREATE UNIQUE INDEX uq_environments_default_per_org
+    ON environments (organization_id)
+    WHERE is_default = true AND organization_id IS NOT NULL;
+
+CREATE INDEX idx_environments_org
+    ON environments (organization_id);
+
+COMMENT ON COLUMN environments.organization_id IS
+    'Nullable trong upgrade window; V67 sẽ set NOT NULL sau khi app code update.';
+COMMENT ON COLUMN environments.is_default IS
+    'Env mặc định của org. Personal workspace auto-provision 1 env.';
+
+-- 2.2 users
+ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS email_verified_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS default_organization_id UUID REFERENCES organizations(id);
+
+CREATE INDEX idx_users_default_org
+    ON users (default_organization_id)
+    WHERE default_organization_id IS NOT NULL;
+
+COMMENT ON COLUMN users.email_verified_at IS
+    'NULL = chưa xác minh. Public signup bắt buộc verify trước khi login.';
+COMMENT ON COLUMN users.default_organization_id IS
+    'Org mặc định khi login. Cho phép multi-org sau này.';
+
+-- 2.3 teams
+ALTER TABLE teams
+    ADD COLUMN IF NOT EXISTS organization_id UUID REFERENCES organizations(id);
+
+CREATE INDEX idx_teams_org
+    ON teams (organization_id)
+    WHERE deleted_at IS NULL;
+
+COMMENT ON COLUMN teams.organization_id IS
+    'Nullable trong upgrade window; V67 sẽ set NOT NULL.';
+
+-- 2.4 audit_logs
+ALTER TABLE audit_logs
+    ADD COLUMN IF NOT EXISTS organization_id UUID REFERENCES organizations(id);
+
+CREATE INDEX idx_audit_logs_org_created
+    ON audit_logs (organization_id, created_at DESC)
+    WHERE organization_id IS NOT NULL;
+
+COMMENT ON COLUMN audit_logs.organization_id IS
+    'Denormalize từ environment cho billing/compliance per-org.';
+
+-- 2.5 refresh_token_sessions
+ALTER TABLE refresh_token_sessions
+    ADD COLUMN IF NOT EXISTS organization_id UUID REFERENCES organizations(id);
+
+CREATE INDEX idx_refresh_token_sessions_org
+    ON refresh_token_sessions (organization_id)
+    WHERE revoked_at IS NULL;
+
+COMMENT ON COLUMN refresh_token_sessions.organization_id IS
+    'Session thuộc 1 org. Switch org = session mới.';
+
+-- 2.6 user_roles — KHÔNG đổi schema, chỉ thêm comment để rõ ngữ nghĩa mới
+COMMENT ON COLUMN user_roles.role_name IS
+    'Global roles: platform_admin, process_owner, operator, viewer. '
+    'Org-scoped roles (owner/member) sống ở organization_members.role.';
+
+-- ============================================================
+-- 3. DATA BACKFILL — "internal" org cho installations hiện có
+-- ============================================================
+-- Fresh DB (0 user): toàn bộ block này là no-op.
+-- Upgrade (có user): mọi dữ liệu được gán về 1 org "internal".
+
+DO $$
+DECLARE
+    v_user_count INT;
+    v_owner_id   UUID;
+    v_org_id     UUID := '00000000-0000-0000-0000-000000000001';
+BEGIN
+    SELECT COUNT(*) INTO v_user_count FROM users;
+
+    IF v_user_count = 0 THEN
+        RAISE NOTICE 'V66: fresh database — skipping internal org backfill';
+    ELSE
+        -- Ưu tiên platform_admin, nếu không có thì user cũ nhất
+        SELECT u.id INTO v_owner_id
+        FROM users u
+        WHERE EXISTS (
+            SELECT 1 FROM user_roles r
+            WHERE r.user_id = u.id AND r.role_name = 'platform_admin'
+        )
+        ORDER BY u.created_at ASC
+        LIMIT 1;
+
+        IF v_owner_id IS NULL THEN
+            SELECT id INTO v_owner_id FROM users ORDER BY created_at ASC LIMIT 1;
+        END IF;
+
+        -- 3.1 Tạo internal org (idempotent theo PK)
+        INSERT INTO organizations (id, name, slug, owner_user_id, plan, status)
+        VALUES (v_org_id, 'Internal', 'internal', v_owner_id, 'enterprise', 'active')
+        ON CONFLICT (id) DO NOTHING;
+
+        -- 3.2 Gán mọi env chưa có org
+        UPDATE environments
+        SET organization_id = v_org_id
+        WHERE organization_id IS NULL;
+
+        -- 3.3 Đảm bảo có ít nhất 1 default env
+        IF NOT EXISTS (SELECT 1 FROM environments WHERE is_default = true) THEN
+            WITH oldest AS (
+                SELECT id FROM environments ORDER BY created_at ASC LIMIT 1
+            )
+            UPDATE environments e
+            SET is_default = true
+            FROM oldest
+            WHERE e.id = oldest.id;
+        END IF;
+
+        -- 3.4 Gán mọi team chưa có org
+        UPDATE teams
+        SET organization_id = v_org_id
+        WHERE organization_id IS NULL;
+
+        -- 3.5 Denormalize org vào audit_logs qua env
+        UPDATE audit_logs a
+        SET organization_id = v_org_id
+        WHERE a.organization_id IS NULL
+          AND (
+              a.environment_id IS NULL
+              OR a.environment_id IN (
+                  SELECT id FROM environments WHERE organization_id = v_org_id
+              )
+          );
+
+        -- 3.6 Pin các session cũ vào internal org
+        UPDATE refresh_token_sessions
+        SET organization_id = v_org_id
+        WHERE organization_id IS NULL;
+
+        -- 3.7 Mọi user cũ trở thành member của internal
+        --     (platform_admin → owner, còn lại → member)
+        INSERT INTO organization_members
+            (id, organization_id, user_id, role, status, joined_at)
+        SELECT
+            gen_random_uuid(),
+            v_org_id,
+            u.id,
+            CASE
+                WHEN EXISTS (
+                    SELECT 1 FROM user_roles r
+                    WHERE r.user_id = u.id AND r.role_name = 'platform_admin'
+                ) THEN 'owner'
+                ELSE 'member'
+            END,
+            'active',
+            u.created_at
+        FROM users u
+        ON CONFLICT (organization_id, user_id) DO NOTHING;
+
+        -- 3.8 Set default org cho mọi user cũ
+        UPDATE users
+        SET default_organization_id = v_org_id
+        WHERE default_organization_id IS NULL;
+
+        RAISE NOTICE
+            'V66: internal org backfill complete (owner=%, users=%)',
+            v_owner_id, v_user_count;
+    END IF;
+END $$;
+
+-- ============================================================
+-- 4. DEFERRED — KHÔNG chạy trong V66
+-- ============================================================
+-- Các cột sau cố tình để NULLABLE, sẽ set NOT NULL trong V67
+-- sau khi app code được cập nhật để luôn truyền organization_id:
+--
+--   environments.organization_id
+--   teams.organization_id
+--   audit_logs.organization_id         (optional — có thể giữ NULL cho system events)
+--   refresh_token_sessions.organization_id
+--
+-- organizations.owner_user_id đã NOT NULL vì:
+--   - Bảng mới, không có row cũ khi upgrade
+--   - Fresh DB: bảng rỗng → constraint luôn thỏa
+--   - Chỉ OrganizationProvisioningService ghi org (sẽ tạo trong phase 2)
+-- ============================================================
+</file>
+
+<file path="migration/V67__selfhealing_agent_token_optimization.sql">
+ALTER TABLE agent_steps
+    ADD COLUMN IF NOT EXISTS tool_calls_json       jsonb,
+    ADD COLUMN IF NOT EXISTS tool_call_id          varchar(64),
+    ADD COLUMN IF NOT EXISTS tool_result_full_json jsonb,
+    ADD COLUMN IF NOT EXISTS tokens_cached         integer;
+
+ALTER TABLE agent_sessions
+    ADD COLUMN IF NOT EXISTS tokens_cached         bigint  NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS compacted_until_seq   integer NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS frozen_tools_json     jsonb;
+</file>
+
+<file path="migration/V68__expand_llm_provider_list.sql">
+-- V68: Mở rộng whitelist provider để hỗ trợ toàn bộ provider OpenAI-compatible.
+-- Thêm: groq, mistral, xai, together, fireworks, lmstudio, vllm.
+--
+-- Đồng bộ với LlmProtocolResolver (BE) và LLM_PROVIDER_PROFILES (FE).
+
+ALTER TABLE llm_provider_configs DROP CONSTRAINT IF EXISTS chk_lpc_provider;
+
+ALTER TABLE llm_provider_configs ADD CONSTRAINT chk_lpc_provider CHECK (
+    provider IN (
+        -- Tier 1: native OpenAI-compat
+        'openai',
+        'openai-compatible',
+        'deepseek',
+        'groq',
+        'mistral',
+        'xai',
+        'together',
+        'fireworks',
+        -- Tier 2: OpenAI-compat endpoint
+        'gemini',
+        'google',
+        'anthropic',
+        'claude',
+        -- Tier 3: local inference
+        'ollama',
+        'lmstudio',
+        'vllm',
+        -- Tier 4: special
+        'azure-openai',
+        'custom'
+    )
+);
+
+COMMENT ON CONSTRAINT chk_lpc_provider ON llm_provider_configs IS
+    'Whitelist provider ids — đồng bộ với LlmProtocolResolver (BE) và llm-provider-profiles.ts (FE)';
+
+-- ─── OpenAI ───
+UPDATE llm_provider_configs
+SET base_url = 'https://api.openai.com'
+WHERE provider IN ('openai', 'openai-compatible')
+  AND base_url IN ('https://api.openai.com/v1', 'https://api.openai.com/v1/');
+
+-- ─── DeepSeek ───
+UPDATE llm_provider_configs
+SET base_url = 'https://api.deepseek.com'
+WHERE provider = 'deepseek'
+  AND base_url IN ('https://api.deepseek.com/v1', 'https://api.deepseek.com/v1/');
+
+-- ─── Gemini / Google ───
+UPDATE llm_provider_configs
+SET base_url = 'https://generativelanguage.googleapis.com'
+WHERE provider IN ('gemini', 'google')
+  AND (base_url LIKE 'https://generativelanguage.googleapis.com/v1beta%'
+       OR base_url LIKE 'https://generativelanguage.googleapis.com/v1beta%');
+
+-- ─── Anthropic / Claude ───
+UPDATE llm_provider_configs
+SET base_url = 'https://api.anthropic.com'
+WHERE provider IN ('anthropic', 'claude')
+  AND base_url IN ('https://api.anthropic.com/v1', 'https://api.anthropic.com/v1/');
+
+-- ─── Ollama ───
+UPDATE llm_provider_configs
+SET base_url = 'http://localhost:11434'
+WHERE provider = 'ollama'
+  AND base_url IN ('http://localhost:11434/v1', 'http://localhost:11434/v1/');
+
+-- ─── Groq (nếu user đã lưu với provider custom nhưng base URL là Groq) ───
+UPDATE llm_provider_configs
+SET base_url = 'https://api.groq.com/openai'
+WHERE provider IN ('custom', 'openai-compatible')
+  AND base_url IN ('https://api.groq.com/openai/v1', 'https://api.groq.com/openai/v1/');
+
+-- ─── Warning nếu có provider lạ còn suffix /v1 ───
+DO $$
+DECLARE
+    bad_count INT;
+BEGIN
+    SELECT COUNT(*) INTO bad_count
+    FROM llm_provider_configs
+    WHERE deleted_at IS NULL
+      AND (
+          base_url LIKE '%/v1' OR base_url LIKE '%/v1/'
+          OR base_url LIKE '%/v1beta' OR base_url LIKE '%/v1beta/'
+      );
+
+    IF bad_count > 0 THEN
+        RAISE NOTICE
+            'V69: còn % provider có base_url kết thúc bằng /v1 hoặc /v1beta '
+            '(không nằm trong whitelist migration). Kiểm tra thủ công '
+            'hoặc dùng UI để normalize.', bad_count;
+    END IF;
+END $$;
+</file>
+
+<file path="migration/V69__selfhealing_agent_plans.sql">
+-- Agent plans: explicit multi-step plan per agent session, created by the
+-- make_plan control tool. At most 1 ACTIVE plan per session — a replan
+-- requires abandoning the previous one, which bumps the version counter.
+-- Steps are stored as JSONB because admin UI reads a plan as a single
+-- snapshot; no cross-plan step queries are needed.
+
+CREATE TABLE agent_plans (
+    id            UUID         PRIMARY KEY,
+    session_id    UUID         NOT NULL
+                               REFERENCES agent_sessions(id) ON DELETE CASCADE,
+    version       INT          NOT NULL,
+    status        VARCHAR(16)  NOT NULL,
+    rationale     TEXT,
+    steps         JSONB        NOT NULL DEFAULT '[]'::jsonb,
+    created_at    TIMESTAMPTZ  NOT NULL,
+    updated_at    TIMESTAMPTZ  NOT NULL,
+    completed_at  TIMESTAMPTZ,
+
+    CONSTRAINT chk_agent_plans_status
+        CHECK (status IN ('ACTIVE', 'COMPLETED', 'ABANDONED')),
+    CONSTRAINT chk_agent_plans_version
+        CHECK (version >= 1)
+);
+
+-- Enforce 1 ACTIVE plan per session. A second make_plan while one is ACTIVE
+-- must fail — the app surfaces this as ACTIVE_PLAN_EXISTS and forces the
+-- agent to abandon first.
+CREATE UNIQUE INDEX ux_agent_active_plan_per_sessio
+    ON agent_plans (session_id)
+    WHERE status = 'ACTIVE';
+
+-- Fetch latest plan for admin UI (any status, highest version per session).
+CREATE INDEX ix_agent_plans_session
+    ON agent_plans (session_id, version DESC);
+
+COMMENT ON TABLE agent_plans IS
+    'Explicit multi-step plan per agent session, created by make_plan. '
+    'At most 1 ACTIVE per session; a new plan requires abandoning the previous one.';
+
+COMMENT ON COLUMN agent_plans.version IS
+    'Monotonic within a session; increments on every replan.';
+
+COMMENT ON COLUMN agent_plans.steps IS
+    'Ordered list of PlanStep records: '
+    '{index, description, expectedTool, expectedParams, status, outcome, '
+    ' evidenceRefs, startedAt, completedAt}.';
+
+COMMENT ON COLUMN agent_plans.status IS
+    'ACTIVE while being executed; COMPLETED when all steps reached a terminal '
+    'state (DONE/SKIPPED); ABANDONED when replaced or the session ended unsuccessfully.';
+
+COMMENT ON COLUMN agent_plans.completed_at IS
+    'Set when status transitions to COMPLETED or ABANDONED.';
+</file>
+
+<file path="migration/V7__topics.sql">
+-- topics: platform-level registry of Zeebe Job Types (UC-30, UC-31, UC-35).
+-- topics.name maps 1:1 to zeebe:taskDefinition type in the BPMN.
+CREATE TABLE topics (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    environment_id  UUID          NOT NULL REFERENCES environments(id),
+    name            VARCHAR(255)  NOT NULL,
+    description     TEXT,
+    owner_team_id   UUID          REFERENCES teams(id),
+    created_at      TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    updated_at      TIMESTAMPTZ   NOT NULL DEFAULT now(),
+
+    CONSTRAINT uq_topics_env_name UNIQUE (environment_id, name)
+);
+
+CREATE INDEX idx_topics_owner_team ON topics (owner_team_id);
+
+-- topic_configs: retry and lock-timeout policy per job type (UC-30, UC-31).
+CREATE TABLE topic_configs (
+    id                          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    topic_id                    UUID           NOT NULL REFERENCES topics(id),
+    lock_timeout_ms             INTEGER        NOT NULL DEFAULT 300000,
+    retry_max_count             INTEGER        NOT NULL DEFAULT 3,
+    retry_backoff_strategy      VARCHAR(50)    NOT NULL DEFAULT 'fixed',
+    retry_initial_interval_ms   INTEGER        NOT NULL DEFAULT 5000,
+    retry_backoff_multiplier    DECIMAL(4,2)   DEFAULT 2.0,
+    retry_max_interval_ms       INTEGER,
+    updated_by                  UUID,
+    updated_at                  TIMESTAMPTZ    NOT NULL DEFAULT now(),
+
+    CONSTRAINT uq_topic_configs_topic UNIQUE (topic_id)
+);
+
+-- Now that jobs, incidents and topics all exist, wire the forward references
+-- that were intentionally left as plain columns in V6.
+ALTER TABLE jobs
+    ADD CONSTRAINT fk_jobs_topic FOREIGN KEY (topic_id) REFERENCES topics(id);
+
+ALTER TABLE incidents
+    ADD CONSTRAINT fk_incidents_topic FOREIGN KEY (topic_id) REFERENCES topics(id);
+</file>
+
+<file path="migration/V70__bpmn_design_review.sql">
+-- V70: BPMN Design Review (Agent A1)
+--
+-- Feature: tự động review mỗi BPMN version khi deploy, phát hiện anti-pattern
+-- bằng rule engine (deterministic), enrich bằng LLM (business impact + patch
+-- cụ thể + priority), user accept/dismiss từng finding.
+--
+-- Design notes:
+--   - 1 active review/version qua partial unique index trên completed_at IS NULL.
+--     Sau COMPLETED/FAILED, cho phép re-review — tạo row mới (audit trail immutable).
+--   - Finding lifecycle: OPEN → ACCEPTED / DISMISSED. Terminal, không revert.
+--     Muốn thay đổi quyết định → trigger review mới.
+--   - suggested_patch do rule sinh ra (deterministic, an toàn). LLM chỉ enrich
+--     explanation, không tự sinh XML snippet.
+--   - Không FK tới users(id) cho reviewed_by — giữ pattern selfhealing V59/V64:
+--     audit trail không bị ảnh hưởng bởi user deletion.
+
+CREATE TABLE bpmn_reviews (
+    id                            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    environment_id                UUID NOT NULL REFERENCES environments(id),
+    process_definition_id         UUID NOT NULL REFERENCES process_definitions(id),
+    process_definition_version_id UUID NOT NULL REFERENCES process_definition_versions(id),
+    version_number                INTEGER NOT NULL,
+    status                        VARCHAR(16) NOT NULL DEFAULT 'PENDING',
+    trigger                       VARCHAR(16) NOT NULL DEFAULT 'AUTO_DEPLOY',
+    summary                       TEXT,
+    error_message                 TEXT,
+    provider_snapshot_id          UUID,
+    provider_snapshot             VARCHAR(64),
+    model_snapshot                VARCHAR(128),
+    tokens_prompt                 BIGINT NOT NULL DEFAULT 0,
+    tokens_completion             BIGINT NOT NULL DEFAULT 0,
+    created_at                    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    started_at                    TIMESTAMPTZ,
+    completed_at                  TIMESTAMPTZ,
+    updated_at                    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    version                       BIGINT NOT NULL DEFAULT 0,
+
+    CONSTRAINT chk_bpmn_reviews_status
+        CHECK (status IN ('PENDING', 'RUNNING', 'COMPLETED', 'FAILED')),
+    CONSTRAINT chk_bpmn_reviews_trigger
+        CHECK (trigger IN ('AUTO_DEPLOY', 'MANUAL'))
+);
+
+-- Tối đa 1 active review/version. completed_at set = terminal = không chặn re-review.
+-- Cover: race giữa detector và manual trigger (cùng insert PENDING cho 1 version).
+CREATE UNIQUE INDEX uq_bpmn_reviews_active_version
+    ON bpmn_reviews (process_definition_version_id)
+    WHERE completed_at IS NULL;
+
+-- Scheduler claim: WHERE status = 'PENDING' ORDER BY created_at ASC
+CREATE INDEX ix_bpmn_reviews_claim
+    ON bpmn_reviews (status, created_at)
+    WHERE status = 'PENDING';
+
+-- UI: list reviews của 1 version (kể cả lịch sử re-review)
+CREATE INDEX ix_bpmn_reviews_version
+    ON bpmn_reviews (process_definition_version_id, created_at DESC);
+
+-- UI + analytics: reviews của 1 definition xuyên các version
+CREATE INDEX ix_bpmn_reviews_definition
+    ON bpmn_reviews (process_definition_id, created_at DESC);
+
+-- Analytics: reviews theo env (acceptance rate, % review auto vs manual)
+CREATE INDEX ix_bpmn_reviews_env
+    ON bpmn_reviews (environment_id, created_at DESC);
+
+COMMENT ON TABLE bpmn_reviews IS
+    'Review BPMN per version. Tối đa 1 active/version; re-review tạo row mới.';
+COMMENT ON COLUMN bpmn_reviews.trigger IS
+    'AUTO_DEPLOY: detector phát hiện version mới. MANUAL: user gọi API.';
+COMMENT ON COLUMN bpmn_reviews.completed_at IS
+    'Set khi COMPLETED hoặc FAILED. NULL = active (PENDING/RUNNING).';
+COMMENT ON COLUMN bpmn_reviews.version IS
+    'JPA @Version cho optimistic locking — chặn 2 runner claim cùng 1 review.';
+
+
+CREATE TABLE bpmn_findings (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    review_id       UUID NOT NULL REFERENCES bpmn_reviews(id) ON DELETE CASCADE,
+    rule_id         VARCHAR(64) NOT NULL,
+    severity        VARCHAR(16) NOT NULL,
+    element_id      VARCHAR(255),
+    element_name    VARCHAR(255),
+    title           TEXT NOT NULL,
+    impact          TEXT,
+    suggested_patch TEXT,
+    confidence      DOUBLE PRECISION,
+    priority        INTEGER NOT NULL DEFAULT 99,
+    review_status   VARCHAR(16) NOT NULL DEFAULT 'OPEN',
+    reviewed_by     UUID,
+    reviewed_at     TIMESTAMPTZ,
+    review_note     TEXT,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    CONSTRAINT chk_bpmn_findings_severity
+        CHECK (severity IN ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')),
+    CONSTRAINT chk_bpmn_findings_review_status
+        CHECK (review_status IN ('OPEN', 'ACCEPTED', 'DISMISSED')),
+    CONSTRAINT chk_bpmn_findings_priority
+        CHECK (priority >= 1)
+);
+
+-- UI: list findings của 1 review, sort priority (1 = quan trọng nhất)
+CREATE INDEX ix_bpmn_findings_review
+    ON bpmn_findings (review_id, priority, created_at);
+
+-- Analytics: acceptance rate (GROUP BY review_status cho 1 tập review_id)
+CREATE INDEX ix_bpmn_findings_review_status
+    ON bpmn_findings (review_id, review_status);
+
+COMMENT ON TABLE bpmn_findings IS
+    'Anti-pattern detection. review_status OPEN → ACCEPTED/DISMISSED (terminal).';
+COMMENT ON COLUMN bpmn_findings.rule_id IS
+    'Stable ID của rule, vd MESSAGE_EVENT_NO_CORRELATION. Dùng để match LLM output '
+    '(findings có ruleId không khớp detection → skip, chống LLM fabricate elementId).';
+COMMENT ON COLUMN bpmn_findings.suggested_patch IS
+    'XML/design patch do rule sinh ra (deterministic). LLM không tự sinh patch.';
+COMMENT ON COLUMN bpmn_findings.review_status IS
+    'OPEN: chưa quyết định. ACCEPTED/DISMISSED: đã quyết định (không revert).';
+</file>
+
+<file path="migration/V71__selfhealing_performance_watch.sql">
+-- V71: Performance Anomaly Watch (Agent A2)
+--
+-- Feature: agent giám sát hiệu năng theo lịch, phát hiện suy giảm element
+-- qua đa tín hiệu (latency/throughput/retry/activation) và tương quan với
+-- change events ở mức element/topic/worker. Chỉ sinh insight khi coherent
+-- anomaly + correlation đủ mạnh + diagnosis không bị suppress.
+--
+-- Hai bảng:
+--   1. performance_insight   — insight sinh ra từ watch cycle (idempotent qua dedup_key)
+--   2. performance_ground_truth — label thủ công cho evaluation (precision/recall,
+--                                  diagnosis accuracy, silence correctness)
+--
+-- Không FK tới users(id) cho labeled_by — theo pattern selfhealing V59/V64/V70:
+-- audit trail không bị ảnh hưởng bởi user deletion.
+-- FK tới environments(id) giữ nguyên như V70.
+
+CREATE TABLE performance_insight (
+    id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    environment_id          UUID NOT NULL REFERENCES environments(id),
+    provider_config_id      UUID,
+    element_id              VARCHAR(255) NOT NULL,
+    process_key             VARCHAR(255) NOT NULL,
+    diagnosis_type          VARCHAR(32) NOT NULL,
+    dedup_key               VARCHAR(64) NOT NULL,
+    signal_breakdown        TEXT,
+    topology_context        TEXT,
+    narrative               TEXT,
+    suggested_action_type   VARCHAR(64),
+    suggested_action_detail TEXT,
+    status                  VARCHAR(16) NOT NULL DEFAULT 'NEW',
+    time_window_start       TIMESTAMPTZ NOT NULL,
+    time_window_end         TIMESTAMPTZ NOT NULL,
+    created_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_seen_at            TIMESTAMPTZ,
+    version                 BIGINT NOT NULL DEFAULT 0,
+
+    CONSTRAINT uq_performance_insight_dedup_key UNIQUE (dedup_key),
+    CONSTRAINT chk_performance_insight_diagnosis
+        CHECK (diagnosis_type IN (
+            'RESOURCE_CONTENTION', 'LOGIC_REGRESSION', 'CONFIG_MISMATCH',
+            'CAPACITY_SHORTAGE', 'TRAFFIC_SHIFT', 'UNKNOWN')),
+    CONSTRAINT chk_performance_insight_status
+        CHECK (status IN ('NEW', 'ACKNOWLEDGED', 'ACTIONED', 'DISMISSED', 'FALSE_ALARM')),
+    CONSTRAINT chk_performance_insight_time_window
+        CHECK (time_window_end > time_window_start)
+);
+
+CREATE INDEX ix_performance_insight_env_created
+    ON performance_insight (environment_id, created_at DESC);
+
+CREATE INDEX ix_performance_insight_element_created
+    ON performance_insight (element_id, created_at DESC);
+
+CREATE INDEX ix_performance_insight_status_created
+    ON performance_insight (status, created_at DESC);
+
+-- Idempotency lookup: findByDedupKeyAndStatusIn(dedupKey, [NEW, ACKNOWLEDGED])
+CREATE INDEX ix_performance_insight_dedup_status
+    ON performance_insight (dedup_key, status)
+    WHERE status IN ('NEW', 'ACKNOWLEDGED');
+
+-- Partial index cho list insight đang active (feed chính của UI)
+CREATE INDEX ix_performance_insight_active
+    ON performance_insight (environment_id, created_at DESC)
+    WHERE status = 'NEW';
+
+COMMENT ON TABLE performance_insight IS
+    'Insight phát hiện bởi Performance Anomaly Watch. Idempotent qua dedup_key (element + changeEvent + windowStart).';
+COMMENT ON COLUMN performance_insight.dedup_key IS
+    'UUID derived từ (element_id | change_event_id | time_window_start). Chặn sinh trùng khi cùng dịch chuyển lặp lại mỗi chu kỳ.';
+COMMENT ON COLUMN performance_insight.signal_breakdown IS
+    'JSON canonical: {"SIGNAL":{"v":value,"z":zScore,"w":weight}}. Dùng làm input cho LLM narrator và audit.';
+COMMENT ON COLUMN performance_insight.topology_context IS
+    'Compact string "CHANGE_TYPE@deltaMin(r=score); ..." — evidence link cho correlation.';
+COMMENT ON COLUMN performance_insight.suggested_action_type IS
+    'Gợi ý hành động có cấu trúc, KHÔNG tự động thực thi. Lifecycle: NEW -> ACKNOWLEDGED/ACTIONED/DISMISSED/FALSE_ALARM.';
+COMMENT ON COLUMN performance_insight.provider_config_id IS
+    'LLM provider resolved tại thời điểm tạo. NULL = không có provider active, narrator dùng fallback text.';
+COMMENT ON COLUMN performance_insight.version IS
+    'JPA @Version cho optimistic locking — chặn 2 watch cycle refresh cùng row.';
+
+
+CREATE TABLE performance_ground_truth (
+    id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    environment_id          UUID NOT NULL REFERENCES environments(id),
+    process_definition_id   UUID NOT NULL REFERENCES process_definitions(id),
+    element_id              VARCHAR(255) NOT NULL,
+    job_type                VARCHAR(255) NOT NULL,
+    process_key             VARCHAR(255) NOT NULL,
+    time_window_start       TIMESTAMPTZ NOT NULL,
+    time_window_end         TIMESTAMPTZ NOT NULL,
+    expected_diagnosis      VARCHAR(32) NOT NULL,
+    source                  VARCHAR(16) NOT NULL,
+    labeled_by              VARCHAR(255) NOT NULL,
+    labeled_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    CONSTRAINT chk_performance_ground_truth_diagnosis
+        CHECK (expected_diagnosis IN (
+            'RESOURCE_CONTENTION', 'LOGIC_REGRESSION', 'CONFIG_MISMATCH',
+            'CAPACITY_SHORTAGE', 'TRAFFIC_SHIFT', 'UNKNOWN')),
+    CONSTRAINT chk_performance_ground_truth_source
+        CHECK (source IN ('MANUAL', 'POSTMORTEM')),
+    CONSTRAINT chk_performance_ground_truth_time_window
+        CHECK (time_window_end > time_window_start)
+);
+
+-- Replay query: findByElementIdAndTimeWindowStartBetween(elementId, from, to)
+CREATE INDEX ix_performance_ground_truth_element_window
+    ON performance_ground_truth (element_id, time_window_start);
+
+CREATE INDEX ix_performance_ground_truth_env_window
+    ON performance_ground_truth (environment_id, time_window_start DESC);
+
+CREATE INDEX ix_performance_ground_truth_process
+    ON performance_ground_truth (process_definition_id, time_window_start DESC);
+
+COMMENT ON TABLE performance_ground_truth IS
+    'Label thủ công cho evaluation. expected_diagnosis=UNKNOWN dùng để đo silence correctness (A2 phải im lặng).';
+COMMENT ON COLUMN performance_ground_truth.process_definition_id IS
+    'Cần cho replay: PerformanceSignalReader đọc baseline và current theo (processDefinitionId, elementId, jobType).';
+COMMENT ON COLUMN performance_ground_truth.job_type IS
+    'Cần cho replay: StatBucket entity khóa theo (processDefinitionId, elementId, jobType).';
+COMMENT ON COLUMN performance_ground_truth.source IS
+    'MANUAL = label trực tiếp từ UI. POSTMORTEM = trích từ post-incident report sau khi xác nhận root cause.';
+COMMENT ON COLUMN performance_ground_truth.labeled_by IS
+    'Free text (email/username). Không FK tới users để bảo toàn audit trail khi user bị xóa.';
+</file>
+
+<file path="migration/V72__bpmn_review_error_intake.sql">
+-- Cho phép review tồn tại mà không gắn với process definition/version đã deploy.
+ALTER TABLE bpmn_reviews ALTER COLUMN process_definition_id DROP NOT NULL;
+ALTER TABLE bpmn_reviews ALTER COLUMN process_definition_version_id DROP NOT NULL;
+
+ALTER TABLE bpmn_reviews ADD COLUMN bpmn_process_key VARCHAR(255);
+ALTER TABLE bpmn_reviews ADD COLUMN raw_bpmn_xml TEXT;
+ALTER TABLE bpmn_reviews ADD COLUMN raw_bpmn_hash VARCHAR(64);
+ALTER TABLE bpmn_reviews ADD COLUMN error_context_json JSONB;
+
+CREATE INDEX idx_bpmn_reviews_error_intake
+    ON bpmn_reviews (environment_id, trigger, raw_bpmn_hash, created_at)
+    WHERE raw_bpmn_hash IS NOT NULL;
+</file>
+
+<file path="migration/V73__bpmn_reviews_trigger_check_values.sql">
+ALTER TABLE bpmn_reviews DROP CONSTRAINT IF EXISTS chk_bpmn_reviews_trigger;
+
+ALTER TABLE bpmn_reviews
+    ADD CONSTRAINT chk_bpmn_reviews_trigger
+    CHECK (trigger IN (
+        'AUTO_DEPLOY',
+        'MANUAL',
+        'VALIDATE_FAILED',
+        'DEPLOY_FAILED',
+        'SYNTAX_ERROR'
+    ));
+</file>
+
+<file path="migration/V74__bpmn_reviews_validate_warning_and_dedup_index.sql">
+-- V74: Mở rộng trigger VALIDATE_WARNING + partial unique index chống TOCTOU
+-- cho error/warning intake.
+--
+-- 1. Constraint trigger thêm giá trị VALIDATE_WARNING (warning tách khỏi
+--    VALIDATE_FAILED — xem BpmnReviewTrigger#VALIDATE_WARNING).
+-- 2. Partial unique index để bắt race trong dedup: 2 request song song cùng
+--    (env, hash, trigger) có thể cùng thấy "chưa có review" ở bước check
+--    application-level rồi cùng insert. Index là safety net, không thay thế
+--    check ở application (check giữ fast path + dedup theo time-window).
+
+-- ── 1. Trigger constraint ──
+ALTER TABLE bpmn_reviews DROP CONSTRAINT IF EXISTS chk_bpmn_reviews_trigger;
+
+ALTER TABLE bpmn_reviews
+    ADD CONSTRAINT chk_bpmn_reviews_trigger
+    CHECK (trigger IN (
+        'AUTO_DEPLOY',
+        'MANUAL',
+        'VALIDATE_FAILED',
+        'DEPLOY_FAILED',
+        'SYNTAX_ERROR',
+        'VALIDATE_WARNING'
+    ));
+
+COMMENT ON COLUMN bpmn_reviews.trigger IS
+    'AUTO_DEPLOY: detector phát hiện version mới. MANUAL: user gọi API. '
+    'VALIDATE_FAILED/DEPLOY_FAILED/SYNTAX_ERROR: error intake. '
+    'VALIDATE_WARNING: warning intake (tách khỏi VALIDATE_FAILED để dedup không chồng lấn).';
+
+-- ── 2. Partial unique index cho error/warning intake ──
+-- Dọn dẹp duplicate in-flight trước khi tạo index (production có thể đã có
+-- duplicate do dedup TOCTOU). Giữ cái oldest, fail cái còn lại — không xoá để
+-- bảo toàn audit trail.
+WITH ranked AS (
+    SELECT id,
+           ROW_NUMBER() OVER (
+               PARTITION BY environment_id, raw_bpmn_hash, trigger
+               ORDER BY created_at ASC
+           ) AS rn
+    FROM bpmn_reviews
+    WHERE completed_at IS NULL
+      AND raw_bpmn_hash IS NOT NULL
+)
+UPDATE bpmn_reviews r
+SET status        = 'FAILED',
+    error_message = 'V74 migration: duplicate in-flight review',
+    completed_at  = now(),
+    updated_at    = now()
+FROM ranked
+WHERE r.id = ranked.id
+  AND ranked.rn > 1;
+
+CREATE UNIQUE INDEX uq_bpmn_reviews_error_intake_inflight
+    ON bpmn_reviews (environment_id, raw_bpmn_hash, trigger)
+    WHERE completed_at IS NULL
+      AND raw_bpmn_hash IS NOT NULL;
+
+COMMENT ON INDEX uq_bpmn_reviews_error_intake_inflight IS
+    'Safety net dedup cho error/warning intake. Version-bound review (raw_bpmn_hash IS NULL) '
+    'đã được bảo vệ bởi uq_bpmn_reviews_active_version. '
+    'COMPLETED/FAILED không bị chặn — cho phép retry sau khi admin fix config.';
+</file>
+
+<file path="migration/V75__performance_watch_observability.sql">
+-- V75: Performance Watch observability layer
+--
+-- Mục tiêu người dùng: thay vì trang trống không rõ lý do, user thấy:
+--   - Lần check cuối: X phút trước
+--   - Đang theo dõi N elements (bao gồm cả element đang "học thói quen")
+--   - Element nào đang ANOMALY / OK / LEARNING / STALE
+--
+-- Ba thay đổi:
+--   1. Bảng performance_watch_runs — audit trail mỗi watch cycle
+--   2. Cột performance_alert_config trên selfhealing_environment_configs
+--      để user tự cấu hình "muốn nhận cảnh báo qua đâu"
+--   3. Index cho watchlist query (group by element trên stat_buckets)
+--
+-- Không FK tới users — theo pattern V59/V64/V70/V71.
+
+-- ============================================================
+-- 1. performance_watch_runs — mỗi cycle là 1 row
+-- ============================================================
+CREATE TABLE performance_watch_runs (
+    id                    UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
+    started_at            TIMESTAMPTZ  NOT NULL,
+    completed_at          TIMESTAMPTZ,
+    status                VARCHAR(16)  NOT NULL DEFAULT 'RUNNING',
+    elements_scanned      INTEGER      NOT NULL DEFAULT 0,
+    insights_created      INTEGER      NOT NULL DEFAULT 0,
+    error_message         TEXT,
+    created_at            TIMESTAMPTZ  NOT NULL DEFAULT now(),
+
+    CONSTRAINT chk_pwr_status
+        CHECK (status IN ('RUNNING', 'COMPLETED', 'FAILED'))
+);
+
+-- Lấy run gần nhất cho /health banner
+CREATE INDEX ix_performance_watch_runs_recent
+    ON performance_watch_runs (started_at DESC);
+
+-- Query dọn dẹp định kỳ (giữ 7 ngày)
+CREATE INDEX ix_performance_watch_runs_created
+    ON performance_watch_runs (created_at);
+
+COMMENT ON TABLE performance_watch_runs IS
+    'Audit trail mỗi watch cycle. Dùng cho /health endpoint (lastRunAt, nextRunAt).';
+COMMENT ON COLUMN performance_watch_runs.status IS
+    'RUNNING: đang chạy. COMPLETED: xong toàn bộ elements. '
+    'FAILED: crash giữa chừng (error_message có thông tin).';
+
+
+-- ============================================================
+-- 2. Alert config cho người dùng — trên env config
+-- ============================================================
+-- Shape: {"enabled":true,"channels":["webhook"],"webhookIds":[],"minSeverity":"MEDIUM"}
+ALTER TABLE selfhealing_environment_configs
+    ADD COLUMN IF NOT EXISTS performance_alert_config JSONB NOT NULL DEFAULT '{}'::jsonb;
+
+COMMENT ON COLUMN selfhealing_environment_configs.performance_alert_config IS
+    'Config thông báo Performance Insight. '
+    'enabled: bật/tắt notify. '
+    'channels: ["webhook"] (mở rộng sau: email, slack). '
+    'webhookIds: UUID của WebhookSubscription muốn notify. '
+    'minSeverity: NEW | ACKNOWLEDGED (default NEW = mọi insight).';
+
+
+-- ============================================================
+-- 3. Index cho watchlist query
+-- ============================================================
+-- Query watchlist sẽ GROUP BY (process_definition_id, element_id, job_type),
+-- đếm COUNT(*), MIN(bucket_start), MAX(bucket_start).
+-- idx_sb_lookup hiện tại đã cover (pd, element, jobType, bucket_start DESC) —
+-- tận dụng cho sort trong group nhưng GROUP BY vẫn scan.
+-- Thêm index trên (pd, element, jobType) để tăng tốc MIN/MAX.
+CREATE INDEX IF NOT EXISTS ix_stat_buckets_element_agg
+    ON stat_buckets (process_definition_id, element_id, job_type, bucket_start);
+
+-- ============================================================
+-- 4. Cleanup job config — dọn watch_runs cũ hơn 7 ngày
+-- ============================================================
+-- (Được handle bởi PerformanceWatchRunCleaner bean — xem BE-11)
+COMMENT ON INDEX ix_performance_watch_runs_created IS
+    'Hỗ trợ cleanup job xóa run cũ hơn retention (default 7 ngày).';
+
+ALTER TABLE performance_watch_runs
+    ADD COLUMN IF NOT EXISTS elements_failed INTEGER NOT NULL DEFAULT 0;
+</file>
+
+<file path="migration/V76__outboundwebhook.sql">
+-- V76: Nâng cấp hệ thống notification → outbound webhook production-grade.
+-- Thay thế webhook_subscriptions/webhook_delivery_logs bằng kiến trúc
+-- event-sourced: outbound_webhook_events + delivery_attempts.
+
+-- ────────────────────────────────────────────────────────────
+-- 1. Rename bảng cũ
+-- ────────────────────────────────────────────────────────────
+ALTER TABLE webhook_subscriptions RENAME TO outbound_webhook_endpoints;
+ALTER TABLE webhook_delivery_logs RENAME TO outbound_webhook_delivery_attempts;
+
+-- ────────────────────────────────────────────────────────────
+-- 2. Endpoint — thêm cột mới
+-- ────────────────────────────────────────────────────────────
+ALTER TABLE outbound_webhook_endpoints
+    ADD COLUMN IF NOT EXISTS secret_prefix VARCHAR(32),
+    ADD COLUMN IF NOT EXISTS rate_limit_per_second INT NOT NULL DEFAULT 10,
+    ADD COLUMN IF NOT EXISTS ip_allowlist JSONB NOT NULL DEFAULT '[]'::jsonb,
+    ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+    ADD COLUMN IF NOT EXISTS consecutive_failures INT NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS last_success_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS last_failure_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS last_failure_reason TEXT,
+    ADD COLUMN IF NOT EXISTS owner_team_id UUID,
+    ADD COLUMN IF NOT EXISTS paused_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+
+-- Backfill status từ cột active
+UPDATE outbound_webhook_endpoints
+SET status = CASE WHEN active THEN 'ACTIVE' ELSE 'PAUSED' END;
+
+-- Backfill owner_team_id = scope_team_id
+UPDATE outbound_webhook_endpoints
+SET owner_team_id = scope_team_id
+WHERE owner_team_id IS NULL;
+
+-- Backfill secret_prefix từ secret_encrypted
+UPDATE outbound_webhook_endpoints
+SET secret_prefix = LEFT(secret_encrypted, 12)
+WHERE secret_prefix IS NULL;
+
+-- event_types: ưu tiên event_types_json (canonical cho entity cũ), nếu có
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_name = 'outbound_webhook_endpoints'
+          AND column_name = 'event_types_json'
+    ) THEN
+        UPDATE outbound_webhook_endpoints
+        SET event_types = event_types_json::jsonb
+        WHERE event_types_json IS NOT NULL;
+
+        ALTER TABLE outbound_webhook_endpoints DROP COLUMN event_types_json;
+    END IF;
+END $$;
+
+-- Drop cột cũ không còn dùng
+ALTER TABLE outbound_webhook_endpoints DROP COLUMN IF EXISTS active;
+
+ALTER TABLE outbound_webhook_endpoints
+    ALTER COLUMN owner_team_id SET NOT NULL,
+    ALTER COLUMN secret_prefix SET NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_owhe_env_status
+    ON outbound_webhook_endpoints (environment_id, status)
+    WHERE deleted_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_owhe_env_owner
+    ON outbound_webhook_endpoints (environment_id, owner_team_id)
+    WHERE deleted_at IS NULL;
+
+-- ────────────────────────────────────────────────────────────
+-- 3. Delivery attempts — align schema
+-- ────────────────────────────────────────────────────────────
+ALTER TABLE outbound_webhook_delivery_attempts
+    RENAME COLUMN webhook_subscription_id TO endpoint_id;
+
+ALTER TABLE outbound_webhook_delivery_attempts
+    ADD COLUMN IF NOT EXISTS event_id UUID,
+    ADD COLUMN IF NOT EXISTS target_url TEXT,
+    ADD COLUMN IF NOT EXISTS http_status INT,
+    ADD COLUMN IF NOT EXISTS latency_ms BIGINT,
+    ADD COLUMN IF NOT EXISTS failure_class VARCHAR(20),
+    ADD COLUMN IF NOT EXISTS signature_valid BOOLEAN,
+    ADD COLUMN IF NOT EXISTS occurred_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS response_body_preview TEXT;
+
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_name = 'outbound_webhook_delivery_attempts'
+          AND column_name = 'created_at'
+    ) THEN
+        UPDATE outbound_webhook_delivery_attempts
+        SET occurred_at = COALESCE(delivered_at, created_at, now())
+        WHERE occurred_at IS NULL;
+    ELSE
+        -- Fallback nếu không có cột created_at
+        UPDATE outbound_webhook_delivery_attempts
+        SET occurred_at = COALESCE(delivered_at, now())
+        WHERE occurred_at IS NULL;
+    END IF;
+END $$;
+
+UPDATE outbound_webhook_delivery_attempts
+SET http_status = http_status
+WHERE http_status IS NULL;
+
+-- Backfill attempt_number (đã tồn tại) + drop các cột legacy
+ALTER TABLE outbound_webhook_delivery_attempts
+    DROP COLUMN IF EXISTS success,
+    DROP COLUMN IF EXISTS payload,
+    DROP COLUMN IF EXISTS payload_json,
+    DROP COLUMN IF EXISTS attempt_count,
+    DROP COLUMN IF EXISTS delivered_at;
+
+ALTER TABLE outbound_webhook_delivery_attempts
+    ALTER COLUMN occurred_at SET NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_owda_endpoint_occurred
+    ON outbound_webhook_delivery_attempts (endpoint_id, occurred_at DESC);
+
+-- ────────────────────────────────────────────────────────────
+-- 4. Event table
+-- ────────────────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS outbound_webhook_events (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    environment_id UUID NOT NULL REFERENCES environments(id),
+    endpoint_id UUID NOT NULL REFERENCES outbound_webhook_endpoints(id) ON DELETE CASCADE,
+    event_id UUID NOT NULL,
+    event_type VARCHAR(100) NOT NULL,
+    schema_version VARCHAR(20) NOT NULL DEFAULT '1.0',
+    aggregate_id UUID,
+    correlation_key VARCHAR(255),
+    payload_json JSONB NOT NULL,
+    occurred_at TIMESTAMPTZ NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+    attempt_count INT NOT NULL DEFAULT 0,
+    next_attempt_at TIMESTAMPTZ,
+    deadline TIMESTAMPTZ NOT NULL,
+    last_failure_class VARCHAR(20),
+    last_failure_reason TEXT,
+    last_http_status INT,
+    last_latency_ms BIGINT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    delivered_at TIMESTAMPTZ,
+    CONSTRAINT uq_owe_endpoint_event UNIQUE (endpoint_id, event_id),
+    CONSTRAINT chk_owe_status CHECK (status IN ('PENDING', 'DELIVERED', 'DEAD_LETTER'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_owe_due
+    ON outbound_webhook_events (status, next_attempt_at)
+    WHERE status = 'PENDING';
+
+CREATE INDEX IF NOT EXISTS idx_owe_endpoint_status
+    ON outbound_webhook_events (endpoint_id, status, occurred_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_owe_correlation
+    ON outbound_webhook_events (endpoint_id, correlation_key, occurred_at)
+    WHERE status = 'PENDING';
+
+CREATE INDEX IF NOT EXISTS idx_owe_dead_letter
+    ON outbound_webhook_events (endpoint_id, occurred_at DESC)
+    WHERE status = 'DEAD_LETTER';
+
+-- FK attempts → events
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'fk_owa_event'
+    ) THEN
+        ALTER TABLE outbound_webhook_delivery_attempts
+            ADD CONSTRAINT fk_owa_event FOREIGN KEY (event_id)
+            REFERENCES outbound_webhook_events(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+CREATE INDEX IF NOT EXISTS idx_owa_event
+    ON outbound_webhook_delivery_attempts (event_id, attempt_number);
+
+COMMENT ON TABLE outbound_webhook_events IS
+    'Durable event queue — 1 row/(event × endpoint). Dispatch bất đồng bộ.';
+
+COMMENT ON TABLE outbound_webhook_endpoints IS
+    'Cấu hình endpoint nhận webhook. Chứa secret đã mã hoá AES-GCM.';
+</file>
+
+<file path="migration/V77__outboundwebhook_add_name_column.sql">
+-- V77: Bổ sung cột `name` bị thiếu trong V76.
+-- Entity OutboundWebhookEndpointEntity yêu cầu cột `name` (NOT NULL),
+-- nhưng bảng gốc webhook_subscriptions (V12) chưa bao giờ có cột này,
+-- và V76 khi rename bảng đã không thêm cột name.
+
+ALTER TABLE outbound_webhook_endpoints
+    ADD COLUMN IF NOT EXISTS name VARCHAR(255);
+
+-- Backfill cho các row cũ (nếu có) từ target_url để tránh NOT NULL violation.
+UPDATE outbound_webhook_endpoints
+SET name = COALESCE(
+    NULLIF(TRIM(SUBSTRING(target_url FROM 'https?://([^/]+)')), ''),
+    'Unnamed Endpoint'
+) || ' #' || SUBSTRING(id::text, 1, 8)
+WHERE name IS NULL;
+
+ALTER TABLE outbound_webhook_endpoints
+    ALTER COLUMN name SET NOT NULL;
+
+COMMENT ON COLUMN outbound_webhook_endpoints.name IS
+    'Tên hiển thị của kênh nhận. Bắt buộc, tối đa 255 ký tự (validate ở entity).';
+</file>
+
+<file path="migration/V78__agent_session_roi_and_report.sql">
+ALTER TABLE agent_sessions
+    ADD COLUMN IF NOT EXISTS estimated_manual_minutes INT,
+    ADD COLUMN IF NOT EXISTS human_touches_count INT NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS auto_actions_count INT NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS report_markdown TEXT;
+
+COMMENT ON COLUMN agent_sessions.estimated_manual_minutes IS
+    'Heuristic estimate manual effort (phút) nếu không có agent — dùng cho ROI.';
+COMMENT ON COLUMN agent_sessions.human_touches_count IS
+    'Số lần human can thiệp (ask_human + approval + manual resolve).';
+COMMENT ON COLUMN agent_sessions.auto_actions_count IS
+    'Số action agent tự chạy không cần approval (policy=AUTO).';
+COMMENT ON COLUMN agent_sessions.report_markdown IS
+    'Post-incident report render sẵn từ AgentReport — dùng cho export.';
+
+    -- Mở rộng diagnosis_type constraint cho 3 giá trị mới
+ALTER TABLE performance_insight DROP CONSTRAINT IF EXISTS chk_performance_insight_diagnosis;
+
+ALTER TABLE performance_insight
+    ADD CONSTRAINT chk_performance_insight_diagnosis
+    CHECK (diagnosis_type IN (
+        'RESOURCE_CONTENTION',
+        'LOGIC_REGRESSION',
+        'CONFIG_MISMATCH',
+        'CAPACITY_SHORTAGE',
+        'TRAFFIC_SHIFT',
+        'DEGRADING_TREND',
+        'IDLE_WORKER',
+        'UNUSED_ELEMENT',
+        'UNKNOWN'
+    ));
+</file>
+
+<file path="migration/V79__outbound_webhook_routing.sql">
+ALTER TABLE outbound_webhook_endpoints ADD COLUMN IF NOT EXISTS previous_secret_encrypted TEXT;
+ALTER TABLE outbound_webhook_endpoints ADD COLUMN IF NOT EXISTS previous_secret_expires_at TIMESTAMPTZ;
+ALTER TABLE outbound_webhook_endpoints ADD COLUMN IF NOT EXISTS timeout_ms INTEGER NOT NULL DEFAULT 15000;
+ALTER TABLE outbound_webhook_endpoints DROP COLUMN IF EXISTS ip_allowlist;
+ALTER TABLE outbound_webhook_delivery_attempts DROP COLUMN IF EXISTS signature_valid;
+CREATE TABLE outbound_webhook_subscriptions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    environment_id UUID NOT NULL REFERENCES environments(id),
+    endpoint_id UUID NOT NULL REFERENCES outbound_webhook_endpoints(id),
+    name VARCHAR(255) NOT NULL,
+    description TEXT,
+    event_types JSONB NOT NULL,
+    filter_json JSONB NOT NULL DEFAULT '{"logic":"AND","conditions":[]}'::jsonb,
+    trigger_json JSONB NOT NULL DEFAULT '{"mode":"IMMEDIATE","groupByFields":[]}'::jsonb,
+    delivery_policy_json JSONB NOT NULL DEFAULT '{"maxAttempts":6,"maxEventAgeSeconds":86400,"initialDelaySeconds":30,"maxDelaySeconds":21600,"backoffMultiplier":2.0,"retryableStatusCodes":[408,425,429,500,502,503,504]}'::jsonb,
+    owner_team_id UUID NOT NULL REFERENCES teams(id),
+    status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+    priority INTEGER NOT NULL DEFAULT 0,
+    start_at TIMESTAMPTZ,
+    end_at TIMESTAMPTZ,
+    created_by UUID NOT NULL REFERENCES users(id),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    deleted_at TIMESTAMPTZ,
+    CONSTRAINT chk_owhs_status CHECK (status IN ('ACTIVE','PAUSED','DELETED')),
+    CONSTRAINT chk_owhs_time CHECK (end_at IS NULL OR start_at IS NULL OR end_at > start_at)
+);
+CREATE INDEX idx_owhs_env_status ON outbound_webhook_subscriptions(environment_id,status) WHERE deleted_at IS NULL;
+CREATE INDEX idx_owhs_endpoint ON outbound_webhook_subscriptions(endpoint_id) WHERE deleted_at IS NULL;
+CREATE INDEX idx_owhs_event_types ON outbound_webhook_subscriptions USING GIN(event_types);
+INSERT INTO outbound_webhook_subscriptions (
+    id,
+    environment_id,
+    endpoint_id,
+    name,
+    description,
+    event_types,
+    filter_json,
+    trigger_json,
+    delivery_policy_json,
+    owner_team_id,
+    status,
+    priority,
+    created_by,
+    created_at,
+    updated_at
+)
+SELECT
+    gen_random_uuid(),
+    environment_id,
+    id,
+    name || ' subscription',
+    description,
+    event_types,
+    jsonb_build_object(
+        'logic', 'AND',
+        'conditions',
+        jsonb_path_query_array(
+            jsonb_build_array(
+                CASE
+                    WHEN scope_process_definition_id IS NULL THEN NULL
+                    ELSE jsonb_build_object(
+                        'field', 'processDefinitionId',
+                        'operator', 'EQ',
+                        'value', scope_process_definition_id::text
+                    )
+                END,
+                CASE
+                    WHEN scope_team_id IS NULL THEN NULL
+                    ELSE jsonb_build_object(
+                        'field', 'teamId',
+                        'operator', 'EQ',
+                        'value', scope_team_id::text
+                    )
+                END
+            ),
+            '$[*] ? (@ != null)'
+        )
+    ),
+    '{"mode":"IMMEDIATE","groupByFields":[]}'::jsonb,
+    '{"maxAttempts":6,"maxEventAgeSeconds":86400,"initialDelaySeconds":30,"maxDelaySeconds":21600,"backoffMultiplier":2.0,"retryableStatusCodes":[408,425,429,500,502,503,504]}'::jsonb,
+    owner_team_id,
+    CASE WHEN status = 'ACTIVE' THEN 'ACTIVE' ELSE 'PAUSED' END,
+    0,
+    created_by,
+    created_at,
+    updated_at
+FROM outbound_webhook_endpoints;
+ALTER TABLE outbound_webhook_events ADD COLUMN IF NOT EXISTS source_event_id UUID;
+ALTER TABLE outbound_webhook_events ADD COLUMN IF NOT EXISTS subscription_id UUID;
+ALTER TABLE outbound_webhook_events ADD COLUMN IF NOT EXISTS endpoint_url_snapshot TEXT;
+ALTER TABLE outbound_webhook_events ADD COLUMN IF NOT EXISTS secret_encrypted_snapshot TEXT;
+ALTER TABLE outbound_webhook_events ADD COLUMN IF NOT EXISTS delivery_policy_snapshot JSONB;
+ALTER TABLE outbound_webhook_events ADD COLUMN IF NOT EXISTS lease_owner VARCHAR(128);
+ALTER TABLE outbound_webhook_events ADD COLUMN IF NOT EXISTS lease_until TIMESTAMPTZ;
+UPDATE outbound_webhook_events e SET source_event_id=e.event_id,subscription_id=s.id,endpoint_url_snapshot=p.target_url,secret_encrypted_snapshot=p.secret_encrypted,delivery_policy_snapshot=s.delivery_policy_json FROM outbound_webhook_subscriptions s JOIN outbound_webhook_endpoints p ON p.id=s.endpoint_id WHERE e.endpoint_id=s.endpoint_id AND e.subscription_id IS NULL;
+ALTER TABLE outbound_webhook_events ALTER COLUMN source_event_id SET NOT NULL;
+ALTER TABLE outbound_webhook_events ALTER COLUMN subscription_id SET NOT NULL;
+ALTER TABLE outbound_webhook_events ALTER COLUMN endpoint_url_snapshot SET NOT NULL;
+ALTER TABLE outbound_webhook_events ALTER COLUMN secret_encrypted_snapshot SET NOT NULL;
+ALTER TABLE outbound_webhook_events ALTER COLUMN delivery_policy_snapshot SET NOT NULL;
+ALTER TABLE outbound_webhook_events DROP CONSTRAINT IF EXISTS uq_owe_endpoint_event;
+ALTER TABLE outbound_webhook_events ADD CONSTRAINT fk_owe_subscription FOREIGN KEY(subscription_id) REFERENCES outbound_webhook_subscriptions(id);
+ALTER TABLE outbound_webhook_events DROP CONSTRAINT IF EXISTS chk_owe_status;
+ALTER TABLE outbound_webhook_events ADD CONSTRAINT chk_owe_status CHECK(status IN ('PENDING','PROCESSING','DELIVERED','DEAD_LETTER'));
+CREATE UNIQUE INDEX uq_owe_subscription_source_event ON outbound_webhook_events(subscription_id,source_event_id);
+CREATE INDEX idx_owe_claim ON outbound_webhook_events(status,next_attempt_at,lease_until) WHERE status='PENDING';
+ALTER TABLE outbound_webhook_delivery_attempts ADD COLUMN IF NOT EXISTS subscription_id UUID;
+UPDATE outbound_webhook_delivery_attempts a SET subscription_id=e.subscription_id FROM outbound_webhook_events e WHERE a.event_id=e.id AND a.subscription_id IS NULL;
+ALTER TABLE outbound_webhook_delivery_attempts ALTER COLUMN subscription_id SET NOT NULL;
+ALTER TABLE outbound_webhook_delivery_attempts ADD CONSTRAINT fk_owda_subscription FOREIGN KEY(subscription_id) REFERENCES outbound_webhook_subscriptions(id);
+ALTER TABLE outbound_webhook_endpoints DROP COLUMN IF EXISTS event_types;
+ALTER TABLE outbound_webhook_endpoints DROP COLUMN IF EXISTS scope_process_definition_id;
+ALTER TABLE outbound_webhook_endpoints DROP COLUMN IF EXISTS scope_team_id;
+DROP TABLE IF EXISTS alert_notifications;
+DROP TABLE IF EXISTS alert_rules;
+DROP TABLE IF EXISTS notification_channels;
+CREATE TABLE outbound_webhook_aggregations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    subscription_id UUID NOT NULL REFERENCES outbound_webhook_subscriptions(id) ON DELETE CASCADE,
+    group_key VARCHAR(500) NOT NULL,
+    window_start TIMESTAMPTZ NOT NULL,
+    window_end TIMESTAMPTZ NOT NULL,
+    event_count BIGINT NOT NULL DEFAULT 0,
+    emitted BOOLEAN NOT NULL DEFAULT false,
+    cooldown_until TIMESTAMPTZ,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_owag_bucket UNIQUE(subscription_id,group_key,window_start)
+);
+CREATE INDEX idx_owag_expiry ON outbound_webhook_aggregations(window_end);
+
+
+ALTER TABLE outbound_webhook_events
+    ADD COLUMN IF NOT EXISTS timeout_ms_snapshot INTEGER;
+
+UPDATE outbound_webhook_events event
+SET timeout_ms_snapshot = endpoint.timeout_ms
+FROM outbound_webhook_endpoints endpoint
+WHERE endpoint.id = event.endpoint_id
+  AND event.timeout_ms_snapshot IS NULL;
+
+UPDATE outbound_webhook_events
+SET timeout_ms_snapshot = 15000
+WHERE timeout_ms_snapshot IS NULL;
+
+ALTER TABLE outbound_webhook_events
+    ALTER COLUMN timeout_ms_snapshot SET NOT NULL;
+
+ALTER TABLE outbound_webhook_events
+    DROP CONSTRAINT IF EXISTS chk_owe_timeout_ms;
+
+ALTER TABLE outbound_webhook_events
+    ADD CONSTRAINT chk_owe_timeout_ms
+        CHECK (
+            timeout_ms_snapshot >= 1000
+            AND timeout_ms_snapshot <= 60000
+        );
+
+CREATE INDEX IF NOT EXISTS idx_owe_expired_lease
+    ON outbound_webhook_events (
+        lease_until
+    )
+    WHERE status = 'PROCESSING';
+
+ALTER TABLE outbound_webhook_delivery_attempts
+    DROP CONSTRAINT IF EXISTS
+        outbound_webhook_delivery_attempts_event_id_fkey;
+
+ALTER TABLE outbound_webhook_delivery_attempts
+    DROP CONSTRAINT IF EXISTS fk_owda_event;
+
+ALTER TABLE outbound_webhook_delivery_attempts
+    ADD CONSTRAINT fk_owda_event
+        FOREIGN KEY (event_id)
+        REFERENCES outbound_webhook_events(id)
+        ON DELETE RESTRICT;
+</file>
+
+<file path="migration/V8__services_integration.sql">
+-- services: satellite services allowed to integrate with the platform (UC-33).
+-- created_by references users, created later in V9; omitted as a foreign
+-- key for the same forward-reference reason documented in V2.
+CREATE TABLE services (
+    id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    environment_id          UUID           NOT NULL REFERENCES environments(id),
+    name                    VARCHAR(255)   NOT NULL,
+    display_name            VARCHAR(255)   NOT NULL,
+    description             TEXT,
+    owner_team_id           UUID           REFERENCES teams(id),
+    status                  VARCHAR(50)    NOT NULL DEFAULT 'inactive',
+    communication_mode      VARCHAR(50)    NOT NULL DEFAULT 'rest_polling',
+    kafka_command_topic     VARCHAR(255),
+    kafka_result_topic      VARCHAR(255),
+    max_concurrent_tasks    INTEGER,
+    max_tasks_per_second    DECIMAL(10,2),
+    last_heartbeat_at       TIMESTAMPTZ,
+    connection_status       VARCHAR(50)    NOT NULL DEFAULT 'offline',
+    created_by              UUID,
+    created_at              TIMESTAMPTZ    NOT NULL DEFAULT now(),
+    updated_at               TIMESTAMPTZ    NOT NULL DEFAULT now(),
+    deleted_at               TIMESTAMPTZ
+);
+
+CREATE UNIQUE INDEX uq_services_env_name
+    ON services (environment_id, name)
+    WHERE deleted_at IS NULL;
+
+-- service_credentials: API key / OAuth2 client credential lifecycle (UC-34).
+CREATE TABLE service_credentials (
+    id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    service_id          UUID           NOT NULL REFERENCES services(id),
+    credential_type     VARCHAR(50)    NOT NULL,
+    client_id           VARCHAR(255)   NOT NULL,
+    secret_hash         VARCHAR(255)   NOT NULL,
+    status              VARCHAR(50)    NOT NULL DEFAULT 'active',
+    issued_at           TIMESTAMPTZ    NOT NULL DEFAULT now(),
+    expires_at          TIMESTAMPTZ,
+    revoked_at          TIMESTAMPTZ,
+    revoked_by          UUID,
+
+    CONSTRAINT uq_service_credentials_client_id UNIQUE (client_id)
+);
+
+CREATE INDEX idx_service_credentials_service_status ON service_credentials (service_id, status);
+
+-- service_topic_permissions: which job types a service may consume (UC-35).
+CREATE TABLE service_topic_permissions (
+    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    service_id    UUID           NOT NULL REFERENCES services(id),
+    topic_id      UUID           NOT NULL REFERENCES topics(id),
+    granted_by    UUID,                                                 -- <-- BỔ SUNG
+    granted_at    TIMESTAMPTZ    NOT NULL DEFAULT now(),
+    revoked_at    TIMESTAMPTZ
+);
+
+CREATE INDEX idx_stp_service ON service_topic_permissions (service_id);
+CREATE INDEX idx_stp_topic ON service_topic_permissions (topic_id);
+
+-- service_process_permissions: which process definitions a service may start.
+CREATE TABLE service_process_permissions (
+    id                        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    service_id                UUID           NOT NULL REFERENCES services(id),
+    process_definition_id     UUID           NOT NULL REFERENCES process_definitions(id),
+    granted_by                UUID,                                                 -- <-- BỔ SUNG
+    granted_at                TIMESTAMPTZ    NOT NULL DEFAULT now(),
+    revoked_at                TIMESTAMPTZ
+);
+
+CREATE INDEX idx_spp_service ON service_process_permissions (service_id);
+CREATE INDEX idx_spp_process_definition ON service_process_permissions (process_definition_id);
+</file>
+
+<file path="migration/V9__users_roles.sql">
+-- 1. Bảng users (Bổ sung cột last_login_at)
+CREATE TABLE users (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    email           VARCHAR(255)  NOT NULL,
+    display_name    VARCHAR(255)  NOT NULL,
+    password_hash   VARCHAR(255)  NOT NULL,
+    status          VARCHAR(50)   NOT NULL DEFAULT 'active',
+    last_login_at   TIMESTAMPTZ,                                            -- <-- BỔ SUNG
+    created_at      TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    updated_at      TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    deleted_at      TIMESTAMPTZ,
+
+    CONSTRAINT uq_users_email UNIQUE (email)
+);
+
+-- 2. Bảng roles (Sử dụng "name" làm Khóa chính tương tự như định nghĩa trong Java @Id)
+CREATE TABLE roles (
+    name            VARCHAR(50) PRIMARY KEY,                                -- <-- ĐỒNG BỘ @Id
+    display_name    VARCHAR(255)  NOT NULL,
+    description     TEXT
+);
+
+-- 3. Bảng user_roles (Ánh xạ qua cột role_name thay vì role_id)
+CREATE TABLE user_roles (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id     UUID        NOT NULL REFERENCES users(id),
+    role_name   VARCHAR(50) NOT NULL REFERENCES roles(name),                -- <-- ĐỒNG BỘ
+    granted_by  UUID,
+    granted_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    CONSTRAINT uq_user_roles_user_role UNIQUE (user_id, role_name)
+);
+
+CREATE INDEX idx_user_roles_user ON user_roles (user_id);
+
+-- 4. Bảng user_team_scopes (Bổ sung hai cột granted_by và granted_at)
+CREATE TABLE user_team_scopes (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id     UUID   NOT NULL REFERENCES users(id),
+    team_id     UUID   NOT NULL REFERENCES teams(id),
+    granted_by  UUID,                                                       -- <-- BỔ SUNG
+    granted_at  TIMESTAMPTZ NOT NULL DEFAULT now(),                         -- <-- BỔ SUNG
+
+    CONSTRAINT uq_user_team_scopes_user_team UNIQUE (user_id, team_id)
+);
+
+CREATE INDEX idx_user_team_scopes_user ON user_team_scopes (user_id);
+
+-- 5. Ràng buộc các Khóa ngoại liên kết muộn
+ALTER TABLE system_configs
+    ADD CONSTRAINT fk_system_configs_updated_by FOREIGN KEY (updated_by) REFERENCES users(id);
+
+ALTER TABLE process_definitions
+    ADD CONSTRAINT fk_process_definitions_created_by FOREIGN KEY (created_by) REFERENCES users(id),
+    ADD CONSTRAINT fk_process_definitions_archived_by FOREIGN KEY (archived_by) REFERENCES users(id);
+
+ALTER TABLE process_definition_versions
+    ADD CONSTRAINT fk_pdv_deployed_by FOREIGN KEY (deployed_by) REFERENCES users(id);
+
+ALTER TABLE process_tags
+    ADD CONSTRAINT fk_process_tags_created_by FOREIGN KEY (created_by) REFERENCES users(id);
+
+ALTER TABLE process_instances
+    ADD CONSTRAINT fk_process_instances_started_by_user FOREIGN KEY (started_by_user_id) REFERENCES users(id),
+    ADD CONSTRAINT fk_process_instances_started_by_service FOREIGN KEY (started_by_service_id) REFERENCES services(id),
+    ADD CONSTRAINT fk_process_instances_terminated_by FOREIGN KEY (terminated_by) REFERENCES users(id);
+
+ALTER TABLE process_instance_elements
+    ADD CONSTRAINT fk_pie_assignee_service FOREIGN KEY (assignee_service_id) REFERENCES services(id);
+
+ALTER TABLE instance_token_moves
+    ADD CONSTRAINT fk_itm_moved_by FOREIGN KEY (moved_by) REFERENCES users(id);
+
+ALTER TABLE jobs
+    ADD CONSTRAINT fk_jobs_locked_by_service FOREIGN KEY (locked_by_service_id) REFERENCES services(id);
+
+ALTER TABLE incidents
+    ADD CONSTRAINT fk_incidents_resolved_by FOREIGN KEY (resolved_by) REFERENCES users(id);
+
+ALTER TABLE incident_comments
+    ADD CONSTRAINT fk_incident_comments_commented_by FOREIGN KEY (commented_by) REFERENCES users(id);
+
+ALTER TABLE topics
+    ADD CONSTRAINT fk_topics_owner_team FOREIGN KEY (owner_team_id) REFERENCES teams(id);
+
+ALTER TABLE topic_configs
+    ADD CONSTRAINT fk_topic_configs_updated_by FOREIGN KEY (updated_by) REFERENCES users(id);
+
+ALTER TABLE services
+    ADD CONSTRAINT fk_services_created_by FOREIGN KEY (created_by) REFERENCES users(id);
+
+ALTER TABLE service_credentials
+    ADD CONSTRAINT fk_service_credentials_revoked_by FOREIGN KEY (revoked_by) REFERENCES users(id);
+
+-- Gieo dữ liệu quyền mặc định
+INSERT INTO roles (name, display_name, description) VALUES
+    ('platform_admin', 'Platform Admin', 'Full control over the entire platform'),
+    ('process_owner',  'Process Owner',  'Manages processes within owned scope'),
+    ('operator',       'Operator',       'Operates: view, retry incidents, suspend/resume instances'),
+    ('viewer',         'Viewer',         'Read-only access');
+</file>
+
+</files>

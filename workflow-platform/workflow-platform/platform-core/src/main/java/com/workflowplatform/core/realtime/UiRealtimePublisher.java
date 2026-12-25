@@ -26,6 +26,7 @@ public class UiRealtimePublisher {
   public static final String TOPIC_INSTANCE_INCIDENT_OPENED = "instance.incident.opened";
   public static final String TOPIC_INSTANCE_VARIABLE_UPDATED = "instance.variable.updated";
   public static final String TOPIC_ZEEBE_EXPORT_PIPELINE = "zeebe.export.pipeline";
+  public static final String TOPIC_ZEEBE_EXPORT_PROJECTION = "zeebe.export.projection";
 
   private final UiSessionRegistry registry;
   private final WorkerRosterPort workerRoster;
@@ -153,6 +154,18 @@ public class UiRealtimePublisher {
     payload.put("occurredAt", (occurredAt == null ? Instant.now() : occurredAt).toString());
 
     registry.broadcast(TOPIC_INSTANCE_JOB_COMPLETED, environmentId, payload);
+  }
+
+  public void publishZeebeExportProjectionStatus(Map<String, Object> payload) {
+
+    if (payload == null || payload.isEmpty()) {
+      return;
+    }
+
+    Map<String, Object> enriched = new HashMap<>(payload);
+    enriched.putIfAbsent("occurredAt", Instant.now().toString());
+
+    registry.broadcast(TOPIC_ZEEBE_EXPORT_PROJECTION, null, enriched);
   }
 
   public void publishIncidentOpened(

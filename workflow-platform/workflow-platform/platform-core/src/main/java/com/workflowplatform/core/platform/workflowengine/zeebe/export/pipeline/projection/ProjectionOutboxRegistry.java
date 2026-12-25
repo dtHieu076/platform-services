@@ -69,6 +69,23 @@ public class ProjectionOutboxRegistry {
     return totalFailed.get();
   }
 
+  /** Đếm chính xác số entry PROJECTION_PENDING của từng Physical Shard. */
+  public List<ShardPendingCount> exactPendingCountsByShard() {
+    int count = partitionConfig.physicalShardCount();
+
+    List<ShardPendingCount> result = new ArrayList<>(count);
+
+    for (int p = 0; p < count; p++) {
+      long pendingCount = stateStores.get(p).exactProjectionPendingCount();
+
+      result.add(new ShardPendingCount(p, pendingCount));
+    }
+
+    return List.copyOf(result);
+  }
+
+  public record ShardPendingCount(int physicalShardId, long pendingCount) {}
+
   public long totalPendingAcrossShards() {
     long total = 0L;
     for (int p = 0; p < partitionConfig.physicalShardCount(); p++) {

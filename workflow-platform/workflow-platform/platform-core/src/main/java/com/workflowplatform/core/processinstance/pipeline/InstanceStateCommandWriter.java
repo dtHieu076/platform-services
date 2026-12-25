@@ -7,6 +7,7 @@ import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.s
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.state.PShardStateStoreRegistry;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.state.StoreWriteLock;
 import java.time.Instant;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -70,6 +71,82 @@ public class InstanceStateCommandWriter {
           zeebeProcessInstanceKey,
           newStatus,
           commandPosition);
+    } finally {
+      lock.unlock();
+    }
+  }
+
+  /**
+   * Khởi tạo ProcessInstanceState trong RocksDB từ command path.
+   *
+   * <p>Mục đích: - Seed trạng thái trước khi Zeebe Export gửi các event đầu tiên. - Giúp
+   * ProcessInstanceReducer sử dụng state đã có. - Không cần truy vấn ProcessDefinitionRepository
+   * khi xử lý event.
+   */
+  public void ensureInitialState(
+      long zeebeProcessInstanceKey,
+      UUID environmentId,
+      UUID processDefinitionId,
+      Integer processVersion,
+      String processKey,
+      String businessKey,
+      Instant startedAt) {
+
+    if (zeebeProcessInstanceKey <= 0
+        || environmentId == null
+        || processDefinitionId == null
+        || processKey == null
+        || processKey.isBlank()
+        || startedAt == null) {
+      throw new IllegalArgumentException("Invalid process instance initial state");
+    }
+
+    int pShardId = shardFor(zeebeProcessInstanceKey);
+    PShardStateStore store = stateStores.get(pShardId);
+
+    var lock = writeLock.forShard(pShardId);
+    lock.lock();
+
+    try {
+      // Không ghi đè state đã được Export tạo trước đó.
+      var existing =
+          store.get(KeySpace.PROCESS_INSTANCE, zeebeProcessInstanceKey, ProcessInstanceState.class);
+
+      if (existing.isPresent()) {
+        log.debug(
+            "command_state_seed_skipped zeebeKey={} reason=already_exists",
+            zeebeProcessInstanceKey);
+        return;
+      }
+
+      ProcessInstanceState initial =
+          ProcessInstanceState.initial(
+              zeebeProcessInstanceKey,
+              environmentId,
+              processDefinitionId,
+              processVersion,
+              processKey,
+              startedAt);
+
+      if (businessKey != null && !businessKey.isBlank()) {
+        initial = initial.withBusinessKey(businessKey);
+      }
+
+      try (var batch = store.newBatch()) {
+        store.put(KeySpace.PROCESS_INSTANCE, zeebeProcessInstanceKey, initial, batch);
+
+        store.write(batch);
+      }
+
+      log.info(
+          "command_state_seeded zeebeKey={} processInstanceId={} "
+              + "environmentId={} processKey={} pShard={}",
+          zeebeProcessInstanceKey,
+          initial.id(),
+          environmentId,
+          processKey,
+          pShardId);
+
     } finally {
       lock.unlock();
     }

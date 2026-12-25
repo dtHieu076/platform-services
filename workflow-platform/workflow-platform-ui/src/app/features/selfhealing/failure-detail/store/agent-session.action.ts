@@ -32,6 +32,10 @@ export const AgentSessionActions = createActionGroup({
     'Load Report Success': props<{ report: import('../../models').AgentReportView }>(),
     'Load Report Failure': props<{ error: ApplicationError }>(),
 
+    'Resume Session': props<{ sessionId: string }>(),
+    'Resume Session Success': props<{ session: AgentSession }>(),
+    'Resume Session Failure': props<{ error: ApplicationError }>(),
+
     Reset: emptyProps(),
   },
 });

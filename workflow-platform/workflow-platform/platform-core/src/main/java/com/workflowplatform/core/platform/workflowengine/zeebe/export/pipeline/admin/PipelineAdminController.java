@@ -5,6 +5,7 @@ import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.b
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.batch.BatchPipelineLifecycle;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.partition.PartitionAssignment;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.partition.ResizeCoordinator;
+import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.projection.ProjectionOutboxRegistry;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.state.PShardStateStore;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.pipeline.state.PShardStateStoreRegistry;
 import com.workflowplatform.core.platform.workflowengine.zeebe.export.repository.ZeebeExportDeadLetterRepository;
@@ -16,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -41,6 +43,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/zeebe-export/pipeline")
 @Tag(name = "Zeebe Export Pipeline", description = "Admin API for export pipeline")
+@RequiredArgsConstructor
 public class PipelineAdminController {
 
   private final BatchConfig batchConfig;
@@ -50,23 +53,7 @@ public class PipelineAdminController {
   private final PipelineStatsService pipelineStatsService;
   private final DeadLetterReplayService deadLetterReplayService;
   private final PShardStateStoreRegistry stateStores;
-
-  public PipelineAdminController(
-      BatchConfig batchConfig,
-      ResizeCoordinator resizeCoordinator,
-      ZeebeExportDeadLetterRepository deadLetterRepository,
-      BatchPipelineLifecycle lifecycle,
-      PipelineStatsService pipelineStatsService,
-      PShardStateStoreRegistry stateStores,
-      DeadLetterReplayService deadLetterReplayService) {
-    this.batchConfig = batchConfig;
-    this.resizeCoordinator = resizeCoordinator;
-    this.deadLetterRepository = deadLetterRepository;
-    this.lifecycle = lifecycle;
-    this.pipelineStatsService = pipelineStatsService;
-    this.stateStores = stateStores;
-    this.deadLetterReplayService = deadLetterReplayService;
-  }
+  private final ProjectionOutboxRegistry projectionOutbox;
 
   // ============================================================
   // STATS
@@ -76,6 +63,31 @@ public class PipelineAdminController {
   @GetMapping("/stats")
   public ResponseEntity<ApiResponse<PipelineStatsService.PipelineStats>> stats() {
     return ResponseEntity.ok(ApiResponse.success(pipelineStatsService.snapshot()));
+  }
+
+  /** Đọc chính xác số lượng dữ liệu đang chờ đồng bộ từ RocksDB. API không phụ thuộc PostgreSQL. */
+  @Operation(summary = "Get exact projection pending counts from RocksDB")
+  @GetMapping("/projection-pending")
+  public ResponseEntity<ApiResponse<ProjectionPendingSnapshot>> projectionPending() {
+
+    List<ProjectionShardPending> shards =
+        projectionOutbox.exactPendingCountsByShard().stream()
+            .map(item -> new ProjectionShardPending(item.physicalShardId(), item.pendingCount()))
+            .toList();
+
+    long totalPendingCount = shards.stream().mapToLong(ProjectionShardPending::pendingCount).sum();
+
+    ProjectionPendingSnapshot snapshot =
+        new ProjectionPendingSnapshot(
+            totalPendingCount,
+            shards.size(),
+            projectionOutbox.totalProjected(),
+            projectionOutbox.totalFailed(),
+            "EXACT_PER_SHARD",
+            Instant.now(),
+            shards);
+
+    return ResponseEntity.ok(ApiResponse.success(snapshot));
   }
 
   // ============================================================
@@ -202,4 +214,15 @@ public class PipelineAdminController {
 
   public record BatchConfigView(
       int size, long lingerMs, long maxBatchBytes, int checkpointInterval) {}
+
+  public record ProjectionPendingSnapshot(
+      long totalPendingCount,
+      int physicalShardCount,
+      long projectionTotalProjected,
+      long projectionTotalFailed,
+      String countAccuracy,
+      Instant sampledAt,
+      List<ProjectionShardPending> shards) {}
+
+  public record ProjectionShardPending(int physicalShardId, long pendingCount) {}
 }

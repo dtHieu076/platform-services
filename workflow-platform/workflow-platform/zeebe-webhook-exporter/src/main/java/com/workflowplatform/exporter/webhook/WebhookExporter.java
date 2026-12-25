@@ -37,9 +37,9 @@ public class WebhookExporter implements Exporter {
   private static final String HMAC_ALGORITHM = "HmacSHA256";
   private static final String SIGNATURE_HEADER = "X-Zeebe-Signature";
 
-  private static final int BATCH_SIZE = 100;
-  private static final long BATCH_TIMEOUT_MS = 50L;
-  private static final long RETRY_WAIT_MS = 5_000L;
+  private static final int BATCH_SIZE = 1;
+  private static final long BATCH_TIMEOUT_MS = 1L;
+  private static final long RETRY_WAIT_MS = 1_000L;
   private static final long CLOSE_TIMEOUT_MS = 5_000L;
   private static final long HTTP_TIMEOUT_SECONDS = 30L;
 

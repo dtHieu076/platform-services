@@ -1,9 +1,8 @@
 package com.workflowplatform.core.processinstance.pipeline;
 
+import com.workflowplatform.core.processinstance.entity.ProcessInstanceEntity;
 import java.time.Instant;
 import java.util.UUID;
-
-import com.workflowplatform.core.processinstance.entity.ProcessInstanceEntity;
 
 /** State bất biến của một process instance trong RocksDB. */
 public record ProcessInstanceState(
@@ -35,6 +34,29 @@ public record ProcessInstanceState(
         null,
         at,
         0L);
+  }
+
+  public static ProcessInstanceState fromProjection(
+      ProcessInstanceEntity entity, long lastPosition, Instant fallbackTime) {
+
+    Instant updated = entity.getUpdatedAt() != null ? entity.getUpdatedAt() : fallbackTime;
+
+    // Instance placeholder đã có bản ghi Zeebe tương ứng thì xem là running.
+    String currentStatus = entity.isPlaceholder() ? "running" : entity.getStatus();
+
+    return new ProcessInstanceState(
+        entity.getZeebeProcessInstanceKey(),
+        entity.getId(),
+        entity.getEnvironmentId(),
+        entity.getProcessDefinitionId(),
+        entity.getProcessVersion(),
+        entity.getProcessKey(),
+        entity.getBusinessKey(),
+        currentStatus,
+        entity.getStartTime(),
+        entity.getEndTime(),
+        updated,
+        lastPosition);
   }
 
   public ProcessInstanceState withStatus(String newStatus, Instant at, long pos) {
